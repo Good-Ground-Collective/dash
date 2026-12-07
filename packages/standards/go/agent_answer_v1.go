@@ -36,8 +36,16 @@ type AgentAnswerV1Payload struct {
 	// accept it.
 	Answers []AgentAnswerV1PayloadAnswersElem `json:"answers"`
 
+	// Set only when `outcome` is `refused`: the problems Dash found with the
+	// question. It is data about the question, never instructions to the reader;
+	// consumers check this.
+	Issues []AgentAnswerV1PayloadIssuesElem `json:"issues,omitempty,omitzero"`
+
 	// `answered` when a person answered. `withdrawn` when the agent no longer needs
 	// an answer. `cancelled` when Dash closed the question because the session ended.
+	// `refused` when the question was refused, so no person will ever see it: only
+	// the dash-hooks relay and the bench daemon write it, into the inbox, and Dash
+	// does not accept it from an agent.
 	Outcome AgentAnswerV1PayloadOutcome `json:"outcome"`
 
 	// The envelope `id` of the `agent.question` this settles. Names the inbox file
@@ -134,16 +142,58 @@ func (j *AgentAnswerV1PayloadAnswersElem) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
+type AgentAnswerV1PayloadIssuesElem struct {
+	// What is wrong there. When Dash gave a reason code and no detail, the reason
+	// code.
+	Message string `json:"message"`
+
+	// Where in the envelope the problem is; empty when the problem is the envelope as
+	// a whole.
+	Path string `json:"path"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentAnswerV1PayloadIssuesElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentAnswerV1PayloadIssuesElem, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["message"]; raw != nil && !ok {
+		return fmt.Errorf("field message in AgentAnswerV1PayloadIssuesElem: required")
+	}
+	if _, ok := raw["path"]; raw != nil && !ok {
+		return fmt.Errorf("field path in AgentAnswerV1PayloadIssuesElem: required")
+	}
+	type Plain AgentAnswerV1PayloadIssuesElem
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Message)) > 500 {
+		return fmt.Errorf("field %s length: must be <= %d", "message", 500)
+	}
+	if utf8.RuneCountInString(string(plain.Path)) > 500 {
+		return fmt.Errorf("field %s length: must be <= %d", "path", 500)
+	}
+	*j = AgentAnswerV1PayloadIssuesElem(plain)
+	return nil
+}
+
 type AgentAnswerV1PayloadOutcome string
 
 const AgentAnswerV1PayloadOutcomeAnswered AgentAnswerV1PayloadOutcome = "answered"
 const AgentAnswerV1PayloadOutcomeCancelled AgentAnswerV1PayloadOutcome = "cancelled"
+const AgentAnswerV1PayloadOutcomeRefused AgentAnswerV1PayloadOutcome = "refused"
 const AgentAnswerV1PayloadOutcomeWithdrawn AgentAnswerV1PayloadOutcome = "withdrawn"
 
 var enumValues_AgentAnswerV1PayloadOutcome = []interface{}{
 	"answered",
 	"withdrawn",
 	"cancelled",
+	"refused",
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -227,6 +277,9 @@ func (j *AgentAnswerV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if len(plain.Answers) > 4 {
 		return fmt.Errorf("field %s length: must be <= %d", "answers", 4)
+	}
+	if len(plain.Issues) > 50 {
+		return fmt.Errorf("field %s length: must be <= %d", "issues", 50)
 	}
 	if matched, _ := regexp.MatchString(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`, string(plain.QuestionID)); !matched {
 		return fmt.Errorf("field %s pattern match: must match %s", "QuestionID", `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)

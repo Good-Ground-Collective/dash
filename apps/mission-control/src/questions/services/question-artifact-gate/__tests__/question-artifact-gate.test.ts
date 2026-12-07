@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
+
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactGateWorld } from '#src/questions/services/question-artifact-gate/__tests__/support/artifact-gate-world.ts';
 
 let world: ArtifactGateWorld;
@@ -84,27 +87,98 @@ describe('a question held until its last artifact is accepted', () => {
   });
 });
 
-describe('two questions racing for one artifact', () => {
-  it('never opens the one that lost, and still opens the one that won', async () => {
+describe('two questions about one artifact', () => {
+  it('opens both once the artifact is accepted, and shows it on each', async () => {
     const pending = await world.pending();
-    const [winner, loser] = await world.race(pending);
+    const [first, second] = await world.race(pending);
 
     await world.accept(pending);
 
-    expect(await world.questions.find(loser)).toMatchObject({
-      status: 'withdrawn',
-      needsYouItemId: null,
+    expect(await world.questions.find(first)).toMatchObject({
+      status: 'open',
+      needsYouItemId: expect.any(String),
     });
-    expect(await world.questions.find(winner)).toMatchObject({
+    expect(await world.questions.find(second)).toMatchObject({
       status: 'open',
       needsYouItemId: expect.any(String),
     });
     expect(
-      world.published.filter(({ type }) => type === 'needs-you.opened'),
-    ).toHaveLength(1);
-    expect(
-      world.published.filter(({ type }) => type === 'question.closed'),
-    ).toHaveLength(1);
+      await world.artifacts.historiesForQuestions({
+        questionIds: [first, second],
+      }),
+    ).toMatchObject([{ questionIds: [first, second] }]);
+  });
+
+  it('withdraws both when the artifact is rejected', async () => {
+    const pending = await world.pending();
+    const [first, second] = await world.race(pending);
+
+    await world.reject(pending);
+
+    expect(await world.questions.find(first)).toMatchObject({
+      status: 'withdrawn',
+    });
+    expect(await world.questions.find(second)).toMatchObject({
+      status: 'withdrawn',
+    });
+  });
+
+  it('accepts an artifact an earlier question already carries', async () => {
+    const pending = await world.pending();
+    await world.hold([pending]);
+    await world.accept(pending);
+    const message = ArtifactMailboxFixtures.question({
+      artifactIds: [pending.artifactId],
+    });
+
+    const checked = await world.gate.check({
+      principalId: world.principalId,
+      message,
+    });
+
+    expect(checked).toEqual({ kind: 'checked' });
+  });
+});
+
+describe('a question naming an artifact that is not its own to attach', () => {
+  it('is refused when another key made the artifact', async () => {
+    const pending = await world.pending();
+    const message = ArtifactMailboxFixtures.question({
+      artifactIds: [pending.artifactId],
+    });
+
+    const checked = await world.gate.check({
+      principalId: randomUUID(),
+      message,
+    });
+
+    expect(checked).toEqual({
+      kind: 'invalid',
+      issues: [
+        {
+          path: 'payload.artifacts.0.artifactId',
+          message: 'Not an artifact this key made.',
+        },
+      ],
+    });
+  });
+
+  it('is refused when the artifact was made in another session', async () => {
+    const pending = await world.pending();
+    const message = ArtifactMailboxFixtures.question({
+      artifactIds: [pending.artifactId],
+    });
+    message.payload.sessionId = 'another-session';
+
+    const checked = await world.gate.check({
+      principalId: world.principalId,
+      message,
+    });
+
+    expect(checked).toMatchObject({
+      kind: 'invalid',
+      issues: [{ message: 'Made in another session.' }],
+    });
   });
 });
 

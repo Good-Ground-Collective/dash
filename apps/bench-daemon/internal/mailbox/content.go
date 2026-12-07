@@ -236,11 +236,7 @@ func truncate(message string) string {
 	if message == "" {
 		return "Dash refused the content."
 	}
-	runes := []rune(message)
-	if len(runes) > statusMessageLength {
-		return string(runes[:statusMessageLength])
-	}
-	return message
+	return clip(message, statusMessageLength)
 }
 
 // rejectArtifact tells the agent its artifact was rejected, by writing an
@@ -276,6 +272,7 @@ func (f *Forwarder) rejectArtifact(file envelopeFile, artifact artifactEnvelope,
 		return fmt.Errorf("write the rejection: %w", err)
 	}
 
+	f.noteRejected(session, artifact.artifactID)
 	f.logRelay("rejected the artifact in %s (%s): %s", file.path, refusal.code, refusal.message)
 	if err := os.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("delete the rejected %s: %w", file.path, err)

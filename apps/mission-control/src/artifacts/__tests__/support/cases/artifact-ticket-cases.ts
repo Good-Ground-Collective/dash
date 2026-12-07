@@ -18,6 +18,7 @@ export class ArtifactTicketCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactTicketCases.matching(world);
     ArtifactTicketCases.lookalikes(world);
+    ArtifactTicketCases.questionTickets(world);
     ArtifactTicketCases.scoping(world);
     ArtifactTicketCases.ordering(world);
     ArtifactTicketCases.newestVersion(world);
@@ -31,6 +32,18 @@ export class ArtifactTicketCases {
   ): Promise<void> {
     await world.artifacts.recordVersion(version(envelope(n), overrides));
     await world.artifacts.markAccepted({ versionId: envelope(n) });
+  }
+
+  private static async attach(
+    world: ArtifactWorld,
+    questionId: string,
+    artifactIds: string[],
+  ): Promise<void> {
+    await world.artifacts.linkQuestion({
+      principalId: artifactPrincipals.first,
+      artifactIds,
+      questionId,
+    });
   }
 
   private static matching(world: () => ArtifactWorld): void {
@@ -58,12 +71,15 @@ export class ArtifactTicketCases {
 
     it('finds an artifact by its question’s ticket when it names none, and by its own before that', async () => {
       const aboutIt = await world().questionAbout(ticketUrl);
-      await ArtifactTicketCases.accepted(world(), 1, { questionId: aboutIt });
+      await ArtifactTicketCases.accepted(world(), 1);
       await ArtifactTicketCases.accepted(world(), 2, {
         artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
-        questionId: aboutIt,
         links: { ticket: 'https://github.com/acme/app/issues/12' },
       });
+      await ArtifactTicketCases.attach(world(), aboutIt, [
+        ArtifactFixtures.ARTIFACT_ID,
+        ArtifactFixtures.OTHER_ARTIFACT_ID,
+      ]);
 
       const matches = await world().tickets.forTicketRefs({
         ownerUserId: artifactPrincipals.owner,
@@ -112,6 +128,31 @@ export class ArtifactTicketCases {
       });
 
       expect(matches).toEqual([]);
+    });
+  }
+
+  private static questionTickets(world: () => ArtifactWorld): void {
+    it('takes the ticket of the newest question the artifact is attached to that names one', async () => {
+      const older = await world().questionAbout(
+        'https://github.com/acme/app/issues/99',
+      );
+      const newer = await world().questionAbout(ticketUrl);
+      const untitled = await world().question();
+      await ArtifactTicketCases.accepted(world(), 1);
+      for (const questionId of [older, newer, untitled]) {
+        await ArtifactTicketCases.attach(world(), questionId, [
+          ArtifactFixtures.ARTIFACT_ID,
+        ]);
+      }
+
+      const matches = await world().tickets.forTicketRefs({
+        ownerUserId: artifactPrincipals.owner,
+        refs,
+        limit: 20,
+      });
+
+      expect(matches).toHaveLength(1);
+      expect(matches[0]?.history.questionIds).toEqual([older, newer, untitled]);
     });
   }
 

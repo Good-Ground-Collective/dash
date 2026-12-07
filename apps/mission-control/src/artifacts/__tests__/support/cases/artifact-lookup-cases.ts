@@ -94,13 +94,22 @@ export class ArtifactLookupCases {
       const { artifacts } = world();
       const questionId = await world().question();
       const otherQuestionId = await world().question();
-      await artifacts.recordVersion(version(envelope(1), { questionId }));
+      await artifacts.recordVersion(version(envelope(1)));
       await artifacts.recordVersion(
         version(envelope(2), {
           artifactId: ArtifactFixtures.OTHER_ARTIFACT_ID,
-          questionId: otherQuestionId,
         }),
       );
+      for (const [artifactId, linked] of [
+        [ArtifactFixtures.ARTIFACT_ID, questionId],
+        [ArtifactFixtures.OTHER_ARTIFACT_ID, otherQuestionId],
+      ] as const) {
+        await artifacts.linkQuestion({
+          principalId: artifactPrincipals.first,
+          artifactIds: [artifactId],
+          questionId: linked,
+        });
+      }
 
       const found = await artifacts.forQuestion({ questionId });
 

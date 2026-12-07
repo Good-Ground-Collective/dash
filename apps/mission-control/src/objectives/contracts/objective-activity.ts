@@ -45,7 +45,7 @@ export const objectiveActivityArtifactSchema = z.object({
     .uuid()
     .nullable()
     .describe(
-      'The question the artifact is attached to while it is open and asked by a Needs you item, which Studio and the sheet can open. Null otherwise.',
+      'Of the questions the artifact is attached to, the most recently attached one that is open and asked by a Needs you item, which Studio and the sheet can open. Null when there is none.',
     ),
   updatedAt: z.iso
     .datetime({ offset: true })

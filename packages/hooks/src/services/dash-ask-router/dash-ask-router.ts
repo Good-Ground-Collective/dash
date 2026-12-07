@@ -14,6 +14,7 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
+import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import {
   FileMailboxWriter,
@@ -224,12 +225,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
 
       const interrupted = props.interrupt?.aborted === true;
       if (interrupted || outcome.status !== 'answered') {
-        const awayOff = !interrupted && outcome.status === 'cancelled';
-        await this.withdraw({
-          mailbox,
-          question,
-          reason: awayOff ? 'away-off' : 'agent',
-        });
+        await this.giveUp({ mailbox, question, outcome, interrupted });
         return undefined;
       }
 
@@ -247,6 +243,27 @@ export class MailboxDashAskRouter implements DashAskRouter {
     } finally {
       clearInterval(watcher);
     }
+  }
+
+  /** Releases the terminal dialog without an answer. A question Dash refused is already settled, so its refusal is removed and nothing is withdrawn. */
+  private async giveUp(props: {
+    mailbox: SessionMailbox;
+    question: z.output<typeof agentQuestion.schema>;
+    outcome: AnswerOutcome;
+    interrupted: boolean;
+  }): Promise<void> {
+    const { outcome } = props;
+    if (outcome.status === 'refused') {
+      await rm(outcome.file, { force: true });
+      return;
+    }
+
+    const awayOff = !props.interrupted && outcome.status === 'cancelled';
+    await this.withdraw({
+      mailbox: props.mailbox,
+      question: props.question,
+      reason: awayOff ? 'away-off' : 'agent',
+    });
   }
 
   private async withdraw(props: {

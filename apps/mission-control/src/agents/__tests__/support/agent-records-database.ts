@@ -87,6 +87,24 @@ export class AgentRecordsDatabase {
     );
   }
 
+  /** Opens `items` in order and gives each an `opened_at` `apartSeconds` after the one before, starting a second after the epoch, so the order a test expects never depends on the clock. */
+  async openInOrder(
+    items: Parameters<DrizzleNeedsYouItemRepository['open']>[0][],
+    apartSeconds = 1,
+  ): Promise<void> {
+    for (const [index, item] of items.entries()) {
+      const opened = await this.needsYou.open(item);
+      if (opened === null) {
+        throw new TypeError(
+          `No item opened for ${item.agentId ?? 'the session'}`,
+        );
+      }
+      await this.database.orm.execute(
+        sql`update needs_you_item set opened_at = to_timestamp(${1 + apartSeconds * (index + 1)}) where id = ${opened.id}`,
+      );
+    }
+  }
+
   /** Sets when usage for `sessionId` last changed, on every row it has, or only on its `measure` rows when given. */
   async usageChangedAt(props: {
     sessionId: string;

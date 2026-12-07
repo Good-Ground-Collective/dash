@@ -267,7 +267,6 @@ export class StoredArtifactIntake implements ArtifactIntake {
       artifactId: payload.artifactId,
       sessionId: payload.sessionId,
       agentId: payload.agentId ?? null,
-      questionId: null,
       title: payload.title,
       kind: payload.kind,
       links: payload.links ?? null,

@@ -81,7 +81,6 @@ export class ArtifactScenario {
       versionId: randomUUID(),
       sessionId: AgentQuestionFixtures.SESSION,
       agentId: null,
-      questionId: null,
       title: 'Login screen',
       kind: 'html',
       links: null,

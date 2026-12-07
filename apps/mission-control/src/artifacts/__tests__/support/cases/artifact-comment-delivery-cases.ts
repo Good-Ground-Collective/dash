@@ -21,6 +21,7 @@ const second = artifactPrincipals.second;
 export class ArtifactCommentDeliveryCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactCommentDeliveryCases.waiting(world);
+    ArtifactCommentDeliveryCases.waitingOnSeveralQuestions(world);
     ArtifactCommentDeliveryCases.delivering(world);
   }
 
@@ -29,8 +30,13 @@ export class ArtifactCommentDeliveryCases {
       const { artifacts, comments } = world();
       const questionId = await world().question();
       await artifacts.recordVersion(
-        version(envelope(1), { sessionId: 'session-9', questionId }),
+        version(envelope(1), { sessionId: 'session-9' }),
       );
+      await artifacts.linkQuestion({
+        principalId: first,
+        artifactIds: [artifactId],
+        questionId,
+      });
       const posted = await comments.post(commentOn(artifactId));
       const id = posted.outcome === 'posted' ? posted.comment.id : '';
 
@@ -74,6 +80,74 @@ export class ArtifactCommentDeliveryCases {
       expect(seconds.map(({ comment }) => comment.artifactId)).toEqual([
         otherArtifactId,
       ]);
+    });
+  }
+
+  private static waitingOnSeveralQuestions(world: () => ArtifactWorld): void {
+    type Which = 'earlier' | 'later';
+    const commentedQuestion = async (props: {
+      link: Which[];
+      close: Which[];
+    }) => {
+      const { artifacts, comments } = world();
+      const questions = {
+        earlier: await world().question(),
+        later: await world().question(),
+      };
+      await artifacts.recordVersion(version(envelope(1)));
+      for (const which of props.link) {
+        await artifacts.linkQuestion({
+          principalId: first,
+          artifactIds: [artifactId],
+          questionId: questions[which],
+        });
+      }
+      for (const which of props.close) {
+        await world().closeQuestion(questions[which]);
+      }
+      await comments.post(commentOn(artifactId));
+
+      const waiting = await comments.undelivered({
+        principalId: first,
+        limit: 10,
+      });
+      return { questions, asked: waiting.map((entry) => entry.questionId) };
+    };
+
+    it('names the open question that was opened most recently', async () => {
+      const { questions, asked } = await commentedQuestion({
+        link: ['earlier', 'later'],
+        close: [],
+      });
+
+      expect(asked).toEqual([questions.later]);
+    });
+
+    it('names the older open question when the newer one is closed', async () => {
+      const { questions, asked } = await commentedQuestion({
+        link: ['earlier', 'later'],
+        close: ['later'],
+      });
+
+      expect(asked).toEqual([questions.earlier]);
+    });
+
+    it('names no question when every linked question is closed', async () => {
+      const { asked } = await commentedQuestion({
+        link: ['earlier', 'later'],
+        close: ['earlier', 'later'],
+      });
+
+      expect(asked).toEqual([null]);
+    });
+
+    it('names the question opened last even when it was linked first', async () => {
+      const { questions, asked } = await commentedQuestion({
+        link: ['later', 'earlier'],
+        close: [],
+      });
+
+      expect(asked).toEqual([questions.later]);
     });
   }
 

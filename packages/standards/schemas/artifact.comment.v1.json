@@ -83,7 +83,7 @@
           "type": "string"
         },
         "questionId": {
-          "description": "The `agent.question` the artifact was shown with, when the comment was made while it was open.",
+          "description": "The newest open `agent.question` the artifact is attached to, when there is one. An artifact may be attached to several questions.",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "type": "string"

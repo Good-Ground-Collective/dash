@@ -98,9 +98,7 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
     });
     const openQuestions = await this.questions.openAmong({
       ownerUserId: props.ownerUserId,
-      questionIds: histories.flatMap(({ artifact }) =>
-        artifact.questionId === null ? [] : [artifact.questionId],
-      ),
+      questionIds: histories.flatMap(({ questionIds }) => questionIds),
     });
     const shown = NeedsYouItemAskArtifacts.of({
       histories,

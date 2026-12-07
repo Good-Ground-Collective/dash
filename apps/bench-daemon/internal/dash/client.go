@@ -31,6 +31,28 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("Dash answered %s with status %d", e.Path, e.Status)
 }
 
+// MissingContentError is Dash's 409 for a mailbox batch. ArtifactIDs are the
+// artifacts it named as missing, when it named any.
+type MissingContentError struct {
+	StatusError
+	ArtifactIDs []string
+}
+
+// Unwrap answers the status, so ContentMissing and RefusedAsInvalid see it.
+func (e *MissingContentError) Unwrap() error {
+	return &e.StatusError
+}
+
+// MissingArtifacts answers the artifact ids a 409 named as missing, or none
+// for any other error.
+func MissingArtifacts(err error) []string {
+	var missing *MissingContentError
+	if errors.As(err, &missing) {
+		return missing.ArtifactIDs
+	}
+	return nil
+}
+
 // TooLarge is true when Dash answered that the request body is over its size
 // limit, so a smaller request may be taken where this one was not.
 func TooLarge(err error) bool {

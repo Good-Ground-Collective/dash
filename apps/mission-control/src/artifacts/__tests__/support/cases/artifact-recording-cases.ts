@@ -75,7 +75,6 @@ export class ArtifactRecordingCases {
     });
     it('moves the artifact to a revision', async () => {
       const { artifacts } = world();
-      const questionId = await world().question();
       await artifacts.recordVersion(version(envelope(1)));
 
       const revised = await artifacts.recordVersion(
@@ -84,7 +83,6 @@ export class ArtifactRecordingCases {
           title: 'Login screen, revised',
           kind: 'markdown',
           links: { pullRequest: '#34' },
-          questionId,
         }),
       );
 
@@ -95,7 +93,6 @@ export class ArtifactRecordingCases {
           title: 'Login screen, revised',
           kind: 'markdown',
           links: { pullRequest: '#34' },
-          questionId,
         },
       });
       expect(
@@ -127,19 +124,6 @@ export class ArtifactRecordingCases {
           })
         ).map((recorded) => recorded.version),
       ).toEqual([1, 2]);
-    });
-    it('keeps the question when a revision names none', async () => {
-      const { artifacts } = world();
-      const questionId = await world().question();
-      await artifacts.recordVersion(version(envelope(1), { questionId }));
-
-      const revised = await artifacts.recordVersion(
-        version(envelope(2), { version: 2 }),
-      );
-
-      expect(revised).toMatchObject({
-        artifact: { questionId },
-      });
     });
   }
 }

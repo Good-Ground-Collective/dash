@@ -4,10 +4,17 @@ import type { StubAskBody } from './stub-ask-items.ts';
 
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 const artifactId = 'd0000000-0000-4000-8000-000000000041';
+const secondArtifactId = 'd0000000-0000-4000-8000-000000000043';
 
 /** The mockup question Studio shows: both widths, every earlier version listed, and the id of each version a frame loads. */
 export class StubAskStudio {
-  static readonly NAMES = ['ask-studio', 'ask-studio-revised'] as const;
+  static readonly NAMES = [
+    'ask-studio',
+    'ask-studio-revised',
+    'ask-studio-two',
+  ] as const;
+
+  static readonly SECOND_ARTIFACT_ID = secondArtifactId;
 
   static readonly QUESTION_ID = 'c0000000-0000-4000-8000-000000000042';
 
@@ -40,12 +47,40 @@ export class StubAskStudio {
         ...asked,
         asks: [StubAskStudio.question({ version: 4, openComments: 3 })],
       },
+      'ask-studio-two': {
+        ...asked,
+        asks: [StubAskStudio.twoArtifacts()],
+      },
     };
   }
 
   /** The id of a version of the artifact, which its frame loads. */
   static versionId(version: number): string {
     return `e0000000-0000-4000-8000-0000000004${String(version).padStart(2, '0')}`;
+  }
+
+  /** The question carrying a second artifact after the first, with its own title and version, so a link can name either. */
+  static twoArtifacts(): StubAskBody {
+    const question = StubAskStudio.question({ version: 3, openComments: 0 });
+    const [first] = question.artifacts ?? [];
+    if (first === undefined) return question;
+    return {
+      ...question,
+      artifacts: [
+        first,
+        {
+          ...first,
+          artifactId: secondArtifactId,
+          title: 'Sessions empty state',
+          version: 1,
+          versions: 1,
+          versionId: 'e0000000-0000-4000-8000-000000000431',
+          history: [
+            { version: 1, versionId: 'e0000000-0000-4000-8000-000000000431' },
+          ],
+        },
+      ],
+    };
   }
 
   private static question(props: {

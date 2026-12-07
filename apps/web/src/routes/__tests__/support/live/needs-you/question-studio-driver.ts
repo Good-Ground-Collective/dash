@@ -67,6 +67,16 @@ export class QuestionStudioDriver {
     return this.page.locator(`iframe[title="Benches layout, ${titles[key]}"]`);
   }
 
+  /** The frame of variant `key` of the artifact titled `title`. */
+  iframeOf(props: {
+    title: string;
+    key: 'A' | 'B';
+  }): ReturnType<Page['locator']> {
+    return this.page.locator(
+      `iframe[title="${props.title}, ${titles[props.key]}"]`,
+    );
+  }
+
   frame(key: 'A' | 'B'): ReturnType<Page['frameLocator']> {
     return this.page.frameLocator(
       `iframe[title="Benches layout, ${titles[key]}"]`,
@@ -152,13 +162,19 @@ export class QuestionStudioDriver {
   }
 
   async open(
-    props: { size?: { width: number; height: number } } = {},
+    props: {
+      size?: { width: number; height: number };
+      scenario?: 'studio' | 'studio-two';
+      query?: string;
+    } = {},
   ): Promise<void> {
     await this.page.setViewportSize(props.size ?? { width: 1440, height: 900 });
-    await this.stack.post('scenario?name=studio');
+    await this.stack.post(`scenario?name=${props.scenario ?? 'studio'}`);
     await this.stack.post('answer-mode?mode=ok');
     await this.post('artifacts/__stub/reset');
-    await this.page.goto(`/questions/${QuestionStudioDriver.QUESTION_ID}`);
+    await this.page.goto(
+      `/questions/${QuestionStudioDriver.QUESTION_ID}${props.query ?? ''}`,
+    );
     await this.briefing.listening();
   }
 
@@ -176,6 +192,8 @@ export class QuestionStudioDriver {
   async expectFrames(): Promise<void> {
     await expect(this.frame('A').getByRole('heading')).toBeVisible();
   }
+
+  static readonly SECOND_ARTIFACT_ID = 'd0000000-0000-4000-8000-000000000043';
 
   static readonly QUESTION_ID = 'c0000000-0000-4000-8000-000000000042';
 

@@ -30,12 +30,12 @@ export type QuestionArtifactCheck =
   | { kind: 'invalid'; issues: { path: string; message: string }[] };
 
 export interface QuestionArtifactGate {
-  /** Whether the artifacts a question names can go with it. Each must be the caller's, made in the question's session and not tied to another question, and each option variant must be one the artifact's newest version has. An artifact that has not arrived is `missing`, which is retryable, and one that can never fit is `invalid`. A question that names no artifacts is `clear`. */
+  /** Whether the artifacts a question names can go with it. Each must be the caller's and made in the question's session, and may be attached to other questions as well, and each option variant must be one the artifact's newest version has. An artifact that has not arrived is `missing`, which is retryable, and one that can never fit is `invalid`. A question that names no artifacts is `clear`. */
   check(props: {
     principalId: string;
     message: MailboxQuestion;
   }): Promise<QuestionArtifactCheck>;
-  /** Ties the artifacts the question names to it. A question that did not get every one of them, because another question took it first, is withdrawn and never put in front of the person. */
+  /** Ties the artifacts the question names to it. A question that did not get every one of them, because one is not the principal's, is withdrawn and never put in front of the person. */
   attach(props: {
     principalId: string;
     questionId: string;
@@ -100,8 +100,6 @@ export class PublishingQuestionArtifactGate
         }
       } else if (own.sessionId !== payload.sessionId) {
         issues.push({ path, message: 'Made in another session.' });
-      } else if (own.questionId !== null && own.questionId !== message.id) {
-        issues.push({ path, message: 'Already tied to another question.' });
       }
     }
     if (issues.length === 0) {
@@ -181,23 +179,21 @@ export class PublishingQuestionArtifactGate
     version: ArtifactVersionRecord;
     redelivery?: boolean;
   }): Promise<void> {
-    const current = await this.artifacts.find({
+    const questionIds = await this.artifacts.questionIdsOf({
       artifactId: props.artifact.id,
     });
-    const questionId = current?.questionId ?? null;
-    if (questionId === null) {
-      return;
-    }
     const { status } = props.version;
-    await this.reconsider({
-      principalId: props.principalId,
-      questionId,
-      verdict:
-        props.redelivery !== true &&
-        (status === 'accepted' || status === 'rejected')
-          ? status
-          : null,
-    });
+    for (const questionId of questionIds) {
+      await this.reconsider({
+        principalId: props.principalId,
+        questionId,
+        verdict:
+          props.redelivery !== true &&
+          (status === 'accepted' || status === 'rejected')
+            ? status
+            : null,
+      });
+    }
   }
 
   private async variantIssues(props: {

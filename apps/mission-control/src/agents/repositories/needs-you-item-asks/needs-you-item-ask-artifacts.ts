@@ -58,8 +58,8 @@ export class NeedsYouItemAskArtifacts {
   }): NeedsYouAskArtifact[] {
     return NeedsYouItemAskArtifacts.of({
       ...props,
-      histories: props.histories.filter(
-        ({ artifact }) => artifact.questionId === props.questionId,
+      histories: props.histories.filter(({ questionIds }) =>
+        questionIds.includes(props.questionId),
       ),
     });
   }

@@ -183,13 +183,11 @@ describe.skipIf(databaseUrl === null)(
 
       expect(results).toEqual([{ outcome: 'duplicate', questionId }]);
       expect(
-        await world.artifacts.find({ artifactId: own.artifactId }),
-      ).toMatchObject({ questionId });
+        await world.artifacts.questionIdsOf({ artifactId: own.artifactId }),
+      ).toEqual([questionId]);
       expect(
-        await world.artifacts.find({ artifactId: other.artifactId }),
-      ).toMatchObject({
-        questionId: null,
-      });
+        await world.artifacts.questionIdsOf({ artifactId: other.artifactId }),
+      ).toEqual([]);
       expect(
         await world.items.listOpen({ userId: questionIds.ada }),
       ).toMatchObject([
@@ -202,22 +200,27 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)(
   'PublishingQuestionArtifactGate on Postgres, racing and revising',
   () => {
-    it('opens only the question that won the artifact when two race for it', async () => {
+    it('opens both questions that name one artifact, each showing it', async () => {
       const pending = await world.pending();
-      const [winner, loser] = await world.race(pending);
+      const [first, second] = await world.race(pending);
 
       await world.accept(pending);
 
-      expect(await world.questions.find(loser)).toMatchObject({
-        status: 'withdrawn',
-        needsYouItemId: null,
-      });
-      expect(await world.questions.find(winner)).toMatchObject({
+      expect(await world.questions.find(first)).toMatchObject({
+        status: 'open',
         needsYouItemId: expect.any(String),
       });
-      expect(
-        await world.items.listOpen({ userId: questionIds.ada }),
-      ).toHaveLength(1);
+      expect(await world.questions.find(second)).toMatchObject({
+        status: 'open',
+        needsYouItemId: expect.any(String),
+      });
+      const [item] = await world.items.listOpen({ userId: questionIds.ada });
+      expect(item).toMatchObject({
+        asks: [
+          { artifacts: [{ artifactId: pending.artifactId }] },
+          { artifacts: [{ artifactId: pending.artifactId }] },
+        ],
+      });
     });
 
     it('keeps showing the accepted version’s title and kind after a newer one is rejected', async () => {

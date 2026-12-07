@@ -38,11 +38,12 @@ export class ArtifactVariantChoices {
     return null;
   }
 
-  /** The variant to show when the sheet opens: the one the person picked, else the first of the first artifact. On a phone only artifacts that fit the compact width count, so a wide-only artifact is never the one to open. `null` when the card has no variant. */
+  /** The variant to show when the sheet opens: the one the person picked, else the first of the linked artifact, else the first of the first artifact. A linked artifact that is unknown, has no variants, or is not shown on a phone is passed over. On a phone only artifacts that fit the compact width count, so a wide-only artifact is never the one to open. `null` when the card has no variant. */
   static requested(props: {
     ask: NeedsYouAsk;
     picked: (block: number) => readonly number[];
     phone?: boolean;
+    artifactId?: string | null;
   }): ArtifactVariantRef | null {
     const { ask } = props;
     const phone = props.phone ?? false;
@@ -56,11 +57,14 @@ export class ArtifactVariantChoices {
       }
     }
 
-    const first = ask.artifacts?.find(
-      (artifact) =>
-        artifact.variants.length > 0 &&
-        (!phone || !ArtifactsWording.isWideOnly(artifact)),
-    );
+    const fits = (artifact: NonNullable<NeedsYouAsk['artifacts']>[number]) =>
+      artifact.variants.length > 0 &&
+      (!phone || !ArtifactsWording.isWideOnly(artifact));
+    const first =
+      ask.artifacts?.find(
+        (artifact) =>
+          artifact.artifactId === props.artifactId && fits(artifact),
+      ) ?? ask.artifacts?.find(fits);
     const variant = first?.variants[0];
     if (first === undefined || variant === undefined) return null;
     return { artifactId: first.artifactId, variantKey: variant.key };

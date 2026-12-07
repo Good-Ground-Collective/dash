@@ -1,8 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises';
 
+import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
+import { jsonLineSchema } from '#src/contracts/json-line.js';
 import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.js';
 import { MailboxChanges } from '#src/services/answer-waiter/mailbox-changes.js';
 
@@ -26,7 +28,7 @@ const answerWaiterPropsSchema = z.object({
 
 export type AnswerWaiterProps = z.input<typeof answerWaiterPropsSchema>;
 
-/** Waits for the answer to a question to appear in a session's inbox. */
+/** Waits for the answer to a question to appear in a session's inbox. A file that is a refusal of the question ends the wait as `refused`. */
 export interface AnswerWaiter {
   wait(props: {
     questionId: string;
@@ -68,7 +70,7 @@ export class MailboxAnswerWaiter implements AnswerWaiter {
       for (;;) {
         const found = await this.find(props.questionId);
         if (found !== undefined) {
-          return { status: 'answered', ...found };
+          return this.outcomeOf(props.questionId, found);
         }
         if (props.signal?.aborted === true) {
           return { status: 'cancelled' };
@@ -87,6 +89,25 @@ export class MailboxAnswerWaiter implements AnswerWaiter {
     } finally {
       changes.close();
     }
+  }
+
+  private outcomeOf(
+    questionId: string,
+    found: { file: string; content: string },
+  ): AnswerOutcome {
+    const answer = jsonLineSchema
+      .pipe(agentAnswer.schema)
+      .safeParse(found.content);
+
+    return answer.success &&
+      answer.data.payload.questionId === questionId &&
+      answer.data.payload.outcome === 'refused'
+      ? {
+          status: 'refused',
+          ...found,
+          issues: answer.data.payload.issues ?? [],
+        }
+      : { status: 'answered', ...found };
   }
 
   private async find(

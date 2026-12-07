@@ -65,10 +65,8 @@ export class ObjectiveActivityItems {
         variantKey: variant.key,
         widths: artifact.widths,
         questionId:
-          history.artifact.questionId !== null &&
-          props.openQuestions.has(history.artifact.questionId)
-            ? history.artifact.questionId
-            : null,
+          history.questionIds.findLast((id) => props.openQuestions.has(id)) ??
+          null,
         updatedAt: props.orderedAt.toISOString(),
       },
     ];

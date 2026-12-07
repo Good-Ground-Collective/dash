@@ -1,13 +1,15 @@
 import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
-import type { z } from 'zod';
+import { z } from 'zod';
 
+import { agentQuestionOutcomes } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import { agentQuestionAnsweredInSchema } from '#src/questions/definitions/agent-question-answered-in/agent-question-answered-in.ts';
 
 /** How a question that is no longer open ended. */
 export const questionClosedStateSchema = agentAnswer.payload
-  .pick({ outcome: true, answers: true })
+  .pick({ answers: true })
   .partial({ answers: true })
   .extend({
+    outcome: z.enum(agentQuestionOutcomes),
     answeredIn: agentQuestionAnsweredInSchema
       .nullable()
       .describe(
