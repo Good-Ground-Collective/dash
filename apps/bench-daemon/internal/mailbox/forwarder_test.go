@@ -129,8 +129,13 @@ func (r *rig) outbox(t *testing.T, session string) string {
 
 func (r *rig) write(t *testing.T, session, name, content string) string {
 	t.Helper()
-	path := filepath.Join(r.outbox(t, session), name)
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	dir := r.outbox(t, session)
+	path := filepath.Join(dir, name)
+	staged := filepath.Join(dir, "."+name+".tmp")
+	if err := os.WriteFile(staged, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(staged, path); err != nil {
 		t.Fatal(err)
 	}
 	return path

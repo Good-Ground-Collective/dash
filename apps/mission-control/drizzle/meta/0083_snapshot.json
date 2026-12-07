@@ -1,5 +1,5 @@
 {
-  "id": "11581cb4-3dec-40bb-b85f-b85d1783091e",
+  "id": "2d757d81-9a4e-41d1-a416-2997597cf2d3",
   "prevId": "13e37e2b-7fcd-4412-bfbc-d385f1b48bd4",
   "version": "7",
   "dialect": "postgresql",
@@ -1209,89 +1209,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.artifact_question": {
-      "name": "artifact_question",
-      "schema": "",
-      "columns": {
-        "artifact_id": {
-          "name": "artifact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "question_id": {
-          "name": "question_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "artifact_question_question_idx": {
-          "name": "artifact_question_question_idx",
-          "columns": [
-            {
-              "expression": "question_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "artifact_question_artifact_id_artifact_id_fk": {
-          "name": "artifact_question_artifact_id_artifact_id_fk",
-          "tableFrom": "artifact_question",
-          "tableTo": "artifact",
-          "columnsFrom": [
-            "artifact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "artifact_question_question_id_agent_question_id_fk": {
-          "name": "artifact_question_question_id_agent_question_id_fk",
-          "tableFrom": "artifact_question",
-          "tableTo": "agent_question",
-          "columnsFrom": [
-            "question_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "artifact_question_artifact_id_question_id_pk": {
-          "name": "artifact_question_artifact_id_question_id_pk",
-          "columns": [
-            "artifact_id",
-            "question_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.artifact_version": {
       "name": "artifact_version",
       "schema": "",
@@ -1325,6 +1242,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "links": {
+          "name": "links",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "widths": {
           "name": "widths",
@@ -1446,6 +1369,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "text",
@@ -1506,6 +1435,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "artifact_question_idx": {
+          "name": "artifact_question_idx",
+          "columns": [
+            {
+              "expression": "question_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1520,6 +1464,19 @@
             "principal_id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "artifact_question_id_agent_question_id_fk": {
+          "name": "artifact_question_id_agent_question_id_fk",
+          "tableFrom": "artifact",
+          "tableTo": "agent_question",
+          "columnsFrom": [
+            "question_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

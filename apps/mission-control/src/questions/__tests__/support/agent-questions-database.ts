@@ -8,6 +8,7 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { DrizzleAgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import { DrizzleAgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
@@ -23,6 +24,7 @@ export class AgentQuestionsDatabase {
   readonly database: PostgresDatabase;
   readonly questions: DrizzleAgentQuestionRepository;
   readonly links: DrizzleAgentQuestionLinkRepository;
+  readonly tickets: DrizzleAgentQuestionTickets;
 
   private constructor(
     props: z.input<typeof agentQuestionsDatabasePropsSchema>,
@@ -36,6 +38,9 @@ export class AgentQuestionsDatabase {
       database: this.database,
     });
     this.links = new DrizzleAgentQuestionLinkRepository({
+      database: this.database,
+    });
+    this.tickets = new DrizzleAgentQuestionTickets({
       database: this.database,
     });
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import { SampleActivity } from './support/sample-activity.ts';
 import { SampleObjectives } from './support/sample-objectives.ts';
 import { SampleTasks } from './support/sample-tasks.ts';
 
@@ -213,17 +214,32 @@ describe('ObjectiveDetail work across epics', () => {
   });
 });
 
-describe('ObjectiveDetail artifacts', () => {
-  it('has none until a later source fills the list', () => {
-    expect(
-      new ObjectiveDetail({ objective: SampleObjectives.epic() }).artifacts,
-    ).toEqual([]);
-    expect(
-      new ObjectiveDetail({
-        objective: SampleObjectives.epic(),
-        artifacts: [{ id: 'a1', title: 'Plan', href: '/artifacts/a1' }],
-      }).artifacts,
-    ).toHaveLength(1);
+describe('ObjectiveDetail activity', () => {
+  it('has no artifacts and nothing waiting until the agents publish or ask', () => {
+    const detail = new ObjectiveDetail({ objective: SampleObjectives.epic() });
+
+    expect(detail.artifacts).toEqual([]);
+    expect(detail.waiting).toEqual([]);
+    expect(detail.artifactsHeading).toEqual({
+      count: 0,
+      summary: '0 · no open comments',
+    });
+  });
+
+  it('words the artifacts and the questions waiting from what the agents sent', () => {
+    const detail = new ObjectiveDetail({
+      objective: SampleObjectives.epic(),
+      activity: SampleActivity.of(),
+    });
+
+    expect(detail.artifacts.map(({ title }) => title)).toEqual([
+      'Settings page',
+      'Empty states',
+    ]);
+    expect(detail.waiting.map(({ question }) => question)).toEqual([
+      'Tabs or sections?',
+    ]);
+    expect(detail.artifactsHeading.summary).toBe('2 · 3 open comments');
   });
 });
 

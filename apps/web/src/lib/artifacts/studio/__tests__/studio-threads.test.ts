@@ -29,6 +29,8 @@ describe('StudioThreads', () => {
       comments: [comment({})],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
     });
 
     expect(thread).toMatchObject({
@@ -58,6 +60,8 @@ describe('StudioThreads', () => {
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
     });
 
     expect(thread).toMatchObject({
@@ -66,7 +70,9 @@ describe('StudioThreads', () => {
       pinned: true,
     });
   });
+});
 
+describe('StudioThreads filtering', () => {
   it('leaves out the comments on the question’s other artifacts', () => {
     const threads = StudioThreads.of({
       comments: [
@@ -79,6 +85,8 @@ describe('StudioThreads', () => {
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
     });
 
     expect(threads.map(({ id }) => id)).toEqual([
@@ -101,6 +109,8 @@ describe('StudioThreads progress', () => {
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
     });
 
     expect(addressed).toMatchObject({
@@ -110,7 +120,9 @@ describe('StudioThreads progress', () => {
     });
     expect(resolved).toMatchObject({ state: 'resolved', status: 'Resolved' });
   });
+});
 
+describe('StudioThreads order', () => {
   it('lists the oldest comment first', () => {
     const threads = StudioThreads.of({
       comments: [
@@ -123,8 +135,90 @@ describe('StudioThreads progress', () => {
       ],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
     });
 
     expect(threads.map(({ number }) => number)).toEqual([1, 2]);
+  });
+});
+
+describe('StudioThreads detached comments', () => {
+  it('says a pinned comment is not attached in the shown version when the frame reports it detached', () => {
+    const [thread] = StudioThreads.of({
+      comments: [
+        comment({
+          version: 2,
+          variantKey: 'A',
+          anchor: {
+            selector: '#legacy',
+            textSnippet: 'Legacy',
+            box: { x: 0, y: 0, width: 10, height: 10 },
+            viewportWidth: 420,
+          },
+        }),
+      ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      agent: 'juniper',
+      shownVersion: 4,
+      detached: new Set([1]),
+    });
+
+    expect(thread).toMatchObject({
+      state: 'detached',
+      status: 'Not attached in v4',
+      detail:
+        'Made on v2. Nothing in v4 matches that element, so it has no pin.',
+    });
+  });
+
+  it('keeps See vN for a detached comment a version addressed, and never calls a general note detached', () => {
+    const anchor = {
+      selector: '#legacy',
+      textSnippet: 'Legacy',
+      box: { x: 0, y: 0, width: 10, height: 10 },
+      viewportWidth: 420,
+    };
+    const [pinned, note] = StudioThreads.of({
+      comments: [
+        comment({ status: 'addressed', addressedInVersion: 3, anchor }),
+        comment({
+          id: 'f0000000-0000-4000-8000-000000000002',
+          number: 2,
+          createdAt: new Date('2026-12-04T13:00:00.000Z'),
+        }),
+      ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      agent: 'juniper',
+      shownVersion: 4,
+      detached: new Set([1, 2]),
+    });
+
+    expect(pinned).toMatchObject({ state: 'detached', seeVersion: 3 });
+    expect(note).toMatchObject({ state: 'waiting', seeVersion: null });
+  });
+});
+
+describe('StudioThreads See vN', () => {
+  it('offers See vN for a comment a version addressed, and not once it is resolved', () => {
+    const [addressed, resolved] = StudioThreads.of({
+      comments: [
+        comment({ status: 'addressed', addressedInVersion: 3 }),
+        comment({
+          id: 'f0000000-0000-4000-8000-000000000002',
+          number: 2,
+          status: 'resolved',
+          addressedInVersion: 3,
+          createdAt: new Date('2026-12-04T13:00:00.000Z'),
+        }),
+      ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
+    });
+
+    expect(addressed?.seeVersion).toBe(3);
+    expect(resolved?.seeVersion).toBeNull();
   });
 });

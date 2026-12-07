@@ -46,7 +46,7 @@ test('the top bar has the way back, the question, who asked and when, and the sw
   await expect(
     bar.getByRole('button', { name: 'v3 of 3', exact: true }),
   ).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Comment' })).toHaveCount(0);
+  await expect(studio.commentButton()).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('Compare shows each variant in a labelled frame, with Recommended and Choose this', async () => {

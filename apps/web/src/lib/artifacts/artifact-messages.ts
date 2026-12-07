@@ -169,6 +169,14 @@ export const artifactPinsMessageSchema = z.object({
 
 export type ArtifactPinsMessage = z.infer<typeof artifactPinsMessageSchema>;
 
+/** Scrolls the frame to the pin with this number. */
+export const artifactFocusMessageSchema = z.object({
+  type: z.literal('focus'),
+  number: pinNumberSchema,
+});
+
+export type ArtifactFocusMessage = z.infer<typeof artifactFocusMessageSchema>;
+
 /** The messages between Dash and an artifact's frame. */
 export interface ArtifactMessages {
   /** The event a message carries when it came from `frame` itself with `nonce` and says something Dash knows, or null. */
@@ -183,6 +191,8 @@ export interface ArtifactMessages {
   picker(on: boolean): ArtifactPickerMessage;
   /** The message that has the frame pin `pins`, replacing any it drew before. */
   pins(pins: ArtifactPinsMessage['pins']): ArtifactPinsMessage;
+  /** The message that scrolls the frame to the pin numbered `number`. */
+  focus(number: number): ArtifactFocusMessage;
 }
 
 /**
@@ -218,6 +228,10 @@ export class NonceArtifactMessages implements ArtifactMessages {
 
   pins(pins: ArtifactPinsMessage['pins']): ArtifactPinsMessage {
     return artifactPinsMessageSchema.parse({ type: 'pins', pins });
+  }
+
+  focus(number: number): ArtifactFocusMessage {
+    return artifactFocusMessageSchema.parse({ type: 'focus', number });
   }
 }
 

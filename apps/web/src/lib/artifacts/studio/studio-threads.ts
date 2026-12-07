@@ -2,7 +2,8 @@ import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-commen
 import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
 
 /** How a comment stands, as its thread says it. */
-export type StudioThreadState = 'waiting' | 'addressed' | 'resolved';
+export type StudioThreadState =
+  'waiting' | 'addressed' | 'detached' | 'resolved';
 
 /** One comment in the rail. */
 export interface StudioThread {
@@ -21,6 +22,8 @@ export interface StudioThread {
   status: string;
   /** What the person can expect next, `null` once there is nothing to add. */
   detail: string | null;
+  /** The version that addressed the comment, which “See vN” shows, `null` while none has. */
+  seeVersion: number | null;
 }
 
 /** The comments of an artifact as the Studio rail lists them. */
@@ -30,6 +33,10 @@ export class StudioThreads {
     comments: readonly ArtifactComment[];
     artifactId: string;
     agent: string;
+    /** The version the frames show, which a comment that lost its pin names. */
+    shownVersion: number;
+    /** The numbers of the comments a frame reported it found no element for. */
+    detached: ReadonlySet<number>;
   }): StudioThread[] {
     return props.comments
       .filter(({ artifactId }) => artifactId === props.artifactId)
@@ -39,16 +46,26 @@ export class StudioThreads {
           left.number - right.number,
       )
       .map((comment) =>
-        StudioThreads.threadOf({ comment, agent: props.agent }),
+        StudioThreads.threadOf({
+          comment,
+          agent: props.agent,
+          shownVersion: props.shownVersion,
+          detached: props.detached,
+        }),
       );
   }
 
   private static threadOf(props: {
     comment: ArtifactComment;
     agent: string;
+    shownVersion: number;
+    detached: ReadonlySet<number>;
   }): StudioThread {
     const { comment, agent } = props;
-    const state = StudioThreads.stateOf(comment);
+    const state = StudioThreads.stateOf({
+      comment,
+      detached: props.detached.has(comment.number),
+    });
     return {
       id: comment.id,
       number: comment.number,
@@ -61,12 +78,23 @@ export class StudioThreads {
       snippet: comment.anchor?.textSnippet ?? null,
       pinned: comment.anchor !== null,
       state,
-      ...StudioThreads.progressOf({ comment, state, agent }),
+      seeVersion: state === 'resolved' ? null : comment.addressedInVersion,
+      ...StudioThreads.progressOf({
+        comment,
+        state,
+        agent,
+        shownVersion: props.shownVersion,
+      }),
     };
   }
 
-  private static stateOf(comment: ArtifactComment): StudioThreadState {
+  private static stateOf(props: {
+    comment: ArtifactComment;
+    detached: boolean;
+  }): StudioThreadState {
+    const { comment } = props;
     if (comment.status === 'resolved') return 'resolved';
+    if (comment.anchor !== null && props.detached) return 'detached';
     return comment.status === 'addressed' ? 'addressed' : 'waiting';
   }
 
@@ -74,10 +102,20 @@ export class StudioThreads {
     comment: ArtifactComment;
     state: StudioThreadState;
     agent: string;
+    shownVersion: number;
   }): Pick<StudioThread, 'status' | 'detail'> {
     const { comment, agent } = props;
     if (props.state === 'resolved') {
       return { status: StudioWording.RESOLVED, detail: null };
+    }
+    if (props.state === 'detached') {
+      return {
+        status: StudioWording.notAttached(props.shownVersion),
+        detail: StudioWording.notAttachedDetail({
+          made: comment.version,
+          shown: props.shownVersion,
+        }),
+      };
     }
     if (props.state === 'addressed' && comment.addressedInVersion !== null) {
       return {

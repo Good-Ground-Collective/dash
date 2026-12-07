@@ -225,3 +225,26 @@ describe('ArtifactThumbnails on wide-only artifacts and the Open button', () => 
     );
   });
 });
+
+describe('ArtifactsWording comments', () => {
+  it('writes the picker lines, as the status bar says them', () => {
+    expect(ArtifactsWording.PICKER_ON).toBe(
+      'Picker on: hover to outline, click an element to comment',
+    );
+    expect(ArtifactsWording.PICKER_ON_PHONE).toBe(
+      'Tap an element to comment. Tap Comment again to stop.',
+    );
+  });
+
+  it('writes the composer’s heading, prompt and destination', () => {
+    expect(ArtifactsWording.commentOn('A · Dense table')).toBe(
+      'Comment on A · Dense table',
+    );
+    expect(ArtifactsWording.commentPrompt('juniper')).toBe(
+      'What should juniper change here?',
+    );
+    expect(ArtifactsWording.commentGoes({ agent: 'juniper', version: 3 })).toBe(
+      'Goes to juniper with the element and v3',
+    );
+  });
+});

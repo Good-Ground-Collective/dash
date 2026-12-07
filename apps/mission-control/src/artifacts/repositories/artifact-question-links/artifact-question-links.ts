@@ -1,10 +1,11 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { ArtifactRecord } from '#src/artifacts/contracts/artifact-records.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 /** Reads and writes which questions an artifact is attached to. */
 export class ArtifactQuestionLinks {
@@ -53,6 +54,36 @@ export class ArtifactQuestionLinks {
       })
       .from(artifactQuestionTable)
       .where(inArray(artifactQuestionTable.questionId, props.questionIds))
+      .orderBy(
+        asc(artifactQuestionTable.createdAt),
+        asc(artifactQuestionTable.questionId),
+      );
+  }
+
+  /** Every link of any of the artifacts, oldest first, then by question id, each with the ticket its question names, or null. */
+  static async forArtifacts(props: {
+    executor: DatabaseExecutor;
+    artifactIds: string[];
+  }): Promise<
+    { artifactId: string; questionId: string; ticket: string | null }[]
+  > {
+    if (props.artifactIds.length === 0) {
+      return [];
+    }
+    return props.executor
+      .select({
+        artifactId: artifactQuestionTable.artifactId,
+        questionId: artifactQuestionTable.questionId,
+        ticket: sql<
+          string | null
+        >`${agentQuestionTable.message}->'payload'->'links'->>'ticket'`,
+      })
+      .from(artifactQuestionTable)
+      .innerJoin(
+        agentQuestionTable,
+        eq(agentQuestionTable.id, artifactQuestionTable.questionId),
+      )
+      .where(inArray(artifactQuestionTable.artifactId, props.artifactIds))
       .orderBy(
         asc(artifactQuestionTable.createdAt),
         asc(artifactQuestionTable.questionId),

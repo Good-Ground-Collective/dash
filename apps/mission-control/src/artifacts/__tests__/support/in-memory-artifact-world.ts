@@ -4,6 +4,7 @@ import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-me
 import { InMemoryArtifactObjects } from '#src/artifacts/__tests__/support/in-memory-artifact-objects.ts';
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
 import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
+import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
 import type { ArtifactWorld } from '#src/artifacts/__tests__/support/artifact-world.ts';
 
 /** The artifact repositories held in memory. */
@@ -17,6 +18,8 @@ export class InMemoryArtifactWorld implements ArtifactWorld {
     artifacts: this.artifacts,
   });
 
+  readonly tickets = new InMemoryArtifactTickets({ artifacts: this.artifacts });
+
   async question(): Promise<string> {
     const id = randomUUID();
     this.artifacts.links.open(id);
@@ -25,5 +28,11 @@ export class InMemoryArtifactWorld implements ArtifactWorld {
 
   async closeQuestion(questionId: string): Promise<void> {
     this.artifacts.links.close(questionId);
+  }
+
+  async questionAbout(ticket: string): Promise<string> {
+    const questionId = await this.question();
+    this.tickets.knowQuestionTicket({ questionId, ticket });
+    return questionId;
   }
 }

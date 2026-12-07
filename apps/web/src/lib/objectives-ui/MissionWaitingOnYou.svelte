@@ -39,7 +39,7 @@
         class="answer"
         type="button"
         onclick={() => {
-          questionStack.open(question.item.id);
+          questionStack.open({ itemId: question.item.id });
         }}
       >
         Answer

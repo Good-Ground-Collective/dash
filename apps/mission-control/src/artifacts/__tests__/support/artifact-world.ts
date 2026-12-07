@@ -5,6 +5,7 @@ import type {
   ArtifactCommentInput,
   ArtifactComments,
 } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
@@ -25,10 +26,13 @@ export interface ArtifactWorld {
   readonly artifacts: Artifacts;
   readonly renders: ArtifactRenders;
   readonly comments: ArtifactComments;
+  readonly tickets: ArtifactTickets;
   /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
   question(): Promise<string>;
   /** Closes a question, so a comment on its artifact no longer names it. */
   closeQuestion(questionId: string): Promise<void>;
+  /** Makes a question `artifactPrincipals.first` asked about `ticket`, and answers its id. */
+  questionAbout(ticket: string): Promise<string>;
 }
 
 /** Calls to the repositories as the tests make them. */

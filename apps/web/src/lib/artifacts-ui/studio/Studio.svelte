@@ -1,8 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
-  import { StudioThreads } from '#lib/artifacts/studio/studio-threads.ts';
+  import {
+    StudioThreads,
+    type StudioThread,
+  } from '#lib/artifacts/studio/studio-threads.ts';
   import {
     StudioViewModel,
     type StudioViewChoice,
@@ -42,6 +46,8 @@
     onlater: () => void;
   } = $props();
 
+  const commenting = new CommentPickerSvelte();
+
   let view = $state<StudioViewChoice>(StudioViewModel.COMPARE);
   let widthChoice = $state<StudioWidth | null>(null);
   let viewing = $state<number | null>(null);
@@ -76,6 +82,8 @@
       comments: comments.comments ?? [],
       artifactId: artifact?.artifactId ?? '',
       agent,
+      shownVersion: model?.shownVersion ?? artifact?.version ?? 0,
+      detached: commenting.detached,
     }),
   );
 
@@ -127,6 +135,41 @@
     );
   }
 
+  $effect(() => {
+    void commenting.pending;
+    comments.clearCommentFailure();
+  });
+
+  async function postComment(body: string): Promise<boolean> {
+    const picked = commenting.pending;
+    if (picked === null || artifact === null) return false;
+    const taken = await comments.postPinned({
+      artifactId: artifact.artifactId,
+      version: picked.version,
+      variantKey: picked.variantKey,
+      body,
+      anchor: picked.anchor,
+    });
+    if (taken) commenting.cancelPick(picked);
+    return taken;
+  }
+
+  function selectThread(thread: StudioThread): void {
+    if (thread.pinned) commenting.focusPin(thread.number);
+  }
+
+  function resolveThread(thread: StudioThread): void {
+    if (artifact === null) return;
+    void comments.resolve({
+      artifactId: artifact.artifactId,
+      commentId: thread.id,
+    });
+  }
+
+  function onEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && commenting.escape()) event.preventDefault();
+  }
+
   function postNote(body: string): Promise<boolean> {
     if (artifact === null || model === null) return Promise.resolve(false);
     return comments.postNote({
@@ -136,6 +179,8 @@
     });
   }
 </script>
+
+<svelte:window onkeydown={onEscape} />
 
 <div class="studio" data-part="studio">
   <StudioTopBar
@@ -152,12 +197,21 @@
       updatedTo = null;
     }}
     onversion={chooseVersion}
+    picking={commenting.pickerOn}
+    ontogglepicker={() => commenting.toggle()}
   />
   <div class="body">
     {#if artifact !== null && model !== null}
       <StudioStage
         {model}
+        artifactId={artifact.artifactId}
         artifactTitle={artifact.title}
+        {agent}
+        comments={comments.comments ?? []}
+        {commenting}
+        posting={comments.posting}
+        postFailed={comments.commentFailed}
+        onpostcomment={postComment}
         {updatedTo}
         onselect={onSelect}
         oncomment={onComment}
@@ -176,6 +230,15 @@
       commentsUnreadable={comments.comments === null}
       posting={comments.posting}
       noteFailed={comments.noteFailed}
+      focusedNumber={commenting.focus?.target === 'thread'
+        ? commenting.focus.number
+        : null}
+      focusTick={commenting.focus?.tick ?? 0}
+      onselectthread={selectThread}
+      onsee={chooseVersion}
+      onresolve={resolveThread}
+      resolving={comments.resolving}
+      resolveFailed={comments.resolveFailed}
       onpostnote={postNote}
       {onsend}
       {onlater}

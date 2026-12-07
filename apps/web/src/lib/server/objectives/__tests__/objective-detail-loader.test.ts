@@ -4,6 +4,7 @@ import {
   MissionControlObjectiveDetailLoader,
   type ObjectiveDetailPageEvent,
 } from '#lib/server/objectives/objective-detail-loader.ts';
+import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activity.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 
@@ -29,6 +30,7 @@ class DetailVisit {
       viewer: Viewer | null;
       answer?: () => Response;
       mission?: () => Response;
+      activity?: () => Response;
     },
   ) {}
 
@@ -40,6 +42,12 @@ class DetailVisit {
       fetch: async (input) => {
         const url = new URL(String(input));
         this.queries.push(`${url.pathname}${url.search}`);
+        if (url.pathname.endsWith('/activity')) {
+          return (
+            this.props.activity ??
+            (() => Response.json({ artifacts: [], waiting: [] }))
+          )();
+        }
         if (url.pathname.endsWith('/mission')) {
           return (
             this.props.mission ?? (() => Response.json({ mission: null }))
@@ -100,7 +108,11 @@ describe('MissionControlObjectiveDetailLoader', () => {
       }).event,
     );
 
-    expect(data).toEqual({ detail: { status: 'failed' }, mission: null });
+    expect(data).toEqual({
+      detail: { status: 'failed' },
+      mission: null,
+      activity: { artifacts: [], waiting: [] },
+    });
   });
 
   it('sends a signed-out visitor to sign in and back', async () => {
@@ -188,5 +200,41 @@ describe('MissionControlObjectiveDetailLoader initiative mission', () => {
     );
 
     expect(data.mission).toBeNull();
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader activity', () => {
+  it('reads what the agents published and wait on alongside the objectives', async () => {
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      activity: () =>
+        Response.json(JSON.parse(JSON.stringify(SampleActivity.of()))),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.activity.artifacts.map(({ title }) => title)).toEqual([
+      'Settings page',
+      'Empty states',
+    ]);
+    expect(data.activity.waiting).toHaveLength(1);
+    expect(visit.queries).toContain('/objectives/E_1/activity');
+  });
+
+  it('shows the empty state when the activity read fails, without failing the page', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        activity: () => new Response('down', { status: 503 }),
+      }).event,
+    );
+
+    expect(data.detail.status).toBe('loaded');
+    expect(data.activity).toEqual({ artifacts: [], waiting: [] });
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

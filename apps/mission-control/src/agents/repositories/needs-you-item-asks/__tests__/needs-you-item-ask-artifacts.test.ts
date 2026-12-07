@@ -56,6 +56,7 @@ class AskFixtures {
       version: n,
       title: 'Login',
       kind: 'html' as const,
+      links: null,
       widths: ['compact' as const, 'wide' as const],
       variants: [
         {

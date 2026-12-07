@@ -47,7 +47,7 @@
     {sender}
     {sheet}
     opener={stack.opener}
-    startItemId={stack.startItemId}
+    start={stack.start}
     {now}
     onClose={() => stack.close()}
   />

@@ -43,6 +43,10 @@ export class InMemoryArtifacts implements Artifacts {
     this.recordedListeners.push(listener);
   }
 
+  all(): ArtifactRecord[] {
+    return [...this.artifacts.values()];
+  }
+
   /** The recorded versions still pending, in the order they were recorded. */
   pendingVersions(): ArtifactVersionRecord[] {
     return this.versionRecords.filter(({ status }) => status === 'pending');
@@ -84,6 +88,7 @@ export class InMemoryArtifacts implements Artifacts {
       version: props.version,
       title: props.title,
       kind: props.kind,
+      links: props.links,
       widths: props.widths,
       variants: props.variants,
       addresses: props.addresses,
@@ -226,13 +231,21 @@ export class InMemoryArtifacts implements Artifacts {
   async historiesForQuestions(props: {
     questionIds: string[];
   }): Promise<ArtifactHistory[]> {
-    const artifacts = [...this.artifacts.values()]
+    const artifacts = this.all()
       .filter((artifact) =>
         this.links
           .questionIdsOf(artifact.id)
           .some((id) => props.questionIds.includes(id)),
       )
       .sort(ArtifactOrder.oldestFirst);
+    return this.historiesOf(artifacts, props.questionIds);
+  }
+
+  /** Each artifact with its versions and renders, and the questions it is attached to, oldest link first: only those among `questionIds` when given. */
+  historiesOf(
+    artifacts: ArtifactRecord[],
+    questionIds?: readonly string[],
+  ): Promise<ArtifactHistory[]> {
     return Promise.all(
       artifacts.map(async (artifact) => {
         const versions = await this.versions({ artifactId: artifact.id });
@@ -247,7 +260,7 @@ export class InMemoryArtifacts implements Artifacts {
           artifact,
           questionIds: this.links
             .questionIdsOf(artifact.id)
-            .filter((id) => props.questionIds.includes(id)),
+            .filter((id) => questionIds?.includes(id) ?? true),
           versions,
           renders: renders.flat(),
         };

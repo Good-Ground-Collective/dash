@@ -505,6 +505,13 @@ function dashArtifactPicker(config) {
     post({ type: 'pins-resolved', attached, detached });
   }
 
+  function focusPin(number) {
+    const pin = pins.find((candidate) => candidate.number === number);
+    if (pin !== undefined && typeof pin.element.scrollIntoView === 'function') {
+      pin.element.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+  }
+
   window.addEventListener('message', (event) => {
     const message = event.data;
     if (
@@ -518,6 +525,8 @@ function dashArtifactPicker(config) {
       setPicker(message.on);
     } else if (message.type === 'pins' && Array.isArray(message.pins)) {
       setPins(message.pins.slice(0, maxPins).filter(isPin));
+    } else if (message.type === 'focus' && Number.isInteger(message.number)) {
+      focusPin(message.number);
     }
   });
 
