@@ -177,6 +177,26 @@ describe.each(subjects)('questions near a ticket ($label)', (subject) => {
   );
 });
 
+describe.each(subjects)('questions under many tickets ($label)', (subject) => {
+  it.skipIf(subject.skip)(
+    'takes more tickets than Postgres has bind parameters',
+    async () => {
+      await subject.reset();
+      const item = await subject.needsYouItemId();
+      const asked = await Asked.about(subject, 'acme/app#4999', item);
+
+      const matches = await subject.tickets().openForTicketRefs({
+        ownerUserId: questionIds.ada,
+        refs: new Set(
+          Array.from({ length: 5000 }, (_, index) => `acme/app#${index}`),
+        ),
+      });
+
+      expect(matches.map(({ question }) => question.id)).toEqual([asked]);
+    },
+  );
+});
+
 describe.each(subjects)(
   'questions a Needs you item asks ($label)',
   (subject) => {

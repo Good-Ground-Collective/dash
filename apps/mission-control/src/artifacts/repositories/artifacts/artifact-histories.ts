@@ -125,10 +125,7 @@ export class ArtifactHistories {
     ownerUserId: string;
     patterns: string[];
   }) {
-    const anyPattern = sql`any(array[${sql.join(
-      props.patterns.map((pattern) => sql`${pattern}`),
-      sql`, `,
-    )}]::text[])`;
+    const anyPattern = sql`any(${sql.param(props.patterns)}::text[])`;
 
     return props.executor
       .select({

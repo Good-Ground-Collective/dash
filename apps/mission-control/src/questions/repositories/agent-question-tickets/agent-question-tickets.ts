@@ -60,10 +60,7 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
           eq(serviceProfileTable.ownerUserId, props.ownerUserId),
           eq(agentQuestionTable.status, 'open'),
           isNotNull(agentQuestionTable.needsYouItemId),
-          sql`regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike any(array[${sql.join(
-            patterns.map((pattern) => sql`${pattern}`),
-            sql`, `,
-          )}]::text[])`,
+          sql`regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike any(${sql.param(patterns)}::text[])`,
         ),
       )
       .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));

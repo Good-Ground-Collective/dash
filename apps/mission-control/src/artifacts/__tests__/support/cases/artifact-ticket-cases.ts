@@ -129,6 +129,22 @@ export class ArtifactTicketCases {
 
       expect(matches).toEqual([]);
     });
+
+    it('takes more tickets than Postgres has bind parameters', async () => {
+      await ArtifactTicketCases.accepted(world(), 1, {
+        links: { ticket: ticketUrl },
+      });
+
+      const matches = await world().tickets.forTicketRefs({
+        ownerUserId: artifactPrincipals.owner,
+        refs: new Set(
+          Array.from({ length: 5000 }, (_, index) => `acme/app#${index}`),
+        ),
+        limit: 20,
+      });
+
+      expect(matches.map(({ ref }) => ref)).toEqual(['acme/app#11']);
+    });
   }
 
   private static questionTickets(world: () => ArtifactWorld): void {
