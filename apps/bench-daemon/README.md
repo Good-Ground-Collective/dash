@@ -308,15 +308,14 @@ exactly as the hooks' relay does, so either can take over from the other.
   later one while the daemon runs, is answered in its inbox as refused, with the
   issue `The artifact will never arrive.` at the path that names the artifact,
   and set aside, but only once Dash has answered `409` for that question on its
-  own and named that artifact in the answer's `artifactIds`, since Dash may
-  hold an accepted earlier version of the artifact and take the question. The
-  refusal is written first; one that cannot be written is logged and the
-  question is set aside all the same, as an unwritable inbox cannot carry an
-  answer either. A question is not refused once the agent
-  publishes the artifact again and Dash takes it, or while another envelope for
-  the artifact waits in the outbox. The hooks' relay refuses such a question the
-  same way, and also catches one whose artifact was rejected before the relay
-  started.
+  own and named that artifact in the answer's `artifactIds`, since Dash may hold
+  an accepted earlier version of the artifact and take the question. The refusal
+  is written first; one that cannot be written is logged and the question is set
+  aside all the same, as an unwritable inbox cannot carry an answer either. A
+  question is not refused once the agent publishes the artifact again and Dash
+  takes it, or while another envelope for the artifact waits in the outbox. The
+  hooks' relay refuses such a question the same way, and also catches one whose
+  artifact was rejected before the relay started.
   A refused key behaves as it does for the mailbox; a network error, a 5xx, or a
   `409` from the mailbox (content it was told Dash holds is gone, so the confirmed
   hashes are forgotten) keeps every file and retries. A `409` for a batch of
