@@ -42,6 +42,16 @@ const pathCasesSchema = z.object({
       sessionDescriptorFile: z.string(),
     }),
   ),
+  readers: z.array(
+    z.object({
+      env: environmentSchema,
+      home: z.string(),
+      reader: z.string(),
+      readersDirectory: z.string(),
+      readerFile: z.string(),
+    }),
+  ),
+  invalidReaders: z.array(z.string()),
 });
 
 const cases = pathCasesSchema.parse(
@@ -112,6 +122,25 @@ describe('SessionMailbox', () => {
     expect(
       () => new SessionMailbox({ root: 'relative', sessionId: 'x' }),
     ).toThrow(MailboxPathError);
+  });
+});
+
+describe('SessionMailbox readers', () => {
+  it.each(cases.readers)('paths: $reader', (expected) => {
+    const root = SessionMailbox.root(expected.env, expected.home);
+
+    expect(SessionMailbox.readersDirectory(root)).toBe(
+      expected.readersDirectory,
+    );
+    expect(SessionMailbox.readerFile(root, expected.reader)).toBe(
+      expected.readerFile,
+    );
+  });
+
+  it.each(cases.invalidReaders)('refuses the reader name %j', (reader) => {
+    expect(() => SessionMailbox.readerFile('/state', reader)).toThrow(
+      MailboxPathError,
+    );
   });
 });
 

@@ -17,6 +17,7 @@ var ErrInvalidMailboxID = errors.New("invalid mailbox id")
 var (
 	unsafeStemCharacters = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 	fileIDPattern        = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	readerNamePattern    = regexp.MustCompile(`^[a-z0-9-]+$`)
 	contentHashPattern   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	inboxFileNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.answer|\.v[0-9]+\.status|\.comment)\.json$`)
 )
@@ -139,4 +140,29 @@ func InboxFile(sessionDirectory, fileName string) (string, error) {
 // SessionDescriptorFile is the optional session.json naming the session's role.
 func SessionDescriptorFile(sessionDirectory string) string {
 	return filepath.Join(sessionDirectory, "session.json")
+}
+
+// ReadersDirectory is the folder under root holding one lease file per mailbox
+// reader. A session stem never contains a dot, so it cannot be a session folder.
+func ReadersDirectory(root string) string {
+	return filepath.Join(root, "readers.d")
+}
+
+// ReaderFile is the lease file of the reader with this name, such as
+// hooks-relay or bench-daemon.
+func ReaderFile(root, reader string) (string, error) {
+	if !readerNamePattern.MatchString(reader) {
+		return "", fmt.Errorf("%w: reader name %q", ErrInvalidMailboxID, reader)
+	}
+
+	return filepath.Join(ReadersDirectory(root), reader+".json"), nil
+}
+
+// ReaderLease is the content of a reader's lease file. A writer treats any
+// lease whose ExpiresAt is in the future as a reader being present.
+type ReaderLease struct {
+	Reader    string `json:"reader"`
+	PID       int    `json:"pid"`
+	RenewedAt string `json:"renewedAt"`
+	ExpiresAt string `json:"expiresAt"`
 }

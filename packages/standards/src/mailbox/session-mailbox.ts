@@ -7,6 +7,7 @@ import {
 } from '#src/mailbox/session-mailbox-props.js';
 
 const fileIdPattern = /^[\w-]+$/;
+const readerPattern = /^[a-z0-9-]+$/;
 const sha256Pattern = /^[0-9a-f]{64}$/;
 
 /** Where one session's mailbox lives: `outbox/` carries messages from the agent to Dash, `inbox/` carries answers back. */
@@ -124,6 +125,22 @@ export class SessionMailbox {
     }
 
     return path.join(home, '.local', 'state', 'agentic');
+  }
+
+  /** The folder holding one lease file per reader, beside the session folders; a session stem never contains `.`, so it can't be one. */
+  static readersDirectory(root: string): string {
+    return path.join(root, 'readers.d');
+  }
+
+  /** The lease file of the reader with this name, such as `hooks-relay` or `bench-daemon`. */
+  static readerFile(root: string, reader: string): string {
+    if (!readerPattern.test(reader)) {
+      throw new MailboxPathError(
+        `A reader name holds only lowercase letters, digits and "-": ${JSON.stringify(reader)}`,
+      );
+    }
+
+    return path.join(SessionMailbox.readersDirectory(root), `${reader}.json`);
   }
 
   /** The session ID with every character outside `[A-Za-z0-9_-]` replaced by `_`. */

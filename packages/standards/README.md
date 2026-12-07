@@ -117,18 +117,33 @@ An `agent.artifact` carries no content, only a SHA-256 for each variant. The byt
 - **Writing.** The writer creates a dot-prefixed temporary file in `artifacts/`, then renames it to the final name, with mode `0600`, as for every other mailbox file. It writes the content **before** the envelope that references it, so a reader that sees the envelope always finds the file.
 - **Cleaning up.** The forwarder deletes a content file only once no remaining outbox envelope references its hash. Two variants, or two versions, with the same bytes share one file.
 
+### Session mailbox: readers
+
+A writer that puts a question into a mailbox needs to know that something reads it. Every reader of the mailboxes keeps a **reader lease**: one small file in the mailbox root, not in a session folder, because a reader scans every session. (This is not Dash's "I'm away" flag, which the owner sets.)
+
+- **Location.** `<root>/readers.d/<reader>.json`, where `<reader>` matches `[a-z0-9-]+`: `hooks-relay` for the hooks relay and `bench-daemon` for the bench daemon. A session stem never contains `.`, so `readers.d` can't collide with a session folder.
+- **Shape.** `{ "reader": string, "pid": integer, "renewedAt": string, "expiresAt": string }`, the timestamps ISO 8601 UTC to the millisecond, such as `2026-12-07T10:00:00.000Z`. A reader may add fields; others ignore them.
+- **Renewal.** A running reader rewrites its lease about every 10 seconds with `expiresAt` 60 seconds ahead. A reader that can exit while still expected, such as the hooks relay between its idle exit and the next hook event, renews with a longer `expiresAt` (10 minutes) instead.
+- **Expiry.** A lease is fresh while `expiresAt` is in the future. A reader killed without cleanup leaves its file behind, and it stops counting once `expiresAt` passes. A reader that stops on purpose deletes its lease.
+- **Writing.** As for every mailbox file: a dot-prefixed temporary file in `readers.d/`, renamed into place, with `readers.d/` at mode `0700` and the file at `0600`.
+- **Reading.** A writer treats a missing folder, an expired lease, a dot-file and a file that doesn't parse as no reader. Any one fresh lease means a reader is present.
+
 ### Resolving paths
 
 Don't rebuild these rules by hand. TypeScript on Node uses the `./mailbox` subpath, which is separate from the main entry point because it imports `node:path` and the main entry point is bundled for the browser. Go uses the `standards` package.
 
 ```ts
 import {
+  ReaderLeases,
   SessionMailbox,
   sessionDescriptorSchema,
 } from '@good-ground-collective/agentic-communication-standards/mailbox';
 
 const root = SessionMailbox.root(process.env, os.homedir());
 const mailbox = new SessionMailbox({ root, sessionId });
+
+SessionMailbox.readerFile(root, 'hooks-relay');
+ReaderLeases.anyFresh(root, new Date());
 
 mailbox.outboxFile(envelope.id);
 mailbox.answerFile(questionId);
@@ -146,6 +161,7 @@ stop, err := standards.StopFile(directory, envelopeID)
 comment, err := standards.CommentFile(directory, envelopeID)
 status, err := standards.StatusFile(directory, artifactID, version)
 content, err := standards.ArtifactContentFile(directory, sha256)
+lease, err := standards.ReaderFile(root, "bench-daemon")
 ```
 
 A file ID holds only letters, digits, `_` and `-`, which every envelope and question ID does; both resolvers refuse anything else rather than build a path that leaves the folder.
