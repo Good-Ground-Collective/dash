@@ -309,6 +309,13 @@ exactly as the hooks' relay does, so either can take over from the other.
   so the daemon and a hooks relay never send the same mailbox at once. While the
   service is installed the hooks' relay stands down, and files wait in the
   outboxes for the daemon.
+- **Reader lease.** While it holds that claim the daemon keeps
+  `<mailbox root>/readers.d/bench-daemon.json` fresh, rewriting it every 10
+  seconds with an expiry 60 seconds ahead, so a writer of an `agent.question`
+  can tell the mailbox is read. It deletes the file when it gives up the claim
+  or stops; a daemon killed without cleanup stops counting once the expiry
+  passes. The folder is not a session, and the forwarder never lists it. The
+  format is in the standards package, "Session mailbox: readers".
 
 ### Bringing answers back and caching "I'm away"
 

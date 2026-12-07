@@ -74,6 +74,10 @@ type Forwarder struct {
 	// Dash only while this process is the sender. Nil signals nothing.
 	Holding *Holding
 
+	// Lease, when set, is the reader lease the Forwarder removes as it gives
+	// the claim up. Nil means there is none.
+	Lease *ReaderLease
+
 	// PollInterval is how often a caught-up Forwarder looks for new files.
 	// Zero means one second.
 	PollInterval time.Duration
@@ -174,10 +178,11 @@ func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
 	f.say("another process is sending the mailbox; taking over when it lets go")
 }
 
-// giveUpClaim lets go of the claim. It uses a context of its own, so the claim
-// is still given up when ctx is what ended Run.
+// giveUpClaim lets go of the claim, and of the reader lease with it. It uses a
+// context of its own, so the claim is still given up when ctx is what ended Run.
 func (f *Forwarder) giveUpClaim(ctx context.Context) {
 	f.Holding.Set(false)
+	f.Lease.Remove()
 	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 	if err := f.Claim.Release(releasing); err != nil {
