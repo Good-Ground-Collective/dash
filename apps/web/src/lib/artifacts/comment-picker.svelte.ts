@@ -1,4 +1,5 @@
 import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
+import type { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
 
 /** The element a person picked in a frame, which variant's frame it is in, and the version that document showed, which the comment on it belongs to even if the frame has since reloaded. */
 export interface PickedElement {
@@ -20,7 +21,7 @@ export interface CommentFocus {
   tick: number;
 }
 
-/** Picking an element to comment on, and following its comment as pins in the frames and threads in the rail. It holds whether picker mode is on, the element just picked, what each frame reported about its pins, and which pin or thread was last selected. It sends and stores nothing: the frames, the composer and Mission Control do that. Read the properties inside a reactive scope. */
+/** Picking an element to comment on, and following its comment as pins in the frames and threads in the rail. It holds whether picker mode is on, the element just picked, what each frame reported about its pins, and which pin or thread was last selected. It stores no comments itself: the frames, the composer and Mission Control do that, and `postPick` hands the pick to the comments store to send. Read the properties inside a reactive scope. */
 export class CommentPickerSvelte {
   private on = $state(false);
   private picked = $state.raw<PickedElement | null>(null);
@@ -83,6 +84,26 @@ export class CommentPickerSvelte {
   /** Drops the picked element only while `element` is still it, so a comment that finishes posting after a newer pick leaves that pick alone. */
   cancelPick(element: PickedElement): void {
     if (this.picked === element) this.picked = null;
+  }
+
+  /** Posts `body` as a comment on the pending pick through `comments`, then drops that pick if it posted. A post that fails after the pick was cancelled or replaced leaves no failure behind, since the composer now showing is not the one that failed. Resolves whether Mission Control took it, `false` with no pick. */
+  async postPick(props: {
+    comments: StudioCommentsSvelte;
+    artifactId: string;
+    body: string;
+  }): Promise<boolean> {
+    const picked = this.picked;
+    if (picked === null) return false;
+    const taken = await props.comments.postPinned({
+      artifactId: props.artifactId,
+      version: picked.version,
+      variantKey: picked.variantKey,
+      body: props.body,
+      anchor: picked.anchor,
+    });
+    if (taken) this.cancelPick(picked);
+    else if (this.picked !== picked) props.comments.clearCommentFailure();
+    return taken;
   }
 
   /** Handles Escape, from the keyboard or relayed by a frame: it closes the composer first, then ends picker mode. Returns whether it had something to end. */

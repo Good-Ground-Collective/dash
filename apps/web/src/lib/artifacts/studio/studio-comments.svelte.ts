@@ -43,7 +43,7 @@ export class StudioCommentsSvelte {
   private resolvingIds = $state.raw<ReadonlySet<string>>(new Set());
   private resolveFailedIds = $state.raw<ReadonlySet<string>>(new Set());
   private latestRequest = 0;
-  /** Reads numbered up to this began before a note that has since posted, so they may lack it and are dropped. */
+  /** Reads numbered up to this began before a note that has since posted or a comment that has since been resolved, so they may lack the note or list the comment open, and are dropped. */
   private staleThrough = 0;
   /** Posted notes, each with the last read that may have begun before it posted. A read no later than that may still lack the note, so the note is kept beside it. */
   private posted: { comment: ArtifactComment; through: number }[] = [];
@@ -119,7 +119,7 @@ export class StudioCommentsSvelte {
       if (request !== this.latestRequest || request <= this.staleThrough) {
         return;
       }
-      this.held = this.withPosted({ listed: lists.flat(), request });
+      this.held = this.withLocalWrites({ listed: lists.flat(), request });
     } catch {
       return;
     }
@@ -223,8 +223,8 @@ export class StudioCommentsSvelte {
     }
   }
 
-  /** `listed` with each posted note it may not have caught up with yet. A note leaves once a read that began after it posted returns, since that read speaks for it. */
-  private withPosted(props: {
+  /** `listed` with each local write it may not have caught up with yet: posted notes it lacks are added, and comments resolved here are shown resolved. A write leaves once a read that began after it finished returns, since that read speaks for it. */
+  private withLocalWrites(props: {
     listed: readonly ArtifactComment[];
     request: number;
   }): readonly ArtifactComment[] {

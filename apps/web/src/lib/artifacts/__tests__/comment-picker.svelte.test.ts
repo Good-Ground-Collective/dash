@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
+import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
+import { FakeCommentsBackend } from '#lib/artifacts/studio/__tests__/support/comments-backend.ts';
+import { artifactId } from '#lib/artifacts/studio/__tests__/support/comment-samples.ts';
 
 const element = {
   variantKey: 'A',
@@ -166,5 +169,95 @@ describe('CommentPickerSvelte focus', () => {
     expect(first).toMatchObject({ target: 'thread', number: 3 });
     expect(second?.tick).toBeGreaterThan(first?.tick ?? 0);
     expect(commenting.focus).toMatchObject({ target: 'pin', number: 3 });
+  });
+});
+
+class Stores {
+  static on(writes: FakeCommentsBackend['writes']) {
+    const backend = new FakeCommentsBackend();
+    return new StudioCommentsSvelte({
+      initial: [],
+      artifactIds: [artifactId],
+      reads: backend.reads,
+      writes,
+    });
+  }
+
+  static withHeldPost() {
+    const rejecters: ((error: Error) => void)[] = [];
+    const comments = Stores.on({
+      ...new FakeCommentsBackend().writes,
+      postPinned: () =>
+        new Promise((_resolve, reject) => {
+          rejecters.push(reject);
+        }),
+    });
+    return {
+      comments,
+      fail: () => rejecters.forEach((reject) => reject(new Error('down'))),
+    };
+  }
+}
+
+describe('CommentPickerSvelte posting the pick', () => {
+  it('drops the pick once the comment posts', async () => {
+    const backend = new FakeCommentsBackend();
+    const comments = Stores.on(backend.writes);
+    const commenting = new CommentPickerSvelte();
+    commenting.turnOn();
+    commenting.pick(element);
+
+    expect(
+      await commenting.postPick({ comments, artifactId, body: 'Hi' }),
+    ).toBe(true);
+
+    expect(commenting.pending).toBeNull();
+  });
+
+  it('refuses with no pick', async () => {
+    const comments = Stores.on(new FakeCommentsBackend().writes);
+
+    expect(
+      await new CommentPickerSvelte().postPick({
+        comments,
+        artifactId,
+        body: 'Hi',
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('CommentPickerSvelte a post that fails', () => {
+  it('keeps the failure while the failed pick is still the pending one', async () => {
+    const { comments, fail } = Stores.withHeldPost();
+    const commenting = new CommentPickerSvelte();
+    commenting.turnOn();
+    commenting.pick(element);
+
+    const posting = commenting.postPick({ comments, artifactId, body: 'Hi' });
+    fail();
+
+    expect(await posting).toBe(false);
+    expect(comments.commentFailed).toBe(true);
+    expect(commenting.pending).toEqual(element);
+  });
+
+  it('shows no failure in the composer of a newer pick', async () => {
+    const { comments, fail } = Stores.withHeldPost();
+    const commenting = new CommentPickerSvelte();
+    commenting.turnOn();
+    commenting.pick(element);
+
+    const posting = commenting.postPick({ comments, artifactId, body: 'Hi' });
+    commenting.cancel();
+    commenting.pick({
+      ...element,
+      anchor: { ...element.anchor, selector: '#b' },
+    });
+    fail();
+
+    expect(await posting).toBe(false);
+    expect(comments.commentFailed).toBe(false);
+    expect(commenting.pending?.anchor.selector).toBe('#b');
   });
 });
