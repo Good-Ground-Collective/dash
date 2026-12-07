@@ -139,6 +139,29 @@ describe('NeedsYouItemAskArtifacts version', () => {
     expect(artifact?.versionId).toBe('version-1');
     expect(artifact?.version).toBe(1);
   });
+
+  it('lists every accepted version with its id, so Studio can load an earlier one', () => {
+    const history = AskFixtures.historyOf([]);
+    const [artifact] = NeedsYouItemAskArtifacts.forQuestion({
+      histories: [
+        {
+          ...history,
+          versions: history.versions.map((version) => ({
+            ...version,
+            status: 'accepted' as const,
+          })),
+        },
+      ],
+      openComments: new Map(),
+      thumbnailOrigin: null,
+      questionId: AskFixtures.QUESTION_ID,
+    });
+
+    expect(artifact?.history).toEqual([
+      { version: 1, versionId: 'version-1' },
+      { version: 2, versionId: 'version-2' },
+    ]);
+  });
 });
 
 describe('NeedsYouItemAskArtifacts thumbnails that are not shown', () => {

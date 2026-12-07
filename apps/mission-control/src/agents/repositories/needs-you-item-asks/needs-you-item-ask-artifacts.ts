@@ -30,6 +30,10 @@ export class NeedsYouItemAskArtifacts {
           version: shown.version,
           versions: accepted.length,
           openComments: props.openComments.get(artifact.id) ?? 0,
+          history: accepted.map(({ version, id }) => ({
+            version,
+            versionId: id,
+          })),
           variants: shown.variants.map((variant) =>
             NeedsYouItemAskArtifacts.variantOf({
               variant,
