@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
+import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+
+class Samples {
+  static questionWith(links: {
+    repository?: string;
+    ticket?: string;
+  }): OpenQuestion {
+    const item = SampleNeedsYouItems.question({
+      id: 'aaaaaaaa-0000-4000-8000-000000000001',
+      openedAt: '2026-12-04T11:56:00.000Z',
+      links,
+    });
+    const [ask] = item.asks;
+    if (ask === undefined) throw new Error('The sample asks a question');
+    return { item, ask };
+  }
+}
+
+const { questionWith } = Samples;
+
+describe('StudioWording', () => {
+  it('writes the byline as agent, repository, ticket and age', () => {
+    expect(
+      StudioWording.byline({
+        question: questionWith({ repository: 'dash', ticket: '#109' }),
+        now: new Date('2026-12-04T12:00:00.000Z'),
+      }),
+    ).toBe('hooks-builder · dash · #109 · asked 4m ago');
+  });
+
+  it('leaves out what the agent did not link', () => {
+    expect(
+      StudioWording.byline({
+        question: questionWith({}),
+        now: new Date('2026-12-04T12:00:00.000Z'),
+      }),
+    ).toBe('hooks-builder · asked 4m ago');
+  });
+
+  it('writes the version button and the note for an earlier version', () => {
+    expect(StudioWording.versionOf({ shown: 3, latest: 3 })).toBe('v3 of 3');
+    expect(StudioWording.viewing({ shown: 1, latest: 3 })).toBe(
+      'Viewing v1 of 3',
+    );
+  });
+});

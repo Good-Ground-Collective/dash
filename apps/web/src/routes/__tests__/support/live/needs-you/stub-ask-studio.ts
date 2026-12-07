@@ -1,0 +1,79 @@
+import { StubAskArtifacts } from './stub-ask-artifacts.ts';
+import type { StubSession } from './needs-you-items.ts';
+import type { StubAskBody } from './stub-ask-items.ts';
+
+const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
+const artifactId = 'd0000000-0000-4000-8000-000000000041';
+
+/** The mockup question Studio shows: both widths, every earlier version listed, and the id of each version a frame loads. */
+export class StubAskStudio {
+  static readonly NAMES = ['ask-studio', 'ask-studio-revised'] as const;
+
+  static readonly QUESTION_ID = 'c0000000-0000-4000-8000-000000000042';
+
+  static readonly SESSIONS = [
+    {
+      reportedBy,
+      sessionId: 'session-ask-studio-41',
+      reporterName: 'juniper',
+      benchId: 'mac-mini',
+      harness: 'claude-code',
+      hue: 'violet',
+      machine: 'mac-mini',
+    },
+  ] satisfies StubSession[];
+
+  /** The question at version 3, and the same question announced again at version 4. */
+  static asked() {
+    const asked = {
+      sessionId: 'session-ask-studio-41',
+      id: 'b0000000-0000-4000-8000-000000000041',
+      agentId: 'juniper',
+      text: 'Which layout should the Benches page use?',
+    };
+    return {
+      'ask-studio': {
+        ...asked,
+        asks: [StubAskStudio.question({ version: 3, openComments: 2 })],
+      },
+      'ask-studio-revised': {
+        ...asked,
+        asks: [StubAskStudio.question({ version: 4, openComments: 3 })],
+      },
+    };
+  }
+
+  /** The id of a version of the artifact, which its frame loads. */
+  static versionId(version: number): string {
+    return `e0000000-0000-4000-8000-0000000004${String(version).padStart(2, '0')}`;
+  }
+
+  private static question(props: {
+    version: number;
+    openComments: number;
+  }): StubAskBody {
+    const mockups = StubAskArtifacts.mockups(props);
+    return {
+      ...mockups,
+      questionId: StubAskStudio.QUESTION_ID,
+      questions: mockups.questions.map((question) => ({
+        ...question,
+        options: question.options.map((option) =>
+          option.variant === undefined
+            ? option
+            : { ...option, variant: { ...option.variant, artifactId } },
+        ),
+      })),
+      artifacts: (mockups.artifacts ?? []).map((artifact) => ({
+        ...artifact,
+        artifactId,
+        widths: ['compact', 'wide'],
+        versionId: StubAskStudio.versionId(props.version),
+        history: Array.from({ length: props.version }, (_, index) => ({
+          version: index + 1,
+          versionId: StubAskStudio.versionId(index + 1),
+        })),
+      })),
+    };
+  }
+}

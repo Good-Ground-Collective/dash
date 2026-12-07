@@ -1,0 +1,201 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { goto } from '$app/navigation';
+  import { API_BASE_URL } from '$app/env/public';
+  import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
+  import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+  import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
+  import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
+  import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
+  import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
+  import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
+  import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
+  import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
+  import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
+  import { getQuestionSender } from '#lib/questions/answering/sending/question-sender-context.ts';
+  import { QuestionWording } from '#lib/questions/question-wording.ts';
+  import ArtifactSheet from '#lib/artifacts-ui/ArtifactSheet.svelte';
+  import Studio from '#lib/artifacts-ui/Studio.svelte';
+
+  /** One open question on its own page. On a screen wide enough to compare it is Studio; below 40rem it is the artifact sheet's phone layout, so a Studio link opened on a phone works. Both answer from the shell's drafts, and both follow the live feed: a new version reloads the frames and a new comment joins the rail, keeping the draft and what was chosen. The question the page loaded with stays on show while the live feed catches up and once it has been answered. */
+  let {
+    question,
+    comments: initialComments,
+  }: {
+    question: OpenQuestion;
+    /** `null` when Mission Control could not send the comments. */
+    comments: ArtifactComment[] | null;
+  } = $props();
+
+  const deck = getQuestionDeck();
+  const closings = getQuestionClosings();
+  const sender = getQuestionSender();
+  const stream = getLiveEventStream();
+  const phone = new MediaQuery('width < 40rem', false);
+  const backHref = NeedsYouPanelLink.href();
+  const questionId = untrack(() => question.ask.questionId);
+
+  const browserComments = HttpArtifactComments.inBrowser({
+    baseUrl: API_BASE_URL,
+  });
+  const comments = new StudioCommentsSvelte({
+    initial: untrack(() => initialComments),
+    artifactIds: untrack(() =>
+      (question.ask.artifacts ?? []).map(({ artifactId }) => artifactId),
+    ),
+    reads: browserComments,
+    writes: browserComments,
+  });
+
+  let held = $state.raw(untrack(() => question));
+  let now = $state(new Date());
+
+  let live = $derived(
+    deck.cards.find((candidate) => candidate.ask.questionId === questionId),
+  );
+  let card = $derived(live ?? held);
+  let draft = $derived(deck.draftOf(card));
+  let agent = $derived(QuestionWording.agent(card));
+  let closed = $derived(closings.closing(questionId));
+  let closing = $derived(
+    closed !== null
+      ? QuestionClosingWording.of({
+          closed: closed.state,
+          reason: closed.reason,
+          agent,
+        })
+      : draft.sendState === 'idle' && closings.sentFromHere(questionId)
+        ? StudioWording.sent(agent)
+        : null,
+  );
+  let artifact = $derived(
+    card.ask.artifacts?.find(({ variants }) => variants.length > 0) ?? null,
+  );
+  let phoneRequest = $derived(
+    ArtifactVariantChoices.requested({
+      ask: card.ask,
+      picked: (block) => draft.picked(block),
+      phone: true,
+    }),
+  );
+  let phoneArtifact = $derived(
+    card.ask.artifacts?.find(
+      ({ artifactId }) => artifactId === phoneRequest?.artifactId,
+    ) ?? null,
+  );
+
+  $effect(() => {
+    if (live !== undefined) held = live;
+  });
+
+  $effect(() =>
+    stream.subscribe({
+      definition: ArtifactLiveEvents.COMMENTS_CHANGED,
+      onEvent: ({ artifactId }) => {
+        if (comments.follows(artifactId)) void comments.refresh();
+      },
+      onOpen: ({ reconnected }) => {
+        if (reconnected) void comments.refresh();
+      },
+    }),
+  );
+
+  onMount(() =>
+    new ClockRefresh({
+      refresh: () => {
+        now = new Date();
+      },
+    }).start(),
+  );
+
+  function leave(): void {
+    void goto(backHref);
+  }
+
+  function send(): void {
+    void sender.send({ question: card, draft });
+  }
+</script>
+
+<div class="page" data-layout="full" data-part="studio-page">
+  <div class="desktop">
+    {#if !phone.current}
+      <Studio
+        {card}
+        {draft}
+        {closing}
+        {artifact}
+        {comments}
+        {now}
+        {backHref}
+        onsend={send}
+        onlater={leave}
+      />
+    {/if}
+  </div>
+  <div class="phone">
+    {#if phone.current}
+      {#if phoneArtifact !== null && phoneRequest !== null}
+        <ArtifactSheet
+          {card}
+          {draft}
+          {closing}
+          artifact={phoneArtifact}
+          initialVariantKey={phoneRequest.variantKey}
+          position={0}
+          total={Math.max(deck.cards.length, 1)}
+          studioHref={ArtifactSheetWording.studioPath(questionId)}
+          onBack={leave}
+          onClose={leave}
+          onSend={send}
+          onLater={leave}
+        />
+      {:else}
+        <p class="none">
+          {StudioWording.PHONE_NO_ARTIFACT}
+          <a href={backHref}>{StudioWording.BACK}</a>
+        </p>
+      {/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .page {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .desktop {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .phone {
+    display: none;
+  }
+
+  .none {
+    padding: var(--space-5) var(--space-4);
+    color: var(--ink-muted);
+  }
+
+  @media (width < 40rem) {
+    .desktop {
+      display: none;
+    }
+
+    .phone {
+      display: block;
+    }
+  }
+</style>

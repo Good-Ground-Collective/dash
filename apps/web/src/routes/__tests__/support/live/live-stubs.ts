@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ArtifactCommentsStub } from '#support/artifacts/artifact-comments-stub.ts';
 import { AgentSessionRows } from './agents/agent-session-rows.ts';
 import { AgentsStub } from './agents/agents-stub.ts';
 import { BriefingsStub } from './briefings/briefings-stub.ts';
@@ -10,11 +11,14 @@ import { PresenceStub } from './presence/presence-stub.ts';
 import { ReviewPicksStub } from './review-picks/review-picks-stub.ts';
 import { SummariesStub } from './summaries/summaries-stub.ts';
 
-/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `SummariesStub`, `PresenceStub` (also publishing on `/events`), `MentionsStub`, `NeedsYouDiagnosticsStub` and `ReviewPicksStub` beside them, the last also publishing on `/events`. */
+/** Mission Control's live pieces for `MissionControlStub`: `/events`, which `BriefingsStub`, `NeedsYouStub` and `AgentsStub` all publish on, and those three stubs themselves, with `ArtifactCommentsStub` (the comments on an artifact, also publishing on `/events`), `SummariesStub`, `PresenceStub` (also publishing on `/events`), `MentionsStub`, `NeedsYouDiagnosticsStub` and `ReviewPicksStub` beside them, the last also publishing on `/events`. */
 export class LiveStubs {
   private readonly events = new EventStreamStub();
   private readonly briefings = new BriefingsStub({ events: this.events });
   private readonly needsYou = new NeedsYouStub({ events: this.events });
+  private readonly artifactComments = new ArtifactCommentsStub({
+    events: this.events,
+  });
   private readonly reviewPicks = new ReviewPicksStub({ events: this.events });
   private readonly summaries = new SummariesStub();
   private readonly presence = new PresenceStub({ events: this.events });
@@ -59,6 +63,8 @@ export class LiveStubs {
       this.reviewPicks.serve(props);
     } else if (pathname.startsWith('/api/needs-you')) {
       this.needsYou.serve(props);
+    } else if (ArtifactCommentsStub.serves(pathname)) {
+      void this.artifactComments.serve(props);
     } else if (
       pathname === '/api/agents/sessions' ||
       pathname.startsWith('/api/agents/__stub')
@@ -81,6 +87,7 @@ export class LiveStubs {
   reset(): void {
     this.briefings.reset();
     this.needsYou.reset();
+    this.artifactComments.reset();
     this.reviewPicks.reset();
     this.agents.reset();
     this.summaries.reset();

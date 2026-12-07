@@ -1,0 +1,218 @@
+import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
+import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
+import type {
+  NeedsYouAsk,
+  NeedsYouAskArtifact,
+} from '#lib/needs-you/needs-you-ask-contracts.ts';
+
+/** The widths an artifact can be shown at. */
+export type StudioWidth = 'compact' | 'wide';
+
+/** `compare` shows every variant side by side; a variant key shows that one alone. */
+export type StudioViewChoice = string;
+
+export interface StudioViewOption {
+  choice: StudioViewChoice;
+  label: string;
+}
+
+export interface StudioWidthOption {
+  width: StudioWidth;
+  label: string;
+  /** Whether the artifact declares it was designed for this width. */
+  enabled: boolean;
+}
+
+export interface StudioVersionOption {
+  version: number;
+  label: string;
+}
+
+/** One variant in its own frame. */
+export interface StudioFrame {
+  variantKey: string;
+  title: string;
+  file: string;
+  recommended: boolean;
+  /** Whether an option of the question stands for this variant, which is what "Choose this" proposes. */
+  choosable: boolean;
+  /** The version to load, `null` when Mission Control sent no id for it. */
+  versionId: string | null;
+  /** The CSS pixel width the frame runs at, `null` to fill its column. */
+  pixels: number | null;
+}
+
+/** What Studio draws for an artifact, given the view, width and version the person chose. */
+export interface StudioModel {
+  /** Compare plus one per variant. Empty when the artifact has a single variant, as there is nothing to switch. */
+  views: StudioViewOption[];
+  view: StudioViewChoice;
+  widths: StudioWidthOption[];
+  width: StudioWidth;
+  frames: StudioFrame[];
+  versions: StudioVersionOption[];
+  /** The version the frames show. */
+  shownVersion: number;
+  latestVersion: number;
+  /** “v3 of 3”. */
+  versionLabel: string;
+  /** “Viewing v1 of 3” while an earlier version shows, else `null`. */
+  viewingNote: string | null;
+}
+
+/** One version of the artifact, with the id its frame loads. */
+interface StudioVersionEntry {
+  version: number;
+  versionId: string | null;
+}
+
+/** Works out what Studio shows from the artifact and what the person chose, so the page only draws it. */
+export class StudioViewModel {
+  static readonly COMPARE: StudioViewChoice = 'compare';
+  /** The CSS pixel width of a compact frame. A wide frame takes its column. */
+  static readonly COMPACT_PIXELS = 420;
+
+  /** `view`, `width` and `viewing` are what the person asked for. One that does not apply, such as a width the artifact was not designed for or a version it does not have, falls back to the default: Compare, Compact (else Wide) and the newest version. */
+  static of(props: {
+    ask: NeedsYouAsk;
+    artifact: NeedsYouAskArtifact;
+    view: StudioViewChoice;
+    width: StudioWidth | null;
+    viewing: number | null;
+  }): StudioModel {
+    const { ask, artifact } = props;
+    const widths = StudioViewModel.widthOptions(artifact);
+    const width = StudioViewModel.widthOf({ widths, asked: props.width });
+    const versions = StudioViewModel.versionOptions(artifact);
+    const shown = StudioViewModel.shownVersion({
+      artifact,
+      asked: props.viewing,
+    });
+    const view = StudioViewModel.viewOf({ artifact, asked: props.view });
+    const latest = artifact.version;
+
+    return {
+      views: StudioViewModel.viewOptions(artifact),
+      view,
+      widths,
+      width,
+      frames: artifact.variants
+        .filter(
+          (variant) => view === StudioViewModel.COMPARE || variant.key === view,
+        )
+        .map((variant) => {
+          const choice = ArtifactVariantChoices.find(ask, {
+            artifactId: artifact.artifactId,
+            variantKey: variant.key,
+          });
+          return {
+            variantKey: variant.key,
+            title: StudioWording.frameTitle(variant),
+            file: StudioWording.frameFile(artifact.title),
+            recommended: choice?.recommended ?? false,
+            choosable: choice !== null,
+            versionId: shown.versionId,
+            pixels: width === 'compact' ? StudioViewModel.COMPACT_PIXELS : null,
+          };
+        }),
+      versions,
+      shownVersion: shown.version,
+      latestVersion: latest,
+      versionLabel: StudioWording.versionOf({ shown: shown.version, latest }),
+      viewingNote:
+        shown.version === latest
+          ? null
+          : StudioWording.viewing({ shown: shown.version, latest }),
+    };
+  }
+
+  private static viewOptions(
+    artifact: NeedsYouAskArtifact,
+  ): StudioViewOption[] {
+    if (artifact.variants.length < 2) return [];
+    return [
+      { choice: StudioViewModel.COMPARE, label: StudioWording.COMPARE },
+      ...artifact.variants.map((variant) => ({
+        choice: variant.key,
+        label: StudioWording.only(variant.key),
+      })),
+    ];
+  }
+
+  private static viewOf(props: {
+    artifact: NeedsYouAskArtifact;
+    asked: StudioViewChoice;
+  }): StudioViewChoice {
+    const single = props.artifact.variants.length < 2;
+    const known = props.artifact.variants.some(
+      (variant) => variant.key === props.asked,
+    );
+    return single || !known ? StudioViewModel.COMPARE : props.asked;
+  }
+
+  private static widthOptions(
+    artifact: NeedsYouAskArtifact,
+  ): StudioWidthOption[] {
+    const declared =
+      artifact.widths.length === 0 ? ['compact', 'wide'] : artifact.widths;
+    return [
+      {
+        width: 'compact',
+        label: StudioWording.COMPACT,
+        enabled: declared.includes('compact'),
+      },
+      {
+        width: 'wide',
+        label: StudioWording.WIDE,
+        enabled: declared.includes('wide'),
+      },
+    ];
+  }
+
+  private static widthOf(props: {
+    widths: StudioWidthOption[];
+    asked: StudioWidth | null;
+  }): StudioWidth {
+    const enabled = props.widths.filter(({ enabled: on }) => on);
+    const asked = enabled.find(({ width }) => width === props.asked);
+    return asked?.width ?? enabled[0]?.width ?? 'compact';
+  }
+
+  private static history(artifact: NeedsYouAskArtifact): StudioVersionEntry[] {
+    if (artifact.history !== undefined && artifact.history.length > 0) {
+      return artifact.history;
+    }
+    return [
+      { version: artifact.version, versionId: artifact.versionId ?? null },
+    ];
+  }
+
+  private static versionOptions(
+    artifact: NeedsYouAskArtifact,
+  ): StudioVersionOption[] {
+    return StudioViewModel.history(artifact)
+      .map(({ version }) => ({
+        version,
+        label: StudioWording.version(version),
+      }))
+      .toSorted((left, right) => right.version - left.version);
+  }
+
+  private static shownVersion(props: {
+    artifact: NeedsYouAskArtifact;
+    asked: number | null;
+  }): StudioVersionEntry {
+    const { artifact } = props;
+    const entries = StudioViewModel.history(artifact);
+    const asked = entries.find(({ version }) => version === props.asked);
+    if (asked !== undefined) return asked;
+    return {
+      version: artifact.version,
+      versionId:
+        entries.find(({ version }) => version === artifact.version)
+          ?.versionId ??
+        artifact.versionId ??
+        null,
+    };
+  }
+}

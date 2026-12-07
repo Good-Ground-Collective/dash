@@ -9,6 +9,12 @@ describe('NeedsYouPanelLink', () => {
     ).toBe(true);
   });
 
+  it('links to the home page with the panel requested', () => {
+    const [, query] = NeedsYouPanelLink.href().split('?');
+
+    expect(NeedsYouPanelLink.requested(new URLSearchParams(query))).toBe(true);
+  });
+
   it.each(['', 'needsYou=closed', 'other=open'])(
     'is not requested by %j',
     (query) => {

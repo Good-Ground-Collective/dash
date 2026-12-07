@@ -176,10 +176,17 @@ test('the copied Studio link opens the question on a desktop screen', async () =
   await stack.open('ok', 'wide-mockups');
   await page.goto('/questions/c0000000-0000-4000-8000-000000000034');
 
-  await expect(page).toHaveURL(/\/\?needsYou=open$/u);
+  await expect(page).toHaveURL(
+    /\/questions\/c0000000-0000-4000-8000-000000000034$/u,
+  );
+  const bar = page.locator('[data-part="studio-top-bar"]');
+  await expect(bar).toBeVisible();
   await expect(
-    stack.dialog().getByRole('img', { name: /Preview of Dense table/u }),
-  ).toBeVisible();
+    bar.getByRole('button', { name: 'Compact', exact: true }),
+  ).toBeDisabled();
+  await expect(
+    bar.getByRole('button', { name: 'Wide', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a wide-only artifact on a desktop screen does not offer Open on desktop', async () => {

@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+
+const artifactId = 'd0000000-0000-4000-8000-000000000001';
+
+const stored = {
+  id: 'f0000000-0000-4000-8000-000000000001',
+  artifactId,
+  version: 3,
+  variantKey: null,
+  authorUserId: 'a0000000-0000-4000-8000-000000000001',
+  authorName: 'Ada',
+  body: 'Tighten the rows.',
+  anchor: null,
+  number: 1,
+  status: 'open',
+  addressedInVersion: null,
+  createdAt: '2026-12-04T12:00:00.000Z',
+  updatedAt: '2026-12-04T12:00:00.000Z',
+};
+
+class RecordingFetch {
+  readonly calls: { url: string; init: RequestInit | undefined }[] = [];
+
+  constructor(private readonly response: () => Response) {}
+
+  readonly fetch: typeof fetch = async (input, init) => {
+    this.calls.push({ url: String(input), init });
+    return this.response();
+  };
+}
+
+describe('HttpArtifactComments', () => {
+  it('lists the comments of an artifact with credentials', async () => {
+    const recording = new RecordingFetch(() =>
+      Response.json({ comments: [stored] }),
+    );
+    const client = new HttpArtifactComments({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+    const [comment] = await client.list({ artifactId });
+
+    expect(recording.calls[0]?.url).toBe(
+      `https://api.example.test/api/artifacts/${artifactId}/comments`,
+    );
+    expect(recording.calls[0]?.init).toMatchObject({ credentials: 'include' });
+    expect(comment).toMatchObject({ body: 'Tighten the rows.', anchor: null });
+    expect(comment?.createdAt).toEqual(new Date('2026-12-04T12:00:00.000Z'));
+  });
+
+  it('posts a general note as the version and the body, with no anchor', async () => {
+    const recording = new RecordingFetch(() =>
+      Response.json(stored, { status: 201 }),
+    );
+    const client = new HttpArtifactComments({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+    const posted = await client.postNote({
+      artifactId,
+      version: 3,
+      body: 'Tighten the rows.',
+    });
+
+    const [call] = recording.calls;
+    expect(call?.init).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+    });
+    expect(JSON.parse(String(call?.init?.body))).toEqual({
+      version: 3,
+      body: 'Tighten the rows.',
+    });
+    expect(posted.id).toBe(stored.id);
+  });
+
+  it('rejects with Mission Control’s refusal', async () => {
+    const client = new HttpArtifactComments({
+      baseUrl: 'https://api.example.test',
+      fetch: async () =>
+        Response.json({ code: 'ARTIFACT_NOT_FOUND' }, { status: 404 }),
+    });
+
+    await expect(client.list({ artifactId })).rejects.toBeInstanceOf(
+      MissionControlError,
+    );
+  });
+});

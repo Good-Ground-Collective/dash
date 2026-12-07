@@ -1,0 +1,116 @@
+import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
+import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import { QuestionWording } from '#lib/questions/question-wording.ts';
+
+/** The words Studio shows. */
+export class StudioWording {
+  static readonly BACK = 'Needs you';
+  static readonly COMPARE = 'Compare';
+  static readonly VIEW_LABEL = 'View';
+  static readonly WIDTH_LABEL = 'Width';
+  static readonly COMPACT = 'Compact';
+  static readonly WIDE = 'Wide';
+  static readonly CONTEXT = 'Context';
+  static readonly CHOOSE_THIS = 'Choose this';
+  static readonly SANDBOXED = 'sandboxed';
+  static readonly NO_ARTIFACT =
+    'This question has no artifact to look at. Answer it from the panel.';
+  static readonly NO_COMMENTS = 'No comments yet.';
+  static readonly COMMENTS_FAILED = 'Comments could not be loaded.';
+  static readonly NOTE_FAILED = 'The note could not be sent. Try again.';
+  static readonly POST_NOTE = 'Send note';
+  static readonly WHOLE_ARTIFACT = 'Whole artifact';
+  static readonly RESOLVED = 'Resolved';
+  static readonly PHONE_NO_ARTIFACT =
+    'This question has no artifact to look at. Answer it from Needs you.';
+  static readonly LOAD_FAILED =
+    'Mission Control could not send this question. Try again in a moment.';
+
+  /** “juniper · dash · #109 · asked 4m ago”, leaving out what the agent did not link. */
+  static byline(props: { question: OpenQuestion; now: Date }): string {
+    const chips = QuestionWording.chips(props.question);
+    const labelOf = (key: 'repository' | 'ticket') =>
+      chips.find((chip) => chip.key === key)?.label;
+    return [
+      QuestionWording.agent(props.question),
+      labelOf('repository'),
+      labelOf('ticket'),
+      QuestionWording.asked({
+        openedAt: props.question.ask.openedAt,
+        now: props.now,
+      }),
+    ]
+      .filter((part): part is string => part !== undefined)
+      .join(' · ');
+  }
+
+  /** “Variant A”. */
+  static variant(key: string): string {
+    return `Variant ${key}`;
+  }
+
+  /** “A only”. */
+  static only(variantKey: string): string {
+    return `${variantKey} only`;
+  }
+
+  /** “A · Dense table”. */
+  static frameTitle(variant: { key: string; label: string }): string {
+    return `${variant.key} · ${variant.label}`;
+  }
+
+  /** “Benches layout · sandboxed”, what the frame is. */
+  static frameFile(artifactTitle: string): string {
+    return `${artifactTitle} · ${StudioWording.SANDBOXED}`;
+  }
+
+  /** “v3”. */
+  static version(version: number): string {
+    return `v${version}`;
+  }
+
+  /** “v3 of 3”, the version menu's button. */
+  static versionOf(props: { shown: number; latest: number }): string {
+    return `${StudioWording.version(props.shown)} of ${props.latest}`;
+  }
+
+  /** “Viewing v1 of 3”, which marks that the frames show an earlier version. */
+  static viewing(props: { shown: number; latest: number }): string {
+    return `Viewing ${StudioWording.versionOf(props)}`;
+  }
+
+  /** “Comments · 2”. */
+  static commentsHeading(count: number): string {
+    return `Comments · ${count}`;
+  }
+
+  /** The placeholder of the general-note field. */
+  static notePlaceholder(agent: string): string {
+    return `General note for ${agent}`;
+  }
+
+  /** What the person is told after a note was posted. */
+  static noteSent(agent: string): string {
+    return `Sent to ${agent}`;
+  }
+
+  /** What a comment still waiting on the agent says. */
+  static noteWaiting(agent: string): string {
+    return `${agent} reads it on its next step and answers with a new version or a question.`;
+  }
+
+  /** What a comment a newer version answered says. */
+  static noteAddressed(props: { agent: string; version: number }): string {
+    return `${props.agent} made ${StudioWording.version(props.version)}`;
+  }
+
+  /** The status line after the answer went to the agent from this page. */
+  static sent(agent: string): QuestionClosingLine {
+    return {
+      kind: 'elsewhere',
+      line: `Sent to ${agent}. It resumes now.`,
+      tone: 'ok',
+      nobodyWaiting: false,
+    };
+  }
+}
