@@ -3,10 +3,11 @@ import { stringify as stringifyYaml } from 'yaml';
 import {
   layeredBodyViews,
   type MetadataMapping,
+  yamlFencePattern,
 } from '#src/bodies/layered-body-views.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
-/** Applies an edited metadata view to an LLM Context block by rewriting only the YAML inside its fence. */
+/** Applies an edited metadata view to an LLM Context block. Only the YAML changes: the block's other text, its fence style and its line endings stay as written. */
 export interface MetadataBlockEditor {
   edit(markdown: string, metadata: MetadataMapping): string;
 }
@@ -27,28 +28,30 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
       stringifyYaml(metadata).trimEnd(),
       ending,
     );
-    const fence = /(```ya?ml[^\n]*\n)([\s\S]*?)(\r?\n```)/;
+    const fence = yamlFencePattern.exec(markdown);
 
-    if (fence.test(markdown)) {
-      return markdown.replace(
-        fence,
-        (_match, open: string, _yaml: string, close: string) =>
-          `${open}${yaml}${close}`,
-      );
+    if (fence !== null) {
+      const yamlStart = fence.index + fence[0].indexOf('\n') + 1;
+      const yamlEnd = yamlStart + (fence[2] ?? '').length;
+
+      return `${markdown.slice(0, yamlStart)}${yaml}${markdown.slice(yamlEnd)}`;
     }
 
-    return [
-      '<details>',
-      '<summary>LLM Context</summary>',
-      '<!-- flight-rules:metadata -->',
-      '',
-      '```yaml',
-      yaml,
-      '```',
-      '',
-      '</details>',
-      '',
-    ].join(ending);
+    return this.withNewFence(markdown, yaml, ending);
+  }
+
+  /** Adds a yaml fence before the closing `</details>`, or at the end when there is none, and keeps every existing byte. */
+  private withNewFence(markdown: string, yaml: string, ending: string): string {
+    const closing = markdown.lastIndexOf('</details>');
+    const at = closing === -1 ? markdown.length : closing;
+    const before = markdown.slice(0, at);
+    const unterminated = before !== '' && !before.endsWith('\n');
+    const lastLine = MarkdownLines.split(before).at(-1);
+    const needsBlank = lastLine !== undefined && lastLine.trim() !== '';
+    const lead = `${unterminated ? ending : ''}${needsBlank ? ending : ''}`;
+    const fence = ['```yaml', yaml, '```', ''].join(ending);
+
+    return `${before}${lead}${fence}${markdown.slice(at)}`;
   }
 
   private sorted(value: MetadataMapping): string {

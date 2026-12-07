@@ -49,7 +49,7 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     const parsed = fenceAwareMarkdownBlocksPropsSchema.parse(props);
 
     this.headingLine = new RegExp(
-      `^ {0,3}#{${parsed.headingLevel}}[ \\t]+(\\S.*?)[ \\t]*$`,
+      `^ {0,3}#{${parsed.headingLevel}}[ \\t]+(\\S.*)$`,
     );
     this.detailsSummaries = parsed.detailsSummaries;
   }
@@ -58,6 +58,7 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     const lines = MarkdownLines.split(markdown);
     const segments: MarkdownSegment[] = [];
     const fence = new MarkdownFence();
+    const detailsEnds = this.detailsEnds(lines);
     let open: OpenSegment | undefined;
     let index = 0;
 
@@ -65,7 +66,9 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
       const line = lines[index] ?? '';
       const content = MarkdownLines.content(line);
       const inFence = fence.consume(content);
-      const heading = inFence ? undefined : this.headingLine.exec(content)?.[1];
+      const heading = inFence
+        ? undefined
+        : this.trimmed(this.headingLine.exec(content)?.[1]);
 
       if (heading !== undefined) {
         this.close(segments, open);
@@ -74,7 +77,7 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
         continue;
       }
 
-      const end = inFence ? undefined : this.standaloneDetailsEnd(lines, index);
+      const end = inFence ? undefined : detailsEnds.get(index);
 
       if (end === undefined) {
         open ??= this.openUnheaded(segments);
@@ -132,33 +135,47 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     segments.push(segment);
   }
 
-  private standaloneDetailsEnd(
-    lines: string[],
-    index: number,
-  ): number | undefined {
-    if (
-      !MarkdownLines.content(lines[index] ?? '')
-        .trimStart()
-        .startsWith('<details')
-    ) {
-      return undefined;
+  private trimmed(text: string | undefined): string | undefined {
+    if (text === undefined) return undefined;
+
+    let end = text.length;
+
+    while (end > 0 && (text[end - 1] === ' ' || text[end - 1] === '\t')) {
+      end -= 1;
     }
 
-    const inner = new MarkdownFence();
+    return text.slice(0, end);
+  }
+
+  /** Pairs each line that starts a `<details` block with the line that closes it, in one forward pass. Lines inside fenced code do not count. A block that never closes has no entry. */
+  private detailsEnds(lines: string[]): Map<number, number> {
+    const ends = new Map<number, number>();
+    const pending: { line: number; baseline: number }[] = [];
+    const fence = new MarkdownFence();
     let depth = 0;
 
-    for (let cursor = index; cursor < lines.length; cursor += 1) {
-      const text = MarkdownLines.content(lines[cursor] ?? '');
+    lines.forEach((line, index) => {
+      const text = MarkdownLines.content(line);
 
-      if (inner.consume(text)) continue;
+      if (fence.consume(text)) return;
+
+      const baseline = depth;
+
+      if (text.trimStart().startsWith('<details')) {
+        pending.push({ line: index, baseline });
+      }
 
       depth += (text.match(/<details\b/g) ?? []).length;
-      depth -= (text.match(/<\/details>/g) ?? []).length;
+      depth = Math.max(0, depth - (text.match(/<\/details>/g) ?? []).length);
 
-      if (depth <= 0) return cursor;
-    }
+      while (pending.length > 0 && depth <= (pending.at(-1)?.baseline ?? 0)) {
+        const resolved = pending.pop();
 
-    return undefined;
+        if (resolved !== undefined) ends.set(resolved.line, index);
+      }
+    });
+
+    return ends;
   }
 
   private matchedSummary(details: string): string | undefined {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { LayeredBodyGenerator } from '#src/bodies/__tests__/support/layered-body-generator.js';
+import { acceptanceCriteriaBlockEditor } from '#src/bodies/block-editors/acceptance-criteria-block-editor.js';
+import { metadataBlockEditor } from '#src/bodies/block-editors/metadata-block-editor.js';
 import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
 import { renderLayeredBody } from '#src/bodies/layered-body-renderer.js';
 
@@ -198,5 +200,100 @@ describe('renderLayeredBody metadata and generated edits', () => {
         !item.done,
       );
     }
+  });
+});
+
+describe('renderLayeredBody remediation edits', () => {
+  it('rewords a nested item and keeps its indentation and marker', () => {
+    const body = parseLayeredBody(
+      '## Acceptance Criteria\n\n- [ ] top\n  - [ ] nested\n',
+    );
+    const item = body.acceptanceCriteriaItems[1];
+
+    expect(item?.text).toBe('nested');
+    if (item) item.text = 'nested reworded';
+
+    expect(renderLayeredBody(body)).toBe(
+      '## Acceptance Criteria\n\n- [ ] top\n  - [ ] nested reworded\n',
+    );
+  });
+
+  it('keeps CRLF when rewording an item', () => {
+    const body = parseLayeredBody(
+      '## Acceptance Criteria\r\n\r\n- [ ] top\r\n  - [ ] nested\r\n',
+    );
+    const item = body.acceptanceCriteriaItems[1];
+
+    if (item) item.text = 'nested reworded';
+
+    expect(renderLayeredBody(body)).toBe(
+      '## Acceptance Criteria\r\n\r\n- [ ] top\r\n  - [ ] nested reworded\r\n',
+    );
+  });
+
+  it('appends after the continuation lines of the last item', () => {
+    expect(
+      acceptanceCriteriaBlockEditor.edit('- [ ] multi\n  continued line\n', [
+        { text: 'multi', done: false },
+        { text: 'added', done: false },
+      ]),
+    ).toBe('- [ ] multi\n  continued line\n- [ ] added\n');
+  });
+
+  it('separates appended items from following text', () => {
+    const body = parseLayeredBody('## Acceptance Criteria\nSome prose\n');
+
+    body.acceptanceCriteriaItems.push({ text: 'a', done: false });
+
+    expect(
+      parseLayeredBody(renderLayeredBody(body)).acceptanceCriteriaItems,
+    ).toEqual([{ text: 'a', done: false }]);
+  });
+});
+
+describe('renderLayeredBody metadata block edits', () => {
+  it('does not render a metadata edit into a body with no LLM Context block', () => {
+    const input = '## Problem Statement\n\np\n\n## Solution\n\ns\n';
+    const body = parseLayeredBody(input);
+
+    body.metadata = { size: 'epic' };
+
+    expect(renderLayeredBody(body)).toBe(input);
+  });
+
+  it('rewrites only the YAML inside a tilde fence', () => {
+    const input =
+      '## Solution\n\ns\n\n<details>\n<summary>LLM Context</summary>\n\n~~~yaml\nsize: ticket\n~~~\n\n</details>\n';
+    const body = parseLayeredBody(input);
+
+    body.metadata = { size: 'epic' };
+
+    const rendered = renderLayeredBody(body);
+
+    expect(rendered).toBe(input.replace('size: ticket', 'size: epic'));
+    expect(parseLayeredBody(rendered).metadata).toEqual({ size: 'epic' });
+  });
+
+  it('keeps the text of an LLM Context block that has no yaml fence', () => {
+    const input =
+      '## Solution\r\n\r\ns\r\n\r\n<details open>\r\n<summary>LLM Context</summary>\r\n<!-- flight-rules:metadata -->\r\n\r\nSome prose.\r\n\r\n</details>\r\n';
+    const body = parseLayeredBody(input);
+
+    body.metadata = { size: 'epic' };
+
+    const rendered = renderLayeredBody(body);
+
+    expect(rendered).toBe(
+      input.replace('</details>', '```yaml\r\nsize: epic\r\n```\r\n</details>'),
+    );
+    expect(parseLayeredBody(rendered).metadata).toEqual({ size: 'epic' });
+  });
+
+  it('appends a fence when the block text has no closing tag', () => {
+    const input = '<details>\n<summary>LLM Context</summary>\nprose';
+
+    expect(metadataBlockEditor.edit(input, { size: 'epic' })).toBe(
+      `${input}\n\n\`\`\`yaml\nsize: epic\n\`\`\`\n`,
+    );
   });
 });

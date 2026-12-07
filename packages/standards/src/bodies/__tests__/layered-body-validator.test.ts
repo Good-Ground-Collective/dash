@@ -71,3 +71,30 @@ describe('validateLayeredBody', () => {
     expect(result.problems.map(({ section }) => section)).toContain('blocks');
   });
 });
+
+describe('validateLayeredBody after an edit', () => {
+  it('judges an edit that empties the checklist as the rendered body', () => {
+    const body = parseLayeredBody(required);
+
+    body.acceptanceCriteriaItems = [];
+
+    expect(validateLayeredBody(body).problems).toEqual([
+      {
+        section: 'acceptanceCriteria',
+        message: expect.stringContaining('no checklist items'),
+      },
+    ]);
+  });
+
+  it('does not report malformed YAML that an edit replaces', () => {
+    const body = parseLayeredBody(
+      `${required}<details>\n<summary>LLM Context</summary>\n<!-- flight-rules:metadata -->\n\n\`\`\`yaml\nsize: [unclosed\n\`\`\`\n\n</details>\n`,
+    );
+
+    body.metadata = { size: 'epic' };
+
+    expect(
+      validateLayeredBody(body).problems.map(({ section }) => section),
+    ).not.toContain('metadata');
+  });
+});

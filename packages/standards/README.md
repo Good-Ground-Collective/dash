@@ -500,7 +500,7 @@ The JSON Schema for each format is generated with the message schemas into `sche
 
 A block's `kind` is one of `layeredBodyBlockKinds`: `preamble` (anything before the first heading), `problemStatement`, `solution`, `acceptanceCriteria`, `technicalWriteup`, `guidedWalkthrough`, `metadata` or `extra`. A level-2 section the format does not name is kept as an `extra` block, never rejected, so a body that predates the format still parses.
 
-The views are derived from the blocks, and the blocks win when they disagree. The schema cannot check that they agree, because wire schemas avoid refinements (see Keeping schemas portable), so the parser that builds a body produces both.
+The blocks are the source, and the views are derived from them. The renderer writes edits of three views back into their blocks: `metadata`, `technicalWriteup` and `acceptanceCriteriaItems`. Each is rendered only into an existing block of that kind and is ignored when the body has no such block, as with a body read back from Jira, which has no LLM Context block. `level` is read-only, and an edit to it is not rendered. The schema cannot check that they agree, because wire schemas avoid refinements (see Keeping schemas portable), so the parser that builds a body produces both.
 
 `parseLayeredBody(markdown)` and `renderLayeredBody(body)` turn tracker markdown into that shape and back. They take markdown only: a Jira body reaches them already converted by flight-rules, with no LLM Context block, and parses the same way.
 

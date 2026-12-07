@@ -40,4 +40,25 @@ describe('FenceAwareMarkdownBlocks', () => {
       scanner.scan('<details><summary>Walkthrough</summary>\n## One\n'),
     ).toHaveLength(2);
   });
+
+  it('scans many unclosed details lines in linear time', () => {
+    const markdown = '<details\n'.repeat(8000);
+    const started = performance.now();
+
+    expect(
+      scanner
+        .scan(markdown)
+        .map(({ markdown }) => markdown)
+        .join(''),
+    ).toBe(markdown);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('scans a heading with a long run of spaces in linear time', () => {
+    const markdown = `## a${' '.repeat(32000)}b`;
+    const started = performance.now();
+
+    expect(scanner.scan(markdown)[0]?.heading).toBe(`a${' '.repeat(32000)}b`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });

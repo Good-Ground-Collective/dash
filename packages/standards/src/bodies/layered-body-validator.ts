@@ -2,6 +2,8 @@ import {
   layeredBody,
   type LayeredBodyDraft,
 } from '#src/bodies/layered-body.js';
+import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
+import { renderLayeredBody } from '#src/bodies/layered-body-renderer.js';
 import { layeredBodyViews } from '#src/bodies/layered-body-views.js';
 
 /** A reason a body does not follow the format. `section` is the key of the section at fault: a section name such as `problemStatement`, `acceptanceCriteria` or `metadata`, or the top-level field, such as `blocks`. */
@@ -23,12 +25,13 @@ const requiredSections = [
   ['acceptanceCriteria', 'Acceptance Criteria'],
 ] as const;
 
-/** Checks the sections against the blocks, which win over the views, then the shape against the Zod schema. */
+/** Checks the sections of the body as it would read after rendering, so an edited view is judged as the markdown it would become, then the shape against the Zod schema. */
 export class ZodLayeredBodyValidator implements LayeredBodyValidator {
   validate(body: LayeredBodyDraft): LayeredBodyValidation {
+    const rendered = parseLayeredBody(renderLayeredBody(body));
     const problems = [
-      ...this.requiredSectionProblems(body),
-      ...this.metadataProblems(body),
+      ...this.requiredSectionProblems(rendered),
+      ...this.metadataProblems(rendered),
     ];
     const reported = new Set(problems.map(({ section }) => section));
     const parsed = layeredBody.schema.safeParse(body);
@@ -64,12 +67,6 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
         ];
       }
 
-      if (layeredBodyViews.sectionText(section, block.markdown) === '') {
-        return [
-          { section, message: `The required section "${title}" is empty.` },
-        ];
-      }
-
       if (
         section === 'acceptanceCriteria' &&
         layeredBodyViews.criteria(block.markdown).length === 0
@@ -80,6 +77,12 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
             message:
               'The Acceptance Criteria has no checklist items. Write each condition as a `- [ ]` item.',
           },
+        ];
+      }
+
+      if (layeredBodyViews.sectionText(section, block.markdown) === '') {
+        return [
+          { section, message: `The required section "${title}" is empty.` },
         ];
       }
 

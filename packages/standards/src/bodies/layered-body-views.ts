@@ -15,6 +15,8 @@ export type CriterionLine = {
 };
 
 export const checklistItemPattern = /^( {0,3}-\s+\[)([ xX])(\]\s+)(.*)$/;
+/** A fenced yaml block in backticks or tildes. Group 1 is the fence marker, group 2 the YAML, and the closing fence repeats group 1. */
+export const yamlFencePattern = /(`{3,}|~{3,})ya?ml[^\n]*\n([\s\S]*?)\r?\n\1/;
 const contextLinePattern = /^\*\*Context:\*\*[ \t]*(.*)$/;
 
 export const metadataMappingSchema = z.record(z.string(), z.unknown());
@@ -124,7 +126,7 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
   }
 
   metadata(markdown: string): MetadataReading {
-    const yaml = /```ya?ml[^\n]*\n([\s\S]*?)\r?\n```/.exec(markdown)?.[1];
+    const yaml = yamlFencePattern.exec(markdown)?.[2];
 
     if (yaml === undefined) {
       return { malformed: true, reason: 'There is no fenced yaml block.' };
