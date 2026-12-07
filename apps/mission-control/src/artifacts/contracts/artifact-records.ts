@@ -77,7 +77,7 @@ export type ArtifactStatusKey = Pick<
   'versionId' | 'state'
 >;
 
-/** An artifact with every version recorded for it, oldest first, the renders of all of them, and which of the asked-for questions it is attached to. */
+/** An artifact with every version recorded for it, oldest first, the renders of all of them, and which of the asked-for questions it is attached to, oldest link first and then by question id. */
 export interface ArtifactHistory {
   artifact: ArtifactRecord;
   questionIds: string[];

@@ -27,6 +27,8 @@ export interface ArtifactWorld {
   readonly comments: ArtifactComments;
   /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
   question(): Promise<string>;
+  /** Closes a question, so a comment on its artifact no longer names it. */
+  closeQuestion(questionId: string): Promise<void>;
 }
 
 /** Calls to the repositories as the tests make them. */

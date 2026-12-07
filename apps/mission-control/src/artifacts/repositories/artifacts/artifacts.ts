@@ -16,7 +16,7 @@ import type {
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import { ArtifactStatuses } from '#src/artifacts/repositories/artifacts/artifact-statuses.ts';
 import { ArtifactVerdictDeliveries } from '#src/artifacts/repositories/artifacts/artifact-verdict-deliveries.ts';
-import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifacts/artifact-question-links.ts';
+import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-question-links/artifact-question-links.ts';
 import { ArtifactRecording } from '#src/artifacts/repositories/artifacts/artifact-recording.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
@@ -307,7 +307,7 @@ export class DrizzleArtifacts implements Artifacts {
     if (props.artifactIds.length === 0) {
       return [];
     }
-    return ArtifactQuestionLinks.attach({
+    return ArtifactQuestionLinks.link({
       executor: this.database.orm,
       ...props,
     });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import pg from 'pg';
 import { z } from 'zod';
 
@@ -61,6 +61,13 @@ export class ArtifactsDatabase implements ArtifactWorld {
       message: {} as AgentQuestion,
     });
     return id;
+  }
+
+  async closeQuestion(questionId: string): Promise<void> {
+    await this.database.orm
+      .update(agentQuestionTable)
+      .set({ status: 'withdrawn', closedAt: new Date() })
+      .where(eq(agentQuestionTable.id, questionId));
   }
 
   async reset(): Promise<void> {

@@ -3,7 +3,7 @@ import { asc, inArray } from 'drizzle-orm';
 import type { ArtifactHistory } from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
-import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifacts/artifact-question-links.ts';
+import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-question-links/artifact-question-links.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';

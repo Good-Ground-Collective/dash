@@ -84,17 +84,26 @@ export class ArtifactCommentDeliveryCases {
   }
 
   private static waitingOnSeveralQuestions(world: () => ArtifactWorld): void {
-    it('names the newest question the artifact is attached to', async () => {
+    type Which = 'earlier' | 'later';
+    const commentedQuestion = async (props: {
+      link: Which[];
+      close: Which[];
+    }) => {
       const { artifacts, comments } = world();
-      const earlier = await world().question();
-      const later = await world().question();
+      const questions = {
+        earlier: await world().question(),
+        later: await world().question(),
+      };
       await artifacts.recordVersion(version(envelope(1)));
-      for (const questionId of [earlier, later]) {
+      for (const which of props.link) {
         await artifacts.linkQuestion({
           principalId: first,
           artifactIds: [artifactId],
-          questionId,
+          questionId: questions[which],
         });
+      }
+      for (const which of props.close) {
+        await world().closeQuestion(questions[which]);
       }
       await comments.post(commentOn(artifactId));
 
@@ -102,8 +111,43 @@ export class ArtifactCommentDeliveryCases {
         principalId: first,
         limit: 10,
       });
+      return { questions, asked: waiting.map((entry) => entry.questionId) };
+    };
 
-      expect(waiting.map(({ questionId }) => questionId)).toEqual([later]);
+    it('names the open question that was opened most recently', async () => {
+      const { questions, asked } = await commentedQuestion({
+        link: ['earlier', 'later'],
+        close: [],
+      });
+
+      expect(asked).toEqual([questions.later]);
+    });
+
+    it('names the older open question when the newer one is closed', async () => {
+      const { questions, asked } = await commentedQuestion({
+        link: ['earlier', 'later'],
+        close: ['later'],
+      });
+
+      expect(asked).toEqual([questions.earlier]);
+    });
+
+    it('names no question when every linked question is closed', async () => {
+      const { asked } = await commentedQuestion({
+        link: ['earlier', 'later'],
+        close: ['earlier', 'later'],
+      });
+
+      expect(asked).toEqual([null]);
+    });
+
+    it('names the question opened last even when it was linked first', async () => {
+      const { questions, asked } = await commentedQuestion({
+        link: ['later', 'earlier'],
+        close: [],
+      });
+
+      expect(asked).toEqual([questions.later]);
     });
   }
 

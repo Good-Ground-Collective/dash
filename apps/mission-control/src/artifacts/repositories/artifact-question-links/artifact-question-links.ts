@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
-import { artifactQuestionTable } from '#src/artifacts/repositories/artifacts/artifact-questions-table.ts';
+import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { ArtifactRecord } from '#src/artifacts/contracts/artifact-records.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
@@ -41,7 +41,7 @@ export class ArtifactQuestionLinks {
     return rows.map(({ artifact }) => ArtifactRows.artifact(artifact));
   }
 
-  /** Every attachment to any of the questions. */
+  /** Every link to any of the questions, oldest first, then by question id. */
   static async forQuestions(props: {
     executor: DatabaseExecutor;
     questionIds: string[];
@@ -52,11 +52,15 @@ export class ArtifactQuestionLinks {
         questionId: artifactQuestionTable.questionId,
       })
       .from(artifactQuestionTable)
-      .where(inArray(artifactQuestionTable.questionId, props.questionIds));
+      .where(inArray(artifactQuestionTable.questionId, props.questionIds))
+      .orderBy(
+        asc(artifactQuestionTable.createdAt),
+        asc(artifactQuestionTable.questionId),
+      );
   }
 
-  /** Attaches the principal's artifacts among `artifactIds` to the question, keeping what they are attached to already, and answers the ids that are attached to it afterwards. */
-  static async attach(props: {
+  /** Links the principal's artifacts among `artifactIds` to the question, keeping what they are attached to already, and answers the ids that are attached to it afterwards. */
+  static async link(props: {
     executor: DatabaseExecutor;
     principalId: string;
     artifactIds: string[];

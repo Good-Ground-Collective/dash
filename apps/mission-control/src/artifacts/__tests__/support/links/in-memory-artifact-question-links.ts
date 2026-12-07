@@ -1,31 +1,39 @@
-/** Which questions each artifact is attached to, and which of those questions are closed, as the `artifact_question` table and the question's status record them in Postgres. */
+/** Which questions each artifact is linked to, the order the questions were opened in and which of them are closed, as the `artifact_question` table and the question rows record them in Postgres. */
 export class InMemoryArtifactQuestionLinks {
   private readonly links: { artifactId: string; questionId: string }[] = [];
+  private readonly opened: string[] = [];
   private readonly closed = new Set<string>();
 
-  attach(artifactId: string, questionId: string): void {
+  link(artifactId: string, questionId: string): void {
     if (!this.questionIdsOf(artifactId).includes(questionId)) {
       this.links.push({ artifactId, questionId });
     }
   }
 
-  /** The questions the artifact is attached to, oldest link first. */
+  /** The questions the artifact is linked to, oldest link first. */
   questionIdsOf(artifactId: string): string[] {
     return this.links
       .filter((link) => link.artifactId === artifactId)
       .map((link) => link.questionId);
   }
 
+  open(questionId: string): void {
+    this.opened.push(questionId);
+  }
+
   close(questionId: string): void {
     this.closed.add(questionId);
   }
 
-  /** The newest question the artifact is attached to that is still open, or null. */
+  /** The question the artifact is linked to that is open and was opened most recently, or null. */
   openQuestionOf(artifactId: string): string | null {
+    const open = this.questionIdsOf(artifactId).filter(
+      (id) => !this.closed.has(id),
+    );
     return (
-      this.questionIdsOf(artifactId)
-        .filter((id) => !this.closed.has(id))
-        .at(-1) ?? null
+      open.sort(
+        (left, right) => this.opened.indexOf(right) - this.opened.indexOf(left),
+      )[0] ?? null
     );
   }
 }

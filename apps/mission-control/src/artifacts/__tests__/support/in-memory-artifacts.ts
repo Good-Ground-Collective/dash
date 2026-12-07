@@ -15,6 +15,7 @@ import type {
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { InMemoryArtifactStatusDeliveries } from '#src/artifacts/__tests__/support/deliveries/in-memory-artifact-status-deliveries.ts';
 import { InMemoryArtifactQuestionLinks } from '#src/artifacts/__tests__/support/links/in-memory-artifact-question-links.ts';
+import { ArtifactOrder } from '#src/artifacts/__tests__/support/ordering/artifact-order.ts';
 import { ArtifactMoves } from '#src/artifacts/__tests__/support/artifact-moves.ts';
 
 /** Artifacts and their versions held in memory, with the same rules as the Postgres repository. */
@@ -180,7 +181,7 @@ export class InMemoryArtifacts implements Artifacts {
         (version) =>
           version.status !== 'pending' && version.verdictDeliveredAt === null,
       )
-      .sort(ArtifactMoves.oldestFirst)
+      .sort(ArtifactOrder.oldestFirst)
       .slice(0, props.limit)
       .flatMap((version) => {
         const artifact = this.artifacts.get(version.artifactId);
@@ -215,7 +216,7 @@ export class InMemoryArtifacts implements Artifacts {
       .filter((artifact) =>
         this.links.questionIdsOf(artifact.id).includes(props.questionId),
       )
-      .sort(ArtifactMoves.oldestFirst);
+      .sort(ArtifactOrder.oldestFirst);
   }
 
   async questionIdsOf(props: { artifactId: string }): Promise<string[]> {
@@ -231,7 +232,7 @@ export class InMemoryArtifacts implements Artifacts {
           .questionIdsOf(artifact.id)
           .some((id) => props.questionIds.includes(id)),
       )
-      .sort(ArtifactMoves.oldestFirst);
+      .sort(ArtifactOrder.oldestFirst);
     return Promise.all(
       artifacts.map(async (artifact) => {
         const versions = await this.versions({ artifactId: artifact.id });
@@ -263,7 +264,7 @@ export class InMemoryArtifacts implements Artifacts {
     for (const artifactId of props.artifactIds) {
       const artifact = this.artifacts.get(artifactId);
       if (artifact?.principalId === props.principalId) {
-        this.links.attach(artifactId, props.questionId);
+        this.links.link(artifactId, props.questionId);
         linked.push(artifactId);
       }
     }
