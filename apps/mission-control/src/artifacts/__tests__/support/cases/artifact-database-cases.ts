@@ -28,21 +28,27 @@ export class ArtifactDatabaseCases {
       expect(await db.orm.select().from(artifactTable)).toEqual([]);
       expect(await db.orm.select().from(artifactVersionTable)).toEqual([]);
     });
-    it('clears the question when it is deleted and keeps the artifact', async () => {
+    it('detaches a deleted question and keeps the artifact', async () => {
       const questionId = await database().question();
-      await database().artifacts.recordVersion(
-        version(envelope(1), { questionId }),
-      );
+      await database().artifacts.recordVersion(version(envelope(1)));
+      await database().artifacts.linkQuestion({
+        principalId: artifactPrincipals.first,
+        artifactIds: [ArtifactFixtures.ARTIFACT_ID],
+        questionId,
+      });
 
       await database().deleteQuestion(questionId);
 
       expect(
-        (
-          await database().artifacts.find({
-            artifactId: ArtifactFixtures.ARTIFACT_ID,
-          })
-        )?.questionId,
-      ).toBeNull();
+        await database().artifacts.find({
+          artifactId: ArtifactFixtures.ARTIFACT_ID,
+        }),
+      ).not.toBeNull();
+      expect(
+        await database().artifacts.questionIdsOf({
+          artifactId: ArtifactFixtures.ARTIFACT_ID,
+        }),
+      ).toEqual([]);
     });
     it('refuses a status outside the three', async () => {
       await database().artifacts.recordVersion(version(envelope(1)));
@@ -74,17 +80,12 @@ export class ArtifactDatabaseCases {
   private static group2(database: () => ArtifactsDatabase): void {
     it('leaves no artifact of the loser when two new artifacts race for one envelope', async () => {
       const { artifacts } = database();
-      const questionId = await database().question();
       const first = ArtifactFixtures.ARTIFACT_ID;
       const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
 
       const results = await Promise.all([
-        artifacts.recordVersion(
-          version(envelope(1), { artifactId: first, questionId }),
-        ),
-        artifacts.recordVersion(
-          version(envelope(1), { artifactId: second, questionId }),
-        ),
+        artifacts.recordVersion(version(envelope(1), { artifactId: first })),
+        artifacts.recordVersion(version(envelope(1), { artifactId: second })),
       ]);
 
       expect(results.map((result) => result.outcome).sort()).toEqual([
@@ -94,9 +95,6 @@ export class ArtifactDatabaseCases {
       const loserId = results[0].outcome === 'recorded' ? second : first;
       expect(await artifacts.find({ artifactId: loserId })).toBeNull();
       expect(await artifacts.versions({ artifactId: loserId })).toEqual([]);
-      expect(
-        (await artifacts.forQuestion({ questionId })).map(({ id }) => id),
-      ).not.toContain(loserId);
     });
   }
 }

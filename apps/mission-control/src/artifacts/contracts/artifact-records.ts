@@ -36,7 +36,6 @@ export interface ArtifactRecord {
   principalId: string;
   sessionId: string;
   agentId: string | null;
-  questionId: string | null;
   title: string;
   kind: ArtifactKind;
   links: ArtifactLinks | null;
@@ -79,9 +78,10 @@ export type ArtifactStatusKey = Pick<
   'versionId' | 'state'
 >;
 
-/** An artifact with every version recorded for it, oldest first, and the renders of all of them. */
+/** An artifact with every version recorded for it, oldest first, the renders of all of them, and which of the asked-for questions it is attached to, oldest link first and then by question id. */
 export interface ArtifactHistory {
   artifact: ArtifactRecord;
+  questionIds: string[];
   versions: ArtifactVersionRecord[];
   renders: ArtifactRenderRecord[];
 }

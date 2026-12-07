@@ -100,52 +100,86 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 	return paths, nil
 }
 
-// deliver sends one batch and deletes the files Dash answered for, logging
-// the envelopes it refused. When Dash says the batch is too large it sends the
-// envelopes one at a time, and sets aside one that is too large on its own, so
-// the envelopes batched with it are not held up. When Dash answers 409 for the
-// batch, because one envelope needs content that never arrived, it also sends
-// them one at a time: the envelopes that get through are deleted, the one that
-// still gets 409 keeps its file, and the error is returned only after the last
-// envelope so the next pass tries the kept one again.
+// deliver sends one batch and deletes the files Dash answered for, logging the
+// envelopes it refused; a refused agent.question is also answered in its
+// session's inbox, so the agent waiting on it stops waiting.
+//
+// When Dash says the batch is too large it sends the envelopes one at a time,
+// and sets aside one that is too large on its own, so the envelopes batched
+// with it are not held up. When Dash answers 409 for the batch, because one
+// envelope needs content that never arrived, it also sends them one at a time
+// (see deliverKeepingMissing).
 func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
-	err := f.deliverBatch(ctx, batch)
+	err := f.deliverBatch(ctx, batch, ignored)
 	switch {
-	case dash.TooLarge(err):
-		if len(batch) == 1 {
-			f.setAside(batch[0].path, err, ignored)
-			return nil
-		}
-		for _, file := range batch {
-			if err := f.deliver(ctx, []envelopeFile{file}, ignored); err != nil {
-				return err
-			}
-		}
+	case dash.TooLarge(err) && len(batch) == 1:
+		f.setAsideOversized(batch[0], err, ignored)
 		return nil
+	case dash.TooLarge(err):
+		return f.deliverEach(ctx, batch, ignored)
 	case dash.ContentMissing(err) && len(batch) > 1:
-		var kept error
-		for _, file := range batch {
-			err := f.deliver(ctx, []envelopeFile{file}, ignored)
-			switch {
-			case err == nil:
-			case dash.ContentMissing(err):
-				if kept == nil {
-					kept = err
-				}
-			default:
-				return err
-			}
-		}
-		return kept
+		return f.deliverKeepingMissing(ctx, batch, ignored)
+	case dash.ContentMissing(err):
+		return f.refuseIfArtifactGone(batch[0], err, ignored)
 	}
 	return err
+}
+
+// refuseIfArtifactGone handles an envelope Dash answered 409 for on its own.
+// Only the artifacts that 409 names are known to be missing from Dash. One it
+// holds at an earlier accepted version is not among them. When a missing one
+// was rejected here and nothing waiting will replace it, the question is
+// refused and set aside. Otherwise the 409 stands and the file is tried again.
+func (f *Forwarder) refuseIfArtifactGone(file envelopeFile, cause error, ignored map[string]struct{}) error {
+	if f.refuseGoneArtifacts(file, dash.MissingArtifacts(cause), ignored) {
+		return nil
+	}
+	return cause
+}
+
+// setAsideOversized answers a question too large for Dash as refused, then sets
+// its file aside, whether or not the refusal could be written.
+func (f *Forwarder) setAsideOversized(file envelopeFile, cause error, ignored map[string]struct{}) {
+	f.refuseOrLog(file, "too-large", nil)
+	f.setAside(file.path, cause, ignored)
+}
+
+// deliverEach sends the envelopes one at a time and stops at the first error.
+func (f *Forwarder) deliverEach(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
+	for _, file := range batch {
+		if err := f.deliver(ctx, []envelopeFile{file}, ignored); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deliverKeepingMissing sends the envelopes one at a time after Dash answered
+// 409 for the batch: the ones that get through are deleted, the one that still
+// gets 409 keeps its file, and that error is returned only after the last
+// envelope so the next pass tries the kept one again.
+func (f *Forwarder) deliverKeepingMissing(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
+	var kept error
+	for _, file := range batch {
+		err := f.deliver(ctx, []envelopeFile{file}, ignored)
+		if err == nil {
+			continue
+		}
+		if !dash.ContentMissing(err) {
+			return err
+		}
+		if kept == nil {
+			kept = err
+		}
+	}
+	return kept
 }
 
 // deliverBatch uploads the content the batch's artifacts name, sends the batch
 // in one request and deletes the files Dash answered for. A 409 means Dash
 // lacks content it was told it holds, so what was confirmed is forgotten and
 // asked for again on the next pass.
-func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) error {
+func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, ignored map[string]struct{}) error {
 	batch, err := f.prepareContent(ctx, batch)
 	if err != nil {
 		return err
@@ -170,6 +204,9 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) erro
 	for i, result := range results {
 		if result.Outcome != dash.OutcomeInvalid {
 			f.track(batch[i].raw)
+			if artifact, ok := readArtifact(batch[i].raw); ok {
+				f.forgetRejected(sessionOf(batch[i].path), artifact.artifactID)
+			}
 		}
 	}
 	if err := f.Questions.Save(); err != nil {
@@ -179,6 +216,7 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile) erro
 	for i, result := range results {
 		if result.Outcome == dash.OutcomeInvalid {
 			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
+			f.refuseOrLog(batch[i], result.Reason, result.Issues)
 		}
 		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)

@@ -60,8 +60,8 @@ describe('an agent.question 1.1 whose artifacts are accepted', () => {
     });
     expect(served.openedEvents()).toHaveLength(1);
     expect(
-      await served.artifactWorld.artifacts.find({ artifactId }),
-    ).toMatchObject({ questionId: question.id });
+      await served.artifactWorld.artifacts.questionIdsOf({ artifactId }),
+    ).toEqual([question.id]);
   });
 
   it('takes an artifact and the question that names it in one batch, whatever their order', async () => {
@@ -139,16 +139,23 @@ describe('an agent.question 1.1 that can never fit its artifacts', () => {
 
     expect(response.body).toMatchObject(malformed);
   });
+});
 
-  it('is invalid when an artifact is already tied to another question', async () => {
-    const artifactIds = [await scenario.sent()];
-    await served.deliverAsBench([fixtures.question({ artifactIds })]);
+describe('an agent.question 1.1 about an artifact an earlier question already carries', () => {
+  it('is taken in, and the artifact is attached to both questions', async () => {
+    const artifactId = await scenario.sent();
+    const earlier = fixtures.question({ artifactIds: [artifactId] });
+    const later = fixtures.question({ artifactIds: [artifactId] });
+    await served.deliverAsBench([earlier]);
 
-    const response = await served.deliverAsBench([
-      fixtures.question({ artifactIds }),
-    ]);
+    const response = await served.deliverAsBench([later]);
 
-    expect(response.body).toMatchObject(malformed);
+    expect(response.body).toEqual({
+      results: [{ outcome: 'created', questionId: later.id }],
+    });
+    expect(
+      await served.artifactWorld.artifacts.questionIdsOf({ artifactId }),
+    ).toEqual([earlier.id, later.id]);
   });
 });
 
@@ -217,8 +224,8 @@ describe('an agent.question 1.1 sent again after a failure part way', () => {
         results: [{ outcome: 'duplicate', questionId: question.id }],
       });
       expect(
-        await served.artifactWorld.artifacts.find({ artifactId }),
-      ).toMatchObject({ questionId: question.id });
+        await served.artifactWorld.artifacts.questionIdsOf({ artifactId }),
+      ).toEqual([question.id]);
       expect(await served.openNeedsYou()).toHaveLength(1);
       expect(served.openedEvents()).toHaveLength(1);
     },

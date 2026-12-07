@@ -161,7 +161,7 @@ describe('agent.answer for a question that is not the caller’s', () => {
     ['answered in Dash', { answeredIn: 'dash' }],
     ['cancelled', { outcome: 'cancelled' }],
   ] as const)(
-    'refuses an agent.answer that says %s, which only Dash can say',
+    'refuses an agent.answer that says %s, which only Dash or the relay can say',
     async (_label, changes) => {
       const { id } = await served.ask();
 
@@ -175,6 +175,24 @@ describe('agent.answer for a question that is not the caller’s', () => {
       expect(await served.questions.find(id)).toMatchObject({ status: 'open' });
     },
   );
+});
+
+describe('an agent.answer that says refused', () => {
+  it('is refused, since only the relay writes a refusal and only into an inbox', async () => {
+    const { id } = await served.ask();
+
+    const response = await served.deliverAsBench([
+      terminal(id, {
+        outcome: 'refused',
+        issues: [],
+      }),
+    ]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'invalid', reason: 'malformed' }],
+    });
+    expect(await served.questions.find(id)).toMatchObject({ status: 'open' });
+  });
 });
 
 describe('agent.answer after the question was closed', () => {

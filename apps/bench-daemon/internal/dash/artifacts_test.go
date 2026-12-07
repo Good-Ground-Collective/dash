@@ -1,9 +1,11 @@
 package dash_test
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -99,6 +101,22 @@ func TestUploadArtifactTellsPermanentRefusalsFromRetryableOnes(t *testing.T) {
 				t.Errorf("UploadArtifact() with status %d error = %v, want the %s outcome", tc.status, err, tc.name)
 			}
 		})
+	}
+}
+
+func TestSendMailboxNamesTheArtifactsAConflictSaysAreMissing(t *testing.T) {
+	client := clientFor(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"code":"ARTIFACT_CONTENT_MISSING","hashes":[],"artifactIds":["b"]}`)
+	})
+
+	_, err := client.SendMailbox(t.Context(), "bench-7", "secret", []json.RawMessage{json.RawMessage(`{}`)})
+
+	if !dash.ContentMissing(err) {
+		t.Fatalf("SendMailbox() error = %v, want a 409", err)
+	}
+	if got := dash.MissingArtifacts(err); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("MissingArtifacts() = %v, want [b]", got)
 	}
 }
 

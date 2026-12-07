@@ -22,8 +22,12 @@ export class InMemoryArtifactWorld implements ArtifactWorld {
 
   async question(): Promise<string> {
     const id = randomUUID();
-    this.artifacts.knowQuestion(id);
+    this.artifacts.links.open(id);
     return id;
+  }
+
+  async closeQuestion(questionId: string): Promise<void> {
+    this.artifacts.links.close(questionId);
   }
 
   async questionAbout(ticket: string): Promise<string> {

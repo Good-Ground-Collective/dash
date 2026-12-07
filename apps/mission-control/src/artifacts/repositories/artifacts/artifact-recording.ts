@@ -1,5 +1,4 @@
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
-import { z } from 'zod';
 
 import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
@@ -13,14 +12,6 @@ import type {
   Database,
   DatabaseExecutor,
 } from '#src/platform/services/database/database.ts';
-
-const questionViolationSchema = z.object({
-  code: z.literal('23503'),
-  constraint: z.literal('artifact_question_id_agent_question_id_fk'),
-});
-const wrappedQuestionViolationSchema = z.object({
-  cause: questionViolationSchema,
-});
 
 /** Thrown inside the transaction to roll it back, carrying the outcome to answer once it has. */
 class RolledBack extends Error {
@@ -53,12 +44,6 @@ export class ArtifactRecording {
     } catch (error) {
       if (error instanceof RolledBack) {
         return error.result;
-      }
-      if (
-        error instanceof Error &&
-        ArtifactRecording.isUnknownQuestion(error)
-      ) {
-        return { outcome: 'unknownQuestion' };
       }
       throw error;
     }
@@ -140,13 +125,6 @@ export class ArtifactRecording {
       : ArtifactRecording.duplicate({ props, recorded: racing, executor });
   }
 
-  private static isUnknownQuestion(error: Error): boolean {
-    return (
-      questionViolationSchema.safeParse(error).success ||
-      wrappedQuestionViolationSchema.safeParse(error).success
-    );
-  }
-
   /** The artifact row for this principal, and whether this call created it; null when another principal owns the id. */
   private static async claimArtifact(
     executor: DatabaseExecutor,
@@ -162,7 +140,6 @@ export class ArtifactRecording {
         serviceProfileId: props.principalId,
         sessionId: props.sessionId,
         agentId: props.agentId,
-        questionId: props.questionId,
         title: props.title,
         kind: props.kind,
         links: props.links,
@@ -190,7 +167,6 @@ export class ArtifactRecording {
         kind: props.kind,
         links: props.links,
         latestVersion: props.version,
-        questionId: sql`coalesce(${props.questionId}::uuid, ${artifactTable.questionId})`,
         updatedAt: sql`now()`,
       })
       .where(

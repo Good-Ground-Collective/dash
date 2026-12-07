@@ -1,9 +1,9 @@
-import { readFile, rename, rm } from 'node:fs/promises';
-import path from 'node:path';
+import { readFile, rm } from 'node:fs/promises';
 
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
+import { OutboxSetAside } from '#src/services/mailbox-delivery/outbox-set-aside.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import {
   MailboxContentMissingError,
@@ -21,6 +21,11 @@ import {
   WaitingArtifacts,
   type WaitingEnvelope,
 } from '#src/services/mailbox-delivery/waiting-artifacts.js';
+import {
+  MailboxQuestionRefusals,
+  type QuestionRefusals,
+} from '#src/services/question-refusals/question-refusals.js';
+import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
 import { deliveredEnvelopeSchema } from '#src/services/open-questions/delivered-envelope.js';
 import type { OpenQuestions } from '#src/services/open-questions/open-questions.js';
 
@@ -54,9 +59,10 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * throws after forgetting the hashes it was believed to hold, every file stays, and the next pass
  * checks and uploads again, unless the 409 names artifacts that no envelope waiting in the question's
  * session will supply: the `agent.question` files naming those are renamed aside and logged as
- * `QuestionArtifactMissingError`, and the rest of the batch is sent again. The same happens up front to
- * every waiting `agent.question` that names an artifact whose envelope was rejected locally, since that
- * artifact will never arrive and Mission Control would answer 409 for it on every pass.
+ * `QuestionArtifactMissingError`, and the rest of the batch is sent again. A question is never set aside
+ * before Mission Control has answered 409 for it, since it may hold an accepted earlier version of an
+ * artifact whose newer version was rejected locally.
+ * An `agent.question` refused or set aside is answered in its inbox as `QuestionRefusals` says.
  */
 export class MailboxDelivery {
   private readonly config: HooksConfig;
@@ -65,7 +71,8 @@ export class MailboxDelivery {
   private readonly openQuestions: OpenQuestions;
   private readonly uploader: ArtifactUploader;
   private readonly batchSize: number;
-  private readonly stuck = new Set<string>();
+  private readonly refusals: QuestionRefusals;
+  private readonly outbox: OutboxSetAside;
 
   constructor(props: MailboxDeliveryProps) {
     const valid = mailboxDeliveryPropsSchema.parse(props);
@@ -76,6 +83,10 @@ export class MailboxDelivery {
     this.openQuestions = valid.openQuestions;
     this.uploader = valid.uploader;
     this.batchSize = valid.batchSize;
+    this.outbox = new OutboxSetAside({ log: valid.log });
+    this.refusals = new MailboxQuestionRefusals({
+      mailboxRoot: valid.config.mailboxRoot,
+    });
   }
 
   /** Delivers everything currently waiting; `true` when it sent or set aside any file. Throws when Mission Control can't take a batch. */
@@ -92,15 +103,7 @@ export class MailboxDelivery {
       for (const entry of batch.filter(({ file }) => rejected.has(file))) {
         artifacts.reject(entry);
       }
-      const sendable: WaitingEnvelope[] = [];
-      for (const entry of batch.filter(({ file }) => !rejected.has(file))) {
-        const ids = artifacts.rejectedNamedBy(entry);
-        if (ids.length > 0) {
-          await this.setAsideQuestion(entry.file, ids);
-        } else {
-          sendable.push(entry);
-        }
-      }
+      const sendable = batch.filter(({ file }) => !rejected.has(file));
 
       if (sendable.length > 0) {
         await this.sendBatch(sendable, artifacts);
@@ -131,7 +134,7 @@ export class MailboxDelivery {
 
   private async waitingFiles(): Promise<string[]> {
     return (await MailboxOutbox.waiting(this.config.mailboxRoot)).filter(
-      (file) => !this.stuck.has(file),
+      (file) => !this.outbox.isStuck(file),
     );
   }
 
@@ -155,7 +158,7 @@ export class MailboxDelivery {
           continue;
         }
         if (
-          await this.setAside(
+          await this.outbox.setAside(
             file,
             (movedTo) =>
               new UnreadableMailboxFileError({
@@ -173,7 +176,7 @@ export class MailboxDelivery {
       if (parsed.success) {
         waiting.push({ file, envelope: parsed.data });
       } else if (
-        await this.setAside(
+        await this.outbox.setAside(
           file,
           (movedTo) => new UnreadableMailboxFileError({ file, movedTo }),
         )
@@ -185,46 +188,43 @@ export class MailboxDelivery {
     return { waiting, setAside };
   }
 
-  private async setAside(
-    file: string,
-    describe: (movedTo: string) => Error,
-  ): Promise<boolean> {
-    const movedTo = path.join(
-      path.dirname(file),
-      `.${path.basename(file)}.bad`,
-    );
-    try {
-      await rename(file, movedTo);
-    } catch (cause) {
-      this.stuck.add(file);
-      this.log.failure({
-        event: 'relay',
-        cause: new UnreadableMailboxFileError({
-          file,
-          movedTo,
-          reason: String(cause),
-        }),
-        now: new Date(),
-      });
-      return false;
-    }
-    this.log.failure({
-      event: 'relay',
-      cause: describe(movedTo),
-      now: new Date(),
-    });
-    return true;
-  }
-
   private async setAsideQuestion(
-    file: string,
+    entry: WaitingEnvelope,
     artifactIds: string[],
   ): Promise<void> {
-    await this.setAside(
-      file,
-      (movedTo) =>
+    const { file } = entry;
+    await this.refuseThenSetAside({
+      entry,
+      reason: 'artifact-missing',
+      issues: WaitingArtifacts.missingIssues(entry, artifactIds),
+      describe: (movedTo) =>
         new QuestionArtifactMissingError({ file, movedTo, artifactIds }),
-    );
+    });
+  }
+
+  /** Tells the question's agent it was refused, then sets the file aside whether or not the refusal could be written. */
+  private async refuseThenSetAside(props: {
+    entry: WaitingEnvelope;
+    reason: string;
+    issues: QuestionIssue[];
+    describe: (movedTo: string) => Error;
+  }): Promise<void> {
+    await this.refuseOrLog({ ...props, ...props.entry });
+    await this.outbox.setAside(props.entry.file, props.describe);
+  }
+
+  /** Writes the refusal. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: an inbox that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
+  private async refuseOrLog(props: {
+    file: string;
+    envelope: unknown;
+    reason: string;
+    issues: QuestionIssue[];
+  }): Promise<void> {
+    try {
+      await this.refusals.refuse(props);
+    } catch (cause) {
+      this.log.failure({ event: 'relay', cause, now: new Date() });
+    }
   }
 
   private async sendBatch(
@@ -241,7 +241,7 @@ export class MailboxDelivery {
         for (const entry of batch) {
           const ids = artifacts.unsuppliedNamedBy(entry, cause.artifactIds);
           if (ids.length > 0) {
-            await this.setAsideQuestion(entry.file, ids);
+            await this.setAsideQuestion(entry, ids);
             strandedAny = true;
           } else {
             remaining.push(entry);
@@ -263,11 +263,13 @@ export class MailboxDelivery {
       }
       const [only] = batch;
       if (batch.length === 1 && only !== undefined) {
-        await this.setAside(
-          only.file,
-          (movedTo) =>
+        await this.refuseThenSetAside({
+          entry: only,
+          reason: 'too-large',
+          issues: [],
+          describe: (movedTo) =>
             new OversizedMailboxFileError({ file: only.file, movedTo }),
-        );
+        });
         return;
       }
       for (const envelope of batch) {
@@ -317,13 +319,11 @@ export class MailboxDelivery {
       if (result.outcome === 'invalid') {
         this.log.failure({
           event: 'relay',
-          cause: new MailboxEnvelopeRejectedError({
-            file,
-            reason: result.reason,
-            issues: result.issues,
-          }),
+          cause: new MailboxEnvelopeRejectedError({ file, ...result }),
           now: new Date(),
         });
+        const envelope = batch[index]?.envelope;
+        await this.refuseOrLog({ file, envelope, ...result });
       }
       await rm(file, { force: true });
     }

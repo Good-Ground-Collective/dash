@@ -9,6 +9,7 @@ export class HelpCommand {
        dash-hooks tee
        dash-hooks away [on|off]
        dash-hooks await <questionId> [--timeout <seconds>]
+         exits 0 answered, 2 timed out, 3 bad arguments, 4 withdrawn or cancelled, 5 refused by Dash, 1 failed
        ${artifactUsage.replaceAll('\n', '\n       ')}
 
 A hook event is a Claude Code or Codex hook name such as pre-tool-use; harnesses run those, not people.

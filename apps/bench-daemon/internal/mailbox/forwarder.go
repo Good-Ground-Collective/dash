@@ -93,6 +93,10 @@ type Forwarder struct {
 	RejectedPoll time.Duration
 
 	confirmed confirmedContent
+
+	// rejected holds the artifacts rejected locally, by session and id, so a
+	// question naming one is refused instead of being sent and answered 409.
+	rejected map[string]struct{}
 }
 
 // Run forwards the outboxes until ctx is done, which is not an error. Like the

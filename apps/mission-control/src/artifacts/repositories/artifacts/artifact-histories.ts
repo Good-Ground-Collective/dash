@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type {
   ArtifactHistory,
@@ -7,6 +7,7 @@ import type {
 import { ArtifactTicketSources } from '#src/artifacts/definitions/artifact-ticket-sources/artifact-ticket-sources.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
+import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-question-links/artifact-question-links.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
@@ -14,7 +15,6 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
-import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 /** Reads artifacts together with their versions and renders. */
 export class ArtifactHistories {
@@ -26,18 +26,28 @@ export class ArtifactHistories {
     if (props.questionIds.length === 0) {
       return [];
     }
+    const links = await ArtifactQuestionLinks.forQuestions(props);
+    if (links.length === 0) {
+      return [];
+    }
     const artifacts = await props.executor
       .select()
       .from(artifactTable)
-      .where(inArray(artifactTable.questionId, props.questionIds))
+      .where(
+        inArray(
+          artifactTable.id,
+          links.map((link) => link.artifactId),
+        ),
+      )
       .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));
     return ArtifactHistories.withVersions({
       executor: props.executor,
       artifacts,
+      links,
     });
   }
 
-  /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact is as its newest accepted version shows it: that version's `links.ticket`, or when it names none the ticket of the question the artifact is about, and the time that version was recorded. An artifact with no accepted version is left out. */
+  /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact is as its newest accepted version shows it: that version's `links.ticket`, or when it names none the ticket of the newest question it is attached to that names one, and the time that version was recorded. An artifact with no accepted version is left out. */
   static async forTicketRefs(props: {
     executor: DatabaseExecutor;
     ownerUserId: string;
@@ -48,16 +58,25 @@ export class ArtifactHistories {
       return [];
     }
     const owned = await ArtifactHistories.ownedBy(props);
+    const artifactIds = owned.map(({ artifact }) => artifact.id);
     const accepted = await ArtifactHistories.acceptedVersionsOf({
       executor: props.executor,
-      artifactIds: owned.map(({ artifact }) => artifact.id),
+      artifactIds,
+    });
+    const links = await ArtifactQuestionLinks.forArtifacts({
+      executor: props.executor,
+      artifactIds,
     });
     const candidates = owned.flatMap((row) => {
       const source = ArtifactTicketSources.of({
         versions: accepted.filter(
           ({ artifactId }) => artifactId === row.artifact.id,
         ),
-        questionTicket: row.questionTicket,
+        questionTicket:
+          links.findLast(
+            ({ artifactId, ticket }) =>
+              artifactId === row.artifact.id && ticket !== null,
+          )?.ticket ?? null,
       });
       return source === null
         ? []
@@ -76,6 +95,7 @@ export class ArtifactHistories {
     const histories = await ArtifactHistories.withVersions({
       executor: props.executor,
       artifacts: matches.map(({ artifact }) => artifact),
+      links,
     });
 
     return matches.flatMap(({ artifact, ref, reporterName, orderedAt }) => {
@@ -88,7 +108,7 @@ export class ArtifactHistories {
     });
   }
 
-  /** The artifacts of the accounts `ownerUserId` owns, each with its reporter's name and the ticket of its question. */
+  /** The artifacts of the accounts `ownerUserId` owns, each with its reporter's name. */
   private static async ownedBy(props: {
     executor: DatabaseExecutor;
     ownerUserId: string;
@@ -97,9 +117,6 @@ export class ArtifactHistories {
       .select({
         artifact: artifactTable,
         reporterName: userTable.name,
-        questionTicket: sql<
-          string | null
-        >`${agentQuestionTable.message}->'payload'->'links'->>'ticket'`,
       })
       .from(artifactTable)
       .innerJoin(
@@ -107,10 +124,6 @@ export class ArtifactHistories {
         eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
       )
       .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
-      .leftJoin(
-        agentQuestionTable,
-        eq(agentQuestionTable.id, artifactTable.questionId),
-      )
       .where(eq(serviceProfileTable.ownerUserId, props.ownerUserId));
   }
 
@@ -139,9 +152,11 @@ export class ArtifactHistories {
       );
   }
 
+  /** Each artifact with its versions oldest first, the renders of those versions, and the questions among `links` it is attached to, oldest link first. */
   private static async withVersions(props: {
     executor: DatabaseExecutor;
     artifacts: (typeof artifactTable.$inferSelect)[];
+    links: readonly { artifactId: string; questionId: string }[];
   }): Promise<ArtifactHistory[]> {
     const { artifacts } = props;
     if (artifacts.length === 0) {
@@ -180,6 +195,9 @@ export class ArtifactHistories {
       );
       return {
         artifact: ArtifactRows.artifact(artifact),
+        questionIds: props.links
+          .filter((link) => link.artifactId === artifact.id)
+          .map((link) => link.questionId),
         versions: own.map((version) => ArtifactRows.version(version)),
         renders: renders
           .filter((render) => own.some(({ id }) => id === render.versionId))

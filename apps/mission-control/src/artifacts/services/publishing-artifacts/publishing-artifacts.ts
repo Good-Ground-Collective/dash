@@ -128,6 +128,10 @@ export class PublishingArtifacts implements Artifacts {
     return this.artifacts.forQuestion(props);
   }
 
+  questionIdsOf(props: { artifactId: string }): Promise<string[]> {
+    return this.artifacts.questionIdsOf(props);
+  }
+
   historiesForQuestions(props: {
     questionIds: string[];
   }): Promise<ArtifactHistory[]> {

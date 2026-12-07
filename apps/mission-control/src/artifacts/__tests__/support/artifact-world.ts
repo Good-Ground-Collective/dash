@@ -29,6 +29,8 @@ export interface ArtifactWorld {
   readonly tickets: ArtifactTickets;
   /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
   question(): Promise<string>;
+  /** Closes a question, so a comment on its artifact no longer names it. */
+  closeQuestion(questionId: string): Promise<void>;
   /** Makes a question `artifactPrincipals.first` asked about `ticket`, and answers its id. */
   questionAbout(ticket: string): Promise<string>;
 }
@@ -51,7 +53,6 @@ export class ArtifactFixtures {
       artifactId: ArtifactFixtures.ARTIFACT_ID,
       sessionId: 'session-1',
       agentId: null,
-      questionId: null,
       title: 'Login screen',
       kind: 'html',
       links: null,

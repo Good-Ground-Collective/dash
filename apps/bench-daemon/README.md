@@ -266,8 +266,19 @@ exactly as the hooks' relay does, so either can take over from the other.
 - **Which answers delete the file.** Dash answers one result per envelope.
   `created`, `duplicate` and `invalid` each delete that envelope's file, after
   Dash has answered for it; `invalid` first writes the reason and its issues to
-  `relay.log` in the hooks' state directory. A daemon stopped mid-request sends
-  the batch again, and Dash answers `duplicate`.
+  `relay.log` in the hooks' state directory. For an `agent.question` it also
+  writes them into the session's inbox as `<questionId>.answer.json`, an
+  `agent.answer` with `outcome: refused` and the issues in `issues` (Dash's
+  reason code as the one issue when it names none), unless an answer file is
+  already there, so the agent's `dash-hooks await` exits with code 5 at once
+  instead of waiting for an answer that cannot come. When that write fails it is
+  logged and the file is deleted all the same, so a lasting fault cannot keep
+  the daemon busy. An `id-in-use` refusal is only logged: Dash gives it when
+  another key holds the question's id, so the question may be open in Needs you
+  after the relay and the daemon took over from each other, and its agent must
+  keep waiting. A lone envelope Dash answers `413` for is refused as `too-large`
+  before it is set aside. A daemon stopped mid-request sends the batch again,
+  and Dash answers `duplicate`.
 - **What keeps files.** A network error, a 5xx, any other refusal or an answer
   that is not one result per envelope leaves every file of the batch in place,
   and the daemon retries, waiting twice as long after each failure from 1
@@ -293,6 +304,18 @@ exactly as the hooks' relay does, so either can take over from the other.
   that is missing or over 2 MiB, never works: the daemon writes a rejected
   `artifact.status` into that session's inbox as
   `<artifactId>.v<version>.status.json`, deletes the envelope and sends the rest.
+  An `agent.question` that names such an artifact, in the same batch or in a
+  later one while the daemon runs, is answered in its inbox as refused, with the
+  issue `The artifact will never arrive.` at the path that names the artifact,
+  and set aside, but only once Dash has answered `409` for that question on its
+  own and named that artifact in the answer's `artifactIds`, since Dash may hold
+  an accepted earlier version of the artifact and take the question. The refusal
+  is written first; one that cannot be written is logged and the question is set
+  aside all the same, as an unwritable inbox cannot carry an answer either. A
+  question is not refused once the agent publishes the artifact again and Dash
+  takes it, or while another envelope for the artifact waits in the outbox. The
+  hooks' relay refuses such a question the same way, and also catches one whose
+  artifact was rejected before the relay started.
   A refused key behaves as it does for the mailbox; a network error, a 5xx, or a
   `409` from the mailbox (content it was told Dash holds is gone, so the confirmed
   hashes are forgotten) keeps every file and retries. A `409` for a batch of
@@ -448,7 +471,11 @@ public key pinned in the script, then checks the download against the now
 trusted `checksums.txt`, and puts `bench-daemon` in `~/.local/bin`. It refuses
 to install when `ssh-keygen` is missing or the signature does not verify. Set `BENCH_DAEMON_INSTALL_DIR` to put it elsewhere and
 `BENCH_DAEMON_VERSION` to a tag such as `bench-daemon-v0.1.0` to pick a
-release. Then pair the bench and install the service:
+release for a fresh install. The install directory must be on a filesystem
+that supports hard links. The installer refuses an occupied destination,
+including a dangling symlink. To update an existing Dash bench, run that
+installation's `bench-daemon update` command so its verifier controls the
+replacement. For a fresh install, pair the bench and install the service:
 
 ```sh
 bench-daemon pair --api-url <url>

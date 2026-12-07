@@ -14,13 +14,15 @@ import type {
   SettleVersionResult,
 } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import { InMemoryArtifactStatusDeliveries } from '#src/artifacts/__tests__/support/deliveries/in-memory-artifact-status-deliveries.ts';
+import { InMemoryArtifactQuestionLinks } from '#src/artifacts/__tests__/support/links/in-memory-artifact-question-links.ts';
+import { ArtifactOrder } from '#src/artifacts/__tests__/support/ordering/artifact-order.ts';
 import { ArtifactMoves } from '#src/artifacts/__tests__/support/artifact-moves.ts';
 
 /** Artifacts and their versions held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifacts implements Artifacts {
+  readonly links = new InMemoryArtifactQuestionLinks();
   private readonly artifacts = new Map<string, ArtifactRecord>();
   private readonly versionRecords: ArtifactVersionRecord[] = [];
-  private readonly questions = new Set<string>();
   private readonly statusDeliveries = new InMemoryArtifactStatusDeliveries({
     artifacts: this.artifacts,
     versions: this.versionRecords,
@@ -39,11 +41,6 @@ export class InMemoryArtifacts implements Artifacts {
   /** Calls `listener` with each version once it is recorded, as the Postgres repository addresses comments in the same transaction. */
   afterRecorded(listener: (version: ArtifactVersionRecord) => void): void {
     this.recordedListeners.push(listener);
-  }
-
-  /** Makes a question exist, as an `agent_question` row does for the Postgres repository. */
-  knowQuestion(questionId: string): void {
-    this.questions.add(questionId);
   }
 
   all(): ArtifactRecord[] {
@@ -80,16 +77,6 @@ export class InMemoryArtifacts implements Artifacts {
     );
     if (slotTaken) {
       return { outcome: 'conflict' };
-    }
-
-    const movesQuestion =
-      existing === undefined || props.version > existing.latestVersion;
-    if (
-      movesQuestion &&
-      props.questionId !== null &&
-      !this.questions.has(props.questionId)
-    ) {
-      return { outcome: 'unknownQuestion' };
     }
 
     const now = new Date();
@@ -199,7 +186,7 @@ export class InMemoryArtifacts implements Artifacts {
         (version) =>
           version.status !== 'pending' && version.verdictDeliveredAt === null,
       )
-      .sort(InMemoryArtifacts.oldestFirst)
+      .sort(ArtifactOrder.oldestFirst)
       .slice(0, props.limit)
       .flatMap((version) => {
         const artifact = this.artifacts.get(version.artifactId);
@@ -231,20 +218,34 @@ export class InMemoryArtifacts implements Artifacts {
 
   async forQuestion(props: { questionId: string }): Promise<ArtifactRecord[]> {
     return [...this.artifacts.values()]
-      .filter((artifact) => artifact.questionId === props.questionId)
-      .sort(InMemoryArtifacts.oldestFirst);
+      .filter((artifact) =>
+        this.links.questionIdsOf(artifact.id).includes(props.questionId),
+      )
+      .sort(ArtifactOrder.oldestFirst);
+  }
+
+  async questionIdsOf(props: { artifactId: string }): Promise<string[]> {
+    return this.links.questionIdsOf(props.artifactId);
   }
 
   async historiesForQuestions(props: {
     questionIds: string[];
   }): Promise<ArtifactHistory[]> {
     const artifacts = this.all()
-      .filter(({ questionId }) => props.questionIds.includes(questionId ?? ''))
-      .sort(InMemoryArtifacts.oldestFirst);
-    return this.historiesOf(artifacts);
+      .filter((artifact) =>
+        this.links
+          .questionIdsOf(artifact.id)
+          .some((id) => props.questionIds.includes(id)),
+      )
+      .sort(ArtifactOrder.oldestFirst);
+    return this.historiesOf(artifacts, props.questionIds);
   }
 
-  historiesOf(artifacts: ArtifactRecord[]): Promise<ArtifactHistory[]> {
+  /** Each artifact with its versions and renders, and the questions it is attached to, oldest link first: only those among `questionIds` when given. */
+  historiesOf(
+    artifacts: ArtifactRecord[],
+    questionIds?: readonly string[],
+  ): Promise<ArtifactHistory[]> {
     return Promise.all(
       artifacts.map(async (artifact) => {
         const versions = await this.versions({ artifactId: artifact.id });
@@ -255,7 +256,14 @@ export class InMemoryArtifacts implements Artifacts {
             : await Promise.all(
                 versions.map(({ id }) => source.forVersion({ versionId: id })),
               );
-        return { artifact, versions, renders: renders.flat() };
+        return {
+          artifact,
+          questionIds: this.links
+            .questionIdsOf(artifact.id)
+            .filter((id) => questionIds?.includes(id) ?? true),
+          versions,
+          renders: renders.flat(),
+        };
       }),
     );
   }
@@ -268,15 +276,8 @@ export class InMemoryArtifacts implements Artifacts {
     const linked: string[] = [];
     for (const artifactId of props.artifactIds) {
       const artifact = this.artifacts.get(artifactId);
-      if (
-        artifact?.principalId === props.principalId &&
-        (artifact.questionId === null ||
-          artifact.questionId === props.questionId)
-      ) {
-        this.artifacts.set(artifactId, {
-          ...artifact,
-          questionId: props.questionId,
-        });
+      if (artifact?.principalId === props.principalId) {
+        this.links.link(artifactId, props.questionId);
         linked.push(artifactId);
       }
     }
@@ -321,15 +322,5 @@ export class InMemoryArtifacts implements Artifacts {
     const version = { ...existing, ...set };
     this.versionRecords[this.versionRecords.indexOf(existing)] = version;
     return version;
-  }
-
-  private static oldestFirst(
-    left: { createdAt: Date; id: string },
-    right: { createdAt: Date; id: string },
-  ): number {
-    return (
-      left.createdAt.getTime() - right.createdAt.getTime() ||
-      left.id.localeCompare(right.id)
-    );
   }
 }

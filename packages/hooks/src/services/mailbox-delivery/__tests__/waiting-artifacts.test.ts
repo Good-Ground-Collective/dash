@@ -1,6 +1,7 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ArtifactDelivery } from '#src/__tests__/support/artifact-delivery/artifact-delivery.js';
@@ -39,7 +40,7 @@ class QuestionFixture {
 const setAsideName = `.${questionId}.json.bad`;
 
 describe('WaitingArtifacts: questions naming an artifact rejected locally', () => {
-  it('sets aside a question naming an artifact rejected with 422, logs it, posts the rest and does not loop on 409', async () => {
+  it('sets aside a question naming an artifact rejected with 422 once Mission Control answers 409 for it, logs it, posts the rest and does not loop on 409', async () => {
     const sha256 = await ArtifactDelivery.content(state, '<p>big');
     const artifactFile = await ArtifactDelivery.publish(state, {
       id: firstId,
@@ -58,6 +59,11 @@ describe('WaitingArtifacts: questions naming an artifact rejected locally', () =
       issue: 'too-large',
       message: 'Content is over 2 MiB',
     });
+    ingest.mailboxMissing = {
+      hashes: [],
+      artifactIds: [ArtifactDelivery.ARTIFACT],
+    };
+    ingest.mailboxMissingFor = questionId;
 
     expect(await ArtifactDelivery.delivery(state, ingest).deliverAll()).toBe(
       true,
@@ -73,6 +79,110 @@ describe('WaitingArtifacts: questions naming an artifact rejected locally', () =
     ingest.events.length = 0;
     await ArtifactDelivery.delivery(state, ingest).deliverAll();
     expect(ingest.events).toEqual([]);
+  });
+});
+
+describe('WaitingArtifacts: a question whose artifact Mission Control holds an earlier version of', () => {
+  it('is sent, not set aside, when a newer version is rejected locally', async () => {
+    const sha256 = await ArtifactDelivery.content(state, '<p>big');
+    await ArtifactDelivery.publish(state, { id: firstId, sha256s: [sha256] });
+    const question = await state.writeEnvelope(
+      ArtifactDelivery.SESSION,
+      questionId,
+      QuestionFixture.naming(ArtifactDelivery.ARTIFACT),
+    );
+    ingest.artifactsRoute.refusals.set(sha256, {
+      issue: 'too-large',
+      message: 'Content is over 2 MiB',
+    });
+
+    await ArtifactDelivery.delivery(state, ingest).deliverAll();
+
+    expect(ingest.mailboxIds).toEqual([questionId]);
+    expect(await TestRelay.exists(question)).toBe(false);
+    expect(await readdir(path.dirname(question))).toEqual([]);
+  });
+});
+
+describe('WaitingArtifacts: a question set aside is refused in its inbox', () => {
+  it('answers the question with the path that names the artifact', async () => {
+    const refusedId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
+    const sha256 = await ArtifactDelivery.content(state, '<p>big</p>');
+    await ArtifactDelivery.publish(state, { id: firstId, sha256s: [sha256] });
+    await state.writeEnvelope(
+      ArtifactDelivery.SESSION,
+      refusedId,
+      JSON.stringify({
+        kind: 'agent.question',
+        id: refusedId,
+        payload: {
+          sessionId: ArtifactDelivery.SESSION,
+          artifacts: [{ artifactId: ArtifactDelivery.ARTIFACT }],
+        },
+      }),
+    );
+    ingest.artifactsRoute.refusals.set(sha256, {
+      issue: 'too-large',
+      message: 'Content is over 2 MiB',
+    });
+    ingest.mailboxMissing = {
+      hashes: [],
+      artifactIds: [ArtifactDelivery.ARTIFACT],
+    };
+    ingest.mailboxMissingOnce = true;
+
+    await ArtifactDelivery.delivery(state, ingest).deliverAll();
+
+    const mailbox = new SessionMailbox({
+      root: state.config.mailboxRoot,
+      sessionId: ArtifactDelivery.SESSION,
+    });
+    expect(
+      JSON.parse(await readFile(mailbox.answerFile(refusedId), 'utf8')),
+    ).toMatchObject({
+      kind: 'agent.answer',
+      payload: {
+        questionId: refusedId,
+        outcome: 'refused',
+        issues: [{ path: 'payload.artifacts.0.artifactId' }],
+      },
+    });
+  });
+});
+
+describe('WaitingArtifacts: a refusal that cannot be written', () => {
+  it('is logged and the question is set aside all the same', async () => {
+    const refusedId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
+    const question = await state.writeEnvelope(
+      ArtifactDelivery.SESSION,
+      refusedId,
+      JSON.stringify({
+        kind: 'agent.question',
+        id: refusedId,
+        payload: {
+          sessionId: ArtifactDelivery.SESSION,
+          artifacts: [{ artifactId: ArtifactDelivery.ARTIFACT }],
+        },
+      }),
+    );
+    const mailbox = new SessionMailbox({
+      root: state.config.mailboxRoot,
+      sessionId: ArtifactDelivery.SESSION,
+    });
+    await writeFile(mailbox.inboxDirectory, 'not a folder');
+    ingest.mailboxMissing = {
+      hashes: [],
+      artifactIds: [ArtifactDelivery.ARTIFACT],
+    };
+    ingest.mailboxMissingOnce = true;
+
+    await ArtifactDelivery.delivery(state, ingest).deliverAll();
+
+    expect(await TestRelay.exists(question)).toBe(false);
+    expect(await state.relayLog()).toContain('EEXIST');
+    expect(await readdir(path.dirname(question))).toEqual([
+      `.${refusedId}.json.bad`,
+    ]);
   });
 });
 

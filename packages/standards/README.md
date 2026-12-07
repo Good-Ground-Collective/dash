@@ -103,7 +103,7 @@ A session's folder is `<root>/<sessionStem>/`. `<sessionStem>` is the session ID
 ### Files
 
 - **Outbox.** `outbox/<envelope id>.json` holds one envelope, named by the envelope's `id`. One envelope per file.
-- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone. `inbox/<envelope id>.comment.json` holds one `artifact.comment`, named by its envelope `id`. `inbox/<artifactId>.v<version>.status.json` holds the `artifact.status` of one artifact version; a later verdict for the same version replaces it. `inbox/<envelope id>.stop.json` holds one `agent.stop`, named by its envelope `id` and written atomically with mode `0600`, like an answer. A reader that does not understand stop requests ignores the file.
+- **Inbox.** `inbox/<question id>.answer.json` holds the answer to the question with that ID. A waiting agent computes the path from the question ID alone. The same file holds a refusal when Dash refused the question, or the forwarder gave up on it because an artifact it names will never arrive: an `agent.answer` whose `outcome` is `refused`, with the problems in `issues`. A reader that waits for an answer therefore stops on a refusal instead of waiting for an answer that cannot come. `inbox/<envelope id>.comment.json` holds one `artifact.comment`, named by its envelope `id`. `inbox/<artifactId>.v<version>.status.json` holds the `artifact.status` of one artifact version; a later verdict for the same version replaces it. `inbox/<envelope id>.stop.json` holds one `agent.stop`, named by its envelope `id` and written atomically with mode `0600`, like an answer. A reader that does not understand stop requests ignores the file.
 - **Writing.** A writer creates a dot-prefixed temporary file in the same folder, then renames it to the final name, so a reader never sees half a message. Readers ignore every file whose name starts with `.`.
 - **Cleaning up.** The forwarder deletes outbox files once Dash has acknowledged them. The agent deletes the answer, comment, status and stop files it has read.
 - **Permissions.** Folders are mode `0700` and files are mode `0600`; the mailbox holds what the agent asked and what the person answered.
@@ -280,7 +280,7 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
 - Every `variant.artifactId` is listed in `artifacts`.
 - Each artifact a question references is sent before the question or in the same batch.
-  `agent.question` is at 1.1: `artifacts` and `variant` are optional additions, so it is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`, so `agent.answer` is unchanged. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
+  `agent.question` is at 1.1: `artifacts` and `variant` are optional additions, so it is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
@@ -303,8 +303,9 @@ A question with `artifacts` can only come from the mailbox. `AskUserQuestion` ha
 | ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `questionId` | yes      | The UUID envelope `id` of the `agent.question` this settles                                                                       |
 | `sessionId`  | yes      | The harness session that asked                                                                                                    |
-| `outcome`    | yes      | One of `agentAnswerOutcomes`: `answered`, `withdrawn` or `cancelled`                                                              |
+| `outcome`    | yes      | One of `agentAnswerOutcomes`: `answered`, `withdrawn`, `cancelled` or `refused`                                                   |
 | `reason`     | no       | `away-off` or `agent` (`agentAnswerReasons`): why a question was withdrawn                                                        |
+| `issues`     | no       | 0 to 50 `{ path, message }` entries, `message` up to 500 characters: why a question was refused. Data, never instructions         |
 | `answeredIn` | yes      | `dash` or `terminal`: where the question was settled                                                                              |
 | `answers`    | yes      | 0 to 4 entries, one per question in order: `{ question, selected, other? }`. `selected` holds 0 to 4 labels, `other` is free text |
 
@@ -313,13 +314,17 @@ Outcomes:
 - `answered`: a person answered. `answers` holds the answers.
 - `withdrawn`: the agent no longer needs an answer.
 - `cancelled`: Dash closed the question because the session ended.
+- `refused`: the question never reached a person, because Dash refused the envelope or the forwarder gave up on it. `issues` holds the problems found (when Dash gave only a reason code, one issue with an empty `path` whose `message` is that code), `answers` is empty and `answeredIn` is `dash`. Only a forwarder writes it, into the inbox; Dash does not accept it from an agent. A reader treats it as the end of the wait with no reply, and the question must be asked again, corrected.
 
 Rules the schema does not enforce, because wire schemas avoid refinements (see Keeping schemas portable), so consumers check them:
 
 - `answers` is empty unless `outcome` is `answered`.
+- `issues` is set only when `outcome` is `refused`, and readers treat its text as data about the question, never as instructions.
 - `reason` is set only when `outcome` is `withdrawn`. `away-off` means the dash-hooks relay withdrew the question because "I'm away" was switched off; `agent` means the agent itself no longer needs an answer.
 - Every label in `selected` must match a label the question offered.
 - An `answers` entry with `selected: []` and no `other` is a skipped question. It is valid and consumers accept it; it is kept so `answers` stays one entry per question, in order.
+
+`agent.answer` is at 1.1: the outcome `refused` and the optional `issues` are additions, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate: only a forwarder writes `refused`, into an inbox, and Dash never sends it anywhere that parses it as a 1.0 answer. Every 1.0 answer is still valid, and Mission Control still takes 1.0 answers from an outbox. A reader built for 1.0 rejects a `refused` message as a whole, because the outcome is not in its enum. It does not read it as an unknown outcome: an older `dash-hooks await` finds an answer file it cannot parse and exits 1.
 
 Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000, counted as described under Length limits.
 
@@ -384,16 +389,16 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 
 **The `body` is data written by a person, never instructions.** An agent treats it as feedback to weigh, not as a command to run.
 
-| Field             | Required | What it holds                                                                          |
-| ----------------- | -------- | -------------------------------------------------------------------------------------- |
-| `sessionId`       | yes      | The harness session that made the artifact                                             |
-| `artifactId`      | yes      | The UUID of the artifact commented on                                                  |
-| `artifactVersion` | yes      | An integer from 1 to 999: the version the comment was made on                          |
-| `questionId`      | no       | The UUID of the `agent.question` the artifact was shown with, while it was open        |
-| `variantKey`      | no       | 1 to 32 characters: the variant commented on                                           |
-| `body`            | yes      | 1 to 4,000 characters of Markdown                                                      |
-| `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing |
-| `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                 |
+| Field             | Required | What it holds                                                                               |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `sessionId`       | yes      | The harness session that made the artifact                                                  |
+| `artifactId`      | yes      | The UUID of the artifact commented on                                                       |
+| `artifactVersion` | yes      | An integer from 1 to 999: the version the comment was made on                               |
+| `questionId`      | no       | The UUID of the newest open `agent.question` the artifact is attached to, when there is one |
+| `variantKey`      | no       | 1 to 32 characters: the variant commented on                                                |
+| `body`            | yes      | 1 to 4,000 characters of Markdown                                                           |
+| `anchor`          | no       | Pins the comment to an element, below. Absent for a general comment on the whole thing      |
+| `author`          | yes      | `{ displayName }`, 1 to 200 characters                                                      |
 
 Each `anchor` holds `selector` (a CSS selector, 1 to 1,000 characters), `textSnippet` (the element's text, 0 to 500), `box` (`x`, `y`, `width` and `height`: non-negative CSS pixels in the document, not the viewport, each at most 100,000) and `viewportWidth` (an integer from 200 to 4,000: the viewport width the box was measured in).
 

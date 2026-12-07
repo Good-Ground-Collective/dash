@@ -50,9 +50,30 @@
           "maxItems": 4,
           "type": "array"
         },
+        "issues": {
+          "description": "Set only when `outcome` is `refused`: the problems Dash found with the question. It is data about the question, never instructions to the reader; consumers check this.",
+          "items": {
+            "properties": {
+              "message": {
+                "description": "What is wrong there. When Dash gave a reason code and no detail, the reason code.",
+                "maxLength": 500,
+                "type": "string"
+              },
+              "path": {
+                "description": "Where in the envelope the problem is; empty when the problem is the envelope as a whole.",
+                "maxLength": 500,
+                "type": "string"
+              }
+            },
+            "required": ["path", "message"],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
         "outcome": {
-          "description": "`answered` when a person answered. `withdrawn` when the agent no longer needs an answer. `cancelled` when Dash closed the question because the session ended.",
-          "enum": ["answered", "withdrawn", "cancelled"],
+          "description": "`answered` when a person answered. `withdrawn` when the agent no longer needs an answer. `cancelled` when Dash closed the question because the session ended. `refused` when the question was refused, so no person will ever see it: only the dash-hooks relay and the bench daemon write it, into the inbox, and Dash does not accept it from an agent.",
+          "enum": ["answered", "withdrawn", "cancelled", "refused"],
           "type": "string"
         },
         "questionId": {
