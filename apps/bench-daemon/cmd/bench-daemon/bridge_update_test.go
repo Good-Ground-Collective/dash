@@ -35,6 +35,7 @@ func buildBridgeCandidate(t *testing.T, apiURL, sshKey string, mldsaKey []byte, 
 	if err := os.WriteFile(source, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
+
 	overlay := filepath.Join(dir, "overlay.json")
 	data, err := json.Marshal(map[string]map[string]string{"Replace": {original: source}})
 	if err != nil {
@@ -43,11 +44,13 @@ func buildBridgeCandidate(t *testing.T, apiURL, sshKey string, mldsaKey []byte, 
 	if err := os.WriteFile(overlay, data, 0600); err != nil {
 		t.Fatal(err)
 	}
+
 	binary := filepath.Join(dir, "bench-daemon")
 	cmd := exec.CommandContext(t.Context(), "go", "build", "-overlay", overlay, "-ldflags", "-X main.version="+version, "-o", binary, ".")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build bench %s: %v\n%s", version, err, out)
 	}
+
 	content, err := os.ReadFile(binary)
 	if err != nil {
 		t.Fatal(err)
@@ -139,6 +142,7 @@ func TestInstalledBridgeRequiresBothManifestSignatures(t *testing.T) {
 			} else if err == nil || !strings.Contains(string(out), "bad release signature") {
 				t.Fatalf("update: got error %v and output %q, want a signature refusal", err, out)
 			}
+
 			content, err := os.ReadFile(binary)
 			if err != nil {
 				t.Fatalf("read installed executable: %v", err)
@@ -146,6 +150,7 @@ func TestInstalledBridgeRequiresBothManifestSignatures(t *testing.T) {
 			if !bytes.Equal(content, expected) {
 				t.Fatalf("installed executable SHA-256: got %x, want %x", sha256.Sum256(content), sha256.Sum256(expected))
 			}
+
 			out, err = update("update", "--check")
 			want := "this is 1.0.0"
 			if tc.wantUpdate {
