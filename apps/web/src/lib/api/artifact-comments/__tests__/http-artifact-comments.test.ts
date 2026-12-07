@@ -81,7 +81,65 @@ describe('HttpArtifactComments', () => {
     });
     expect(posted.id).toBe(stored.id);
   });
+});
 
+describe('HttpArtifactComments pinned comments', () => {
+  it('posts a pinned comment with its version, variant, body and anchor', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json(stored, { status: 201 }),
+    });
+    const client = new HttpArtifactComments({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+    const anchor = {
+      selector: '#total',
+      textSnippet: 'Total',
+      box: { x: 1, y: 2, width: 30, height: 10 },
+      viewportWidth: 420,
+    };
+
+    await client.postPinned({
+      artifactId,
+      version: 3,
+      variantKey: 'A',
+      body: 'Round it.',
+      anchor,
+    });
+
+    const [call] = recording.calls;
+    expect(call?.url).toBe(
+      `https://api.example.test/api/artifacts/${artifactId}/comments`,
+    );
+    expect(JSON.parse(String(call?.init?.body))).toEqual({
+      version: 3,
+      variantKey: 'A',
+      body: 'Round it.',
+      anchor,
+    });
+  });
+
+  it('resolves a comment with an empty POST and reads it back', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json({ ...stored, status: 'resolved' }),
+    });
+    const client = new HttpArtifactComments({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+    const resolved = await client.resolve({ artifactId, commentId: stored.id });
+
+    const [call] = recording.calls;
+    expect(call?.url).toBe(
+      `https://api.example.test/api/artifacts/${artifactId}/comments/${stored.id}/resolve`,
+    );
+    expect(call?.init).toMatchObject({ method: 'POST', body: null });
+    expect(resolved.status).toBe('resolved');
+  });
+});
+
+describe('HttpArtifactComments refusals', () => {
   it('rejects with Mission Control’s refusal', async () => {
     const client = new HttpArtifactComments({
       baseUrl: 'https://api.example.test',

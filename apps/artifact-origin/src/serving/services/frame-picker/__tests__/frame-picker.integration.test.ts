@@ -86,6 +86,28 @@ describe('the text snippet of a picked element', () => {
   });
 });
 
+describe('focusing a pin', () => {
+  it('scrolls the pinned element into view, and ignores a number that has no pin', async () => {
+    const { framed } = session;
+    framed.run(`
+      window.scrolled = [];
+      document.querySelector('#title').scrollIntoView = (options) => window.scrolled.push(options.block);
+    `);
+    await session.resolved([
+      PickerSession.pin({
+        number: 4,
+        selector: '#title',
+        textSnippet: 'Quarterly plan',
+      }),
+    ]);
+
+    framed.receive({ data: { type: 'focus', number: 9 }, fromParent: true });
+    framed.receive({ data: { type: 'focus', number: 4 }, fromParent: true });
+
+    expect(framed.run('window.scrolled')).toEqual(['center']);
+  });
+});
+
 describe('pins out of view', () => {
   it('hides a pin whose element scrolled out of the frame or out of a clipping container', async () => {
     const { framed } = session;

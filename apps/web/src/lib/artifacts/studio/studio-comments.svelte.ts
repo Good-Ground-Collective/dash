@@ -4,6 +4,7 @@ import type {
   ArtifactCommentReads,
   ArtifactCommentWrites,
 } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
 import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 
@@ -37,12 +38,17 @@ export class StudioCommentsSvelte {
   private readonly writes: ArtifactCommentWrites;
   private held = $state.raw<readonly ArtifactComment[] | null>(null);
   private sending = $state(false);
-  private refused = $state(false);
+  private noteRefused = $state(false);
+  private commentRefused = $state(false);
+  private resolvingIds = $state.raw<ReadonlySet<string>>(new Set());
+  private resolveFailedIds = $state.raw<ReadonlySet<string>>(new Set());
   private latestRequest = 0;
   /** Reads numbered up to this began before a note that has since posted, so they may lack it and are dropped. */
   private staleThrough = 0;
   /** Posted notes, each with the last read that may have begun before it posted. A read no later than that may still lack the note, so the note is kept beside it. */
   private posted: { comment: ArtifactComment; through: number }[] = [];
+  /** Resolved comments, each with the last read that may have begun before the resolve finished. A read no later than that may still list the comment open, so it is shown resolved. */
+  private resolved: { comment: ArtifactComment; through: number }[] = [];
 
   constructor(props: StudioCommentsSvelteProps) {
     const valid = studioCommentsSveltePropsSchema.parse(props);
@@ -57,14 +63,34 @@ export class StudioCommentsSvelte {
     return this.held;
   }
 
-  /** A second `postNote` is refused while this is true. */
+  /** A second post is refused while this is true. */
   get posting(): boolean {
     return this.sending;
   }
 
-  /** Whether the last note was refused or could not be sent. */
+  /** Whether the last general note was refused or could not be sent. */
   get noteFailed(): boolean {
-    return this.refused;
+    return this.noteRefused;
+  }
+
+  /** Whether the last pinned comment was refused or could not be sent. */
+  get commentFailed(): boolean {
+    return this.commentRefused;
+  }
+
+  /** The comments whose Resolve is waiting on Mission Control, which a second press does not repeat. */
+  get resolving(): ReadonlySet<string> {
+    return this.resolvingIds;
+  }
+
+  /** The comments whose last Resolve was refused or could not be sent. */
+  get resolveFailed(): ReadonlySet<string> {
+    return this.resolveFailedIds;
+  }
+
+  /** Forgets that the last pinned comment failed, as a new pick or a cancelled composer starts over. */
+  clearCommentFailure(): void {
+    this.commentRefused = false;
   }
 
   /** Whether a comment change on `artifactId` is Studio's to show. */
@@ -83,7 +109,7 @@ export class StudioCommentsSvelte {
     });
   }
 
-  /** Reads every artifact's comments again. A list that was asked for before a later refresh, or before a note that has since posted, is dropped, so it cannot bring back an older list. A list asked for while a note was posting is kept, with the note added if the list does not have it yet. */
+  /** Reads every artifact's comments again. A list that was asked for before a later refresh, or before a note that has since posted, is dropped, so it cannot bring back an older list. A list asked for while a note was posting or a comment was being resolved is kept, with the note added if the list does not have it yet and the comment shown resolved. */
   async refresh(): Promise<void> {
     const request = ++this.latestRequest;
     try {
@@ -100,17 +126,86 @@ export class StudioCommentsSvelte {
   }
 
   /** Posts a general note on `version`. Resolves whether Mission Control took it, which is when the note is in the list. */
-  async postNote(props: {
+  postNote(props: {
     artifactId: string;
     version: number;
     body: string;
   }): Promise<boolean> {
-    if (this.sending) return false;
-    this.sending = true;
-    this.refused = false;
+    return this.post({
+      kind: 'note',
+      send: () => this.writes.postNote(props),
+    });
+  }
+
+  /** Posts a comment pinned to an element of `variantKey` on `version`. Resolves whether Mission Control took it, which is when the comment is in the list and pinned under its number. */
+  postPinned(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    anchor: ArtifactAnchor;
+  }): Promise<boolean> {
+    return this.post({
+      kind: 'pinned',
+      send: () => this.writes.postPinned(props),
+    });
+  }
+
+  /** Marks a comment resolved. Resolves whether Mission Control took it, which is when the list shows it resolved. */
+  async resolve(props: {
+    artifactId: string;
+    commentId: string;
+  }): Promise<boolean> {
+    if (this.resolvingIds.has(props.commentId)) return false;
+    this.resolvingIds = new Set(this.resolvingIds).add(props.commentId);
+    this.resolveFailedIds = this.without(
+      this.resolveFailedIds,
+      props.commentId,
+    );
     try {
       const startedAt = this.latestRequest;
-      const posted = await this.writes.postNote(props);
+      const resolved = await this.writes.resolve(props);
+      this.staleThrough = Math.max(this.staleThrough, startedAt);
+      this.resolved = [
+        ...this.resolved.filter(({ comment }) => comment.id !== resolved.id),
+        { comment: resolved, through: this.latestRequest },
+      ];
+      this.held = (this.held ?? []).map((comment) =>
+        comment.id === resolved.id ? resolved : comment,
+      );
+      this.posted = this.posted.map((entry) =>
+        entry.comment.id === resolved.id
+          ? { ...entry, comment: resolved }
+          : entry,
+      );
+      return true;
+    } catch {
+      this.resolveFailedIds = new Set(this.resolveFailedIds).add(
+        props.commentId,
+      );
+      return false;
+    } finally {
+      this.resolvingIds = this.without(this.resolvingIds, props.commentId);
+    }
+  }
+
+  private without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+    const next = new Set(ids);
+    next.delete(id);
+    return next;
+  }
+
+  private async post(props: {
+    kind: 'note' | 'pinned';
+    send: () => Promise<ArtifactComment>;
+  }): Promise<boolean> {
+    if (this.sending) return false;
+    this.sending = true;
+    this.noteRefused = false;
+    this.commentRefused = false;
+    try {
+      const startedAt = this.latestRequest;
+      const posted = await props.send();
       this.staleThrough = Math.max(this.staleThrough, startedAt);
       this.posted = [
         ...this.posted,
@@ -120,7 +215,8 @@ export class StudioCommentsSvelte {
       this.held = [...others, posted];
       return true;
     } catch {
-      this.refused = true;
+      if (props.kind === 'note') this.noteRefused = true;
+      else this.commentRefused = true;
       return false;
     } finally {
       this.sending = false;
@@ -132,7 +228,15 @@ export class StudioCommentsSvelte {
     listed: readonly ArtifactComment[];
     request: number;
   }): readonly ArtifactComment[] {
-    const { listed, request } = props;
+    this.resolved = this.resolved.filter(
+      ({ through }) => props.request <= through,
+    );
+    const listed = props.listed.map(
+      (comment) =>
+        this.resolved.find((entry) => entry.comment.id === comment.id)
+          ?.comment ?? comment,
+    );
+    const { request } = props;
     this.posted = this.posted.filter(
       ({ comment, through }) =>
         request <= through && !listed.some(({ id }) => id === comment.id),

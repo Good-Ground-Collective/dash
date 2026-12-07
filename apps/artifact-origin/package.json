@@ -20,6 +20,7 @@
       "dash-dist": "./dist/serving/services/kit-building/postcss-kit-builder.js",
       "default": "./src/serving/services/kit-building/postcss-kit-builder.ts"
     },
+    "./frame-bridge/picker.js": "./src/serving/resources/frame-bridge/picker.js",
     "./prose.css": "./src/serving/resources/prose/prose.css",
     "./kit.css": "./dist/dash-artifact.css",
     "./mermaid.js": "./dist/mermaid.min.js"

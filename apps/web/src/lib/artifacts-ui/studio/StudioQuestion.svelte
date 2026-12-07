@@ -130,20 +130,22 @@
   <div class="phone">
     {#if phone.current}
       {#if phoneArtifact !== null && phoneRequest !== null}
-        <ArtifactSheet
-          {card}
-          {draft}
-          {closing}
-          artifact={phoneArtifact}
-          initialVariantKey={phoneRequest.variantKey}
-          position={0}
-          total={Math.max(deck.cards.length, 1)}
-          studioHref={ArtifactSheetWording.studioPath(questionId)}
-          onBack={leave}
-          onClose={leave}
-          onSend={send}
-          onLater={leave}
-        />
+        {#key phoneArtifact.artifactId}
+          <ArtifactSheet
+            {card}
+            {draft}
+            {closing}
+            artifact={phoneArtifact}
+            initialVariantKey={phoneRequest.variantKey}
+            position={0}
+            total={Math.max(deck.cards.length, 1)}
+            studioHref={ArtifactSheetWording.studioPath(questionId)}
+            onBack={leave}
+            onClose={leave}
+            onSend={send}
+            onLater={leave}
+          />
+        {/key}
       {:else}
         <p class="none">
           {artifact === null

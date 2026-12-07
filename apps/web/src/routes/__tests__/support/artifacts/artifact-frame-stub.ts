@@ -41,8 +41,8 @@ export class ArtifactFrameStub {
     const query = frameQuerySchema.parse(
       Object.fromEntries(props.url.searchParams),
     );
-    const variantKey = props.url.pathname.split('/').pop() ?? '';
-    const page = this.page({ variantKey, query });
+    const [, , versionId = '', variantKey = ''] = props.url.pathname.split('/');
+    const page = this.page({ variantKey, versionId, query });
 
     props.response.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
@@ -64,6 +64,7 @@ export class ArtifactFrameStub {
 
   private page(props: {
     variantKey: string;
+    versionId: string;
     query: z.output<typeof frameQuerySchema>;
   }): string {
     if (OriginDocumentStub.handles(props.variantKey)) {
@@ -75,6 +76,7 @@ export class ArtifactFrameStub {
     if (SheetFramePage.handles(props.variantKey)) {
       return SheetFramePage.of({
         variantKey: props.variantKey,
+        versionId: props.versionId,
         ...props.query,
       });
     }
