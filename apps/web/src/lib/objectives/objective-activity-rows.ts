@@ -31,7 +31,7 @@ export interface ObjectiveArtifactsHeading {
 /** One open question waiting on the viewer for the objective's tickets. */
 export interface ObjectiveWaitingRow {
   questionId: string;
-  needsYouItemId: string | null;
+  needsYouItemId: string;
   question: string;
   agent: string;
   ticketLabel: string;
@@ -85,7 +85,7 @@ export class ObjectiveActivityRows {
       studioHref:
         artifact.questionId === null
           ? null
-          : `/questions/${artifact.questionId}`,
+          : `/questions/${artifact.questionId}?artifact=${artifact.artifactId}`,
       questionId: artifact.questionId,
       variantKey: artifact.variantKey,
     };

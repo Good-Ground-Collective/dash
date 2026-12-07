@@ -58,7 +58,8 @@ class StubThumbnail {
  * picks `none` (the default), `published` (three artifacts, two of them open comments, one attached to the question waiting on you and one
  * to none, and that one question waiting), `commented` (the same with more open comments), `asked-more` (a second question waits) or
  * `shared-item` (the same as `published`, but the waiting question is the second of the two that the `many-asks` item carries).
- * `POST /objectives/__stub/artifact-comments-changed` publishes the `artifact.comments-changed` live event for the first artifact.
+ * `POST /objectives/__stub/artifact-comments-changed` publishes the `artifact.comments-changed` live event for the first artifact, and
+ * `POST /objectives/__stub/question-closed` the `question.closed` one for the second question waiting, whose Needs you item stays open.
  */
 export class ObjectivesActivityStub {
   private scenario: ActivityScenario = 'none';
@@ -82,6 +83,20 @@ export class ObjectivesActivityStub {
       props.publish({
         type: 'artifact.comments-changed',
         data: { artifactId: commentedArtifactId },
+      });
+      return { status: 200, body: { published: true } };
+    }
+    if (url.pathname === '/objectives/__stub/question-closed') {
+      props.publish({
+        type: 'question.closed',
+        data: {
+          questionId: extraWaiting.questionId,
+          sessionId: 'session-1',
+          needsYouItemId: extraWaiting.needsYouItemId,
+          reason: null,
+          outcome: 'withdrawn',
+          answeredIn: null,
+        },
       });
       return { status: 200, body: { published: true } };
     }

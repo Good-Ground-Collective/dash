@@ -16,10 +16,28 @@ describe('ObjectiveActivityRows.artifacts', () => {
       thumbnailUrl: null,
       comments: '2 open',
       hasOpenComments: true,
-      studioHref: '/questions/20000000-0000-4000-8000-000000000001',
+      studioHref:
+        '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000001',
       questionId: '20000000-0000-4000-8000-000000000001',
       variantKey: 'a',
     });
+  });
+
+  it('tells two artifacts of one question apart by their Studio links', () => {
+    const rows = ObjectiveActivityRows.artifacts({
+      artifacts: [
+        SampleActivity.artifact(),
+        SampleActivity.artifact({
+          artifactId: '10000000-0000-4000-8000-000000000002',
+        }),
+      ],
+      waiting: [],
+    });
+
+    expect(rows.map(({ studioHref }) => studioHref)).toEqual([
+      '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000001',
+      '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000002',
+    ]);
   });
 
   it('says none are open for an artifact with no open comment', () => {

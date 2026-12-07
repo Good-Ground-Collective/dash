@@ -40,21 +40,15 @@
                 </a>
               </span>
             </span>
-            {#if item.needsYouItemId !== null}
-              <button
-                type="button"
-                class="answer"
-                onclick={() => {
-                  questionStack.open({ questionId: item.questionId });
-                }}
-              >
-                Answer
-              </button>
-            {:else}
-              <a class="answer" href={`/questions/${item.questionId}`}>
-                Answer
-              </a>
-            {/if}
+            <button
+              type="button"
+              class="answer"
+              onclick={() => {
+                questionStack.open({ questionId: item.questionId });
+              }}
+            >
+              Answer
+            </button>
           </li>
         {/each}
       </ul>

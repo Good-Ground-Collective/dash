@@ -25,6 +25,12 @@ export class ActivityDriver {
     );
   }
 
+  async questionClosed(): Promise<void> {
+    await this.page.request.post(
+      `${this.missionControl}/objectives/__stub/question-closed`,
+    );
+  }
+
   async commentsChanged(): Promise<void> {
     await this.page.request.post(
       `${this.missionControl}/objectives/__stub/artifact-comments-changed`,

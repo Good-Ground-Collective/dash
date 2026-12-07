@@ -4,6 +4,7 @@
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+  import { QuestionLiveEvents } from '#lib/questions/answering/closing/question-live-events.ts';
   import { NeedsYouLiveEvents } from '#lib/needs-you/needs-you-live-events.ts';
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
@@ -27,6 +28,7 @@
         ArtifactLiveEvents.COMMENTS_CHANGED,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,
+        QuestionLiveEvents.CLOSED,
       ],
       refresh: () => invalidateAll(),
     }).start(),

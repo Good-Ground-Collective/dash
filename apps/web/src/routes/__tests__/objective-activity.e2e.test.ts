@@ -19,7 +19,8 @@ let stack: QuestionStackDriver;
 const emptyState =
   'None yet. When an agent working on this objective’s tickets publishes one, it shows here with its comments.';
 const waitingText = 'Which layout should the Benches page use for sessions?';
-const mockupsQuestion = '/questions/c0000000-0000-4000-8000-000000000032';
+const mockupsQuestion =
+  '/questions/c0000000-0000-4000-8000-000000000032?artifact=d0000000-0000-4000-8000-000000000031';
 const controls =
   '[data-part="objective-artifacts"] a, [data-group="waiting"] a, [data-group="waiting"] button';
 
@@ -87,7 +88,9 @@ test('on a desktop an artifact attached to a question opens Studio, and one atta
 
   await link.click();
 
-  await expect(page).toHaveURL(new RegExp(`${mockupsQuestion}$`, 'u'));
+  await expect(page).toHaveURL(
+    new RegExp(`${mockupsQuestion.replace('?', '\\?')}$`, 'u'),
+  );
 });
 
 test('on a phone an artifact opens the sheet over the page instead of leaving it', async () => {
@@ -207,4 +210,24 @@ test('a new question in Needs you refreshes the waiting group without a reload',
   await stack.post('open?item=ask-banner');
 
   await expect(waiting.getByRole('listitem')).toHaveCount(2);
+});
+
+test('a question closed while its Needs you item stays open refreshes the waiting group without a reload', async () => {
+  await activity.pick('asked-more');
+  await page.goto('/objectives/PVT_launch');
+  await events.listening();
+  await page.evaluate(() => {
+    Object.assign(window, { stayedOnThisPage: true });
+  });
+  const waiting = page.locator('[data-group="waiting"]');
+  await expect(waiting.getByRole('listitem')).toHaveCount(2);
+
+  await activity.pick('published');
+  await activity.questionClosed();
+
+  await expect(waiting.getByRole('listitem')).toHaveCount(1);
+  expect(
+    await page.evaluate(() => 'stayedOnThisPage' in window),
+    'the document was not reloaded',
+  ).toBe(true);
 });

@@ -23,7 +23,7 @@ export const objectiveActivityArtifactSchema = z.object({
 /** An open question that waits on the viewer for one of the objective's tickets. */
 export const objectiveActivityWaitingSchema = z.object({
   questionId: z.string(),
-  needsYouItemId: z.string().nullable(),
+  needsYouItemId: z.uuid(),
   question: z.string(),
   agent: z.string(),
   ticket: ticketSchema,
