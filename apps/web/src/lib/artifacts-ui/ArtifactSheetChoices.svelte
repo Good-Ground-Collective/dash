@@ -63,7 +63,7 @@
       {/if}
       <ul class="picks">
         {#each question.options as option, position (position)}
-          {@const variantKey = ArtifactsWording.optionKey({
+          {@const variantKey = ArtifactsWording.comparedOptionKey({
             option,
             artifacts: ask.artifacts ?? [],
           })}
