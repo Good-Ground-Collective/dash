@@ -51,6 +51,49 @@ test('a single variant on the phone has no variant label or tabs', async () => {
   expect(await studio.overflow()).toBeLessThanOrEqual(0);
 });
 
+test('a document on the phone is a reading page with no width label, and nothing scrolls the page sideways', async () => {
+  await studio.open({
+    scenario: 'studio-document',
+    size: { width: 390, height: 844 },
+  });
+
+  const sheet = page.getByRole('dialog', { name: sheetName });
+  await expect(
+    page.locator('iframe[title="Rollout notes, Plan"]'),
+  ).toBeVisible();
+  await expect(
+    studio.documentFrame().getByRole('heading', { name: 'Rollout notes' }),
+  ).toBeVisible();
+  await expect(sheet.getByRole('tab')).toHaveCount(0);
+  await expect(sheet).not.toContainText('A · ');
+  await expect(
+    sheet.locator('[data-part="sheet-frame-label"]'),
+  ).not.toContainText('compact');
+  expect(await studio.overflow()).toBeLessThanOrEqual(0);
+
+  const overflow = await studio
+    .documentFrame()
+    .locator('html')
+    .evaluate((root) => root.scrollWidth - root.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const code = await studio
+    .documentFrame()
+    .locator('pre')
+    .evaluate((element) => ({
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+    }));
+  expect(code.scroll).toBeGreaterThan(code.client);
+  const table = await studio
+    .documentFrame()
+    .locator('table')
+    .evaluate((element) => ({
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+    }));
+  expect(table.scroll).toBeGreaterThan(table.client);
+});
+
 test('a link naming the second artifact opens the phone sheet on it', async () => {
   await studio.open({
     scenario: 'studio-two',

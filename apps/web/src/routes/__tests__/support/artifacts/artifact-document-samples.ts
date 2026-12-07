@@ -2,6 +2,7 @@
 export class ArtifactDocumentSamples {
   static readonly NOTES_KEY = 'notes';
   static readonly DIAGRAM_KEY = 'diagram';
+  static readonly READING_KEY = 'reading';
 
   static readonly NOTES = [
     '# Quarterly plan',
@@ -37,6 +38,36 @@ export class ArtifactDocumentSamples {
     '## Risks',
     '',
     'Again.',
+    '',
+  ].join('\n');
+
+  /** A `document` artifact's source, as an agent might write it: headings, paragraphs, a list, a table wider than a phone and a long line of code. */
+  static readonly READING = [
+    '# Rollout notes',
+    '',
+    'The benches page moves to the grouped layout next week. This note says what changes for people on a bench and what stays the same, so nobody is surprised on Monday.',
+    '',
+    '## What changes',
+    '',
+    '- Benches are grouped by machine instead of listed by name.',
+    '- The status column moves to the left of the session name.',
+    '- Idle benches collapse until someone expands them.',
+    '',
+    '## Timeline',
+    '',
+    '| Week | Milestone | Owner | Notes |',
+    '| ---- | --------- | ----- | ----- |',
+    '| 1 | grouped_layout_behind_a_flag_for_the_dash_team_only_before_everyone | Juniper | Flag is on for the Dash team only, so expect small differences in spacing |',
+    '| 2 | Flag on for everyone | Kestrel | Watch the error rate on the benches endpoint for the first day |',
+    '| 3 | Remove the old layout | Plover | Delete the list view and its tests once nobody has asked for it back |',
+    '',
+    '## Rollback',
+    '',
+    '```sh',
+    'curl --request PUT --header "authorization: Bearer $DASH_TOKEN" --data \'{"enabled":false}\' https://dash.example.com/api/flags/benches-grouped-layout-rollout',
+    '```',
+    '',
+    'Turning the flag off restores the list view at once.',
     '',
   ].join('\n');
 

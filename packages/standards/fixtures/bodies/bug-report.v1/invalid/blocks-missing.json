@@ -1,0 +1,23 @@
+{
+  "format": "bug-report",
+  "sections": {
+    "symptom": "The export button does nothing when the list is filtered.",
+    "environment": "Staging, build 4.2.0, reviewer role, observed on a recent Tuesday.",
+    "stepsToReproduce": "1. Open the case list.\n2. Filter by status.\n3. Click Export.",
+    "expectedVsActual": "**Expected:** A file downloads.\n**Actual:** Nothing happens.",
+    "rootCause": "The handler reads the unfiltered query.",
+    "fixedWhen": "- [ ] Export downloads the filtered rows.\n- [x] A regression test covers it.",
+    "evidence": "![Before](./before.png)",
+    "reproductionNotes": "Call the export endpoint with a status filter."
+  },
+  "fixedWhenItems": [
+    {
+      "text": "Export downloads the filtered rows.",
+      "done": false
+    },
+    {
+      "text": "A regression test covers it.",
+      "done": true
+    }
+  ]
+}

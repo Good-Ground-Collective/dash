@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { bodyBlockSchema, checklistItem } from '#src/bodies/body-block.js';
 import { BodyFormatDefinition } from '#src/bodies/body-format-definition.js';
 
 export const layeredBodyLevels = ['initiative', 'epic', 'ticket'] as const;
@@ -15,25 +16,6 @@ export const layeredBodyBlockKinds = [
   'metadata',
   'extra',
 ] as const;
-
-const block = z.object({
-  kind: z
-    .enum(layeredBodyBlockKinds)
-    .describe('Which section of the body this block is.'),
-  heading: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      'The heading text, or the details summary for a Guided Walkthrough or LLM Context block. Absent on a preamble.',
-    ),
-  markdown: z
-    .string()
-    .min(1)
-    .describe(
-      'The block exactly as written, with its heading line, details wrapper, blank lines and line endings.',
-    ),
-});
 
 const section = z
   .string()
@@ -58,7 +40,7 @@ export const layeredBody = new BodyFormatDefinition({
         'Absent when unknown: a body read back from a tracker does not say its level.',
       ),
     blocks: z
-      .array(block)
+      .array(bodyBlockSchema(layeredBodyBlockKinds))
       .min(1)
       .describe(
         'Every byte of the body in order. Concatenating the `markdown` of each block reproduces the source exactly. The views are derived from these blocks, which win when they disagree.',
@@ -75,12 +57,7 @@ export const layeredBody = new BodyFormatDefinition({
         'The named sections, derived from `blocks`. The three required sections must be present for a body to be valid.',
       ),
     acceptanceCriteriaItems: z
-      .array(
-        z.object({
-          text: z.string().describe('The checklist item text, trimmed.'),
-          done: z.boolean().describe('Whether the box is checked.'),
-        }),
-      )
+      .array(checklistItem)
       .describe('The `- [ ]` and `- [x]` items of the Acceptance Criteria.'),
     technicalWriteup: z
       .object({

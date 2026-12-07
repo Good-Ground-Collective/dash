@@ -525,6 +525,35 @@ validateLayeredBody(body);
 
 The line scanner is `FenceAwareMarkdownBlocks`, exported for other body formats. It is hand-written, builds no syntax tree, and keeps every line ending. The LLM Context YAML is read with `yaml`, the package's only runtime dependency besides the `zod` peer.
 
+### Bug report
+
+`bugReport` is the body of a Bug ticket, in the format flight-rules documents in `docs/bug-report-format.md`. It has the same lossless `blocks` as the layered body, and a `format` of `bug-report`:
+
+| Field            | Required | What it holds                                                                                                           |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `format`         | yes      | The constant `bug-report`                                                                                               |
+| `blocks`         | yes      | One or more `{ kind, heading?, markdown }` in source order, as for the layered body                                     |
+| `sections`       | yes      | The section text, derived from `blocks`. `symptom`, `stepsToReproduce`, `expectedVsActual` and `fixedWhen` are required |
+| `fixedWhenItems` | yes      | `{ text, done }` for each `- [ ]` and `- [x]` item of Fixed When, possibly none                                         |
+| `metadata`       | no       | The YAML of the LLM Context block, parsed                                                                               |
+
+`environment`, `rootCause`, `evidence` and `reproductionNotes` are optional sections. A block's `kind` is one of `bugReportBlockKinds`: `preamble`, `symptom`, `environment`, `stepsToReproduce`, `expectedVsActual`, `rootCause`, `fixedWhen`, `evidence`, `reproductionNotes`, `metadata` or `extra`. A level-2 section the format does not name is kept as an `extra` block.
+
+### Pull request body
+
+`pullRequestBody` is the body of a pull request, in the format flight-rules documents in `docs/pr-body-format.md`. It is the body only: type, scope, branches, reviewers and labels are not part of it. It carries `blocks` too, so a body edited on GitHub still round-trips:
+
+| Field             | Required | What it holds                                                                                   |
+| ----------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `format`          | yes      | The constant `pull-request-body`                                                                |
+| `blocks`          | yes      | One or more `{ kind, heading?, markdown }` in source order, as for the layered body             |
+| `whatWasChanged`  | yes      | One to five bullets of at most 256 characters each (`maxChangeLines` and `maxChangeLineLength`) |
+| `whyWasItChanged` | yes      | The reason, non-empty                                                                           |
+| `otsMaterials`    | no       | The text inside the OTS Materials details block                                                 |
+| `ticket`          | no       | `{ id?, url? }`, where `url` must be a URL                                                      |
+
+A block's `kind` is one of `pullRequestBodyBlockKinds`: `preamble`, `whatWasChanged`, `whyWasItChanged`, `otsMaterials`, `ticketLink` or `extra`.
+
 ### Adding a body format
 
 1. Create `src/bodies/<name>.ts` and construct a `BodyFormatDefinition`. `src/bodies/layered-body.ts` is the model.

@@ -6,7 +6,7 @@ export interface StubAskArtifact {
   artifactId: string;
   versionId?: string;
   title: string;
-  kind: 'html' | 'image' | 'markdown' | 'mermaid';
+  kind: 'html' | 'image' | 'markdown' | 'document' | 'mermaid';
   widths: ('compact' | 'wide')[];
   version: number;
   versions: number;

@@ -12,7 +12,14 @@ export interface StudioWidthOption {
 
 /** Which widths an artifact supports and which one Studio opens it at. */
 export class StudioWidths {
+  /** A document is a reading page: it fills the stage (or the phone's width) and sets its own reading column, so it has no width to choose. */
+  static reads(artifact: Pick<NeedsYouAskArtifact, 'kind'>): boolean {
+    return artifact.kind === 'document';
+  }
+
+  /** Empty for a document, which offers no width toggle. */
   static options(artifact: NeedsYouAskArtifact): StudioWidthOption[] {
+    if (StudioWidths.reads(artifact)) return [];
     const declared =
       artifact.widths.length === 0 ? ['compact', 'wide'] : artifact.widths;
     return [
@@ -34,6 +41,7 @@ export class StudioWidths {
     asked: StudioWidth | null;
     widest: boolean;
   }): StudioWidth {
+    if (props.widths.length === 0) return 'wide';
     const enabled = props.widths.filter(({ enabled: on }) => on);
     const asked = enabled.find(({ width }) => width === props.asked);
     const fallback = props.widest

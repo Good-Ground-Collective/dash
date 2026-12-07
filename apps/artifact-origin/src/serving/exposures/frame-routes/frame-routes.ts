@@ -17,7 +17,7 @@ const frameRoutesPropsSchema = z.object({
 });
 
 /**
- * `GET /v/:versionId/:variantKey?theme&mode&width&nonce`: the wrapper document for one variant of an accepted version. An HTML variant arrives inside the kit and the bridge, an image as a page showing it at its natural size, and Markdown and Mermaid as documents Dash writes around them. An id that names nothing and a variant the version lacks answer 404.
+ * `GET /v/:versionId/:variantKey?theme&mode&width&nonce`: the wrapper document for one variant of an accepted version. An HTML variant arrives inside the kit and the bridge, an image as a page showing it at its natural size, and Markdown, document and Mermaid variants as pages Dash writes around them (a `document` as a reading page whose blocks carry their source lines). An id that names nothing and a variant the version lacks answer 404.
  */
 export class FrameRoutes {
   private readonly versions: ArtifactVersions;
@@ -57,6 +57,14 @@ export class FrameRoutes {
       if (variant.mediaType === 'text/html') {
         document = this.wrapper.html({
           html: new TextDecoder().decode(content),
+          frame,
+        });
+      } else if (
+        variant.mediaType === 'text/markdown' &&
+        version?.kind === 'document'
+      ) {
+        document = this.wrapper.document({
+          markdown: new TextDecoder().decode(content),
           frame,
         });
       } else if (variant.mediaType === 'text/markdown') {

@@ -4,6 +4,7 @@
   import { ArtifactPins } from '#lib/artifacts/artifact-pins.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { StudioWidths } from '#lib/artifacts/studio/studio-widths.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import ArtifactCommentBottomSheet from '#lib/artifacts-ui/ArtifactCommentBottomSheet.svelte';
   import ArtifactCommentComposer from '#lib/artifacts-ui/ArtifactCommentComposer.svelte';
@@ -54,6 +55,7 @@
   } = $props();
 
   const panelId = $props.id();
+  let reading = $derived(StudioWidths.reads(artifact));
 
   let focusPin = $derived(
     commenting.focus?.target === 'pin'
@@ -78,7 +80,9 @@
         <path d="M8 10V7a4 4 0 0 1 8 0v3" />
       </svg>
       <span>{ArtifactSheetWording.frameLabel(artifact)}</span>
-      <span class="width">{ArtifactSheetWording.WIDTH}</span>
+      {#if !reading}
+        <span class="width">{ArtifactSheetWording.WIDTH}</span>
+      {/if}
     </p>
     {#if variant !== undefined && artifact.versionId !== undefined}
       <button
@@ -103,7 +107,7 @@
           {versionId}
           variantKey={variant.key}
           title={`${artifact.title}, ${variant.label}`}
-          width={420}
+          width={reading ? null : 420}
           fill
           {onselect}
           {oncomment}

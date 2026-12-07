@@ -421,3 +421,18 @@ body.dash-document {
 .dash-prose .dash-diagram-page {
   max-width: none;
 }
+
+.dash-prose.dash-reading {
+  max-width: 44rem;
+  padding-top: var(--space-6);
+  line-height: 1.7;
+}
+
+.dash-prose.dash-reading :is(pre, table, .dash-diagram) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dash-prose.dash-reading :is(p, li) {
+  min-width: 0;
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "blocks": {
+      "description": "Every byte of the body in order. Concatenating the `markdown` of each block reproduces the source exactly, so a body edited on GitHub still round-trips. The fields are derived from these blocks, which win when they disagree.",
+      "items": {
+        "properties": {
+          "heading": {
+            "description": "The heading text, or the details summary for a details block. Absent on a preamble.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "description": "Which section of the body this block is.",
+            "enum": [
+              "preamble",
+              "whatWasChanged",
+              "whyWasItChanged",
+              "otsMaterials",
+              "ticketLink",
+              "extra"
+            ],
+            "type": "string"
+          },
+          "markdown": {
+            "description": "The block exactly as written, with its heading line, details wrapper, blank lines and line endings.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["kind", "markdown"],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "format": { "const": "pull-request-body", "type": "string" },
+    "otsMaterials": {
+      "description": "The text inside the OTS Materials details block, trimmed.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "ticket": {
+      "description": "The Ticket Link section. Absent when the body has none.",
+      "properties": {
+        "id": { "minLength": 1, "type": "string" },
+        "url": { "format": "uri", "type": "string" }
+      },
+      "type": "object"
+    },
+    "whatWasChanged": {
+      "description": "One bullet per change, without the leading `- `.",
+      "items": { "maxLength": 256, "minLength": 1, "type": "string" },
+      "maxItems": 5,
+      "minItems": 1,
+      "type": "array"
+    },
+    "whyWasItChanged": {
+      "description": "The reason, trimmed.",
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": ["format", "blocks", "whatWasChanged", "whyWasItChanged"],
+  "type": "object"
+}

@@ -13,7 +13,7 @@ const frameSchema = z.object({
   nonce: z.string(),
 });
 
-/** The artifact origin's own frame wrapper, built from its source and its pinned Mermaid, answering the Markdown and Mermaid samples. It is the origin's real conversion, kit and diagram script running in the stub's frame, not a copy of them. */
+/** The artifact origin's own frame wrapper, built from its source and its pinned Mermaid, answering the Markdown, document and Mermaid samples. It is the origin's real conversion, kit and diagram script running in the stub's frame, not a copy of them. */
 export class OriginDocumentStub {
   private wrapper: StandardFrameWrapper | null = null;
 
@@ -24,6 +24,12 @@ export class OriginDocumentStub {
   }): string {
     const wrapper = this.load();
     const frame = frameSchema.parse(props.frame);
+    if (props.variantKey === ArtifactDocumentSamples.READING_KEY) {
+      return wrapper.document({
+        markdown: ArtifactDocumentSamples.READING,
+        frame,
+      });
+    }
     return props.variantKey === ArtifactDocumentSamples.NOTES_KEY
       ? wrapper.markdown({ markdown: ArtifactDocumentSamples.NOTES, frame })
       : wrapper.mermaid({ diagram: ArtifactDocumentSamples.DIAGRAM, frame });
@@ -38,6 +44,7 @@ export class OriginDocumentStub {
   static handles(variantKey: string): boolean {
     return (
       variantKey === ArtifactDocumentSamples.NOTES_KEY ||
+      variantKey === ArtifactDocumentSamples.READING_KEY ||
       variantKey === ArtifactDocumentSamples.DIAGRAM_KEY
     );
   }

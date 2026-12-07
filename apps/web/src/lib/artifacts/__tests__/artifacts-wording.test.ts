@@ -287,12 +287,8 @@ class RenderedBlock {
   }
 }
 
-const [blockAsk] = SampleNeedsYouItems.questionWithArtifacts({
-  id: 'aaaaaaaa-0000-4000-8000-000000000001',
-  openedAt: '2026-12-04T11:56:00.000Z',
-}).asks;
-const sampleArtifacts = blockAsk?.artifacts ?? [];
-const sampleOptions = blockAsk?.questions[0]?.options ?? [];
+const sampleArtifacts = ask?.artifacts ?? [];
+const sampleOptions = ask?.questions[0]?.options ?? [];
 
 describe('ArtifactsWording.comparedOptionKey', () => {
   it('hides the key of an option whose artifact has a single variant', () => {
@@ -329,5 +325,16 @@ describe('QuestionBlock option key marks', () => {
 
   it('keeps both keys for several variants, in Studio too', () => {
     expect(RenderedBlock.keys({ single: false, hideSingleKey: true })).toBe(2);
+  });
+});
+
+describe('ArtifactsWording documents', () => {
+  it('opens a wide-only document on a phone', () => {
+    const doc = { kind: 'document' as const, widths: ['wide' as const] };
+    const opens = ArtifactsWording.opensInSheet({
+      artifacts: [doc],
+      phone: true,
+    });
+    expect(opens).toBe(true);
   });
 });

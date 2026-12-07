@@ -1,0 +1,8 @@
+{
+  "format": "pull-request-body",
+  "whatWasChanged": [
+    "Add a retry to the upload client.",
+    "Log each failed attempt."
+  ],
+  "whyWasItChanged": "Uploads failed on a flaky network with no second try."
+}
