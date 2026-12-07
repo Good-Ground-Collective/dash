@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SampleAgentSessions } from '#lib/agents/__tests__/support/sample-agent-sessions.ts';
 import type { AgentStatus } from '#lib/agents/agent-session-contracts.ts';
-import { SubagentRollup } from '#lib/agents/subagent-rollup.ts';
+import { SubagentRollup } from '#lib/agents/subagents/subagent-rollup.ts';
 
 class Many {
   static of(counts: Partial<Record<AgentStatus, number>>) {

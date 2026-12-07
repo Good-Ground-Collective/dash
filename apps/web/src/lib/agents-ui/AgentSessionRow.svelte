@@ -4,7 +4,8 @@
   import { AgentSpriteState } from '#lib/agents/agent-sprite-state.ts';
   import { AgentWording } from '#lib/agents/agent-wording.ts';
   import { AgentUsageWording } from '#lib/agents/agent-usage-wording.ts';
-  import { SubagentRollup } from '#lib/agents/subagent-rollup.ts';
+  import { SubagentOrder } from '#lib/agents/subagents/subagent-order.ts';
+  import { SubagentRollup } from '#lib/agents/subagents/subagent-rollup.ts';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
@@ -32,6 +33,7 @@
   let liveness = $derived(AgentSessionActivity.liveness(session));
   let reportedAt = $derived(AgentSessionActivity.lastReportedAt(session));
   let spriteState = $derived(AgentSpriteState.ofSession(session));
+  let subagents = $derived(SubagentOrder.oldestFirst(session.subagents));
   let hasSubagents = $derived(session.subagents.length > 0);
   let harness = $derived(AgentWording.harnessLabel(session.harness));
   let kind = $derived(
@@ -173,7 +175,7 @@
   </div>
   {#if hasSubagents && expanded}
     <ul class="subagents" id={subagentsId} aria-label="Subagents">
-      {#each session.subagents as subagent (subagent.agentId)}
+      {#each subagents as subagent (subagent.agentId)}
         <SubagentRow {subagent} {now} />
       {/each}
     </ul>
