@@ -136,8 +136,11 @@ test('a single variant is reviewed directly: no variant label, no comparison con
   await expect(iframe).not.toHaveAttribute('src', /width=/u);
   const frame = await iframe.boundingBox();
   const stage = await page.locator('[data-part="studio-stage"]').boundingBox();
-  expect(frame?.width).toBeGreaterThan(420);
-  expect(frame?.width).toBeGreaterThan((stage?.width ?? 0) * 0.8);
+  if (frame === null || stage === null) {
+    throw new Error('The frame and the stage both need a bounding box.');
+  }
+  expect(frame.width).toBeGreaterThan(420);
+  expect(frame.width).toBeGreaterThan(stage.width * 0.8);
 });
 
 test('an older version loads in every frame and marks the view, and the newest comes back', async () => {

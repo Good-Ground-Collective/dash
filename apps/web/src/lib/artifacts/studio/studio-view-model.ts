@@ -1,15 +1,14 @@
 import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
-import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
-import type {
-  NeedsYouAsk,
-  NeedsYouAskArtifact,
-} from '#lib/needs-you/needs-you-ask-contracts.ts';
-
 import {
   StudioWidths,
   type StudioWidth,
   type StudioWidthOption,
 } from '#lib/artifacts/studio/studio-widths.ts';
+import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
+import type {
+  NeedsYouAsk,
+  NeedsYouAskArtifact,
+} from '#lib/needs-you/needs-you-ask-contracts.ts';
 
 export type { StudioWidth, StudioWidthOption };
 
@@ -84,7 +83,7 @@ export class StudioViewModel {
   /** The CSS pixel width of a compact frame. A wide frame takes its column. */
   static readonly COMPACT_PIXELS = 420;
 
-  /** `view`, `width` and `viewing` are what the person asked for. One that does not apply, such as a width the artifact was not designed for or a version it does not have, falls back to the default: Compare, Compact (else Wide) and the newest version. A single variant defaults to Wide (else Compact). */
+  /** `view`, `width` and `viewing` are what the person asked for. One that does not apply, such as a width the artifact was not designed for or a version it does not have, falls back to the default: Compare, Compact (else Wide) and the newest version. A single variant defaults to Wide (else Compact). The default follows the shown version, as its labels and frames do, so with no width asked, moving between a one-variant and a two-variant version flips between Wide and Compact. */
   static of(props: {
     ask: NeedsYouAsk;
     artifact: NeedsYouAskArtifact;
@@ -99,7 +98,7 @@ export class StudioViewModel {
       artifact,
       asked: props.viewing,
     });
-    const single = shown.variants.length === 1;
+    const single = StudioWording.isSingle(shown.variants);
     const width = StudioWidths.of({
       widths,
       asked: props.width,
@@ -123,7 +122,6 @@ export class StudioViewModel {
         shown,
         view,
         width,
-        single,
       }),
       versions,
       shownVersion: shown.version,
@@ -142,7 +140,6 @@ export class StudioViewModel {
     shown: StudioVersionEntry;
     view: StudioViewChoice;
     width: StudioWidth;
-    single: boolean;
   }): StudioFrame[] {
     const { ask, artifact, shown, view } = props;
     return shown.variants
@@ -156,7 +153,7 @@ export class StudioViewModel {
         });
         return {
           variantKey: variant.key,
-          title: StudioWording.frameTitle(variant, { single: props.single }),
+          title: StudioWording.frameTitle(variant, shown.variants),
           file: StudioWording.frameFile(artifact.title),
           recommended: choice?.recommended ?? false,
           choosable: choice !== null,

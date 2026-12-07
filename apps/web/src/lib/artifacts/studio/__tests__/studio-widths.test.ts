@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { StudioViewModel } from '#lib/artifacts/studio/studio-view-model.ts';
 import { StudioWidths } from '#lib/artifacts/studio/studio-widths.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
 import type { NeedsYouAskArtifact } from '#lib/needs-you/needs-you-ask-contracts.ts';
@@ -10,6 +11,8 @@ const [ask] = SampleNeedsYouItems.questionWithArtifacts({
 const [sampled] = ask?.artifacts ?? [];
 
 if (sampled === undefined) throw new Error('The sample asks about an artifact');
+
+if (ask === undefined) throw new Error('The sample has an ask');
 
 const base: NeedsYouAskArtifact = sampled;
 
@@ -57,5 +60,36 @@ describe('StudioWidths', () => {
     expect(StudioWidths.of({ widths, asked: 'compact', widest: true })).toBe(
       'compact',
     );
+  });
+});
+
+describe('StudioViewModel default width across versions', () => {
+  it('follows the shown version: Wide for a one-variant v1, Compact for a two-variant latest', () => {
+    const [first] = base.variants;
+    if (first === undefined) throw new Error('The sample has variants');
+    const grown: NeedsYouAskArtifact = {
+      ...base,
+      widths: ['compact', 'wide'],
+      version: 2,
+      history: [
+        {
+          version: 1,
+          versionId: 'e0000000-0000-4000-8000-000000000001',
+          variants: [{ key: first.key, label: first.label }],
+        },
+        { version: 2, versionId: 'e0000000-0000-4000-8000-000000000002' },
+      ],
+    };
+    const at = (viewing: number | null) =>
+      StudioViewModel.of({
+        ask,
+        artifact: grown,
+        view: StudioViewModel.COMPARE,
+        width: null,
+        viewing,
+      }).width;
+
+    expect(at(1)).toBe('wide');
+    expect(at(null)).toBe('compact');
   });
 });

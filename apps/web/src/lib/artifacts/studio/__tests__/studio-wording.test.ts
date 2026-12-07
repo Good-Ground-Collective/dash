@@ -82,14 +82,21 @@ describe('StudioWording', () => {
   });
 });
 
+describe('StudioWording.isSingle', () => {
+  it('is true only for exactly one variant', () => {
+    expect(StudioWording.isSingle([])).toBe(false);
+    expect(StudioWording.isSingle([{}])).toBe(true);
+    expect(StudioWording.isSingle([{}, {}])).toBe(false);
+  });
+});
+
 describe('StudioWording.frameTitle', () => {
   it('titles a frame with its key among several variants and by label alone when single', () => {
     const variant = { key: 'A', label: 'Dense table' };
-    expect(StudioWording.frameTitle(variant, { single: false })).toBe(
+    expect(StudioWording.frameTitle(variant, [variant, variant])).toBe(
       'A · Dense table',
     );
-    expect(StudioWording.frameTitle(variant, { single: true })).toBe(
-      'Dense table',
-    );
+    expect(StudioWording.frameTitle(variant, [variant])).toBe('Dense table');
+    expect(StudioWording.frameTitle(variant, [])).toBe('A · Dense table');
   });
 });

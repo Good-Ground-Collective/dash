@@ -36,7 +36,9 @@ export class StudioWidths {
   }): StudioWidth {
     const enabled = props.widths.filter(({ enabled: on }) => on);
     const asked = enabled.find(({ width }) => width === props.asked);
-    const fallback = props.widest ? enabled.at(-1) : enabled[0];
+    const fallback = props.widest
+      ? (enabled.find(({ width }) => width === 'wide') ?? enabled[0])
+      : enabled[0];
     return asked?.width ?? fallback?.width ?? 'compact';
   }
 }

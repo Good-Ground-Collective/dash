@@ -56,12 +56,19 @@ export class StudioWording {
     return `${variantKey} only`;
   }
 
-  /** “A · Dense table” among several variants; just “Dense table” for the only one, which is a direct review and not a choice. */
+  /** Whether the variants are one, which is reviewed directly: a direct review and not a choice. */
+  static isSingle(variants: readonly unknown[]): boolean {
+    return variants.length === 1;
+  }
+
+  /** “A · Dense table” among several variants; just “Dense table” for the only one. */
   static frameTitle(
     variant: { key: string; label: string },
-    props: { single: boolean },
+    variants: readonly unknown[],
   ): string {
-    return props.single ? variant.label : `${variant.key} · ${variant.label}`;
+    return StudioWording.isSingle(variants)
+      ? variant.label
+      : `${variant.key} · ${variant.label}`;
   }
 
   /** “Benches layout · sandboxed”, what the frame is. */

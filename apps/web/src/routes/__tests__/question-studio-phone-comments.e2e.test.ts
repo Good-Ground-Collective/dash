@@ -81,6 +81,20 @@ test('a tap opens a bottom-sheet composer with the snippet as text, and Comment 
   await expect(studio.phonePin(3)).toBeVisible();
 });
 
+test('the composer of a single variant is titled by the bare variant label', async () => {
+  await studio.open({ scenario: 'studio-single', size: phone });
+  await studio.phoneCommentToggle().tap();
+
+  await page.frameLocator('iframe').locator('#markup').tap();
+
+  const composer = studio.phoneComposer();
+  await expect(composer).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Comment on Dense table' }),
+  ).toBeVisible();
+  await expect(composer).not.toContainText('A · ');
+});
+
 test('Cancel closes the composer and keeps tap-to-select on', async () => {
   await studio.open({ size: phone });
   await studio.phoneCommentToggle().tap();
