@@ -39,6 +39,7 @@ export interface ArtifactWorld {
 export class ArtifactFixtures {
   static readonly ARTIFACT_ID = '10000000-0000-4000-8000-000000000001';
   static readonly OTHER_ARTIFACT_ID = '10000000-0000-4000-8000-000000000002';
+  static readonly DOCUMENT_ARTIFACT_ID = '10000000-0000-4000-8000-000000000003';
   static readonly SHA = 'a'.repeat(64);
   static readonly OTHER_SHA = 'b'.repeat(64);
 

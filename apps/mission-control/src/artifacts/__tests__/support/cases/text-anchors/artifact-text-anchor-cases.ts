@@ -25,7 +25,7 @@ export class ArtifactTextAnchorCases {
   static define(world: () => ArtifactWorld): void {
     it('stores a text anchor and lists it back with no element anchor', async () => {
       const { artifacts, comments } = world();
-      await artifacts.recordVersion(version(envelope(1)));
+      await artifacts.recordVersion(version(envelope(1), { kind: 'document' }));
       const input = commentOn(artifactId, { textAnchor });
 
       await comments.post(input);
@@ -37,6 +37,21 @@ export class ArtifactTextAnchorCases {
       expect(listed).toMatchObject([
         { id: input.id, anchor: null, textAnchor },
       ]);
+    });
+
+    it('refuses a text anchor on an artifact that is not a document and stores nothing', async () => {
+      const { artifacts, comments } = world();
+      await artifacts.recordVersion(version(envelope(1)));
+
+      const result = await comments.post(commentOn(artifactId, { textAnchor }));
+
+      expect(result).toEqual({ outcome: 'textAnchorNotAllowed' });
+      expect(
+        await comments.listForOwner({
+          ownerUserId: artifactPrincipals.owner,
+          artifactId,
+        }),
+      ).toEqual([]);
     });
   }
 }

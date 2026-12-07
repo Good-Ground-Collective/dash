@@ -35,10 +35,11 @@ export interface ArtifactCommentInput {
   textAnchor: ArtifactCommentTextAnchor | null;
 }
 
-/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. */
+/** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. `textAnchorNotAllowed` means the comment carries a text anchor but the artifact is not a `document`; nothing is stored. */
 export type PostCommentResult =
   | { outcome: 'posted'; comment: ArtifactCommentRecord }
-  | { outcome: 'notFound' };
+  | { outcome: 'notFound' }
+  | { outcome: 'textAnchorNotAllowed' };
 
 /** How resolving ended. `alreadyResolved` carries the comment as it stands. `notFound` covers a comment that is not on that artifact and an artifact that is not the owner's. */
 export type ResolveCommentResult =
@@ -49,7 +50,7 @@ export type ResolveCommentResult =
   | { outcome: 'notFound' };
 
 export interface ArtifactComments {
-  /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered. Numbers count from 1 per artifact and are never reused. */
+  /** Stores a comment as the artifact's next numbered one, `open` and not yet delivered; refuses a text anchor on an artifact that is not a `document`. Numbers count from 1 per artifact and are never reused. */
   post(props: ArtifactCommentInput): Promise<PostCommentResult>;
   /** Every comment on the artifact, oldest first, or null when the artifact is not one of `ownerUserId`'s. */
   listForOwner(props: {
@@ -91,6 +92,9 @@ export class DrizzleArtifactComments implements ArtifactComments {
       ).for('update', { of: artifactTable });
       if (artifact === undefined) {
         return { outcome: 'notFound' };
+      }
+      if (props.textAnchor !== null && artifact.kind !== 'document') {
+        return { outcome: 'textAnchorNotAllowed' };
       }
 
       const [latest] = await transaction
@@ -296,7 +300,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
     props: { ownerUserId: string; artifactId: string },
   ) {
     return executor
-      .select({ id: artifactTable.id })
+      .select({ id: artifactTable.id, kind: artifactTable.kind })
       .from(artifactTable)
       .innerJoin(
         serviceProfileTable,

@@ -43,6 +43,8 @@ def rules($path):
     + (if has("not") then
          if (.not | keys) == ["properties", "required"] and (.not.required | type) == "array"
            and (.not.required | all(type == "string"))
+           and (.not.properties | to_entries | all(.value == {}))
+           and ((.not.properties | keys) == (.not.required | sort))
          then {notTogether: .not.required}
          else error("\($path): only not of the form {required: [names], properties: {name: {}}} is understood")
          end

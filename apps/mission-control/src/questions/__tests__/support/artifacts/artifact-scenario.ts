@@ -28,7 +28,7 @@ export class ArtifactScenario {
   /** Uploads `contents` and sends an artifact of them through the mailbox, and answers the artifact's id. */
   async sent(
     contents: VariantContent[] = ArtifactMailboxFixtures.pair(),
-    kind: 'html' | 'image' = 'html',
+    kind: 'html' | 'image' | 'document' = 'html',
   ): Promise<string> {
     await this.requests.uploadAll(contents);
     const message = ArtifactMailboxFixtures.artifact({ contents, kind });

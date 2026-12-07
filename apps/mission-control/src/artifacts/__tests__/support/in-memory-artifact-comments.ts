@@ -78,6 +78,12 @@ export class InMemoryArtifactComments implements ArtifactComments {
     if (owner?.userId !== props.ownerUserId) {
       return { outcome: 'notFound' };
     }
+    const artifact = await this.artifacts.find({
+      artifactId: props.artifactId,
+    });
+    if (props.textAnchor !== null && artifact?.kind !== 'document') {
+      return { outcome: 'textAnchorNotAllowed' };
+    }
     const now = new Date();
     const comment: ArtifactCommentRecord = {
       id: props.id,

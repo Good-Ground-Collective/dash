@@ -118,7 +118,10 @@ const anchor = {
 
 describe('GET /api/agents/:reporterName/inbox text anchors', () => {
   it('carries a text anchor, with the quote and its source lines, as the one anchor of the comment', async () => {
-    const artifactId = await world.scenario.sent();
+    const artifactId = await world.scenario.sent(
+      [ArtifactMailboxFixtures.markdown('a')],
+      'document',
+    );
     world.later();
     const textAnchor = {
       quote: 'Entries are evicted when the cache is full.',

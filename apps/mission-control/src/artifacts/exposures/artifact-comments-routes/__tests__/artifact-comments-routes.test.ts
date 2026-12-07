@@ -144,10 +144,10 @@ describe('POST /api/artifacts/:artifactId/comments validation', () => {
 });
 
 describe('POST /api/artifacts/:artifactId/comments text anchors', () => {
-  it('stores a text-anchored comment and answers it with the text anchor and no element anchor', async () => {
+  it('stores a text-anchored comment on a document and answers it with the text anchor and no element anchor', async () => {
     const response = await served.send({
       method: 'POST',
-      path: served.commentsPath(served.artifactId),
+      path: served.commentsPath(served.documentArtifactId),
       payload: { version: 1, body: 'Say how long', textAnchor },
     });
 
@@ -155,6 +155,20 @@ describe('POST /api/artifacts/:artifactId/comments text anchors', () => {
       statusCode: 201,
       body: { anchor: null, textAnchor, number: 1 },
     });
+  });
+
+  it('answers 400 for a text anchor on an artifact that is not a document and stores nothing', async () => {
+    const response = await served.send({
+      method: 'POST',
+      path: served.commentsPath(served.artifactId),
+      payload: { version: 1, body: 'Say how long', textAnchor },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      body: { code: 'ARTIFACT_TEXT_ANCHOR_NOT_ALLOWED' },
+    });
+    expect(await served.commentCount()).toBe(0);
   });
 
   it.each([

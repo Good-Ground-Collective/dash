@@ -57,6 +57,17 @@ export class ArtifactMailboxFixtures {
     };
   }
 
+  /** A Markdown source that passes validation. */
+  static markdown(key: string): VariantContent {
+    return {
+      key,
+      bytes: Buffer.from(
+        '# Eviction\n\nEntries are evicted when the cache is full.\n',
+      ),
+      mediaType: 'text/markdown',
+    };
+  }
+
   /** The two variants most artifacts in the tests have. */
   static pair(): VariantContent[] {
     return [

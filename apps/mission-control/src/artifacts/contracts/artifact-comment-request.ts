@@ -17,7 +17,7 @@ const carried = artifactCommentFields.pick({
   textAnchor: true,
 });
 
-/** What a person sends to comment on an artifact. The body, variant and anchors have the bounds and the one-anchor rule the `artifact.comment` message carries to the agent. */
+/** What a person sends to comment on an artifact. The body, variant and anchors have the bounds and the one-anchor rule the `artifact.comment` message carries to the agent. A `textAnchor` is for `document` artifacts only; posting stores nothing and answers 400 for any other kind. */
 export const artifactCommentRequestSchema = carried
   .extend({
     version: z

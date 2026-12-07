@@ -45,7 +45,7 @@ export class ArtifactCommentDatabaseCases {
 
     it('refuses a comment with both an element anchor and a text anchor', async () => {
       const { artifacts, comments } = database();
-      await artifacts.recordVersion(version(envelope(1)));
+      await artifacts.recordVersion(version(envelope(1), { kind: 'document' }));
 
       await expect(
         comments.post(
