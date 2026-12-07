@@ -37,7 +37,7 @@ describe('layeredBody', () => {
     expect(layeredBody.schema.parse(full)).toEqual(full);
   });
 
-  it('keeps every byte: the blocks of each valid body concatenate in order', () => {
+  it('derives the required sections from text present in the blocks', () => {
     for (const { valid, body } of fixtures) {
       if (!valid) continue;
       const parsed = layeredBody.schema.parse(body);
@@ -45,6 +45,7 @@ describe('layeredBody', () => {
 
       expect(source).toContain(parsed.sections.problemStatement);
       expect(source).toContain(parsed.sections.solution);
+      expect(source).toContain(parsed.sections.acceptanceCriteria);
     }
   });
 

@@ -14,7 +14,7 @@
     {
       "kind": "acceptanceCriteria",
       "heading": "Acceptance Criteria",
-      "markdown": "## Acceptance Criteria\n\n- [ ] The scroll position survives a reload.\n- [x] A test covers it.\n\n"
+      "markdown": "## Acceptance Criteria\n\nTo be defined.\n\n"
     }
   ],
   "sections": {

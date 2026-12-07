@@ -1,10 +1,7 @@
-import { readdir, readFile } from 'node:fs/promises';
-
-import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
-import addFormats from 'ajv-formats';
-import { z } from 'zod';
+import type { ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { RegisteredBodyFormat } from '#src/bodies/registry.js';
+import { FixtureCorpus } from '#src/envelope/__tests__/support/fixture-corpus.js';
 
 export type BodyFixture = {
   file: string;
@@ -24,6 +21,11 @@ export class BodyFixtures {
     import.meta.url,
   );
 
+  private static readonly CORPUS = new FixtureCorpus({
+    fixturesDirectory: BodyFixtures.FIXTURES_DIRECTORY,
+    schemasDirectory: BodyFixtures.SCHEMAS_DIRECTORY,
+  });
+
   static fileStem(definition: RegisteredBodyFormat): string {
     const major = definition.version.slice(0, definition.version.indexOf('.'));
 
@@ -31,50 +33,22 @@ export class BodyFixtures {
   }
 
   static async load(definition: RegisteredBodyFormat): Promise<BodyFixture[]> {
-    const fixtures: BodyFixture[] = [];
-    for (const valid of [true, false]) {
-      const directory = new URL(
-        `${BodyFixtures.fileStem(definition)}/${valid ? 'valid' : 'invalid'}/`,
-        BodyFixtures.FIXTURES_DIRECTORY,
-      );
-      for (const file of (await readdir(directory)).sort()) {
-        if (file.endsWith('.json')) {
-          fixtures.push({
-            file: `${valid ? 'valid' : 'invalid'}/${file}`,
-            valid,
-            body: z
-              .unknown()
-              .parse(
-                JSON.parse(await readFile(new URL(file, directory), 'utf8')),
-              ),
-          });
-        }
-      }
-    }
+    const entries = await BodyFixtures.CORPUS.load(
+      BodyFixtures.fileStem(definition),
+    );
 
-    return fixtures;
+    return entries.map(({ file, valid, json }) => ({
+      file,
+      valid,
+      body: json,
+    }));
   }
 
-  static async compileJsonSchema(
+  static compileJsonSchema(
     definition: RegisteredBodyFormat,
   ): Promise<ValidateFunction> {
-    const ajv = new Ajv2020({ strict: true });
-    addFormats.default(ajv);
-
-    return ajv.compile(
-      z
-        .record(z.string(), z.unknown())
-        .parse(
-          JSON.parse(
-            await readFile(
-              new URL(
-                `${BodyFixtures.fileStem(definition)}.json`,
-                BodyFixtures.SCHEMAS_DIRECTORY,
-              ),
-              'utf8',
-            ),
-          ),
-        ),
+    return BodyFixtures.CORPUS.compileJsonSchema(
+      BodyFixtures.fileStem(definition),
     );
   }
 }
