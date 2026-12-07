@@ -11,6 +11,7 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { AwaitUsageError, UnreadableAnswerError } from '#src/errors.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
 import { awaitTimeoutMs } from '#src/services/open-questions/open-question-lifetime.js';
 
 const maxTimeoutSeconds = awaitTimeoutMs / 1000;
@@ -29,7 +30,8 @@ const awaitArgumentsSchema = z.object({
  * question, prints what it found, and exits. Run it as a background command; its exit wakes the
  * session. The woken agent sees only the exit code and the output file's path, so the code alone
  * says what happened: 0 answered, 2 timed out, 3 bad arguments, 4 the question was withdrawn or
- * cancelled so there is no reply, 1 anything else, which goes to `hooks.log`. A file that is not
+ * cancelled so there is no reply, 5 Dash refused the question, so it never reached the user (the issues are
+ * printed, and the question has to be asked again, corrected), 1 anything else, which goes to `hooks.log`. A file that is not
  * an `agent.answer` for this question is "anything else". The answer file is left for the agent
  * to read and delete. It waits at most the await timeout, the default and the largest `--timeout`,
  * because the relay stops fetching a question's answer soon after.
@@ -40,6 +42,7 @@ export class AwaitCommand {
   static readonly EXIT_TIMED_OUT = 2;
   static readonly EXIT_BAD_ARGUMENTS = 3;
   static readonly EXIT_NOT_ANSWERED = 4;
+  static readonly EXIT_REFUSED = 5;
 
   static async main(args: readonly string[]): Promise<void> {
     try {
@@ -55,7 +58,12 @@ export class AwaitCommand {
         timeoutMs: timeoutSeconds * 1000,
       });
 
-      if (outcome.status === 'answered') {
+      if (outcome.status === 'refused') {
+        process.stdout.write(
+          `Question ${questionId} was refused by Dash:${AwaitCommand.describeIssues(outcome.issues)}\nIt never reached the user, so there is no reply. Details are in ${outcome.file}; read it, then delete it. Ask the question again, corrected.\n${outcome.content.trim()}\n`,
+        );
+        process.exitCode = AwaitCommand.EXIT_REFUSED;
+      } else if (outcome.status === 'answered') {
         const answer = AwaitCommand.readAnswer(
           questionId,
           outcome.file,
@@ -86,6 +94,17 @@ export class AwaitCommand {
     } catch (cause) {
       AwaitCommand.fail(cause);
     }
+  }
+
+  private static describeIssues(issues: QuestionIssue[]): string {
+    return issues.length === 0
+      ? ' no reason was given.'
+      : issues
+          .map(
+            ({ path, message }) =>
+              `\n- ${path || '(whole question)'}: ${message}`,
+          )
+          .join('');
   }
 
   private static readAnswer(

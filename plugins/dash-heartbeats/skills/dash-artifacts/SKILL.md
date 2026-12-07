@@ -111,7 +111,7 @@ EOF
 mv "$outbox/.$id.tmp" "$outbox/$id.json"
 ```
 
-Then wait for the answer without stopping: run `dash-hooks await <id>` with `run_in_background`, and carry on. When it exits, 0 means answered, 2 timed out, 4 withdrawn or cancelled; read the output file named in the wake notification. Its `agent.answer` lists `selected` labels, and an option's label tells you which variant was picked. Delete the answer file once read. Use `"blocking": true` only when you will genuinely stop until answered.
+Then wait for the answer without stopping: run `dash-hooks await <id>` with `run_in_background`, and carry on. When it exits, 0 means answered, 2 timed out, 4 withdrawn or cancelled, 5 refused (Dash would not take the question; the output says why, so fix it and ask again); read the output file named in the wake notification. Its `agent.answer` lists `selected` labels, and an option's label tells you which variant was picked. Delete the answer file once read. Use `"blocking": true` only when you will genuinely stop until answered.
 
 ## Reading the inbox
 

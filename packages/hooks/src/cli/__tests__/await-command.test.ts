@@ -109,6 +109,55 @@ describe('dash-hooks await when the question was settled without a reply', () =>
   });
 });
 
+describe('dash-hooks await when the question was refused', () => {
+  it('exits 5 at once, prints the reason and the issues, and keeps the file', async () => {
+    const content = AnswerFiles.envelope({
+      outcome: 'refused',
+      answers: [],
+      issues: [
+        {
+          path: 'payload.artifacts.0.artifactId',
+          message: 'Not an artifact this key made.',
+        },
+      ],
+    });
+    const file = await answers.write('session-a', content);
+
+    const run = await AwaitRun.run(
+      state.directory,
+      [AnswerFiles.QUESTION_ID, '--timeout', '30'],
+      'session-a',
+    );
+
+    expect(run.code).toBe(5);
+    expect(run.stdout).toContain(
+      `Question ${AnswerFiles.QUESTION_ID} was refused by Dash:`,
+    );
+    expect(run.stdout).toContain(
+      '- payload.artifacts.0.artifactId: Not an artifact this key made.',
+    );
+    expect(run.stdout).not.toContain("user's reply");
+    expect(run.stdout.trimEnd().endsWith(content)).toBe(true);
+    await expect(stat(file)).resolves.toBeDefined();
+  });
+
+  it('exits 5 when the refusal names no issue', async () => {
+    await answers.write(
+      'session-a',
+      AnswerFiles.envelope({ outcome: 'refused', answers: [] }),
+    );
+
+    const run = await AwaitRun.run(
+      state.directory,
+      [AnswerFiles.QUESTION_ID],
+      'session-a',
+    );
+
+    expect(run.code).toBe(5);
+    expect(run.stdout).toContain('no reason was given');
+  });
+});
+
 describe('dash-hooks await with an unusable answer file', () => {
   it.each([
     ['not JSON', 'not json'],

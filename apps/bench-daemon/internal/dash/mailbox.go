@@ -49,6 +49,9 @@ func (c *Client) SendMailbox(ctx context.Context, reporterName, key string, mess
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
 		return nil, ErrKeyRejected
 	}
+	if response.StatusCode == http.StatusConflict {
+		return nil, missingContent(target.Path, response.Body)
+	}
 	if response.StatusCode != http.StatusOK {
 		return nil, &StatusError{Path: target.Path, Status: response.StatusCode}
 	}
@@ -68,4 +71,17 @@ func (c *Client) SendMailbox(ctx context.Context, reporterName, key string, mess
 		}
 	}
 	return answer.Results, nil
+}
+
+// missingContent reads the artifact ids a 409 names as missing. A body that
+// cannot be read names none.
+func missingContent(path string, body io.Reader) error {
+	var conflict struct {
+		ArtifactIDs []string `json:"artifactIds"`
+	}
+	_ = json.NewDecoder(io.LimitReader(body, maxAnswerBytes)).Decode(&conflict)
+	return &MissingContentError{
+		StatusError: StatusError{Path: path, Status: http.StatusConflict},
+		ArtifactIDs: conflict.ArtifactIDs,
+	}
 }
