@@ -25,10 +25,13 @@
   let {
     question,
     comments: initialComments,
+    artifactId,
   }: {
     question: OpenQuestion;
     /** `null` when Mission Control could not send the comments. */
     comments: ArtifactComment[] | null;
+    /** The artifact the link names, `null` when it names none. One the question does not carry, or that has no variants, falls back to the first artifact with variants. */
+    artifactId: string | null;
   } = $props();
 
   const deck = getQuestionDeck();
@@ -72,9 +75,16 @@
         ? StudioWording.sent(agent)
         : null,
   );
-  let artifact = $derived(
-    card.ask.artifacts?.find(({ variants }) => variants.length > 0) ?? null,
-  );
+  let artifact = $derived.by(() => {
+    const shown = (card.ask.artifacts ?? []).filter(
+      ({ variants }) => variants.length > 0,
+    );
+    return (
+      shown.find((candidate) => candidate.artifactId === artifactId) ??
+      shown[0] ??
+      null
+    );
+  });
   let phoneRequest = $derived(
     ArtifactVariantChoices.requested({
       ask: card.ask,
@@ -114,17 +124,19 @@
 <div class="page" data-layout="full" data-part="studio-page">
   <div class="desktop">
     {#if !phone.current}
-      <Studio
-        {card}
-        {draft}
-        {closing}
-        {artifact}
-        {comments}
-        {now}
-        {backHref}
-        onsend={send}
-        onlater={leave}
-      />
+      {#key artifact?.artifactId}
+        <Studio
+          {card}
+          {draft}
+          {closing}
+          {artifact}
+          {comments}
+          {now}
+          {backHref}
+          onsend={send}
+          onlater={leave}
+        />
+      {/key}
     {/if}
   </div>
   <div class="phone">
