@@ -90,5 +90,22 @@
       "artifactFile": "/srv/agentic/abc-123/artifacts/000000000000000000000000000000000000000000000000000000000000000f",
       "sessionDescriptorFile": "/srv/agentic/abc-123/session.json"
     }
-  ]
+  ],
+  "readers": [
+    {
+      "env": {},
+      "home": "/home/ada",
+      "reader": "hooks-relay",
+      "readersDirectory": "/home/ada/.local/state/agentic/readers.d",
+      "readerFile": "/home/ada/.local/state/agentic/readers.d/hooks-relay.json"
+    },
+    {
+      "env": { "AGENTIC_STATE_DIR": "/srv/agentic" },
+      "home": "/home/ada",
+      "reader": "bench-daemon",
+      "readersDirectory": "/srv/agentic/readers.d",
+      "readerFile": "/srv/agentic/readers.d/bench-daemon.json"
+    }
+  ],
+  "invalidReaders": ["", "Hooks", "a/b", "../escape", "a.b", "a_b", "a b"]
 }

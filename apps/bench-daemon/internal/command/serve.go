@@ -195,7 +195,8 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 // forward. The answers and presence are asked for only while this process holds
 // that claim, as the hooks' relay does, so a bench is served by one sender; the
 // answers' trouble with Dash never stops the forwarding. Mission status is
-// reported under the same claim.
+// reported under the same claim, and so is the reader lease that tells writers
+// the mailbox is read.
 func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer, tracker *activity.Tracker) error {
 	if d.HooksState.Root == "" || d.MailboxRoot == "" {
 		return nil
@@ -220,7 +221,9 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	if timing.MaxBackoff == 0 {
 		timing.MaxBackoff = d.Timing.MaxBackoff
 	}
+	lease := &mailbox.ReaderLeaseKeeper{Root: d.MailboxRoot, Holding: holding, Out: out}
 	poller := &mailbox.Poller{
+		Lease:     lease,
 		Link:      benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
 		Root:      d.MailboxRoot,
 		AwayCache: d.HooksState.AwayCache(),
@@ -237,6 +240,8 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	var polled sync.WaitGroup
 	polled.Go(func() { poller.Run(running) })
 
+	polled.Go(func() { lease.Run(running) })
+
 	if missionReporter := d.missionReporter(client, reporter, tracker, holding, out); missionReporter != nil {
 		polled.Go(func() { missionReporter.Run(running) })
 	}
@@ -246,6 +251,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		UploadContent: uploadContent,
 		Questions:     questions,
 		Holding:       holding,
+		Lease:         lease,
 		Root:          d.MailboxRoot,
 		Claim:         relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
 		Out:           out,

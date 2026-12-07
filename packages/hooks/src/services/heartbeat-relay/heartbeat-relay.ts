@@ -9,6 +9,7 @@ import {
 import { CachedApiBaseResolver } from '#src/services/api-base-resolver/api-base-resolver.js';
 import { BestEffortPresenceRefresh } from '#src/services/heartbeat-relay/presence-refresh.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
+import { ReaderLeaseRenewer } from '#src/services/reader-lease/reader-lease-renewer.js';
 import {
   MailboxAnswerPoller,
   type AnswerPoller,
@@ -80,7 +81,8 @@ export interface HeartbeatRelay {
  * A relay that runs while there is something to send and exits once the outbox has been drained
  * and quiet for the idle period. While a question it delivered is open, or its answer unacknowledged,
  * it never exits idle: it fetches answers every `answerPollMs` into the session inboxes. It also
- * refreshes the cached "I'm away" flag every `presencePollMs`. One runs per state directory. While
+ * refreshes the cached "I'm away" flag every `presencePollMs`. It keeps its reader lease fresh every
+ * `leaseRenewMs`, and drops it when it halts or hands over. One runs per state directory. While
  * Mission Control is unreachable it backs off exponentially, with jitter, up to `maxBackoffMs`;
  * mailbox failures back off on their own schedule, so they never slow heartbeats. A 401 or 403
  * stops it until the configuration changes, as does losing permission (`RelayPermission`) or a
@@ -204,10 +206,12 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
     });
     const missionStatus = this.missionStatusRefresh();
     await this.openQuestions.load();
+    const lease = this.startReaderLease();
 
     try {
       for (;;) {
         if (this.mustHandOver()) {
+          await lease.retire();
           return 'deferred';
         }
         if (!this.lock.holdsLock()) {
@@ -229,6 +233,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
             !mailboxPass.hasOutstandingAnswers() &&
             Date.now() - quietSince >= this.relayConfig.idleExitMs
           ) {
+            await lease.park();
             return 'drained';
           }
           failures = 0;
@@ -236,6 +241,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
         } catch (cause) {
           if (cause instanceof MissionControlRefusedKeyError) {
             await this.halt(cause);
+            await lease.retire();
             return 'halted';
           }
           if (failures === 0) {
@@ -247,6 +253,7 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       }
     } finally {
       missionStatus.stop();
+      await lease.stop();
     }
   }
 
@@ -259,6 +266,16 @@ export class OutboxHeartbeatRelay implements HeartbeatRelay {
       openQuestions: this.openQuestions,
       log: this.log,
       backoffMs: (failures) => this.backoffMs(failures),
+    });
+  }
+
+  /** Starts renewing the relay's reader lease on a timer of its own, while the lock is held. */
+  private startReaderLease(): ReaderLeaseRenewer {
+    return ReaderLeaseRenewer.startForRelay({
+      config: this.config,
+      relayConfig: this.relayConfig,
+      log: this.log,
+      holdsLock: () => this.lock.holdsLock(),
     });
   }
 

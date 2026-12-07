@@ -38,6 +38,14 @@ type mailboxCases struct {
 		ArtifactFile          string            `json:"artifactFile"`
 		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
 	} `json:"sessions"`
+	Readers []struct {
+		Env              map[string]string `json:"env"`
+		Home             string            `json:"home"`
+		Reader           string            `json:"reader"`
+		ReadersDirectory string            `json:"readersDirectory"`
+		ReaderFile       string            `json:"readerFile"`
+	} `json:"readers"`
+	InvalidReaders []string `json:"invalidReaders"`
 }
 
 func loadMailboxCases(t *testing.T) mailboxCases {
@@ -156,6 +164,35 @@ func TestSessionPaths(t *testing.T) {
 				t.Errorf("SessionDescriptorFile(%q) = %q, want %q", directory, got, c.SessionDescriptorFile)
 			}
 		})
+	}
+}
+
+func TestReaderPaths(t *testing.T) {
+	for _, c := range loadMailboxCases(t).Readers {
+		t.Run(c.Reader, func(t *testing.T) {
+			root, err := MailboxRoot(lookup(c.Env), c.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := ReaderFile(root, c.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ReadersDirectory(root); got != c.ReadersDirectory {
+				t.Errorf("ReadersDirectory(%q) = %q, want %q", root, got, c.ReadersDirectory)
+			}
+			if file != c.ReaderFile {
+				t.Errorf("ReaderFile(%q, %q) = %q, want %q", root, c.Reader, file, c.ReaderFile)
+			}
+		})
+	}
+}
+
+func TestReaderFileRefusesNamesThatCouldLeaveTheFolder(t *testing.T) {
+	for _, reader := range loadMailboxCases(t).InvalidReaders {
+		if _, err := ReaderFile("/state", reader); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("ReaderFile(%q) error = %v, want ErrInvalidMailboxID", reader, err)
+		}
 	}
 }
 

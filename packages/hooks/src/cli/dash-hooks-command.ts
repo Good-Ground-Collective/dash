@@ -11,6 +11,7 @@ import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.j
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
+import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
@@ -70,17 +71,13 @@ export class DashHooksCommand {
         stdin,
         now: new Date(),
       });
-      if (
-        heartbeat !== undefined ||
-        (await MailboxOutbox.hasWaiting(config.mailboxRoot))
-      ) {
-        await DashHooksCommand.startRelay(config);
-      }
-      if (heartbeat !== undefined) {
-        await DashHooksCommand.startTee(config);
-      }
+      const relayConfig = await DashHooksCommand.serveRelay({
+        config,
+        wroteHeartbeat: heartbeat !== undefined,
+      });
       await DashHooksCommand.routeAsk({
         config,
+        relayConfig,
         invocation: { command, harness, stdin },
         deadline,
       });
@@ -114,6 +111,7 @@ export class DashHooksCommand {
    */
   private static async routeAsk(props: {
     config: HooksConfig;
+    relayConfig: RelayConfig | undefined;
     invocation: {
       command: string | undefined;
       harness: HookHarness;
@@ -134,7 +132,12 @@ export class DashHooksCommand {
       output = await router.ask({
         ...props.invocation,
         now: new Date(),
-        onQuestionWritten: () => DashHooksCommand.startRelay(props.config),
+        onQuestionWritten: async () => {
+          DashHooksCommand.startRelay({
+            config: props.config,
+            relayConfig: props.relayConfig,
+          });
+        },
         interrupt: interrupt.signal,
       });
     } finally {
@@ -145,13 +148,54 @@ export class DashHooksCommand {
     }
   }
 
-  private static async startRelay(config: HooksConfig): Promise<void> {
+  private static startRelay(props: {
+    config: HooksConfig;
+    relayConfig: RelayConfig | undefined;
+  }): void {
     RelayLauncher.startIfNeeded({
-      config,
-      relayConfig: await RelayConfig.load(),
+      config: props.config,
+      relayConfig: props.relayConfig,
       executable: process.execPath,
       args: [...process.execArgv, process.argv[1] ?? ''],
     });
+  }
+
+  /**
+   * Starts the relay and tee when this hook gave them something to send, and keeps the relay's reader
+   * lease fresh whatever the hook did. The relay's configuration is read once and returned for the rest of the hook.
+   */
+  private static async serveRelay(props: {
+    config: HooksConfig;
+    wroteHeartbeat: boolean;
+  }): Promise<RelayConfig | undefined> {
+    const { config, wroteHeartbeat } = props;
+    const relayConfig = await DashHooksCommand.loadRelayConfig();
+
+    if (
+      wroteHeartbeat ||
+      (await MailboxOutbox.hasWaiting(config.mailboxRoot))
+    ) {
+      DashHooksCommand.startRelay({ config, relayConfig });
+    }
+    try {
+      await HookReaderLease.renew({ config, relayConfig });
+    } catch (cause) {
+      DashHooksCommand.logFailure('reader-lease', cause);
+    }
+    if (wroteHeartbeat) {
+      await DashHooksCommand.startTee(config);
+    }
+    return relayConfig;
+  }
+
+  /** The relay's configuration, or `undefined` when it is missing or invalid, the invalid case logged, so no relay starts and no lease is kept. */
+  private static async loadRelayConfig(): Promise<RelayConfig | undefined> {
+    try {
+      return await RelayConfig.load();
+    } catch (cause) {
+      DashHooksCommand.logFailure('relay-config', cause);
+      return undefined;
+    }
   }
 
   private static async startTee(config: HooksConfig): Promise<void> {

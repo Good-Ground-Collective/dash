@@ -1,12 +1,17 @@
 import type { ChildProcess } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 
+import { ReaderLeases } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { RelayConfig } from '#src/config/relay-config.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
+import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
+import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 let scenario: AskScenario;
@@ -136,7 +141,10 @@ describe('dash-hooks hook path with the old Mission Control origin configured', 
       .spyOn(MetricsTeeLauncher, 'startIfNeeded')
       .mockReturnValue('started');
 
-    await DashHooksCommand['startRelay'](scenario.state.config);
+    await DashHooksCommand['startRelay']({
+      config: scenario.state.config,
+      relayConfig: await RelayConfig.load(),
+    });
     await DashHooksCommand['startTee'](scenario.state.config);
 
     expect(relay.mock.calls[0]?.[0].relayConfig?.apiBase).toBe(
@@ -146,5 +154,148 @@ describe('dash-hooks hook path with the old Mission Control origin configured', 
       'https://api.dash.doublel.studio/api/agents/otlp/v1/metrics',
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+/** The relay's configuration and the lease a hook event renews, in the scenario's scratch state. */
+class HookLease {
+  static readonly NOW = new Date('2026-12-07T10:00:00.000Z');
+
+  static async configureRelay(): Promise<RelayConfig> {
+    const configHome = scenario.state.directory;
+    await mkdir(path.join(configHome, 'dash'));
+    await writeFile(
+      path.join(configHome, 'dash', 'hooks.json'),
+      JSON.stringify({
+        apiUrl: 'https://dash.example.com',
+        apiKey: 'dash_dev_secret-key-value',
+        reporterName: 'seth-laptop',
+      }),
+      { mode: 0o600 },
+    );
+    vi.stubEnv('XDG_CONFIG_HOME', configHome);
+
+    const relayConfig = await RelayConfig.load();
+    if (relayConfig === undefined) {
+      throw new Error('the relay was not configured');
+    }
+    return relayConfig;
+  }
+
+  static async renew(): Promise<void> {
+    await HookReaderLease.renew({
+      config: scenario.state.config,
+      relayConfig: await RelayConfig.load(),
+    });
+  }
+
+  static fresh(afterMs = 0): boolean {
+    return ReaderLeases.anyFresh(
+      scenario.state.config.mailboxRoot,
+      new Date(HookLease.NOW.getTime() + afterMs),
+    );
+  }
+}
+
+describe('dash-hooks reader lease on every hook event', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: HookLease.NOW });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it('keeps a lease fresh for ten minutes when the relay is configured', async () => {
+    await HookLease.configureRelay();
+
+    await HookLease.renew();
+
+    expect(HookLease.fresh(9 * 60_000)).toBe(true);
+    expect(HookLease.fresh(10 * 60_000)).toBe(false);
+  });
+
+  it('writes no lease when no relay is configured', async () => {
+    vi.stubEnv('XDG_CONFIG_HOME', scenario.state.directory);
+
+    await HookLease.renew();
+
+    expect(HookLease.fresh()).toBe(false);
+  });
+
+  it('writes no lease while the bench daemon is installed and the relay defers to it', async () => {
+    await HookLease.configureRelay();
+    await scenario.state.installBenchService();
+
+    await HookLease.renew();
+
+    expect(HookLease.fresh()).toBe(false);
+  });
+
+  it('writes no lease once Mission Control has refused the key', async () => {
+    const relayConfig = await HookLease.configureRelay();
+    await RelayHaltRecord.record({
+      haltPath: scenario.state.config.relayHaltPath,
+      fingerprint: relayConfig.fingerprint,
+      status: 401,
+      now: HookLease.NOW,
+    });
+
+    await HookLease.renew();
+
+    expect(HookLease.fresh()).toBe(false);
+  });
+});
+
+/** A hook run in this process through `DashHooksCommand.main`, against the scenario's scratch state. */
+class HookRun {
+  /** A tool call the heartbeat mapper writes nothing for, so the lease is the only thing the hook leaves. */
+  static async execute(): Promise<void> {
+    vi.stubEnv('DASH_STATE_DIR', scenario.state.directory);
+    vi.stubEnv('AGENTIC_STATE_DIR', scenario.state.config.mailboxRoot);
+    // SAFETY: the hook only reads `isTTY` and the stream's text, which this readable provides.
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue(
+      Object.assign(Readable.from([scenario.stdin({ toolName: 'Read' })]), {
+        isTTY: false,
+      }) as typeof process.stdin,
+    );
+
+    await DashHooksCommand.main(['pre-tool-use']);
+  }
+}
+
+describe('dash-hooks hook path keeps the reader lease', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: HookLease.NOW });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it('writes the lease for a hook event that writes no heartbeat when the relay is configured', async () => {
+    await HookLease.configureRelay();
+
+    await HookRun.execute();
+
+    expect(await scenario.state.heartbeats(AskScenario.SESSION)).toEqual([]);
+    expect(HookLease.fresh(9 * 60_000)).toBe(true);
+  });
+
+  it('logs a failed renewal under reader-lease and still completes the hook', async () => {
+    await HookLease.configureRelay();
+    vi.spyOn(HookReaderLease, 'renew').mockRejectedValue(
+      new Error('disk is full'),
+    );
+
+    await HookRun.execute();
+
+    expect(await scenario.state.log()).toMatch(/ reader-lease pid=\d+ /);
+    expect(await scenario.state.log()).toContain('disk is full');
+    expect(process.exitCode).toBe(0);
   });
 });

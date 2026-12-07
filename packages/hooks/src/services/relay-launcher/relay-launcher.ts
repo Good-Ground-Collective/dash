@@ -16,16 +16,11 @@ export type RelayLaunch =
  * Two hooks may both start one; the relay's own lock lets one run and the other exit at once.
  */
 export class RelayLauncher {
-  /**
-   * `executable` and `args` are how this process was started, such as `node --flags dash-hooks.js`;
-   * the relay adds `relay` to them, so it runs the same build with the same Node options.
-   */
-  static startIfNeeded(props: {
+  /** Whether a relay would run here: it needs a configuration, a key Mission Control hasn't refused and no bench daemon sending for it. */
+  static readiness(props: {
     config: HooksConfig;
     relayConfig: RelayConfig | undefined;
-    executable: string;
-    args: readonly string[];
-  }): RelayLaunch {
+  }): 'unconfigured' | 'halted' | 'deferred' | 'ready' {
     const { config, relayConfig } = props;
 
     if (relayConfig === undefined) {
@@ -38,6 +33,25 @@ export class RelayLauncher {
     }
     if (!RelayPermission.mayRelay(config)) {
       return 'deferred';
+    }
+    return 'ready';
+  }
+
+  /**
+   * `executable` and `args` are how this process was started, such as `node --flags dash-hooks.js`;
+   * the relay adds `relay` to them, so it runs the same build with the same Node options.
+   */
+  static startIfNeeded(props: {
+    config: HooksConfig;
+    relayConfig: RelayConfig | undefined;
+    executable: string;
+    args: readonly string[];
+  }): RelayLaunch {
+    const { config, relayConfig } = props;
+
+    const readiness = RelayLauncher.readiness({ config, relayConfig });
+    if (readiness !== 'ready') {
+      return readiness;
     }
     if (new RelayLock({ pidPath: config.relayPidPath }).isHeld()) {
       return 'running';

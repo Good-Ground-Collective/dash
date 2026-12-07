@@ -74,6 +74,11 @@ type Forwarder struct {
 	// Dash only while this process is the sender. Nil signals nothing.
 	Holding *Holding
 
+	// Lease, when set, is the reader lease keeper the Forwarder tells when
+	// Dash refuses the key and removes as it gives the claim up. Nil means
+	// there is none.
+	Lease *ReaderLeaseKeeper
+
 	// PollInterval is how often a caught-up Forwarder looks for new files.
 	// Zero means one second.
 	PollInterval time.Duration
@@ -129,7 +134,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 			f.say("took over sending the mailbox")
 		}
 
-		err = f.deliverAll(ctx, ignored)
+		sent, err := f.deliverAll(ctx, ignored)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -141,6 +146,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 				f.say("Dash rejected the bench key, keeping the mailbox and asking again later: %v", err)
 			}
 			rejected = true
+			f.Lease.Rejected(leaseSourceForwarder, true)
 			failures = 0
 			wait = f.rejectedPoll()
 		case err != nil:
@@ -156,6 +162,9 @@ func (f *Forwarder) Run(ctx context.Context) error {
 			}
 			failures = 0
 			rejected = false
+			if sent {
+				f.Lease.Rejected(leaseSourceForwarder, false)
+			}
 		}
 
 		if !sleep(ctx, wait) {
@@ -178,10 +187,11 @@ func (f *Forwarder) waitForClaim(waiting *bool, acquireErr error) {
 	f.say("another process is sending the mailbox; taking over when it lets go")
 }
 
-// giveUpClaim lets go of the claim. It uses a context of its own, so the claim
-// is still given up when ctx is what ended Run.
+// giveUpClaim lets go of the claim, and of the reader lease with it. It uses a
+// context of its own, so the claim is still given up when ctx is what ended Run.
 func (f *Forwarder) giveUpClaim(ctx context.Context) {
 	f.Holding.Set(false)
+	f.Lease.Remove()
 	releasing, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 	if err := f.Claim.Release(releasing); err != nil {
