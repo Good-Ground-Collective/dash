@@ -42,7 +42,7 @@ export class ArtifactTextAnchorNotAllowedError extends Error {
 
   constructor() {
     super(
-      'A text anchor pins a comment to a document artifact. Comment on any other kind with no anchor, or with an element anchor.',
+      'A text anchor pins a comment to a passage of a document version. Comment on any other version with no anchor, or with an element anchor.',
     );
   }
 }

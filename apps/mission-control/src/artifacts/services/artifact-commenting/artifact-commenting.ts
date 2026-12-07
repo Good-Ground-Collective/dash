@@ -17,7 +17,7 @@ const publishingArtifactCommentingPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
 });
 
-/** What a person does with comments on the artifacts their agents made. Each method rejects with `ArtifactCommentNotFoundError` for an artifact, or a comment, that is not theirs. `post` also rejects with `ArtifactTextAnchorNotAllowedError` for a text anchor on an artifact that is not a `document`. */
+/** What a person does with comments on the artifacts their agents made. Each method rejects with `ArtifactCommentNotFoundError` for an artifact, or a comment, that is not theirs. `post` also rejects with `ArtifactTextAnchorNotAllowedError` for a text anchor on a version that is not a `document`. */
 export interface ArtifactCommenting {
   /** Stores a new `open` comment, waiting for delivery to the agent, and tells the owner their comments changed. */
   post(props: {
