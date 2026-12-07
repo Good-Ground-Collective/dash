@@ -97,6 +97,10 @@
     },
   });
 
+  $effect.pre(() => {
+    questionDeck.observe(needsYouSelection.questions);
+  });
+
   const summaryPreference = new BrowserSummaryPreferenceSvelte();
   setSummaryPreference(summaryPreference);
 

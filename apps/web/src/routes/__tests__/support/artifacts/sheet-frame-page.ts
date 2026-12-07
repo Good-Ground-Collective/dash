@@ -10,7 +10,7 @@ export class SheetFramePage {
     return variantKey === 'A' || variantKey === 'B';
   }
 
-  /** A mockup that proposes a pick and a note, relays Escape as the origin's bridge does, and follows `theme` messages from its parent. */
+  /** A mockup that proposes a pick and a note, relays Escape to its parent whether or not a picker is on, as the origin's bridge does, and follows `theme` messages from its parent. */
   static of(props: {
     variantKey: 'A' | 'B';
     theme: string;

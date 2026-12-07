@@ -86,6 +86,15 @@ test('a question about an HTML mockup with no variant options shows the Comment 
   await expect(sheet.pick('Reply…')).toBeVisible();
 });
 
+test('an artifact without a version id shows Preview not ready and no frame', async () => {
+  await sheet.open('unversioned', { frame: false });
+
+  await expect(
+    sheet.dialog().locator('[data-part="sheet-frame-missing"]'),
+  ).toHaveText('Preview not ready');
+  await expect(page.locator('iframe')).toHaveCount(0);
+});
+
 test('the frame label names the file, its version and sandboxed, and the width it runs at', async () => {
   await sheet.open();
 

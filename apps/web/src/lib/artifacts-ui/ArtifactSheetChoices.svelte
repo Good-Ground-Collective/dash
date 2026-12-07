@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { tick } from 'svelte';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
+  import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
 
   /** Dash's own answer controls under the live artifact: each question's options as buttons, with “Other…” for a free-text reply. An option that stands for a variant reads “Choose A”. The keys 1 to 4 pick for the question holding focus, as on the card, unless focus is in a text field. */
@@ -25,24 +25,8 @@
 
   let fields = $state<Record<number, HTMLTextAreaElement | undefined>>({});
 
-  function keepsKeysForItself(event: KeyboardEvent): boolean {
-    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
-      return true;
-    return (
-      event.target instanceof Element &&
-      event.target.closest(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-      ) !== null
-    );
-  }
-
   function onOptionKey(event: KeyboardEvent): void {
-    if (locked || event.defaultPrevented || keepsKeysForItself(event)) return;
-    const position = optionKeys.indexOf(event.key);
-    if (position === -1) return;
-    draft.pick(draft.keyTarget, position);
-    onchange();
-    event.preventDefault();
+    if (QuestionDraftControls.pickByKey({ event, draft, locked })) onchange();
   }
 
   function pick(block: number, option: number): void {
@@ -51,18 +35,12 @@
   }
 
   async function toggleOther(block: number): Promise<void> {
-    draft.toggleOther(block);
     onchange();
-    await tick();
-    if (draft.otherOpen(block)) fields[block]?.focus();
-  }
-
-  function leaveFocus(
-    event: FocusEvent & { currentTarget: HTMLElement },
-  ): void {
-    const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) return;
-    draft.focus(null);
+    await QuestionDraftControls.toggleOther({
+      draft,
+      block,
+      field: () => fields[block],
+    });
   }
 </script>
 
@@ -78,7 +56,7 @@
       class="block"
       aria-label={question.header}
       onfocusin={() => draft.focus(block)}
-      onfocusout={leaveFocus}
+      onfocusout={(event) => QuestionDraftControls.leaveFocus({ event, draft })}
     >
       {#if ask.questions.length > 1}
         <p class="prompt">{question.question}</p>

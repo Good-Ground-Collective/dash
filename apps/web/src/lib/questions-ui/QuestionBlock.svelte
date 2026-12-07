@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { tick } from 'svelte';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import type {
     NeedsYouAskArtifact,
     NeedsYouAskQuestion,
   } from '#lib/needs-you/needs-you-ask-contracts.ts';
+  import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
 
@@ -43,18 +43,12 @@
   let field = $state<HTMLTextAreaElement>();
   let fieldId = $props.id();
 
-  async function toggleOther(): Promise<void> {
-    draft.toggleOther(index);
-    await tick();
-    if (draft.otherOpen(index)) field?.focus();
-  }
-
-  function leaveFocus(
-    event: FocusEvent & { currentTarget: HTMLElement },
-  ): void {
-    const next = event.relatedTarget;
-    if (next instanceof Node && event.currentTarget.contains(next)) return;
-    draft.focus(null);
+  function toggleOther(): Promise<void> {
+    return QuestionDraftControls.toggleOther({
+      draft,
+      block: index,
+      field: () => field,
+    });
   }
 </script>
 
@@ -62,7 +56,7 @@
   class="question"
   aria-label={question.header}
   onfocusin={() => draft.focus(index)}
-  onfocusout={leaveFocus}
+  onfocusout={(event) => QuestionDraftControls.leaveFocus({ event, draft })}
 >
   <p class="heading">
     <span class="chip" data-part="question-chip">{question.header}</span>

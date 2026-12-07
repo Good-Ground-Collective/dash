@@ -55,13 +55,37 @@ describe('ArtifactProposals', () => {
     expect(draft.answers()).toEqual([{ selected: [] }]);
   });
 
-  it('fills the reply with a proposed note, opening it, and replaces an earlier one', () => {
+  it('fills the reply with a proposed note, opening it, and replaces the note it proposed before', () => {
     const { draft } = Drafting.of();
 
-    ArtifactProposals.note({ draft, text: 'Tighten the rows' });
-    ArtifactProposals.note({ draft, text: 'Tighter still' });
+    const first = ArtifactProposals.note({
+      draft,
+      text: 'Tighten the rows',
+      previous: null,
+    });
+    const second = ArtifactProposals.note({
+      draft,
+      text: 'Tighter still',
+      previous: 'Tighten the rows',
+    });
 
+    expect([first, second]).toEqual([true, true]);
     expect(draft.otherOpen(0)).toBe(true);
     expect(draft.answers()).toEqual([{ selected: [], other: 'Tighter still' }]);
+  });
+
+  it('leaves text the person typed unchanged', () => {
+    const { draft } = Drafting.of();
+    draft.toggleOther(0);
+    draft.typeOther(0, 'My own words');
+
+    const filled = ArtifactProposals.note({
+      draft,
+      text: 'Tighten the rows',
+      previous: null,
+    });
+
+    expect(filled).toBe(false);
+    expect(draft.otherText(0)).toBe('My own words');
   });
 });

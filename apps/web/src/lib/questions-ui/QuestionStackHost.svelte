@@ -2,14 +2,13 @@
   import { onMount } from 'svelte';
   import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
-  import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
   import type { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
   import type { QuestionSender } from '#lib/questions/answering/sending/question-sender.ts';
   import type { ShellQuestionStackSvelte } from '#lib/questions/shell-question-stack.svelte.ts';
   import QuestionStackModal from '#lib/questions-ui/QuestionStackModal.svelte';
 
-  /** Shows the question stack over any page while it is open. The deck and the sender are the shell's, so the artifact sheet answers from the same drafts. */
+  /** Shows the question stack over any page while it is open. The deck and the sender are the shell's, so the artifact sheet answers from the same drafts; the layout keeps the deck up to date. */
   let {
     stack,
     deck,
@@ -22,15 +21,10 @@
     sender: QuestionSender;
   } = $props();
 
-  const selection = getNeedsYouSelection();
   const sheet = getArtifactSheet();
 
   let cards = $derived(deck.cards);
   let now = $state(new Date());
-
-  $effect.pre(() => {
-    deck.observe(selection.current.questions);
-  });
 
   $effect(() => {
     if (stack.isOpen && cards.length === 0) stack.close();

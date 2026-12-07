@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
+  import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
@@ -25,28 +26,11 @@
     attachment?: Snippet<[{ locked: boolean }]> | undefined;
   } = $props();
 
-  const optionKeys = ['1', '2', '3', '4'];
-
   let chips = $derived(QuestionWording.chips(question));
   let locked = $derived(closing !== null || draft.sendState !== 'idle');
 
-  function keepsKeysForItself(event: KeyboardEvent): boolean {
-    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
-      return true;
-    return (
-      event.target instanceof Element &&
-      event.target.closest(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-      ) !== null
-    );
-  }
-
   function onOptionKey(event: KeyboardEvent): void {
-    if (locked || event.defaultPrevented || keepsKeysForItself(event)) return;
-    const position = optionKeys.indexOf(event.key);
-    if (position === -1) return;
-    draft.pick(draft.keyTarget, position);
-    event.preventDefault();
+    QuestionDraftControls.pickByKey({ event, draft, locked });
   }
 </script>
 

@@ -4,7 +4,7 @@ import type { StubAskBody } from './stub-ask-items.ts';
 /** An artifact attached to a question, with the thumbnail of each variant at each width that has rendered. */
 export interface StubAskArtifact {
   artifactId: string;
-  versionId: string;
+  versionId?: string;
   title: string;
   kind: 'html' | 'image' | 'markdown' | 'mermaid';
   widths: ('compact' | 'wide')[];
@@ -52,6 +52,7 @@ export class StubAskArtifacts {
     'ask-wide',
     'ask-mockups-pair',
     'ask-markup',
+    'ask-unversioned',
   ] as const;
 
   static readonly SESSIONS = [
@@ -89,6 +90,15 @@ export class StubAskArtifacts {
       benchId: 'mac-mini',
       harness: 'claude-code',
       hue: 'amber',
+      machine: 'mac-mini',
+    },
+    {
+      reportedBy,
+      sessionId: 'session-ask-unversioned-39',
+      reporterName: 'tern',
+      benchId: 'mac-mini',
+      harness: 'claude-code',
+      hue: 'teal',
       machine: 'mac-mini',
     },
   ] satisfies StubSession[];
@@ -132,6 +142,25 @@ export class StubAskArtifacts {
         text,
         asks: [StubAskArtifacts.markup()],
       },
+      'ask-unversioned': {
+        sessionId: 'session-ask-unversioned-39',
+        id: 'b0000000-0000-4000-8000-000000000039',
+        agentId: 'tern',
+        text,
+        asks: [StubAskArtifacts.unversioned()],
+      },
+    };
+  }
+
+  /** The mockup choice as an older Mission Control sends it, without the id of the version to load. */
+  static unversioned(): StubAskBody {
+    const mockups = StubAskArtifacts.mockups({ version: 1, openComments: 0 });
+    return {
+      ...mockups,
+      questionId: 'c0000000-0000-4000-8000-000000000040',
+      artifacts: (mockups.artifacts ?? []).map(
+        ({ versionId: _versionId, ...artifact }) => artifact,
+      ),
     };
   }
 

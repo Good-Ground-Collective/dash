@@ -22,9 +22,17 @@ export class ArtifactProposals {
     return false;
   }
 
-  /** Puts `text` in the free-text reply of the first question, opening it when it was closed. */
-  static note(props: { draft: QuestionDraft; text: string }): void {
-    if (!props.draft.otherOpen(0)) props.draft.toggleOther(0);
-    props.draft.typeOther(0, props.text);
+  /** Puts `text` in the free-text reply of the first question, opening it when it was closed. Text the person typed is never overwritten: the reply is filled only when it is empty or still holds `previous`, the note proposed before. Returns whether it filled the reply. */
+  static note(props: {
+    draft: QuestionDraft;
+    text: string;
+    previous: string | null;
+  }): boolean {
+    const { draft } = props;
+    const typed = draft.otherOpen(0) ? draft.otherText(0) : '';
+    if (typed.trim() !== '' && typed !== props.previous) return false;
+    if (!draft.otherOpen(0)) draft.toggleOther(0);
+    draft.typeOther(0, props.text);
+    return true;
   }
 }

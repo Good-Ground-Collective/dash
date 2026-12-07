@@ -60,28 +60,42 @@ test('options linked to a variant show its key, and picking either one highlight
   await expect(stack.variant('B')).toHaveAttribute('data-selected', 'true');
   await expect(stack.variant('A')).toHaveAttribute('data-selected', 'false');
 
-  await stack
-    .dialog()
-    .getByRole('button', { name: 'Choose A: Dense table' })
-    .click();
+  await stack.option(/^1 A Dense table/u).click();
   await expect(stack.option(/^1 A Dense table/u, true)).toBeVisible();
   await expect(stack.variant('A')).toHaveAttribute('data-selected', 'true');
   await expect(stack.variant('B')).toHaveAttribute('data-selected', 'false');
 });
 
-test('a Choose question is answered from the card by tapping a thumbnail, and nothing opens', async () => {
+test('a Choose question is answered from the card with its option buttons, and nothing opens', async () => {
   await stack.open('ok', 'mockups');
 
-  await stack
-    .dialog()
-    .getByRole('button', { name: 'Choose B: Grouped by bench' })
-    .click();
+  await stack.option(/^2 B Grouped by bench/u).click();
   await stack.send().click();
 
   await expect(stack.dialog()).toHaveCount(0, { timeout: 8000 });
   const [sent] = await stack.received();
   expect(sent?.body.answers).toEqual([{ selected: ['Grouped by bench'] }]);
   await expect(page).toHaveURL(/\/$/u);
+});
+
+test('tapping a variant’s thumbnail opens the sheet at that variant and leaves the answer alone', async () => {
+  await stack.open('ok', 'mockups');
+
+  await stack
+    .dialog()
+    .getByRole('button', { name: 'Open Grouped by bench' })
+    .click();
+
+  const sheet = page.getByRole('dialog', { name: /^Sheet: / });
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByRole('tab', { name: 'B Grouped by bench' }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.getByRole('button', { name: 'Choose B' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect(await stack.received()).toEqual([]);
 });
 
 test('a Choose question is answered from the card with the option keys', async () => {
@@ -98,13 +112,10 @@ test('a Choose question is answered from the card with the option keys', async (
   expect(sent?.body.answers).toEqual([{ selected: ['Grouped by bench'] }]);
 });
 
-test('keys pressed on a focused thumbnail answer its own question, not the next unanswered one', async () => {
+test('keys pressed with an option focused answer its own question, not the next unanswered one', async () => {
   await stack.open('ok', 'mockups-pair');
 
-  await stack
-    .dialog()
-    .getByRole('button', { name: 'Choose B: Grouped by bench' })
-    .click();
+  await stack.option(/^2 B Grouped by bench/u).click();
   await page.keyboard.press('1');
 
   await expect(stack.variant('A')).toHaveAttribute('data-selected', 'true');

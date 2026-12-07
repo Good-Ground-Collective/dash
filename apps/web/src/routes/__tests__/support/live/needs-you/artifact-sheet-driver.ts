@@ -35,14 +35,19 @@ export class ArtifactSheetDriver {
     return this.dialog().getByRole('status').first();
   }
 
-  async open(scenario = 'mockups'): Promise<void> {
+  async open(
+    scenario = 'mockups',
+    options: { frame: boolean } = { frame: true },
+  ): Promise<void> {
     await this.stack.open('ok', scenario);
     await this.stack
       .dialog()
       .getByRole('button', { name: 'Open', exact: true })
       .click();
     await expect(this.dialog()).toBeVisible();
-    await expect(this.frame().getByRole('heading')).toBeVisible();
+    if (options.frame) {
+      await expect(this.frame().getByRole('heading')).toBeVisible();
+    }
   }
 
   async overflow(): Promise<number> {
