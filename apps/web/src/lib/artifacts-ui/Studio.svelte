@@ -70,7 +70,11 @@
       : null,
   );
   let threads = $derived(
-    StudioThreads.of({ comments: comments.comments ?? [], agent }),
+    StudioThreads.of({
+      comments: comments.comments ?? [],
+      artifactId: artifact?.artifactId ?? '',
+      agent,
+    }),
   );
 
   $effect(() => {

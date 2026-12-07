@@ -23,6 +23,8 @@ export class StudioWording {
   static readonly RESOLVED = 'Resolved';
   static readonly PHONE_NO_ARTIFACT =
     'This question has no artifact to look at. Answer it from Needs you.';
+  static readonly PHONE_WIDE_ONLY =
+    'This artifact is built for a wide screen. Open it on a desktop, or answer from Needs you.';
   static readonly LOAD_FAILED =
     'Mission Control could not send this question. Try again in a moment.';
 
@@ -77,6 +79,16 @@ export class StudioWording {
   /** “Viewing v1 of 3”, which marks that the frames show an earlier version. */
   static viewing(props: { shown: number; latest: number }): string {
     return `Viewing ${StudioWording.versionOf(props)}`;
+  }
+
+  /** “Back to v3”, which returns the frames to the newest version. */
+  static backTo(latest: number): string {
+    return `Back to ${StudioWording.version(latest)}`;
+  }
+
+  /** “Updated to v4”, which says the frames moved to a new version. */
+  static updatedTo(version: number): string {
+    return `Updated to ${StudioWording.version(version)}`;
   }
 
   /** “Comments · 2”. */

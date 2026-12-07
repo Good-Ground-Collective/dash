@@ -41,13 +41,13 @@
         <p class="notice" data-part="studio-viewing">
           {model.viewingNote}
           <button type="button" class="latest" onclick={onlatest}>
-            Back to {`v${model.latestVersion}`}
+            {StudioWording.backTo(model.latestVersion)}
           </button>
         </p>
       {/if}
       {#if updatedTo !== null}
         <p class="notice" data-part="studio-updated">
-          Updated to {`v${updatedTo}`}
+          {StudioWording.updatedTo(updatedTo)}
         </p>
       {/if}
     </div>

@@ -157,7 +157,9 @@
         />
       {:else}
         <p class="none">
-          {StudioWording.PHONE_NO_ARTIFACT}
+          {artifact === null
+            ? StudioWording.PHONE_NO_ARTIFACT
+            : StudioWording.PHONE_WIDE_ONLY}
           <a href={backHref}>{StudioWording.BACK}</a>
         </p>
       {/if}

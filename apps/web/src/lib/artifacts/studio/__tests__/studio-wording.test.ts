@@ -46,4 +46,9 @@ describe('StudioWording', () => {
       'Viewing v1 of 3',
     );
   });
+
+  it('writes the way back to the newest version and the live update', () => {
+    expect(StudioWording.backTo(3)).toBe('Back to v3');
+    expect(StudioWording.updatedTo(4)).toBe('Updated to v4');
+  });
 });

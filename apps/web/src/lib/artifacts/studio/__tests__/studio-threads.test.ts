@@ -27,6 +27,7 @@ describe('StudioThreads', () => {
   it('lists a general note as sent to the agent, with what to expect next', () => {
     const [thread] = StudioThreads.of({
       comments: [comment({})],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
     });
 
@@ -55,6 +56,7 @@ describe('StudioThreads', () => {
           },
         }),
       ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
     });
 
@@ -63,6 +65,25 @@ describe('StudioThreads', () => {
       snippet: 'Tool',
       pinned: true,
     });
+  });
+
+  it('leaves out the comments on the question’s other artifacts', () => {
+    const threads = StudioThreads.of({
+      comments: [
+        comment({}),
+        comment({
+          id: 'f0000000-0000-4000-8000-000000000002',
+          artifactId: 'd0000000-0000-4000-8000-000000000002',
+          number: 2,
+        }),
+      ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      agent: 'juniper',
+    });
+
+    expect(threads.map(({ id }) => id)).toEqual([
+      'f0000000-0000-4000-8000-000000000001',
+    ]);
   });
 });
 
@@ -78,6 +99,7 @@ describe('StudioThreads progress', () => {
           createdAt: new Date('2026-12-04T12:05:00.000Z'),
         }),
       ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
     });
 
@@ -99,6 +121,7 @@ describe('StudioThreads progress', () => {
         }),
         comment({}),
       ],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
       agent: 'juniper',
     });
 

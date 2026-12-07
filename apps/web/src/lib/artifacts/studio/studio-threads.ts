@@ -25,12 +25,14 @@ export interface StudioThread {
 
 /** The comments of an artifact as the Studio rail lists them. */
 export class StudioThreads {
-  /** Oldest first, so a reply reads below what it answers. */
+  /** The comments on `artifactId`, oldest first, so a reply reads below what it answers. Comments on the question's other artifacts are left out, as Studio shows one artifact. */
   static of(props: {
     comments: readonly ArtifactComment[];
+    artifactId: string;
     agent: string;
   }): StudioThread[] {
     return props.comments
+      .filter(({ artifactId }) => artifactId === props.artifactId)
       .toSorted(
         (left, right) =>
           left.createdAt.getTime() - right.createdAt.getTime() ||

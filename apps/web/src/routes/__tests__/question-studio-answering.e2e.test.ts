@@ -82,6 +82,39 @@ test('a general note posts with no anchor and says Sent to the agent', async () 
   ]);
 });
 
+test('a note edited while it is posting keeps the new text and sends the old', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  const rail = studio.rail();
+  const field = rail.getByLabel('General note for juniper');
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/artifacts/*/comments', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    await held;
+    await route.fallback();
+  });
+
+  await field.fill('Add a bench filter.');
+  await rail.getByRole('button', { name: 'Send note' }).click();
+  await field.fill('Add a bench filter. And a legend.');
+  release();
+
+  await expect(rail.locator('[data-part="studio-note"]')).toContainText(
+    'Sent to juniper',
+  );
+  await expect(field).toHaveValue('Add a bench filter. And a legend.');
+  expect((await studio.posted()).map(({ body }) => body)).toEqual([
+    'Add a bench filter.',
+  ]);
+  await page.unroute('**/api/artifacts/*/comments');
+});
+
 test('a refused note says so and keeps what was typed', async () => {
   await studio.open();
   await studio.expectFrames();

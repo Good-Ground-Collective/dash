@@ -11,7 +11,7 @@
     agent: string;
     posting: boolean;
     failed: boolean;
-    /** Posts the note. Resolves whether it was taken, which is when the field empties. */
+    /** Posts the note. Resolves whether it was taken, which is when the field empties unless the person kept typing while it was posting. */
     onpost: (body: string) => Promise<boolean>;
   } = $props();
 
@@ -26,8 +26,9 @@
     event.preventDefault();
     if (!ready) return;
     sent = false;
-    if (await onpost(text.trim())) {
-      text = '';
+    const submitted = text;
+    if (await onpost(submitted.trim())) {
+      if (text === submitted) text = '';
       sent = true;
     }
   }

@@ -212,3 +212,90 @@ describe('StudioViewModel versions', () => {
     expect(modelOf({ artifact: bare }).frames[0]?.versionId).toBeNull();
   });
 });
+
+const [a, b] = artifact.variants;
+if (a === undefined || b === undefined) {
+  throw new Error('The sample has two variants');
+}
+const renamed = { key: 'C', label: 'Cards' };
+const changed: NeedsYouAskArtifact = {
+  ...artifact,
+  version: 2,
+  versionId: versionIds[1] ?? '',
+  variants: [a, b],
+  history: [
+    {
+      version: 1,
+      versionId: versionIds[0] ?? '',
+      variants: [{ key: a.key, label: a.label }, renamed],
+    },
+    {
+      version: 2,
+      versionId: versionIds[1] ?? '',
+      variants: [a, b],
+    },
+  ],
+};
+
+describe('StudioViewModel frames of an older version', () => {
+  it('builds an older version’s frames from the variants it offered', () => {
+    const model = modelOf({ artifact: changed, viewing: 1 });
+
+    expect(model.frames.map(({ variantKey }) => variantKey)).toEqual([
+      'A',
+      'C',
+    ]);
+    expect(model.frames.map(({ title }) => title)).toEqual([
+      'A · Dense table',
+      'C · Cards',
+    ]);
+    expect(model.views.map(({ label }) => label)).toEqual([
+      'Compare',
+      'A only',
+      'C only',
+    ]);
+  });
+
+  it('does not request a variant the shown version lacks, falling back to Compare', () => {
+    const model = modelOf({ artifact: changed, viewing: 1, view: 'B' });
+
+    expect(model.view).toBe('compare');
+    expect(model.frames.map(({ variantKey }) => variantKey)).toEqual([
+      'A',
+      'C',
+    ]);
+  });
+});
+
+describe('StudioViewModel versions that list their variants', () => {
+  it('leaves a frame with no option to choose, so Send still works from the rail', () => {
+    const model = modelOf({ artifact: changed, viewing: 1 });
+
+    expect(
+      model.frames.find(({ variantKey }) => variantKey === 'C'),
+    ).toMatchObject({
+      choosable: false,
+    });
+    expect(
+      model.frames.find(({ variantKey }) => variantKey === 'A'),
+    ).toMatchObject({
+      choosable: true,
+    });
+  });
+
+  it('uses the newest variants for a history entry that lists none', () => {
+    const bare: NeedsYouAskArtifact = {
+      ...changed,
+      history: changed.history?.map(({ version, versionId }) => ({
+        version,
+        versionId,
+      })),
+    };
+
+    expect(
+      modelOf({ artifact: bare, viewing: 1 }).frames.map(
+        ({ variantKey }) => variantKey,
+      ),
+    ).toEqual(['A', 'B']);
+  });
+});

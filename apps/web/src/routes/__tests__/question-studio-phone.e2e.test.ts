@@ -41,6 +41,18 @@ test('Back on the phone sheet goes to Needs you', async () => {
   await expect(page).toHaveURL(/\/\?needsYou=open$/u);
 });
 
+test('a wide-only question on a phone says it is built for a wide screen, not that it has no artifact', async () => {
+  await studio.stack.post('scenario?name=wide-mockups');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/questions/c0000000-0000-4000-8000-000000000034');
+  const message = page.locator('[data-part="studio-page"] .none');
+
+  await expect(message).toContainText('built for a wide screen');
+  await expect(message).not.toContainText('no artifact');
+  await expect(message.getByRole('link', { name: 'Needs you' })).toBeVisible();
+  expect(await studio.overflow()).toBeLessThanOrEqual(0);
+});
+
 test('widening the window past 40rem swaps the sheet for Studio', async () => {
   await studio.open({ size: { width: 390, height: 844 } });
   await expect(page.getByRole('dialog')).toBeVisible();

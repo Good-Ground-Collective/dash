@@ -60,10 +60,18 @@ export interface StudioModel {
   viewingNote: string | null;
 }
 
-/** One version of the artifact, with the id its frame loads. */
+/** One variant as a version offered it. */
+interface StudioVariantEntry {
+  key: string;
+  label: string;
+  description?: string | undefined;
+}
+
+/** One version of the artifact, with the id its frame loads and the variants it offered. */
 interface StudioVersionEntry {
   version: number;
   versionId: string | null;
+  variants: StudioVariantEntry[];
 }
 
 /** Works out what Studio shows from the artifact and what the person chose, so the page only draws it. */
@@ -88,15 +96,18 @@ export class StudioViewModel {
       artifact,
       asked: props.viewing,
     });
-    const view = StudioViewModel.viewOf({ artifact, asked: props.view });
+    const view = StudioViewModel.viewOf({
+      variants: shown.variants,
+      asked: props.view,
+    });
     const latest = artifact.version;
 
     return {
-      views: StudioViewModel.viewOptions(artifact),
+      views: StudioViewModel.viewOptions(shown.variants),
       view,
       widths,
       width,
-      frames: artifact.variants
+      frames: shown.variants
         .filter(
           (variant) => view === StudioViewModel.COMPARE || variant.key === view,
         )
@@ -127,12 +138,12 @@ export class StudioViewModel {
   }
 
   private static viewOptions(
-    artifact: NeedsYouAskArtifact,
+    variants: StudioVariantEntry[],
   ): StudioViewOption[] {
-    if (artifact.variants.length < 2) return [];
+    if (variants.length < 2) return [];
     return [
       { choice: StudioViewModel.COMPARE, label: StudioWording.COMPARE },
-      ...artifact.variants.map((variant) => ({
+      ...variants.map((variant) => ({
         choice: variant.key,
         label: StudioWording.only(variant.key),
       })),
@@ -140,13 +151,11 @@ export class StudioViewModel {
   }
 
   private static viewOf(props: {
-    artifact: NeedsYouAskArtifact;
+    variants: StudioVariantEntry[];
     asked: StudioViewChoice;
   }): StudioViewChoice {
-    const single = props.artifact.variants.length < 2;
-    const known = props.artifact.variants.some(
-      (variant) => variant.key === props.asked,
-    );
+    const single = props.variants.length < 2;
+    const known = props.variants.some((variant) => variant.key === props.asked);
     return single || !known ? StudioViewModel.COMPARE : props.asked;
   }
 
@@ -180,10 +189,17 @@ export class StudioViewModel {
 
   private static history(artifact: NeedsYouAskArtifact): StudioVersionEntry[] {
     if (artifact.history !== undefined && artifact.history.length > 0) {
-      return artifact.history;
+      return artifact.history.map((entry) => ({
+        ...entry,
+        variants: entry.variants ?? artifact.variants,
+      }));
     }
     return [
-      { version: artifact.version, versionId: artifact.versionId ?? null },
+      {
+        version: artifact.version,
+        versionId: artifact.versionId ?? null,
+        variants: artifact.variants,
+      },
     ];
   }
 
@@ -206,13 +222,11 @@ export class StudioViewModel {
     const entries = StudioViewModel.history(artifact);
     const asked = entries.find(({ version }) => version === props.asked);
     if (asked !== undefined) return asked;
+    const latest = entries.find(({ version }) => version === artifact.version);
     return {
       version: artifact.version,
-      versionId:
-        entries.find(({ version }) => version === artifact.version)
-          ?.versionId ??
-        artifact.versionId ??
-        null,
+      versionId: latest?.versionId ?? artifact.versionId ?? null,
+      variants: artifact.variants,
     };
   }
 }
