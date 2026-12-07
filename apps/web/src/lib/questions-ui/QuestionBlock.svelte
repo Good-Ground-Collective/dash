@@ -1,16 +1,21 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { NeedsYouAskQuestion } from '#lib/needs-you/needs-you-ask-contracts.ts';
+  import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import type {
+    NeedsYouAskArtifact,
+    NeedsYouAskQuestion,
+  } from '#lib/needs-you/needs-you-ask-contracts.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
 
-  /** One question of an ask: its options to pick from, "Other…" for free text, and the preview of the option picked. */
+  /** One question of an ask: its options to pick from, "Other…" for free text, and the preview of the option picked. An option that stands for a variant of one of the ask's artifacts shows the variant's key. */
   let {
     question,
     index,
     draft,
     locked,
     struck,
+    artifacts = [],
   }: {
     question: NeedsYouAskQuestion;
     /** Where the question sits in the ask, which the draft keeps its answer under. */
@@ -20,6 +25,7 @@
     locked: boolean;
     /** Whether nobody is waiting on the question any more. */
     struck: boolean;
+    artifacts?: readonly NeedsYouAskArtifact[];
   } = $props();
 
   const keyedOptions = 4;
@@ -66,6 +72,7 @@
   <div class="answers" data-preview={preview !== null}>
     <ul class="options" data-multi={question.multiSelect} data-quick={quick}>
       {#each question.options as option, optionIndex (optionIndex)}
+        {@const variantKey = ArtifactsWording.optionKey({ option, artifacts })}
         <li
           class="option"
           data-recommended={option.label === question.recommended}
@@ -79,6 +86,11 @@
           >
             {#if optionIndex < keyedOptions}
               <span class="key">{optionIndex + 1}</span>
+            {/if}
+            {#if variantKey !== null}
+              <span class="variant-key" data-part="option-variant-key">
+                {variantKey}
+              </span>
             {/if}
             <span class="words">
               <span class="label">
@@ -263,6 +275,18 @@
     font-family: var(--font-mono);
     font-size: var(--font-size-2xs);
     opacity: 0.7;
+  }
+
+  .variant-key {
+    flex: none;
+    min-width: 1.5rem;
+    padding: 0 var(--space-1);
+    border: var(--border-hairline) solid currentcolor;
+    border-radius: var(--radius-control);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    text-align: center;
   }
 
   .words {

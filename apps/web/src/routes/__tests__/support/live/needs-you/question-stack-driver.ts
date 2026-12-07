@@ -39,6 +39,10 @@ export class QuestionStackDriver {
     return this.page.getByRole('dialog', { name: 'Questions' });
   }
 
+  variant(key: 'A' | 'B'): ReturnType<Page['locator']> {
+    return this.dialog().locator(`[data-variant="${key}"]`);
+  }
+
   counter(): ReturnType<Page['locator']> {
     return this.dialog().locator('[aria-live="polite"]');
   }
@@ -62,9 +66,9 @@ export class QuestionStackDriver {
     );
   }
 
-  async open(mode = 'ok'): Promise<void> {
+  async open(mode = 'ok', scenario = 'asks'): Promise<void> {
     await this.page.setViewportSize({ width: 1280, height: 800 });
-    await this.post('scenario?name=asks');
+    await this.post(`scenario?name=${scenario}`);
     await this.post(`answer-mode?mode=${mode}`);
     await this.page.goto('/');
     await this.briefing.listening();

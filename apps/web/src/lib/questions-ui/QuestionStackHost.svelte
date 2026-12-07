@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
@@ -13,6 +14,7 @@
   let { stack }: { stack: ShellQuestionStackSvelte } = $props();
 
   const selection = getNeedsYouSelection();
+  const sheet = getArtifactSheet();
   const closings = getQuestionClosings();
   const deck = new QuestionDeckSvelte({ closings });
   const sender = new FeedQuestionSender({
@@ -47,6 +49,8 @@
     {deck}
     {closings}
     {sender}
+    {sheet}
+    opener={stack.opener}
     startItemId={stack.startItemId}
     {now}
     onClose={() => stack.close()}

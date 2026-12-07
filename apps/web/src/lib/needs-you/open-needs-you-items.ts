@@ -27,6 +27,17 @@ export class OpenNeedsYouItems {
     );
   }
 
+  /** Whether an open question has the artifact attached. */
+  asksAbout(artifactId: string): boolean {
+    return this.items
+      .flatMap((item) => NeedsYouItemKinds.openQuestions(item))
+      .some((question) =>
+        (question.ask.artifacts ?? []).some(
+          (artifact) => artifact.artifactId === artifactId,
+        ),
+      );
+  }
+
   /** The item without the question that was answered, or gone when that was its last open question. */
   answered(props: { itemId: string; questionId: string }): OpenNeedsYouItems {
     return OpenNeedsYouItems.of(

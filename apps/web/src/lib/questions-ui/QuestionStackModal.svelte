@@ -1,7 +1,12 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
+  import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
+  import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
   import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
@@ -16,6 +21,8 @@
     deck,
     closings,
     sender,
+    sheet,
+    opener,
     startItemId,
     now,
     onClose,
@@ -24,6 +31,9 @@
     deck: QuestionDeckSvelte;
     closings: QuestionClosings;
     sender: QuestionSender;
+    sheet: ArtifactSheet;
+    /** What had focus when the stack opened, which the sheet gives focus back to. */
+    opener: HTMLElement | null;
     startItemId: string | null;
     now: Date;
     onClose: () => void;
@@ -36,6 +46,7 @@
           .questionId ?? null,
     ),
   );
+  const phone = new MediaQuery('width < 40rem', false);
   let lastPosition = 0;
   let total = $derived(cards.length);
   let found = $derived(
@@ -71,11 +82,39 @@
     if (next !== undefined) currentId = next.ask.questionId;
   }
 
+  function openSheet(props: {
+    card: OpenQuestion;
+    draft: QuestionDraft;
+    trigger: HTMLElement;
+  }): void {
+    const { card, draft, trigger } = props;
+    const variant = ArtifactVariantChoices.requested({
+      ask: card.ask,
+      picked: (block) => draft.picked(block),
+    });
+    if (variant === null) return;
+    sheet.open(
+      { questionId: card.ask.questionId, ...variant },
+      opener ?? trigger,
+    );
+  }
+
   function later(): void {
     if (total < 2) onClose();
     else step(1);
   }
 </script>
+
+{#snippet artifacts(attached: { locked: boolean })}
+  {#if card !== undefined && draft !== undefined}
+    <ArtifactThumbnails
+      ask={card.ask}
+      {draft}
+      locked={attached.locked}
+      phone={phone.current}
+    />
+  {/if}
+{/snippet}
 
 {#if card !== undefined && draft !== undefined}
   <Dialog.Root
@@ -142,13 +181,26 @@
               </header>
               <div class="body">
                 {#key card.ask.questionId}
-                  <QuestionCard question={card} {now} {draft} {closing} />
+                  <QuestionCard
+                    question={card}
+                    {now}
+                    {draft}
+                    {closing}
+                    attachment={card.ask.artifacts === undefined ||
+                    card.ask.artifacts.length === 0
+                      ? undefined
+                      : artifacts}
+                  />
                 {/key}
               </div>
               <QuestionAnswerBar
                 agent={QuestionWording.agent(card)}
                 {draft}
                 {closing}
+                onOpen={sheet.isRendered &&
+                (card.ask.artifacts?.length ?? 0) > 0
+                  ? (trigger) => openSheet({ card, draft, trigger })
+                  : null}
                 onSend={() => sender.send({ question: card, draft })}
                 onLater={later}
               />

@@ -35,6 +35,7 @@ const baseStubProjects = [
   { name: 'objective-detail', port: 4403 },
   { name: 'objective-mission', port: 4404 },
   { name: 'artifact-frame', port: 4405 },
+  { name: 'question-artifacts', port: 4406 },
   { name: 'objectives-progress', port: 4382 },
   { name: 'objectives-remembered-filter', port: 4365 },
   { name: 'objectives-filter', port: 4367 },

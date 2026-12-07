@@ -1,5 +1,6 @@
 import { createSubscriber } from 'svelte/reactivity';
 import { z } from 'zod';
+import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 import type {
   NeedsYouAnswers,
@@ -69,7 +70,7 @@ export interface NeedsYouFeed {
   start(): () => void;
 }
 
-/** Keeps the list current from `needs-you.opened` and `needs-you.resolved`, and re-reads it whenever the connection opens so events missed in between don't leave it stale. */
+/** Keeps the list current from `needs-you.opened` and `needs-you.resolved`, re-reads it when the comments of an artifact on an open question change, and re-reads it whenever the connection opens so events missed in between don't leave it stale. */
 export class LiveNeedsYou implements NeedsYouFeed {
   private readonly stream: LiveEventStream;
   private readonly reads: NeedsYouReads;
@@ -185,9 +186,19 @@ export class LiveNeedsYou implements NeedsYouFeed {
       },
     });
 
+    const stopComments = this.stream.subscribe({
+      definition: ArtifactLiveEvents.COMMENTS_CHANGED,
+      onEvent: ({ artifactId }) => {
+        if (!this.open.asksAbout(artifactId)) return;
+        this.changes += 1;
+        void this.resync();
+      },
+    });
+
     return () => {
       stopOpened();
       stopResolved();
+      stopComments();
     };
   }
 

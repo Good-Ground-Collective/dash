@@ -8,6 +8,8 @@ import type {
   ObjectiveNeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
 
+const mockupsId = 'd0000000-0000-4000-8000-000000000001';
+
 /** An open item that asks a question, opened at `openedAt`. */
 export class SampleNeedsYouItems {
   static open(props: {
@@ -75,6 +77,30 @@ export class SampleNeedsYouItems {
           openedAt: new Date(props.askedAt ?? props.openedAt),
         }),
       ),
+    };
+  }
+
+  /** An open item whose agent asked which of two mockups to build, A for "Dense table" and B for "Grouped by bench", with "Dense table" recommended. Both thumbnails are rendered unless `thumbnails` leaves some out, and `wide` makes the artifact wide-only. */
+  static questionWithArtifacts(props: {
+    id: string;
+    openedAt: string;
+    wide?: boolean;
+    thumbnails?: ('A' | 'B')[];
+    version?: number;
+    openComments?: number;
+  }): AgentNeedsYouItem & { asks: NeedsYouAsk[] } {
+    const item = SampleNeedsYouItems.question({
+      id: props.id,
+      openedAt: props.openedAt,
+      questions: [SampleNeedsYouItems.mockupChoice()],
+    });
+
+    return {
+      ...item,
+      asks: item.asks.map((ask) => ({
+        ...ask,
+        artifacts: [SampleNeedsYouItems.mockups(props)],
+      })),
     };
   }
 
@@ -182,5 +208,52 @@ export class SampleNeedsYouItems {
 
   static resolved(item: NeedsYouItem): NeedsYouItem {
     return { ...item, resolvedAt: new Date('2026-11-27T12:30:00.000Z') };
+  }
+
+  private static mockupChoice(): NeedsYouAsk['questions'][number] {
+    return {
+      question: 'Which layout?',
+      header: 'Layout',
+      multiSelect: false,
+      options: [
+        { label: 'Dense table', variant: { artifactId: mockupsId, key: 'A' } },
+        {
+          label: 'Grouped by bench',
+          variant: { artifactId: mockupsId, key: 'B' },
+        },
+        { label: 'Neither' },
+      ],
+      recommended: 'Dense table',
+    };
+  }
+
+  private static mockups(props: {
+    wide?: boolean;
+    thumbnails?: ('A' | 'B')[];
+    version?: number;
+    openComments?: number;
+  }): NonNullable<NeedsYouAsk['artifacts']>[number] {
+    const width = props.wide === true ? 'wide' : 'compact';
+    const rendered = props.thumbnails ?? ['A', 'B'];
+    const variant = (key: 'A' | 'B', label: string) => ({
+      key,
+      label,
+      thumbnails: Object.fromEntries(
+        rendered.includes(key)
+          ? [[width, `https://thumbnails.example.test/t/${key}-${width}.png`]]
+          : [],
+      ),
+    });
+
+    return {
+      artifactId: mockupsId,
+      title: 'Benches layout',
+      kind: 'html',
+      widths: [width],
+      version: props.version ?? 3,
+      versions: props.version ?? 3,
+      openComments: props.openComments ?? 2,
+      variants: [variant('A', 'Dense table'), variant('B', 'Grouped by bench')],
+    };
   }
 }
