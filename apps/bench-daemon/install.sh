@@ -98,8 +98,6 @@ main() {
 
   chmod 755 "$workdir/$asset"
   mv "$workdir/$asset" "$workdir/bench-daemon"
-  # Link into the parent directory so the final basename is created atomically
-  # only if absent, even when another installer finishes during the download.
   if ! ln "$workdir/bench-daemon" "$install_dir/"; then
     refuse_existing_install
     fail "could not create $install_dir/bench-daemon with a hard link"
