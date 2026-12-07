@@ -91,6 +91,8 @@ export interface ArtifactTicketMatch {
   history: ArtifactHistory;
   ref: string;
   reporterName: string;
+  /** When its newest accepted version was recorded, which a later pending or rejected version does not move. */
+  orderedAt: Date;
 }
 
 /** A content object kept for one principal under `<principal>/<sha256>`. */

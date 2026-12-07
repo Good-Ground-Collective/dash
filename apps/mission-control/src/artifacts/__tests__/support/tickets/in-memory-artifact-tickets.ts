@@ -68,9 +68,11 @@ export class InMemoryArtifactTickets implements ArtifactTickets {
       matches.map(({ artifact }) => artifact),
     );
 
-    return matches.flatMap(({ ref, reporterName }, index) => {
+    return matches.flatMap(({ ref, reporterName, orderedAt }, index) => {
       const history = histories[index];
-      return history === undefined ? [] : [{ history, ref, reporterName }];
+      return history === undefined
+        ? []
+        : [{ history, ref, reporterName, orderedAt }];
     });
   }
 

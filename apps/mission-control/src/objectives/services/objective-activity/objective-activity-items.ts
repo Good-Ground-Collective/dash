@@ -9,7 +9,7 @@ import type { AgentQuestionTicketMatch } from '#src/questions/contracts/agent-qu
 
 /** The items of an objective's activity, as its page lists them. */
 export class ObjectiveActivityItems {
-  /** The questions waiting on the person, each with the ticket it was matched to. A question with no text, or of a ticket the objective does not list, is left out. */
+  /** The questions waiting on the person, each with the ticket it was matched to. A question with no text, none asking it in Needs you, or of a ticket the objective does not list, is left out. */
   static waiting(props: {
     waiting: readonly AgentQuestionTicketMatch[];
     tickets: ReadonlyMap<string, ObjectiveTicket>;
@@ -17,12 +17,15 @@ export class ObjectiveActivityItems {
     return props.waiting.flatMap(({ question, ref, reporterName }) => {
       const ticket = props.tickets.get(ref);
       const first = question.message.payload.questions[0];
-      return ticket === undefined || first === undefined
+      const { needsYouItemId } = question;
+      return ticket === undefined ||
+        first === undefined ||
+        needsYouItemId === null
         ? []
         : [
             {
               questionId: question.id,
-              needsYouItemId: question.needsYouItemId,
+              needsYouItemId,
               question: first.question,
               agent: question.agentId ?? reporterName,
               ticket,
@@ -37,6 +40,8 @@ export class ObjectiveActivityItems {
     artifact: NeedsYouAskArtifact;
     ticket: ObjectiveTicket;
     reporterName: string;
+    /** When the newest accepted version was recorded. */
+    orderedAt: Date;
     openQuestions: ReadonlySet<string>;
   }): ObjectiveActivityArtifact[] {
     const { history, artifact } = props;
@@ -63,7 +68,7 @@ export class ObjectiveActivityItems {
           props.openQuestions.has(history.artifact.questionId)
             ? history.artifact.questionId
             : null,
-        updatedAt: history.artifact.updatedAt.toISOString(),
+        updatedAt: props.orderedAt.toISOString(),
       },
     ];
   }

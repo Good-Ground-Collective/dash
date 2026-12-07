@@ -9,15 +9,18 @@ import {
   thumbnailOrigin,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';
-import { Seeded } from '#src/objectives/__tests__/support/activity/objective-activity-seeded.ts';
+import { ObjectiveActivitySeeded } from '#src/objectives/__tests__/support/activity/objective-activity-seeded.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 
-Seeded.install();
+ObjectiveActivitySeeded.install();
 
 describe('GET /objectives/:id/activity artifact items', () => {
   it('carry the agent, newest version, open comments, thumbnail and question', async () => {
-    const harness = await Seeded.harness();
-    const questionId = await Seeded.question(harness, World.TICKET_URL);
+    const harness = await ObjectiveActivitySeeded.harness();
+    const questionId = await ObjectiveActivitySeeded.question(
+      harness,
+      World.TICKET_URL,
+    );
     const artifactId = await World.publish(harness, {
       ticket: World.TICKET_URL,
       title: 'Settings page',
@@ -56,7 +59,7 @@ describe('GET /objectives/:id/activity artifact items', () => {
   });
 
   it('name a subagent by its id, and have no thumbnail while nothing is rendered', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     await World.publish(harness, {
       ticket: World.TICKET_URL,
       agentId: 'a1b2c3d4',
@@ -72,10 +75,19 @@ describe('GET /objectives/:id/activity artifact items', () => {
 
 describe('GET /objectives/:id/activity artifacts of questions', () => {
   it('open Studio and the sheet only while their question is open', async () => {
-    const harness = await Seeded.harness();
-    const open = await Seeded.question(harness, World.TICKET_URL);
-    const answered = await Seeded.question(harness, World.TICKET_URL);
-    const withdrawn = await Seeded.question(harness, World.TICKET_URL);
+    const harness = await ObjectiveActivitySeeded.harness();
+    const open = await ObjectiveActivitySeeded.question(
+      harness,
+      World.TICKET_URL,
+    );
+    const answered = await ObjectiveActivitySeeded.question(
+      harness,
+      World.TICKET_URL,
+    );
+    const withdrawn = await ObjectiveActivitySeeded.question(
+      harness,
+      World.TICKET_URL,
+    );
     const held = await World.ask(harness, {
       ticket: World.TICKET_URL,
       needsYouItemId: null,
@@ -120,7 +132,7 @@ describe('GET /objectives/:id/activity artifacts of questions', () => {
 
 describe('GET /objectives/:id/activity waiting', () => {
   it('lists the open questions about the objective’s tickets, newest first', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const older = await World.ask(harness, {
       ticket: World.TICKET_URL,
       question: 'Tabs or sections?',
@@ -155,7 +167,7 @@ describe('GET /objectives/:id/activity waiting', () => {
   });
 
   it('leaves out a question that is answered, and one asked by someone else’s agent', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const answered = await World.ask(harness, { ticket: World.TICKET_URL });
     await harness.agentQuestions.answer(
       answered,
@@ -181,7 +193,7 @@ describe('GET /objectives/:id/activity waiting', () => {
 
 describe('GET /objectives/:id/activity held questions', () => {
   it('leaves out a held question, which no Needs you item asks yet', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     await World.ask(harness, {
       ticket: World.TICKET_URL,
       needsYouItemId: null,

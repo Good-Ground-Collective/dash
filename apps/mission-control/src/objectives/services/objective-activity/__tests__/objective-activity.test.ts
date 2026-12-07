@@ -9,13 +9,13 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveActivityWorld as World } from '#src/objectives/__tests__/support/activity/objective-activity-world.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
-import { Seeded } from '#src/objectives/__tests__/support/activity/objective-activity-seeded.ts';
+import { ObjectiveActivitySeeded } from '#src/objectives/__tests__/support/activity/objective-activity-seeded.ts';
 
-Seeded.install();
+ObjectiveActivitySeeded.install();
 
 describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
   it('by a GitHub issue URL, however it is written', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const artifactId = await World.publish(harness, {
       ticket: 'http://www.github.com/ACME/app/issues/11/',
     });
@@ -28,7 +28,7 @@ describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
   });
 
   it('by a Jira browse URL', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const artifactId = await World.publish(harness, {
       ticket: 'https://ACME.atlassian.net/browse/dl-13?focusedId=7',
     });
@@ -44,7 +44,7 @@ describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
   });
 
   it('to the epic itself', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const artifactId = await World.publish(harness, {
       ticket: 'https://github.com/acme/app/issues/10',
     });
@@ -57,8 +57,11 @@ describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
   });
 
   it('by its question’s ticket when the artifact names none', async () => {
-    const harness = await Seeded.harness();
-    const questionId = await Seeded.question(harness, World.TICKET_URL);
+    const harness = await ObjectiveActivitySeeded.harness();
+    const questionId = await ObjectiveActivitySeeded.question(
+      harness,
+      World.TICKET_URL,
+    );
     const artifactId = await World.publish(harness, {
       ticket: undefined,
       questionId,
@@ -70,8 +73,11 @@ describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
   });
 
   it('by its own ticket before its question’s', async () => {
-    const harness = await Seeded.harness();
-    const questionId = await Seeded.question(harness, World.TICKET_URL);
+    const harness = await ObjectiveActivitySeeded.harness();
+    const questionId = await ObjectiveActivitySeeded.question(
+      harness,
+      World.TICKET_URL,
+    );
     await World.publish(harness, { ticket: World.DOCS_TICKET_URL, questionId });
 
     const launch = await World.read(harness, World.LAUNCH);
@@ -84,7 +90,7 @@ describe('GET /objectives/:id/activity joins artifacts to tickets', () => {
 
 describe('GET /objectives/:id/activity leaves out', () => {
   it('artifacts of other objectives’ tickets, of no ticket, and of a pull request', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     await World.publish(harness, { ticket: World.DOCS_TICKET_URL });
     await World.publish(harness, { ticket: undefined });
     await World.publish(harness, { ticket: '#11' });
@@ -98,7 +104,7 @@ describe('GET /objectives/:id/activity leaves out', () => {
   });
 
   it('artifacts reported by accounts someone else owns', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const strangerAgent = randomUUID();
     harness.artifactTickets.knowReporter({
       principalId: strangerAgent,
@@ -116,7 +122,7 @@ describe('GET /objectives/:id/activity leaves out', () => {
   });
 
   it('an artifact that has no accepted version yet', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     await World.publish(harness, {
       ticket: World.TICKET_URL,
       title: 'Still checking',
@@ -135,7 +141,7 @@ describe('GET /objectives/:id/activity leaves out', () => {
 
 describe('GET /objectives/:id/activity artifact cap', () => {
   it('lists the newest 20, newest first', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const published: string[] = [];
     for (let index = 0; index < 22; index += 1) {
       vi.setSystemTime(new Date(fixedNow.getTime() + index * 1000));
@@ -154,7 +160,7 @@ describe('GET /objectives/:id/activity artifact cap', () => {
 
 describe('GET /objectives/:id/activity', () => {
   it('answers 404 for an id that is no objective of the person’s', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
 
     const unknown = await World.get(harness, 'PVT_nope');
     const someoneElses = await World.get(harness, World.LAUNCH, graceId);
@@ -165,7 +171,7 @@ describe('GET /objectives/:id/activity', () => {
   });
 
   it('needs a signed-in person', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
 
     const response = await (
       await harness.start()
@@ -175,7 +181,7 @@ describe('GET /objectives/:id/activity', () => {
   });
 
   it('is empty for an objective whose tickets nothing mentions', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
 
     expect(await World.read(harness, World.DOCS)).toEqual({
       artifacts: [],
@@ -184,7 +190,7 @@ describe('GET /objectives/:id/activity', () => {
   });
 
   it('leaves the fixed objectives routes where they were', async () => {
-    const harness = await Seeded.harness();
+    const harness = await ObjectiveActivitySeeded.harness();
     const app = await harness.start();
     const headers = ObjectivesHarness.cookie(adaId);
 

@@ -108,21 +108,24 @@ export class TrackedObjectiveActivity implements ObjectiveActivity {
       thumbnailOrigin: this.thumbnailOrigin,
     });
 
-    return props.matches.flatMap(({ history, ref, reporterName }) => {
-      const artifact = shown.find(
-        ({ artifactId }) => artifactId === history.artifact.id,
-      );
-      const ticket = props.tickets.get(ref);
-      return artifact === undefined || ticket === undefined
-        ? []
-        : ObjectiveActivityItems.artifact({
-            history,
-            artifact,
-            ticket,
-            reporterName,
-            openQuestions,
-          });
-    });
+    return props.matches.flatMap(
+      ({ history, ref, reporterName, orderedAt }) => {
+        const artifact = shown.find(
+          ({ artifactId }) => artifactId === history.artifact.id,
+        );
+        const ticket = props.tickets.get(ref);
+        return artifact === undefined || ticket === undefined
+          ? []
+          : ObjectiveActivityItems.artifact({
+              history,
+              artifact,
+              ticket,
+              reporterName,
+              orderedAt,
+              openQuestions,
+            });
+      },
+    );
   }
 
   private static ticketsByRef(

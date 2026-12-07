@@ -78,11 +78,13 @@ export class ArtifactHistories {
       artifacts: matches.map(({ artifact }) => artifact),
     });
 
-    return matches.flatMap(({ artifact, ref, reporterName }) => {
+    return matches.flatMap(({ artifact, ref, reporterName, orderedAt }) => {
       const history = histories.find(
         (candidate) => candidate.artifact.id === artifact.id,
       );
-      return history === undefined ? [] : [{ history, ref, reporterName }];
+      return history === undefined
+        ? []
+        : [{ history, ref, reporterName, orderedAt }];
     });
   }
 

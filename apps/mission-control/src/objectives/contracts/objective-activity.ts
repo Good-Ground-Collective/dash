@@ -42,14 +42,15 @@ export const objectiveActivityArtifactSchema = z.object({
     .describe(
       'The question the artifact is attached to while it is open and asked by a Needs you item, which Studio and the sheet can open. Null otherwise.',
     ),
-  updatedAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso
+    .datetime({ offset: true })
+    .describe('When the shown version was recorded.'),
 });
 
 export const objectiveActivityWaitingSchema = z.object({
   questionId: z.uuid(),
   needsYouItemId: z
     .uuid()
-    .nullable()
     .describe(
       'The Needs you item that asks the question, which opens its card.',
     ),

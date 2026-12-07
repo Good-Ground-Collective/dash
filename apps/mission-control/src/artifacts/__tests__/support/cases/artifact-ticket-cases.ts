@@ -20,6 +20,7 @@ export class ArtifactTicketCases {
     ArtifactTicketCases.scoping(world);
     ArtifactTicketCases.ordering(world);
     ArtifactTicketCases.newestVersion(world);
+    ArtifactTicketCases.orderedAt(world);
   }
 
   private static async accepted(
@@ -181,6 +182,32 @@ export class ArtifactTicketCases {
         ArtifactFixtures.ARTIFACT_ID,
       ]);
       expect(forSecond).toEqual([]);
+    });
+  }
+
+  private static orderedAt(world: () => ArtifactWorld): void {
+    it('reports when the newest accepted version was recorded, which a later pending version does not move', async () => {
+      await ArtifactTicketCases.accepted(world(), 1, {
+        links: { ticket: ticketUrl },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await world().artifacts.recordVersion(
+        version(envelope(2), { version: 2, links: { ticket: ticketUrl } }),
+      );
+
+      const matches = await world().tickets.forTicketRefs({
+        ownerUserId: artifactPrincipals.owner,
+        refs,
+        limit: 20,
+      });
+
+      const [accepted] = await world().artifacts.versions({
+        artifactId: ArtifactFixtures.ARTIFACT_ID,
+      });
+      expect(accepted?.version).toBe(1);
+      expect(matches.map(({ orderedAt }) => orderedAt)).toEqual([
+        accepted?.createdAt,
+      ]);
     });
   }
 }

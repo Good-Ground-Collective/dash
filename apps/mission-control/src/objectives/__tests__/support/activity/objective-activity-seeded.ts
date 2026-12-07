@@ -7,7 +7,7 @@ import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-
 const running: ObjectivesHarness[] = [];
 
 /** Objectives harnesses seeded with the Launch records, stopped after each test. */
-export class Seeded {
+export class ObjectiveActivitySeeded {
   /** Fixes the clock and stops every harness this file started, after each of its tests. Call it once at the top of a test file. */
   static install(): void {
     beforeEach(() => {
