@@ -13,6 +13,7 @@ export class StubAskStudio {
     'ask-studio-revised',
     'ask-studio-two',
     'ask-studio-single',
+    'ask-studio-document',
   ] as const;
 
   static readonly SECOND_ARTIFACT_ID = secondArtifactId;
@@ -55,6 +56,10 @@ export class StubAskStudio {
       'ask-studio-single': {
         ...asked,
         asks: [StubAskStudio.singleVariant()],
+      },
+      'ask-studio-document': {
+        ...asked,
+        asks: [StubAskStudio.document()],
       },
     };
   }
@@ -103,6 +108,25 @@ export class StubAskStudio {
       artifacts: (question.artifacts ?? []).map((artifact) => ({
         ...artifact,
         variants: artifact.variants.filter((variant) => variant.key === 'A'),
+      })),
+    };
+  }
+
+  /** The question whose one artifact is a `document` with no width of its own and no variant to pick, so Studio and the phone sheet show it as a reading page. */
+  static document(): StubAskBody {
+    const question = StubAskStudio.question({ version: 3, openComments: 0 });
+    return {
+      ...question,
+      questions: question.questions.map((entry) => ({
+        ...entry,
+        options: entry.options.filter((option) => option.variant === undefined),
+      })),
+      artifacts: (question.artifacts ?? []).map((artifact) => ({
+        ...artifact,
+        title: 'Rollout notes',
+        kind: 'document',
+        widths: [],
+        variants: [{ key: 'reading', label: 'Plan', thumbnails: {} }],
       })),
     };
   }

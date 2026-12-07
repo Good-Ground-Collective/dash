@@ -9,6 +9,7 @@ import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
 export interface ObjectiveArtifactRow {
   id: string;
   title: string;
+  kind: ObjectiveActivityArtifact['kind'];
   /** “juniper · acme/app#11 · v2”. */
   meta: string;
   thumbnailUrl: string | null;
@@ -73,6 +74,7 @@ export class ObjectiveActivityRows {
     return {
       id: artifact.artifactId,
       title: artifact.title,
+      kind: artifact.kind,
       meta: [
         artifact.agent,
         artifact.ticket.label,
