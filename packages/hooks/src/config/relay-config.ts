@@ -54,6 +54,20 @@ const relayEnvironmentSchema = z.object({
     .optional()
     .catch(undefined)
     .describe('How often a caught-up relay looks for new outbox lines.'),
+  DASH_RELAY_LEASE_RENEW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .catch(undefined)
+    .describe('How often a running relay renews its reader lease.'),
+  DASH_RELAY_LEASE_TTL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .catch(undefined)
+    .describe('How long a running relay keeps its reader lease fresh for.'),
   DASH_RELAY_MISSION_POLL_MS: z.coerce
     .number()
     .int()
@@ -86,6 +100,18 @@ const relayConfigPropsSchema = relaySettingsSchema.extend({
     .positive()
     .default(10_000)
     .describe('How often a relay refreshes the cached "I\'m away" flag.'),
+  leaseRenewMs: z
+    .int()
+    .positive()
+    .default(10_000)
+    .describe('How often a running relay renews its reader lease.'),
+  leaseTtlMs: z
+    .int()
+    .positive()
+    .default(60_000)
+    .describe(
+      'How long each renewal keeps the reader lease fresh for while the relay runs.',
+    ),
   missionPollMs: z
     .int()
     .positive()
@@ -112,6 +138,8 @@ export class RelayConfig {
   readonly pollMs: number;
   readonly answerPollMs: number;
   readonly presencePollMs: number;
+  readonly leaseRenewMs: number;
+  readonly leaseTtlMs: number;
   readonly missionPollMs: number;
 
   constructor(props: RelayConfigProps) {
@@ -125,6 +153,8 @@ export class RelayConfig {
     this.pollMs = valid.pollMs;
     this.answerPollMs = valid.answerPollMs;
     this.presencePollMs = valid.presencePollMs;
+    this.leaseRenewMs = valid.leaseRenewMs;
+    this.leaseTtlMs = valid.leaseTtlMs;
     this.missionPollMs = valid.missionPollMs;
   }
 
@@ -203,6 +233,8 @@ export class RelayConfig {
       pollMs: this.pollMs,
       answerPollMs: this.answerPollMs,
       presencePollMs: this.presencePollMs,
+      leaseRenewMs: this.leaseRenewMs,
+      leaseTtlMs: this.leaseTtlMs,
       missionPollMs: this.missionPollMs,
       resolvedApiUrl,
     });
@@ -216,6 +248,8 @@ export class RelayConfig {
       pollMs: this.pollMs,
       answerPollMs: this.answerPollMs,
       presencePollMs: this.presencePollMs,
+      leaseRenewMs: this.leaseRenewMs,
+      leaseTtlMs: this.leaseTtlMs,
       missionPollMs: this.missionPollMs,
     };
   }
@@ -262,6 +296,8 @@ export class RelayConfig {
       ...parsed.data,
       idleExitMs: env.DASH_RELAY_IDLE_MS,
       pollMs: env.DASH_RELAY_POLL_MS,
+      leaseRenewMs: env.DASH_RELAY_LEASE_RENEW_MS,
+      leaseTtlMs: env.DASH_RELAY_LEASE_TTL_MS,
       missionPollMs: env.DASH_RELAY_MISSION_POLL_MS,
     });
   }

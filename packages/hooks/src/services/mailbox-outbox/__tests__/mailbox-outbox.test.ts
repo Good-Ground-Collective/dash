@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
@@ -39,5 +40,16 @@ describe('MailboxOutbox', () => {
       b,
     ]);
     expect(await MailboxOutbox.hasWaiting(state.config.mailboxRoot)).toBe(true);
+  });
+
+  it('does not treat the reader lease folder as a session', async () => {
+    const readers = SessionMailbox.readersDirectory(state.config.mailboxRoot);
+    await mkdir(readers, { recursive: true });
+    await writeFile(path.join(readers, 'hooks-relay.json'), '{}');
+    const envelope = await state.writeEnvelope('session-aaa', 'q-2');
+
+    expect(await MailboxOutbox.waiting(state.config.mailboxRoot)).toEqual([
+      envelope,
+    ]);
   });
 });

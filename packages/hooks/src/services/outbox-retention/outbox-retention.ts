@@ -1,6 +1,7 @@
 import { readdir, rm, rmdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import type { HooksConfig } from '#src/config/hooks-config.js';
@@ -84,7 +85,7 @@ export class OutboxRetention {
   }
 
   /**
-   * Deletes each session folder under the mailbox root whose newest entry, the folder itself, every
+   * Deletes each session folder under the mailbox root, never the reader lease folder `readers.d`, whose newest entry, the folder itself, every
    * subfolder (`outbox/`, `inbox/`, ...) and every file in them, is older than the cutoff. A folder it
    * can't read completely is kept. Mailbox writers hold no lock, so nothing is removed recursively:
    *
@@ -109,8 +110,12 @@ export class OutboxRetention {
     );
     const result: PruneResult = { removed: [], failures: [] };
 
-    for (const entry of entries.filter((candidate) =>
-      candidate.isDirectory(),
+    const readers = SessionMailbox.readersDirectory(props.root);
+
+    for (const entry of entries.filter(
+      (candidate) =>
+        candidate.isDirectory() &&
+        path.join(props.root, candidate.name) !== readers,
     )) {
       const folder = path.join(props.root, entry.name);
       try {

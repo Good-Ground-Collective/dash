@@ -1,6 +1,7 @@
 import { mkdir, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
@@ -201,6 +202,19 @@ describe('OutboxRetention in mailboxes', () => {
 
     expect(await OutboxRetention.prune(state.config, now)).toEqual([]);
     expect(await RetentionFixture.exists(old)).toBe(true);
+  });
+
+  it('never prunes the reader lease folder, however old its files look', async () => {
+    const readers = SessionMailbox.readersDirectory(state.config.mailboxRoot);
+    const lease = path.join(readers, 'hooks-relay.json');
+    await mkdir(readers, { recursive: true });
+    await writeFile(lease, '{}');
+    for (const entry of [lease, readers]) {
+      await utimes(entry, longAgo, longAgo);
+    }
+
+    expect(await OutboxRetention.prune(state.config, now)).toEqual([]);
+    expect(await RetentionFixture.exists(lease)).toBe(true);
   });
 
   it('keeps a folder inside the retention period', async () => {

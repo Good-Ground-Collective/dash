@@ -2,11 +2,14 @@ import type { ChildProcess } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { ReaderLeases } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { RelayConfig } from '#src/config/relay-config.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
+import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 let scenario: AskScenario;
@@ -146,5 +149,74 @@ describe('dash-hooks hook path with the old Mission Control origin configured', 
       'https://api.dash.doublel.studio/api/agents/otlp/v1/metrics',
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('dash-hooks reader lease on every hook event', () => {
+  const now = new Date('2026-12-07T10:00:00.000Z');
+
+  async function configureRelay(): Promise<RelayConfig> {
+    const configHome = scenario.state.directory;
+    await mkdir(path.join(configHome, 'dash'));
+    await writeFile(
+      path.join(configHome, 'dash', 'hooks.json'),
+      JSON.stringify({
+        apiUrl: 'https://dash.example.com',
+        apiKey: 'dash_dev_secret-key-value',
+        reporterName: 'seth-laptop',
+      }),
+      { mode: 0o600 },
+    );
+    vi.stubEnv('XDG_CONFIG_HOME', configHome);
+
+    const relayConfig = await RelayConfig.load();
+    if (relayConfig === undefined) {
+      throw new Error('the relay was not configured');
+    }
+    return relayConfig;
+  }
+
+  function leaseFresh(at: Date): boolean {
+    return ReaderLeases.anyFresh(scenario.state.config.mailboxRoot, at);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it('keeps a lease fresh for ten minutes when the relay is configured', async () => {
+    await configureRelay();
+
+    await DashHooksCommand['renewReaderLease'](scenario.state.config);
+
+    expect(leaseFresh(new Date(now.getTime() + 9 * 60_000))).toBe(true);
+    expect(leaseFresh(new Date(now.getTime() + 10 * 60_000))).toBe(false);
+  });
+
+  it('writes no lease when no relay is configured', async () => {
+    vi.stubEnv('XDG_CONFIG_HOME', scenario.state.directory);
+
+    await DashHooksCommand['renewReaderLease'](scenario.state.config);
+
+    expect(leaseFresh(now)).toBe(false);
+  });
+
+  it('writes no lease once Mission Control has refused the key', async () => {
+    const relayConfig = await configureRelay();
+    await RelayHaltRecord.record({
+      haltPath: scenario.state.config.relayHaltPath,
+      fingerprint: relayConfig.fingerprint,
+      status: 401,
+      now,
+    });
+
+    await DashHooksCommand['renewReaderLease'](scenario.state.config);
+
+    expect(leaseFresh(now)).toBe(false);
   });
 });

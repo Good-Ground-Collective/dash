@@ -11,6 +11,7 @@ import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.j
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
+import { BestEffortReaderLeaseRefresh } from '#src/services/reader-lease/reader-lease-refresh.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
@@ -70,15 +71,10 @@ export class DashHooksCommand {
         stdin,
         now: new Date(),
       });
-      if (
-        heartbeat !== undefined ||
-        (await MailboxOutbox.hasWaiting(config.mailboxRoot))
-      ) {
-        await DashHooksCommand.startRelay(config);
-      }
-      if (heartbeat !== undefined) {
-        await DashHooksCommand.startTee(config);
-      }
+      await DashHooksCommand.serveRelay({
+        config,
+        wroteHeartbeat: heartbeat !== undefined,
+      });
       await DashHooksCommand.routeAsk({
         config,
         invocation: { command, harness, stdin },
@@ -152,6 +148,49 @@ export class DashHooksCommand {
       executable: process.execPath,
       args: [...process.execArgv, process.argv[1] ?? ''],
     });
+  }
+
+  /** Starts the relay and tee when this hook gave them something to send, and keeps the relay's reader lease fresh whatever the hook did. */
+  private static async serveRelay(props: {
+    config: HooksConfig;
+    wroteHeartbeat: boolean;
+  }): Promise<void> {
+    const { config, wroteHeartbeat } = props;
+
+    if (
+      wroteHeartbeat ||
+      (await MailboxOutbox.hasWaiting(config.mailboxRoot))
+    ) {
+      await DashHooksCommand.startRelay(config);
+    }
+    await DashHooksCommand.renewReaderLease(config);
+    if (wroteHeartbeat) {
+      await DashHooksCommand.startTee(config);
+    }
+  }
+
+  /**
+   * Keeps the relay's reader lease fresh with every hook event while the relay is configured and
+   * not halted or deferred to the bench daemon, so a relay that exited idle, and starts again with the next hook, still counts as a reader.
+   */
+  private static async renewReaderLease(config: HooksConfig): Promise<void> {
+    try {
+      const relayConfig = await RelayConfig.load();
+
+      if (
+        relayConfig === undefined ||
+        RelayLauncher.readiness({ config, relayConfig }) !== 'ready'
+      ) {
+        return;
+      }
+      await BestEffortReaderLeaseRefresh.forRelay({
+        config,
+        relayConfig,
+        log: new FileHookLog({ logPath: config.logPath }),
+      }).renew(BestEffortReaderLeaseRefresh.IDLE_TTL_MS);
+    } catch (cause) {
+      DashHooksCommand.logFailure('reader-lease', cause);
+    }
   }
 
   private static async startTee(config: HooksConfig): Promise<void> {
