@@ -15,7 +15,7 @@ export interface ObjectiveArtifactRow {
   /** “2 open” or “None open”. */
   comments: string;
   hasOpenComments: boolean;
-  /** Where Studio shows it, or `null` for an artifact attached to no question, which has nowhere to open. */
+  /** Where Studio shows it, or `null` for an artifact with no open question, which has nowhere to open. */
   studioHref: string | null;
   questionId: string | null;
   variantKey: string;

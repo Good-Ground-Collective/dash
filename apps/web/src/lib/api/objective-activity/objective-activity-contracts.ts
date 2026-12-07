@@ -10,7 +10,6 @@ const ticketSchema = z.object({
 export const objectiveActivityArtifactSchema = z.object({
   artifactId: z.string(),
   title: z.string(),
-  kind: z.enum(['html', 'image', 'markdown', 'mermaid']),
   agent: z.string(),
   ticket: ticketSchema,
   version: z.number().int(),

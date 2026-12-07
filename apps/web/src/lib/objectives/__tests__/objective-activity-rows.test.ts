@@ -32,7 +32,7 @@ describe('ObjectiveActivityRows.artifacts', () => {
     expect(row?.hasOpenComments).toBe(false);
   });
 
-  it('leaves an artifact that is attached to no question with nowhere to open', () => {
+  it('leaves an artifact with nowhere to open when it has no open question, which Mission Control reports as none', () => {
     const [row] = ObjectiveActivityRows.artifacts({
       artifacts: [SampleActivity.artifact({ questionId: null })],
       waiting: [],

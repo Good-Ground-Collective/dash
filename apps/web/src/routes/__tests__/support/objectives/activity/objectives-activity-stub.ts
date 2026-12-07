@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-const scenarioSchema = z.enum(['none', 'published', 'commented', 'asked-more']);
+const scenarioSchema = z.enum([
+  'none',
+  'published',
+  'commented',
+  'asked-more',
+  'shared-item',
+]);
 
 type ActivityScenario = z.infer<typeof scenarioSchema>;
 
@@ -25,6 +31,9 @@ export const waitingQuestion = {
   text: 'Which layout should the Benches page use for sessions?',
 };
 
+/** The Needs you item of the `many-asks` scenario of Needs you, which carries two questions, the layout one second. */
+const sharedItemId = 'b0000000-0000-4000-8000-000000000019';
+
 const extraWaiting = {
   questionId: 'c0000000-0000-4000-8000-000000000013',
   needsYouItemId: 'b0000000-0000-4000-8000-000000000015',
@@ -47,7 +56,8 @@ class StubThumbnail {
 /**
  * The activity `ObjectivesStub` serves over the Public launch initiative, `GET /objectives/:id/activity`. `POST /objectives/__stub/activity?name=`
  * picks `none` (the default), `published` (three artifacts, two of them open comments, one attached to the question waiting on you and one
- * to none, and that one question waiting), `commented` (the same with more open comments) or `asked-more` (a second question waits).
+ * to none, and that one question waiting), `commented` (the same with more open comments), `asked-more` (a second question waits) or
+ * `shared-item` (the same as `published`, but the waiting question is the second of the two that the `many-asks` item carries).
  * `POST /objectives/__stub/artifact-comments-changed` publishes the `artifact.comments-changed` live event for the first artifact.
  */
 export class ObjectivesActivityStub {
@@ -146,6 +156,11 @@ export class ObjectivesActivityStub {
       agent,
       ticket,
     });
+    if (this.scenario === 'shared-item') {
+      return [
+        asked({ ...waitingQuestion, needsYouItemId: sharedItemId }, 'finch'),
+      ];
+    }
     const waiting = [asked(waitingQuestion, 'otter')];
     return this.scenario === 'asked-more'
       ? [asked(extraWaiting, 'heron'), ...waiting]

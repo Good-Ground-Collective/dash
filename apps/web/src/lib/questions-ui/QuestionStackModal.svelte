@@ -10,6 +10,8 @@
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import type { QuestionStackStart } from '#lib/questions/question-stack.ts';
+  import { QuestionStackStarts } from '#lib/questions/question-stack-starts.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
   import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
@@ -27,7 +29,7 @@
     sender,
     sheet,
     opener,
-    startItemId,
+    start,
     now,
     onClose,
   }: {
@@ -38,7 +40,8 @@
     sheet: ArtifactSheet;
     /** What had focus when the stack opened, which the sheet gives focus back to. */
     opener: HTMLElement | null;
-    startItemId: string | null;
+    /** The card to open at, or null for the newest. */
+    start: QuestionStackStart | null;
     now: Date;
     onClose: () => void;
   } = $props();
@@ -46,8 +49,7 @@
   let currentId = $state<string | null>(
     untrack(
       () =>
-        (cards.find((card) => card.item.id === startItemId) ?? cards[0])?.ask
-          .questionId ?? null,
+        QuestionStackStarts.cardOf({ cards, start })?.ask.questionId ?? null,
     ),
   );
   const phone = new MediaQuery('width < 40rem', false);

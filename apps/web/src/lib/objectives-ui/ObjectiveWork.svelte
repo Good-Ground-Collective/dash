@@ -41,12 +41,11 @@
               </span>
             </span>
             {#if item.needsYouItemId !== null}
-              {@const itemId = item.needsYouItemId}
               <button
                 type="button"
                 class="answer"
                 onclick={() => {
-                  questionStack.open(itemId);
+                  questionStack.open({ questionId: item.questionId });
                 }}
               >
                 Answer

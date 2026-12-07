@@ -134,6 +134,23 @@ for (const viewport of [
     await expect(stack.dialog()).toContainText(waitingText);
   });
 
+  test(`at ${viewport.name} width Answer opens the card of its own question when another question shares the item`, async () => {
+    await activity.pick('shared-item');
+    await stack.post('scenario?name=many-asks');
+    await page.setViewportSize(viewport.size);
+    await page.goto('/objectives/PVT_launch');
+    await events.listening();
+
+    await page
+      .locator('[data-group="waiting"]')
+      .getByRole('button', { name: 'Answer' })
+      .click();
+
+    await expect(stack.dialog()).toBeVisible();
+    await expect(stack.dialog()).toContainText(waitingText);
+    await expect(stack.counter()).toHaveText(/2 of 2/u);
+  });
+
   test(`at ${viewport.name} width the page does not scroll sideways and every control is 44 px tall`, async () => {
     await activity.pick('published');
     await page.setViewportSize(viewport.size);
