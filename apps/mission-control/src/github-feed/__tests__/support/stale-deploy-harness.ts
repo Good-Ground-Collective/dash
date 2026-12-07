@@ -6,7 +6,10 @@ import { expect, vi } from 'vitest';
 
 import { HeldReconcile } from '#src/github-feed/__tests__/support/held-reconcile.ts';
 import { InMemorySyncRequestRepository } from '#src/github-feed/__tests__/support/in-memory-sync-requests.ts';
-import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
+import {
+  GithubReconcileWorkflows,
+  githubReconcileScheduleName,
+} from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
@@ -17,6 +20,8 @@ export const settle = { timeout: 15_000, interval: 100 };
  * The reconcile workflows running on DBOS in a database of their own, with helpers to leave
  * work behind the way an earlier deploy would. Every test ends with `clear`, so no read stays
  * held and no workflow stays queued for a later test, or for the live schedules, to trip on.
+ * The 15-minute schedule is paused, since it fires whenever the wall clock crosses a quarter
+ * hour and would add a read the test did not ask for; `runScheduled` runs it on demand.
  */
 export class StaleDeployHarness {
   readonly reconcile: HeldReconcile;
@@ -215,6 +220,7 @@ export class StaleDeployHarness {
     });
     await runtime.launch();
     await workflows.activate();
+    await DBOS.pauseSchedule(githubReconcileScheduleName);
     return new StaleDeployHarness({
       reconcile,
       workflows,

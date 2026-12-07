@@ -11,7 +11,10 @@ import {
   GithubGuestReconcileWorkflows,
   githubGuestReconcileScheduleName,
 } from '#src/github-feed/services/github-guest-reconcile-workflows/github-guest-reconcile-workflows.ts';
-import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
+import {
+  GithubReconcileWorkflows,
+  githubReconcileScheduleName,
+} from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
@@ -22,6 +25,7 @@ const guestQueue = 'github-guest-reconcile';
 const guestSchedule = githubGuestReconcileScheduleName;
 const readInputSchema = z.tuple([z.string()]);
 
+/** The owned 15-minute schedule is paused in `beforeAll`: it would read the owned connection the guest-schedule test leaves due and fail its assertion that no owned one is read. */
 const reconcile = new HeldReconcile();
 const workflows = new GithubReconcileWorkflows({
   reconcile,
@@ -78,6 +82,7 @@ beforeAll(async () => {
   await runtime.launch();
   await workflows.activate();
   await guestWorkflows.activate();
+  await DBOS.pauseSchedule(githubReconcileScheduleName);
 });
 
 afterAll(async () => {

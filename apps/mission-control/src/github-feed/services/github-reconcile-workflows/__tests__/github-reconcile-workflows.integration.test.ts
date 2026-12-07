@@ -56,7 +56,7 @@ describe.skipIf(databaseUrl === null)(
           1,
         );
       }, settle);
-      StaleDeployHarness.required(deploys).reconcile.due = ['acme'];
+      StaleDeployHarness.required(deploys).reconcile.due = [];
       expect(
         (await DBOS.getWorkflowStatus(leftBehind))?.applicationVersion,
       ).toBe(previousDeploy);
@@ -241,7 +241,7 @@ describe.skipIf(databaseUrl === null)(
       await StaleDeployHarness.required(deploys).runScheduled();
 
       StaleDeployHarness.required(deploys).reconcile.stale = [];
-      StaleDeployHarness.required(deploys).reconcile.due = ['acme'];
+      StaleDeployHarness.required(deploys).reconcile.due = [];
       expect(warn).toHaveBeenCalledWith(
         expect.stringMatching(
           /connection ggc-1 has not synced for (59|60|61) minutes/,

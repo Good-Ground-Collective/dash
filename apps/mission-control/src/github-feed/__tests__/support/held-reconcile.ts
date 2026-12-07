@@ -8,7 +8,8 @@ import type {
 /** Each read waits until the test releases it, so a test can act while a read is running. */
 export class HeldReconcile implements GithubReconcile {
   readonly synced: string[] = [];
-  due = ['acme'];
+  /** Owned connections due for a read; none unless a test names them, so a read of one is never a surprise. */
+  due: string[] = [];
   guestDue: string[] = [];
   guestIds: string[] = [];
   connectedBy: string | null = null;
