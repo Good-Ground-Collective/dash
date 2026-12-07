@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "blocks": {
+      "description": "Every byte of the body in order. Concatenating the `markdown` of each block reproduces the source exactly. The views are derived from these blocks, which win when they disagree.",
+      "items": {
+        "properties": {
+          "heading": {
+            "description": "The heading text, or the details summary for a Guided Walkthrough or LLM Context block. Absent on a preamble.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "description": "Which section of the body this block is.",
+            "enum": [
+              "preamble",
+              "symptom",
+              "environment",
+              "stepsToReproduce",
+              "expectedVsActual",
+              "rootCause",
+              "fixedWhen",
+              "evidence",
+              "reproductionNotes",
+              "metadata",
+              "extra"
+            ],
+            "type": "string"
+          },
+          "markdown": {
+            "description": "The block exactly as written, with its heading line, details wrapper, blank lines and line endings.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["kind", "markdown"],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "fixedWhenItems": {
+      "description": "The `- [ ]` and `- [x]` items of Fixed When.",
+      "items": {
+        "properties": {
+          "done": {
+            "description": "Whether the box is checked.",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "The checklist item text, trimmed.",
+            "type": "string"
+          }
+        },
+        "required": ["text", "done"],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "format": { "const": "bug-report", "type": "string" },
+    "metadata": {
+      "additionalProperties": {},
+      "description": "The YAML of the LLM Context block, parsed.",
+      "propertyNames": { "type": "string" },
+      "type": "object"
+    },
+    "sections": {
+      "description": "The named sections, derived from `blocks`. Symptom, Steps To Reproduce, Expected vs Actual and Fixed When must be present for a body to be valid.",
+      "properties": {
+        "environment": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "evidence": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "expectedVsActual": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "fixedWhen": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "reproductionNotes": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "rootCause": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "stepsToReproduce": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "symptom": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "symptom",
+        "stepsToReproduce",
+        "expectedVsActual",
+        "fixedWhen"
+      ],
+      "type": "object"
+    }
+  },
+  "required": ["format", "blocks", "sections", "fixedWhenItems"],
+  "type": "object"
+}
