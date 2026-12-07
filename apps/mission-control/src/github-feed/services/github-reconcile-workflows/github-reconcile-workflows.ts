@@ -17,7 +17,8 @@ import type { GithubSyncRequests } from '#src/github-feed/services/github-sync-r
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
 const queueName = 'github-reconcile';
-const scheduleName = 'github-reconcile-every-15-minutes';
+/** The 15-minute schedule that reads every owned connection that is due. */
+export const githubReconcileScheduleName = 'github-reconcile-every-15-minutes';
 const guestQueueName = 'github-guest-reconcile';
 /** Guest reads each spend the rate limit of a person's own token, with a dozen requests or more per read, so they start at a bounded pace, one at a time, however many guest connections are due. */
 const guestQueueOptions = {
@@ -116,7 +117,7 @@ export class GithubReconcileWorkflows
     await DBOS.registerQueue(guestQueueName, guestQueueOptions);
     await DBOS.applySchedules([
       {
-        scheduleName,
+        scheduleName: githubReconcileScheduleName,
         workflowFn: this.registered.scheduled,
         schedule: '0 */15 * * * *',
       },
