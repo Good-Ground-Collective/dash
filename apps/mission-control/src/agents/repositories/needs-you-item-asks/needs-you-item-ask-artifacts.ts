@@ -23,6 +23,7 @@ export class NeedsYouItemAskArtifacts {
       return [
         {
           artifactId: artifact.id,
+          versionId: shown.id,
           title: shown.title,
           kind: shown.kind,
           widths: shown.widths,

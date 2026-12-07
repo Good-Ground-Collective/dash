@@ -46,6 +46,10 @@
   import { ShellArtifactSheetSvelte } from '#lib/artifacts/shell-artifact-sheet.svelte.ts';
   import { setQuestionStack } from '#lib/questions/question-stack.ts';
   import { ShellQuestionStackSvelte } from '#lib/questions/shell-question-stack.svelte.ts';
+  import { BrowserSendHaptic } from '#lib/questions/answering/sending/browser-send-haptic.ts';
+  import { FeedQuestionSender } from '#lib/questions/answering/sending/feed-question-sender.ts';
+  import { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
+  import ArtifactSheetHost from '#lib/artifacts-ui/ArtifactSheetHost.svelte';
   import QuestionStackHost from '#lib/questions-ui/QuestionStackHost.svelte';
   import PullToRefresh from '#lib/shell/PullToRefresh.svelte';
   import ThemeRoot from '#lib/theme-ui/ThemeRoot.svelte';
@@ -76,6 +80,13 @@
 
   const questionClosings = new LiveQuestionClosings({ stream: liveEvents });
   setQuestionClosings(questionClosings);
+
+  const questionDeck = new QuestionDeckSvelte({ closings: questionClosings });
+  const questionSender = new FeedQuestionSender({
+    feed: needsYou,
+    closings: questionClosings,
+    haptic: new BrowserSendHaptic(),
+  });
 
   const needsYouSelection = $derived(
     new NeedsYouSelection({ items: needsYou.items }),
@@ -174,6 +185,16 @@
 <ThemeRoot saved={data.appearance} viewer={data.viewer} build={data.build}>
   {@render children()}
   <CheckInspectorHost inspector={checkInspector} />
-  <QuestionStackHost stack={questionStack} />
+  <QuestionStackHost
+    stack={questionStack}
+    deck={questionDeck}
+    closings={questionClosings}
+    sender={questionSender}
+  />
+  <ArtifactSheetHost
+    deck={questionDeck}
+    closings={questionClosings}
+    sender={questionSender}
+  />
   <PullToRefresh live={liveEvents} />
 </ThemeRoot>

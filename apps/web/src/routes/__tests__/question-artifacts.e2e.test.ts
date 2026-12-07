@@ -48,7 +48,7 @@ test('the card shows each artifact with its version, open comments and a lazy th
   await expect(stack.variant('B')).toContainText('Grouped by bench');
   await expect(
     stack.dialog().getByRole('button', { name: 'Open', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
 });
 
 test('options linked to a variant show its key, and picking either one highlights its thumbnail', async () => {

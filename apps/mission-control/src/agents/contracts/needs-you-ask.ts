@@ -19,6 +19,11 @@ export const needsYouAskArtifactSchema = z.object({
   artifactId: z
     .uuid()
     .describe('The `artifactId` the agent chose, which option variants name.'),
+  versionId: z
+    .uuid()
+    .describe(
+      'The id of the newest accepted version, which the live frame loads.',
+    ),
   title: z.string(),
   kind: z.enum(agentArtifactKinds),
   widths: z.array(z.enum(agentArtifactWidths)),

@@ -4,6 +4,7 @@ import type { StubAskBody } from './stub-ask-items.ts';
 /** An artifact attached to a question, with the thumbnail of each variant at each width that has rendered. */
 export interface StubAskArtifact {
   artifactId: string;
+  versionId: string;
   title: string;
   kind: 'html' | 'image' | 'markdown' | 'mermaid';
   widths: ('compact' | 'wide')[];
@@ -50,6 +51,7 @@ export class StubAskArtifacts {
     'ask-mockups-revised',
     'ask-wide',
     'ask-mockups-pair',
+    'ask-markup',
   ] as const;
 
   static readonly SESSIONS = [
@@ -78,6 +80,15 @@ export class StubAskArtifacts {
       benchId: 'mac-mini',
       harness: 'claude-code',
       hue: 'teal',
+      machine: 'mac-mini',
+    },
+    {
+      reportedBy,
+      sessionId: 'session-ask-markup-37',
+      reporterName: 'swift',
+      benchId: 'mac-mini',
+      harness: 'claude-code',
+      hue: 'amber',
       machine: 'mac-mini',
     },
   ] satisfies StubSession[];
@@ -114,6 +125,39 @@ export class StubAskArtifacts {
         text,
         asks: [StubAskArtifacts.mockupsPair()],
       },
+      'ask-markup': {
+        sessionId: 'session-ask-markup-37',
+        id: 'b0000000-0000-4000-8000-000000000037',
+        agentId: 'swift',
+        text,
+        asks: [StubAskArtifacts.markup()],
+      },
+    };
+  }
+
+  /** A question with no option that picks a variant, about an HTML mockup to mark up, so the sheet shows its Comment mode. */
+  static markup(): StubAskBody {
+    const markupArtifactId = 'd0000000-0000-4000-8000-000000000037';
+    return {
+      context: 'Mark up the mockup where it needs work.',
+      questions: [
+        {
+          question: 'What should change in this mockup?',
+          header: 'Markup',
+          multiSelect: false,
+          options: [],
+        },
+      ],
+      blocking: true,
+      questionId: 'c0000000-0000-4000-8000-000000000038',
+      artifacts: [
+        StubAskArtifacts.artifact({
+          artifactId: markupArtifactId,
+          width: 'compact',
+          version: 1,
+          openComments: 0,
+        }),
+      ],
     };
   }
 
@@ -179,6 +223,7 @@ export class StubAskArtifacts {
   }): StubAskBody {
     return {
       context: 'Two mockups for the sessions list. Tell me which to build.',
+      links: { repository: 'dash', ticket: '#222' },
       questions: [
         {
           question: 'Which layout should the Benches page use?',
@@ -209,8 +254,10 @@ export class StubAskArtifacts {
     openComments: number;
   }): StubAskArtifact {
     const pictureWidth = props.width === 'wide' ? 320 : 240;
+    const tail = `${props.width === 'wide' ? '1' : '0'}${String(props.version).padStart(2, '0')}`;
     return {
       artifactId: props.artifactId,
+      versionId: `e0000000-0000-4000-8000-${tail.padStart(12, '0')}`,
       title: 'Benches layout',
       kind: 'html',
       widths: [props.width],

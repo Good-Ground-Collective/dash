@@ -247,6 +247,7 @@ export class SampleNeedsYouItems {
 
     return {
       artifactId: mockupsId,
+      versionId: `e0000000-0000-4000-8000-${String(props.version ?? 3).padStart(12, '0')}`,
       title: 'Benches layout',
       kind: 'html',
       widths: [width],

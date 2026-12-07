@@ -98,6 +98,7 @@
       { questionId: card.ask.questionId, ...variant },
       opener ?? trigger,
     );
+    onClose();
   }
 
   function later(): void {

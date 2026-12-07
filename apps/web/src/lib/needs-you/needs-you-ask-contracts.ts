@@ -28,6 +28,12 @@ export const needsYouAskQuestionSchema = z.object({
 
 export const needsYouAskArtifactSchema = z.object({
   artifactId: z.uuid().describe('The id option variants name.'),
+  versionId: z
+    .uuid()
+    .optional()
+    .describe(
+      'The id of the newest accepted version, which the live frame loads. Absent from a Mission Control that predates it.',
+    ),
   title: z.string(),
   kind: z.enum(['html', 'image', 'markdown', 'mermaid']),
   widths: z.array(z.enum(['compact', 'wide'])),

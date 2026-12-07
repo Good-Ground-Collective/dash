@@ -1,0 +1,51 @@
+import { expect, type Page } from '@playwright/test';
+import type { QuestionStackDriver } from '#support/live/needs-you/question-stack-driver.ts';
+
+/** The artifact sheet, opened from a question card and answered by tapping and typing, as the person sees it. */
+export class ArtifactSheetDriver {
+  private readonly page: Page;
+  private readonly stack: QuestionStackDriver;
+
+  constructor(props: { page: Page; stack: QuestionStackDriver }) {
+    this.page = props.page;
+    this.stack = props.stack;
+  }
+
+  dialog(): ReturnType<Page['getByRole']> {
+    return this.page.getByRole('dialog', { name: /^Sheet: / });
+  }
+
+  frame(): ReturnType<Page['frameLocator']> {
+    return this.page.frameLocator('iframe[title^="Benches layout"]');
+  }
+
+  tab(name: string): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('tab', { name });
+  }
+
+  pick(name: string): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name });
+  }
+
+  send(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name: /^Send( to \w+)?$/u });
+  }
+
+  status(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('status').first();
+  }
+
+  async open(scenario = 'mockups'): Promise<void> {
+    await this.stack.open('ok', scenario);
+    await this.stack
+      .dialog()
+      .getByRole('button', { name: 'Open', exact: true })
+      .click();
+    await expect(this.dialog()).toBeVisible();
+    await expect(this.frame().getByRole('heading')).toBeVisible();
+  }
+
+  async overflow(): Promise<number> {
+    return this.stack.overflow();
+  }
+}
