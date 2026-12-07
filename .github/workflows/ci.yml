@@ -252,7 +252,7 @@ jobs:
 
       - run: tofu validate
 
-      - run: tofu test -filter=tests/standby-firewall.tofutest.hcl
+      - run: tofu test -test-directory=__tests__ -filter=__tests__/standby-firewall.tofutest.hcl
 
   image-check:
     if: github.event_name == 'pull_request'

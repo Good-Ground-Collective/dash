@@ -123,10 +123,15 @@ class IngressTest(unittest.TestCase):
             (200, b"ok"),
             (200, b'{"status":"error","version":"v1.2.3","commit":"abc123"}'),
             (200, b'{"status":"ok"}'),
+            (200, b'{"status":"ok","version":null,"commit":"abc123"}'),
+            (200, b'{"status":"ok","version":" ","commit":"abc123"}'),
+            (200, b'{"status":"ok","version":"v1.2.3","commit":null}'),
+            (200, b'{"status":"ok","version":"v1.2.3","commit":""}'),
         ]:
             with self.subTest(code=code, body=body):
                 server.replies[ingress.ARTIFACTS] = (code, body)
-                self.assertIsNotNone(ingress.probe(ingress.ARTIFACTS, address, server.server_port))
+                expected = "unexpected artifact origin health response" if code == 200 else f"HTTP {code}"
+                self.assertEqual(ingress.probe(ingress.ARTIFACTS, address, server.server_port), expected)
 
     def test_ipv4_mapped_addresses_fail_before_any_probe(self):
         for address in ("::ffff:127.0.0.1", "::ffff:c000:201"):
