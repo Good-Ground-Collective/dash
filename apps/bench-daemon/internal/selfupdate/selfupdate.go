@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -144,9 +145,30 @@ func (u *Updater) attempt(ctx context.Context, install bool) (Check, error) {
 		return Check{}, ErrDevelopmentBuild
 	}
 
+	if pinnedMLDSA65Key != nil {
+		var result Check
+		err := withFloorLock(ctx, u.Executable, func() error {
+			floor, err := readFloor(ctx, u.Executable, current)
+			if err != nil {
+				return err
+			}
+			result, err = u.attemptRelease(ctx, install, current, &floor)
+			return err
+		})
+		return result, err
+	}
+	return u.attemptRelease(ctx, install, current, nil)
+}
+
+func (u *Updater) attemptRelease(ctx context.Context, install bool, current Version, floor *versionFloor) (Check, error) {
 	latest, err := u.latestRelease(ctx)
 	if err != nil {
 		return Check{}, err
+	}
+	if floor != nil {
+		if err := floor.check(latest.Version, ""); err != nil {
+			return Check{}, err
+		}
 	}
 	found := Check{Latest: latest.Version.String(), Outcome: OutcomeCurrent}
 	if latest.Version.Compare(current) <= 0 {
@@ -158,14 +180,14 @@ func (u *Updater) attempt(ctx context.Context, install bool) (Check, error) {
 		return found, nil
 	}
 
-	if err := u.install(ctx, latest); err != nil {
+	if err := u.install(ctx, latest, floor); err != nil {
 		return Check{}, fmt.Errorf("update to %s: %w", latest.Version, err)
 	}
 	found.Outcome = OutcomeUpdated
 	return found, nil
 }
 
-func (u *Updater) install(ctx context.Context, release Release) error {
+func (u *Updater) install(ctx context.Context, release Release, floor *versionFloor) error {
 	asset := u.assetName()
 	binaryURL, err := release.assetURL(asset)
 	if err != nil {
@@ -214,7 +236,24 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 		return fmt.Errorf("%w for %s: downloaded %s, %s lists %s", ErrChecksumMismatch, asset, got, checksumsAsset, want)
 	}
 
-	return replaceFile(u.Executable, binary, 0o755, u.rename())
+	if floor != nil {
+		if err := floor.check(release.Version, want); err != nil {
+			return err
+		}
+		if err := writeFloor(ctx, floorPath(u.Executable), versionFloor{Version: release.Version.String(), Digest: want}); err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := replaceFile(u.Executable, binary, 0o755, u.rename()); err != nil {
+		return err
+	}
+	if floor != nil {
+		return syncDirectory(context.WithoutCancel(ctx), filepath.Dir(u.Executable))
+	}
+	return nil
 }
 
 func (u *Updater) download(ctx context.Context, url string, limit int64) ([]byte, error) {

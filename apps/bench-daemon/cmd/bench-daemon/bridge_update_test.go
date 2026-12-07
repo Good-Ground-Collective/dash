@@ -159,6 +159,22 @@ func TestInstalledBridgeRequiresBothManifestSignatures(t *testing.T) {
 			if err != nil || !strings.Contains(string(out), want) {
 				t.Fatalf("restart: got error %v and output %q, want success and output containing %q", err, out, want)
 			}
+			if tc.wantUpdate {
+				if err := os.WriteFile(binary, installed, 0755); err != nil {
+					t.Fatal(err)
+				}
+				older := releasetest.Release{Tag: "bench-daemon-v1.5.0", Binaries: map[string]string{"bench-daemon-" + runtime.GOOS + "-" + runtime.GOARCH: string(successor)}, SignWith: sshKey}
+				older.MLDSASignature = sign(key, releasetest.ChecksumsText(older), protocol)
+				active.Store(releasetest.New(t, older))
+				out, err = update("update")
+				if err == nil || !strings.Contains(string(out), "below installed version floor") {
+					t.Fatalf("rollback update: got error %v and output %q, want version floor refusal", err, out)
+				}
+				content, err = os.ReadFile(binary)
+				if err != nil || !bytes.Equal(content, installed) {
+					t.Fatalf("rollback update changed executable: %v", err)
+				}
+			}
 		})
 	}
 }
