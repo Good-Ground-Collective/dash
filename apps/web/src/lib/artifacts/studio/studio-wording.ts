@@ -20,6 +20,9 @@ export class StudioWording {
   static readonly POST_NOTE = 'Send note';
   static readonly WHOLE_ARTIFACT = 'Whole artifact';
   static readonly RESOLVED = 'Resolved';
+  static readonly RESOLVE = 'Resolve';
+  static readonly RESOLVE_FAILED =
+    'The comment could not be resolved. Try again.';
   static readonly PHONE_NO_ARTIFACT =
     'This question has no artifact to look at. Answer it from Needs you.';
   static readonly PHONE_WIDE_ONLY =
@@ -106,6 +109,36 @@ export class StudioWording {
   /** What a comment a newer version answered says. */
   static noteAddressed(props: { agent: string; version: number }): string {
     return `${props.agent} made ${StudioWording.version(props.version)}`;
+  }
+
+  /** “v3 · Variant A · “Tool””, which says when and where a comment was made and what it is pinned to. */
+  static threadMeta(props: {
+    on: string;
+    where: string;
+    snippet: string | null;
+  }): string {
+    const place = `${props.on} · ${props.where}`;
+    return props.snippet === null ? place : `${place} · “${props.snippet}”`;
+  }
+
+  /** “Resolve comment 3”, which names the button for someone using a screen reader. */
+  static resolveLabel(number: number): string {
+    return `${StudioWording.RESOLVE} comment ${number}`;
+  }
+
+  /** “See v3”, which shows the version that addressed a comment. */
+  static see(version: number): string {
+    return `See ${StudioWording.version(version)}`;
+  }
+
+  /** “Not attached in v4”, a comment whose element the shown version no longer has. */
+  static notAttached(shown: number): string {
+    return `Not attached in ${StudioWording.version(shown)}`;
+  }
+
+  /** What a comment that lost its pin says. */
+  static notAttachedDetail(props: { made: number; shown: number }): string {
+    return `Made on ${StudioWording.version(props.made)}. Nothing in ${StudioWording.version(props.shown)} matches that element, so it has no pin.`;
   }
 
   /** The status line after the answer went to the agent from this page. */

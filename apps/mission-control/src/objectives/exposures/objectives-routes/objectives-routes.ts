@@ -3,6 +3,10 @@ import type { FastifyRequest } from 'fastify';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
+  objectiveActivityParamsSchema,
+  objectiveActivitySchema,
+} from '#src/objectives/contracts/objective-activity.ts';
+import {
   objectivesQuerySchema,
   objectivesSchema,
   overlayChangesSchema,
@@ -18,6 +22,7 @@ import {
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type { ObjectiveActivity } from '#src/objectives/services/objective-activity/objective-activity.ts';
 import type { ObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import type { ObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
@@ -27,7 +32,9 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 /**
  * `GET /objectives`, the signed-in person's initiatives and epics read from what the last
  * reconcile stored, `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside
- * the tracker, and the person's orphaned overlays with the route that settles each.
+ * the tracker, `GET /objectives/:id/activity`, which reads what the person's agents
+ * published and ask for on its tickets, and the person's orphaned overlays with the route
+ * that settles each.
  */
 export class ObjectivesRoutes {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -37,6 +44,7 @@ export class ObjectivesRoutes {
   >;
   private readonly overlays: ObjectiveOverlays;
   private readonly orphans: ObjectiveOrphanResolution;
+  private readonly activity: ObjectiveActivity;
   private readonly person: SignedInPerson;
 
   constructor(props: {
@@ -44,12 +52,14 @@ export class ObjectivesRoutes {
     overlayRepository: Pick<ObjectiveOverlayRepository, 'listFor'>;
     overlays: ObjectiveOverlays;
     orphans: ObjectiveOrphanResolution;
+    activity: ObjectiveActivity;
     identity: Pick<Identity, 'session'>;
   }) {
     this.reader = props.reader;
     this.overlayRepository = props.overlayRepository;
     this.overlays = props.overlays;
     this.orphans = props.orphans;
+    this.activity = props.activity;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -92,6 +102,21 @@ export class ObjectivesRoutes {
           userId: await this.signedIn(request),
           id: request.params.id,
           changes: request.body,
+        }),
+    );
+
+    app.get(
+      '/objectives/:id/activity',
+      {
+        schema: {
+          params: objectiveActivityParamsSchema,
+          response: { 200: objectiveActivitySchema },
+        },
+      },
+      async (request) =>
+        this.activity.read({
+          userId: await this.signedIn(request),
+          id: request.params.id,
         }),
     );
 

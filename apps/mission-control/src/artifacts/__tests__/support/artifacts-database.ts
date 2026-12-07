@@ -11,6 +11,7 @@ import {
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import { DrizzleArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import { DrizzleArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import { artifactObjectTable } from '#src/artifacts/repositories/artifact-objects/artifact-objects-table.ts';
 import { DrizzleArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
@@ -38,6 +39,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
   readonly artifacts: DrizzleArtifacts;
   readonly renders: DrizzleArtifactRenders;
   readonly comments: DrizzleArtifactComments;
+  readonly tickets: DrizzleArtifactTickets;
 
   private constructor(props: z.input<typeof artifactsDatabasePropsSchema>) {
     const parsed = artifactsDatabasePropsSchema.parse(props);
@@ -49,6 +51,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
     this.artifacts = new DrizzleArtifacts({ database: this.database });
     this.renders = new DrizzleArtifactRenders({ database: this.database });
     this.comments = new DrizzleArtifactComments({ database: this.database });
+    this.tickets = new DrizzleArtifactTickets({ database: this.database });
   }
 
   async question(): Promise<string> {
@@ -59,6 +62,18 @@ export class ArtifactsDatabase implements ArtifactWorld {
       sessionId: 'session-1',
       // SAFETY: the column is jsonb, which no repository under test reads back as a question.
       message: {} as AgentQuestion,
+    });
+    return id;
+  }
+
+  async questionAbout(ticket: string): Promise<string> {
+    const id = randomUUID();
+    await this.database.orm.insert(agentQuestionTable).values({
+      id,
+      reportedBy: artifactPrincipals.first,
+      sessionId: 'session-1',
+      // SAFETY: only the ticket link is read back, and the column is jsonb.
+      message: { payload: { links: { ticket } } } as AgentQuestion,
     });
     return id;
   }

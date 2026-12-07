@@ -16,6 +16,15 @@ export class ArtifactsWording {
   static readonly LINK_NOT_COPIED =
     "Couldn't copy the link. Open Dash on a desktop screen and find this question in Questions.";
   static readonly THUMBNAIL_MISSING = 'Preview not ready';
+  static readonly COMMENT = 'Comment';
+  static readonly COMMENT_PHONE = 'Comment…';
+  static readonly PICKER_ON =
+    'Picker on: hover to outline, click an element to comment';
+  static readonly PICKER_ON_PHONE =
+    'Tap an element to comment. Tap Comment again to stop.';
+  static readonly DONE = 'Done';
+  static readonly CANCEL = 'Cancel';
+  static readonly COMMENT_FAILED = 'The comment could not be sent. Try again.';
 
   /** “v3”. */
   static version(version: number): string {
@@ -26,6 +35,21 @@ export class ArtifactsWording {
   static openComments(count: number): string {
     if (count === 0) return 'No open comments';
     return count === 1 ? '1 open comment' : `${count} open comments`;
+  }
+
+  /** “Comment on A · Dense table”, the composer's heading. */
+  static commentOn(where: string): string {
+    return `Comment on ${where}`;
+  }
+
+  /** “What should juniper change here?”, the composer's label. */
+  static commentPrompt(agent: string): string {
+    return `What should ${agent} change here?`;
+  }
+
+  /** “Goes to juniper with the element and v3”, which says where the comment goes. */
+  static commentGoes(props: { agent: string; version: number }): string {
+    return `Goes to ${props.agent} with the element and ${ArtifactsWording.version(props.version)}`;
   }
 
   /** What a screen reader says for a variant's thumbnail. */
@@ -48,13 +72,13 @@ export class ArtifactsWording {
   }
 
   /** Whether the artifact was only designed for the wide width, which a phone can't show live. */
-  static isWideOnly(artifact: NeedsYouAskArtifact): boolean {
+  static isWideOnly(artifact: Pick<NeedsYouAskArtifact, 'widths'>): boolean {
     return artifact.widths.length > 0 && !artifact.widths.includes('compact');
   }
 
   /** Whether the sheet can show the question's artifacts on this screen. A phone can't show an artifact built only for the wide width, so when every artifact is wide-only the card offers "Open on desktop" instead of Open. */
   static opensInSheet(props: {
-    artifacts: readonly NeedsYouAskArtifact[];
+    artifacts: readonly Pick<NeedsYouAskArtifact, 'widths'>[];
     phone: boolean;
   }): boolean {
     if (props.artifacts.length === 0) return false;

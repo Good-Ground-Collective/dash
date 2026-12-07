@@ -252,6 +252,8 @@ jobs:
 
       - run: tofu validate
 
+      - run: tofu test -test-directory=__tests__
+
   image-check:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

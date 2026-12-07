@@ -75,7 +75,7 @@ class IngressTest(unittest.TestCase):
             server.replies = {
                 ingress.WEB: (200, b"ok\n"),
                 ingress.API: (200, b'{"status":"ok","checks":{"database":"ok","workflows":"ok"}}'),
-                ingress.ARTIFACTS: (404, b"not found"),
+                ingress.ARTIFACTS: (200, b'{"status":"ok","version":"v1.2.3","commit":"abc123"}'),
             }
         trust = patch.dict(os.environ, {"CURL_CA_BUNDLE": self.cert})
         trust.start()
@@ -113,6 +113,25 @@ class IngressTest(unittest.TestCase):
         self.assertIn("unexpected web health", output)
         self.assertEqual(output.count("unexpected API health"), 2)
         self.assertEqual(len(v4.requests), 3)
+
+    def test_artifact_origin_requires_a_healthy_response(self):
+        address, server = next(iter(self.servers.items()))
+        for code, body in [
+            (503, b'{"status":"ok","version":"v1.2.3","commit":"abc123"}'),
+            (302, b""),
+            (404, b"not found"),
+            (200, b"ok"),
+            (200, b'{"status":"error","version":"v1.2.3","commit":"abc123"}'),
+            (200, b'{"status":"ok"}'),
+            (200, b'{"status":"ok","version":null,"commit":"abc123"}'),
+            (200, b'{"status":"ok","version":" ","commit":"abc123"}'),
+            (200, b'{"status":"ok","version":"v1.2.3","commit":null}'),
+            (200, b'{"status":"ok","version":"v1.2.3","commit":""}'),
+        ]:
+            with self.subTest(code=code, body=body):
+                server.replies[ingress.ARTIFACTS] = (code, body)
+                expected = "unexpected artifact origin health response" if code == 200 else f"HTTP {code}"
+                self.assertEqual(ingress.probe(ingress.ARTIFACTS, address, server.server_port), expected)
 
     def test_ipv4_mapped_addresses_fail_before_any_probe(self):
         for address in ("::ffff:127.0.0.1", "::ffff:c000:201"):

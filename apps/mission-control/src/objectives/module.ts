@@ -2,6 +2,14 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import {
+  type ArtifactComments,
+  DrizzleArtifactComments,
+} from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import {
+  type ArtifactTickets,
+  DrizzleArtifactTickets,
+} from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import type { GithubProjectFollowListener } from '#src/connections/contracts/github-project-follow-listener.ts';
@@ -35,9 +43,14 @@ import {
   TrackedObjectiveReconcile,
 } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
+import { TrackedObjectiveActivity } from '#src/objectives/services/objective-activity/objective-activity.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import {
+  type AgentQuestionTickets,
+  DrizzleAgentQuestionTickets,
+} from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 
 const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
@@ -57,12 +70,23 @@ const objectivesModulePropsSchema = z.object({
       'How each provider’s connections are read, and the pause a rate limit puts on one.',
     ),
   liveEvents: z.custom<LiveEvents>(),
+  artifacts: z
+    .custom<ArtifactTickets>()
+    .describe('The artifacts the person’s agents published for tickets.'),
+  artifactComments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
+  agentQuestions: z
+    .custom<AgentQuestionTickets>()
+    .describe('The questions the person’s agents ask about tickets.'),
+  thumbnailOrigin: z
+    .string()
+    .nullable()
+    .describe('Where artifact thumbnails are served from, if anywhere.'),
 });
 
 /**
  * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed Jira site
  * through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay beside
- * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a person gives their trackers' statuses.
+ * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a person gives their trackers' statuses.
  */
 export class ObjectivesModule
   implements
@@ -156,12 +180,20 @@ export class ObjectivesModule
     this.workflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the orphaned overlays, each person's chosen filter and the stages chosen for statuses. */
-  static storedIn(props: { database: Database }) {
+  /** The repositories the module keeps in `database` that nothing else reads: the orphaned overlays, each person's chosen filter and the stages chosen for statuses. It reads the artifacts, comments and questions of the person's agents from the same database, with thumbnails served from `config`'s artifact origin when there is one. */
+  static storedIn(props: {
+    database: Database;
+    config?: { artifactStorage: { origin: string } | null };
+  }) {
+    const { database } = props;
     return {
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
       statusStages: new DrizzleStatusStageRepository(props),
+      artifacts: new DrizzleArtifactTickets({ database }),
+      artifactComments: new DrizzleArtifactComments({ database }),
+      agentQuestions: new DrizzleAgentQuestionTickets({ database }),
+      thumbnailOrigin: props.config?.artifactStorage?.origin ?? null,
     };
   }
 
@@ -179,6 +211,13 @@ export class ObjectivesModule
         orphans: props.orphans,
         overlays: props.overlays,
         reader: props.reader,
+      }),
+      activity: new TrackedObjectiveActivity({
+        reader: props.reader,
+        artifacts: props.artifacts,
+        comments: props.artifactComments,
+        questions: props.agentQuestions,
+        thumbnailOrigin: props.thumbnailOrigin,
       }),
       identity: props.identity,
     });

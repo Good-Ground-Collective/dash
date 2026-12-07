@@ -505,8 +505,20 @@ must reproduce the approved manifest byte for byte; differences in source,
 version, toolchain, or artifacts require investigation and a newly approved
 signature. The existing SSH signature remains required. The additional asset
 `checksums.txt.mldsa65` is a raw ML-DSA-65 signature with context
-`bench-daemon-release`. Existing installers and daemons continue to verify the
-SSH signature; this preparation does not enable ML-DSA enforcement.
+`bench-daemon-release`. The production daemon and shell installer continue to
+use the pinned SSH key. The public key supplied to the release job verifies the
+packaged signature and has no effect on an installed client's trust.
+
+The installed-client rehearsal builds two daemon versions with disposable SSH
+and ML-DSA public keys and a loopback release source. Run
+`go test ./cmd/bench-daemon -run TestInstalledBridgeRequiresBothManifestSignatures`
+from `apps/bench-daemon`. Each candidate requires both signatures over the same
+manifest before installing a binary. The test runs the installed daemon's
+`update` command and restarts it after each accepted or rejected update.
+
+Shipping a production bridge requires a reviewed client build with authenticated
+release and recovery public keys, a durable policy floor that survives restart
+and rollback, and a demonstrated recovery path. [Track the rollout in #639](https://github.com/Good-Ground-Collective/dash/issues/639).
 
 For local packaging, set `BENCH_DAEMON_MLDSA_SIGNATURE_FILE` and
 `BENCH_DAEMON_MLDSA_PUBLIC_KEY_FILE` to files containing the detached signature

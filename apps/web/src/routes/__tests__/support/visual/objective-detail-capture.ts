@@ -3,7 +3,7 @@ import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
 import { ScreenShot } from './screen-shot.ts';
 
-/** An initiative's detail page with a work group expanded, and the same on a phone. */
+/** An initiative's detail page with its agents' artifacts and a question waiting on you and a work group expanded, and the same on a phone. */
 export class ObjectiveDetailCapture {
   static async capture(props: CaptureProps): Promise<void> {
     const { page, testInfo } = props;
@@ -21,6 +21,9 @@ export class ObjectiveDetailCapture {
     await page.request.post(
       `${props.missionControl}/objectives/__stub/scenario?name=populated`,
     );
+    await page.request.post(
+      `${props.missionControl}/objectives/__stub/activity?name=published`,
+    );
     for (const [size, view] of [
       [desktop, 'desktop'],
       [phone, '390'],
@@ -37,6 +40,9 @@ export class ObjectiveDetailCapture {
         .click();
       await shoot(`${view}-expanded`);
     }
+    await page.request.post(
+      `${props.missionControl}/objectives/__stub/activity?name=none`,
+    );
     await page.setViewportSize(desktop);
   }
 }

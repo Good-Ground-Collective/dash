@@ -164,7 +164,7 @@
           type="button"
           aria-label={`Answer ${session.reporterName}`}
           onclick={() => {
-            questionStack.open(waitingOn.item.id);
+            questionStack.open({ itemId: waitingOn.item.id });
           }}
         >
           Answer
