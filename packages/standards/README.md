@@ -472,6 +472,43 @@ Limits, so Mission Control can size the largest body with `JsonSizeBound`:
 4. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate`, then `packages/standards/scripts/generate-go.sh`, and commit the new files in `schemas/` and `go/`. Do the same after any schema change.
 5. Add valid and invalid messages under `fixtures/<kind>.v<major>/`, and the new type to `decoders` in `go/fixtures_test.go`.
 
+## Body formats
+
+A body format describes a document, such as a ticket body, rather than a message. It has no envelope, `kind` or `seq`, so it has its own `BodyFormatDefinition` (a `name`, a `<major>.<minor>` `version` and a `z.object` `schema`) and its own registry, `bodyFormatRegistry`, instead of `messageRegistry`. Import them from the `./bodies` subpath:
+
+```ts
+import { layeredBody } from '@good-ground-collective/agentic-communication-standards/bodies';
+
+const body = layeredBody.schema.parse(value);
+```
+
+The JSON Schema for each format is generated with the message schemas into `schemas/bodies/<name>.v<major>.json`, such as `schemas/bodies/layered-body.v1.json`, and resolves through the `./schemas/*` export. Body schemas do not generate Go types: `scripts/generate-go.sh` reads `schemas/*.json` only, and `fixtures/bodies/` is skipped by the Go fixture test.
+
+### Layered body
+
+`layeredBody` is the body of an initiative, epic or ticket, in the format flight-rules documents in `docs/layered-body-format.md`. It keeps every byte of the source, so a parser can render a body back exactly:
+
+| Field                     | Required | What it holds                                                                                                                                                                                     |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`                  | yes      | The constant `layered-body`                                                                                                                                                                       |
+| `level`                   | no       | `initiative`, `epic` or `ticket`. A body read back from a tracker does not say its level                                                                                                          |
+| `blocks`                  | yes      | One or more `{ kind, heading?, markdown }` in source order. `markdown` is the block as written, heading line and blank lines included, so concatenating every block's `markdown` gives the source |
+| `sections`                | yes      | The section text, derived from `blocks`: `problemStatement`, `solution` and `acceptanceCriteria` are required, `technicalWriteup` and `guidedWalkthrough` are optional                            |
+| `acceptanceCriteriaItems` | yes      | `{ text, done }` for each `- [ ]` and `- [x]` item, possibly none                                                                                                                                 |
+| `technicalWriteup`        | no       | `{ context?, subsections }`, with a `{ heading, markdown }` for each level-3 heading such as Decisions or Deferred                                                                                |
+| `metadata`                | no       | The YAML of the LLM Context block, parsed                                                                                                                                                         |
+
+A block's `kind` is one of `layeredBodyBlockKinds`: `preamble` (anything before the first heading), `problemStatement`, `solution`, `acceptanceCriteria`, `technicalWriteup`, `guidedWalkthrough`, `metadata` or `extra`. A level-2 section the format does not name is kept as an `extra` block, never rejected, so a body that predates the format still parses.
+
+The views are derived from the blocks, and the blocks win when they disagree. The schema cannot check that they agree, because wire schemas avoid refinements (see Keeping schemas portable), so the parser that builds a body produces both.
+
+### Adding a body format
+
+1. Create `src/bodies/<name>.ts` and construct a `BodyFormatDefinition`. `src/bodies/layered-body.ts` is the model.
+2. Add it to `bodyFormatRegistry` in `src/bodies/registry.ts` and export it from `src/bodies/index.ts`.
+3. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate` and commit the new file in `schemas/bodies/`.
+4. Add valid and invalid bodies under `fixtures/bodies/<name>.v<major>/` and a suite like `src/bodies/__tests__/layered-body.test.ts`.
+
 ## Versioning rules
 
 ### Minor and major bumps

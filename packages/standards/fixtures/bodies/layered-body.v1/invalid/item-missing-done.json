@@ -1,0 +1,30 @@
+{
+  "format": "layered-body",
+  "blocks": [
+    {
+      "kind": "problemStatement",
+      "heading": "Problem Statement",
+      "markdown": "## Problem Statement\n\nUsers lose their place when the list reloads.\n\n"
+    },
+    {
+      "kind": "solution",
+      "heading": "Solution",
+      "markdown": "## Solution\n\nKeep the scroll position across reloads.\n\n"
+    },
+    {
+      "kind": "acceptanceCriteria",
+      "heading": "Acceptance Criteria",
+      "markdown": "## Acceptance Criteria\n\n- [ ] The scroll position survives a reload.\n- [x] A test covers it.\n\n"
+    }
+  ],
+  "sections": {
+    "problemStatement": "Users lose their place when the list reloads.",
+    "solution": "Keep the scroll position across reloads.",
+    "acceptanceCriteria": "- [ ] The scroll position survives a reload.\n- [x] A test covers it."
+  },
+  "acceptanceCriteriaItems": [
+    {
+      "text": "x"
+    }
+  ]
+}
