@@ -5,7 +5,11 @@ export const readerLeaseSchema = z.object({
   reader: z
     .string()
     .describe('The reader that holds the lease, such as `hooks-relay`.'),
-  pid: z.int().describe("The reader's process ID."),
+  pid: z
+    .int()
+    .describe(
+      'Informational: the process that wrote the lease, which may have exited since, as a hook does. Freshness is judged by `expiresAt` alone.',
+    ),
   renewedAt: z.iso
     .datetime()
     .describe('When the reader last wrote the lease, as an ISO UTC timestamp.'),

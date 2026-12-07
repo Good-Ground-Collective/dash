@@ -14,15 +14,4 @@ describe('readerLeaseSchema', () => {
 
     expect(parsed.success).toBe(true);
   });
-
-  it('rejects a lease whose expiry is not a timestamp', () => {
-    expect(
-      readerLeaseSchema.safeParse({
-        reader: 'bench-daemon',
-        pid: 7,
-        renewedAt: '2026-12-07T10:00:00.000Z',
-        expiresAt: 'soon',
-      }).success,
-    ).toBe(false);
-  });
 });

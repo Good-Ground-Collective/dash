@@ -159,7 +159,9 @@ func ReaderFile(root, reader string) (string, error) {
 }
 
 // ReaderLease is the content of a reader's lease file. A writer treats any
-// lease whose ExpiresAt is in the future as a reader being present.
+// lease whose ExpiresAt is in the future as a reader being present. PID is
+// informational: the process that wrote the lease, which may have exited since.
+// Freshness is judged by ExpiresAt alone.
 type ReaderLease struct {
 	Reader    string `json:"reader"`
 	PID       int    `json:"pid"`
