@@ -198,6 +198,38 @@ func (b *bench) run(reporter *missions.Reporter) (stop func()) {
 	return stop
 }
 
+// countPasses makes every pass of the reporter due to run, and returns a
+// channel closed when the reporter starts its nth pass, which it can do only
+// once the pass before has finished, whether or not that pass's command
+// started in time. A pass starts by asking the tracker whether the record's
+// session is at work, once for the one record, and each pass sees the clock
+// a day on from the last, so every pass is due.
+func (b *bench) countPasses(reporter *missions.Reporter, n int) <-chan struct{} {
+	reached := make(chan struct{})
+	var mu sync.Mutex
+	started := 0
+	var once sync.Once
+
+	b.sessions.Now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		started++
+		if started == n {
+			once.Do(func() { close(reached) })
+		}
+		return time.Now()
+	}
+	clock := time.Now()
+	reporter.Interval = time.Hour
+	reporter.Now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		clock = clock.Add(24 * time.Hour)
+		return clock
+	}
+	return reached
+}
+
 func (b *bench) runs() []string {
 	raw, err := os.ReadFile(b.ranFile)
 	if err != nil {
@@ -292,11 +324,11 @@ func TestReporterDropsOutputItCannotSendAndSaysSoOnce(t *testing.T) {
 			wantInLog: "status is for epic 999, not epic 352",
 		},
 		"a command that never finishes": {
+			timeout:   300 * time.Millisecond,
 			body:      "exec sleep 30",
 			wantInLog: "stopped after",
 		},
 		"output over the cap": {
-			timeout:   5 * time.Second,
 			body:      "head -c 5000000 /dev/zero | tr '\\0' ' '",
 			wantInLog: "printed more than 4194304 bytes",
 		},
@@ -313,11 +345,20 @@ func TestReporterDropsOutputItCannotSendAndSaysSoOnce(t *testing.T) {
 			b.record("s1", "352", "example/widgets")
 			b.working("s1")
 			reporter := b.reporter(t)
-			reporter.Interval = time.Millisecond
-			reporter.Timeout = max(tc.timeout, 300*time.Millisecond)
+			// No command that ends by itself has a timeout that can fire; only
+			// the one that never ends is stopped by its own.
+			reporter.Timeout = time.Hour
+			if tc.timeout != 0 {
+				reporter.Timeout = tc.timeout
+			}
+			passes := b.countPasses(reporter, 4)
 			stop := b.run(reporter)
 
-			waitFor(t, "three runs", func() bool { return len(b.runs()) >= 3 })
+			select {
+			case <-passes:
+			case <-time.After(30 * time.Second):
+				t.Fatal("timed out waiting for the reporter to start a fourth pass")
+			}
 			stop()
 
 			if reports := b.server.MissionRequests(); reports != 0 {
