@@ -85,6 +85,13 @@ export interface ArtifactHistory {
   renders: ArtifactRenderRecord[];
 }
 
+/** An artifact that points at one of the tickets asked for, with the ticket it matched by and the name of the account that reported it. */
+export interface ArtifactTicketMatch {
+  history: ArtifactHistory;
+  ref: string;
+  reporterName: string;
+}
+
 /** A content object kept for one principal under `<principal>/<sha256>`. */
 export interface ArtifactObjectRecord {
   principalId: string;

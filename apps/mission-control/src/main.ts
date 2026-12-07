@@ -111,7 +111,7 @@ const objectives = new ObjectivesModule({
   reader: objectiveRecords,
   writer: new DrizzleObjectiveRecordWriter({ database }),
   overlays: objectiveOverlays,
-  ...ObjectivesModule.storedIn({ database }),
+  ...ObjectivesModule.storedIn({ database, config }),
   tracking: ObjectiveTracking.on({ database, integrations, vaults }),
   liveEvents,
 });

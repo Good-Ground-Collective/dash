@@ -5,6 +5,7 @@ import { ArtifactRecordingCases } from '#src/artifacts/__tests__/support/cases/a
 import { ArtifactRollbackCases } from '#src/artifacts/__tests__/support/cases/artifact-rollback-cases.ts';
 import { ArtifactStatusDeliveryCases } from '#src/artifacts/__tests__/support/cases/artifact-status-delivery-cases.ts';
 import { ArtifactSettlingCases } from '#src/artifacts/__tests__/support/cases/artifact-settling-cases.ts';
+import { ArtifactTicketCases } from '#src/artifacts/__tests__/support/cases/artifact-ticket-cases.ts';
 import { ArtifactVerdictDeliveryCases } from '#src/artifacts/__tests__/support/cases/artifact-verdict-delivery-cases.ts';
 import { ArtifactWorlds } from '#src/artifacts/__tests__/support/artifact-worlds.ts';
 
@@ -17,6 +18,7 @@ ArtifactWorlds.behaves('Artifacts', {
     ArtifactSettlingCases.define(world);
     ArtifactStatusDeliveryCases.define(world);
     ArtifactVerdictDeliveryCases.define(world);
+    ArtifactTicketCases.define(world);
     ArtifactRollbackCases.define(world);
   },
   databaseCases: (database) => {

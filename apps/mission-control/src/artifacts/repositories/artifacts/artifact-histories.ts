@@ -1,14 +1,21 @@
-import { asc, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, sql } from 'drizzle-orm';
 
-import type { ArtifactHistory } from '#src/artifacts/contracts/artifact-records.ts';
+import type {
+  ArtifactHistory,
+  ArtifactTicketMatch,
+} from '#src/artifacts/contracts/artifact-records.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
-/** Reads the artifacts of questions together with their versions and renders. */
+/** Reads artifacts together with their versions and renders. */
 export class ArtifactHistories {
   /** The artifacts made for any of the questions, oldest first, each with its versions oldest first and the renders of those versions. */
   static async forQuestions(props: {
@@ -23,6 +30,79 @@ export class ArtifactHistories {
       .from(artifactTable)
       .where(inArray(artifactTable.questionId, props.questionIds))
       .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));
+    return ArtifactHistories.withVersions({
+      executor: props.executor,
+      artifacts,
+    });
+  }
+
+  /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact's ticket is its own `links.ticket`, or when it has none the ticket of the question it is about. An artifact with no accepted version is left out. */
+  static async forTicketRefs(props: {
+    executor: DatabaseExecutor;
+    ownerUserId: string;
+    refs: ReadonlySet<string>;
+    limit: number;
+  }): Promise<ArtifactTicketMatch[]> {
+    if (props.refs.size === 0) {
+      return [];
+    }
+    const candidates = await props.executor
+      .select({
+        artifact: artifactTable,
+        reporterName: userTable.name,
+        ticket: sql<
+          string | null
+        >`coalesce(${artifactTable.links}->>'ticket', ${agentQuestionTable.message}->'payload'->'links'->>'ticket')`,
+      })
+      .from(artifactTable)
+      .innerJoin(
+        serviceProfileTable,
+        eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
+      )
+      .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
+      .leftJoin(
+        agentQuestionTable,
+        eq(agentQuestionTable.id, artifactTable.questionId),
+      )
+      .where(
+        and(
+          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          exists(
+            props.executor
+              .select({ one: sql`1` })
+              .from(artifactVersionTable)
+              .where(
+                and(
+                  eq(artifactVersionTable.artifactId, artifactTable.id),
+                  eq(artifactVersionTable.status, 'accepted'),
+                ),
+              ),
+          ),
+        ),
+      )
+      .orderBy(desc(artifactTable.updatedAt), desc(artifactTable.id));
+    const matches = TicketRef.matching(candidates, props.refs).slice(
+      0,
+      props.limit,
+    );
+    const histories = await ArtifactHistories.withVersions({
+      executor: props.executor,
+      artifacts: matches.map(({ artifact }) => artifact),
+    });
+
+    return matches.flatMap(({ artifact, ref, reporterName }) => {
+      const history = histories.find(
+        (candidate) => candidate.artifact.id === artifact.id,
+      );
+      return history === undefined ? [] : [{ history, ref, reporterName }];
+    });
+  }
+
+  private static async withVersions(props: {
+    executor: DatabaseExecutor;
+    artifacts: (typeof artifactTable.$inferSelect)[];
+  }): Promise<ArtifactHistory[]> {
+    const { artifacts } = props;
     if (artifacts.length === 0) {
       return [];
     }
