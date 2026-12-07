@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseLayeredBody } from '#src/bodies/layered-body-parser.js';
+import { validateLayeredBody } from '#src/bodies/layered-body-validator.js';
+
+const required =
+  '## Problem Statement\n\nA problem.\n\n## Solution\n\nA solution.\n\n## Acceptance Criteria\n\n- [ ] A condition.\n\n';
+
+describe('validateLayeredBody', () => {
+  it('accepts a body with the required sections', () => {
+    expect(validateLayeredBody(parseLayeredBody(required))).toEqual({
+      ok: true,
+      problems: [],
+    });
+  });
+
+  it('names each missing required section', () => {
+    const result = validateLayeredBody(
+      parseLayeredBody('## Solution\n\nA solution.\n'),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.problems.map(({ section }) => section)).toEqual([
+      'problemStatement',
+      'acceptanceCriteria',
+    ]);
+  });
+
+  it('names an acceptance-criteria list with no items', () => {
+    const result = validateLayeredBody(
+      parseLayeredBody(
+        '## Problem Statement\n\nA.\n\n## Solution\n\nB.\n\n## Acceptance Criteria\n\nIt should work.\n',
+      ),
+    );
+
+    expect(result.problems).toEqual([
+      {
+        section: 'acceptanceCriteria',
+        message: expect.stringContaining('no checklist items'),
+      },
+    ]);
+  });
+
+  it('names malformed LLM Context YAML', () => {
+    const result = validateLayeredBody(
+      parseLayeredBody(
+        `${required}<details>\n<summary>LLM Context</summary>\n<!-- flight-rules:metadata -->\n\n\`\`\`yaml\nsize: [unclosed\n\`\`\`\n\n</details>\n`,
+      ),
+    );
+
+    expect(result.problems.map(({ section }) => section)).toEqual(['metadata']);
+  });
+
+  it('reports a body written before the format as problems, not an exception', () => {
+    const body = parseLayeredBody(
+      'Something broke.\n\n## Steps\n\n1. Click.\n',
+    );
+    const result = validateLayeredBody(body);
+
+    expect(result.ok).toBe(false);
+    expect(result.problems.map(({ section }) => section)).toEqual([
+      'problemStatement',
+      'solution',
+      'acceptanceCriteria',
+    ]);
+  });
+
+  it('names the blocks of an empty body', () => {
+    const result = validateLayeredBody(parseLayeredBody(''));
+
+    expect(result.problems.map(({ section }) => section)).toContain('blocks');
+  });
+});

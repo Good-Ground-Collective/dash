@@ -104,3 +104,8 @@ export const layeredBody = new BodyFormatDefinition({
 });
 
 export type LayeredBody = z.infer<typeof layeredBody.schema>;
+
+/** What the parser produces: a body whose required sections may be missing because the source did not have them. Every `LayeredBody` is one. */
+export type LayeredBodyDraft = Omit<LayeredBody, 'sections'> & {
+  sections: Partial<LayeredBody['sections']>;
+};

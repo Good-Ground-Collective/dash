@@ -502,6 +502,29 @@ A block's `kind` is one of `layeredBodyBlockKinds`: `preamble` (anything before 
 
 The views are derived from the blocks, and the blocks win when they disagree. The schema cannot check that they agree, because wire schemas avoid refinements (see Keeping schemas portable), so the parser that builds a body produces both.
 
+`parseLayeredBody(markdown)` and `renderLayeredBody(body)` turn tracker markdown into that shape and back. They take markdown only: a Jira body reaches them already converted by flight-rules, with no LLM Context block, and parses the same way.
+
+```ts
+import {
+  parseLayeredBody,
+  renderLayeredBody,
+  validateLayeredBody,
+} from '@good-ground-collective/agentic-communication-standards/bodies';
+
+const body = parseLayeredBody(markdown);
+body.acceptanceCriteriaItems[0].done = true;
+
+renderLayeredBody(body);
+validateLayeredBody(body);
+```
+
+- **Lossless.** `renderLayeredBody(parseLayeredBody(x))` is `x` byte for byte for any input, including CRLF, trailing whitespace, missing sections, unknown headings, headings inside code fences, and `<details>` blocks.
+- **Edits touch one block.** `render` compares each typed view with what its block's own text says and rewrites only a block that differs. Ticking `acceptanceCriteriaItems[i].done` changes one character. Replacing a writeup subsection or the `**Context:**` line rewrites that part of the writeup block. Changing `metadata` rewrites the YAML inside the LLM Context fence. Prose the views do not model stays where it was. The `sections` view is read-only: edit `blocks` to change section text.
+- **Never throws.** Text that does not follow the format becomes `preamble` and `extra` blocks. A level-2 heading repeated after its first use is an `extra` block, so each view has one source block. A `<details>` block that is not a Guided Walkthrough or LLM Context stays inside the section that holds it, and an unclosed one is ordinary text.
+- **Validate names the section.** `validateLayeredBody(body)` returns `{ ok, problems: [{ section, message }] }`. `section` is `problemStatement`, `solution`, `acceptanceCriteria` or `metadata`, or a top-level field such as `blocks`, for a missing or empty required section, an Acceptance Criteria with no checklist items, malformed LLM Context YAML, or a shape the schema rejects. A parsed body is a `LayeredBodyDraft`, which is a `LayeredBody` whose required sections may be absent, until it validates.
+
+The line scanner is `FenceAwareMarkdownBlocks`, exported for other body formats. It is hand-written, builds no syntax tree, and keeps every line ending. The LLM Context YAML is read with `yaml`, the package's only runtime dependency besides the `zod` peer.
+
 ### Adding a body format
 
 1. Create `src/bodies/<name>.ts` and construct a `BodyFormatDefinition`. `src/bodies/layered-body.ts` is the model.

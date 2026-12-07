@@ -387,6 +387,9 @@ catalogs:
     web-push:
       specifier: 4.0.0
       version: 4.0.0
+    yaml:
+      specifier: 2.9.1
+      version: 2.9.1
     zod:
       specifier: 4.6.7
       version: 4.6.7
@@ -847,6 +850,10 @@ importers:
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/standards:
+    dependencies:
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@dash/config':
         specifier: workspace:*
