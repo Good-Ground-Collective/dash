@@ -22,7 +22,7 @@ const waitingText = 'Which layout should the Benches page use for sessions?';
 const mockupsQuestion =
   '/questions/c0000000-0000-4000-8000-000000000032?artifact=d0000000-0000-4000-8000-000000000031';
 const controls =
-  '[data-part="objective-artifacts"] a, [data-group="waiting"] a, [data-group="waiting"] button';
+  '[data-part="objective-artifacts"] a, [data-part="objective-artifacts"] button, [data-group="waiting"] a, [data-group="waiting"] button';
 
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const { missionControlUrl: missionControl } = projectSettingsSchema.parse(
@@ -107,6 +107,38 @@ test('on a phone an artifact opens the sheet over the page instead of leaving it
 
   await expect(page.getByRole('dialog', { name: /^Sheet: / })).toBeVisible();
   await expect(page).toHaveURL(/\/objectives\/PVT_launch$/u);
+});
+
+test('on a desktop an artifact made only for the wide width still links to Studio', async () => {
+  await activity.pick('published');
+  await page.goto('/objectives/PVT_launch');
+
+  const artifacts = page.getByRole('region', { name: /^Artifacts/u });
+  await expect(
+    artifacts.getByRole('link', { name: /Passkey prompt states/u }),
+  ).toHaveAttribute('href', /^\/questions\//u);
+  await expect(
+    artifacts.getByRole('button', { name: 'Open on desktop' }),
+  ).toHaveCount(0);
+});
+
+test('on a phone an artifact made only for the wide width offers Open on desktop and does not open the sheet, while a compact one still does', async () => {
+  await activity.pick('published');
+  await stack.post('scenario?name=mockups');
+  await page.setViewportSize(phone);
+  await page.goto('/objectives/PVT_launch');
+  await events.listening();
+  const artifacts = page.getByRole('region', { name: /^Artifacts/u });
+  const wide = artifacts.locator('li', { hasText: 'Passkey prompt states' });
+
+  await expect(wide.getByRole('link')).toHaveCount(0);
+  await expect(wide.locator('[data-part="artifact-wide-only"]')).toBeVisible();
+  await wide.getByRole('button', { name: 'Open on desktop' }).click();
+  await expect(page.getByRole('dialog', { name: /^Sheet: / })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/objectives\/PVT_launch$/u);
+
+  await artifacts.getByRole('link', { name: /Sessions list mockups/u }).click();
+  await expect(page.getByRole('dialog', { name: /^Sheet: / })).toBeVisible();
 });
 
 for (const viewport of [

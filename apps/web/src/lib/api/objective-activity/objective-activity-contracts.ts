@@ -16,6 +16,7 @@ export const objectiveActivityArtifactSchema = z.object({
   openComments: z.number().int(),
   thumbnailUrl: z.string().nullable(),
   variantKey: z.string(),
+  widths: z.array(z.enum(['compact', 'wide'])),
   questionId: z.string().nullable(),
   updatedAt: z.coerce.date(),
 });

@@ -19,6 +19,8 @@ export interface ObjectiveArtifactRow {
   studioHref: string | null;
   questionId: string | null;
   variantKey: string;
+  /** The widths its shown version declares; one with only `wide` can't open in a phone's sheet. */
+  widths: ('compact' | 'wide')[];
 }
 
 /** What the Artifacts heading says about all of them. */
@@ -88,6 +90,7 @@ export class ObjectiveActivityRows {
           : `/questions/${artifact.questionId}?artifact=${artifact.artifactId}`,
       questionId: artifact.questionId,
       variantKey: artifact.variantKey,
+      widths: artifact.widths,
     };
   }
 

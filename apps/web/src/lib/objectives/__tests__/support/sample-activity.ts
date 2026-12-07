@@ -20,6 +20,7 @@ export class SampleActivity {
       openComments: 2,
       thumbnailUrl: null,
       variantKey: 'a',
+      widths: ['compact', 'wide'],
       questionId: '20000000-0000-4000-8000-000000000001',
       updatedAt: new Date('2026-12-05T10:00:00Z'),
       ...overrides,
