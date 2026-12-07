@@ -32,6 +32,21 @@ test('below 40rem the same route renders the sheet, not Studio', async () => {
   expect(sent?.body.answers).toEqual([{ selected: ['Grouped by bench'] }]);
 });
 
+test('a single variant on the phone has no variant label or tabs', async () => {
+  await studio.open({
+    scenario: 'studio-single',
+    size: { width: 390, height: 844 },
+  });
+
+  const sheet = page.getByRole('dialog', { name: sheetName });
+  await expect(
+    page.locator('iframe[title="Benches layout, Dense table"]'),
+  ).toBeVisible();
+  await expect(sheet.getByRole('tab')).toHaveCount(0);
+  await expect(sheet).not.toContainText('A · ');
+  expect(await studio.overflow()).toBeLessThanOrEqual(0);
+});
+
 test('a link naming the second artifact opens the phone sheet on it', async () => {
   await studio.open({
     scenario: 'studio-two',

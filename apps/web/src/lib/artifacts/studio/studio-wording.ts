@@ -56,8 +56,19 @@ export class StudioWording {
     return `${variantKey} only`;
   }
 
-  static frameTitle(variant: { key: string; label: string }): string {
-    return `${variant.key} · ${variant.label}`;
+  /** One variant is reviewed directly, not chosen between: Studio and the phone sheet drop the variant letter and comparison controls for it. */
+  static isSingle(variants: readonly unknown[]): boolean {
+    return variants.length === 1;
+  }
+
+  /** “A · Dense table” among several variants; just “Dense table” for the only one. */
+  static frameTitle(
+    variant: { key: string; label: string },
+    variants: readonly unknown[],
+  ): string {
+    return StudioWording.isSingle(variants)
+      ? variant.label
+      : `${variant.key} · ${variant.label}`;
   }
 
   /** “Benches layout · sandboxed”, what the frame is. */

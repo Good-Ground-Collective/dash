@@ -12,6 +12,7 @@ export class StubAskStudio {
     'ask-studio',
     'ask-studio-revised',
     'ask-studio-two',
+    'ask-studio-single',
   ] as const;
 
   static readonly SECOND_ARTIFACT_ID = secondArtifactId;
@@ -51,6 +52,10 @@ export class StubAskStudio {
         ...asked,
         asks: [StubAskStudio.twoArtifacts()],
       },
+      'ask-studio-single': {
+        ...asked,
+        asks: [StubAskStudio.singleVariant()],
+      },
     };
   }
 
@@ -80,6 +85,25 @@ export class StubAskStudio {
           ],
         },
       ],
+    };
+  }
+
+  /** The question whose artifact has only variant A, so it is reviewed directly. */
+  static singleVariant(): StubAskBody {
+    const question = StubAskStudio.question({ version: 3, openComments: 0 });
+    return {
+      ...question,
+      questions: question.questions.map((entry) => ({
+        ...entry,
+        options: entry.options.filter(
+          (option) =>
+            option.variant === undefined || option.variant.key === 'A',
+        ),
+      })),
+      artifacts: (question.artifacts ?? []).map((artifact) => ({
+        ...artifact,
+        variants: artifact.variants.filter((variant) => variant.key === 'A'),
+      })),
     };
   }
 
