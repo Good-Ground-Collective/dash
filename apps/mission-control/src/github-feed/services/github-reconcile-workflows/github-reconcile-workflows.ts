@@ -1,5 +1,5 @@
 import { DBOS, type WorkflowStatus } from '@dbos-inc/dbos-sdk';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import {
   ReconcileNotRegisteredError,
@@ -7,15 +7,12 @@ import {
 } from '#src/github-feed/errors.ts';
 import type { GithubReconcile } from '#src/github-feed/services/github-reconcile/github-reconcile.ts';
 import { GithubReconcileLog } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-log.ts';
+import { githubReconcileWorkflowsPropsSchema } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows-props.ts';
 import type { GithubFeedAnnouncement } from '#src/github-feed/services/github-feed-announcement/github-feed-announcement.ts';
 import {
   type ReviewRequestReport,
   SteppedReviewRequestReport,
 } from '#src/github-feed/services/review-request-watch/review-request-report.ts';
-import {
-  IgnoringReviewRequestWatch,
-  type ReviewRequestWatch,
-} from '#src/github-feed/services/review-request-watch/review-request-watch.ts';
 import type { GithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 
@@ -27,31 +24,8 @@ const guestQueueOptions = {
   workerConcurrency: 1,
   rateLimit: { limitPerPeriod: 10, periodSec: 60 },
 };
-/** Least time from one read of a connection starting to a follow-up read of it starting, so steady webhook traffic neither spends the installation's GitHub rate limit nor keeps the queue's two slots busy. */
-const minReadGapMs = 60_000;
-
 /** Twice the schedule interval, and well past the read timeout: a read still running this long after it started has stopped making progress, so it no longer stands in for a new one. */
 const maxRunningHolderMs = 2 * 15 * 60_000;
-
-const githubReconcileWorkflowsPropsSchema = z.object({
-  reconcile: z.custom<GithubReconcile>(),
-  syncRequests:
-    z.custom<
-      Pick<GithubSyncRequests, 'requestedSince' | 'connectionIdsAwaitingRead'>
-    >(),
-  announcement: z.custom<GithubFeedAnnouncement>(),
-  reviewRequests: z
-    .custom<ReviewRequestWatch>()
-    .default(() => new IgnoringReviewRequestWatch())
-    .describe('Told which open pull requests an owner is asked to review.'),
-  readTimeoutMs: z
-    .number()
-    .positive()
-    .default(10 * 60_000)
-    .describe(
-      'Longest a connection read may run once started; past it the read is cancelled, so a hung read cannot keep later reads of that connection from being enqueued.',
-    ),
-});
 
 /**
  * Retries for a connection read, wherever it starts: scheduled, after connecting, or from a
@@ -114,6 +88,7 @@ export class GithubReconcileWorkflows
   private readonly announcement: GithubFeedAnnouncement;
   private readonly reviewRequestReport: ReviewRequestReport;
   private readonly readTimeoutMs: number;
+  private readonly minReadGapMs: number;
   private registered: {
     connection: ConnectionWorkflow;
     scheduled: ScheduledWorkflow;
@@ -130,6 +105,7 @@ export class GithubReconcileWorkflows
       watch: parsed.reviewRequests,
     });
     this.readTimeoutMs = parsed.readTimeoutMs;
+    this.minReadGapMs = parsed.minReadGapMs;
   }
 
   async activate(): Promise<void> {
@@ -305,7 +281,7 @@ export class GithubReconcileWorkflows
           const now = await DBOS.now();
           await this.enqueueRead({
             connectionId: props.connectionId,
-            delayMs: props.startedAt + minReadGapMs - now,
+            delayMs: props.startedAt + this.minReadGapMs - now,
           });
         }
       },

@@ -29,7 +29,12 @@ class RecordingReviewRequestWatch implements ReviewRequestWatch {
   }
 }
 
-const reconcile = new HeldReconcile();
+/** Far longer than the file runs, so a follow-up read stays waiting and never starts inside a later case. */
+const readGapMs = 60 * 60_000;
+const hookTimeoutMs = 60_000;
+
+/** Nothing is due, so the 15-minute schedule, which fires whenever the wall clock crosses a quarter hour, cannot add a finished read. */
+const reconcile = Object.assign(new HeldReconcile(), { due: [] });
 const watch = new RecordingReviewRequestWatch();
 const requests = new InMemorySyncRequestRepository();
 const workflows = new GithubReconcileWorkflows({
@@ -39,6 +44,7 @@ const workflows = new GithubReconcileWorkflows({
     requests,
   }),
   reviewRequests: watch,
+  minReadGapMs: readGapMs,
   announcement: new LiveGithubFeedAnnouncement({
     liveEvents: new InProcessLiveEvents(),
   }),
@@ -140,7 +146,7 @@ beforeAll(async () => {
   });
   await runtime.launch();
   await workflows.activate();
-});
+}, hookTimeoutMs);
 
 afterAll(async () => {
   reconcile.release();
