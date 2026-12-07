@@ -157,6 +157,33 @@ test('a question that is not open answers 404', async () => {
   expect(response?.status()).toBe(404);
 });
 
+test('a link naming the second artifact of a two-artifact question opens Studio on it', async () => {
+  await studio.open({
+    scenario: 'studio-two',
+    query: `?artifact=${QuestionStudioDriver.SECOND_ARTIFACT_ID}`,
+  });
+
+  await expect(
+    studio.iframeOf({ title: 'Sessions empty state', key: 'A' }),
+  ).toBeVisible();
+  await expect(
+    studio.iframeOf({ title: 'Benches layout', key: 'A' }),
+  ).toHaveCount(0);
+});
+
+test('an unknown or missing artifact in the link opens the first artifact with variants', async () => {
+  for (const query of ['', '?artifact=d0000000-0000-4000-8000-0000000000ff']) {
+    await studio.open({ scenario: 'studio-two', query });
+
+    await expect(
+      studio.iframeOf({ title: 'Benches layout', key: 'A' }),
+    ).toBeVisible();
+    await expect(
+      studio.iframeOf({ title: 'Sessions empty state', key: 'A' }),
+    ).toHaveCount(0);
+  }
+});
+
 test('a signed-out visitor goes to sign in and comes back', async ({
   browser,
   baseURL,
