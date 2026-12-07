@@ -74,9 +74,10 @@ type Forwarder struct {
 	// Dash only while this process is the sender. Nil signals nothing.
 	Holding *Holding
 
-	// Lease, when set, is the reader lease the Forwarder removes as it gives
-	// the claim up. Nil means there is none.
-	Lease *ReaderLease
+	// Lease, when set, is the reader lease keeper the Forwarder suspends while
+	// Dash refuses the key and removes as it gives the claim up. Nil means
+	// there is none.
+	Lease *ReaderLeaseKeeper
 
 	// PollInterval is how often a caught-up Forwarder looks for new files.
 	// Zero means one second.
@@ -141,6 +142,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 				f.say("Dash rejected the bench key, keeping the mailbox and asking again later: %v", err)
 			}
 			rejected = true
+			f.Lease.Suspend(true)
 			failures = 0
 			wait = f.rejectedPoll()
 		case err != nil:
@@ -156,6 +158,7 @@ func (f *Forwarder) Run(ctx context.Context) error {
 			}
 			failures = 0
 			rejected = false
+			f.Lease.Suspend(false)
 		}
 
 		if !sleep(ctx, wait) {

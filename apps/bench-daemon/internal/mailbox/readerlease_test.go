@@ -39,20 +39,38 @@ func readLease(t *testing.T, root string) standards.ReaderLease {
 	return lease
 }
 
+// neverExists fails the test if the file appears within d, checking well inside every renew period the tests use.
+func neverExists(t *testing.T, what, file string, d time.Duration) {
+	t.Helper()
+
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		if fileExists(file) {
+			t.Fatalf("%s: %s exists, want it absent", what, file)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func startKeeper(ctx context.Context, keeper *mailbox.ReaderLeaseKeeper) (done <-chan struct{}) {
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		keeper.Run(ctx)
+	}()
+	return finished
+}
+
 func TestReaderLeaseIsFreshWhileTheClaimIsHeldAndGoneWhenItIsGivenUp(t *testing.T) {
 	r := newRig(t)
 	holding := &mailbox.Holding{}
-	lease := &mailbox.ReaderLease{Root: r.root, Holding: holding, Renew: 2 * time.Millisecond}
+	lease := &mailbox.ReaderLeaseKeeper{Root: r.root, Holding: holding, Renew: 2 * time.Millisecond}
 	forwarder := r.forwarder()
 	forwarder.Holding = holding
 	forwarder.Lease = lease
 
 	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		lease.Run(ctx)
-	}()
+	done := startKeeper(ctx, lease)
 	stop := r.start(t, forwarder)
 
 	waitFor(t, "the lease to be written", func() bool { return fileExists(leaseFile(t, r.root)) })
@@ -72,11 +90,9 @@ func TestReaderLeaseIsFreshWhileTheClaimIsHeldAndGoneWhenItIsGivenUp(t *testing.
 	if fileExists(leaseFile(t, r.root)) {
 		t.Error("the lease is still there after the forwarder gave up the claim")
 	}
+	neverExists(t, "the lease came back while the keeper kept running", leaseFile(t, r.root), 30*time.Millisecond)
 	cancel()
 	<-done
-	if fileExists(leaseFile(t, r.root)) {
-		t.Error("the lease came back after the renewer stopped")
-	}
 }
 
 func TestReaderLeaseIsNotKeptWhileAnotherProcessHoldsTheClaim(t *testing.T) {
@@ -86,40 +102,83 @@ func TestReaderLeaseIsNotKeptWhileAnotherProcessHoldsTheClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	holding := &mailbox.Holding{}
-	lease := &mailbox.ReaderLease{Root: r.root, Holding: holding, Renew: 2 * time.Millisecond}
+	lease := &mailbox.ReaderLeaseKeeper{Root: r.root, Holding: holding, Renew: 2 * time.Millisecond}
 	forwarder := r.forwarder()
 	forwarder.Holding = holding
 	forwarder.Lease = lease
 	r.start(t, forwarder)
 
 	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		lease.Run(ctx)
-	}()
-	time.Sleep(50 * time.Millisecond)
+	done := startKeeper(ctx, lease)
+
+	neverExists(t, "a lease was kept by a process that does not hold the claim", leaseFile(t, r.root), 50*time.Millisecond)
 	cancel()
 	<-done
+}
 
-	if fileExists(leaseFile(t, r.root)) {
-		t.Error("a lease was kept by a process that does not hold the claim")
+func TestReaderLeaseKeeperThatNeverHeldTheClaimLeavesAnotherLeaseInPlace(t *testing.T) {
+	r := newRig(t)
+	file := leaseFile(t, r.root)
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(`{"reader":"bench-daemon"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	keeper := &mailbox.ReaderLeaseKeeper{Root: r.root, Holding: &mailbox.Holding{}, Renew: 2 * time.Millisecond}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := startKeeper(ctx, keeper)
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	<-done
+	keeper.Remove()
+
+	if !fileExists(file) {
+		t.Error("a keeper that never wrote the lease removed another process's lease")
 	}
 }
 
-func TestReaderLeaseExpiresAfterItsTTLWhenTheDaemonIsKilled(t *testing.T) {
+func TestReaderLeaseIsRemovedWhileDashRefusesTheKeyAndWrittenAgainOnceItIsAccepted(t *testing.T) {
+	r := newRig(t)
+	r.useKey("dash_bench_REVOKED")
+	question := r.writeQuestion(t, "s1", "q-1")
+	holding := &mailbox.Holding{}
+	keeper := &mailbox.ReaderLeaseKeeper{Root: r.root, Holding: holding, Renew: 2 * time.Millisecond}
+	forwarder := r.forwarder()
+	forwarder.Holding = holding
+	forwarder.Lease = keeper
+	ctx, cancel := context.WithCancel(t.Context())
+	done := startKeeper(ctx, keeper)
+	stop := r.start(t, forwarder)
+
+	waitFor(t, "the first refusal", func() bool { return r.server.MailboxKeyRefusals() >= 1 })
+	time.Sleep(50 * time.Millisecond)
+	neverExists(t, "the lease was kept while Dash refuses the key", leaseFile(t, r.root), 100*time.Millisecond)
+
+	r.useKey(apiKey)
+	waitFor(t, "the envelope to be sent once the key is accepted", func() bool { return !fileExists(question) })
+	waitFor(t, "the lease to be written again", func() bool { return fileExists(leaseFile(t, r.root)) })
+
+	r.useKey("dash_bench_REVOKED")
+	r.writeQuestion(t, "s1", "q-2")
+	refusals := r.server.MailboxKeyRefusals()
+	waitFor(t, "the key to be refused again", func() bool { return r.server.MailboxKeyRefusals() > refusals })
+	stop()
+	neverExists(t, "the lease came back after the claim was given up", leaseFile(t, r.root), 30*time.Millisecond)
+	cancel()
+	<-done
+}
+
+func TestReaderLeaseIsWrittenWithASixtySecondExpiry(t *testing.T) {
 	root := t.TempDir()
 	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
 	holding := &mailbox.Holding{}
 	holding.Set(true)
-	lease := &mailbox.ReaderLease{Root: root, Holding: holding, Renew: time.Hour, Now: func() time.Time { return now }}
+	lease := &mailbox.ReaderLeaseKeeper{Root: root, Holding: holding, Renew: time.Hour, Now: func() time.Time { return now }}
 
 	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		lease.Run(ctx)
-	}()
+	done := startKeeper(ctx, lease)
 	waitFor(t, "the lease to be written", func() bool { return fileExists(leaseFile(t, root)) })
 
 	want := standards.ReaderLease{
@@ -154,7 +213,18 @@ func TestReaderLeaseFolderIsNotASession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || !fileExists(other) {
-		t.Errorf("readers.d holds %d entries and the lease exists is %v, want the lease alone and untouched", len(entries), fileExists(other))
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	if diff := cmp.Diff([]string{"hooks-relay.json"}, names); diff != "" {
+		t.Errorf("readers.d entries (-want +got):\n%s", diff)
+	}
+	content, err := os.ReadFile(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(content), `{"reader":"hooks-relay"}`; got != want {
+		t.Errorf("hooks-relay.json = %q, want %q", got, want)
 	}
 }

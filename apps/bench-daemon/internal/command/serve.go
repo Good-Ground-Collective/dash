@@ -238,7 +238,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	var polled sync.WaitGroup
 	polled.Go(func() { poller.Run(running) })
 
-	lease := &mailbox.ReaderLease{Root: d.MailboxRoot, Holding: holding, Out: out}
+	lease := &mailbox.ReaderLeaseKeeper{Root: d.MailboxRoot, Holding: holding, Out: out}
 	polled.Go(func() { lease.Run(running) })
 
 	if missionReporter := d.missionReporter(client, reporter, tracker, holding, out); missionReporter != nil {

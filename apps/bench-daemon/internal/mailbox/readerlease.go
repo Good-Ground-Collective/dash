@@ -24,13 +24,14 @@ const (
 	leaseTimeFormat   = "2006-01-02T15:04:05.000Z"
 )
 
-// ReaderLease tells the writers of mailbox envelopes that something reads the
-// mailbox: while Holding is set, Run keeps a lease file in the mailbox root
-// fresh, and Remove deletes it. A lease the daemon never gets to remove, as
-// after a kill, stops counting once its TTL has passed.
+// ReaderLeaseKeeper tells the writers of mailbox envelopes that something reads
+// the mailbox: while Holding is set and Dash accepts the bench key, Run keeps a
+// lease file in the mailbox root fresh, and Remove deletes the file this keeper
+// wrote. A lease the daemon never gets to remove, as after a kill, stops
+// counting once its TTL has passed.
 //
-// A nil *ReaderLease does nothing.
-type ReaderLease struct {
+// A nil *ReaderLeaseKeeper does nothing.
+type ReaderLeaseKeeper struct {
 	// Root is the mailbox root the lease file is kept under.
 	Root string
 
@@ -50,53 +51,79 @@ type ReaderLease struct {
 	// Now is the current time. A nil Now means time.Now.
 	Now func() time.Time
 
-	mu      sync.Mutex
-	written bool
-	failing bool
+	mu        sync.Mutex
+	written   bool
+	suspended bool
+	failing   bool
 }
 
-// Run renews the lease while Holding is set, removes it when the claim is lost,
-// and removes it before returning once ctx ends, which is not an error.
-func (l *ReaderLease) Run(ctx context.Context) {
+// Run renews the lease on its own tick while Holding is set and the lease is
+// not suspended, removes it when either stops holding, and removes it before
+// returning once ctx ends, which is not an error. It does not wait on
+// Holding.Wake: that wake is single-slot and belongs to the pollers, so the
+// lease is first written at most one Renew after the claim is taken.
+func (l *ReaderLeaseKeeper) Run(ctx context.Context) {
 	if l == nil {
 		return
 	}
 	for {
 		l.renewIfHeld()
-		if !sleepUnlessWoken(ctx, orDefault(l.Renew, defaultLeaseRenew), []<-chan struct{}{l.Holding.Wake()}) {
+		if !sleepUnlessWoken(ctx, orDefault(l.Renew, defaultLeaseRenew), nil) {
 			l.Remove()
 			return
 		}
 	}
 }
 
-// Remove deletes the lease, and stops a renewal in flight from writing it again.
-func (l *ReaderLease) Remove() {
+// Suspend stops the lease being kept while Dash refuses the bench key, and
+// removes the file this keeper wrote; Suspend(false) lets the next renewal write
+// it again.
+func (l *ReaderLeaseKeeper) Suspend(suspended bool) {
 	if l == nil {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	l.written = false
-	l.keepGoing(l.remove())
+	l.suspended = suspended
+	if suspended {
+		l.removeIfWritten()
+	}
 }
 
-func (l *ReaderLease) renewIfHeld() {
+// Remove deletes the lease file if this keeper wrote it, so a keeper that never
+// held the claim leaves another process's lease alone, and stops a renewal in
+// flight from writing it again.
+func (l *ReaderLeaseKeeper) Remove() {
+	if l == nil {
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if !l.Holding.Held() {
-		if l.written {
-			l.written = false
-			l.keepGoing(l.remove())
-		}
+	l.removeIfWritten()
+}
+
+func (l *ReaderLeaseKeeper) renewIfHeld() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if !l.Holding.Held() || l.suspended {
+		l.removeIfWritten()
 		return
 	}
 	l.keepGoing(l.write())
 }
 
-func (l *ReaderLease) write() error {
+func (l *ReaderLeaseKeeper) removeIfWritten() {
+	if !l.written {
+		return
+	}
+	l.written = false
+	l.keepGoing(l.remove())
+}
+
+func (l *ReaderLeaseKeeper) write() error {
 	file, err := standards.ReaderFile(l.Root, ReaderName)
 	if err != nil {
 		return err
@@ -121,7 +148,7 @@ func (l *ReaderLease) write() error {
 	return nil
 }
 
-func (l *ReaderLease) remove() error {
+func (l *ReaderLeaseKeeper) remove() error {
 	file, err := standards.ReaderFile(l.Root, ReaderName)
 	if err != nil {
 		return err
@@ -132,7 +159,7 @@ func (l *ReaderLease) remove() error {
 	return nil
 }
 
-func (l *ReaderLease) keepGoing(err error) {
+func (l *ReaderLeaseKeeper) keepGoing(err error) {
 	if err == nil {
 		if l.failing && l.Out != nil {
 			_, _ = fmt.Fprintln(l.Out, "keeping the mailbox reader lease works again")
@@ -146,7 +173,7 @@ func (l *ReaderLease) keepGoing(err error) {
 	l.failing = true
 }
 
-func (l *ReaderLease) now() time.Time {
+func (l *ReaderLeaseKeeper) now() time.Time {
 	if l.Now == nil {
 		return time.Now()
 	}
