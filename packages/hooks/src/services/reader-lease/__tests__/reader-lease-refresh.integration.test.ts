@@ -1,4 +1,5 @@
-import { chmod, readFile, readdir, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { chmod, readFile, readdir, stat, utimes } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -11,11 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import type { RelayOutcome } from '#src/services/heartbeat-relay/heartbeat-relay.js';
 import { TestRelay } from '#src/__tests__/support/test-relay.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { BestEffortReaderLeaseRefresh } from '#src/services/reader-lease/reader-lease-refresh.js';
 
 const start = new Date('2026-12-07T10:00:00.000Z');
+const renewalWaitMs = 2_000;
+const exitWaitMs = 3_000;
 
 /** Reads back the lease the code under test keeps in a scratch mailbox root. */
 class LeaseProbe {
@@ -30,6 +34,17 @@ class LeaseProbe {
       this.state.config.mailboxRoot,
       'hooks-relay',
     );
+  }
+
+  renewedAt(): Date | undefined {
+    try {
+      return new Date(
+        readerLeaseSchema.parse(JSON.parse(readFileSync(this.file, 'utf8')))
+          .renewedAt,
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   freshAfter(ms = 0): boolean {
@@ -163,20 +178,31 @@ describe('BestEffortReaderLeaseRefresh expiry', () => {
   });
 });
 
-/** A relay's scratch state and fake Mission Control, with fake timers on, and the lease the relay keeps. */
+/**
+ * A relay's scratch state and fake Mission Control, and the lease the relay keeps. Only `Date` and
+ * `setInterval` are faked, plus `setTimeout` when `fakeSleeps` is set: the renewer is on an interval,
+ * and the relay's own sleeps and undici's timers stay real unless a test steps them itself, so a
+ * delivery stuck on I/O cannot be run past its timeouts by moving fake time.
+ */
 class RelayLeaseRig {
   readonly state = new ScratchState();
   readonly probe = new LeaseProbe(this.state);
   readonly ingest: FakeIngest;
+  private readonly fakeSleeps: boolean;
 
-  private constructor(ingest: FakeIngest) {
-    this.ingest = ingest;
-    TestRelay.bind({ state: this.state, ingest });
+  private constructor(props: { ingest: FakeIngest; fakeSleeps: boolean }) {
+    this.ingest = props.ingest;
+    this.fakeSleeps = props.fakeSleeps;
+    TestRelay.bind({ state: this.state, ingest: props.ingest });
   }
 
   async tearDown(): Promise<void> {
     try {
-      await FakeTimers.runUntil(TestRelay.settled());
+      if (this.fakeSleeps) {
+        await FakeTimers.runUntil(TestRelay.settled());
+      } else {
+        await TestRelay.settled();
+      }
     } finally {
       vi.restoreAllMocks();
       vi.useRealTimers();
@@ -185,19 +211,80 @@ class RelayLeaseRig {
     }
   }
 
-  /** Lets ten seconds of fake time pass `steps` times, each followed by real turns for the relay's I/O, and expects the lease fresh after each. */
+  /**
+   * Moves fake time forward ten seconds `steps` times. After each, waits for the renewer's tick at that
+   * moment to rewrite the lease, which a relay that renews only after its delivery passes never does
+   * while delivery is stuck, and expects it fresh.
+   */
   async expectFreshEveryTenSeconds(steps: number): Promise<void> {
     for (let step = 0; step < steps; step += 1) {
       await vi.advanceTimersByTimeAsync(10_000);
-      await FakeTimers.untilTurnsPass(20);
+      await this.keepLockRecent();
+      await this.untilRenewedSince(new Date());
 
       expect(this.probe.freshAfter()).toBe(true);
     }
   }
 
-  static async start(): Promise<RelayLeaseRig> {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
-    return new RelayLeaseRig(await FakeIngest.start());
+  /**
+   * Resolves with the relay's outcome. Its idle exit reads fake `Date`, which stands still, so fake time
+   * moves on 100 ms at a time between real turns until the relay has finished.
+   */
+  async untilExit(running: Promise<RelayOutcome>): Promise<RelayOutcome> {
+    let settled = false;
+    const markSettled = (): void => {
+      settled = true;
+    };
+    running.then(markSettled, markSettled);
+
+    const waitingSince = performance.now();
+    while (!settled) {
+      if (performance.now() - waitingSince > exitWaitMs) {
+        throw new Error(
+          'The relay did not exit once Mission Control answered.',
+        );
+      }
+      await vi.advanceTimersByTimeAsync(100);
+      await this.keepLockRecent();
+      await FakeTimers.untilTurnsPass(1);
+    }
+    return running;
+  }
+
+  /**
+   * The relay lock reads a pid file older than the boot, by fake `Date` minus the uptime, as left over
+   * and not held. Fake time moving ninety seconds on would put a freshly booted machine past that, so
+   * the lock file is touched at the new fake time, as a relay that kept running on a real clock would.
+   */
+  private async keepLockRecent(): Promise<void> {
+    const now = new Date();
+    await utimes(this.state.config.relayPidPath, now, now).catch(() => {
+      return;
+    });
+  }
+
+  private async untilRenewedSince(moment: Date): Promise<void> {
+    const waitingSince = performance.now();
+    while ((this.probe.renewedAt()?.getTime() ?? 0) < moment.getTime()) {
+      if (performance.now() - waitingSince > renewalWaitMs) {
+        throw new Error(
+          `The lease was not renewed since ${moment.toISOString()}; it was last renewed at ${this.probe.renewedAt()?.toISOString() ?? 'never'}.`,
+        );
+      }
+      await FakeTimers.untilTurnsPass(1);
+    }
+  }
+
+  static async start(props: { fakeSleeps: boolean }): Promise<RelayLeaseRig> {
+    vi.useFakeTimers({
+      toFake: props.fakeSleeps
+        ? ['setTimeout', 'setInterval', 'Date']
+        : ['setInterval', 'Date'],
+    });
+    return new RelayLeaseRig({
+      ingest: await FakeIngest.start(),
+      fakeSleeps: props.fakeSleeps,
+    });
   }
 }
 
@@ -205,7 +292,7 @@ describe('OutboxHeartbeatRelay reader lease', () => {
   let rig: RelayLeaseRig;
 
   beforeEach(async () => {
-    rig = await RelayLeaseRig.start();
+    rig = await RelayLeaseRig.start({ fakeSleeps: true });
   });
 
   afterEach(async () => {
@@ -250,7 +337,7 @@ describe('OutboxHeartbeatRelay reader lease while delivery is stuck', () => {
   let rig: RelayLeaseRig;
 
   beforeEach(async () => {
-    rig = await RelayLeaseRig.start();
+    rig = await RelayLeaseRig.start({ fakeSleeps: false });
     await rig.state.writeTurns(1);
   });
 
@@ -266,7 +353,7 @@ describe('OutboxHeartbeatRelay reader lease while delivery is stuck', () => {
     await rig.expectFreshEveryTenSeconds(9);
 
     await rig.ingest.restart();
-    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await rig.untilExit(running)).toBe('drained');
   });
 
   it('keeps the lease fresh for ninety seconds while one delivery stays unanswered', async () => {
@@ -277,6 +364,6 @@ describe('OutboxHeartbeatRelay reader lease while delivery is stuck', () => {
     await rig.expectFreshEveryTenSeconds(9);
 
     rig.ingest.releaseResponses();
-    expect(await FakeTimers.runUntil(running)).toBe('drained');
+    expect(await rig.untilExit(running)).toBe('drained');
   });
 });

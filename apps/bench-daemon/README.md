@@ -314,9 +314,10 @@ exactly as the hooks' relay does, so either can take over from the other.
   seconds with an expiry 60 seconds ahead, so a writer of an `agent.question`
   can tell the mailbox is read. It deletes the file when it gives up the claim
   or stops, and while Dash refuses the bench key, because questions cannot reach
-  Dash then; the next successful pass writes it again. A daemon killed without cleanup stops counting once the expiry
-  passes. The folder is not a session, and the forwarder never lists it. The
-  format is in the standards package, "Session mailbox: readers".
+  Dash then; the next successful pass writes it again. A daemon killed without
+  cleanup stops counting once the expiry passes. The folder is not a session,
+  and the forwarder never lists it. The format is in the standards package,
+  "Session mailbox: readers".
 
 ### Bringing answers back and caching "I'm away"
 

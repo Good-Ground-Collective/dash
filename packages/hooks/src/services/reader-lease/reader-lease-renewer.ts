@@ -34,6 +34,8 @@ export class ReaderLeaseRenewer {
   private timer: NodeJS.Timeout | undefined;
   private renewing: Promise<void> = Promise.resolve();
   private running = false;
+  private inFlight = false;
+  private due = false;
 
   constructor(props: ReaderLeaseRenewerProps) {
     const valid = readerLeaseRenewerPropsSchema.parse(props);
@@ -43,16 +45,20 @@ export class ReaderLeaseRenewer {
     this.holdsLock = valid.holdsLock;
   }
 
-  /** Renews now, then every `intervalMs`, until `stop`. */
+  /** Renews now, then every `intervalMs` until `stop`; a tick that finds a renewal in flight runs one more right after it, never two at once. */
   start(): void {
     this.running = true;
     this.tick();
+    this.timer = setInterval(() => {
+      this.tick();
+    }, this.intervalMs);
+    this.timer.unref();
   }
 
   /** Stops renewing and waits for a renewal in flight. Stopping twice is fine. */
   async stop(): Promise<void> {
     this.running = false;
-    clearTimeout(this.timer);
+    clearInterval(this.timer);
     await this.renewing;
   }
 
@@ -69,14 +75,22 @@ export class ReaderLeaseRenewer {
   }
 
   private tick(): void {
-    this.renewing = this.renew().then(() => {
-      if (this.running) {
-        this.timer = setTimeout(() => {
-          this.tick();
-        }, this.intervalMs);
-        this.timer.unref();
+    this.due = true;
+    if (!this.inFlight) {
+      this.inFlight = true;
+      this.renewing = this.renewWhileDue();
+    }
+  }
+
+  private async renewWhileDue(): Promise<void> {
+    try {
+      while (this.due) {
+        this.due = false;
+        await this.renew();
       }
-    });
+    } finally {
+      this.inFlight = false;
+    }
   }
 
   private async renew(): Promise<void> {

@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 
 import { ReaderLeases } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -244,5 +245,57 @@ describe('dash-hooks reader lease on every hook event', () => {
     await HookLease.renew();
 
     expect(HookLease.fresh()).toBe(false);
+  });
+});
+
+/** A hook run in this process through `DashHooksCommand.main`, against the scenario's scratch state. */
+class HookRun {
+  /** A tool call the heartbeat mapper writes nothing for, so the lease is the only thing the hook leaves. */
+  static async execute(): Promise<void> {
+    vi.stubEnv('DASH_STATE_DIR', scenario.state.directory);
+    vi.stubEnv('AGENTIC_STATE_DIR', scenario.state.config.mailboxRoot);
+    // SAFETY: the hook only reads `isTTY` and the stream's text, which this readable provides.
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue(
+      Object.assign(Readable.from([scenario.stdin({ toolName: 'Read' })]), {
+        isTTY: false,
+      }) as typeof process.stdin,
+    );
+
+    await DashHooksCommand.main(['pre-tool-use']);
+  }
+}
+
+describe('dash-hooks hook path keeps the reader lease', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: HookLease.NOW });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it('writes the lease for a hook event that writes no heartbeat when the relay is configured', async () => {
+    await HookLease.configureRelay();
+
+    await HookRun.execute();
+
+    expect(await scenario.state.heartbeats(AskScenario.SESSION)).toEqual([]);
+    expect(HookLease.fresh(9 * 60_000)).toBe(true);
+  });
+
+  it('logs a failed renewal under reader-lease and still completes the hook', async () => {
+    await HookLease.configureRelay();
+    vi.spyOn(HookReaderLease, 'renew').mockRejectedValue(
+      new Error('disk is full'),
+    );
+
+    await HookRun.execute();
+
+    expect(await scenario.state.log()).toMatch(/ reader-lease pid=\d+ /);
+    expect(await scenario.state.log()).toContain('disk is full');
+    expect(process.exitCode).toBe(0);
   });
 });

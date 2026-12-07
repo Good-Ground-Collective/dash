@@ -22,6 +22,9 @@ export class RelaySleeps {
     const relay = OutboxHeartbeatRelay as unknown as {
       sleep: (ms: number) => Promise<void>;
     };
+    if (vi.isMockFunction(relay.sleep)) {
+      vi.mocked(relay.sleep).mockRestore();
+    }
     const sleep = relay.sleep.bind(relay);
     vi.spyOn(relay, 'sleep').mockImplementation(async (ms) => {
       RelaySleeps.SLEEPING.count += 1;
