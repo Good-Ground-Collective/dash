@@ -59,9 +59,9 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * throws after forgetting the hashes it was believed to hold, every file stays, and the next pass
  * checks and uploads again, unless the 409 names artifacts that no envelope waiting in the question's
  * session will supply: the `agent.question` files naming those are renamed aside and logged as
- * `QuestionArtifactMissingError`, and the rest of the batch is sent again. The same happens up front to
- * every waiting `agent.question` that names an artifact whose envelope was rejected locally, since that
- * artifact will never arrive and Mission Control would answer 409 for it on every pass.
+ * `QuestionArtifactMissingError`, and the rest of the batch is sent again. A question is never set aside
+ * before Mission Control has answered 409 for it, since it may hold an accepted earlier version of an
+ * artifact whose newer version was rejected locally.
  * An `agent.question` refused or set aside is answered in its inbox as `QuestionRefusals` says.
  */
 export class MailboxDelivery {
@@ -103,15 +103,7 @@ export class MailboxDelivery {
       for (const entry of batch.filter(({ file }) => rejected.has(file))) {
         artifacts.reject(entry);
       }
-      const sendable: WaitingEnvelope[] = [];
-      for (const entry of batch.filter(({ file }) => !rejected.has(file))) {
-        const ids = artifacts.rejectedNamedBy(entry);
-        if (ids.length > 0) {
-          await this.setAsideQuestion(entry, ids);
-        } else {
-          sendable.push(entry);
-        }
-      }
+      const sendable = batch.filter(({ file }) => !rejected.has(file));
 
       if (sendable.length > 0) {
         await this.sendBatch(sendable, artifacts);
@@ -210,32 +202,28 @@ export class MailboxDelivery {
     });
   }
 
-  /** Tells the question's agent it was refused, then sets the file aside. A refusal that cannot be written leaves the file in the outbox. */
+  /** Tells the question's agent it was refused, then sets the file aside whether or not the refusal could be written. */
   private async refuseThenSetAside(props: {
     entry: WaitingEnvelope;
     reason: string;
     issues: QuestionIssue[];
     describe: (movedTo: string) => Error;
   }): Promise<void> {
-    const written = await this.tryRefuse({ ...props, ...props.entry });
-    if (written) {
-      await this.outbox.setAside(props.entry.file, props.describe);
-    }
+    await this.refuseOrLog({ ...props, ...props.entry });
+    await this.outbox.setAside(props.entry.file, props.describe);
   }
 
-  /** Writes the refusal and answers whether it is written. One that cannot be written is logged and leaves only that file in the outbox, to be tried again on the next pass, so one session's unwritable inbox never holds up the others. */
-  private async tryRefuse(props: {
+  /** Writes the refusal. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: an inbox that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
+  private async refuseOrLog(props: {
     file: string;
     envelope: unknown;
     reason: string;
     issues: QuestionIssue[];
-  }): Promise<boolean> {
+  }): Promise<void> {
     try {
       await this.refusals.refuse(props);
-      return true;
     } catch (cause) {
       this.log.failure({ event: 'relay', cause, now: new Date() });
-      return false;
     }
   }
 
@@ -335,9 +323,7 @@ export class MailboxDelivery {
           now: new Date(),
         });
         const envelope = batch[index]?.envelope;
-        if (!(await this.tryRefuse({ file, envelope, ...result }))) {
-          continue;
-        }
+        await this.refuseOrLog({ file, envelope, ...result });
       }
       await rm(file, { force: true });
     }

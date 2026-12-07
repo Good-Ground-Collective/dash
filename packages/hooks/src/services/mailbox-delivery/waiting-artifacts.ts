@@ -22,13 +22,12 @@ const questionEnvelopeSchema = z.object({
 });
 
 /**
- * Which `agent.artifact` envelopes are waiting in each session's outbox during one delivery, and which of
- * them were rejected locally, so an `agent.question` naming an artifact that will never arrive can be
- * told apart from one whose artifact is still on its way. An artifact is identified by its session and id.
+ * Which `agent.artifact` envelopes are waiting in each session's outbox during one delivery, less the ones
+ * rejected locally, so an `agent.question` Mission Control answers 409 for can be told apart: one naming an
+ * artifact that will never arrive from one whose artifact is still on its way. An artifact is identified by its session and id.
  */
 export class WaitingArtifacts {
   private readonly counts = new Map<string, number>();
-  private readonly rejected = new Set<string>();
 
   constructor(waiting: readonly WaitingEnvelope[]) {
     for (const entry of waiting) {
@@ -46,16 +45,7 @@ export class WaitingArtifacts {
     if (id !== undefined) {
       const key = WaitingArtifacts.key(entry.file, id);
       this.counts.set(key, Math.max(0, (this.counts.get(key) ?? 0) - 1));
-      this.rejected.add(key);
     }
-  }
-
-  /** The ids of artifacts this `agent.question` names that were rejected and have no other envelope waiting. */
-  rejectedNamedBy(entry: WaitingEnvelope): string[] {
-    return WaitingArtifacts.named(entry).filter((id) => {
-      const key = WaitingArtifacts.key(entry.file, id);
-      return this.rejected.has(key) && !this.isWaiting(key);
-    });
   }
 
   /** The ids, among those given, that this `agent.question` names and no envelope waits to supply. */

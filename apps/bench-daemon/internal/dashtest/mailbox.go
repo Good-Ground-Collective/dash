@@ -24,6 +24,7 @@ type mailboxStore struct {
 	deliveries  int
 	owners      map[string]string
 	refusals    map[string]string
+	stored      map[string]bool
 	questions   []string
 	artifacts   []string
 	refusedKeys int
@@ -171,6 +172,15 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if gone := s.mailbox.unstoredArtifacts(body.Messages); len(gone) > 0 {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"statusCode": http.StatusConflict, "code": "ARTIFACT_CONTENT_MISSING", "error": "Conflict",
+			"message": "An artifact the batch names has not arrived.", "hashes": []string{}, "artifactIds": gone,
+		})
+		return
+	}
+
 	s.mailbox.batches = append(s.mailbox.batches, len(body.Messages))
 	s.mailbox.reporters = append(s.mailbox.reporters, r.PathValue("reporterName"))
 	if s.mailbox.owners == nil {
@@ -183,6 +193,44 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 		results = append(results, s.mailbox.judge(key, message))
 	}
 	_, _ = fmt.Fprintf(w, `{"results":[%s]}`, strings.Join(results, ","))
+}
+
+// unstoredArtifacts lists the artifact ids the agent.question envelopes among
+// messages name that Dash has not stored and no agent.artifact in the same
+// batch supplies, as Mission Control answers 409 for them.
+func (m *mailboxStore) unstoredArtifacts(messages []json.RawMessage) []string {
+	supplied := map[string]bool{}
+	var named []string
+	for _, message := range messages {
+		var envelope struct {
+			Kind    string `json:"kind"`
+			Payload struct {
+				ArtifactID string `json:"artifactId"`
+				Artifacts  []struct {
+					ArtifactID string `json:"artifactId"`
+				} `json:"artifacts"`
+			} `json:"payload"`
+		}
+		if err := json.Unmarshal(message, &envelope); err != nil {
+			continue
+		}
+		switch envelope.Kind {
+		case "agent.artifact":
+			supplied[envelope.Payload.ArtifactID] = true
+		case "agent.question":
+			for _, artifact := range envelope.Payload.Artifacts {
+				named = append(named, artifact.ArtifactID)
+			}
+		}
+	}
+
+	var gone []string
+	for _, id := range named {
+		if !m.stored[id] && !supplied[id] && !slices.Contains(gone, id) {
+			gone = append(gone, id)
+		}
+	}
+	return gone
 }
 
 // namedContent lists the valid content hashes the agent.artifact envelopes
@@ -252,6 +300,7 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 	}
 	m.owners[envelope.ID] = key
 	if envelope.Kind == "agent.artifact" {
+		m.storeArtifact(message)
 		m.artifacts = append(m.artifacts, envelope.ID)
 		return fmt.Sprintf(`{"outcome":"created","artifactId":%q}`, envelope.ID)
 	}
@@ -281,4 +330,21 @@ func invalidContentHash(message json.RawMessage) bool {
 		}
 	}
 	return false
+}
+
+// storeArtifact remembers the artifact id an agent.artifact carries, which is
+// not the envelope's own id.
+func (m *mailboxStore) storeArtifact(message json.RawMessage) {
+	var envelope struct {
+		Payload struct {
+			ArtifactID string `json:"artifactId"`
+		} `json:"payload"`
+	}
+	if err := json.Unmarshal(message, &envelope); err != nil {
+		return
+	}
+	if m.stored == nil {
+		m.stored = map[string]bool{}
+	}
+	m.stored[envelope.Payload.ArtifactID] = true
 }

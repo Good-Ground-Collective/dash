@@ -109,7 +109,7 @@ describe('MailboxDelivery refused questions', () => {
 });
 
 describe('MailboxDelivery when a refusal cannot be written', () => {
-  it('keeps only that question and still delivers the other sessions', async () => {
+  it('deletes that question after logging, and still delivers the other sessions', async () => {
     const stuckId = '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8c55';
     ingest.invalidMailboxIds.set(stuckId, 'malformed');
     const stuck = await state.writeEnvelope(
@@ -130,7 +130,8 @@ describe('MailboxDelivery when a refusal cannot be written', () => {
 
     await DeliveryFixture.delivery().deliverAll();
 
-    expect(await TestRelay.exists(stuck)).toBe(true);
+    expect(await TestRelay.exists(stuck)).toBe(false);
+    expect(await state.relayLog()).toContain('EEXIST');
     expect(await TestRelay.exists(other)).toBe(false);
     expect(ingest.mailboxIds).toContain('q-other');
   });

@@ -166,9 +166,9 @@ func (f *Forwarder) noteRejected(session, artifactID string) {
 // artifact that was rejected locally, since that artifact will never arrive
 // and Dash would answer 409 for the question on every pass. Each is answered
 // in its session's inbox as refused, with an issue at the path that names the
-// artifact, and only then set aside, so a refusal that cannot be written
-// leaves the file in the outbox to be tried again on the next pass, without
-// holding up the rest. It answers the files still to send.
+// artifact, and only then set aside. A refusal that cannot be written
+// is logged and does not stop the file being set aside. It answers the files
+// still to send.
 func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[string]struct{}) []envelopeFile {
 	if len(f.rejected) == 0 {
 		return batch
@@ -204,21 +204,18 @@ func (f *Forwarder) refuseMissingArtifacts(batch []envelopeFile, ignored map[str
 			continue
 		}
 
-		if f.tryRefuseQuestion(file, "artifact-missing", issues) {
-			f.setAside(file.path, errArtifactNeverArrives, ignored)
-		}
+		f.refuseOrLog(file, "artifact-missing", issues)
+		f.setAside(file.path, errArtifactNeverArrives, ignored)
 	}
 	return kept
 }
 
-// tryRefuseQuestion writes the refusal and answers whether it is written. One
-// that cannot be written is logged and leaves only that file in the outbox, to
-// be tried again on the next pass, so one session's unwritable inbox never
-// holds up the others.
-func (f *Forwarder) tryRefuseQuestion(file envelopeFile, reason string, issues []dash.HeartbeatIssue) bool {
+// refuseOrLog writes the refusal. One that cannot be written is logged and the
+// caller goes on to set the file aside or delete it all the same: an inbox that
+// cannot be written cannot carry an answer either, and a lasting fault must not
+// keep a file, and the sender, busy for ever.
+func (f *Forwarder) refuseOrLog(file envelopeFile, reason string, issues []dash.HeartbeatIssue) {
 	if err := f.refuseQuestion(file, reason, issues); err != nil {
-		f.logRelay("could not tell the agent its question was refused, so %s stays in the outbox: %v", file.path, err)
-		return false
+		f.logRelay("could not tell the agent its question in %s was refused: %v", file.path, err)
 	}
-	return true
 }

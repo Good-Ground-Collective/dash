@@ -82,7 +82,7 @@ func TestForwarderNeverReplacesAnAnswerAlreadyInTheInbox(t *testing.T) {
 	}
 }
 
-func TestForwarderKeepsTheOutboxFileWhenTheRefusalCannotBeWritten(t *testing.T) {
+func TestForwarderLogsAndDeletesTheFileWhenTheRefusalCannotBeWritten(t *testing.T) {
 	r := newRig(t)
 	r.server.RefuseMailboxID(refusedQuestion, "malformed")
 	path := r.write(t, refusedSession, refusedQuestion+".json", sessionQuestion(""))
@@ -91,12 +91,10 @@ func TestForwarderKeepsTheOutboxFileWhenTheRefusalCannotBeWritten(t *testing.T) 
 	}
 	r.start(t, r.forwarder())
 
-	waitFor(t, "the refused question to be sent again after the failed write", func() bool {
-		return strings.Count(r.log.text(), "Dash refused the mailbox envelope") > 1
-	})
+	waitFor(t, "the refused file to be deleted", func() bool { return !fileExists(path) })
 
-	if !fileExists(path) {
-		t.Error("the outbox file was deleted although its refusal could not be written")
+	if got := r.log.text(); !strings.Contains(got, "was refused") {
+		t.Errorf("relay log = %q, want it to log the refusal that could not be written", got)
 	}
 }
 
@@ -154,7 +152,26 @@ func TestForwarderStopsRefusingAfterTheAgentPublishesACorrectedArtifact(t *testi
 	}
 }
 
-func TestForwarderDeliversAnotherSessionWhileOneInboxCannotBeWritten(t *testing.T) {
+func TestForwarderSendsAQuestionWhoseArtifactDashHoldsAnEarlierVersionOf(t *testing.T) {
+	r := newRig(t)
+	good := r.writeContent(t, refusedSession, "# first")
+	r.write(t, refusedSession, "a-1.json", artifactEnvelope("a-1", artifactOne, 1, refusedSession, good))
+	r.start(t, r.contentForwarder())
+	waitFor(t, "the first version to be taken", func() bool { return len(r.server.MailboxArtifacts()) == 1 })
+
+	r.server.RefuseArtifactUploads(http.StatusUnprocessableEntity, "too-large")
+	bad := r.writeContent(t, refusedSession, "# second, too big")
+	rejected := r.write(t, refusedSession, "a-2.json", artifactEnvelope("a-2", artifactOne, 2, refusedSession, bad))
+	waitFor(t, "the second version to be rejected", func() bool { return !fileExists(rejected) })
+	r.write(t, refusedSession, refusedQuestion+".json", sessionQuestion(`,"artifacts":[{"artifactId":"`+artifactOne+`"}]`))
+
+	waitFor(t, "the question to be sent", func() bool { return len(r.server.MailboxQuestions()) == 1 })
+	if fileExists(r.answerFile()) {
+		t.Error("the question was refused although Dash holds an accepted version of its artifact")
+	}
+}
+
+func TestForwarderDeliversAnotherSessionAndDropsTheFileWhoseInboxCannotBeWritten(t *testing.T) {
 	r := newRig(t)
 	r.server.RefuseMailboxID(refusedQuestion, "malformed")
 	stuck := r.write(t, refusedSession, refusedQuestion+".json", sessionQuestion(""))
@@ -166,9 +183,7 @@ func TestForwarderDeliversAnotherSessionWhileOneInboxCannotBeWritten(t *testing.
 
 	waitFor(t, "the other session's question to be delivered", func() bool { return !fileExists(other) })
 
-	if !fileExists(stuck) {
-		t.Error("the question whose refusal could not be written was deleted")
-	}
+	waitFor(t, "the question whose refusal cannot be written to be deleted", func() bool { return !fileExists(stuck) })
 	if got := r.server.MailboxQuestions(); !slices.Contains(got, firstQuestion) {
 		t.Errorf("Dash stored %v, want it to hold %s from the other session", got, firstQuestion)
 	}

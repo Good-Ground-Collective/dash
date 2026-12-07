@@ -119,16 +119,29 @@ func (f *Forwarder) deliver(ctx context.Context, batch []envelopeFile, ignored m
 		return f.deliverEach(ctx, batch, ignored)
 	case dash.ContentMissing(err) && len(batch) > 1:
 		return f.deliverKeepingMissing(ctx, batch, ignored)
+	case dash.ContentMissing(err):
+		return f.refuseIfArtifactGone(batch[0], err, ignored)
 	}
 	return err
 }
 
-// setAsideOversized answers a question too large for Dash as refused, then sets
-// its file aside. When the refusal cannot be written the file stays.
-func (f *Forwarder) setAsideOversized(file envelopeFile, cause error, ignored map[string]struct{}) {
-	if f.tryRefuseQuestion(file, "too-large", nil) {
-		f.setAside(file.path, cause, ignored)
+// refuseIfArtifactGone handles an envelope Dash answered 409 for on its own.
+// Only then is an artifact the question names known to be missing from Dash,
+// rather than held at an earlier accepted version. When that artifact was
+// rejected here and nothing waiting will replace it, the question is refused
+// and set aside; otherwise the 409 stands and the file is tried again.
+func (f *Forwarder) refuseIfArtifactGone(file envelopeFile, cause error, ignored map[string]struct{}) error {
+	if kept := f.refuseMissingArtifacts([]envelopeFile{file}, ignored); len(kept) > 0 {
+		return cause
 	}
+	return nil
+}
+
+// setAsideOversized answers a question too large for Dash as refused, then sets
+// its file aside, whether or not the refusal could be written.
+func (f *Forwarder) setAsideOversized(file envelopeFile, cause error, ignored map[string]struct{}) {
+	f.refuseOrLog(file, "too-large", nil)
+	f.setAside(file.path, cause, ignored)
 }
 
 // deliverEach sends the envelopes one at a time and stops at the first error.
@@ -171,11 +184,6 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 	if err != nil {
 		return err
 	}
-	batch = f.refuseMissingArtifacts(batch, ignored)
-	if len(batch) == 0 {
-		return nil
-	}
-
 	envelopes := make([]json.RawMessage, len(batch))
 	for i, file := range batch {
 		envelopes[i] = file.raw
@@ -204,9 +212,7 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 	for i, result := range results {
 		if result.Outcome == dash.OutcomeInvalid {
 			f.logRelay("Dash refused the mailbox envelope in %s (%s): %s", batch[i].path, result.Reason, describeIssues(result.Issues))
-			if !f.tryRefuseQuestion(batch[i], result.Reason, result.Issues) {
-				continue
-			}
+			f.refuseOrLog(batch[i], result.Reason, result.Issues)
 		}
 		if err := os.Remove(batch[i].path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("delete the acknowledged %s: %w", batch[i].path, err)
