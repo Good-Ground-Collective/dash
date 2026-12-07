@@ -11,6 +11,7 @@ export interface StubAskArtifact {
   version: number;
   versions: number;
   openComments: number;
+  history?: { version: number; versionId: string }[];
   variants: {
     key: string;
     label: string;

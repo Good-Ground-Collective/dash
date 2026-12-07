@@ -1,0 +1,176 @@
+import { expect, type Page, test } from '@playwright/test';
+import { QuestionStudioDriver } from './support/live/needs-you/question-studio-driver.ts';
+
+test.describe.configure({ mode: 'serial' });
+
+const questionId = QuestionStudioDriver.QUESTION_ID;
+const ids = QuestionStudioDriver.VERSION_IDS;
+
+let page: Page;
+let studio: QuestionStudioDriver;
+
+test.beforeAll(async ({ browser, baseURL }, testInfo) => {
+  studio = await QuestionStudioDriver.begin({ browser, baseURL, testInfo });
+  page = studio.page;
+});
+
+test('renders full width, outside the 72rem content cap', async () => {
+  await studio.open();
+
+  await studio.expectFrames();
+  const box = await studio.studio().boundingBox();
+  expect(box?.x).toBe(0);
+  expect(box?.width).toBe(1440);
+});
+
+test('the top bar has the way back, the question, who asked and when, and the switches', async () => {
+  await studio.open();
+
+  const bar = studio.topBar();
+  await expect(bar.getByRole('link', { name: 'Needs you' })).toHaveAttribute(
+    'href',
+    '/?needsYou=open',
+  );
+  await expect(bar.getByRole('heading', { level: 1 })).toHaveText(
+    'Which layout should the Benches page use?',
+  );
+  await expect(bar.locator('[data-part="studio-byline"]')).toHaveText(
+    /^juniper · dash · #222 · asked \d+m ago$/u,
+  );
+  for (const name of ['Compare', 'A only', 'B only', 'Compact', 'Wide']) {
+    await expect(bar.getByRole('button', { name, exact: true })).toBeEnabled();
+  }
+  await expect(
+    bar.getByRole('button', { name: 'Compare', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    bar.getByRole('button', { name: 'v3 of 3', exact: true }),
+  ).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Comment' })).toHaveCount(0);
+});
+
+test('Compare shows each variant in a labelled frame, with Recommended and Choose this', async () => {
+  await studio.open();
+  await studio.expectFrames();
+
+  const a = studio.column('A');
+  await expect(a).toContainText('A · Dense table');
+  await expect(a).toContainText('Recommended');
+  await expect(a).toContainText('Benches layout · sandboxed');
+  await expect(a.getByRole('button', { name: /^Choose this/u })).toBeVisible();
+  const b = studio.column('B');
+  await expect(b).toContainText('B · Grouped by bench');
+  await expect(b).not.toContainText('Recommended');
+  await expect(b.getByRole('button', { name: /^Choose this/u })).toBeVisible();
+  await expect(studio.iframe('A')).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(studio.iframe('B')).toHaveAttribute(
+    'src',
+    new RegExp(`/v/${ids.v3}/B\\?`, 'u'),
+  );
+});
+
+test('compact frames render at 420 px and wide frames fill the column', async () => {
+  await studio.open();
+  await studio.expectFrames();
+
+  const compact = await studio.iframe('A').boundingBox();
+  expect(compact?.width).toBe(420);
+  await expect(studio.iframe('A')).toHaveAttribute('src', /width=420/u);
+
+  await studio
+    .topBar()
+    .getByRole('button', { name: 'Wide', exact: true })
+    .click();
+  await expect(studio.iframe('A')).not.toHaveAttribute('src', /width=/u);
+  await studio.expectFrames();
+  const wide = await studio.iframe('A').boundingBox();
+  const column = await studio.column('A').boundingBox();
+  expect(wide?.width).toBeGreaterThan(420);
+  expect(wide?.width).toBeLessThanOrEqual(column?.width ?? 0);
+
+  await studio
+    .topBar()
+    .getByRole('button', { name: 'Compact', exact: true })
+    .click();
+  expect((await studio.iframe('A').boundingBox())?.width).toBe(420);
+});
+
+test('A only and B only show one variant alone, and Compare brings both back', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  const bar = studio.topBar();
+
+  await bar.getByRole('button', { name: 'B only', exact: true }).click();
+  await expect(studio.column('A')).toHaveCount(0);
+  await expect(studio.column('B')).toHaveCount(1);
+  await expect(
+    studio
+      .frame('B')
+      .getByRole('heading', { name: 'Layout B: Grouped by bench' }),
+  ).toBeVisible();
+
+  await bar.getByRole('button', { name: 'A only', exact: true }).click();
+  await expect(studio.column('B')).toHaveCount(0);
+  await expect(studio.column('A')).toHaveCount(1);
+
+  await bar.getByRole('button', { name: 'Compare', exact: true }).click();
+  await expect(studio.column('A')).toHaveCount(1);
+  await expect(studio.column('B')).toHaveCount(1);
+});
+
+test('an older version loads in every frame and marks the view, and the newest comes back', async () => {
+  await studio.open();
+  await studio.expectFrames();
+  const bar = studio.topBar();
+
+  await bar.getByRole('button', { name: 'v3 of 3', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'v1', exact: true }).click();
+
+  await expect(page.locator('[data-part="studio-viewing"]')).toContainText(
+    'Viewing v1 of 3',
+  );
+  await expect(
+    bar.getByRole('button', { name: 'v1 of 3', exact: true }),
+  ).toBeVisible();
+  for (const key of ['A', 'B'] as const) {
+    await expect(studio.iframe(key)).toHaveAttribute(
+      'src',
+      new RegExp(`/v/${ids.v1}/${key}\\?`, 'u'),
+    );
+  }
+
+  await page.getByRole('button', { name: 'Back to v3' }).click();
+  await expect(page.locator('[data-part="studio-viewing"]')).toHaveCount(0);
+  await expect(studio.iframe('A')).toHaveAttribute(
+    'src',
+    new RegExp(`/v/${ids.v3}/A\\?`, 'u'),
+  );
+});
+
+test('a question that is not open answers 404', async () => {
+  await studio.open();
+
+  const response = await page.goto(
+    '/questions/c0000000-0000-4000-8000-0000000000ff',
+  );
+
+  expect(response?.status()).toBe(404);
+});
+
+test('a signed-out visitor goes to sign in and comes back', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  const visitor = await context.newPage();
+
+  await visitor.goto(`/questions/${questionId}`);
+
+  await expect(visitor).toHaveURL(
+    new RegExp(
+      `/sign-in\\?returnTo=${encodeURIComponent(`/questions/${questionId}`)}$`,
+      'u',
+    ),
+  );
+  await context.close();
+});

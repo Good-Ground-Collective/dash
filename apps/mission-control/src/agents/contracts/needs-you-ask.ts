@@ -39,6 +39,25 @@ export const needsYouAskArtifactSchema = z.object({
     .number()
     .int()
     .describe('How many of the comments on the artifact are still open.'),
+  history: z
+    .array(
+      z.object({
+        version: z.number().int(),
+        versionId: z.uuid(),
+        variants: z
+          .array(
+            z.object({
+              key: z.string(),
+              label: z.string(),
+              description: z.string().optional(),
+            }),
+          )
+          .describe('The variants that version offers, in its order.'),
+      }),
+    )
+    .describe(
+      'Every accepted version, oldest first, so Studio can load an earlier one with the variants it had.',
+    ),
   variants: z.array(
     z.object({
       key: z.string(),

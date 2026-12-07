@@ -89,3 +89,33 @@ describe('ArtifactProposals', () => {
     expect(draft.otherText(0)).toBe('My own words');
   });
 });
+
+describe('ArtifactProposals variants', () => {
+  it('picks the option a variant stands for when “Choose this” proposes it', () => {
+    const { ask: asked, draft } = Drafting.of();
+    const artifactId = asked.artifacts?.[0]?.artifactId ?? '';
+
+    const proposed = ArtifactProposals.pickVariant({
+      ask: asked,
+      draft,
+      ref: { artifactId, variantKey: 'B' },
+    });
+
+    expect(proposed).toBe(true);
+    expect(draft.answers()).toEqual([{ selected: ['Grouped by bench'] }]);
+  });
+
+  it('changes nothing for a variant no option stands for', () => {
+    const { ask: asked, draft } = Drafting.of();
+    const artifactId = asked.artifacts?.[0]?.artifactId ?? '';
+
+    const proposed = ArtifactProposals.pickVariant({
+      ask: asked,
+      draft,
+      ref: { artifactId, variantKey: 'Z' },
+    });
+
+    expect(proposed).toBe(false);
+    expect(draft.picked(0)).toEqual([]);
+  });
+});

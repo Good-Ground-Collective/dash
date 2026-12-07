@@ -49,6 +49,8 @@
   import { BrowserSendHaptic } from '#lib/questions/answering/sending/browser-send-haptic.ts';
   import { FeedQuestionSender } from '#lib/questions/answering/sending/feed-question-sender.ts';
   import { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
+  import { setQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
+  import { setQuestionSender } from '#lib/questions/answering/sending/question-sender-context.ts';
   import ArtifactSheetHost from '#lib/artifacts-ui/ArtifactSheetHost.svelte';
   import QuestionStackHost from '#lib/questions-ui/QuestionStackHost.svelte';
   import PullToRefresh from '#lib/shell/PullToRefresh.svelte';
@@ -87,6 +89,9 @@
     closings: questionClosings,
     haptic: new BrowserSendHaptic(),
   });
+
+  setQuestionDeck(questionDeck);
+  setQuestionSender(questionSender);
 
   const needsYouSelection = $derived(
     new NeedsYouSelection({ items: needsYou.items }),

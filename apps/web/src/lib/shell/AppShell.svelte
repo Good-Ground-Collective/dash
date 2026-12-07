@@ -88,6 +88,23 @@
       calc(var(--space-float-clearance) + env(safe-area-inset-bottom));
   }
 
+  .shell:has(:global([data-layout='full'])) {
+    height: 100dvh;
+  }
+
+  .content:has(:global([data-layout='full'])) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .shell:has(:global([data-layout='full'])) :global(.needs-you) {
+    display: none;
+  }
+
   @media (width < 40rem) {
     .topbar-inner {
       flex-wrap: wrap;

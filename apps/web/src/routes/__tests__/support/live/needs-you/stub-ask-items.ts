@@ -3,6 +3,7 @@ import {
   StubAskArtifacts,
   type StubAskArtifact,
 } from './stub-ask-artifacts.ts';
+import { StubAskStudio } from './stub-ask-studio.ts';
 import type { StubAgentNeedsYouItem, StubSession } from './needs-you-items.ts';
 
 /** The full question an agent asked through its mailbox. */
@@ -202,6 +203,7 @@ const sessions = [
     machine: 'mac-mini',
   },
   ...StubAskArtifacts.SESSIONS,
+  ...StubAskStudio.SESSIONS,
   {
     reportedBy,
     sessionId: missionSessionId,
@@ -222,6 +224,7 @@ export class StubAskItems {
     'ask-many',
     'ask-boundary',
     ...StubAskArtifacts.NAMES,
+    ...StubAskStudio.NAMES,
   ] as const;
 
   /** The session behind an ask item, `null` for any other session. */
@@ -295,6 +298,7 @@ export class StubAskItems {
         asks: [newerAsk, layoutAsk],
       },
       ...StubAskArtifacts.asked(),
+      ...StubAskStudio.asked(),
       'ask-boundary': {
         sessionId: missionSessionId,
         id: 'b0000000-0000-4000-8000-000000000021',
