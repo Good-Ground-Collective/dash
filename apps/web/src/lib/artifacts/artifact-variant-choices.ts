@@ -1,3 +1,4 @@
+import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 
 /** The option of a question that picking a variant stands for. */
@@ -37,34 +38,43 @@ export class ArtifactVariantChoices {
     return null;
   }
 
-  /** The variant to show when the sheet opens: the one the person picked, else the first of the first artifact. `null` when the card has no variant. */
+  /** The variant to show when the sheet opens: the one the person picked, else the first of the first artifact. On a phone only artifacts that fit the compact width count, so a wide-only artifact is never the one to open. `null` when the card has no variant. */
   static requested(props: {
     ask: NeedsYouAsk;
     picked: (block: number) => readonly number[];
+    phone?: boolean;
   }): ArtifactVariantRef | null {
     const { ask } = props;
+    const phone = props.phone ?? false;
 
     for (const [block, question] of ask.questions.entries()) {
       for (const position of props.picked(block)) {
         const variant = question.options[position]?.variant;
         if (variant === undefined) continue;
         const ref = { artifactId: variant.artifactId, variantKey: variant.key };
-        if (ArtifactVariantChoices.shows(ask, ref)) return ref;
+        if (ArtifactVariantChoices.shows(ask, ref, phone)) return ref;
       }
     }
 
     const first = ask.artifacts?.find(
-      (artifact) => artifact.variants.length > 0,
+      (artifact) =>
+        artifact.variants.length > 0 &&
+        (!phone || !ArtifactsWording.isWideOnly(artifact)),
     );
     const variant = first?.variants[0];
     if (first === undefined || variant === undefined) return null;
     return { artifactId: first.artifactId, variantKey: variant.key };
   }
 
-  private static shows(ask: NeedsYouAsk, ref: ArtifactVariantRef): boolean {
+  private static shows(
+    ask: NeedsYouAsk,
+    ref: ArtifactVariantRef,
+    phone: boolean,
+  ): boolean {
     return (ask.artifacts ?? []).some(
       (artifact) =>
         artifact.artifactId === ref.artifactId &&
+        (!phone || !ArtifactsWording.isWideOnly(artifact)) &&
         artifact.variants.some((variant) => variant.key === ref.variantKey),
     );
   }

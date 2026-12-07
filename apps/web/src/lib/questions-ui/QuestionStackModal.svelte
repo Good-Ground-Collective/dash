@@ -112,6 +112,7 @@
       variant: ArtifactVariantChoices.requested({
         ask: card.ask,
         picked: (block) => draft.picked(block),
+        phone: phone.current,
       }),
     });
   }
