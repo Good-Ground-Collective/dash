@@ -5,6 +5,7 @@ import type {
   ArtifactCommentAnchor,
   ArtifactCommentDelivery,
   ArtifactCommentRecord,
+  ArtifactCommentTextAnchor,
 } from '#src/artifacts/contracts/artifact-comment-records.ts';
 import { ArtifactCommentRows } from '#src/artifacts/repositories/artifact-comments/artifact-comment-rows.ts';
 import { artifactCommentTable } from '#src/artifacts/repositories/artifact-comments/artifact-comments-table.ts';
@@ -31,6 +32,7 @@ export interface ArtifactCommentInput {
   variantKey: string | null;
   body: string;
   anchor: ArtifactCommentAnchor | null;
+  textAnchor: ArtifactCommentTextAnchor | null;
 }
 
 /** How posting ended. `notFound` means the artifact does not exist or its principal belongs to someone else. */
@@ -105,6 +107,7 @@ export class DrizzleArtifactComments implements ArtifactComments {
         authorUserId: props.ownerUserId,
         body: props.body,
         anchor: props.anchor,
+        textAnchor: props.textAnchor,
         number: (latest?.highest ?? 0) + 1,
       });
 

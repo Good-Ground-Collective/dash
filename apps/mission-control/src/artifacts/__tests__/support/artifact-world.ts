@@ -85,6 +85,7 @@ export class ArtifactFixtures {
       variantKey: null,
       body: 'The button looks off',
       anchor: null,
+      textAnchor: null,
       ...overrides,
     };
   }

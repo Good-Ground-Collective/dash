@@ -5,7 +5,7 @@ import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/arti
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
 /** The kinds a browser draws, whose versions wait on their renders. */
-const drawnKinds = ['html', 'markdown', 'mermaid'] as const;
+const drawnKinds = ['html', 'markdown', 'document', 'mermaid'] as const;
 
 /** Which versions are waiting to be settled although every render they have has ended. */
 export class ArtifactRenderSettlements {

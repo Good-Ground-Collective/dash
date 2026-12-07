@@ -17,6 +17,7 @@ export class ArtifactCommentRows {
       authorName: props.authorName,
       body: comment.body,
       anchor: comment.anchor,
+      textAnchor: comment.textAnchor,
       number: comment.number,
       status: comment.status,
       addressedInVersion: comment.addressedInVersion,

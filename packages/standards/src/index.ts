@@ -28,6 +28,8 @@ export { type AgentStop, agentStop } from '#src/messages/agent/agent-stop.js';
 export {
   type ArtifactComment,
   artifactComment,
+  artifactCommentAnchorCheck,
+  artifactCommentFields,
 } from '#src/messages/artifact-comment.js';
 export {
   type ArtifactStatus,

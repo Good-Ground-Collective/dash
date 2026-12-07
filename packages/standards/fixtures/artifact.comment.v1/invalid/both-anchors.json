@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.1",
+  "kind": "artifact.comment",
+  "id": "c4e8a1d2-3b5f-4a79-8c6e-7d9f0a1b2c3d",
+  "emittedAt": "2026-12-07T10:15:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "artifactId": "6c1f8a42-7d3b-4e95-9a10-5b2e4c7d8f01",
+    "artifactVersion": 2,
+    "body": "Say how long entries live before they are evicted.",
+    "author": {
+      "displayName": "Dana Reyes"
+    },
+    "anchor": {
+      "selector": "main > p",
+      "textSnippet": "Entries are evicted when the cache is full.",
+      "box": { "x": 0, "y": 120, "width": 320, "height": 48 },
+      "viewportWidth": 390
+    },
+    "textAnchor": {
+      "quote": "Entries are evicted when the cache is full.",
+      "prefix": "## Eviction\n\n",
+      "suffix": "\n\nThe cache holds",
+      "sourceLines": {
+        "start": 42,
+        "end": 43
+      }
+    }
+  }
+}

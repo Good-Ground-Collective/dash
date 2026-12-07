@@ -10,12 +10,20 @@ await MessageContract.describe(artifactComment);
 
 type Payload = ArtifactComment['payload'];
 type Anchor = NonNullable<Payload['anchor']>;
+type TextAnchor = NonNullable<Payload['textAnchor']>;
 
 const anchor: Anchor = {
   selector: 'main > button',
   textSnippet: 'Save',
   box: { x: 0, y: 10.5, width: 120, height: 40 },
   viewportWidth: 390,
+};
+
+const textAnchor: TextAnchor = {
+  quote: 'Entries are evicted when the cache is full.',
+  prefix: '## Eviction\n\n',
+  suffix: '\n\nThe cache holds',
+  sourceLines: { start: 42, end: 43 },
 };
 
 const message = {
@@ -42,12 +50,18 @@ class CommentMessages {
     return CommentMessages.withPayload({ anchor: { ...anchor, ...changes } });
   }
 
+  static withTextAnchor(changes: Partial<TextAnchor>) {
+    return CommentMessages.withPayload({
+      textAnchor: { ...textAnchor, ...changes },
+    });
+  }
+
   static accepts(candidate: ReturnType<typeof CommentMessages.withPayload>) {
     return artifactComment.schema.safeParse(candidate).success;
   }
 }
 
-const { withPayload, withAnchor, accepts } = CommentMessages;
+const { withPayload, withAnchor, withTextAnchor, accepts } = CommentMessages;
 
 describe('artifactComment', () => {
   it('parses a general and a pinned comment', () => {
@@ -104,5 +118,41 @@ describe('artifactComment', () => {
     { box: { x: 100000, y: 100000, width: 100000, height: 100000 } },
   ])('accepts the anchor change %j', (changes) => {
     expect(accepts(withAnchor(changes))).toBe(true);
+  });
+});
+
+describe('artifactComment text anchor', () => {
+  it('parses a text-anchored comment unchanged', () => {
+    const anchored = withPayload({ textAnchor });
+    expect(artifactComment.schema.parse(anchored)).toEqual(anchored);
+  });
+
+  it('accepts a quote on one line and context at the edges of the source', () => {
+    expect(
+      accepts(
+        withTextAnchor({
+          prefix: '',
+          suffix: '',
+          sourceLines: { start: 1, end: 1 },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    { quote: '' },
+    { quote: 'a'.repeat(2001) },
+    { prefix: 'a'.repeat(201) },
+    { suffix: 'a'.repeat(201) },
+    { sourceLines: { start: 0, end: 1 } },
+    { sourceLines: { start: 1.5, end: 2 } },
+    { sourceLines: { start: 1, end: 2097153 } },
+    { sourceLines: { start: 5, end: 4 } },
+  ])('rejects the text anchor change %j', (changes) => {
+    expect(accepts(withTextAnchor(changes))).toBe(false);
+  });
+
+  it('rejects a comment with both an element anchor and a text anchor', () => {
+    expect(accepts(withPayload({ anchor, textAnchor }))).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 def understood: [
   "$schema", "description", "examples", "default", "format", "const", "enum", "type",
   "properties", "required", "items", "minItems", "maxItems", "minLength", "maxLength",
-  "minimum", "maximum", "pattern", "propertyNames"
+  "minimum", "maximum", "pattern", "propertyNames", "not"
 ];
 
 # The schema a nullable `anyOf: [schema, null]` wraps, or the schema itself.
@@ -38,6 +38,13 @@ def rules($path):
            and (.propertyNames.not.enum | all(type == "string"))
          then {forbidden: .propertyNames.not.enum}
          else error("\($path): only propertyNames of the form {not: {enum: [names]}} is understood")
+         end
+       else {} end)
+    + (if has("not") then
+         if (.not | keys) == ["properties", "required"] and (.not.required | type) == "array"
+           and (.not.required | all(type == "string"))
+         then {notTogether: .not.required}
+         else error("\($path): only not of the form {required: [names], properties: {name: {}}} is understood")
          end
        else {} end)
     + ({minItems, maxItems, minLength, maxLength, pattern} | with_entries(select(.value != null)))

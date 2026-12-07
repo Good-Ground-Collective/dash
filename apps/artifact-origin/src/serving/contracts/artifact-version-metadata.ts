@@ -24,7 +24,7 @@ export const artifactVariantMetadataSchema = z.object({
 /** What Mission Control answers `GET /api/artifact-origin/versions/:versionId` with. */
 export const artifactVersionMetadataSchema = z.object({
   versionId: z.uuid(),
-  kind: z.enum(['html', 'image', 'markdown', 'mermaid']),
+  kind: z.enum(['html', 'image', 'markdown', 'document', 'mermaid']),
   variants: z.array(artifactVariantMetadataSchema),
 });
 

@@ -8,6 +8,7 @@ export const artifactKindMediaTypes = {
   html: ['text/html'],
   image: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'],
   markdown: ['text/markdown'],
+  document: ['text/markdown'],
   mermaid: ['text/vnd.mermaid'],
 } as const satisfies Record<ArtifactKind, readonly ArtifactMediaType[]>;
 

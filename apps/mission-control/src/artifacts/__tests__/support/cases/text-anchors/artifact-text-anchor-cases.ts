@@ -1,0 +1,42 @@
+import { expect, it } from 'vitest';
+
+import {
+  ArtifactFixtures,
+  type ArtifactWorld,
+  artifactPrincipals,
+} from '#src/artifacts/__tests__/support/artifact-world.ts';
+
+const {
+  ARTIFACT_ID: artifactId,
+  comment: commentOn,
+  envelope,
+  version,
+} = ArtifactFixtures;
+
+const textAnchor = {
+  quote: 'Entries are evicted when the cache is full.',
+  prefix: '## Eviction\n\n',
+  suffix: '\n\nThe cache holds',
+  sourceLines: { start: 42, end: 43 },
+};
+
+/** Comments pinned to a passage of a document are stored and listed with the passage they name. */
+export class ArtifactTextAnchorCases {
+  static define(world: () => ArtifactWorld): void {
+    it('stores a text anchor and lists it back with no element anchor', async () => {
+      const { artifacts, comments } = world();
+      await artifacts.recordVersion(version(envelope(1)));
+      const input = commentOn(artifactId, { textAnchor });
+
+      await comments.post(input);
+
+      const listed = await comments.listForOwner({
+        ownerUserId: artifactPrincipals.owner,
+        artifactId,
+      });
+      expect(listed).toMatchObject([
+        { id: input.id, anchor: null, textAnchor },
+      ]);
+    });
+  }
+}

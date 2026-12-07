@@ -59,6 +59,7 @@ export class PublishingArtifactCommenting implements ArtifactCommenting {
       variantKey: request.variantKey ?? null,
       body: request.body,
       anchor: request.anchor ?? null,
+      textAnchor: request.textAnchor ?? null,
     });
     if (result.outcome === 'notFound') {
       throw new ArtifactCommentNotFoundError();

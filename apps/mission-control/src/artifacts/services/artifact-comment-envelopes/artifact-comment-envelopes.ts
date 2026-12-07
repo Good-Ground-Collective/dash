@@ -30,6 +30,10 @@ export class ArtifactCommentEnvelopes {
       payload.anchor = comment.anchor;
     }
 
+    if (comment.textAnchor !== null) {
+      payload.textAnchor = comment.textAnchor;
+    }
+
     return artifactComment.schema.parse({
       schemaVersion: artifactComment.version,
       kind: artifactComment.kind,

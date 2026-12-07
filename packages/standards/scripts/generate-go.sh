@@ -76,7 +76,7 @@ GO
 
   # go-jsonschema lets an explicit null through wherever Zod rejects it, skips null array
   # entries, checks neither the bounds of an array's items nor those of a nullable string, and
-  # ignores propertyNames. Every struct decoder, the root's and each nested one's, runs the
+  # ignores propertyNames and not. Every struct decoder, the root's and each nested one's, runs the
   # checks derived from the schema before its own. The anchor is the decoder's signature; a
   # generator upgrade that moves it or names a struct differently fails the build.
   generated=$(grep -oE '^type [A-Za-z0-9_]+ struct \{' "$out/${name//./_}.go" | awk '{print $2}' | sort)

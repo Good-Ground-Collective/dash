@@ -71,6 +71,7 @@ describe('agentArtifact', () => {
       'html',
       'image',
       'markdown',
+      'document',
       'mermaid',
     ]);
     expect(agentArtifactWidths).toEqual(['compact', 'wide']);

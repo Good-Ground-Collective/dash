@@ -63,7 +63,7 @@ export const artifactVersionTable = pgTable(
     ),
     check(
       'artifact_version_kind_check',
-      sql`${table.kind} in ('html', 'image', 'markdown', 'mermaid')`,
+      sql`${table.kind} in ('html', 'image', 'markdown', 'document', 'mermaid')`,
     ),
     check(
       'artifact_version_status_check',

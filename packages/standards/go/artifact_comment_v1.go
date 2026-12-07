@@ -27,7 +27,7 @@ type ArtifactCommentV1 struct {
 
 type ArtifactCommentV1Payload struct {
 	// Pins the comment to an element. Absent for a general comment on the whole
-	// artifact.
+	// artifact, and when `textAnchor` is set.
 	Anchor *ArtifactCommentV1PayloadAnchor `json:"anchor,omitempty,omitzero"`
 
 	// The `artifactId` of the `agent.artifact` commented on.
@@ -50,12 +50,17 @@ type ArtifactCommentV1Payload struct {
 	// The harness session that made the artifact.
 	SessionID string `json:"sessionId"`
 
+	// Pins the comment to a passage of a `document` artifact. Absent for a general
+	// comment, and when `anchor` is set; consumers re-find the passage by quote,
+	// prefix and suffix when a later version moves it.
+	TextAnchor *ArtifactCommentV1PayloadTextAnchor `json:"textAnchor,omitempty,omitzero"`
+
 	// The variant commented on, when the artifact has several.
 	VariantKey *string `json:"variantKey,omitempty,omitzero"`
 }
 
 // Pins the comment to an element. Absent for a general comment on the whole
-// artifact.
+// artifact, and when `textAnchor` is set.
 type ArtifactCommentV1PayloadAnchor struct {
 	// The element's bounding box in CSS pixels, measured in the document, not the
 	// viewport.
@@ -216,6 +221,112 @@ func (j *ArtifactCommentV1PayloadAuthor) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "displayName", 200)
 	}
 	*j = ArtifactCommentV1PayloadAuthor(plain)
+	return nil
+}
+
+// Pins the comment to a passage of a `document` artifact. Absent for a general
+// comment, and when `anchor` is set; consumers re-find the passage by quote,
+// prefix and suffix when a later version moves it.
+type ArtifactCommentV1PayloadTextAnchor struct {
+	// The source text just before the quote, trimmed to fit. Empty at the start of
+	// the source.
+	Prefix string `json:"prefix"`
+
+	// The exact text the comment is about, as in the source.
+	Quote string `json:"quote"`
+
+	// Where the quote sits in the Markdown source.
+	SourceLines ArtifactCommentV1PayloadTextAnchorSourceLines `json:"sourceLines"`
+
+	// The source text just after the quote, trimmed to fit. Empty at the end of the
+	// source.
+	Suffix string `json:"suffix"`
+}
+
+// Where the quote sits in the Markdown source.
+type ArtifactCommentV1PayloadTextAnchorSourceLines struct {
+	// The line the quote ends on. Not before `start`; consumers check this.
+	End int `json:"end"`
+
+	// The line the quote starts on, counting the first line as 1.
+	Start int `json:"start"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *ArtifactCommentV1PayloadTextAnchorSourceLines) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactCommentV1PayloadTextAnchorSourceLines, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["end"]; raw != nil && !ok {
+		return fmt.Errorf("field end in ArtifactCommentV1PayloadTextAnchorSourceLines: required")
+	}
+	if _, ok := raw["start"]; raw != nil && !ok {
+		return fmt.Errorf("field start in ArtifactCommentV1PayloadTextAnchorSourceLines: required")
+	}
+	type Plain ArtifactCommentV1PayloadTextAnchorSourceLines
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if 2097152 < plain.End {
+		return fmt.Errorf("field %s: must be <= %v", "end", 2097152)
+	}
+	if 1 > plain.End {
+		return fmt.Errorf("field %s: must be >= %v", "end", 1)
+	}
+	if 2097152 < plain.Start {
+		return fmt.Errorf("field %s: must be <= %v", "start", 2097152)
+	}
+	if 1 > plain.Start {
+		return fmt.Errorf("field %s: must be >= %v", "start", 1)
+	}
+	*j = ArtifactCommentV1PayloadTextAnchorSourceLines(plain)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *ArtifactCommentV1PayloadTextAnchor) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictArtifactCommentV1PayloadTextAnchor, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["prefix"]; raw != nil && !ok {
+		return fmt.Errorf("field prefix in ArtifactCommentV1PayloadTextAnchor: required")
+	}
+	if _, ok := raw["quote"]; raw != nil && !ok {
+		return fmt.Errorf("field quote in ArtifactCommentV1PayloadTextAnchor: required")
+	}
+	if _, ok := raw["sourceLines"]; raw != nil && !ok {
+		return fmt.Errorf("field sourceLines in ArtifactCommentV1PayloadTextAnchor: required")
+	}
+	if _, ok := raw["suffix"]; raw != nil && !ok {
+		return fmt.Errorf("field suffix in ArtifactCommentV1PayloadTextAnchor: required")
+	}
+	type Plain ArtifactCommentV1PayloadTextAnchor
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Prefix)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "prefix", 200)
+	}
+	if utf8.RuneCountInString(string(plain.Quote)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "quote", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Quote)) > 2000 {
+		return fmt.Errorf("field %s length: must be <= %d", "quote", 2000)
+	}
+	if utf8.RuneCountInString(string(plain.Suffix)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "suffix", 200)
+	}
+	*j = ArtifactCommentV1PayloadTextAnchor(plain)
 	return nil
 }
 

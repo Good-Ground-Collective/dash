@@ -88,6 +88,7 @@ export class InMemoryArtifactComments implements ArtifactComments {
       authorName: owner.name,
       body: props.body,
       anchor: props.anchor,
+      textAnchor: props.textAnchor,
       number:
         Math.max(
           0,

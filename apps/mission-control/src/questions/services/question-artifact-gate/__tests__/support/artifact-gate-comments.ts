@@ -28,6 +28,7 @@ export class ArtifactGateComments {
       variantKey: null,
       body: 'Tighten the spacing.',
       anchor: null,
+      textAnchor: null,
     });
     if (posted.outcome !== 'posted') {
       throw new TypeError('The comment was not posted');
