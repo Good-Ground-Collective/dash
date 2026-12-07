@@ -17,6 +17,11 @@ export const selectableApiKeyScopeSchema = apiKeyScopeSchema.exclude([
   'bench:harness-update',
 ]);
 
+/** What infrastructure such as the artifact origin starts with: it reports nothing, so no heartbeats or telemetry. */
+export const serviceAccountStartingScopes: readonly z.infer<
+  typeof selectableApiKeyScopeSchema
+>[] = ['artifact:serve'];
+
 /** Scopes as Mission Control reports them. Ones this build doesn't know yet are dropped, so a scope added there first doesn't break the page. */
 export const reportedScopesSchema = z.array(z.string()).transform((values) =>
   values.flatMap((value) => {

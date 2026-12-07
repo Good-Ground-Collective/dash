@@ -171,7 +171,24 @@ export class ServiceAccountKindChangeError extends APIError {
   constructor(props: { from: string; to: string }) {
     super('BAD_REQUEST', {
       code: 'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
-      message: `A ${props.from} account can't become a ${props.to} account. Only a bench can become a service. Create a new account instead.`,
+      message: `${ServiceAccountKindChangeError.withArticle(props.from)} account can't become ${ServiceAccountKindChangeError.withArticle(props.to).toLowerCase()} account. Only a bench can become a service. Create a new account instead.`,
+    });
+  }
+
+  private static withArticle(kind: string): string {
+    return `${/^[aeiou]/iu.test(kind) ? 'An' : 'A'} ${kind}`;
+  }
+}
+
+/** Converting a bench to a service drops its heartbeat and telemetry scopes, so the conversion needs another scope to leave the account usable. */
+export class ServiceAccountScopesRequiredError extends APIError {
+  override name = 'ServiceAccountScopesRequiredError';
+
+  constructor() {
+    super('BAD_REQUEST', {
+      code: 'SERVICE_ACCOUNT_SCOPES_REQUIRED',
+      message:
+        'Turning a bench into a service drops heartbeat:write and telemetry:write. Choose at least one other scope.',
     });
   }
 }

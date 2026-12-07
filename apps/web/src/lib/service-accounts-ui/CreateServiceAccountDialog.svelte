@@ -6,6 +6,7 @@
     selectableApiKeyScopeSchema,
     type ServiceAccountKind,
     serviceAccountKindSchema,
+    serviceAccountStartingScopes,
   } from '#lib/api/service-account-contracts.ts';
   import ScopePicker from '#lib/service-accounts-ui/ScopePicker.svelte';
 
@@ -27,9 +28,6 @@
     'heartbeat:write',
     'telemetry:write',
   ];
-
-  /** What infrastructure such as the artifact origin starts with: it reports nothing, so no heartbeats or telemetry. */
-  const serviceScopes: readonly SelectableApiKeyScope[] = ['artifact:serve'];
 
   const kinds: readonly {
     value: ServiceAccountKind;
@@ -70,7 +68,9 @@
 
   const chooseKind = (next: ServiceAccountKind): void => {
     kind = next;
-    scopes = [...(next === 'service' ? serviceScopes : defaultScopes)];
+    scopes = [
+      ...(next === 'service' ? serviceAccountStartingScopes : defaultScopes),
+    ];
   };
 
   const namePlaceholders = {
