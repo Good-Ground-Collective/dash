@@ -252,6 +252,8 @@ jobs:
 
       - run: tofu validate
 
+      - run: tofu test -filter=tests/standby-firewall.tofutest.hcl
+
   image-check:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

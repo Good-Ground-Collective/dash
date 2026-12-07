@@ -30,15 +30,18 @@ def probe(route, address, port=443):
     if response.returncode:
         return response.stderr.decode(errors="replace").strip() or f"curl exited {response.returncode}"
     body, _, code = response.stdout.rpartition(b"\n")
-    if route == ARTIFACTS:
-        return None if code != b"000" else "no HTTP response"
     if code != b"200":
         return f"HTTP {code.decode(errors='replace')}"
     if route == WEB:
         return None if body.rstrip(b"\r\n") == b"ok" else "unexpected web health response"
     try:
         health = json.loads(body)
-        if (
+        if route == ARTIFACTS:
+            if health["status"] == "ok" and all(
+                isinstance(health[key], str) and health[key].strip() for key in ("version", "commit")
+            ):
+                return None
+        elif (
             health["status"] == "ok"
             and health["checks"]["database"] == "ok"
             and health["checks"]["workflows"] == "ok"
@@ -46,7 +49,7 @@ def probe(route, address, port=443):
             return None
     except (ValueError, KeyError, TypeError, RecursionError):
         pass
-    return "unexpected API health response"
+    return "unexpected artifact origin health response" if route == ARTIFACTS else "unexpected API health response"
 
 
 def main(argv=None):
