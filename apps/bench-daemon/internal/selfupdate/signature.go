@@ -5,18 +5,19 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/sha512"
-	_ "embed"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/releasesignature"
 )
 
 // SignatureNamespace is the SSHSIG namespace the release job signs
 // checksums.txt under, so a signature made for another purpose with the same
 // key is not accepted as a release signature.
-const SignatureNamespace = "bench-daemon-release"
+const SignatureNamespace = releasesignature.Context
 
 const (
 	signatureAsset = "checksums.txt.sig"
@@ -30,12 +31,6 @@ const (
 // ErrBadSignature means checksums.txt has no signature, or one that does not
 // verify against the pinned release signing key.
 var ErrBadSignature = errors.New("bad release signature")
-
-// pinnedKey is the release signing public key in OpenSSH one-line format. It
-// is the single copy on the Go side; install.sh carries the same line.
-//
-//go:embed release-signing-key.pub
-var pinnedKey string
 
 // PinnedKey returns the release signing public key the daemon trusts.
 func PinnedKey() string {

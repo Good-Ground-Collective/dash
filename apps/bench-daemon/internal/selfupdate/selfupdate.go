@@ -17,12 +17,6 @@ import (
 	"time"
 )
 
-// DefaultRepo is the repository that publishes the daemon's releases.
-const DefaultRepo = "Good-Ground-Collective/dash"
-
-// DefaultAPIURL is GitHub's API.
-const DefaultAPIURL = "https://api.github.com"
-
 // DefaultInterval is how often a running daemon looks for a newer release.
 const DefaultInterval = time.Hour
 
@@ -187,16 +181,21 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 		return fmt.Errorf("%w: release has no %s", ErrBadSignature, signatureAsset)
 	}
 
-	checksums, err := u.download(ctx, checksumsURL)
+	checksums, err := u.download(ctx, checksumsURL, maxBinaryBytes)
 	if err != nil {
 		return err
 	}
-	signature, err := u.download(ctx, signatureURL)
+	signature, err := u.download(ctx, signatureURL, maxBinaryBytes)
 	if err != nil {
 		return err
 	}
 	if err := verifySignature(u.SigningKey, checksums, signature); err != nil {
 		return err
+	}
+	if pinnedMLDSA65Key != nil {
+		if err := u.verifyMLDSA65(ctx, release, checksums, pinnedMLDSA65Key); err != nil {
+			return err
+		}
 	}
 	if err := checkChecksumsHeader(string(checksums), release.Tag); err != nil {
 		return err
@@ -206,7 +205,7 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 		return err
 	}
 
-	binary, err := u.download(ctx, binaryURL)
+	binary, err := u.download(ctx, binaryURL, maxBinaryBytes)
 	if err != nil {
 		return err
 	}
@@ -218,7 +217,7 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 	return replaceFile(u.Executable, binary, 0o755, u.rename())
 }
 
-func (u *Updater) download(ctx context.Context, url string) ([]byte, error) {
+func (u *Updater) download(ctx context.Context, url string, limit int64) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build download request: %w", err)
@@ -233,12 +232,12 @@ func (u *Updater) download(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("download %s: %s", url, response.Status)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxBinaryBytes+1))
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, fmt.Errorf("download %s: %w", url, err)
 	}
-	if len(body) > maxBinaryBytes {
-		return nil, fmt.Errorf("download %s: more than %d bytes", url, maxBinaryBytes)
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("download %s: more than %d bytes", url, limit)
 	}
 	return body, nil
 }

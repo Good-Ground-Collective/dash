@@ -7,9 +7,9 @@ import (
 	"crypto/rand"
 	"fmt"
 	"os"
-)
 
-const releaseContext = "bench-daemon-release"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/releasesignature"
+)
 
 func run(ctx context.Context, args []string) error {
 	if len(args) != 4 || (args[0] != "sign" && args[0] != "verify") {
@@ -29,13 +29,12 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("read checksums: %w", err)
 	}
-	options := &mldsa.Options{Context: releaseContext}
 	if args[0] == "sign" {
 		key, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), keyBytes)
 		if err != nil {
 			return fmt.Errorf("parse private key: %w", err)
 		}
-		signature, err := key.Sign(rand.Reader, message, options)
+		signature, err := key.Sign(rand.Reader, message, &mldsa.Options{Context: releasesignature.Context})
 		if err != nil {
 			return fmt.Errorf("sign checksums: %w", err)
 		}
@@ -56,10 +55,6 @@ func run(ctx context.Context, args []string) error {
 		}
 		return nil
 	}
-	key, err := mldsa.NewPublicKey(mldsa.MLDSA65(), keyBytes)
-	if err != nil {
-		return fmt.Errorf("parse public key: %w", err)
-	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -67,10 +62,7 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("read signature: %w", err)
 	}
-	if err := mldsa.Verify(key, message, signature, options); err != nil {
-		return fmt.Errorf("verify checksums: %w", err)
-	}
-	return nil
+	return releasesignature.VerifyMLDSA65(keyBytes, message, signature)
 }
 
 func main() {
