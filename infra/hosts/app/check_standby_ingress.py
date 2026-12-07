@@ -14,6 +14,33 @@ API = (HOST, "/mc/healthz")
 ARTIFACTS = (ARTIFACTS_HOST, "/healthz")
 
 
+def healthy_web(body):
+    return body.rstrip(b"\r\n") == b"ok"
+
+
+def healthy_api(body):
+    health = json.loads(body)
+    return (
+        health["status"] == "ok"
+        and health["checks"]["database"] == "ok"
+        and health["checks"]["workflows"] == "ok"
+    )
+
+
+def healthy_artifact_origin(body):
+    health = json.loads(body)
+    return health["status"] == "ok" and all(
+        isinstance(health[key], str) and health[key].strip() for key in ("version", "commit")
+    )
+
+
+ROUTES = {
+    WEB: (healthy_web, "unexpected web health response"),
+    API: (healthy_api, "unexpected API health response"),
+    ARTIFACTS: (healthy_artifact_origin, "unexpected artifact origin health response"),
+}
+
+
 def probe(route, address, port=443):
     """Return a diagnostic on failure, or None on success. `route` is a (host, path) pair."""
     host, path = route
@@ -27,26 +54,19 @@ def probe(route, address, port=443):
         ],
         capture_output=True,
     )
+
     if response.returncode:
         return response.stderr.decode(errors="replace").strip() or f"curl exited {response.returncode}"
+
     body, _, code = response.stdout.rpartition(b"\n")
-    if route == ARTIFACTS:
-        return None if code != b"000" else "no HTTP response"
     if code != b"200":
         return f"HTTP {code.decode(errors='replace')}"
-    if route == WEB:
-        return None if body.rstrip(b"\r\n") == b"ok" else "unexpected web health response"
+
+    validate, failure = ROUTES[route]
     try:
-        health = json.loads(body)
-        if (
-            health["status"] == "ok"
-            and health["checks"]["database"] == "ok"
-            and health["checks"]["workflows"] == "ok"
-        ):
-            return None
+        return None if validate(body) else failure
     except (ValueError, KeyError, TypeError, RecursionError):
-        pass
-    return "unexpected API health response"
+        return failure
 
 
 def main(argv=None):
@@ -59,7 +79,7 @@ def main(argv=None):
     if args.ipv6.ipv4_mapped is not None:
         parser.error("an IPv4-mapped address cannot test the IPv6 route")
     failed = False
-    for route in (WEB, API, ARTIFACTS):
+    for route in ROUTES:
         host, path = route
         for address in (args.ipv4, args.ipv6):
             error = probe(route, address)

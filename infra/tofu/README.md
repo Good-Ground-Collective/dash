@@ -62,6 +62,14 @@ The secrets reach the containers as `ARTIFACT_S3_*` and `ARTIFACT_ORIGIN_S3_*` t
 
 The first apply also used a one-off `imports.tf`, which mapped the three old DoubleL boxes onto their successors so that apply replaced them. It was deleted once they were gone. Imports are not part of the normal flow.
 
+## Stage the standby firewall
+
+For a standby HTTPS rehearsal, set `TF_VAR_standby_https_tester` to a JSON object containing the tester's public egress addresses, for example `{"ipv4":"192.0.2.10/32","ipv6":"2001:db8::10/128"}`. Use the real tester addresses for the rehearsal. With this input, the plan should add one **unattached** `dash-standby-preflight` firewall. Review the complete plan for changes to existing hosts, firewalls and DNS before applying. An unset input omits the staging firewall.
+
+Linode supports one firewall per service. In the pinned provider, changing the instance's `firewall_id` replaces the VPS. Moving the standalone firewall device instead replaces the association and opens a gap between detach and attach. Keep the spare on its existing private firewall until a separately reviewed attachment procedure verifies a guest firewall on both address families, operator recovery, and a way to restore the private attachment if the new attach fails. See the [Linode firewall limits](https://techdocs.akamai.com/cloud-computing/docs/cloud-firewall) and [provider instance schema](https://github.com/linode/terraform-provider-linode/blob/v3.14.1/linode/instance/schema_resource.go#L528-L534).
+
+While the staged firewall is unattached, removing the input should plan only its deletion. If a later cutover attaches it, restore and verify the spare's private attachment before removing the input. The [standby ingress preflight](../hosts/app/README.md#check-public-ingress-before-a-host-handoff) covers the certificate and external client checks.
+
 ## State
 
 State lives in Linode Object Storage, in the `dash-tfstate` bucket in `us-southeast`. OpenTofu reaches it through Linode's S3-compatible API at `https://us-southeast-1.linodeobjects.com`, which is why the backend block says `"s3"`. No AWS account is involved. The backend only reads its credentials from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, so `tofu.sh` copies the Linode keys into those names for the `tofu` process alone. The bucket is versioned, and a lock file in the bucket guards concurrent runs (`use_lockfile`).
