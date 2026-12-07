@@ -30,6 +30,7 @@ type mailboxStore struct {
 	refusedKeys int
 	tooLarge    int
 	unarrived   int
+	requests    int
 
 	acceptsAnswers bool
 }
@@ -39,6 +40,14 @@ func (s *Server) MailboxBatches() []int {
 	s.mailbox.mu.Lock()
 	defer s.mailbox.mu.Unlock()
 	return slices.Clone(s.mailbox.batches)
+}
+
+// MailboxRequests counts every request the mailbox route took under an
+// accepted key, whatever it answered.
+func (s *Server) MailboxRequests() int {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return s.mailbox.requests
 }
 
 // MailboxUnarrived counts the batches answered 409 because an envelope names
@@ -148,6 +157,7 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 
 	s.mailbox.mu.Lock()
 	defer s.mailbox.mu.Unlock()
+	s.mailbox.requests++
 	if s.mailbox.outage {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return

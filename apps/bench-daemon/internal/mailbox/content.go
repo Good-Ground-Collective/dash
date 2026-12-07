@@ -236,11 +236,7 @@ func truncate(message string) string {
 	if message == "" {
 		return "Dash refused the content."
 	}
-	runes := []rune(message)
-	if len(runes) > statusMessageLength {
-		return string(runes[:statusMessageLength])
-	}
-	return message
+	return clip(message, statusMessageLength)
 }
 
 // rejectArtifact tells the agent its artifact was rejected, by writing an

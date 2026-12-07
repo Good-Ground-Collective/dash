@@ -198,8 +198,10 @@ func TestForwarderSendsNothingWhenEveryEnvelopeInABatchWasRejectedHere(t *testin
 	r.start(t, r.contentForwarder())
 
 	waitFor(t, "the artifact to be rejected", func() bool { return !fileExists(rejected) })
-	if got := r.server.MailboxBatches(); len(got) != 0 {
-		t.Errorf("Dash got batches %v, want no request for an emptied batch", got)
+	question := r.writeQuestion(t, "s2", firstQuestion)
+	waitFor(t, "a later question to be delivered", func() bool { return !fileExists(question) })
+	if got := r.server.MailboxRequests(); got != 1 {
+		t.Errorf("Dash got %d mailbox requests, want only the later question's, none for the emptied batch", got)
 	}
 }
 
