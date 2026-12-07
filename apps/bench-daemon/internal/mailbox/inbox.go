@@ -23,6 +23,10 @@ const (
 // inbox under the file name Dash gave it and acknowledges the ones now safely
 // there. An item's content is data, written as it came and never acted on.
 //
+// An answer or comment is written once; one already in the inbox is left as it
+// is. An artifact status replaces the file of the same name, so the newest
+// status for an artifact version is the one the agent reads.
+//
 // An item moves to the pending-acknowledgement set only after its file is
 // renamed into place, or was already there, and the set is saved before the
 // acknowledgement is posted. An item for a session whose folder does not
@@ -85,8 +89,9 @@ func (p *Poller) pollInbox(ctx context.Context) error {
 	return nil
 }
 
-// settle writes one inbox item and answers with the id to acknowledge: the
-// item's, or empty when it can only be logged.
+// settle writes one inbox item, replacing an existing file only for an item
+// that supersedes it, and answers with the id to acknowledge: the item's, or
+// empty when it can only be logged.
 func (p *Poller) settle(item dash.InboxItem) (string, error) {
 	session, err := standards.SessionDirectory(p.Root, item.SessionID)
 	if err != nil {
@@ -108,12 +113,14 @@ func (p *Poller) settle(item dash.InboxItem) (string, error) {
 		return item.AckID, nil
 	}
 
-	written, err := exists(file)
-	if err != nil {
-		return "", fmt.Errorf("check the inbox file: %w", err)
-	}
-	if written {
-		return item.AckID, nil
+	if !item.Supersedes {
+		written, err := exists(file)
+		if err != nil {
+			return "", fmt.Errorf("check the inbox file: %w", err)
+		}
+		if written {
+			return item.AckID, nil
+		}
 	}
 
 	if err := atomicfile.Write(file, item.Envelope, answerMode); err != nil {
