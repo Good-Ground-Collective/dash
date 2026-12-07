@@ -25,7 +25,7 @@ const guestQueue = 'github-guest-reconcile';
 const guestSchedule = githubGuestReconcileScheduleName;
 const readInputSchema = z.tuple([z.string()]);
 
-/** The owned 15-minute schedule is paused in `beforeAll`: it would read the owned connection the guest-schedule test leaves due and fail its assertion that no owned one is read. */
+/** One reconcile shared by the owned and guest workflows. The owned 15-minute schedule is paused in `beforeAll`, so only reads a test starts reach it; otherwise it could read the owned connection the guest-schedule test sets due. */
 const reconcile = new HeldReconcile();
 const workflows = new GithubReconcileWorkflows({
   reconcile,

@@ -27,7 +27,7 @@ export class HeldReconcile implements GithubReconcile {
     return this.stale;
   }
 
-  /** `due` and `acme` are owned connections; `guestDue` and `guestIds` are guest ones. */
+  /** `due` holds owned connections and `guestDue` guest ones. */
   async dueConnectionIds(
     props: { kinds?: readonly ConnectionKind[] } = {},
   ): Promise<string[]> {
@@ -38,6 +38,7 @@ export class HeldReconcile implements GithubReconcile {
     ];
   }
 
+  /** Every person owns `acme`; `guestIds` are their guest connections. */
   async connectionIdsOf(
     props: { kinds?: readonly ConnectionKind[] } = {},
   ): Promise<string[]> {
