@@ -106,7 +106,8 @@
       </button>
       <p class="footnote">
         Lost it? Run <code>
-          bin/kamal app logs -c deploy/mission-control.yml
+          DASH_DEPLOY_SSH_USER=dash bin/kamal app logs -c
+          deploy/mission-control.yml
         </code>
         to print it again.
       </p>

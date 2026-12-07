@@ -3,6 +3,7 @@
   import {
     type SelectableApiKeyScope,
     selectableApiKeyScopeSchema,
+    serviceAccountStartingScopes,
     type ServiceAccount,
     type ServiceAccountEdit,
   } from '#lib/api/service-account-contracts.ts';
@@ -33,6 +34,17 @@
   let scopes = $state<string[]>([]);
   let becomesService = $state(false);
 
+  /** The selection just before "Make this a service account" was ticked, so unticking gives back what was chosen. */
+  let scopesBeforeService = $state<string[]>([]);
+
+  const chooseService = (checked: boolean): void => {
+    if (checked) scopesBeforeService = [...scopes];
+    becomesService = checked;
+    scopes = [
+      ...(checked ? serviceAccountStartingScopes : scopesBeforeService),
+    ];
+  };
+
   let chosenScopes: SelectableApiKeyScope[] = $derived(
     selectableApiKeyScopeSchema.options.filter((scope) =>
       scopes.includes(scope),
@@ -58,6 +70,7 @@
     description = account.description;
     hue = account.hue;
     scopes = [...account.scopes];
+    scopesBeforeService = [];
     becomesService = false;
   });
 </script>
@@ -92,6 +105,21 @@
           </Dialog.Description>
 
           <form class="auth-form" onsubmit={submit}>
+            {#if account !== null}
+              <dl class="kind">
+                <dt>Kind</dt>
+                <dd>
+                  {serviceAccountWording.kindLabel(
+                    becomesService ? 'service' : account.kind,
+                  )}
+                  {#if !becomesService && serviceAccountWording.identifier(account) !== null}
+                    <span class="muted">
+                      · {serviceAccountWording.identifier(account)}
+                    </span>
+                  {/if}
+                </dd>
+              </dl>
+            {/if}
             <div class="auth-field">
               <label for="edit-account-name">Name</label>
               <input
@@ -116,7 +144,10 @@
 
             {#if account?.kind === 'bench'}
               <label class="convert">
-                <Checkbox.Root bind:checked={becomesService}>
+                <Checkbox.Root
+                  checked={becomesService}
+                  onCheckedChange={chooseService}
+                >
                   {#snippet child({ props: boxProps, checked })}
                     <button
                       {...boxProps}
@@ -148,12 +179,6 @@
                   </span>
                 </span>
               </label>
-            {/if}
-
-            {#if account !== null}
-              <p class="muted kind-note">
-                {serviceAccountWording.identity(account)}
-              </p>
             {/if}
 
             {#if error}
@@ -221,8 +246,19 @@
     color: var(--ink-muted);
   }
 
-  .kind-note {
-    font-size: var(--font-size-xs);
+  .kind {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .kind dt {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .kind dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   .convert {

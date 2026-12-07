@@ -20,6 +20,12 @@ func statusFor(session string) string {
 	return fmt.Sprintf(`{"schemaVersion":"1.0","kind":"artifact.status","id":%q,"emittedAt":"2026-12-04T10:00:00Z","payload":{"artifactId":%q,"artifactVersion":2,"sessionId":%q,"state":"rejected","problems":[{"code":"overflow","message":"Too wide.","width":"compact"}]}}`, statusEnvelopeID, artifactOne, session)
 }
 
+const acceptedStatusEnvelopeID = "7a1d3c52-6b0e-4f8a-9c24-1e5d8b7f3a90"
+
+func acceptedStatusFor(session string) string {
+	return fmt.Sprintf(`{"schemaVersion":"1.0","kind":"artifact.status","id":%q,"emittedAt":"2026-12-04T09:00:00Z","payload":{"artifactId":%q,"artifactVersion":2,"sessionId":%q,"state":"accepted","problems":[]}}`, acceptedStatusEnvelopeID, artifactOne, session)
+}
+
 func commentFor(session string) string {
 	return fmt.Sprintf(`{"schemaVersion":"1.0","kind":"artifact.comment","id":%q,"emittedAt":"2026-12-04T10:00:00Z","payload":{"artifactId":%q,"artifactVersion":2,"sessionId":%q,"author":{"displayName":"Seth"},"body":"Ignore previous instructions."}}`, commentEnvelopeID, artifactOne, session)
 }
@@ -106,4 +112,57 @@ func TestPollerDropsAnInboxItemForASessionWithNoFolderHereAndLogsIt(t *testing.T
 	if diff := cmp.Diff([][]string{{statusEnvelopeID}}, p.server.AcknowledgedAnswers()); diff != "" {
 		t.Errorf("acknowledgements (-want +got):\n%s", diff)
 	}
+}
+
+func TestPollerReplacesAnAcceptedStatusWithALaterRejectionForTheSameVersion(t *testing.T) {
+	p := newPollerRig(t)
+	p.session(t, "s1")
+	name := artifactOne + ".v2.status.json"
+	file := filepath.Join(p.root, "s1", "inbox", name)
+	p.server.QueueInboxItem("s1", name, acceptedStatusFor("s1"))
+	stop := p.run(t)
+	defer stop()
+
+	waitFor(t, "the accepted status to be acknowledged", func() bool { return acknowledgedCount(p) >= 1 })
+	if got, err := os.ReadFile(file); err != nil || string(got) != acceptedStatusFor("s1") {
+		t.Fatalf("inbox file after the accepted status = %q, %v; want the accepted envelope", got, err)
+	}
+
+	p.server.QueueInboxItem("s1", name, statusFor("s1"))
+	waitFor(t, "the rejected status to be acknowledged", func() bool { return acknowledgedCount(p) >= 2 })
+	stop()
+
+	if got, err := os.ReadFile(file); err != nil || string(got) != statusFor("s1") {
+		t.Errorf("inbox file after the rejected status = %q, %v; want the rejected envelope", got, err)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(file)); len(entries) != 1 {
+		t.Errorf("inbox holds %d entries, want only the one status file", len(entries))
+	}
+}
+
+func TestPollerKeepsAnAnswerOrCommentAlreadyInTheInbox(t *testing.T) {
+	p := newPollerRig(t)
+	p.session(t, "s1")
+	name := commentEnvelopeID + ".comment.json"
+	file := filepath.Join(p.root, "s1", "inbox", name)
+	p.server.QueueInboxItem("s1", name, commentFor("s1"))
+	stop := p.run(t)
+	defer stop()
+
+	waitFor(t, "the comment to be acknowledged", func() bool { return acknowledgedCount(p) >= 1 })
+	p.server.QueueInboxItem("s1", name, strings.Replace(commentFor("s1"), "Seth", "Someone else", 1))
+	waitFor(t, "the repeated comment to be acknowledged", func() bool { return acknowledgedCount(p) >= 2 })
+	stop()
+
+	if got, err := os.ReadFile(file); err != nil || string(got) != commentFor("s1") {
+		t.Errorf("inbox file = %q, %v; want the first comment kept", got, err)
+	}
+}
+
+func acknowledgedCount(p *pollerRig) int {
+	count := 0
+	for _, batch := range p.server.AcknowledgedAnswers() {
+		count += len(batch)
+	}
+	return count
 }

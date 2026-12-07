@@ -265,9 +265,20 @@ test('a bench made a service leaves the benches and keeps its key', async () => 
   await page.goto('/settings/service-accounts');
   await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit service account' });
-  await dialog
-    .getByRole('checkbox', { name: /Make this a service account/u })
-    .click();
+  await expect(dialog.getByText('Kind', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Bench · studio-mac')).toBeVisible();
+  const box = (name: RegExp) => dialog.getByRole('checkbox', { name });
+  const convert = box(/Make this a service account/u);
+  await box(/Artifact serving/u).click();
+  await convert.click();
+  await expect(box(/Artifact serving/u)).toBeChecked();
+  for (const name of [/Heartbeats/u, /Telemetry/u]) {
+    await expect(box(name)).not.toBeChecked();
+  }
+  await convert.click();
+  await expect(box(/Artifact serving/u)).toBeChecked();
+  await expect(box(/Heartbeats/u)).toBeChecked();
+  await convert.click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
   await expect(dialog).toBeHidden();
@@ -280,11 +291,7 @@ test('a bench made a service leaves the benches and keeps its key', async () => 
     page.getByRole('list', { name: 'Keys for Studio Mac' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Edit service account' })
-      .getByText('Make this a service account'),
-  ).toHaveCount(0);
+  await expect(dialog.getByText('Make this a service account')).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
 
@@ -321,8 +328,8 @@ test('a stale session confirms with a passkey, then issues the key with the acco
   await expect(page.getByLabel('API key')).toHaveValue(/^dash_dev_/u);
   await page.getByRole('button', { name: 'I’ve stored it' }).click();
   const keys = page.getByRole('list', { name: 'Keys for Studio Mac' });
-  await expect(keys.getByText('Heartbeats')).toBeVisible();
-  await expect(keys.getByText('Telemetry')).toBeVisible();
+  await expect(keys.getByText('Artifact serving').first()).toBeVisible();
+  await expect(keys.getByText('Heartbeats')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Confirm with a passkey' }),
   ).toBeHidden();
