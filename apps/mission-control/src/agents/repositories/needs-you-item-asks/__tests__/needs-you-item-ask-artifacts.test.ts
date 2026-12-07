@@ -140,16 +140,26 @@ describe('NeedsYouItemAskArtifacts version', () => {
     expect(artifact?.version).toBe(1);
   });
 
-  it('lists every accepted version with its id, so Studio can load an earlier one', () => {
+  it('lists every accepted version with its id and the variants it offered, so Studio can load an earlier one', () => {
     const history = AskFixtures.historyOf([]);
+    const [first, second] = history.versions;
+    const base = first?.variants[0];
+    if (first === undefined || second === undefined || base === undefined) {
+      throw new Error('The fixture has two versions with a variant');
+    }
+    const added = { ...base, key: 'b', label: 'B', description: 'Added in v2' };
     const [artifact] = NeedsYouItemAskArtifacts.forQuestion({
       histories: [
         {
           ...history,
-          versions: history.versions.map((version) => ({
-            ...version,
-            status: 'accepted' as const,
-          })),
+          versions: [
+            { ...first, status: 'accepted' as const },
+            {
+              ...second,
+              status: 'accepted' as const,
+              variants: [...second.variants, added],
+            },
+          ],
         },
       ],
       openComments: new Map(),
@@ -158,8 +168,19 @@ describe('NeedsYouItemAskArtifacts version', () => {
     });
 
     expect(artifact?.history).toEqual([
-      { version: 1, versionId: 'version-1' },
-      { version: 2, versionId: 'version-2' },
+      {
+        version: 1,
+        versionId: 'version-1',
+        variants: [{ key: 'a', label: 'A' }],
+      },
+      {
+        version: 2,
+        versionId: 'version-2',
+        variants: [
+          { key: 'a', label: 'A' },
+          { key: 'b', label: 'B', description: 'Added in v2' },
+        ],
+      },
     ]);
   });
 });

@@ -30,9 +30,10 @@ export class NeedsYouItemAskArtifacts {
           version: shown.version,
           versions: accepted.length,
           openComments: props.openComments.get(artifact.id) ?? 0,
-          history: accepted.map(({ version, id }) => ({
+          history: accepted.map(({ version, id, variants }) => ({
             version,
             versionId: id,
+            variants: variants.map(NeedsYouItemAskArtifacts.historyVariantOf),
           })),
           variants: shown.variants.map((variant) =>
             NeedsYouItemAskArtifacts.variantOf({
@@ -61,6 +62,19 @@ export class NeedsYouItemAskArtifacts {
         ({ artifact }) => artifact.questionId === props.questionId,
       ),
     });
+  }
+
+  private static historyVariantOf(
+    variant: ArtifactVariant,
+  ): NeedsYouAskArtifact['history'][number]['variants'][number] {
+    const entry: NeedsYouAskArtifact['history'][number]['variants'][number] = {
+      key: variant.key,
+      label: variant.label,
+    };
+    if (variant.description !== undefined) {
+      entry.description = variant.description;
+    }
+    return entry;
   }
 
   private static variantOf(props: {
