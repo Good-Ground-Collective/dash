@@ -11,7 +11,7 @@ export function bodyBlockSchema<
       .min(1)
       .optional()
       .describe(
-        'The heading text, or the details summary for a Guided Walkthrough or LLM Context block. Absent on a preamble.',
+        'The heading text, or the details summary for a details block. Absent on a preamble.',
       ),
     markdown: z
       .string()

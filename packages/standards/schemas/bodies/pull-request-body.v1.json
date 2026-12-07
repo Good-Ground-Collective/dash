@@ -6,7 +6,7 @@
       "items": {
         "properties": {
           "heading": {
-            "description": "The heading text, or the details summary for a Guided Walkthrough or LLM Context block. Absent on a preamble.",
+            "description": "The heading text, or the details summary for a details block. Absent on a preamble.",
             "minLength": 1,
             "type": "string"
           },
