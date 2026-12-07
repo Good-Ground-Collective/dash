@@ -651,3 +651,17 @@ line, arguments, a path or an environment.
   fake service manager, `internal/systemdcredstest` is a fake systemd-creds and `internal/releasetest` is a fake release server.
 - `install.sh` and `bin/build-release` make up a release; `package.json` holds
   its release configuration.
+
+Clients built with both release-verification keys keep a version floor beside the
+installed executable. An update reserves the verified version and binary digest
+before replacing the executable. If replacement is interrupted, run
+`bench-daemon update` again with the same published artifact to complete it;
+a different binary at the reserved version and older releases are refused. The
+floor and its lock must remain beside the executable across service and manual
+invocations. The floor and lock must be owned by the updating user and cannot
+be group- or world-writable. Keep the installation directory writable only by
+trusted administrators. The lock retains an enrollment marker, so a missing
+floor is refused after enrollment. If both the floor and lock are removed or
+restored together with an older executable, local state cannot distinguish that
+from a new installation. The update-check status file is diagnostic and is not
+the floor.
