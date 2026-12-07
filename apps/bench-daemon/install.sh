@@ -85,6 +85,9 @@ main() {
   mkdir -p "$install_dir"
   workdir=$(mktemp -d "$install_dir/.bench-install.XXXXXXXX")
   trap 'rm -rf "$workdir"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
   base=https://github.com/$repo/releases/download/$tag
   echo "Downloading $asset from $tag"
