@@ -2,8 +2,13 @@
   import { Dialog } from 'bits-ui';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { API_BASE_URL } from '$app/env/public';
+  import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+  import { PinnedArtifactCommentsSvelte } from '#lib/artifacts/artifact-comments.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
+  import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import ArtifactSheetChoices from '#lib/artifacts-ui/ArtifactSheetChoices.svelte';
   import ArtifactSheetHeader from '#lib/artifacts-ui/ArtifactSheetHeader.svelte';
   import ArtifactSheetStage from '#lib/artifacts-ui/ArtifactSheetStage.svelte';
@@ -45,6 +50,17 @@
   } = $props();
 
   const phone = new MediaQuery('width < 40rem', false);
+  const stream = getLiveEventStream();
+  const browserComments = HttpArtifactComments.inBrowser({
+    baseUrl: API_BASE_URL,
+  });
+  const comments = new StudioCommentsSvelte({
+    initial: null,
+    artifactIds: [untrack(() => artifact.artifactId)],
+    reads: browserComments,
+    writes: browserComments,
+  });
+  const commenting = new PinnedArtifactCommentsSvelte();
 
   let chosenKey = $state(untrack(() => initialVariantKey));
   let shownVersion = $state(untrack(() => artifact.version));
@@ -60,6 +76,8 @@
   let agent = $derived(QuestionWording.agent(card));
   let locked = $derived(closing !== null || draft.sendState !== 'idle');
 
+  $effect(() => comments.follow(stream));
+
   $effect(() => {
     const version = artifact.version;
     if (version === untrack(() => shownVersion)) return;
@@ -70,6 +88,20 @@
   function propose(kind: 'pick' | 'note', apply: () => boolean): void {
     if (locked) return;
     if (apply()) proposal = kind;
+  }
+
+  async function postComment(body: string): Promise<boolean> {
+    const picked = commenting.pending;
+    if (picked === null) return false;
+    const taken = await comments.postPinned({
+      artifactId: artifact.artifactId,
+      version: artifact.version,
+      variantKey: picked.variantKey,
+      body,
+      anchor: picked.anchor,
+    });
+    if (taken) commenting.cancel();
+    return taken;
   }
 
   function onSelect(optionLabel: string): void {
@@ -103,7 +135,11 @@
         <div {...props} class="scrim"></div>
       {/snippet}
     </Dialog.Overlay>
-    <Dialog.Content>
+    <Dialog.Content
+      onEscapeKeydown={(event) => {
+        if (commenting.escape()) event.preventDefault();
+      }}
+    >
       {#snippet child({ props })}
         <div {...props} class="sheet" data-part="artifact-sheet">
           <Dialog.Title>
@@ -172,12 +208,20 @@
             {artifact}
             {variant}
             {agent}
+            phone={phone.current}
+            comments={comments.comments ?? []}
+            {commenting}
+            posting={comments.posting}
+            postFailed={comments.noteFailed}
+            onpostcomment={postComment}
             {updatedTo}
             {proposal}
             onselectvariant={(key) => (chosenKey = key)}
             onselect={onSelect}
             oncomment={onComment}
-            onescape={onClose}
+            onescape={() => {
+              if (!commenting.escape()) onClose();
+            }}
           />
 
           <div class="controls" data-part="sheet-controls">

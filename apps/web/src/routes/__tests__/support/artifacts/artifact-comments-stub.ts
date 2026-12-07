@@ -34,10 +34,25 @@ interface StubJson {
 }
 
 const commentsPath = /^\/api\/artifacts\/([^/]+)\/comments$/u;
+const resolvePath = /^\/api\/artifacts\/([^/]+)\/comments\/([^/]+)\/resolve$/u;
+
+const anchorSchema = z.object({
+  selector: z.string(),
+  textSnippet: z.string(),
+  box: z.object({
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number(),
+  }),
+  viewportWidth: z.number(),
+});
 
 const noteBodySchema = z.object({
   version: z.number().int(),
   body: z.string().min(1),
+  variantKey: z.string().optional(),
+  anchor: anchorSchema.optional(),
 });
 
 const studioArtifactId = 'd0000000-0000-4000-8000-000000000041';
@@ -47,12 +62,13 @@ const studioArtifactId = 'd0000000-0000-4000-8000-000000000041';
  * The Studio artifact starts with a pinned comment a newer version answered and a general note still
  * waiting on the agent. A posted note is stored and announced as `artifact.comments-changed`, as Mission
  * Control does. `POST /api/artifacts/__stub/arrive?artifact=&body=` adds a comment from elsewhere and
- * announces it the same way, `POST /api/artifacts/__stub/reset` restores the starting comments, `POST /api/artifacts/__stub/fail` makes the next post answer 500, and `GET
+ * announces it the same way, `POST .../comments/:commentId/resolve` marks one resolved and announces it, `POST /api/artifacts/__stub/reset` restores the starting comments, `POST /api/artifacts/__stub/fail` makes the next post answer 500, and `GET
  * /api/artifacts/__stub/posted` lists the notes posted from the page.
  */
 export class ArtifactCommentsStub {
   private comments = new Map<string, StoredComment[]>();
-  private posted: { artifactId: string; version: number; body: string }[] = [];
+  private posted: ({ artifactId: string } & z.infer<typeof noteBodySchema>)[] =
+    [];
   private failNext = false;
   private readonly events: CommentEvents;
 
@@ -108,6 +124,13 @@ export class ArtifactCommentsStub {
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
+    const resolving = resolvePath.exec(pathname);
+    if (resolving !== null) {
+      return this.resolves({
+        artifactId: resolving[1] ?? '',
+        commentId: resolving[2] ?? '',
+      });
+    }
     const artifactId = commentsPath.exec(pathname)?.[1] ?? '';
     if (props.request.method === 'POST') {
       return this.posts({
@@ -132,12 +155,37 @@ export class ArtifactCommentsStub {
       artifactId: props.artifactId,
       version: note.version,
       body: note.body,
+      variantKey: note.variantKey ?? null,
+      anchor: note.anchor ?? null,
     });
     return { status: 201, body: comment };
   }
 
+  private resolves(props: { artifactId: string; commentId: string }): StubJson {
+    const held = this.comments.get(props.artifactId) ?? [];
+    const found = held.find(({ id }) => id === props.commentId);
+    if (found === undefined) {
+      return { status: 404, body: { code: 'ARTIFACT_COMMENT_NOT_FOUND' } };
+    }
+    const resolved: StoredComment = { ...found, status: 'resolved' };
+    this.comments.set(
+      props.artifactId,
+      held.map((comment) => (comment.id === found.id ? resolved : comment)),
+    );
+    this.events.publish({
+      type: 'artifact.comments-changed',
+      data: { artifactId: props.artifactId },
+    });
+    return { status: 200, body: resolved };
+  }
+
   private arrives(props: { artifactId: string; body: string }): StubJson {
-    const comment = this.add({ ...props, version: 3 });
+    const comment = this.add({
+      ...props,
+      version: 3,
+      variantKey: null,
+      anchor: null,
+    });
     return { status: 200, body: { arrived: comment.id } };
   }
 
@@ -145,6 +193,8 @@ export class ArtifactCommentsStub {
     artifactId: string;
     version: number;
     body: string;
+    variantKey: string | null;
+    anchor: StoredComment['anchor'];
   }): StoredComment {
     const held = this.comments.get(props.artifactId) ?? [];
     const now = new Date().toISOString();
@@ -152,11 +202,11 @@ export class ArtifactCommentsStub {
       id: `f0000000-0000-4000-8000-${String(held.length + 1).padStart(12, '0')}`,
       artifactId: props.artifactId,
       version: props.version,
-      variantKey: null,
+      variantKey: props.variantKey,
       authorUserId: 'a0000000-0000-4000-8000-000000000001',
       authorName: 'Ada Lovelace',
       body: props.body,
-      anchor: null,
+      anchor: props.anchor,
       number: held.length + 1,
       status: 'open',
       addressedInVersion: null,
@@ -174,6 +224,7 @@ export class ArtifactCommentsStub {
   static serves(pathname: string): boolean {
     return (
       commentsPath.test(pathname) ||
+      resolvePath.test(pathname) ||
       pathname.startsWith('/api/artifacts/__stub')
     );
   }

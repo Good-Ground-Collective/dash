@@ -20,6 +20,8 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'question-studio', port: 4408 },
   { name: 'question-studio-answering', port: 4409 },
   { name: 'question-studio-phone', port: 4410 },
+  { name: 'question-studio-comments', port: 4411 },
+  { name: 'question-studio-phone-comments', port: 4412 },
   { name: 'objectives-progress', port: 4382 },
   { name: 'objectives-remembered-filter', port: 4365 },
   { name: 'objectives-filter', port: 4367 },

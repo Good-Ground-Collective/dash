@@ -23,6 +23,11 @@
     commentsUnreadable,
     posting,
     noteFailed,
+    focusedNumber,
+    focusTick,
+    onselectthread,
+    onsee,
+    onresolve,
     onpostnote,
     onsend,
     onlater,
@@ -37,6 +42,12 @@
     commentsUnreadable: boolean;
     posting: boolean;
     noteFailed: boolean;
+    /** The number of the thread a pin was last clicked on, `null` before any. */
+    focusedNumber: number | null;
+    focusTick: number;
+    onselectthread: (thread: StudioThread) => void;
+    onsee: (version: number) => void;
+    onresolve: (thread: StudioThread) => void;
     onpostnote: (body: string) => Promise<boolean>;
     onsend: () => void;
     onlater: () => void;
@@ -85,7 +96,15 @@
 
     <section class="section" aria-label="Comments">
       <h2>{StudioWording.commentsHeading(threads.length)}</h2>
-      <StudioThreadList {threads} unreadable={commentsUnreadable} />
+      <StudioThreadList
+        {threads}
+        unreadable={commentsUnreadable}
+        {focusedNumber}
+        {focusTick}
+        onselect={onselectthread}
+        {onsee}
+        {onresolve}
+      />
       <StudioNoteField
         {agent}
         {posting}

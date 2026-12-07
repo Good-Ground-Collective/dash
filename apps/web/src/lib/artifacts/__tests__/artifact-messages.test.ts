@@ -231,6 +231,11 @@ describe('NonceArtifactMessages picker and pins', () => {
     });
   });
 
+  it('tells the frame to scroll to a pin', () => {
+    expect(messages.focus(3)).toEqual({ type: 'focus', number: 3 });
+    expect(() => messages.focus(-1)).toThrow();
+  });
+
   it('refuses to send more pins than the frame draws', () => {
     const pins = Array.from({ length: 101 }, (_, index) => ({
       number: index,

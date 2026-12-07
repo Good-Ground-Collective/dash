@@ -4,6 +4,7 @@
     StudioViewChoice,
     StudioWidth,
   } from '#lib/artifacts/studio/studio-view-model.ts';
+  import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
@@ -18,6 +19,8 @@
     onview,
     onwidth,
     onversion,
+    picking,
+    ontogglepicker,
   }: {
     card: OpenQuestion;
     now: Date;
@@ -28,6 +31,9 @@
     onwidth: (width: StudioWidth) => void;
     /** `null` goes back to following the newest version. */
     onversion: (version: number | null) => void;
+    /** Whether picker mode is on in the frames. */
+    picking: boolean;
+    ontogglepicker: () => void;
   } = $props();
 
   let heading = $derived(card.ask.questions[0]?.question ?? '');
@@ -91,6 +97,17 @@
         latest={model.latestVersion}
         onchoose={onversion}
       />
+      <button
+        type="button"
+        class="comment"
+        aria-pressed={picking}
+        onclick={ontogglepicker}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+        </svg>
+        {ArtifactsWording.COMMENT}
+      </button>
     </div>
   {/if}
 </header>
@@ -199,5 +216,34 @@
   .segmented button:disabled {
     cursor: not-allowed;
     opacity: 0.5;
+  }
+
+  .comment {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--touch-target);
+    padding: 0 var(--space-4);
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+  }
+
+  .comment svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+  }
+
+  .comment[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--surface);
   }
 </style>

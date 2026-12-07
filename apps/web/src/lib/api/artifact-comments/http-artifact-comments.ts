@@ -4,6 +4,7 @@ import {
   artifactCommentSchema,
   artifactCommentsSchema,
 } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
+import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 
@@ -30,6 +31,19 @@ export interface ArtifactCommentWrites {
     artifactId: string;
     version: number;
     body: string;
+  }): Promise<ArtifactComment>;
+  /** Posts a comment pinned to the element `anchor` describes, on `version` of the variant `variantKey`. Mission Control hands it to the agent as an `artifact.comment` at once, with the anchor. Rejects as `postNote` does. */
+  postPinned(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    anchor: ArtifactAnchor;
+  }): Promise<ArtifactComment>;
+  /** Marks a comment resolved and returns it as it now stands. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
+  resolve(props: {
+    artifactId: string;
+    commentId: string;
   }): Promise<ArtifactComment>;
 }
 
@@ -68,19 +82,51 @@ export class HttpArtifactComments
     version: number;
     body: string;
   }): Promise<ArtifactComment> {
-    const path = HttpArtifactComments.pathOf(props.artifactId);
-    const response = await this.fetcher(this.endpoint.url(path), {
+    return this.send({
+      path: HttpArtifactComments.pathOf(props.artifactId),
+      body: { version: props.version, body: props.body },
+    });
+  }
+
+  async postPinned(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    anchor: ArtifactAnchor;
+  }): Promise<ArtifactComment> {
+    const { artifactId, ...comment } = props;
+    return this.send({
+      path: HttpArtifactComments.pathOf(artifactId),
+      body: comment,
+    });
+  }
+
+  async resolve(props: {
+    artifactId: string;
+    commentId: string;
+  }): Promise<ArtifactComment> {
+    return this.send({
+      path: `${HttpArtifactComments.pathOf(props.artifactId)}/${encodeURIComponent(props.commentId)}/resolve`,
+      body: null,
+    });
+  }
+
+  private async send(props: {
+    path: string;
+    body: object | null;
+  }): Promise<ArtifactComment> {
+    const headers = new Headers({ accept: 'application/json' });
+    if (props.body !== null) headers.set('content-type', 'application/json');
+    const response = await this.fetcher(this.endpoint.url(props.path), {
       method: 'POST',
       credentials: 'include',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ version: props.version, body: props.body }),
+      headers,
+      body: props.body === null ? null : JSON.stringify(props.body),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     return this.endpoint.read({
-      path,
+      path: props.path,
       response,
       schema: artifactCommentSchema,
     });

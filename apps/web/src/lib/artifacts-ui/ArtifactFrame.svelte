@@ -2,13 +2,16 @@
   import { onMount, untrack } from 'svelte';
   import { ARTIFACT_ORIGIN } from '$app/env/public';
   import { ArtifactFrameUrl } from '#lib/artifacts/artifact-frame-url.ts';
+  import type { PinReport } from '#lib/artifacts/artifact-comments.svelte.ts';
   import {
+    type ArtifactAnchor,
     type ArtifactEvent,
+    type ArtifactPinsMessage,
     artifactMessages,
   } from '#lib/artifacts/artifact-messages.ts';
   import { getThemeContext } from '#lib/theme/theme-context.ts';
 
-  /** One variant of an artifact version, live in a sandboxed frame on the artifact origin. The agent's HTML runs without Dash's cookies and without network access, and can only propose: `onselect` and `oncomment` carry what it proposes, `onescape` says Escape was pressed inside it, which Dash's own controls show and a person sends. Messages count only when they come from this frame's window with its nonce, so another window can't speak for it. The frame follows Dash's theme and mode as they change. */
+  /** One variant of an artifact version, live in a sandboxed frame on the artifact origin. The agent's HTML runs without Dash's cookies and without network access, and can only propose: `onselect` and `oncomment` carry what it proposes, `onescape` says Escape was pressed inside it, which Dash's own controls show and a person sends. For comments, `picker` turns the frame's picker on, which reports the element a person picks as `onpicked`; `pins` are the comments the frame draws as numbered pins, which it answers with `onpinsresolved` and reports a click on as `onpin`; and `focusPin` scrolls the frame to a pin. Messages count only when they come from this frame's window with its nonce, so another window can't speak for it. The frame follows Dash's theme and mode as they change. */
   let {
     versionId,
     variantKey,
@@ -20,6 +23,13 @@
     oncomment,
     onheight,
     onescape,
+    picker = false,
+    pins = [],
+    focusPin = null,
+    onloaded,
+    onpicked,
+    onpinsresolved,
+    onpin,
   }: {
     versionId: string;
     variantKey: string;
@@ -34,6 +44,17 @@
     oncomment?: (text: string) => void;
     onheight?: (height: number) => void;
     onescape?: () => void;
+    /** Whether the frame's picker mode is on. */
+    picker?: boolean;
+    /** The comments the frame is asked to pin. */
+    pins?: ArtifactPinsMessage['pins'];
+    /** The pin to scroll the frame to. A new `tick` scrolls to it again. */
+    focusPin?: { number: number; tick: number } | null;
+    /** The frame's document finished loading, so what it reported about pins is out of date. */
+    onloaded?: () => void;
+    onpicked?: (anchor: ArtifactAnchor) => void;
+    onpinsresolved?: (report: PinReport) => void;
+    onpin?: (number: number) => void;
   } = $props();
 
   const theme = getThemeContext();
@@ -41,6 +62,8 @@
   let nonce = $state<string | null>(null);
   let frame = $state<HTMLIFrameElement | null>(null);
   let height = $state(0);
+  let loaded = $state(false);
+  let focusedTick = untrack(() => focusPin?.tick ?? 0);
 
   let src = $derived(
     nonce === null
@@ -64,6 +87,31 @@
     frame?.contentWindow?.postMessage(message, '*');
   });
 
+  $effect(() => {
+    if (loaded)
+      frame?.contentWindow?.postMessage(artifactMessages.picker(picker), '*');
+  });
+
+  $effect(() => {
+    if (loaded)
+      frame?.contentWindow?.postMessage(artifactMessages.pins(pins), '*');
+  });
+
+  $effect(() => {
+    const request = focusPin;
+    if (!loaded || request === null || request.tick === focusedTick) return;
+    focusedTick = request.tick;
+    frame?.contentWindow?.postMessage(
+      artifactMessages.focus(request.number),
+      '*',
+    );
+  });
+
+  function onLoad(): void {
+    loaded = true;
+    onloaded?.();
+  }
+
   function receive(event: ArtifactEvent): void {
     if (event.type === 'ready') {
       onready?.();
@@ -76,6 +124,15 @@
       onheight?.(event.height);
     } else if (event.type === 'key') {
       onescape?.();
+    } else if (event.type === 'picked') {
+      onpicked?.(event.anchor);
+    } else if (event.type === 'pins-resolved') {
+      onpinsresolved?.({
+        attached: event.attached,
+        detached: event.detached,
+      });
+    } else if (event.type === 'pin') {
+      onpin?.(event.number);
     }
   }
 
@@ -101,6 +158,7 @@
     {title}
     sandbox="allow-scripts"
     referrerpolicy="no-referrer"
+    onload={onLoad}
     style:max-width={width === null ? null : `${width}px`}
     style:height={fill || height === 0 ? null : `${height}px`}
   ></iframe>

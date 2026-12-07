@@ -150,7 +150,7 @@ test('the controls are pinned under the frame: Choose A, Choose B, Other, Later 
   await expect(sheet.send()).toBeDisabled();
   await expect(
     sheet.dialog().getByRole('button', { name: 'Comment…' }),
-  ).toHaveCount(0);
+  ).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a choice the artifact proposes fills in the controls and sends nothing until Send', async () => {

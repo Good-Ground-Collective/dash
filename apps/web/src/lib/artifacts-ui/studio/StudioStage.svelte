@@ -1,24 +1,46 @@
 <script lang="ts">
+  import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
+  import type { PinnedArtifactCommentsSvelte } from '#lib/artifacts/artifact-comments.svelte.ts';
+  import { ArtifactPins } from '#lib/artifacts/artifact-pins.ts';
   import type {
     StudioFrame,
     StudioModel,
   } from '#lib/artifacts/studio/studio-view-model.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import ArtifactCommentComposer from '#lib/artifacts-ui/ArtifactCommentComposer.svelte';
+  import ArtifactCommentPopover from '#lib/artifacts-ui/ArtifactCommentPopover.svelte';
   import ArtifactFrame from '#lib/artifacts-ui/ArtifactFrame.svelte';
+  import ArtifactPickerBar from '#lib/artifacts-ui/ArtifactPickerBar.svelte';
 
   /** The artifact itself: every variant in its own frame, side by side or one alone, each labelled with what it is and what runs it, and each able to propose itself as the choice. The frames are the sandboxed ones the sheet uses, so the agent's HTML can only propose; Dash's rail sends. */
   let {
     model,
+    artifactId,
     artifactTitle,
+    agent,
+    comments,
+    commenting,
+    posting,
+    postFailed,
     updatedTo,
     onselect,
     oncomment,
     onchoose,
     onlatest,
+    onpostcomment,
   }: {
     model: StudioModel;
+    artifactId: string;
     artifactTitle: string;
+    agent: string;
+    /** The comments on the question's artifacts, whose pinned ones the frames draw. */
+    comments: readonly ArtifactComment[];
+    commenting: PinnedArtifactCommentsSvelte;
+    posting: boolean;
+    postFailed: boolean;
+    /** Posts a comment on the element the person picked. Resolves whether Mission Control took it. */
+    onpostcomment: (body: string) => Promise<boolean>;
     /** The version the frames were just updated to, `null` while they have not been. */
     updatedTo: number | null;
     onselect: (optionLabel: string) => void;
@@ -29,12 +51,24 @@
     onlatest: () => void;
   } = $props();
 
+  let boxes = $state<Record<string, HTMLElement | null>>({});
+
   function frameKey(frame: StudioFrame): string {
     return `${frame.versionId ?? 'none'}:${frame.variantKey}`;
+  }
+
+  function pinFocus(): { number: number; tick: number } | null {
+    const focus = commenting.focus;
+    return focus?.target === 'pin'
+      ? { number: focus.number, tick: focus.tick }
+      : null;
   }
 </script>
 
 <div class="stage" data-part="studio-stage">
+  {#if commenting.pickerOn}
+    <ArtifactPickerBar phone={false} ondone={() => commenting.turnOff()} />
+  {/if}
   {#if model.viewingNote !== null || updatedTo !== null}
     <div class="notices" role="status">
       {#if model.viewingNote !== null}
@@ -54,6 +88,7 @@
   {/if}
   <div class="frames" data-view={model.view.kind}>
     {#each model.frames as frame (frame.variantKey)}
+      {@const picked = commenting.pending}
       <section
         class="column"
         aria-label={`Variant ${frame.variantKey}`}
@@ -79,7 +114,7 @@
               {frame.file}
             </span>
           </div>
-          <div class="box">
+          <div class="box" bind:this={boxes[frame.variantKey]}>
             {#if frame.versionId === null}
               <p class="missing">{ArtifactsWording.THUMBNAIL_MISSING}</p>
             {:else}
@@ -92,8 +127,47 @@
                   fill
                   {onselect}
                   {oncomment}
+                  picker={commenting.pickerOn}
+                  pins={ArtifactPins.of({
+                    comments,
+                    artifactId,
+                    variantKey: frame.variantKey,
+                  })}
+                  focusPin={pinFocus()}
+                  onloaded={() => commenting.forget(frame.variantKey)}
+                  onpicked={(anchor) =>
+                    commenting.pick({ variantKey: frame.variantKey, anchor })}
+                  onpinsresolved={(report) =>
+                    commenting.report({ variantKey: frame.variantKey, report })}
+                  onpin={(number) => commenting.focusThread(number)}
+                  onescape={() => commenting.escape()}
                 />
               {/key}
+            {/if}
+            {#if picked !== null && picked.variantKey === frame.variantKey}
+              {@const rect = boxes[frame.variantKey]?.getBoundingClientRect()}
+              {#if rect !== undefined}
+                <ArtifactCommentPopover
+                  frame={{
+                    left: rect.left,
+                    top: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                  }}
+                  box={picked.anchor.box}
+                >
+                  <ArtifactCommentComposer
+                    where={frame.title}
+                    snippet={picked.anchor.textSnippet}
+                    {agent}
+                    version={model.shownVersion}
+                    {posting}
+                    failed={postFailed}
+                    onpost={onpostcomment}
+                    oncancel={() => commenting.cancel()}
+                  />
+                </ArtifactCommentPopover>
+              {/if}
             {/if}
           </div>
           {#if frame.choosable}

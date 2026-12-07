@@ -4,6 +4,7 @@ import type {
   ArtifactCommentReads,
   ArtifactCommentWrites,
 } from '#lib/api/artifact-comments/http-artifact-comments.ts';
+import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
 import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 
@@ -57,12 +58,12 @@ export class StudioCommentsSvelte {
     return this.held;
   }
 
-  /** A second `postNote` is refused while this is true. */
+  /** A second post is refused while this is true. */
   get posting(): boolean {
     return this.sending;
   }
 
-  /** Whether the last note was refused or could not be sent. */
+  /** Whether the last note or comment was refused or could not be sent. */
   get noteFailed(): boolean {
     return this.refused;
   }
@@ -100,17 +101,53 @@ export class StudioCommentsSvelte {
   }
 
   /** Posts a general note on `version`. Resolves whether Mission Control took it, which is when the note is in the list. */
-  async postNote(props: {
+  postNote(props: {
     artifactId: string;
     version: number;
     body: string;
   }): Promise<boolean> {
+    return this.post(() => this.writes.postNote(props));
+  }
+
+  /** Posts a comment pinned to an element of `variantKey` on `version`. Resolves whether Mission Control took it, which is when the comment is in the list and pinned under its number. */
+  postPinned(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    anchor: ArtifactAnchor;
+  }): Promise<boolean> {
+    return this.post(() => this.writes.postPinned(props));
+  }
+
+  /** Marks a comment resolved. Resolves whether Mission Control took it, which is when the list shows it resolved. */
+  async resolve(props: {
+    artifactId: string;
+    commentId: string;
+  }): Promise<boolean> {
+    try {
+      const resolved = await this.writes.resolve(props);
+      this.held = (this.held ?? []).map((comment) =>
+        comment.id === resolved.id ? resolved : comment,
+      );
+      this.posted = this.posted.map((entry) =>
+        entry.comment.id === resolved.id
+          ? { ...entry, comment: resolved }
+          : entry,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async post(send: () => Promise<ArtifactComment>): Promise<boolean> {
     if (this.sending) return false;
     this.sending = true;
     this.refused = false;
     try {
       const startedAt = this.latestRequest;
-      const posted = await this.writes.postNote(props);
+      const posted = await send();
       this.staleThrough = Math.max(this.staleThrough, startedAt);
       this.posted = [
         ...this.posted,

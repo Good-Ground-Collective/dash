@@ -1,94 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
+import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
 import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
-import type {
-  LiveEventStream,
-  LiveOpen,
-  LiveSubscription,
-} from '#lib/live/live-event-stream.ts';
-
-const artifactId = 'd0000000-0000-4000-8000-000000000001';
-
-class Samples {
-  static comment(id: string): ArtifactComment {
-    return {
-      id,
-      artifactId,
-      version: 3,
-      variantKey: null,
-      authorName: 'Ada',
-      body: 'A note',
-      anchor: null,
-      number: 1,
-      status: 'open',
-      addressedInVersion: null,
-      createdAt: new Date('2026-12-04T12:00:00.000Z'),
-    };
-  }
-
-  static commentsOf(backend: Backend, initial: ArtifactComment[] | null) {
-    return new StudioCommentsSvelte({
-      initial,
-      artifactIds: [artifactId],
-      reads: backend.reads,
-      writes: backend.writes,
-    });
-  }
-}
-
-const first = Samples.comment('f0000000-0000-4000-8000-000000000001');
-const second = Samples.comment('f0000000-0000-4000-8000-000000000002');
-const other = Samples.comment('f0000000-0000-4000-8000-000000000003');
-
-/** A stream the test opens and publishes on by hand. */
-class HandStream implements LiveEventStream {
-  private readonly opens: ((opened: LiveOpen) => void)[] = [];
-  /** Each subscriber, told which artifact's comments changed. */
-  private readonly events: ((changedId: string) => void)[] = [];
-
-  subscribe<T>(subscription: LiveSubscription<T>): () => void {
-    if (subscription.onOpen !== undefined) this.opens.push(subscription.onOpen);
-    this.events.push((changedId) =>
-      subscription.onEvent(
-        subscription.definition.schema.parse({ artifactId: changedId }),
-      ),
-    );
-    return () => undefined;
-  }
-
-  open(reconnected: boolean): void {
-    for (const opened of this.opens) opened({ reconnected });
-  }
-
-  changed(changedId: string): void {
-    for (const event of this.events) event(changedId);
-  }
-}
-
-class Backend {
-  listed: ArtifactComment[] = [first];
-  failing = false;
-  readonly posted: { artifactId: string; version: number; body: string }[] = [];
-
-  readonly reads = {
-    list: async () => {
-      if (this.failing) throw new Error('down');
-      return this.listed;
-    },
-  };
-
-  readonly writes = {
-    postNote: async (props: {
-      artifactId: string;
-      version: number;
-      body: string;
-    }) => {
-      if (this.failing) throw new Error('down');
-      this.posted.push(props);
-      return second;
-    },
-  };
-}
+import {
+  artifactId,
+  Backend,
+  first,
+  other,
+  Samples,
+  second,
+} from '#lib/artifacts/studio/__tests__/support/comments-backend.ts';
+import { HandStream } from '#lib/artifacts/studio/__tests__/support/hand-stream.ts';
 
 const { commentsOf } = Samples;
 
@@ -215,6 +137,8 @@ describe('StudioCommentsSvelte reads during a post', () => {
           new Promise<ArtifactComment>((resolve) => {
             releasePost = resolve;
           }),
+        postPinned: () => Promise.reject(new Error('unused')),
+        resolve: () => Promise.reject(new Error('unused')),
       },
     });
 
@@ -289,5 +213,56 @@ describe('StudioCommentsSvelte posting', () => {
     expect(taken).toBe(false);
     expect(comments.noteFailed).toBe(true);
     expect(comments.comments).toEqual([first]);
+  });
+});
+
+describe('StudioCommentsSvelte pinned comments and resolving', () => {
+  const anchor: ArtifactAnchor = {
+    selector: '#total',
+    textSnippet: 'Total',
+    box: { x: 1, y: 2, width: 3, height: 4 },
+    viewportWidth: 420,
+  };
+  const pinned = { artifactId, version: 3, variantKey: 'A', body: 'Round it.' };
+
+  it('posts a pinned comment and lists it with its anchor', async () => {
+    const backend = new Backend();
+    const comments = commentsOf(backend, [first]);
+
+    expect(await comments.postPinned({ ...pinned, anchor })).toBe(true);
+
+    expect(backend.pinned).toHaveLength(1);
+    expect(comments.comments?.at(-1)).toMatchObject({
+      variantKey: 'A',
+      anchor,
+    });
+  });
+
+  it('says a pinned comment was refused and keeps the list', async () => {
+    const backend = Object.assign(new Backend(), { failing: true });
+    const comments = commentsOf(backend, [first]);
+
+    expect(await comments.postPinned({ ...pinned, anchor })).toBe(false);
+
+    expect(comments.noteFailed).toBe(true);
+    expect(comments.comments).toEqual([first]);
+  });
+
+  it('shows a comment resolved once Mission Control resolves it, and leaves it open when that fails', async () => {
+    const comments = commentsOf(new Backend(), [first]);
+    const failing = commentsOf(
+      Object.assign(new Backend(), { failing: true }),
+      [first],
+    );
+
+    expect(await comments.resolve({ artifactId, commentId: first.id })).toBe(
+      true,
+    );
+    expect(await failing.resolve({ artifactId, commentId: first.id })).toBe(
+      false,
+    );
+
+    expect(comments.comments?.[0]?.status).toBe('resolved');
+    expect(failing.comments?.[0]?.status).toBe('open');
   });
 });
