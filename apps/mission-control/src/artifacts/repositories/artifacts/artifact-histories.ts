@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 
 import type {
   ArtifactHistory,
@@ -7,14 +7,19 @@ import type {
 import { ArtifactTicketSources } from '#src/artifacts/definitions/artifact-ticket-sources/artifact-ticket-sources.ts';
 import { ArtifactRenderRows } from '#src/artifacts/repositories/artifact-renders/artifact-render-rows.ts';
 import { artifactRenderTable } from '#src/artifacts/repositories/artifact-renders/artifact-renders-table.ts';
+import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
 import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-question-links/artifact-question-links.ts';
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+
+/** Trailing whitespace, which `TicketRef.of` trims before it matches. */
+const trailingWhitespace = String.raw`\s+$`;
 
 /** Reads artifacts together with their versions and renders. */
 export class ArtifactHistories {
@@ -57,7 +62,11 @@ export class ArtifactHistories {
     if (props.refs.size === 0) {
       return [];
     }
-    const owned = await ArtifactHistories.ownedBy(props);
+
+    const owned = await ArtifactHistories.ownedBy({
+      ...props,
+      patterns: TicketRef.likePatterns(props.refs),
+    });
     const artifactIds = owned.map(({ artifact }) => artifact.id);
     const accepted = await ArtifactHistories.acceptedVersionsOf({
       executor: props.executor,
@@ -67,6 +76,7 @@ export class ArtifactHistories {
       executor: props.executor,
       artifactIds,
     });
+
     const candidates = owned.flatMap((row) => {
       const source = ArtifactTicketSources.of({
         versions: accepted.filter(
@@ -82,6 +92,7 @@ export class ArtifactHistories {
         ? []
         : [{ ...row, ticket: source.ticket, orderedAt: source.orderedAt }];
     });
+
     const newestFirst = candidates.toSorted(
       (left, right) =>
         right.orderedAt.getTime() - left.orderedAt.getTime() ||
@@ -108,11 +119,14 @@ export class ArtifactHistories {
     });
   }
 
-  /** The artifacts of the accounts `ownerUserId` owns, each with its reporter's name. */
+  /** The artifacts of the accounts `ownerUserId` owns that have an accepted version, or are attached to a question, whose ticket matches any of the `ILIKE` `patterns`, each with its reporter's name. */
   private static async ownedBy(props: {
     executor: DatabaseExecutor;
     ownerUserId: string;
+    patterns: string[];
   }) {
+    const anyPattern = sql`any(${sql.param(props.patterns)}::text[])`;
+
     return props.executor
       .select({
         artifact: artifactTable,
@@ -124,7 +138,15 @@ export class ArtifactHistories {
         eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
       )
       .innerJoin(userTable, eq(userTable.id, serviceProfileTable.principalId))
-      .where(eq(serviceProfileTable.ownerUserId, props.ownerUserId));
+      .where(
+        and(
+          eq(serviceProfileTable.ownerUserId, props.ownerUserId),
+          or(
+            sql`exists (select 1 from ${artifactQuestionTable} inner join ${agentQuestionTable} on ${agentQuestionTable.id} = ${artifactQuestionTable.questionId} where ${artifactQuestionTable.artifactId} = ${artifactTable.id} and regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike ${anyPattern})`,
+            sql`exists (select 1 from ${artifactVersionTable} where ${artifactVersionTable.artifactId} = ${artifactTable.id} and ${artifactVersionTable.status} = 'accepted' and regexp_replace(${artifactVersionTable.links}->>'ticket', ${trailingWhitespace}, '') ilike ${anyPattern})`,
+          ),
+        ),
+      );
   }
 
   /** What the accepted versions of the artifacts say about their tickets and when they were recorded. */

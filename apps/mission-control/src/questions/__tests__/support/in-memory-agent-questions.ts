@@ -3,7 +3,7 @@ import type {
   AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 
-import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {

@@ -1,13 +1,16 @@
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import { TicketRef } from '#src/objectives/definitions/ticket-refs/ticket-ref.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { AgentQuestionTicketMatch } from '#src/questions/contracts/agent-question-ticket-match.ts';
 import { AgentQuestionRows } from '#src/questions/repositories/agent-questions/agent-question-rows.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+
+/** Trailing whitespace, which `TicketRef.of` trims before it matches. */
+const trailingWhitespace = String.raw`\s+$`;
 
 const drizzleAgentQuestionTicketsPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -42,6 +45,8 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
     if (props.refs.size === 0) {
       return [];
     }
+
+    const patterns = TicketRef.likePatterns(props.refs);
     const rows = await this.database.orm
       .select({ question: agentQuestionTable, reporterName: userTable.name })
       .from(agentQuestionTable)
@@ -55,9 +60,11 @@ export class DrizzleAgentQuestionTickets implements AgentQuestionTickets {
           eq(serviceProfileTable.ownerUserId, props.ownerUserId),
           eq(agentQuestionTable.status, 'open'),
           isNotNull(agentQuestionTable.needsYouItemId),
+          sql`regexp_replace(${agentQuestionTable.message}->'payload'->'links'->>'ticket', ${trailingWhitespace}, '') ilike any(${sql.param(patterns)}::text[])`,
         ),
       )
       .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
+
     const candidates = rows.map(({ question, reporterName }) => ({
       question: AgentQuestionRows.record(question),
       reporterName,

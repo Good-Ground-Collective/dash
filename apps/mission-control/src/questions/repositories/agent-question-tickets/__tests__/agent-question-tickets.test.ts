@@ -142,6 +142,86 @@ describe.each(subjects)('questions about tickets ($label)', (subject) => {
   );
 });
 
+describe.each(subjects)('questions near a ticket ($label)', (subject) => {
+  it.skipIf(subject.skip)(
+    'takes a repository with an underscore as written, with trailing whitespace, and not a longer number or a lookalike name',
+    async () => {
+      await subject.reset();
+      const item = await subject.needsYouItemId();
+      const underscored = await Asked.about(
+        subject,
+        'https://github.com/acme/my_app/issues/11',
+        item,
+      );
+      await Asked.about(
+        subject,
+        'https://github.com/acme/my-app/issues/11',
+        item,
+      );
+      const padded = await Asked.about(subject, 'acme/my_app#11\n\t', item);
+      await Asked.about(
+        subject,
+        'https://github.com/acme/my_app/issues/111',
+        item,
+      );
+
+      const matches = await subject.tickets().openForTicketRefs({
+        ownerUserId: questionIds.ada,
+        refs: new Set(['acme/my_app#11']),
+      });
+
+      expect(matches.map(({ question }) => question.id).toSorted()).toEqual(
+        [underscored, padded].toSorted(),
+      );
+    },
+  );
+});
+
+describe.each(subjects)('questions under many tickets ($label)', (subject) => {
+  it.skipIf(subject.skip)(
+    'takes more tickets than Postgres has bind parameters',
+    async () => {
+      await subject.reset();
+      const item = await subject.needsYouItemId();
+      const asked = await Asked.about(subject, 'acme/app#4999', item);
+
+      const matches = await subject.tickets().openForTicketRefs({
+        ownerUserId: questionIds.ada,
+        refs: new Set(
+          Array.from({ length: 5000 }, (_, index) => `acme/app#${index}`),
+        ),
+      });
+
+      expect(matches.map(({ question }) => question.id)).toEqual([asked]);
+    },
+  );
+
+  it.skipIf(subject.skip)(
+    'takes a Jira issue whose link names the default port',
+    async () => {
+      await subject.reset();
+      const item = await subject.needsYouItemId();
+      const asked = await Asked.about(
+        subject,
+        'https://acme.atlassian.net:443/browse/web-7',
+        item,
+      );
+      await Asked.about(
+        subject,
+        'https://other.atlassian.net/browse/WEB-7',
+        item,
+      );
+
+      const matches = await subject.tickets().openForTicketRefs({
+        ownerUserId: questionIds.ada,
+        refs: new Set(['acme.atlassian.net/browse/WEB-7']),
+      });
+
+      expect(matches.map(({ question }) => question.id)).toEqual([asked]);
+    },
+  );
+});
+
 describe.each(subjects)(
   'questions a Needs you item asks ($label)',
   (subject) => {
