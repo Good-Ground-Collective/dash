@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "acceptanceCriteriaItems": {
+      "description": "The `- [ ]` and `- [x]` items of the Acceptance Criteria.",
+      "items": {
+        "properties": {
+          "done": {
+            "description": "Whether the box is checked.",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "The checklist item text, trimmed.",
+            "type": "string"
+          }
+        },
+        "required": ["text", "done"],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "blocks": {
+      "description": "Every byte of the body in order. Concatenating the `markdown` of each block reproduces the source exactly. The views are derived from these blocks, which win when they disagree.",
+      "items": {
+        "properties": {
+          "heading": {
+            "description": "The heading text, or the details summary for a Guided Walkthrough or LLM Context block. Absent on a preamble.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "description": "Which section of the body this block is.",
+            "enum": [
+              "preamble",
+              "problemStatement",
+              "solution",
+              "acceptanceCriteria",
+              "technicalWriteup",
+              "guidedWalkthrough",
+              "metadata",
+              "extra"
+            ],
+            "type": "string"
+          },
+          "markdown": {
+            "description": "The block exactly as written, with its heading line, details wrapper, blank lines and line endings.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["kind", "markdown"],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "format": { "const": "layered-body", "type": "string" },
+    "level": {
+      "description": "Absent when unknown: a body read back from a tracker does not say its level.",
+      "enum": ["initiative", "epic", "ticket"],
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": {},
+      "description": "The YAML of the LLM Context block, parsed.",
+      "propertyNames": { "type": "string" },
+      "type": "object"
+    },
+    "sections": {
+      "description": "The named sections, derived from `blocks`. The three required sections must be present for a body to be valid.",
+      "properties": {
+        "acceptanceCriteria": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "guidedWalkthrough": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "problemStatement": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "solution": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "technicalWriteup": {
+          "description": "The section content without its heading, trimmed.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["problemStatement", "solution", "acceptanceCriteria"],
+      "type": "object"
+    },
+    "technicalWriteup": {
+      "description": "The High-level technical writeup, when the body has one.",
+      "properties": {
+        "context": {
+          "description": "The text after `**Context:**`, when the line is present.",
+          "type": "string"
+        },
+        "subsections": {
+          "description": "The level-3 headings, such as Ticket Sketch, Decisions, Deferred, Out of scope and Gaps and traps.",
+          "items": {
+            "properties": {
+              "heading": {
+                "description": "The level-3 heading text.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "markdown": {
+                "description": "Everything under that heading, trimmed.",
+                "type": "string"
+              }
+            },
+            "required": ["heading", "markdown"],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["subsections"],
+      "type": "object"
+    }
+  },
+  "required": ["format", "blocks", "sections", "acceptanceCriteriaItems"],
+  "type": "object"
+}
