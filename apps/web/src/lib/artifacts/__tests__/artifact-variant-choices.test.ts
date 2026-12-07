@@ -142,3 +142,68 @@ describe('ArtifactVariantChoices.requested for an ask with a wide-only artifact'
     ).toEqual({ artifactId: MixedWidths.WIDE_ID, variantKey: 'WA' });
   });
 });
+
+describe('ArtifactVariantChoices.requested for a linked artifact', () => {
+  const emptyId = 'd0000000-0000-4000-8000-0000000000ee';
+
+  function ask(wideFirst: boolean) {
+    const mixed = MixedWidths.ask(wideFirst);
+    const [compact] = mixed.artifacts.filter(
+      (artifact) => artifact.artifactId === artifactId,
+    );
+    if (compact === undefined) throw new Error('The ask has a compact one');
+    return {
+      ...mixed,
+      artifacts: [
+        ...mixed.artifacts,
+        { ...compact, artifactId: emptyId, variants: [] },
+      ],
+    };
+  }
+
+  it('opens the linked artifact on a desktop screen and on a phone', () => {
+    for (const phone of [false, true]) {
+      expect(
+        ArtifactVariantChoices.requested({
+          ask: MixedWidths.ask(false),
+          picked: () => [],
+          phone,
+          artifactId: phone ? artifactId : MixedWidths.WIDE_ID,
+        }),
+      ).toEqual(
+        phone
+          ? { artifactId, variantKey: 'A' }
+          : { artifactId: MixedWidths.WIDE_ID, variantKey: 'WA' },
+      );
+    }
+  });
+
+  it('lets a picked variant win over the link', () => {
+    expect(
+      ArtifactVariantChoices.requested({
+        ask: MixedWidths.ask(true),
+        picked: () => [1],
+        phone: true,
+        artifactId: MixedWidths.WIDE_ID,
+      }),
+    ).toEqual({ artifactId, variantKey: 'B' });
+  });
+
+  it('falls back to the first fitting artifact when the link is unknown, empty or wide-only on a phone', () => {
+    for (const linked of [
+      'd0000000-0000-4000-8000-0000000000ff',
+      emptyId,
+      MixedWidths.WIDE_ID,
+      null,
+    ]) {
+      expect(
+        ArtifactVariantChoices.requested({
+          ask: ask(true),
+          picked: () => [],
+          phone: true,
+          artifactId: linked,
+        }),
+      ).toEqual({ artifactId, variantKey: 'A' });
+    }
+  });
+});

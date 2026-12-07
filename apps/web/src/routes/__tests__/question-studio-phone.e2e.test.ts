@@ -32,6 +32,18 @@ test('below 40rem the same route renders the sheet, not Studio', async () => {
   expect(sent?.body.answers).toEqual([{ selected: ['Grouped by bench'] }]);
 });
 
+test('a link naming the second artifact opens the phone sheet on it', async () => {
+  await studio.open({
+    scenario: 'studio-two',
+    query: `?artifact=${QuestionStudioDriver.SECOND_ARTIFACT_ID}`,
+    size: { width: 390, height: 844 },
+  });
+
+  const sheet = page.getByRole('dialog', { name: sheetName });
+  await expect(sheet).toContainText('Sessions empty state');
+  await expect(sheet).not.toContainText('Benches layout');
+});
+
 test('Back on the phone sheet goes to Needs you', async () => {
   await studio.open({ size: { width: 390, height: 844 } });
   const sheet = page.getByRole('dialog', { name: sheetName });

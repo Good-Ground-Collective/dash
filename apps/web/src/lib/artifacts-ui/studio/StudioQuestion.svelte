@@ -90,6 +90,7 @@
       ask: card.ask,
       picked: (block) => draft.picked(block),
       phone: true,
+      artifactId,
     }),
   );
   let phoneArtifact = $derived(
