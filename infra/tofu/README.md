@@ -8,7 +8,7 @@ OpenTofu for Dash's production hosts in Linode's Atlanta region (`us-southeast`)
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `linode_instance.host["app"]`                         | `dash-app`, Linode 2 GB, Ubuntu 24.04. Runs web and Mission Control.                                      |
 | `linode_instance.host["db"]`                          | `dash-db`, Nanode, Ubuntu 24.04. Postgres 18 lands in a later PR.                                         |
-| `linode_instance.host["spare"]`                       | `dash-spare`, Nanode, Ubuntu 24.04. Base config only.                                                     |
+| `linode_instance.host["spare"]`                       | `dash-spare`, Linode 2 GB, Ubuntu 24.04. Standby for app host maintenance.                                |
 | `linode_firewall.public`                              | Attached to `dash-app`. Inbound TCP 80 and 443, UDP 41641; everything else dropped.                       |
 | `linode_firewall.private`                             | Attached to `dash-db` and `dash-spare`. Inbound UDP 41641 only.                                           |
 | `cloudflare_dns_record.app`                           | A and AAAA for `dash.doublel.studio`, `api.dash.doublel.studio` and `artifacts.doublel.studio`, DNS-only. |
