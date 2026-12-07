@@ -202,20 +202,19 @@ func (b *bench) run(reporter *missions.Reporter) (stop func()) {
 // channel closed when the reporter starts its nth pass, which it can do only
 // once the pass before has finished, whether or not that pass's command
 // started in time. A pass starts by asking the tracker whether the record's
-// session is at work, once for the one record, and each pass sees the clock
-// a day on from the last, so every pass is due.
+// session is at work, once for the one record. The reporter's clock moves a
+// day on every read, not once per pass, so every pass is due.
 func (b *bench) countPasses(reporter *missions.Reporter, n int) <-chan struct{} {
 	reached := make(chan struct{})
 	var mu sync.Mutex
 	started := 0
-	var once sync.Once
 
 	b.sessions.Now = func() time.Time {
 		mu.Lock()
 		defer mu.Unlock()
 		started++
 		if started == n {
-			once.Do(func() { close(reached) })
+			close(reached)
 		}
 		return time.Now()
 	}
@@ -306,7 +305,7 @@ func TestReporterDropsOutputItCannotSendAndSaysSoOnce(t *testing.T) {
 	cases := map[string]struct {
 		status     string
 		body       string
-		timeout    time.Duration
+		stopAfter  time.Duration
 		wantInLog  string
 		wantStderr string
 	}{
@@ -324,7 +323,7 @@ func TestReporterDropsOutputItCannotSendAndSaysSoOnce(t *testing.T) {
 			wantInLog: "status is for epic 999, not epic 352",
 		},
 		"a command that never finishes": {
-			timeout:   300 * time.Millisecond,
+			stopAfter: 300 * time.Millisecond,
 			body:      "exec sleep 30",
 			wantInLog: "stopped after",
 		},
@@ -345,11 +344,9 @@ func TestReporterDropsOutputItCannotSendAndSaysSoOnce(t *testing.T) {
 			b.record("s1", "352", "example/widgets")
 			b.working("s1")
 			reporter := b.reporter(t)
-			// No command that ends by itself has a timeout that can fire; only
-			// the one that never ends is stopped by its own.
 			reporter.Timeout = time.Hour
-			if tc.timeout != 0 {
-				reporter.Timeout = tc.timeout
+			if tc.stopAfter != 0 {
+				reporter.Timeout = tc.stopAfter
 			}
 			passes := b.countPasses(reporter, 4)
 			stop := b.run(reporter)
@@ -361,6 +358,9 @@ func TestReporterDropsOutputItCannotSendAndSaysSoOnce(t *testing.T) {
 			}
 			stop()
 
+			if ran := len(b.runs()); tc.stopAfter == 0 && ran < 3 {
+				t.Errorf("the command ran %d times before the fourth pass, want at least 3", ran)
+			}
 			if reports := b.server.MissionRequests(); reports != 0 {
 				t.Errorf("Dash received %d requests, want none", reports)
 			}
