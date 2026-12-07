@@ -188,16 +188,22 @@ describe('POST /api/artifacts/:artifactId/comments text anchors', () => {
       'an empty quote',
       { version: 1, body: 'Hello', textAnchor: { ...textAnchor, quote: '' } },
     ],
-  ])('answers 400 for %s and stores nothing', async (_, payload) => {
-    const response = await served.send({
-      method: 'POST',
-      path: served.commentsPath(served.artifactId),
-      payload,
-    });
+  ])(
+    'answers 400 for %s on a document and stores nothing',
+    async (_, payload) => {
+      const response = await served.send({
+        method: 'POST',
+        path: served.commentsPath(served.documentArtifactId),
+        payload,
+      });
 
-    expect(response.statusCode).toBe(400);
-    expect(await served.commentCount()).toBe(0);
-  });
+      expect(response.statusCode).toBe(400);
+      expect(response.body).not.toMatchObject({
+        code: 'ARTIFACT_TEXT_ANCHOR_NOT_ALLOWED',
+      });
+      expect(await served.commentCount()).toBe(0);
+    },
+  );
 });
 
 describe('GET /api/artifacts/:artifactId/comments', () => {
