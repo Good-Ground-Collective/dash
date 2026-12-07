@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  Owner,
+  ServiceAccountOwner,
   studioBench,
   artifactOrigin,
   ciAgent,
@@ -9,7 +9,7 @@ import {
 
 describe('turning a bench into a service', () => {
   it('keeps its key working and takes it out of the bench lookup', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(studioBench);
 
     const response = await owner.edit({
@@ -33,7 +33,7 @@ describe('turning a bench into a service', () => {
 
 describe('the scopes of a bench turning into a service', () => {
   it('keeps the pairing-only scope on a bench edit, drops it on the change, and frees the bench id', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(studioBench);
     await owner.harness.repository.updateScopes({
       id: created.serviceAccount.id,
@@ -73,7 +73,7 @@ describe('the scopes of a bench turning into a service', () => {
 
 describe('a bench that would be left with no scopes', () => {
   it('refuses the change, leaving the bench as it was, when only bench-only scopes would be chosen', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(studioBench);
 
     const response = await owner.harness.updateAccount({
@@ -104,11 +104,12 @@ describe('kind changes other than a bench becoming a service', () => {
   it.each([
     ['agent', 'service', ciAgent],
     ['agent', 'bench', ciAgent],
+    ['bench', 'agent', studioBench],
     ['service', 'bench', artifactOrigin],
   ] as const)(
     'refuses %s becoming %s with a clear error',
     async (from, to, account) => {
-      const owner = await Owner.signedIn();
+      const owner = await ServiceAccountOwner.signedIn();
       const created = await owner.create(account);
 
       const response = await owner.harness.updateAccount({
@@ -126,7 +127,7 @@ describe('kind changes other than a bench becoming a service', () => {
       expect(await response.json()).toMatchObject({
         code: 'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
         message: expect.stringContaining(
-          `${from === 'agent' ? 'An' : 'A'} ${from} account can't become a ${to} account`,
+          `${from === 'agent' ? 'An' : 'A'} ${from} account can't become ${to === 'agent' ? 'an' : 'a'} ${to} account`,
         ),
       });
     },

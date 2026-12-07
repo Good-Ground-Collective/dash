@@ -267,14 +267,17 @@ test('a bench made a service leaves the benches and keeps its key', async () => 
   const dialog = page.getByRole('dialog', { name: 'Edit service account' });
   await expect(dialog.getByText('Kind', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Bench · studio-mac')).toBeVisible();
-  const convert = dialog.getByRole('checkbox', { name: /Make this a serv/u });
-  const scope = (name: RegExp) => dialog.getByRole('checkbox', { name });
+  const box = (name: RegExp) => dialog.getByRole('checkbox', { name });
+  const convert = box(/Make this a service account/u);
+  await box(/Artifact serving/u).click();
   await convert.click();
-  await expect(scope(/Artifact serving/u)).toBeChecked();
-  await expect(scope(/Heartbeats/u)).not.toBeChecked();
-  await expect(scope(/Telemetry/u)).not.toBeChecked();
+  await expect(box(/Artifact serving/u)).toBeChecked();
+  for (const name of [/Heartbeats/u, /Telemetry/u]) {
+    await expect(box(name)).not.toBeChecked();
+  }
   await convert.click();
-  await expect(scope(/Heartbeats/u)).toBeChecked();
+  await expect(box(/Artifact serving/u)).toBeChecked();
+  await expect(box(/Heartbeats/u)).toBeChecked();
   await convert.click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
 
@@ -288,11 +291,7 @@ test('a bench made a service leaves the benches and keeps its key', async () => 
     page.getByRole('list', { name: 'Keys for Studio Mac' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Edit Studio Mac' }).click();
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Edit service account' })
-      .getByText('Make this a service account'),
-  ).toHaveCount(0);
+  await expect(dialog.getByText('Make this a service account')).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
 

@@ -3,6 +3,7 @@
   import {
     type SelectableApiKeyScope,
     selectableApiKeyScopeSchema,
+    serviceAccountStartingScopes,
     type ServiceAccount,
     type ServiceAccountEdit,
   } from '#lib/api/service-account-contracts.ts';
@@ -33,13 +34,14 @@
   let scopes = $state<string[]>([]);
   let becomesService = $state(false);
 
-  /** What infrastructure starts with: it reports nothing, so no heartbeats or telemetry. */
-  const serviceScopes: readonly SelectableApiKeyScope[] = ['artifact:serve'];
+  /** The selection just before "Make this a service account" was ticked, so unticking gives back what was chosen. */
+  let scopesBeforeService = $state<string[]>([]);
 
   const chooseService = (checked: boolean): void => {
+    if (checked) scopesBeforeService = [...scopes];
     becomesService = checked;
     scopes = [
-      ...(checked || account === null ? serviceScopes : account.scopes),
+      ...(checked ? serviceAccountStartingScopes : scopesBeforeService),
     ];
   };
 
@@ -68,6 +70,7 @@
     description = account.description;
     hue = account.hue;
     scopes = [...account.scopes];
+    scopesBeforeService = [];
     becomesService = false;
   });
 </script>

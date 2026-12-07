@@ -37,7 +37,7 @@ export const ciAgent: NewServiceAccount = {
 };
 
 /** An owner signed in to the harness, editing accounts the way the Settings page does. */
-export class Owner {
+export class ServiceAccountOwner {
   readonly harness = new ServiceAccountHarness();
   cookie = '';
 
@@ -83,8 +83,8 @@ export class Owner {
     });
   }
 
-  static async signedIn(): Promise<Owner> {
-    const owner = new Owner();
+  static async signedIn(): Promise<ServiceAccountOwner> {
+    const owner = new ServiceAccountOwner();
     owner.cookie = await owner.harness.signIn();
     return owner;
   }

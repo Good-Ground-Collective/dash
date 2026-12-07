@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import {
-  Owner,
+  ServiceAccountOwner,
   artifactOrigin,
   studioBench,
 } from '#src/auth/__tests__/support/service-account-owner.ts';
@@ -11,7 +11,7 @@ import { ApiKeyScopeError } from '#src/auth/errors.ts';
 
 describe('creating a service account of kind service', () => {
   it('has no bench id or agent name, a key that never expires, and no place among benches', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
 
     const created = await owner.create(artifactOrigin);
 
@@ -31,31 +31,33 @@ describe('creating a service account of kind service', () => {
 
 describe('a service account’s key on routes', () => {
   it('passes a route that takes any account, and is refused on agent routes', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create({
       ...artifactOrigin,
       scopes: ['artifact:serve', 'heartbeat:write'],
     });
     const authentication = owner.authentication();
     const secret = created.apiKey.secret;
-    const request = Owner.requestWith(secret);
+    const request = ServiceAccountOwner.requestWith(secret);
 
     await authentication.requireForAnyAccount('artifact:serve')(request);
 
     expect(authentication.caller(request).account).toEqual({ kind: 'service' });
     await expect(
-      authentication.require('heartbeat:write')(Owner.requestWith(secret)),
+      authentication.require('heartbeat:write')(
+        ServiceAccountOwner.requestWith(secret),
+      ),
     ).rejects.toMatchObject({
       statusCode: 403,
       code: 'SERVICE_ACCOUNT_REFUSED',
     });
     await expect(
-      authentication.requireKey()(Owner.requestWith(secret)),
+      authentication.requireKey()(ServiceAccountOwner.requestWith(secret)),
     ).rejects.toMatchObject({ code: 'SERVICE_ACCOUNT_REFUSED' });
   });
 
   it('is never allowed to report as an agent', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(artifactOrigin);
     const caller = await owner.authenticate({ secret: created.apiKey.secret });
 
@@ -67,7 +69,7 @@ describe('a service account’s key on routes', () => {
 
 describe('editing a service account’s details', () => {
   it('changes the name, description, colour and scopes, and lists them', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(studioBench);
 
     const response = await owner.harness.updateAccount({
@@ -102,7 +104,7 @@ describe('editing a service account’s details', () => {
   });
 
   it('keeps the colour when none is sent', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create({ ...studioBench, hue: 'rose' });
 
     const response = await owner.edit({ created, changes: { name: 'Desk' } });
@@ -111,7 +113,7 @@ describe('editing a service account’s details', () => {
   });
 
   it('answers 404 for someone else’s account and 403 after the sign-in goes stale', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(studioBench);
 
     const stranger = await owner.harness.signIn({ email: 'eve@example.com' });
@@ -134,7 +136,7 @@ describe('editing a service account’s details', () => {
 
 describe('editing a service account’s scopes', () => {
   it('gives an existing key a new scope at once, and takes a removed one away', async () => {
-    const owner = await Owner.signedIn();
+    const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(artifactOrigin);
     const secret = created.apiKey.secret;
     await expect(

@@ -62,12 +62,15 @@ export class ServiceAccountEdits {
       : props.principal.scopes.filter(
           (scope) => pairingOnlyScopeSchema.safeParse(scope).success,
         );
+
     const chosen = props.becomesService
       ? props.input.scopes.filter((scope) => !benchOnlyScopes.has(scope))
       : props.input.scopes;
+
     if (props.becomesService && chosen.length === 0) {
       throw new ServiceAccountScopesRequiredError();
     }
+
     return [...new Set([...chosen, ...pairingOnly])];
   }
 }

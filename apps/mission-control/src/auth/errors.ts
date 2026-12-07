@@ -180,7 +180,7 @@ export class ServiceAccountKindChangeError extends APIError {
   }
 }
 
-/** A bench becoming a service can't keep heartbeat or telemetry scopes, so it needs another scope to stay usable. */
+/** Converting a bench to a service drops its heartbeat and telemetry scopes, so the conversion needs another scope to leave the account usable. */
 export class ServiceAccountScopesRequiredError extends APIError {
   override name = 'ServiceAccountScopesRequiredError';
 
@@ -188,7 +188,7 @@ export class ServiceAccountScopesRequiredError extends APIError {
     super('BAD_REQUEST', {
       code: 'SERVICE_ACCOUNT_SCOPES_REQUIRED',
       message:
-        "A service account can't hold heartbeat:write or telemetry:write. Choose at least one other scope to turn this bench into a service.",
+        'Turning a bench into a service drops heartbeat:write and telemetry:write. Choose at least one other scope.',
     });
   }
 }
