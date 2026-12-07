@@ -159,7 +159,7 @@ describe('HttpObjectives activity', () => {
 });
 
 describe('HttpObjectives activity of later kinds', () => {
-  it('still parses an artifact of a kind it was not written for, as it reads none', async () => {
+  it('still parses an artifact of a kind it was not written for, as a non-document', async () => {
     const client = new HttpObjectives({
       baseUrl: 'https://api.example.test',
       fetch: new RecordingFetch({
@@ -192,6 +192,6 @@ describe('HttpObjectives activity of later kinds', () => {
     const activity = await client.activity({ id: 'PVT 1' });
 
     expect(activity.artifacts).toHaveLength(1);
-    expect(activity.artifacts[0]).not.toHaveProperty('kind');
+    expect(activity.artifacts[0]?.kind).toBe('html');
   });
 });

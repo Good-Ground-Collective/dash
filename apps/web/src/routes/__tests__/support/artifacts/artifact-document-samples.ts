@@ -57,7 +57,7 @@ export class ArtifactDocumentSamples {
     '',
     '| Week | Milestone | Owner | Notes |',
     '| ---- | --------- | ----- | ----- |',
-    '| 1 | Grouped layout behind a flag | Juniper | Flag is on for the Dash team only, so expect small differences in spacing |',
+    '| 1 | grouped_layout_behind_a_flag_for_the_dash_team_only_before_everyone | Juniper | Flag is on for the Dash team only, so expect small differences in spacing |',
     '| 2 | Flag on for everyone | Kestrel | Watch the error rate on the benches endpoint for the first day |',
     '| 3 | Remove the old layout | Plover | Delete the list view and its tests once nobody has asked for it back |',
     '',

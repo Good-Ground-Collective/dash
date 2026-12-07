@@ -80,6 +80,14 @@ test('a document on the phone is a reading page with no width label, and nothing
       client: element.clientWidth,
     }));
   expect(code.scroll).toBeGreaterThan(code.client);
+  const table = await studio
+    .documentFrame()
+    .locator('table')
+    .evaluate((element) => ({
+      scroll: element.scrollWidth,
+      client: element.clientWidth,
+    }));
+  expect(table.scroll).toBeGreaterThan(table.client);
 });
 
 test('a link naming the second artifact opens the phone sheet on it', async () => {

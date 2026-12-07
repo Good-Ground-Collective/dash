@@ -1,3 +1,4 @@
+import { agentArtifactKinds } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 import { linkSchema } from '#lib/api/github-account-contracts.ts';
 
@@ -10,6 +11,12 @@ const ticketSchema = z.object({
 export const objectiveActivityArtifactSchema = z.object({
   artifactId: z.string(),
   title: z.string(),
+  kind: z
+    .enum(agentArtifactKinds)
+    .catch('html')
+    .describe(
+      'A kind this app was not written for reads as html: not a document.',
+    ),
   agent: z.string(),
   ticket: ticketSchema,
   version: z.number().int(),

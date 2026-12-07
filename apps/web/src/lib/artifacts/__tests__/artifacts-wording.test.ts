@@ -248,3 +248,14 @@ describe('ArtifactsWording comments', () => {
     );
   });
 });
+
+describe('ArtifactsWording documents', () => {
+  it('opens a wide-only document in the phone sheet', () => {
+    expect(
+      ArtifactsWording.opensInSheet({
+        artifacts: [{ kind: 'document', widths: ['wide'] }],
+        phone: true,
+      }),
+    ).toBe(true);
+  });
+});

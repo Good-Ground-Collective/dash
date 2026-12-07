@@ -20,6 +20,20 @@ describe('ObjectiveActivityRows.artifacts widths', () => {
       ),
     ).toEqual([false, true]);
   });
+
+  it('opens a wide-only document in the phone sheet, since a document reads at any width', () => {
+    const [row] = ObjectiveActivityRows.artifacts({
+      artifacts: [
+        SampleActivity.artifact({ kind: 'document', widths: ['wide'] }),
+      ],
+      waiting: [],
+    });
+
+    expect(row?.kind).toBe('document');
+    expect(
+      ArtifactsWording.opensInSheet({ artifacts: [row!], phone: true }),
+    ).toBe(true);
+  });
 });
 
 describe('ObjectiveActivityRows.artifacts', () => {
@@ -32,6 +46,7 @@ describe('ObjectiveActivityRows.artifacts', () => {
     expect(row).toEqual({
       id: '10000000-0000-4000-8000-000000000001',
       title: 'Settings page',
+      kind: 'html',
       meta: 'juniper · acme/app#11 · v2',
       thumbnailUrl: null,
       comments: '2 open',
