@@ -196,7 +196,7 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 		return err
 	}
 	if pinnedMLDSA65Key != nil {
-		if err := u.verifyMLDSA65(ctx, release, checksums); err != nil {
+		if err := u.verifyMLDSA65(ctx, release, checksums, pinnedMLDSA65Key); err != nil {
 			return err
 		}
 	}
@@ -220,8 +220,8 @@ func (u *Updater) install(ctx context.Context, release Release) error {
 	return replaceFile(u.Executable, binary, 0o755, u.rename())
 }
 
-func (u *Updater) verifyMLDSA65(ctx context.Context, release Release, manifest []byte) error {
-	url, err := release.assetURL("checksums.txt.mldsa65")
+func (u *Updater) verifyMLDSA65(ctx context.Context, release Release, manifest, publicKey []byte) error {
+	url, err := release.assetURL(releasesignature.MLDSA65Asset)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrBadSignature, err)
 	}
@@ -229,7 +229,7 @@ func (u *Updater) verifyMLDSA65(ctx context.Context, release Release, manifest [
 	if err != nil {
 		return fmt.Errorf("%w: read ML-DSA-65 signature: %w", ErrBadSignature, err)
 	}
-	if err := releasesignature.VerifyMLDSA65(pinnedMLDSA65Key, manifest, signature); err != nil {
+	if err := releasesignature.VerifyMLDSA65(publicKey, manifest, signature); err != nil {
 		return fmt.Errorf("%w: %w", ErrBadSignature, err)
 	}
 	return nil

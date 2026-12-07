@@ -9,6 +9,9 @@ import (
 // Context binds signatures to the bench release protocol.
 const Context = "bench-daemon-release"
 
+// MLDSA65Asset names the detached signature of checksums.txt in a release.
+const MLDSA65Asset = "checksums.txt.mldsa65"
+
 // VerifyMLDSA65 verifies the detached signature on the exact manifest bytes.
 func VerifyMLDSA65(publicKey, manifest, signature []byte) error {
 	key, err := mldsa.NewPublicKey(mldsa.MLDSA65(), publicKey)

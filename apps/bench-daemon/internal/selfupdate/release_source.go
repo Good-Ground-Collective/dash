@@ -11,7 +11,6 @@ const DefaultAPIURL = "https://api.github.com"
 //go:embed release-signing-key.pub
 var pinnedKey string
 
-// A production bridge will embed its independently authenticated, raw ML-DSA-65
-// public key here. The current release has only the SSH trust anchor. Tests
-// build a candidate with a disposable second anchor in a Go source overlay.
+// pinnedMLDSA65Key is the raw, independently authenticated ML-DSA-65 key
+// required alongside the SSH key. A nil value selects SSH-only verification.
 var pinnedMLDSA65Key []byte

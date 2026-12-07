@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/releasesignature"
 )
 
 // Repo is the repository the fake server answers for.
@@ -101,7 +103,7 @@ func NewPaged(t *testing.T, perPage int, releases ...Release) *Server {
 				continue
 			}
 			name := r.PathValue("name")
-			if name == "checksums.txt.mldsa65" && release.MLDSASignature != nil {
+			if name == releasesignature.MLDSA65Asset && release.MLDSASignature != nil {
 				_, _ = w.Write(release.MLDSASignature)
 				return
 			}
@@ -138,7 +140,7 @@ func (s *Server) assets(release Release) []map[string]string {
 		assets = append(assets, s.asset(release.Tag, "checksums.txt.sig"))
 	}
 	if release.MLDSASignature != nil {
-		assets = append(assets, s.asset(release.Tag, "checksums.txt.mldsa65"))
+		assets = append(assets, s.asset(release.Tag, releasesignature.MLDSA65Asset))
 	}
 	return assets
 }

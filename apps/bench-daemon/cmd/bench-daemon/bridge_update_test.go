@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/mldsa"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -19,9 +20,8 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/releasetest"
 )
 
-// Build the real CLI with a disposable release source and both public keys.
-// Go's overlay applies only to these builds. Neither release source nor key
-// has a runtime override in an installed daemon.
+// buildBridgeCandidate builds the CLI at version with both disposable public
+// keys and the test release source pinned, and returns its executable bytes.
 func buildBridgeCandidate(t *testing.T, apiURL, sshKey string, mldsaKey []byte, version string) []byte {
 	t.Helper()
 	dir := t.TempDir()
@@ -56,6 +56,9 @@ func buildBridgeCandidate(t *testing.T, apiURL, sshKey string, mldsaKey []byte, 
 }
 
 func TestInstalledBridgeRequiresBothManifestSignatures(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds two daemon binaries")
+	}
 	sshKey, err := releasetest.NewSigner()
 	if err != nil {
 		t.Fatal(err)
@@ -130,15 +133,18 @@ func TestInstalledBridgeRequiresBothManifestSignatures(t *testing.T) {
 			expected := installed
 			if tc.wantUpdate {
 				if err != nil {
-					t.Fatalf("update: %v\n%s", err, out)
+					t.Fatalf("update: got error %v and output %q, want success", err, out)
 				}
 				expected = successor
 			} else if err == nil || !strings.Contains(string(out), "bad release signature") {
-				t.Fatalf("expected a signature refusal, got %v\n%s", err, out)
+				t.Fatalf("update: got error %v and output %q, want a signature refusal", err, out)
 			}
 			content, err := os.ReadFile(binary)
-			if err != nil || !bytes.Equal(content, expected) {
-				t.Fatalf("unexpected executable after update (read error: %v)", err)
+			if err != nil {
+				t.Fatalf("read installed executable: %v", err)
+			}
+			if !bytes.Equal(content, expected) {
+				t.Fatalf("installed executable SHA-256: got %x, want %x", sha256.Sum256(content), sha256.Sum256(expected))
 			}
 			out, err = update("update", "--check")
 			want := "this is 1.0.0"
@@ -146,7 +152,7 @@ func TestInstalledBridgeRequiresBothManifestSignatures(t *testing.T) {
 				want = "2.0.0 is the latest release"
 			}
 			if err != nil || !strings.Contains(string(out), want) {
-				t.Fatalf("restart: %v\n%s", err, out)
+				t.Fatalf("restart: got error %v and output %q, want success and output containing %q", err, out, want)
 			}
 		})
 	}
