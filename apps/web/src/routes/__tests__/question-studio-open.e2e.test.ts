@@ -63,6 +63,7 @@ test('Back from Studio returns to the page the person came from with the questio
 });
 
 test('after Send in Studio with nothing else waiting, the person lands on Home', async () => {
+  await page.goto('/objectives');
   await studio.stack.open('ok', 'studio');
   await studio.stack.dialog().getByRole('button', open).click();
   await expect(studio.studio()).toBeVisible();
@@ -211,3 +212,35 @@ test('Back after the agent closed the question from elsewhere does not reopen it
   await expect(page).toHaveURL(/\/$/u);
   await expect(studio.stack.dialog()).toHaveCount(0);
 });
+
+for (const [name, scenario] of [
+  ['nothing else is waiting', 'studio'],
+  ['another question is waiting', 'studio-then-plain'],
+] as const) {
+  test(`one Back after the move-on from a Studio opened on Home lands before Home when ${name}`, async () => {
+    await page.goto('/objectives');
+    await studio.stack.open('ok', scenario);
+    await studio.stack.dialog().getByRole('button', open).click();
+    await expect(studio.studio()).toBeVisible();
+    await studio.expectFrames();
+    await studio
+      .column('B')
+      .getByRole('button', { name: /^Choose this/u })
+      .click();
+    await studio.send().click();
+
+    await expect(page).toHaveURL(/\/$/u, { timeout: 8000 });
+    if (scenario === 'studio-then-plain') {
+      await expect(studio.stack.dialog()).toBeVisible();
+      await expect(studio.stack.dialog()).not.toContainText(
+        'Which layout should the Benches page use?',
+      );
+    } else {
+      await expect(studio.stack.dialog()).toHaveCount(0);
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/objectives$/u);
+    await expect(page).not.toHaveURL(answeredUrl);
+  });
+}

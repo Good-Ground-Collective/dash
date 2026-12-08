@@ -66,6 +66,10 @@
   let position = 0;
   let leavingLater = false;
   let leavingBack = false;
+  /** Whether the entry before Studio is the home page, so moving on there can step back to it. */
+  let cameFromHome = false;
+  /** Set while the move-on steps back to the entry before Studio: the question to open on arrival, or `null` to open none. */
+  let steppingBack: { questionId: string | null } | null = null;
 
   let live = $derived(
     deck.cards.find((candidate) => candidate.ask.questionId === questionId),
@@ -126,14 +130,36 @@
   });
 
   afterNavigate(({ from }) => {
+    const origin = window.location.origin;
     backHref = StudioRoutes.backHref({
       from: from?.url ?? null,
-      origin: window.location.origin,
+      origin,
       fallback: homeHref,
     });
+    const previous = StudioRoutes.backHref({
+      from: from?.url ?? null,
+      origin,
+      fallback: '',
+    });
+    cameFromHome =
+      previous !== '' && new URL(previous, origin).pathname === '/';
   });
 
   beforeNavigate(({ type, to, complete }) => {
+    const stepped = steppingBack;
+    if (stepped !== null && type === 'popstate') {
+      steppingBack = null;
+      const nextId = stepped.questionId;
+      if (nextId !== null) {
+        void complete.then(
+          () => {
+            stack.open({ questionId: nextId });
+          },
+          () => undefined,
+        );
+      }
+      return;
+    }
     const back = leavingBack;
     leavingBack = false;
     if (
@@ -184,7 +210,7 @@
     }
   }
 
-  /** The move-on replaces the answered question's history entry, so Back never returns to a question that is no longer open. */
+  /** Where the move-on does not step back to the page Studio came from, it replaces the answered question's history entry, so Back never returns to a question that is no longer open. */
   const replacing = { replaceState: true };
 
   function moveOnAfterSend(): void {
@@ -195,7 +221,17 @@
       isWaiting: (waitingId) => closings.closing(waitingId) === null,
     });
 
-    if (stop.kind === 'studio') void go(stop.href, replacing);
+    const stepBack =
+      stop.kind !== 'studio' &&
+      page.state.fromQuestions === true &&
+      cameFromHome;
+
+    if (stepBack) {
+      steppingBack = {
+        questionId: stop.kind === 'modal' ? stop.questionId : null,
+      };
+      history.back();
+    } else if (stop.kind === 'studio') void go(stop.href, replacing);
     else if (stop.kind === 'home') void go('/', replacing);
     else {
       void go('/', replacing).then((arrived) => {
