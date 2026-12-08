@@ -5,6 +5,7 @@ function dashArtifactTextAnchors(config) {
   const maxPins = 100;
   const maxCandidates = 1000;
   const minContextMatch = 8;
+  const shortQuoteLength = 12;
   const settleMs = 120;
   const focusMs = 2500;
   const badgeRadius = 11;
@@ -265,23 +266,26 @@ function dashArtifactTextAnchors(config) {
     );
   }
 
-  /** Where `anchor`'s quote now sits: its only occurrence, or the one occurrence its prefix and suffix single out. Nothing else is a match. */
+  /** Where `anchor`'s quote now sits: its only occurrence (a short quote also needs matching context), or the one occurrence its prefix and suffix single out. Nothing else is a match. */
   function placeOf(props) {
     const { text, anchor } = props;
     const found = occurrencesOf({ text, quote: anchor.quote });
     if (found.length === 0 || found.length > maxCandidates) {
       return null;
     }
-    if (found.length === 1) {
-      return found[0];
-    }
-    const scored = found
-      .map((at) => ({ at, score: contextScore({ text, at, anchor }) }))
-      .sort((left, right) => right.score - left.score);
     const needed = Math.max(
       1,
       Math.min(minContextMatch, anchor.prefix.length + anchor.suffix.length),
     );
+    if (found.length === 1) {
+      return anchor.quote.length >= shortQuoteLength ||
+        contextScore({ text, at: found[0], anchor }) >= needed
+        ? found[0]
+        : null;
+    }
+    const scored = found
+      .map((at) => ({ at, score: contextScore({ text, at, anchor }) }))
+      .sort((left, right) => right.score - left.score);
     return scored[0].score >= needed && scored[0].score > scored[1].score
       ? scored[0].at
       : null;
@@ -395,12 +399,17 @@ function dashArtifactTextAnchors(config) {
         mark.toggleAttribute('data-active', pin.number === activeNumber);
       });
       const last = rects[rects.length - 1];
-      if (last === undefined) {
+      const height = window.innerHeight;
+      const inView = rects.some((rect) => rect.bottom > 0 && rect.top < height);
+      pin.marks.forEach((mark) => {
+        mark.style.display = inView ? '' : 'none';
+      });
+      if (last === undefined || !inView) {
         pin.button.style.display = 'none';
       } else {
         pin.button.style.display = 'block';
         pin.button.style.left = `${clamp(last.right, badgeRadius, viewportWidth() - badgeRadius)}px`;
-        pin.button.style.top = `${Math.max(last.top, badgeRadius)}px`;
+        pin.button.style.top = `${clamp(last.top, badgeRadius, height - badgeRadius)}px`;
       }
     }
   }

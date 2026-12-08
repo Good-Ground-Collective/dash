@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TextAnchorsSession } from '#src/serving/services/frame-text-anchors/__tests__/support/text-anchors-session.ts';
 
@@ -103,7 +103,13 @@ describe('a page whose content changes under its pins', () => {
     await session.resolved([{ number: 1, textAnchor }]);
 
     session.replaceContent('Nothing left of it.\n');
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await vi.waitFor(() => {
+      expect(
+        session.framed.posted.filter(
+          ({ type }) => type === 'text-pins-resolved',
+        ),
+      ).toHaveLength(2);
+    });
 
     expect(
       session.framed.posted
@@ -114,6 +120,74 @@ describe('a page whose content changes under its pins', () => {
       { attached: [], detached: [1] },
     ]);
     expect(session.pinNumbers()).toEqual([]);
+  });
+});
+
+describe('a short quote that appears once', () => {
+  const original = 'Intro words here. Ship it. Closing words there.\n';
+
+  async function shortAnchor() {
+    session.show(original);
+    return session.selectedAnchor({
+      selector: 'p',
+      from: 'Intro words here. '.length,
+      to: 'Intro words here. Ship it.'.length,
+    });
+  }
+
+  it('does not attach when the text around it changed', async () => {
+    const textAnchor = await shortAnchor();
+    session.replaceContent('Zzz qqq. Ship it. Yyy ppp.\n');
+
+    expect(await session.resolved([{ number: 1, textAnchor }])).toEqual({
+      attached: [],
+      detached: [1],
+    });
+  });
+
+  it('attaches when the text around it still matches', async () => {
+    const textAnchor = await shortAnchor();
+    session.replaceContent(`${original}\nAnother paragraph.\n`);
+
+    expect(await session.resolved([{ number: 1, textAnchor }])).toEqual({
+      attached: [1],
+      detached: [],
+    });
+  });
+
+  it('attaches a long quote that moved to a new context', async () => {
+    session.show('Intro words here. We chose the grouped layout. Closing.\n');
+    const textAnchor = await session.selectedAnchor({
+      selector: 'p',
+      from: 'Intro words here. '.length,
+      to: 'Intro words here. We chose the grouped layout.'.length,
+    });
+    session.replaceContent('Zzz qqq. We chose the grouped layout. Yyy ppp.\n');
+
+    expect(await session.resolved([{ number: 1, textAnchor }])).toEqual({
+      attached: [1],
+      detached: [],
+    });
+  });
+});
+
+describe('a marked passage that scrolls out of view', () => {
+  it('hides its badge while the passage is off screen and shows it again in view', async () => {
+    const textAnchor = await session.selectedAnchor({
+      selector: 'strong',
+      from: 0,
+      to: 14,
+    });
+    session.framed.run('window.innerHeight = 600');
+    session.stubMarkedBoxes();
+    await session.resolved([{ number: 2, textAnchor }]);
+    await vi.waitFor(() => expect(session.pinDisplay(2)).toBe('block'));
+
+    session.scrollMarkedBoxesTo(-500);
+    await vi.waitFor(() => expect(session.pinDisplay(2)).toBe('none'));
+
+    session.scrollMarkedBoxesTo(100);
+    await vi.waitFor(() => expect(session.pinDisplay(2)).toBe('block'));
   });
 });
 

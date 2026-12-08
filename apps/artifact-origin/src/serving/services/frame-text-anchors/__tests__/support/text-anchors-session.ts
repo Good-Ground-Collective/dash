@@ -122,6 +122,31 @@ export class TextAnchorsSession {
     );
   }
 
+  /** Has every range lay out as one box whose top is `window.markedTop`, as a browser's layout would, so a test can move the passage by changing that number. */
+  stubMarkedBoxes(): void {
+    this.framed.run(
+      `window.markedTop = 100; Range.prototype.getClientRects = function () { return [{ left: 10, right: 110, top: window.markedTop, bottom: window.markedTop + 20, width: 100, height: 20 }]; }`,
+    );
+  }
+
+  /** Moves the stubbed box to `top` and tells the script the page scrolled. */
+  scrollMarkedBoxesTo(top: number): void {
+    this.framed.run(
+      `window.markedTop = ${top}; window.dispatchEvent(new Event('scroll'))`,
+    );
+  }
+
+  /** The display style of the badge numbered `number`. */
+  pinDisplay(number: number): string {
+    return z
+      .string()
+      .parse(
+        this.framed.run(
+          `Array.from(document.querySelector('dash-text-overlay').shadowRoot.querySelectorAll('.pin')).find((pin) => pin.textContent === ${JSON.stringify(String(number))}).style.display`,
+        ),
+      );
+  }
+
   /** The paragraphs the script laid out marks in since `recordMarkedParagraphs`, each once. */
   markedParagraphs(): string[] {
     const found = this.framed.run(
