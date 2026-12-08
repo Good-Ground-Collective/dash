@@ -28,13 +28,19 @@ func ResolveDir(getenv func(string) string, home string) Dir {
 	return Dir{Root: filepath.Join(home, ".local", "state", "dash")}
 }
 
-// ResolveHooksConfigPath finds hooks.json the way the hooks do: dash inside the
-// absolute XDG_CONFIG_HOME, else inside .config under home.
-func ResolveHooksConfigPath(getenv func(string) string, home string) string {
+// ResolveConfigDir finds the directory the hooks and the daemon keep their
+// configuration in: dash inside the absolute XDG_CONFIG_HOME, else inside
+// .config under home. A relative XDG_CONFIG_HOME is ignored.
+func ResolveConfigDir(getenv func(string) string, home string) string {
 	if configHome := getenv("XDG_CONFIG_HOME"); strings.HasPrefix(configHome, "/") {
-		return filepath.Join(configHome, "dash", "hooks.json")
+		return filepath.Join(configHome, "dash")
 	}
-	return filepath.Join(home, ".config", "dash", "hooks.json")
+	return filepath.Join(home, ".config", "dash")
+}
+
+// ResolveHooksConfigPath finds hooks.json in the configuration directory.
+func ResolveHooksConfigPath(getenv func(string) string, home string) string {
+	return filepath.Join(ResolveConfigDir(getenv, home), "hooks.json")
 }
 
 // Outbox holds one JSONL file per session, appended to by the hooks.

@@ -1,6 +1,7 @@
 package missions_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -43,6 +44,7 @@ func (b *bench) envReporter(t *testing.T, relay *syncBuffer) *missions.Reporter 
 	}
 	reporter := b.reporter(t)
 	reporter.EnvFilePath = b.envPath()
+	reporter.EnvFileOwner = os.Geteuid()
 	reporter.Interval = time.Millisecond
 	if relay != nil {
 		reporter.RelayLog = func(_ time.Time, format string, args ...any) {
@@ -98,53 +100,154 @@ func TestEnvFileJiraCredentialsReachFlightRules(t *testing.T) {
 }
 
 func TestEnvFilePathFindsFlightRulesAndExpandsThePathVariable(t *testing.T) {
-	b := newBench(t)
-	b.installFlightRules("echo \"$PATH\" > " + filepath.Join(b.programs, "path.seen") + "\ncat " + filepath.Join(b.programs, "status.json"))
-	if err := os.WriteFile(filepath.Join(b.programs, "status.json"), []byte(epicStatus(t, "")), 0o644); err != nil {
-		t.Fatal(err)
+	for name, form := range map[string]string{"without braces": "$PATH", "with braces": "${PATH}"} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			b.installFlightRules("echo \"$PATH\" > " + filepath.Join(b.programs, "path.seen") + "\ncat " + filepath.Join(b.programs, "status.json"))
+			if err := os.WriteFile(filepath.Join(b.programs, "status.json"), []byte(epicStatus(t, "")), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			b.record("s1", "352", "example/widgets")
+			b.working("s1")
+
+			reporter := b.envReporter(t, nil)
+			reporter.Runner.Dirs = []string{"/usr/bin", "/bin"}
+			b.run(reporter)
+			settle()
+			if got := len(b.runs()); got != 0 {
+				t.Fatalf("ran flight-rules %d times without a PATH line, want 0", got)
+			}
+
+			b.writeEnv("PATH="+b.programs+":"+form+"\n", 0o600)
+			waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) >= 1 })
+
+			seen, err := os.ReadFile(filepath.Join(b.programs, "path.seen"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.TrimSpace(string(seen))
+			if !strings.HasPrefix(got, b.programs+":") || !strings.Contains(got, "/usr/bin") || strings.Contains(got, "$") {
+				t.Errorf("PATH=%s:%s: flight-rules saw PATH %q, want %q followed by the daemon's PATH", b.programs, form, got, b.programs)
+			}
+		})
 	}
+}
+
+func TestEnvFileValuesAsFlightRulesSeesThem(t *testing.T) {
+	cases := map[string]struct {
+		content string
+		want    string
+	}{
+		"a duplicate key takes the last value": {
+			content: "GITHUB_TOKEN=first_value_here\nGITHUB_TOKEN=second_value_here\n",
+			want:    "second_value_here",
+		},
+		"a single-quoted value is unquoted": {
+			content: "GITHUB_TOKEN='quoted value here'\n",
+			want:    "quoted value here",
+		},
+		"a double-quoted value is unquoted": {
+			content: "GITHUB_TOKEN=\"quoted value here\"\n",
+			want:    "quoted value here",
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			seenFile := filepath.Join(b.programs, "token.seen")
+			b.installFlightRules("printf '%s' \"$GITHUB_TOKEN\" > " + seenFile + "\ncat " + filepath.Join(b.programs, "status.json"))
+			if err := os.WriteFile(filepath.Join(b.programs, "status.json"), []byte(epicStatus(t, "")), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			b.record("s1", "352", "example/widgets")
+			b.working("s1")
+			b.writeEnv(tc.content, 0o600)
+			b.run(b.envReporter(t, nil))
+
+			waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) >= 1 })
+			seen, err := os.ReadFile(seenFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(seen) != tc.want {
+				t.Errorf("flight-rules saw GITHUB_TOKEN=%q for %q, want %q", seen, tc.content, tc.want)
+			}
+		})
+	}
+}
+
+func TestEnvFileOverTheSizeLimitIsRefusedWithoutItsValues(t *testing.T) {
+	b := newBench(t)
+	b.printingWhenSet(epicStatus(t, ""), "GITHUB_TOKEN")
 	b.record("s1", "352", "example/widgets")
 	b.working("s1")
+	b.writeEnv("GITHUB_TOKEN="+githubToken+"\n# "+strings.Repeat("x", 64<<10)+"\n", 0o600)
+	relay := &syncBuffer{}
+	b.run(b.envReporter(t, relay))
 
-	reporter := b.envReporter(t, nil)
-	reporter.Runner.Dirs = []string{"/usr/bin", "/bin"}
-	b.run(reporter)
+	const want = "it is larger than 65536 bytes"
+	waitFor(t, "the refusal", func() bool { return strings.Contains(b.out.String(), want) })
 	settle()
-	if got := len(b.runs()); got != 0 {
-		t.Fatalf("ran flight-rules %d times without a PATH line, want 0", got)
+	if got := len(b.server.MissionReports()); got != 0 {
+		t.Errorf("%d reports with an oversized file, want none", got)
 	}
-
-	b.writeEnv("PATH="+b.programs+":$PATH\n", 0o600)
-	waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) >= 1 })
-
-	seen, err := os.ReadFile(filepath.Join(b.programs, "path.seen"))
-	if err != nil {
-		t.Fatal(err)
+	if got := strings.Count(b.out.String(), want); got != 1 {
+		t.Errorf("logged the refusal %d times, want once:\n%s", got, b.out.String())
 	}
-	if got := strings.TrimSpace(string(seen)); !strings.HasPrefix(got, b.programs+":") || !strings.Contains(got, "/usr/bin") {
-		t.Errorf("flight-rules saw PATH %q, want %q followed by the daemon's PATH", got, b.programs)
+	for _, output := range []string{b.out.String(), relay.String()} {
+		if strings.Contains(output, githubToken) {
+			t.Errorf("output leaks the file's value:\n%s", output)
+		}
+	}
+}
+
+func TestEnvFileOwnedByAnotherUserIsRefused(t *testing.T) {
+	b := newBench(t)
+	b.printingWhenSet(epicStatus(t, ""), "GITHUB_TOKEN")
+	b.record("s1", "352", "example/widgets")
+	b.working("s1")
+	b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o600)
+	relay := &syncBuffer{}
+	reporter := b.envReporter(t, relay)
+	reporter.EnvFileOwner = os.Geteuid() + 1
+	b.run(reporter)
+
+	const want = "it is not owned by the user running the daemon"
+	waitFor(t, "the refusal", func() bool { return strings.Contains(b.out.String(), want) })
+	settle()
+	if got := len(b.server.MissionReports()); got != 0 {
+		t.Errorf("%d reports with a file owned by another user, want none", got)
+	}
+	if got := strings.Count(b.out.String(), "ignoring mission status environment file"); got != 1 {
+		t.Errorf("logged the refusal %d times, want once:\n%s", got, b.out.String())
+	}
+	for _, output := range []string{b.out.String(), relay.String()} {
+		if strings.Contains(output, githubToken) {
+			t.Errorf("output leaks the file's value:\n%s", output)
+		}
 	}
 }
 
 func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 	cases := map[string]struct {
-		prepare func(b *bench)
+		prepare func(t *testing.T, b *bench)
 		want    string
 	}{
 		"group readable": {
-			prepare: func(b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o640) },
+			prepare: func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o640) },
 			want:    "its mode is 0640, broader than 0600",
 		},
 		"world readable": {
-			prepare: func(b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o604) },
+			prepare: func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o604) },
 			want:    "its mode is 0604, broader than 0600",
 		},
 		"executable by its owner": {
-			prepare: func(b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o700) },
+			prepare: func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o700) },
 			want:    "its mode is 0700, broader than 0600",
 		},
 		"a symlink to a private file": {
-			prepare: func(b *bench) {
+			prepare: func(t *testing.T, b *bench) {
 				target := filepath.Join(b.programs, "real.env")
 				if err := os.WriteFile(target, []byte("GITHUB_TOKEN="+githubToken+"\n"), 0o600); err != nil {
 					t.Fatal(err)
@@ -156,7 +259,7 @@ func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 			want: "it is a symlink",
 		},
 		"a directory": {
-			prepare: func(b *bench) {
+			prepare: func(t *testing.T, b *bench) {
 				if err := os.Mkdir(b.envPath(), 0o700); err != nil {
 					t.Fatal(err)
 				}
@@ -164,7 +267,7 @@ func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 			want: "it is not a regular file",
 		},
 		"a malformed line": {
-			prepare: func(b *bench) { b.writeEnv("# ok\n"+githubToken+"\n", 0o600) },
+			prepare: func(t *testing.T, b *bench) { b.writeEnv("# ok\n"+githubToken+"\n", 0o600) },
 			want:    "line 2 is not KEY=value",
 		},
 	}
@@ -175,7 +278,7 @@ func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 			b.printingWhenSet(epicStatus(t, ""), "GITHUB_TOKEN")
 			b.record("s1", "352", "example/widgets")
 			b.working("s1")
-			tc.prepare(b)
+			tc.prepare(t, b)
 			relay := &syncBuffer{}
 			b.run(b.envReporter(t, relay))
 
@@ -303,6 +406,92 @@ func TestResolveEnvFilePath(t *testing.T) {
 			}
 			if got := missions.ResolveEnvFilePath(getenv, "/home/me"); got != tc.want {
 				t.Errorf("ResolveEnvFilePath(XDG_CONFIG_HOME=%q) = %q, want %q", tc.xdg, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEnvFileValuesUnderSixBytesReachTheCommandButAreNotRedacted(t *testing.T) {
+	b := newBench(t)
+	b.installFlightRules("echo \"ci=$CI token=$GITHUB_TOKEN\" >&2\nexit 1")
+	b.record("s1", "352", "example/widgets")
+	b.working("s1")
+	b.writeEnv("CI=abc12\nGITHUB_TOKEN="+githubToken+"\n", 0o600)
+	b.run(b.envReporter(t, nil))
+
+	waitFor(t, "the log", func() bool { return b.out.String() != "" })
+	if want := "ci=abc12 token=[redacted]"; !strings.Contains(b.out.String(), want) {
+		t.Errorf("output = %q, want it to contain %q", b.out.String(), want)
+	}
+}
+
+func TestEnvFileValueThatPrefixesAnotherIsReplacedWhole(t *testing.T) {
+	cases := map[string]string{
+		"shorter first": "SHORT_ONE=abcdef\nLONG_ONE=abcdefghij\n",
+		"longer first":  "LONG_ONE=abcdefghij\nSHORT_ONE=abcdef\n",
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			b.installFlightRules("echo 'got abcdefghij and abcdef end' >&2\nexit 1")
+			b.record("s1", "352", "example/widgets")
+			b.working("s1")
+			b.writeEnv(content, 0o600)
+			b.run(b.envReporter(t, nil))
+
+			waitFor(t, "the log", func() bool { return b.out.String() != "" })
+			if want := "got [redacted] and [redacted] end"; !strings.Contains(b.out.String(), want) {
+				t.Errorf("output for %q = %q, want it to contain %q", content, b.out.String(), want)
+			}
+		})
+	}
+}
+
+func TestEnvFileValueIsRedactedFromSnapshotsInItsJSONEscapedForms(t *testing.T) {
+	const value = `Zq9"Wk8\Xm7<Yp6>&Vn5`
+	cases := map[string]bool{
+		"escaped as encoding/json does":  true,
+		"escaped as JSON.stringify does": false,
+	}
+	for name, escapeHTML := range cases {
+		t.Run(name, func(t *testing.T) {
+			var encoded bytes.Buffer
+			encoder := json.NewEncoder(&encoded)
+			encoder.SetEscapeHTML(escapeHTML)
+			if err := encoder.Encode(value); err != nil {
+				t.Fatal(err)
+			}
+			quoted := strings.TrimSuffix(encoded.String(), "\n")
+			escaped := quoted[1 : len(quoted)-1]
+			if escaped == value {
+				t.Fatalf("%q needs escaping, got it unchanged", value)
+			}
+
+			status := strings.Replace(epicStatus(t, ""), "Mission status", escaped, 1)
+			if !strings.Contains(status, escaped) {
+				t.Fatalf("status %q lacks %q", status, escaped)
+			}
+			b := newBench(t)
+			b.printing(status, 0)
+			b.record("s1", "352", "example/widgets")
+			b.working("s1")
+			b.writeEnv("NOTE_TOKEN="+value+"\n", 0o600)
+			b.run(b.envReporter(t, nil))
+
+			waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) >= 1 })
+			sent, err := json.Marshal(b.server.MissionReports())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(sent), "[redacted]") {
+				t.Errorf("reports = %s, want the marker", sent)
+			}
+			for _, form := range []string{value, escaped} {
+				for start := 0; start+4 <= len(form); start++ {
+					if fragment := form[start : start+4]; strings.Contains(string(sent), fragment) {
+						t.Errorf("reports contain %q of %q: %s", fragment, form, sent)
+					}
+				}
 			}
 		})
 	}

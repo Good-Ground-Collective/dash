@@ -476,8 +476,11 @@ PATH=/home/<user>/.nvm/versions/node/<version>/bin:$PATH
   own requests, and not into its own environment. When the file sets `PATH`,
   the daemon looks for flight-rules in those directories (absolute ones) first.
   Anything the command prints is stripped of the file's values, replaced with
-  `[redacted]`, before it is logged or reported. Values shorter than 6
-  characters are not stripped, as they cannot be credentials.
+  `[redacted]`, before it is logged or reported, including the values' JSON
+  string-escaped forms. The same applies to the mission status snapshot sent to
+  Mission Control, so text in a status that matches a file value is hidden
+  there too. Values shorter than 6 bytes are not stripped, so ordinary short
+  output such as `true` or `1` is not mangled.
 - **Permissions.** The daemon refuses the file, and logs why once, unless it is
   a regular file owned by the user running the daemon whose mode has no bits
   beyond `0600`. A symlink is refused. Run `chmod 600` on the file. A refused

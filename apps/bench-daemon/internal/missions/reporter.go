@@ -54,6 +54,11 @@ type Reporter struct {
 	// `flight-rules mission status` command and nowhere else. Empty means none.
 	EnvFilePath string
 
+	// EnvFileOwner is the user ID that must own the environment file, which
+	// is the daemon's own effective user ID. The zero value accepts only a
+	// file owned by root.
+	EnvFileOwner int
+
 	// Timeout is how long one command runs. Default 30 seconds.
 	Timeout time.Duration
 
@@ -104,7 +109,7 @@ func (r *Reporter) sleep(ctx context.Context) bool {
 }
 
 func (r *Reporter) pass(ctx context.Context) {
-	environment := newStatusEnvironment(r.Runner.Environ(), r.envFile.read(r.EnvFilePath, r.log))
+	environment := newStatusEnvironment(r.Runner.Environ(), r.envFile.read(r.EnvFilePath, r.EnvFileOwner, r.log))
 	finder := r.Runner
 	if environment.FilePath != "" {
 		finder.Path = environment.FilePath

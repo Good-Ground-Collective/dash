@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 )
 
 const (
@@ -21,14 +23,10 @@ const (
 
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// ResolveEnvFilePath finds the daemon's opt-in environment file the way the
-// hooks find their config: dash/bench-daemon.env inside the absolute
-// XDG_CONFIG_HOME, else inside .config under home.
+// ResolveEnvFilePath finds the daemon's opt-in environment file in the
+// configuration directory the hooks use for hooks.json.
 func ResolveEnvFilePath(getenv func(string) string, home string) string {
-	if configHome := getenv("XDG_CONFIG_HOME"); strings.HasPrefix(configHome, "/") {
-		return filepath.Join(configHome, "dash", envFileName)
-	}
-	return filepath.Join(home, ".config", "dash", envFileName)
+	return filepath.Join(heartbeats.ResolveConfigDir(getenv, home), envFileName)
 }
 
 type envVar struct {
@@ -38,9 +36,10 @@ type envVar struct {
 
 // envFile reads the opt-in environment file for the `flight-rules` commands.
 // The file is opened without following a symlink and checked through the open
-// descriptor, so what is checked is what is read. Its permissions and owner are
-// checked on every read, since a chmod leaves the modification time alone; its
-// contents are parsed again only when the modification time or size changes.
+// descriptor, so what is checked is what is read. Its permissions and its
+// owner, which must be the user ID passed to read, are checked on every read,
+// since a chmod leaves the modification time alone; its contents are parsed
+// again only when the modification time or size changes.
 // Anything doubtful makes the file count as absent. The reason is logged once
 // for each distinct state, and never includes a value.
 type envFile struct {
@@ -52,12 +51,12 @@ type envFile struct {
 	announced string
 }
 
-func (f *envFile) read(path string, log func(format string, args ...any)) []envVar {
+func (f *envFile) read(path string, owner int, log func(format string, args ...any)) []envVar {
 	if path == "" {
 		return nil
 	}
 
-	vars, problem := f.load(path)
+	vars, problem := f.load(path, owner)
 	if problem != f.announced {
 		f.announced = problem
 		if problem != "" {
@@ -67,7 +66,7 @@ func (f *envFile) read(path string, log func(format string, args ...any)) []envV
 	return vars
 }
 
-func (f *envFile) load(path string) ([]envVar, string) {
+func (f *envFile) load(path string, owner int) ([]envVar, string) {
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -96,7 +95,7 @@ func (f *envFile) load(path string) ([]envVar, string) {
 		return nil, fmt.Sprintf("its mode is %04o, broader than 0600", info.Mode().Perm())
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || int(stat.Uid) != os.Geteuid() {
+	if !ok || int(stat.Uid) != owner {
 		f.cached = false
 		return nil, "it is not owned by the user running the daemon"
 	}
@@ -214,44 +213,4 @@ func newStatusEnvironment(base []string, vars []envVar) statusEnvironment {
 	result.Env = env
 	result.Redactor = newRedactor(secrets)
 	return result
-}
-
-// redactor replaces the environment file's values in what a command printed
-// before anything is logged or reported. Values shorter than minRedactedLen are
-// left alone, because they cannot be credentials and replacing them would
-// mangle ordinary output such as true or 1.
-type redactor struct {
-	replacer *strings.Replacer
-}
-
-func newRedactor(values []string) redactor {
-	var kept []string
-	longest := 0
-	for _, value := range values {
-		if len(value) < minRedactedLen {
-			continue
-		}
-		kept = append(kept, value)
-		longest = max(longest, len(value))
-	}
-	if len(kept) == 0 {
-		return redactor{}
-	}
-
-	pairs := make([]string, 0, 2*len(kept))
-	for length := longest; length >= minRedactedLen; length-- {
-		for _, value := range kept {
-			if len(value) == length {
-				pairs = append(pairs, value, redactedMarker)
-			}
-		}
-	}
-	return redactor{replacer: strings.NewReplacer(pairs...)}
-}
-
-func (r redactor) redact(text string) string {
-	if r.replacer == nil {
-		return text
-	}
-	return r.replacer.Replace(text)
 }
