@@ -3,6 +3,10 @@ import { posix } from 'node:path';
 import { z } from 'zod';
 
 import {
+  type SimpleCommand,
+  ShellLineReader,
+} from '#src/services/mission-scope/shell-line-reader.js';
+import {
   type MissionKind,
   missionKindSchema,
 } from '#src/services/mission-scope/mission-scope-record.js';
@@ -21,30 +25,22 @@ export interface MissionCommandContext {
   home: string;
 }
 
-/** One simple command read from a shell line: its words and the operator that ended it. */
-interface SimpleCommand {
-  words: string[];
-  /** `&&`, `||`, `<<`, `;`, `|`, `&`, `<`, `>`, `#` (a comment), a newline, or `''` at the end. */
-  operator: string;
-  /** Where the next command begins in the source. */
-  end: number;
-}
-
 const packageName = '@good-ground-collective/flight-rules';
 const environmentAssignmentPattern = /^[A-Za-z_]\w*=/;
 const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
-const unreadableTerminators = new Set(['<<', '\n']);
-const operatorCharacters = ';|&<>';
+const refusedTerminators = new Set(['<<', '\n', '||', '&']);
 
 /** Recognises a `flight-rules mission start|stop` that is the first command of a shell line. */
 export class MissionCommand {
   /**
    * The mission action the command carries, or `undefined` when the line does not begin with a
-   * mission invocation, optionally after a single leading `cd <dir> &&`. Whatever follows the
-   * invocation is allowed: redirections, a pipe, `;`, `&&`, `||`, `&` and further commands, or a
-   * trailing comment. Anything before it makes the line unreadable, as do a subshell, substitution,
-   * backslash, heredoc or newline met while reading it. A start carries the directory it runs in:
-   * the `cd` target, or the context's `cwd` when there is no `cd`.
+   * mission invocation, optionally after a single leading `cd <dir> &&`. What follows the
+   * invocation is allowed: redirections, a pipe, `;`, `&&`, further commands and a trailing
+   * comment. `||` or `&` right after it is refused, and so is a later command on the line that is
+   * itself a mission start or stop, or a rest of the line that cannot be read. Anything before the
+   * invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc or
+   * newline met while reading it. A start carries the directory it runs in: the `cd` target, or
+   * the context's `cwd` when there is no `cd`.
    */
   static parse(
     command: string | undefined,
@@ -54,129 +50,67 @@ export class MissionCommand {
       return undefined;
     }
 
-    const first = MissionCommand.simpleCommand(command, 0);
+    const first = ShellLineReader.simpleCommand(command, 0);
     if (first === undefined) {
       return undefined;
     }
     if (first.operator !== '&&' || first.words[0] !== 'cd') {
-      return MissionCommand.invocation(first, context.cwd);
+      return MissionCommand.invocation(command, first, context.cwd);
     }
 
     const directory = MissionCommand.cdTarget(first.words, context);
-    const second = MissionCommand.simpleCommand(command, first.end);
+    const second = ShellLineReader.simpleCommand(command, first.end);
 
     return directory === undefined || second === undefined
       ? undefined
-      : MissionCommand.invocation(second, directory);
+      : MissionCommand.invocation(command, second, directory);
   }
 
   private static invocation(
+    source: string,
     command: SimpleCommand,
     directory: string,
   ): MissionCommandAction | undefined {
-    if (unreadableTerminators.has(command.operator)) {
+    if (refusedTerminators.has(command.operator)) {
       return undefined;
     }
 
-    return MissionCommand.actionOf(
+    const action = MissionCommand.actionOf(
       MissionCommand.afterLauncher(command.words),
       directory,
     );
+
+    return action !== undefined &&
+      MissionCommand.restIsClear(source, command.end)
+      ? action
+      : undefined;
   }
 
   /**
-   * Reads one simple command from `start`, honouring quotes: an operator character inside single
-   * or double quotes is part of a word. `undefined` when it holds a subshell, substitution,
-   * backslash or unterminated quote, which this reader does not evaluate.
+   * Whether every later simple command from `start` can be read and none is itself a mission start
+   * or stop, which would make the line's outcome ambiguous.
    */
-  private static simpleCommand(
-    source: string,
-    start: number,
-  ): SimpleCommand | undefined {
-    const words: string[] = [];
-    let word: string | undefined;
+  private static restIsClear(source: string, start: number): boolean {
     let index = start;
-
-    const finish = (operator: string, end: number): SimpleCommand => {
-      if (word !== undefined) {
-        words.push(word);
-      }
-
-      return { words, operator, end };
-    };
-
     while (index < source.length) {
-      const char = source.charAt(index);
-      const next = source.charAt(index + 1);
-
-      if (char === ' ' || char === '\t') {
-        if (word !== undefined) {
-          words.push(word);
-          word = undefined;
-        }
-        index += 1;
-      } else if (char === '\n' || char === '\r') {
-        return finish('\n', index + 1);
-      } else if (char === "'" || char === '"') {
-        const closing = MissionCommand.closingQuote(source, index);
-        if (closing === undefined) {
-          return undefined;
-        }
-        word = (word ?? '') + source.slice(index + 1, closing);
-        index = closing + 1;
-      } else if (
-        char === '\\' ||
-        char === '`' ||
-        char === '(' ||
-        char === ')' ||
-        (char === '$' && next === '(')
+      const next = ShellLineReader.simpleCommand(source, index);
+      if (
+        next === undefined ||
+        next.operator === '<<' ||
+        MissionCommand.isMissionVerb(next.words)
       ) {
-        return undefined;
-      } else if (char === '#' && word === undefined) {
-        return finish('#', source.length);
-      } else if (operatorCharacters.includes(char)) {
-        if (word !== undefined && /^\d+$/.test(word) && '<>'.includes(char)) {
-          word = undefined;
-        }
-        const pair = char + next;
-        const operator = ['&&', '||', '<<'].includes(pair) ? pair : char;
-
-        return finish(operator, index + operator.length);
-      } else {
-        word = (word ?? '') + char;
-        index += 1;
+        return false;
       }
+      index = next.end;
     }
 
-    return finish('', index);
+    return true;
   }
 
-  /** The index of the quote closing the one at `open`; `undefined` if unterminated or substituting. */
-  private static closingQuote(
-    source: string,
-    open: number,
-  ): number | undefined {
-    const quote = source.charAt(open);
-    let index = open + 1;
-    while (index < source.length) {
-      const char = source.charAt(index);
-      if (char === quote) {
-        return index;
-      }
-      if (quote === '"') {
-        const substitutes =
-          char === '`' || (char === '$' && source.charAt(index + 1) === '(');
-        if (substitutes) {
-          return undefined;
-        }
-        if (char === '\\') {
-          index += 1;
-        }
-      }
-      index += 1;
-    }
+  private static isMissionVerb(words: string[]): boolean {
+    const [group, verb] = MissionCommand.afterLauncher(words) ?? [];
 
-    return undefined;
+    return group === 'mission' && (verb === 'start' || verb === 'stop');
   }
 
   /**

@@ -194,10 +194,20 @@ describe('FileHeartbeatHook with a mission command followed by shell plumbing', 
     'true && flight-rules mission start epic 662',
     'echo $(flight-rules mission start epic 662)',
     '(flight-rules mission start epic 662)',
+    'flight-rules mission start epic 1 || true',
   ])('writes no record for %s', async (command) => {
     await MissionSession.run(command);
 
     expect(await MissionSession.records()).toEqual([]);
+  });
+
+  it('leaves an existing record when a stop is followed by another start', async () => {
+    await MissionSession.run('flight-rules mission start epic 662');
+    await MissionSession.run(
+      'flight-rules mission stop; flight-rules mission start epic 2',
+    );
+
+    expect(await MissionSession.records()).toMatchObject([{ id: '662' }]);
   });
 });
 
