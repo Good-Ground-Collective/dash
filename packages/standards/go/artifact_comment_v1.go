@@ -51,8 +51,9 @@ type ArtifactCommentV1Payload struct {
 	SessionID string `json:"sessionId"`
 
 	// Pins the comment to a passage of a `document` artifact. Absent for a general
-	// comment, and when `anchor` is set; consumers re-find the passage by quote,
-	// prefix and suffix when a later version moves it.
+	// comment, and when `anchor` is set; consumers re-find the passage by matching
+	// quote, prefix and suffix against the rendered text when a later version moves
+	// it, and use `sourceLines` to find it in the source.
 	TextAnchor *ArtifactCommentV1PayloadTextAnchor `json:"textAnchor,omitempty,omitzero"`
 
 	// The variant commented on, when the artifact has several.
@@ -225,25 +226,29 @@ func (j *ArtifactCommentV1PayloadAuthor) UnmarshalJSON(value []byte) error {
 }
 
 // Pins the comment to a passage of a `document` artifact. Absent for a general
-// comment, and when `anchor` is set; consumers re-find the passage by quote,
-// prefix and suffix when a later version moves it.
+// comment, and when `anchor` is set; consumers re-find the passage by matching
+// quote, prefix and suffix against the rendered text when a later version moves
+// it, and use `sourceLines` to find it in the source.
 type ArtifactCommentV1PayloadTextAnchor struct {
-	// The source text just before the quote, trimmed to fit. Empty at the start of
-	// the source.
+	// The rendered text just before the quote, in the same form as the quote, trimmed
+	// to fit. Empty at the start of the page.
 	Prefix string `json:"prefix"`
 
-	// The exact text the comment is about, as in the source.
+	// The text the comment is about, as the person read it on the rendered page:
+	// markup stripped, whitespace collapsed.
 	Quote string `json:"quote"`
 
-	// Where the quote sits in the Markdown source.
+	// Where the passage sits in the Markdown source, to locate it there. The quote
+	// itself is rendered text, not source.
 	SourceLines ArtifactCommentV1PayloadTextAnchorSourceLines `json:"sourceLines"`
 
-	// The source text just after the quote, trimmed to fit. Empty at the end of the
-	// source.
+	// The rendered text just after the quote, in the same form as the quote, trimmed
+	// to fit. Empty at the end of the page.
 	Suffix string `json:"suffix"`
 }
 
-// Where the quote sits in the Markdown source.
+// Where the passage sits in the Markdown source, to locate it there. The quote
+// itself is rendered text, not source.
 type ArtifactCommentV1PayloadTextAnchorSourceLines struct {
 	// The line the quote ends on. Not before `start`; consumers check this.
 	End int `json:"end"`

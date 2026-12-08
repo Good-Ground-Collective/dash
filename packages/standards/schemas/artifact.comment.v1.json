@@ -99,21 +99,21 @@
           "type": "string"
         },
         "textAnchor": {
-          "description": "Pins the comment to a passage of a `document` artifact. Absent for a general comment, and when `anchor` is set; consumers re-find the passage by quote, prefix and suffix when a later version moves it.",
+          "description": "Pins the comment to a passage of a `document` artifact. Absent for a general comment, and when `anchor` is set; consumers re-find the passage by matching quote, prefix and suffix against the rendered text when a later version moves it, and use `sourceLines` to find it in the source.",
           "properties": {
             "prefix": {
-              "description": "The source text just before the quote, trimmed to fit. Empty at the start of the source.",
+              "description": "The rendered text just before the quote, in the same form as the quote, trimmed to fit. Empty at the start of the page.",
               "maxLength": 200,
               "type": "string"
             },
             "quote": {
-              "description": "The exact text the comment is about, as in the source.",
+              "description": "The text the comment is about, as the person read it on the rendered page: markup stripped, whitespace collapsed.",
               "maxLength": 2000,
               "minLength": 1,
               "type": "string"
             },
             "sourceLines": {
-              "description": "Where the quote sits in the Markdown source.",
+              "description": "Where the passage sits in the Markdown source, to locate it there. The quote itself is rendered text, not source.",
               "properties": {
                 "end": {
                   "description": "The line the quote ends on. Not before `start`; consumers check this.",
@@ -132,7 +132,7 @@
               "type": "object"
             },
             "suffix": {
-              "description": "The source text just after the quote, trimmed to fit. Empty at the end of the source.",
+              "description": "The rendered text just after the quote, in the same form as the quote, trimmed to fit. Empty at the end of the page.",
               "maxLength": 200,
               "type": "string"
             }
