@@ -172,14 +172,20 @@
   );
 
   /** Goes to `href`, and tells whether it got there: a navigation that another one supersedes is not a failure to report. */
-  async function go(href: string): Promise<boolean> {
+  async function go(
+    href: string,
+    options: { replaceState: boolean } = { replaceState: false },
+  ): Promise<boolean> {
     try {
-      await goto(href);
+      await goto(href, options);
       return true;
     } catch {
       return false;
     }
   }
+
+  /** The move-on replaces the answered question's history entry, so Back never returns to a question that is no longer open. */
+  const replacing = { replaceState: true };
 
   function moveOnAfterSend(): void {
     const stop = StudioRoutes.after({
@@ -189,10 +195,10 @@
       isWaiting: (waitingId) => closings.closing(waitingId) === null,
     });
 
-    if (stop.kind === 'studio') void go(stop.href);
-    else if (stop.kind === 'home') void go('/');
+    if (stop.kind === 'studio') void go(stop.href, replacing);
+    else if (stop.kind === 'home') void go('/', replacing);
     else {
-      void go('/').then((arrived) => {
+      void go('/', replacing).then((arrived) => {
         if (arrived) stack.open({ questionId: stop.questionId });
       });
     }

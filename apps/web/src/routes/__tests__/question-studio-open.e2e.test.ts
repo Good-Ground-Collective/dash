@@ -7,6 +7,7 @@ const questionId = QuestionStudioDriver.QUESTION_ID;
 const sheetName = 'Sheet: Which layout should the Benches page use?';
 const nextQuestionId = 'c0000000-0000-4000-8000-000000000032';
 const nextArtifactId = 'd0000000-0000-4000-8000-000000000031';
+const answeredUrl = new RegExp(`/questions/${questionId}(\\?|$)`, 'u');
 const open = { name: 'Open', exact: true } as const;
 
 let page: Page;
@@ -76,6 +77,9 @@ test('after Send in Studio with nothing else waiting, the person lands on Home',
   await expect(page).toHaveURL(/\/$/u, { timeout: 8000 });
   await expect(studio.studio()).toHaveCount(0);
   await expect(studio.stack.dialog()).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(answeredUrl);
 });
 
 test('after Send in Studio with another question waiting, the question modal opens on it', async () => {
@@ -93,6 +97,12 @@ test('after Send in Studio with another question waiting, the question modal ope
   await expect(studio.stack.dialog()).not.toContainText(
     'Which layout should the Benches page use?',
   );
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(answeredUrl);
+  await expect(
+    page.getByText('Which layout should the Benches page use?'),
+  ).toHaveCount(0);
 });
 
 test('after Send in Studio with another artifact question waiting, Studio opens on it', async () => {
@@ -116,6 +126,10 @@ test('after Send in Studio with another artifact question waiting, Studio opens 
   await expect(
     studio.topBar().locator('[data-part="studio-byline"]'),
   ).toContainText('kestrel');
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(answeredUrl);
+  await expect(studio.studio()).toHaveCount(0);
 });
 
 test('Later in a Studio opened from the stack goes back without reopening the question', async () => {
