@@ -86,6 +86,19 @@ describe('buildPullRequestBody with optional sections left out', () => {
     );
   });
 
+  it('renders a ticket url containing balanced parentheses unescaped', () => {
+    expect(
+      FieldsRendering.of({
+        whatWasChanged: ['Fixed the thing.'],
+        whyWasItChanged: 'It was broken.',
+        ticketId: 'ref-1',
+        ticketUrl: 'https://example.com/wiki/Foo_(bar)',
+      }),
+    ).toBe(
+      '## What Was Changed\n\n- Fixed the thing.\n\n## Why Was It Changed\n\nIt was broken.\n\n## Ticket Link\n\n- [ref-1](https://example.com/wiki/Foo_(bar))',
+    );
+  });
+
   it('renders a bare url when no id is supplied', () => {
     expect(
       FieldsRendering.of({

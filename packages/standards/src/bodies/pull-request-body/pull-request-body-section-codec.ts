@@ -12,7 +12,6 @@ export type TicketReading = {
 /** A top-level bullet under What Was Changed: the index of its line in the block, the text before its words (indent, marker and the space after it) and its words. */
 export type ChangeItem = { lineIndex: number; prefix: string; text: string };
 
-const linkPattern = /^\[([^\]]*)\]\(([^)\s]*)\)$/;
 const urlPattern = /^https?:\/\/\S+$/i;
 
 /** Reads the fields of a pull request body out of a block's own markdown, and writes them back as the block flight-rules renders. The parser reads with it, the renderer compares with it, the block editor locates lines with it, and the builder renders with it, so all four agree on what a block says. */
@@ -73,7 +72,7 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
     const body = MarkdownLines.split(markdown).slice(1).join('');
 
     return body.trimStart().toLowerCase().startsWith('<details')
-      ? markdownDetails.detailsText(body)
+      ? markdownDetails.matchedDetailsText(body)
       : body.trim();
   }
 
@@ -87,9 +86,9 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
       MarkdownLines.split(markdown)[index] ?? '',
     ).trim();
     const text = this.bullet(line)?.text ?? line;
-    const link = linkPattern.exec(text);
+    const link = this.link(text);
 
-    if (link !== null) return { id: link[1] ?? '', url: link[2] ?? '' };
+    if (link !== undefined) return link;
     if (urlPattern.test(text)) return { url: text };
 
     return text === '' ? undefined : { id: text };
@@ -129,6 +128,38 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
     if (id !== undefined && url !== undefined) return `[${id}](${url})`;
 
     return id ?? url;
+  }
+
+  /** `[id](url)` where the url has no whitespace and balanced parentheses and the link ends the text. One pass over the text. */
+  private link(text: string): TicketReading | undefined {
+    if (this.scanner.at(text, 0) !== '[') return undefined;
+
+    const close = text.indexOf(']');
+
+    if (close === -1 || this.scanner.at(text, close + 1) !== '(') {
+      return undefined;
+    }
+
+    let depth = 1;
+
+    for (let index = close + 2; index < text.length; index += 1) {
+      const char = this.scanner.at(text, index);
+
+      if (/\s/.test(char)) return undefined;
+      if (char === '(') depth += 1;
+
+      if (char === ')') {
+        depth -= 1;
+
+        if (depth === 0) {
+          return index === text.length - 1
+            ? { id: text.slice(1, close), url: text.slice(close + 2, index) }
+            : undefined;
+        }
+      }
+    }
+
+    return undefined;
   }
 
   /** A `-`, `*` or `+` bullet indented by up to three spaces: its indent, the text before its words and its words. Undefined when the line is not one. */

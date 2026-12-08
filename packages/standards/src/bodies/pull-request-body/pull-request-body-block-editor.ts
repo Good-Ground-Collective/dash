@@ -92,7 +92,7 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     }
 
     const ending = MarkdownLines.dominantEnding(markdown);
-    const { start, end } = markdownDetails.detailsRange(body);
+    const { start, end } = markdownDetails.matchedDetailsRange(body);
     const inner = body.slice(start, end);
     const text = MarkdownLines.withEnding(otsMaterials.trim(), ending);
     const replacement =
