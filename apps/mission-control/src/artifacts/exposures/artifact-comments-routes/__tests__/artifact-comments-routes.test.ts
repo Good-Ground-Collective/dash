@@ -13,8 +13,8 @@ const anchor = {
 
 const textAnchor = {
   quote: 'Entries are evicted when the cache is full.',
-  prefix: '## Eviction\n\n',
-  suffix: '\n\nThe cache holds',
+  prefix: 'Eviction ',
+  suffix: ' The cache holds',
   sourceLines: { start: 42, end: 43 },
 };
 
