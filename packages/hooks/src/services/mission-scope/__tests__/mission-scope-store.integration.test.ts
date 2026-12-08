@@ -161,6 +161,57 @@ describe('FileHeartbeatHook recording where a mission starts', () => {
   });
 });
 
+describe('FileHeartbeatHook with a mission command followed by shell plumbing', () => {
+  it.each([
+    'flight-rules mission start epic 4747 2>&1 | tail -3',
+    'flight-rules mission start epic 4747; flight-rules mission status epic 4747 | head',
+  ])('records the start in %s', async (command) => {
+    await MissionSession.run(command);
+
+    expect(await MissionSession.records()).toMatchObject([
+      { kind: 'epic', id: '4747' },
+    ]);
+  });
+
+  it('removes the record for a stop followed by another command', async () => {
+    await MissionSession.run('flight-rules mission start epic 662');
+    await MissionSession.run('flight-rules mission stop; ls -la');
+
+    expect(await MissionSession.records()).toEqual([]);
+  });
+
+  it('keeps the cd directory when the start is piped', async () => {
+    await MissionSession.run(
+      `cd ${checkout} && flight-rules mission start epic 662 2>&1 | tail -3`,
+      { cwd: state.directory },
+    );
+
+    expect(await MissionSession.records()).toMatchObject([{ cwd: checkout }]);
+  });
+
+  it.each([
+    'echo x | flight-rules mission start epic 662',
+    'true && flight-rules mission start epic 662',
+    'echo $(flight-rules mission start epic 662)',
+    '(flight-rules mission start epic 662)',
+    'flight-rules mission start epic 1 || true',
+    'flight-rules mission start epic 1 && echo ok || echo failed',
+  ])('writes no record for %s', async (command) => {
+    await MissionSession.run(command);
+
+    expect(await MissionSession.records()).toEqual([]);
+  });
+
+  it('leaves an existing record when a stop is followed by another start', async () => {
+    await MissionSession.run('flight-rules mission start epic 662');
+    await MissionSession.run(
+      'flight-rules mission stop; flight-rules mission start epic 2',
+    );
+
+    expect(await MissionSession.records()).toMatchObject([{ id: '662' }]);
+  });
+});
+
 describe('FileHeartbeatHook with commands that are not the session’s mission', () => {
   it.each([
     ['a status check', 'flight-rules mission status epic 662', {}],
@@ -205,7 +256,7 @@ describe('FileHeartbeatHook with commands that are not the session’s mission',
 
 describe('FileHeartbeatHook with commands that did not take effect', () => {
   it.each([
-    ['a compound command', 'flight-rules mission stop; true', {}],
+    ['a command run after another', 'true && flight-rules mission stop', {}],
     [
       'a non-zero exit code',
       'flight-rules mission stop',

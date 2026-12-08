@@ -3,6 +3,10 @@ import { posix } from 'node:path';
 import { z } from 'zod';
 
 import {
+  type SimpleCommand,
+  ShellLineReader,
+} from '#src/services/mission-scope/shell-line-reader.js';
+import {
   type MissionKind,
   missionKindSchema,
 } from '#src/services/mission-scope/mission-scope-record.js';
@@ -22,45 +26,153 @@ export interface MissionCommandContext {
 }
 
 const packageName = '@good-ground-collective/flight-rules';
-const wordPattern = /'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"]+/g;
-const unsafeCharacterPattern = /[\n\r;|<>()`#]/;
 const environmentAssignmentPattern = /^[A-Za-z_]\w*=/;
 const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
+const refusedTerminators = new Set(['<<', '\n', '||', '&']);
+const listContinuers = new Set(['&&', '|']);
+const listBreakers = new Set(['||', '&']);
+const reservedWords = new Set([
+  '{',
+  '}',
+  '!',
+  'if',
+  'then',
+  'else',
+  'elif',
+  'fi',
+  'case',
+  'esac',
+  'for',
+  'select',
+  'while',
+  'until',
+  'do',
+  'done',
+  'function',
+  '[[',
+  ']]',
+  'time',
+  'coproc',
+]);
 
-/** Recognises a `flight-rules mission start|stop` that is the whole shell command a session ran. */
+/** Recognises a `flight-rules mission start|stop` that is the first command of a shell line. */
 export class MissionCommand {
   /**
-   * The mission action the command carries, or `undefined` when it is not exactly one simple
-   * mission invocation, optionally after a single leading `cd <dir> &&`. Any other separator,
-   * newline, comment, redirection, heredoc, subshell or substitution makes the command unreadable,
-   * so it carries no action. A start carries the directory it runs in: the `cd` target, or the
-   * context's `cwd` when there is no `cd`.
+   * The mission action the command carries, or `undefined` when the line does not begin with a
+   * mission invocation, optionally after a single leading `cd <dir> &&`. What follows the
+   * invocation is allowed: redirections, a pipe, `;`, `&&`, further commands and a trailing
+   * comment. `||` or a control `&` anywhere in the and-or list holding the invocation, up to the
+   * first `;` or newline, is refused, since the line's outcome or backgrounding then no longer
+   * reflects the start; so is a newline or comment right after `&&` or `|`, which continues that
+   * list. Also refused is a later command on the line that is itself a mission start or stop,
+   * that begins with a reserved word or grouping token (`{`, `if`, `!` and the like), or a rest
+   * of the line that cannot be read. Later lists may use `||` and `&` freely. Anything before
+   * the invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc
+   * or newline met while reading it. A start carries the directory it runs in: the `cd` target,
+   * or the context's `cwd` when there is no `cd`.
    */
   static parse(
     command: string | undefined,
     context: MissionCommandContext,
   ): MissionCommandAction | undefined {
-    if (command === undefined || unsafeCharacterPattern.test(command)) {
+    if (command === undefined) {
       return undefined;
     }
 
-    const parts = command.split('&&');
-    if (parts.length > 2 || parts.some((part) => part.includes('&'))) {
+    const first = ShellLineReader.simpleCommand(command, 0);
+    if (first === undefined) {
       return undefined;
     }
+    if (first.operator !== '&&' || first.words[0] !== 'cd') {
+      return MissionCommand.invocation(command, first, context.cwd);
+    }
 
-    const invocation = MissionCommand.words(parts.at(-1) ?? '');
-    const directory =
-      parts.length === 2
-        ? MissionCommand.cdTarget(MissionCommand.words(parts[0] ?? ''), context)
-        : context.cwd;
+    const directory = MissionCommand.cdTarget(first.words, context);
+    const second = ShellLineReader.simpleCommand(command, first.end);
 
-    return directory === undefined
+    return directory === undefined || second === undefined
       ? undefined
-      : MissionCommand.actionOf(
-          MissionCommand.afterLauncher(invocation),
-          directory,
-        );
+      : MissionCommand.invocation(command, second, directory);
+  }
+
+  private static invocation(
+    source: string,
+    command: SimpleCommand,
+    directory: string,
+  ): MissionCommandAction | undefined {
+    if (refusedTerminators.has(command.operator)) {
+      return undefined;
+    }
+
+    const action = MissionCommand.actionOf(
+      MissionCommand.afterLauncher(command.words),
+      directory,
+    );
+
+    return action !== undefined &&
+      MissionCommand.restIsClear(
+        source,
+        command.end,
+        listContinuers.has(command.operator),
+      )
+      ? action
+      : undefined;
+  }
+
+  /**
+   * Whether every later simple command from `start` can be read and none is itself a mission start
+   * or stop, which would make the line's outcome ambiguous. While `inList` the commands still
+   * belong to the invocation's and-or list, where `||` and a control `&` are refused too.
+   */
+  private static restIsClear(
+    source: string,
+    start: number,
+    inList: boolean,
+  ): boolean {
+    let index = start;
+    let sameList = inList;
+    while (index < source.length) {
+      const next = ShellLineReader.simpleCommand(source, index);
+      if (
+        next === undefined ||
+        next.operator === '<<' ||
+        (sameList && MissionCommand.endsOrContinues(next)) ||
+        MissionCommand.isMissionVerb(next.words) ||
+        MissionCommand.startsCompound(next.words)
+      ) {
+        return false;
+      }
+      sameList = sameList && listContinuers.has(next.operator);
+      index = next.end;
+    }
+
+    return true;
+  }
+
+  /**
+   * Whether a command still in the invocation's list is ended by `||` or a control `&`, or is an
+   * empty command ended by a newline or comment: a continuation line this scan does not follow.
+   */
+  private static endsOrContinues(command: SimpleCommand): boolean {
+    const continuation =
+      command.words.length === 0 &&
+      (command.operator === '\n' || command.operator === '#');
+
+    return continuation || listBreakers.has(command.operator);
+  }
+
+  private static startsCompound(words: string[]): boolean {
+    const first = words.find(
+      (word) => !environmentAssignmentPattern.test(word),
+    );
+
+    return first !== undefined && reservedWords.has(first);
+  }
+
+  private static isMissionVerb(words: string[]): boolean {
+    const [group, verb] = MissionCommand.afterLauncher(words) ?? [];
+
+    return group === 'mission' && (verb === 'start' || verb === 'stop');
   }
 
   /**
@@ -90,21 +202,6 @@ export class MissionCommand {
     }
 
     return posix.resolve(context.cwd, target);
-  }
-
-  private static words(part: string): string[] {
-    return [...part.matchAll(wordPattern)].map(([word]) =>
-      MissionCommand.unquoted(word),
-    );
-  }
-
-  private static unquoted(token: string): string {
-    const quote = token[0];
-    if ((quote === "'" || quote === '"') && token.length >= 2) {
-      return token.slice(1, -1);
-    }
-
-    return token;
   }
 
   /** The words after the flight-rules executable, or `undefined` when the stage does not run it. */
