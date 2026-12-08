@@ -1,3 +1,5 @@
+import { BodyGenerator } from '#src/bodies/__tests__/support/body-generator.js';
+
 const structuredPieces: readonly string[] = [
   'Carried over from the old tracker.\n\n',
   '## Problem Statement\n\nUsers lose their place.\n\n',
@@ -43,13 +45,7 @@ const tangledLines: readonly string[] = [
 ];
 
 /** Builds layered bodies, and bodies that only look like them, from a seed, so a failing case can be replayed. */
-export class LayeredBodyGenerator {
-  private state: number;
-
-  constructor(seed: number) {
-    this.state = seed >>> 0;
-  }
-
+export class LayeredBodyGenerator extends BodyGenerator {
   /** A body assembled from format pieces in a random order, then given a random line-ending style and stray whitespace. */
   structured(): string {
     const pieces = this.shuffled(structuredPieces).filter(
@@ -65,57 +61,5 @@ export class LayeredBodyGenerator {
     const lines = Array.from({ length: count }, () => this.pick(tangledLines));
 
     return this.styled(lines.join('\n'));
-  }
-
-  private next(): number {
-    this.state = (Math.imul(this.state, 1664525) + 1013904223) >>> 0;
-
-    return this.state / 0x100000000;
-  }
-
-  private int(limit: number): number {
-    return Math.floor(this.next() * limit);
-  }
-
-  private pick(items: readonly string[]): string {
-    return items[this.int(items.length)] ?? '';
-  }
-
-  private shuffled(items: readonly string[]): string[] {
-    const copy = [...items];
-
-    for (let index = copy.length - 1; index > 0; index -= 1) {
-      const other = this.int(index + 1);
-      const held = copy[index] ?? '';
-
-      copy[index] = copy[other] ?? '';
-      copy[other] = held;
-    }
-
-    return copy;
-  }
-
-  private styled(markdown: string): string {
-    let styled = markdown;
-
-    if (this.next() > 0.6) {
-      const mixed = this.next() > 0.8;
-
-      styled = styled.replace(/\n/g, () =>
-        mixed && this.next() > 0.5 ? '\n' : '\r\n',
-      );
-    }
-
-    if (this.next() > 0.7) {
-      styled = styled.replace(/\r?\n/g, (match) =>
-        this.next() > 0.7 ? `  \t${match}` : match,
-      );
-    }
-
-    if (this.next() > 0.6) styled = styled.trimEnd();
-
-    if (this.next() > 0.8) styled = `\n\n${styled}`;
-
-    return styled;
   }
 }

@@ -53,3 +53,12 @@ export const pullRequestBody = new BodyFormatDefinition({
 });
 
 export type PullRequestBody = z.infer<typeof pullRequestBody.schema>;
+
+/** What the parser produces: a body whose What Was Changed may be empty or over budget and whose Why Was It Changed may be missing, because the source said so. Every `PullRequestBody` is one. */
+export type PullRequestBodyDraft = Omit<
+  PullRequestBody,
+  'whatWasChanged' | 'whyWasItChanged'
+> & {
+  whatWasChanged: string[];
+  whyWasItChanged?: string;
+};

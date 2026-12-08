@@ -1,13 +1,9 @@
+import { listEditPlanner } from '#src/bodies/block-editors/list-edit-planner.js';
 import {
   checklistItemPattern,
-  type CriterionLine,
-  layeredBodyViews,
-} from '#src/bodies/layered-body/layered-body-views.js';
-import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
+  markdownChecklist,
+} from '#src/bodies/markdown/markdown-checklist.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
-
-const blockStart =
-  /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+](?:\s|$)|\d+[.)](?:\s|$)|(?:`{3,}|~{3,})|<)/;
 
 export type CriterionEdit = { text: string; done: boolean };
 
@@ -21,9 +17,12 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
   edit(markdown: string, items: CriterionEdit[]): string {
     const lines = MarkdownLines.split(markdown);
     const ending = MarkdownLines.dominantEnding(markdown);
-    const existing = layeredBodyViews.criteria(markdown);
+    const existing = markdownChecklist.criteria(markdown);
     const output: (string | undefined)[] = [...lines];
-    const plan = this.plan(existing, items);
+    const plan = listEditPlanner.plan(
+      existing.map(({ text }) => text),
+      items.map(({ text }) => text),
+    );
 
     existing.forEach((current, position) => {
       const target = plan[position];
@@ -33,7 +32,7 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
       if (wanted === undefined) {
         const next = existing[position + 1]?.lineIndex ?? lines.length;
         const last = Math.min(
-          this.continuationEnd(lines, current.lineIndex),
+          listEditPlanner.continuationEnd(lines, current.lineIndex),
           next - 1,
         );
 
@@ -61,7 +60,9 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
 
     const last = existing.at(-1);
     const anchor =
-      last === undefined ? 0 : this.continuationEnd(lines, last.lineIndex);
+      last === undefined
+        ? 0
+        : listEditPlanner.continuationEnd(lines, last.lineIndex);
     const anchorLine = output[anchor] ?? lines[anchor] ?? '';
     const lead = last === undefined ? ending : '';
     const terminated = MarkdownLines.endingOf(anchorLine) === '' ? ending : '';
@@ -76,92 +77,6 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
       .join('')}${trail}`;
 
     return output.filter((line) => line !== undefined).join('');
-  }
-
-  /** For each existing item, the index of the edited item it becomes, or `undefined` when it is dropped. */
-  private plan(
-    existing: CriterionLine[],
-    items: CriterionEdit[],
-  ): (number | undefined)[] {
-    const positional = existing.map((_item, position) =>
-      position < items.length ? position : undefined,
-    );
-
-    if (items.length >= existing.length) return positional;
-
-    const anchors: [number, number][] = [];
-    let from = 0;
-
-    items.forEach((wanted, target) => {
-      const found = existing.findIndex(
-        (current, position) => position >= from && current.text === wanted.text,
-      );
-
-      if (found === -1) return;
-
-      anchors.push([found, target]);
-      from = found + 1;
-    });
-
-    const plan: (number | undefined)[] = existing.map(() => undefined);
-    const bounds: [number, number][] = [
-      ...anchors,
-      [existing.length, items.length],
-    ];
-    let previous: [number, number] = [-1, -1];
-
-    for (const [found, target] of bounds) {
-      const gapExisting = found - previous[0] - 1;
-      const gapWanted = target - previous[1] - 1;
-
-      if (gapWanted > gapExisting) return positional;
-
-      for (let offset = 0; offset < gapWanted; offset += 1) {
-        plan[previous[0] + 1 + offset] = previous[1] + 1 + offset;
-      }
-
-      if (found < existing.length) plan[found] = target;
-
-      previous = [found, target];
-    }
-
-    return plan;
-  }
-
-  private indentOf(content: string): number {
-    let width = 0;
-
-    for (const character of content) {
-      if (character === ' ') width += 1;
-      else if (character === '\t') width += 4 - (width % 4);
-      else break;
-    }
-
-    return width;
-  }
-
-  /** The index of the last line that belongs to the item at `start`: the lines indented deeper than the item's own marker, the lazy lines and everything inside a fence opened there, with the blank lines between them but none after the last. */
-  private continuationEnd(lines: string[], start: number): number {
-    const fence = new MarkdownFence();
-    const marker = this.indentOf(MarkdownLines.content(lines[start] ?? ''));
-    let end = start;
-
-    for (let index = start + 1; index < lines.length; index += 1) {
-      const content = MarkdownLines.content(lines[index] ?? '');
-
-      if (!fence.open) {
-        if (content.trim() === '') continue;
-
-        const indented = this.indentOf(content) > marker;
-
-        if (!indented && (blockStart.test(content) || index > end + 1)) break;
-      }
-
-      fence.consume(content);
-      end = index;
-    }
-
-    return end;
   }
 }
 

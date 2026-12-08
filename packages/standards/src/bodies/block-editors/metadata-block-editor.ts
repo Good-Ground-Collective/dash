@@ -1,9 +1,9 @@
 import { stringify as stringifyYaml } from 'yaml';
 
 import {
-  layeredBodyViews,
+  markdownMetadata,
   type MetadataMapping,
-} from '#src/bodies/layered-body/layered-body-views.js';
+} from '#src/bodies/markdown/markdown-metadata.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 import { yamlFenceScanner } from '#src/bodies/markdown/yaml-fence-scanner.js';
 
@@ -14,7 +14,7 @@ export interface MetadataBlockEditor {
 
 export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
   edit(markdown: string, metadata: MetadataMapping): string {
-    const current = layeredBodyViews.metadata(markdown);
+    const current = markdownMetadata.metadata(markdown);
 
     if (
       !current.malformed &&

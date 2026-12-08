@@ -541,6 +541,8 @@ The line scanner is `FenceAwareMarkdownBlocks`, exported for other body formats.
 
 `environment`, `rootCause`, `evidence` and `reproductionNotes` are optional sections. A block's `kind` is one of `bugReportBlockKinds`: `preamble`, `symptom`, `environment`, `stepsToReproduce`, `expectedVsActual`, `rootCause`, `fixedWhen`, `evidence`, `reproductionNotes`, `metadata` or `extra`. A level-2 section the format does not name is kept as an `extra` block.
 
+`parseBugReport(markdown)`, `renderBugReport(body)` and `validateBugReport(body)` work as the layered body functions do, and share their scanner. The Reproduction Notes `<details>` block is matched by its summary, without regard to case, as the Guided Walkthrough is. The renderer writes edits of `fixedWhenItems` and `metadata` back into their blocks; `sections` is read-only. `validateBugReport` names `symptom`, `stepsToReproduce`, `expectedVsActual` or `fixedWhen` when it is missing or empty, `fixedWhen` when it has no `- [ ]` items, and `metadata` when the LLM Context YAML is malformed. A parsed body is a `BugReportDraft`, a `BugReport` whose required sections may be absent, until it validates.
+
 ### Pull request body
 
 `pullRequestBody` is the body of a pull request, in the format flight-rules documents in `docs/pr-body-format.md`. It is the body only: type, scope, branches, reviewers and labels are not part of it. It carries `blocks` too, so a body edited on GitHub still round-trips:
@@ -555,6 +557,36 @@ The line scanner is `FenceAwareMarkdownBlocks`, exported for other body formats.
 | `ticket`          | no       | `{ id?, url? }`, where `url` must be a URL                                                      |
 
 A block's `kind` is one of `pullRequestBodyBlockKinds`: `preamble`, `whatWasChanged`, `whyWasItChanged`, `otsMaterials`, `ticketLink` or `extra`.
+
+```ts
+import {
+  buildPullRequestBody,
+  parsePullRequestBody,
+  renderPullRequestBody,
+  validatePullRequestBody,
+} from '@good-ground-collective/agentic-communication-standards/bodies';
+
+const body = buildPullRequestBody({
+  whatWasChanged: ['Add a retry to the upload client.'],
+  whyWasItChanged: 'Uploads failed on a flaky network.',
+  ticketId: 'ref-12',
+  ticketUrl: 'https://tracker.example.com/browse/ref-12',
+});
+
+renderPullRequestBody(body);
+validatePullRequestBody(parsePullRequestBody(markdown));
+```
+
+- **Built from fields, rendered byte for byte.** `renderPullRequestBody(buildPullRequestBody(fields))` is the body flight-rules' `DefaultPullRequestBuilder.build` returns for the same fields: What Was Changed and Why Was It Changed always, OTS Materials in its `<details><summary>Click to expand</summary>` wrapper when `otsMaterials` is given, and Ticket Link as one bullet (`[id](url)`, the bare id or the bare url) when either is given, with one blank line between sections and none after the last. `buildPullRequestBody` throws on fields that break the schema, as `build` does.
+- **Lossless, never throws.** `renderPullRequestBody(parsePullRequestBody(x))` is `x` byte for byte, and a body that does not follow the format parses into `preamble` and `extra` blocks. A `<details>` block inside a section stays in that section. The fields are read from the first block of each kind, and only top-level `-`, `*` and `+` bullets outside code fences count as What Was Changed bullets.
+- **Edits touch only the lines the field models.** Changing `whatWasChanged`, `whyWasItChanged`, `otsMaterials` or `ticket` edits that block and keeps its heading line, line endings and closing blank lines. A reworded What Was Changed bullet changes its own line and keeps its marker and indent; a dropped bullet goes with its continuation lines and nested bullets; added bullets follow the last one; prose around the list stays. OTS Materials changes only the text inside its `<details>` wrapper, and Ticket Link only its first line. Why Was It Changed is the whole section, so an edit replaces its text. Fields are compared without surrounding whitespace, which the format does not keep, so a body built from padded fields renders as built. Bullets nested under a top-level bullet are part of it and are not counted. A field with no block of its kind is ignored. A parsed body is a `PullRequestBodyDraft`, which allows an empty or over-long What Was Changed and a missing `whyWasItChanged`, until it validates.
+- **Validate names the section.** `validatePullRequestBody(body)` returns `{ ok, problems: [{ section, message }] }`, with `section` one of `whatWasChanged` (missing, no bullets, an empty bullet, more than five bullets, a bullet over 256 characters), `whyWasItChanged`, `otsMaterials` (an empty section), `ticket` (an empty section or a url that is not a URL), or a top-level field such as `blocks`.
+
+### Parsing any body
+
+`parseBody(markdown, hint?)` picks the format and parses with it: the `hint` when it names a format, then a body whose first level-2 heading is `## Symptom` (a bug report), then one whose first is `## What Was Changed` (a pull request body), and otherwise a layered body. Headings inside code fences and `<details>` blocks do not count, and the match ignores case and closing hashes. It never throws, and the result's `format` says which draft it is. `renderBody(body)` renders it with the renderer of that format.
+
+Detection reads headings only. Issue types and `metadata.kind` are tracker concepts, so a caller that knows them passes its answer as the `hint`.
 
 ### Adding a body format
 
