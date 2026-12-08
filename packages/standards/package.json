@@ -44,6 +44,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "yaml": "catalog:"
+  },
   "peerDependencies": {
     "zod": "^4.0.0"
   },
