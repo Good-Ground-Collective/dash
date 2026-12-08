@@ -139,6 +139,7 @@ describe('FenceAwareMarkdownBlocks escaped backticks', () => {
     ],
     ['a double backslash before a span', 'Say \\\\`<details>` here.'],
     ['a closer that follows a backslash', 'Say `<details>\\` here.'],
+    ['an escaped run of two backticks', 'Say \\``<details>` here.'],
   ])('keeps the walkthrough its own segment with %s', (_name, inner) => {
     const source = InlineDetailsCases.wrap('## One\n\n', 'Walkthrough', inner);
     const segments = scanner.scan(source);
