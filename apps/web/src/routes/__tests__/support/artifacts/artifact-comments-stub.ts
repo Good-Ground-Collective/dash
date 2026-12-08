@@ -7,6 +7,13 @@ interface CommentEvents {
   publish(frame: { type: string; data: object }): void;
 }
 
+interface StoredTextAnchor {
+  quote: string;
+  prefix: string;
+  suffix: string;
+  sourceLines: { start: number; end: number };
+}
+
 interface StoredComment {
   id: string;
   artifactId: string;
@@ -21,6 +28,7 @@ interface StoredComment {
     box: { x: number; y: number; width: number; height: number };
     viewportWidth: number;
   } | null;
+  textAnchor: StoredTextAnchor | null;
   number: number;
   status: 'open' | 'addressed' | 'resolved';
   addressedInVersion: number | null;
@@ -48,11 +56,19 @@ const anchorSchema = z.object({
   viewportWidth: z.number(),
 });
 
+const textAnchorSchema = z.object({
+  quote: z.string().min(1),
+  prefix: z.string(),
+  suffix: z.string(),
+  sourceLines: z.object({ start: z.number().int(), end: z.number().int() }),
+});
+
 const noteBodySchema = z.object({
   version: z.number().int(),
   body: z.string().min(1),
   variantKey: z.string().optional(),
   anchor: anchorSchema.optional(),
+  textAnchor: textAnchorSchema.optional(),
 });
 
 const studioArtifactId = 'd0000000-0000-4000-8000-000000000041';
@@ -62,7 +78,8 @@ const studioArtifactId = 'd0000000-0000-4000-8000-000000000041';
  * The Studio artifact starts with a pinned comment a newer version answered and a general note still
  * waiting on the agent. A posted note is stored and announced as `artifact.comments-changed`, as Mission
  * Control does. `POST /api/artifacts/__stub/arrive?artifact=&body=` adds a comment from elsewhere and
- * announces it the same way, `POST .../comments/:commentId/resolve` marks one resolved and announces it, `POST /api/artifacts/__stub/reset` restores the starting comments, `POST /api/artifacts/__stub/fail` makes the next post or resolve answer 500, and `GET
+ * announces it the same way, `POST /api/artifacts/__stub/arrive-passage?quote=&version=&variant=` adds a comment on a passage
+ * of a document the same way, `POST .../comments/:commentId/resolve` marks one resolved and announces it, `POST /api/artifacts/__stub/reset` restores the starting comments, `POST /api/artifacts/__stub/fail` makes the next post or resolve answer 500, and `GET
  * /api/artifacts/__stub/posted` lists the notes posted from the page.
  */
 export class ArtifactCommentsStub {
@@ -108,6 +125,13 @@ export class ArtifactCommentsStub {
       return this.arrives({
         artifactId: searchParams.get('artifact') ?? studioArtifactId,
         body: searchParams.get('body') ?? 'A comment from elsewhere',
+      });
+    }
+    if (pathname === '/api/artifacts/__stub/arrive-passage') {
+      return this.arrivesOnPassage({
+        quote: searchParams.get('quote') ?? '',
+        version: Number(searchParams.get('version') ?? 3),
+        variantKey: searchParams.get('variant') ?? 'reading',
       });
     }
     if (pathname === '/api/artifacts/__stub/reset') {
@@ -157,6 +181,7 @@ export class ArtifactCommentsStub {
       body: note.body,
       variantKey: note.variantKey ?? null,
       anchor: note.anchor ?? null,
+      textAnchor: note.textAnchor ?? null,
     });
     return { status: 201, body: comment };
   }
@@ -189,6 +214,28 @@ export class ArtifactCommentsStub {
       version: 3,
       variantKey: null,
       anchor: null,
+      textAnchor: null,
+    });
+    return { status: 200, body: { arrived: comment.id } };
+  }
+
+  private arrivesOnPassage(props: {
+    quote: string;
+    version: number;
+    variantKey: string;
+  }): StubJson {
+    const comment = this.add({
+      artifactId: studioArtifactId,
+      version: props.version,
+      body: `About “${props.quote}”`,
+      variantKey: props.variantKey,
+      anchor: null,
+      textAnchor: {
+        quote: props.quote,
+        prefix: '',
+        suffix: '',
+        sourceLines: { start: 3, end: 3 },
+      },
     });
     return { status: 200, body: { arrived: comment.id } };
   }
@@ -199,6 +246,7 @@ export class ArtifactCommentsStub {
     body: string;
     variantKey: string | null;
     anchor: StoredComment['anchor'];
+    textAnchor: StoredComment['textAnchor'];
   }): StoredComment {
     const held = this.comments.get(props.artifactId) ?? [];
     const now = new Date().toISOString();
@@ -211,6 +259,7 @@ export class ArtifactCommentsStub {
       authorName: 'Ada Lovelace',
       body: props.body,
       anchor: props.anchor,
+      textAnchor: props.textAnchor,
       number: held.length + 1,
       status: 'open',
       addressedInVersion: null,
@@ -252,6 +301,7 @@ export class ArtifactCommentsStub {
           box: { x: 410, y: 62, width: 60, height: 24 },
           viewportWidth: 420,
         },
+        textAnchor: null,
         number: 1,
         status: 'addressed',
         addressedInVersion: 3,
@@ -265,6 +315,7 @@ export class ArtifactCommentsStub {
         variantKey: null,
         body: 'Bench headers should carry utilisation, like the Benches page will.',
         anchor: null,
+        textAnchor: null,
         number: 2,
         status: 'open',
         addressedInVersion: null,

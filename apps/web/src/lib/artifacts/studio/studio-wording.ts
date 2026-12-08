@@ -147,9 +147,17 @@ export class StudioWording {
     return `Not attached in ${StudioWording.version(shown)}`;
   }
 
-  /** What a comment that lost its pin says. */
-  static notAttachedDetail(props: { made: number; shown: number }): string {
-    return `Made on ${StudioWording.version(props.made)}. Nothing in ${StudioWording.version(props.shown)} matches that element, so it has no pin.`;
+  /** What a comment that lost its pin says. A passage is found again only by its exact quote and what surrounded it, so one that was edited is not guessed at. */
+  static notAttachedDetail(props: {
+    made: number;
+    shown: number;
+    subject: 'element' | 'passage';
+  }): string {
+    const made = StudioWording.version(props.made);
+    const shown = StudioWording.version(props.shown);
+    return props.subject === 'passage'
+      ? `Made on ${made}. That passage is not in ${shown} as it was written, so it is not marked.`
+      : `Made on ${made}. Nothing in ${shown} matches that element, so it has no pin.`;
   }
 
   /** The status line after the answer went to the agent from this page. */

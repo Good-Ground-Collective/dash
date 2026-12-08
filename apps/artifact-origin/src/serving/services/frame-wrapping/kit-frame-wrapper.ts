@@ -6,6 +6,7 @@ import type { DocumentRuntime } from '#src/serving/services/document-runtime/doc
 import type { FrameBridge } from '#src/serving/services/frame-bridge/frame-bridge.ts';
 import type { FrameWrapper } from '#src/serving/services/frame-wrapping/frame-wrapper.ts';
 import type { FramePicker } from '#src/serving/services/frame-picker/frame-picker.ts';
+import type { FrameTextAnchors } from '#src/serving/services/frame-text-anchors/frame-text-anchors.ts';
 import { HtmlHeadInjection } from '#src/serving/services/frame-wrapping/html-head-injection.ts';
 import type { MarkdownRenderer } from '#src/serving/services/markdown-rendering/markdown-renderer.ts';
 
@@ -19,6 +20,7 @@ const kitFrameWrapperPropsSchema = z.object({
     .describe('The kit, `dash-artifact.css`, inlined into every frame.'),
   bridge: z.custom<FrameBridge>(),
   picker: z.custom<FramePicker>(),
+  textAnchors: z.custom<FrameTextAnchors>(),
   markdown: z.custom<MarkdownRenderer>(),
   runtime: z.custom<DocumentRuntime>(),
   diagrams: z.custom<DiagramLibrary>(),
@@ -29,6 +31,7 @@ export class KitFrameWrapper implements FrameWrapper {
   private readonly kitCss: string;
   private readonly bridge: FrameBridge;
   private readonly picker: FramePicker;
+  private readonly textAnchors: FrameTextAnchors;
   private readonly markdownRenderer: MarkdownRenderer;
   private readonly runtime: DocumentRuntime;
   private readonly diagrams: DiagramLibrary;
@@ -38,6 +41,7 @@ export class KitFrameWrapper implements FrameWrapper {
     this.kitCss = parsed.kitCss;
     this.bridge = parsed.bridge;
     this.picker = parsed.picker;
+    this.textAnchors = parsed.textAnchors;
     this.markdownRenderer = parsed.markdown;
     this.runtime = parsed.runtime;
     this.diagrams = parsed.diagrams;
@@ -69,6 +73,7 @@ export class KitFrameWrapper implements FrameWrapper {
       frame: props.frame,
       body: `<main class="dash-prose dash-reading">${rendered.html}</main>`,
       withDiagrams: rendered.hasDiagrams,
+      withTextAnchors: true,
     });
   }
 
@@ -101,8 +106,13 @@ export class KitFrameWrapper implements FrameWrapper {
     frame: FrameQuery;
     body: string;
     withDiagrams: boolean;
+    withTextAnchors?: boolean;
   }): string {
     const library = props.withDiagrams ? this.diagrams.markup() : '';
+    const anchors =
+      props.withTextAnchors === true
+        ? `<script>${this.textAnchors.script({ nonce: props.frame.nonce })}</script>`
+        : '';
     return [
       '<!doctype html>',
       `<html lang="en" ${KitFrameWrapper.attributes(props.frame)}>`,
@@ -110,7 +120,7 @@ export class KitFrameWrapper implements FrameWrapper {
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       `${this.prelude(props.frame)}</head>`,
       `<body class="dash-document">${props.body}${library}`,
-      `<script>${this.runtime.script()}</script></body>`,
+      `<script>${this.runtime.script()}</script>${anchors}</body>`,
       '</html>',
     ].join('');
   }

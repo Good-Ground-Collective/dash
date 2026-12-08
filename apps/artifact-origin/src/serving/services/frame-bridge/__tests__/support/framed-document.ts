@@ -21,6 +21,13 @@ const anchorSchema = z.object({
   viewportWidth: z.number(),
 });
 
+const textAnchorSchema = z.object({
+  quote: z.string(),
+  prefix: z.string(),
+  suffix: z.string(),
+  sourceLines: z.object({ start: z.number(), end: z.number() }),
+});
+
 const bridgeMessageSchema = z.object({
   source: z.string(),
   nonce: z.string(),
@@ -29,6 +36,15 @@ const bridgeMessageSchema = z.object({
   text: z.string().optional(),
   height: z.number().optional(),
   anchor: anchorSchema.optional(),
+  textAnchor: textAnchorSchema.optional(),
+  box: z
+    .object({
+      x: z.number(),
+      y: z.number(),
+      width: z.number(),
+      height: z.number(),
+    })
+    .optional(),
   number: z.number().optional(),
   key: z.string().optional(),
   attached: z.array(z.number()).optional(),

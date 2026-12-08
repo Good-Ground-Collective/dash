@@ -58,9 +58,13 @@ describe('StudioWording', () => {
 
   it('writes what a comment that lost its pin says, and the way to the version that answered it', () => {
     expect(StudioWording.notAttached(4)).toBe('Not attached in v4');
-    expect(StudioWording.notAttachedDetail({ made: 2, shown: 4 })).toBe(
-      'Made on v2. Nothing in v4 matches that element, so it has no pin.',
-    );
+    expect(
+      StudioWording.notAttachedDetail({
+        made: 2,
+        shown: 4,
+        subject: 'element',
+      }),
+    ).toBe('Made on v2. Nothing in v4 matches that element, so it has no pin.');
     expect(StudioWording.see(3)).toBe('See v3');
   });
 

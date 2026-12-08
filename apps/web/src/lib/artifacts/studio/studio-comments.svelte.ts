@@ -5,6 +5,7 @@ import type {
   ArtifactCommentWrites,
 } from '#lib/api/artifact-comments/http-artifact-comments.ts';
 import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
+import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-anchor.ts';
 import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
 
@@ -148,6 +149,20 @@ export class StudioCommentsSvelte {
     return this.post({
       kind: 'pinned',
       send: () => this.writes.postPinned(props),
+    });
+  }
+
+  /** Posts a comment pinned to a passage of the document variant `variantKey` on `version`. Resolves whether Mission Control took it, which is when the comment is in the list and marked under its number. */
+  postPassage(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    textAnchor: ArtifactTextAnchor;
+  }): Promise<boolean> {
+    return this.post({
+      kind: 'pinned',
+      send: () => this.writes.postPassage(props),
     });
   }
 

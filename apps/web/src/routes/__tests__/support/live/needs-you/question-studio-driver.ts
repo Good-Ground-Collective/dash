@@ -18,6 +18,14 @@ const postedSchema = z.object({
       anchor: z
         .object({ selector: z.string(), textSnippet: z.string() })
         .optional(),
+      textAnchor: z
+        .object({
+          quote: z.string(),
+          prefix: z.string(),
+          suffix: z.string(),
+          sourceLines: z.object({ start: z.number(), end: z.number() }),
+        })
+        .optional(),
     }),
   ),
 });
@@ -143,6 +151,58 @@ export class QuestionStudioDriver {
   /** The numbered pin the frame of `key` draws for the comment numbered `number`. */
   pin(key: 'A' | 'B', number: number): ReturnType<Page['locator']> {
     return this.frame(key).locator('.pin', { hasText: String(number) });
+  }
+
+  /** The mark a document's frame draws on the passage commented as number `number`. */
+  documentPin(number: number): ReturnType<Page['locator']> {
+    return this.documentFrame().locator('dash-text-overlay .pin', {
+      hasText: String(number),
+    });
+  }
+
+  /** The offer to comment on the selected passage, with its quote. */
+  selectionBar(): ReturnType<Page['locator']> {
+    return this.page.locator('[data-part="selection-bar"]');
+  }
+
+  /** Has Mission Control announce a comment on the passage `quote` of the document, made on `version`, as another person or the agent would. */
+  async arrivePassage(props: {
+    quote: string;
+    version: number;
+  }): Promise<void> {
+    await this.post(
+      `artifacts/__stub/arrive-passage?quote=${encodeURIComponent(props.quote)}&version=${props.version}&variant=reading`,
+    );
+  }
+
+  /** Selects `text` inside the first element of the document frame that `selector` finds, as a person dragging across it or the phone's selection handles would. */
+  async selectPassage(props: {
+    selector: string;
+    text: string;
+  }): Promise<void> {
+    await this.documentFrame()
+      .locator(props.selector)
+      .first()
+      .evaluate((element, text) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (
+          let node = walker.nextNode();
+          node !== null;
+          node = walker.nextNode()
+        ) {
+          const at = node instanceof Text ? node.data.indexOf(text) : -1;
+          if (node instanceof Text && at !== -1) {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + text.length);
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            return;
+          }
+        }
+        throw new Error(`No text “${text}” in the element.`);
+      }, props.text);
   }
 
   /** The rail's thread for the comment numbered `number`. */

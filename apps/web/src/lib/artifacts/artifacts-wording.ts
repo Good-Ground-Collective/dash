@@ -27,6 +27,8 @@ export class ArtifactsWording {
   static readonly DONE = 'Done';
   static readonly CANCEL = 'Cancel';
   static readonly COMMENT_FAILED = 'The comment could not be sent. Try again.';
+  static readonly COMMENT_ON_SELECTION = 'Comment on selection';
+  static readonly SELECTED_PASSAGE = 'Selected passage';
 
   /** “v3”. */
   static version(version: number): string {
@@ -52,6 +54,11 @@ export class ArtifactsWording {
   /** “Goes to juniper with the element and v3”, which says where the comment goes. */
   static commentGoes(props: { agent: string; version: number }): string {
     return `Goes to ${props.agent} with the element and ${ArtifactsWording.version(props.version)}`;
+  }
+
+  /** “Goes to juniper with the passage and v3”, which says where a comment on selected text goes. */
+  static commentGoesPassage(props: { agent: string; version: number }): string {
+    return `Goes to ${props.agent} with the passage and ${ArtifactsWording.version(props.version)}`;
   }
 
   /** What a screen reader says for a variant's thumbnail. */
