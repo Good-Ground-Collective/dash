@@ -267,6 +267,7 @@ for (const look of looks) {
       .click();
 
     expect(await stack.overflow()).toBeLessThanOrEqual(0);
+    expect(await stack.footerBelowViewport()).toBeLessThanOrEqual(0);
     const targets = stack.dialog().locator('button:not(:disabled), textarea');
     for (const box of await targets.evaluateAll((nodes) =>
       nodes.map((node) => node.getBoundingClientRect().height),

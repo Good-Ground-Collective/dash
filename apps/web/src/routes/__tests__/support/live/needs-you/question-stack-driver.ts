@@ -97,6 +97,19 @@ export class QuestionStackDriver {
     await this.option('4 Started').click();
   }
 
+  /** How far the footer's buttons reach below the viewport, so 0 or less when the whole footer is on screen. */
+  async footerBelowViewport(): Promise<number> {
+    return this.dialog()
+      .locator('footer button')
+      .evaluateAll((nodes) =>
+        Math.max(
+          ...nodes.map(
+            (node) => node.getBoundingClientRect().bottom - window.innerHeight,
+          ),
+        ),
+      );
+  }
+
   async overflow(): Promise<number> {
     return this.page.evaluate(
       () =>

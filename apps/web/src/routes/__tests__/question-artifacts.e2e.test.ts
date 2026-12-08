@@ -229,8 +229,17 @@ for (const look of looks) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await stack.option(/^1 A Dense table/u).click();
+    await stack
+      .dialog()
+      .getByRole('button', { name: 'Other…' })
+      .first()
+      .click();
 
     expect(await stack.overflow()).toBeLessThanOrEqual(0);
+    expect(await stack.footerBelowViewport()).toBeLessThanOrEqual(0);
+    await expect(
+      stack.dialog().getByRole('button', { name: 'Open', exact: true }),
+    ).toBeVisible();
     const targets = stack.dialog().locator('button:not(:disabled)');
     for (const height of await targets.evaluateAll((nodes) =>
       nodes.map((node) => node.getBoundingClientRect().height),
