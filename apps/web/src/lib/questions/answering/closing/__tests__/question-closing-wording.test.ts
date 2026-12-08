@@ -81,3 +81,10 @@ describe('QuestionClosingWording answered elsewhere', () => {
     );
   });
 });
+
+describe('QuestionClosingWording moving on', () => {
+  it('names the button for moving on, and for closing the stack on the last card', () => {
+    expect(QuestionClosingWording.MOVE_ON).toBe('Move on');
+    expect(QuestionClosingWording.CLOSE_STACK).toBe('Done');
+  });
+});

@@ -56,6 +56,10 @@ export class QuestionStackDriver {
     return this.dialog().getByRole('button', { name: 'Send', exact: true });
   }
 
+  moveOn(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name: 'Move on', exact: true });
+  }
+
   status(): ReturnType<Page['getByRole']> {
     return this.dialog().getByRole('status');
   }
@@ -85,10 +89,16 @@ export class QuestionStackDriver {
     return receivedSchema.parse(await response.json()).answers;
   }
 
-  async close(query: string): Promise<void> {
-    await this.post(
-      `close?question=c0000000-0000-4000-8000-000000000012&${query}`,
-    );
+  async close(
+    query: string,
+    questionId = 'c0000000-0000-4000-8000-000000000012',
+  ): Promise<void> {
+    await this.post(`close?question=${questionId}&${query}`);
+  }
+
+  /** Resolves the named item the way Mission Control does before any `question.closed` arrives. */
+  async resolve(item: string): Promise<void> {
+    await this.post(`resolve?item=${item}`);
   }
 
   async answerLayoutAndColumns(): Promise<void> {

@@ -12,6 +12,9 @@ export interface QuestionClosingLine {
 
 /** The status line for each way a question can close. */
 export class QuestionClosingWording {
+  static readonly MOVE_ON = 'Move on';
+  static readonly CLOSE_STACK = 'Done';
+
   /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. */
   static of(props: {
     closed: QuestionClosedState;

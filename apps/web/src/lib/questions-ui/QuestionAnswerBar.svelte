@@ -1,16 +1,21 @@
 <script lang="ts">
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import { QuestionAnswerWording } from '#lib/questions/answering/draft/question-answer-wording.ts';
-  import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
+  import {
+    QuestionClosingWording,
+    type QuestionClosingLine,
+  } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
 
-  /** The bar under a card. It sums up the picks beside Open, Later and Send, then turns into a status line when the question stops needing an answer, or when the send fails and the answer is kept for Retry. */
+  /** The bar under a card. It sums up the picks beside Open, Later and Send, then turns into a status line, with a button to move on when the stack gives one, when the question stops needing an answer, or when the send fails and the answer is kept for Retry. */
   let {
     agent,
     draft,
     closing,
     onSend,
     onLater,
+    onMoveOn = null,
+    lastCard = false,
     onOpen = null,
   }: {
     agent: string;
@@ -18,6 +23,10 @@
     closing: QuestionClosingLine | null;
     onSend: () => void;
     onLater: () => void;
+    /** Leaves the closed card behind. `null` where the bar is not in the stack, which leaves the line alone. */
+    onMoveOn?: (() => void) | null;
+    /** Whether no other card remains, so moving on closes the stack. */
+    lastCard?: boolean;
     /** Opens the question's artifact in the sheet, given the button that was pressed. `null` while nothing draws the sheet, which leaves Open out. */
     onOpen?: ((trigger: HTMLElement) => void) | null;
   } = $props();
@@ -30,6 +39,18 @@
   <footer class="bar" data-tone={closing.tone}>
     <span class="dot" aria-hidden="true"></span>
     <p class="status" role="status">{closing.line}</p>
+    {#if onMoveOn !== null}
+      <button
+        type="button"
+        class="move-on"
+        data-part="question-move-on"
+        onclick={onMoveOn}
+      >
+        {lastCard
+          ? QuestionClosingWording.CLOSE_STACK
+          : QuestionClosingWording.MOVE_ON}
+      </button>
+    {/if}
   </footer>
 {:else if failed}
   <footer class="bar" data-tone="bad">
@@ -125,7 +146,8 @@
   .open,
   .later,
   .send,
-  .retry {
+  .retry,
+  .move-on {
     min-height: var(--touch-target);
     padding: 0 var(--space-4);
     border: var(--border-hairline) solid transparent;
@@ -155,7 +177,8 @@
     stroke-width: 2;
   }
 
-  .retry {
+  .retry,
+  .move-on {
     border-color: var(--line);
     background: var(--surface);
     color: var(--ink);
@@ -194,6 +217,11 @@
     .open,
     .later {
       flex: 1 1 0;
+      min-height: 3rem;
+    }
+
+    .move-on {
+      flex: 1 1 100%;
       min-height: 3rem;
     }
 

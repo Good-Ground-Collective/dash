@@ -176,47 +176,33 @@ test('a failed send keeps the card and the picks, and Retry resends the same ans
   );
 });
 
-const closings = [
-  {
-    name: 'answered in the terminal',
-    query: 'outcome=answered&answeredIn=terminal',
-    line: 'otter got its answer in the terminal.',
-  },
-  {
-    name: 'withdrawn by the agent',
-    query: 'outcome=withdrawn&answeredIn=terminal&reason=agent',
-    line: 'otter withdrew this question.',
-  },
-  {
-    name: 'session ended',
-    query: 'outcome=cancelled',
-    line: "otter's session ended before you answered.",
-  },
-  {
-    name: 'answered on another device',
-    query: 'outcome=answered&answeredIn=dash',
-    line: 'Already answered on another device.',
-  },
-  {
-    name: 'I’m away switched off',
-    query: 'outcome=withdrawn&reason=away-off',
-    line: `Back to the terminal: you switched "I'm away" off.`,
-  },
-] as const;
+test('a card picked on keeps its id when the stack reorders before Send, and the POST carries it', async () => {
+  await stack.open();
+  await stack.dialog().getByRole('button', { name: 'Next question' }).click();
+  await expect(stack.dialog()).toContainText('heron');
+  await stack.option(/Yes/u).click();
 
-for (const closing of closings) {
-  test(`${closing.name} replaces the answer bar with its line, then the card leaves after 4 seconds`, async () => {
-    await stack.open();
+  await stack.close(
+    'outcome=answered&answeredIn=terminal',
+    'c0000000-0000-4000-8000-000000000012',
+  );
+  await page.waitForTimeout(4500);
 
-    await stack.close(closing.query);
+  await expect(stack.counter()).toHaveText('1 of 1');
+  await expect(stack.dialog()).toContainText('heron');
+  await expect(stack.option(/Yes/u, true)).toBeVisible();
+  await stack.send().click();
 
-    await expect(stack.status()).toHaveText(closing.line);
-    await expect(stack.send()).toHaveCount(0);
-    await expect(stack.counter()).toHaveText('1 of 2');
-    await expect(stack.counter()).toHaveText('1 of 1', { timeout: 8000 });
-    await expect(stack.dialog()).toContainText('heron');
+  await expect
+    .poll(async () => (await stack.received()).length)
+    .toBeGreaterThan(0);
+  const sent = await stack.received();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.body).toEqual({
+    questionId: 'c0000000-0000-4000-8000-000000000013',
+    answers: [{ selected: ['Yes'] }],
   });
-}
+});
 
 test('a send that loses the race shows the winning answer from the 409, then the card leaves', async () => {
   await stack.open('conflict-dash');
@@ -279,6 +265,12 @@ for (const look of looks) {
     await expect(
       stack.dialog().getByRole('button', { name: 'Send to otter' }),
     ).toBeEnabled();
+
+    await stack.close('outcome=answered&answeredIn=terminal');
+    await expect(stack.moveOn()).toBeVisible();
+    expect(await stack.overflow()).toBeLessThanOrEqual(0);
+    const moveOn = await stack.moveOn().boundingBox();
+    expect(moveOn?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 }
 
