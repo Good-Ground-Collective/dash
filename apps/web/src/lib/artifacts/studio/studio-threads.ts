@@ -17,8 +17,6 @@ export interface StudioThread {
   /** What the pinned element said, or the passage quoted, `null` for a general note. */
   snippet: string | null;
   pinned: boolean;
-  /** Whether it is about a passage of a document, rather than an element. */
-  passage: boolean;
   state: StudioThreadState;
   /** What the agent has done about it, in a line. */
   status: string;
@@ -80,7 +78,6 @@ export class StudioThreads {
       where: StudioThreads.whereOf({ comment, variants: props.variants }),
       snippet: comment.anchor?.textSnippet ?? comment.textAnchor?.quote ?? null,
       pinned: comment.anchor !== null || comment.textAnchor !== null,
-      passage: comment.textAnchor !== null,
       state,
       seeVersion: state === 'resolved' ? null : comment.addressedInVersion,
       ...StudioThreads.progressOf({

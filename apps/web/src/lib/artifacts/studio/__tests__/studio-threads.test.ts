@@ -220,7 +220,7 @@ describe('StudioThreads comments on a passage', () => {
     sourceLines: { start: 3, end: 3 },
   };
 
-  it('lists the quoted passage as what the comment is about, pinned and marked as a passage', () => {
+  it('lists the quoted passage as what the comment is about, and pinned', () => {
     const [thread] = StudioThreads.of({
       comments: [comment({ variantKey: 'A', textAnchor })],
       artifactId: 'd0000000-0000-4000-8000-000000000001',
@@ -233,7 +233,6 @@ describe('StudioThreads comments on a passage', () => {
     expect(thread).toMatchObject({
       snippet: 'grouped layout',
       pinned: true,
-      passage: true,
       state: 'waiting',
     });
   });
@@ -254,19 +253,6 @@ describe('StudioThreads comments on a passage', () => {
       detail:
         'Made on v2. That passage is not in v4 as it was written, so it is not marked.',
     });
-  });
-
-  it('leaves an element comment unmarked as a passage', () => {
-    const [thread] = StudioThreads.of({
-      comments: [comment({})],
-      artifactId: 'd0000000-0000-4000-8000-000000000001',
-      variants: two,
-      agent: 'juniper',
-      shownVersion: 3,
-      detached: new Set<number>(),
-    });
-
-    expect(thread).toMatchObject({ passage: false, pinned: false });
   });
 });
 
