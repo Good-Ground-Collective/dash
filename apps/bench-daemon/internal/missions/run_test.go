@@ -15,7 +15,7 @@ const straddlingValue = "Q7!kz-L9#R4%W2$P8vN"
 func assertNoFragment(t *testing.T, where, text, value string) {
 	t.Helper()
 
-	for start := 0; start+4 <= len(value); start++ {
+	for start := range len(value) - 3 {
 		if fragment := value[start : start+4]; strings.Contains(text, fragment) {
 			t.Errorf("%s contains %q of the value", where, fragment)
 			return

@@ -177,62 +177,11 @@ func TestEnvFileValuesAsFlightRulesSeesThem(t *testing.T) {
 	}
 }
 
-func TestEnvFileOverTheSizeLimitIsRefusedWithoutItsValues(t *testing.T) {
-	b := newBench(t)
-	b.printingWhenSet(epicStatus(t, ""), "GITHUB_TOKEN")
-	b.record("s1", "352", "example/widgets")
-	b.working("s1")
-	b.writeEnv("GITHUB_TOKEN="+githubToken+"\n# "+strings.Repeat("x", 64<<10)+"\n", 0o600)
-	relay := &syncBuffer{}
-	b.run(b.envReporter(t, relay))
-
-	const want = "it is larger than 65536 bytes"
-	waitFor(t, "the refusal", func() bool { return strings.Contains(b.out.String(), want) })
-	settle()
-	if got := len(b.server.MissionReports()); got != 0 {
-		t.Errorf("%d reports with an oversized file, want none", got)
-	}
-	if got := strings.Count(b.out.String(), want); got != 1 {
-		t.Errorf("logged the refusal %d times, want once:\n%s", got, b.out.String())
-	}
-	for _, output := range []string{b.out.String(), relay.String()} {
-		if strings.Contains(output, githubToken) {
-			t.Errorf("output leaks the file's value:\n%s", output)
-		}
-	}
-}
-
-func TestEnvFileOwnedByAnotherUserIsRefused(t *testing.T) {
-	b := newBench(t)
-	b.printingWhenSet(epicStatus(t, ""), "GITHUB_TOKEN")
-	b.record("s1", "352", "example/widgets")
-	b.working("s1")
-	b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o600)
-	relay := &syncBuffer{}
-	reporter := b.envReporter(t, relay)
-	reporter.EnvFileOwner = os.Geteuid() + 1
-	b.run(reporter)
-
-	const want = "it is not owned by the user running the daemon"
-	waitFor(t, "the refusal", func() bool { return strings.Contains(b.out.String(), want) })
-	settle()
-	if got := len(b.server.MissionReports()); got != 0 {
-		t.Errorf("%d reports with a file owned by another user, want none", got)
-	}
-	if got := strings.Count(b.out.String(), "ignoring mission status environment file"); got != 1 {
-		t.Errorf("logged the refusal %d times, want once:\n%s", got, b.out.String())
-	}
-	for _, output := range []string{b.out.String(), relay.String()} {
-		if strings.Contains(output, githubToken) {
-			t.Errorf("output leaks the file's value:\n%s", output)
-		}
-	}
-}
-
 func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 	cases := map[string]struct {
-		prepare func(t *testing.T, b *bench)
-		want    string
+		prepare   func(t *testing.T, b *bench)
+		configure func(r *missions.Reporter)
+		want      string
 	}{
 		"group readable": {
 			prepare: func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o640) },
@@ -270,6 +219,17 @@ func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 			prepare: func(t *testing.T, b *bench) { b.writeEnv("# ok\n"+githubToken+"\n", 0o600) },
 			want:    "line 2 is not KEY=value",
 		},
+		"larger than the limit": {
+			prepare: func(t *testing.T, b *bench) {
+				b.writeEnv("GITHUB_TOKEN="+githubToken+"\n# "+strings.Repeat("x", 64<<10)+"\n", 0o600)
+			},
+			want: "it is larger than 65536 bytes",
+		},
+		"owned by another user": {
+			prepare:   func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o600) },
+			configure: func(r *missions.Reporter) { r.EnvFileOwner = os.Geteuid() + 1 },
+			want:      "it is not owned by the user running the daemon",
+		},
 	}
 
 	for name, tc := range cases {
@@ -280,7 +240,11 @@ func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 			b.working("s1")
 			tc.prepare(t, b)
 			relay := &syncBuffer{}
-			b.run(b.envReporter(t, relay))
+			reporter := b.envReporter(t, relay)
+			if tc.configure != nil {
+				tc.configure(reporter)
+			}
+			b.run(reporter)
 
 			waitFor(t, "the refusal", func() bool { return strings.Contains(b.out.String(), tc.want) })
 			settle()
@@ -487,7 +451,7 @@ func TestEnvFileValueIsRedactedFromSnapshotsInItsJSONEscapedForms(t *testing.T) 
 				t.Errorf("reports = %s, want the marker", sent)
 			}
 			for _, form := range []string{value, escaped} {
-				for start := 0; start+4 <= len(form); start++ {
+				for start := range len(form) - 3 {
 					if fragment := form[start : start+4]; strings.Contains(string(sent), fragment) {
 						t.Errorf("reports contain %q of %q: %s", fragment, form, sent)
 					}
