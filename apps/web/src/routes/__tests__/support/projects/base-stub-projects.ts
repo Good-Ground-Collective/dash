@@ -25,7 +25,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'question-studio-phone-comments', port: 4412 },
   { name: 'question-studio-passages', port: 4414 },
   { name: 'question-studio-phone-passages', port: 4415 },
-  { name: 'question-studio-open', port: 4416 },
+  { name: 'question-studio-open', port: 4417 },
   { name: 'objectives-progress', port: 4382 },
   { name: 'objectives-remembered-filter', port: 4365 },
   { name: 'objectives-filter', port: 4367 },
