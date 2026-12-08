@@ -1,26 +1,17 @@
-import { z } from 'zod';
+import { type z } from 'zod';
 
+import { type PullRequestBody } from '#src/bodies/pull-request-body.js';
 import {
-  type PullRequestBody,
-  pullRequestBody,
-} from '#src/bodies/pull-request-body.js';
+  type PullRequestBodyFields,
+  pullRequestBodyFieldsSchema,
+} from '#src/bodies/pull-request-body/pull-request-body-fields.js';
 import {
-  type PullRequestBodySections,
-  pullRequestBodySections,
+  type PullRequestBodySectionCodec,
+  pullRequestBodySectionCodec,
   type TicketReading,
-} from '#src/bodies/pull-request-body/pull-request-body-sections.js';
+} from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
 
 type Block = PullRequestBody['blocks'][number];
-
-/** The fields a caller authors a pull request body from. Title parts, branches, reviewers and labels are not body content. The prose limits are the ones `pullRequestBody` states. */
-export const pullRequestBodyFieldsSchema = pullRequestBody.schema
-  .pick({ whatWasChanged: true, whyWasItChanged: true, otsMaterials: true })
-  .extend({
-    ticketId: z.string().min(1).optional(),
-    ticketUrl: z.url().optional(),
-  });
-
-export type PullRequestBodyFields = z.input<typeof pullRequestBodyFieldsSchema>;
 
 /** Builds the body that `renderPullRequestBody` turns into the markdown flight-rules renders for the same fields, byte for byte. */
 export interface PullRequestBodyBuilder {
@@ -29,7 +20,8 @@ export interface PullRequestBodyBuilder {
 
 /** Lays the sections out in the order What, Why, OTS Materials, Ticket Link, one blank line between them and none after the last. It throws on fields that break the schema, rather than building part of a body. */
 export class SectionPullRequestBodyBuilder implements PullRequestBodyBuilder {
-  private readonly sections: PullRequestBodySections = pullRequestBodySections;
+  private readonly sections: PullRequestBodySectionCodec =
+    pullRequestBodySectionCodec;
 
   build(fields: PullRequestBodyFields): PullRequestBody {
     const parsed = pullRequestBodyFieldsSchema.parse(fields);

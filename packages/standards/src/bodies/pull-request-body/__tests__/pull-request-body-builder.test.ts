@@ -182,3 +182,50 @@ describe('buildPullRequestBody on bad fields', () => {
     ).toThrow();
   });
 });
+
+describe('buildPullRequestBody with fields padded by whitespace', () => {
+  it('renders a trailing space on a reason, a bullet and a ticket id as flight-rules does', () => {
+    expect(
+      FieldsRendering.of({
+        whatWasChanged: [' One. '],
+        whyWasItChanged: 'A reason. ',
+        otsMaterials: 'Proof.',
+        ticketId: 'ref-1 ',
+      }),
+    ).toBe(
+      '## What Was Changed\n\n-  One. \n\n## Why Was It Changed\n\nA reason. \n\n## OTS Materials\n\n<details><summary>Click to expand</summary>\n\nProof.\n\n</details>\n\n## Ticket Link\n\n- ref-1 ',
+    );
+  });
+
+  it('renders a reason that ends in a newline, before another section and last', () => {
+    expect(
+      FieldsRendering.of({
+        whatWasChanged: ['One.'],
+        whyWasItChanged: 'A reason.\n',
+        otsMaterials: 'Proof.',
+      }),
+    ).toBe(
+      '## What Was Changed\n\n- One.\n\n## Why Was It Changed\n\nA reason.\n\n\n## OTS Materials\n\n<details><summary>Click to expand</summary>\n\nProof.\n\n</details>',
+    );
+    expect(
+      FieldsRendering.of({
+        whatWasChanged: ['One.'],
+        whyWasItChanged: 'A reason.\n',
+      }),
+    ).toBe(
+      '## What Was Changed\n\n- One.\n\n## Why Was It Changed\n\nA reason.\n',
+    );
+  });
+
+  it('renders padded OTS Materials as flight-rules does', () => {
+    expect(
+      FieldsRendering.of({
+        whatWasChanged: ['One.'],
+        whyWasItChanged: 'A reason.',
+        otsMaterials: 'Proof. \n',
+      }),
+    ).toBe(
+      '## What Was Changed\n\n- One.\n\n## Why Was It Changed\n\nA reason.\n\n## OTS Materials\n\n<details><summary>Click to expand</summary>\n\nProof. \n\n\n</details>',
+    );
+  });
+});

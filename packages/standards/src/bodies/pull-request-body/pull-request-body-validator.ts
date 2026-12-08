@@ -9,9 +9,9 @@ import {
 import { parsePullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-parser.js';
 import { renderPullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-renderer.js';
 import {
-  type PullRequestBodySections,
-  pullRequestBodySections,
-} from '#src/bodies/pull-request-body/pull-request-body-sections.js';
+  type PullRequestBodySectionCodec,
+  pullRequestBodySectionCodec,
+} from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
 
 /** A reason a body does not follow the format. `section` is the key of the section at fault: `whatWasChanged`, `whyWasItChanged`, `otsMaterials` or `ticket`, or the top-level field, such as `blocks`. */
 export type PullRequestBodyProblem = { section: string; message: string };
@@ -38,10 +38,13 @@ const sizeCodes = new Set(['too_small', 'too_big', 'invalid_format']);
 
 /** Checks the fields of the body as it would read after rendering, so an edited field is judged as the markdown it would become, then the shape against the Zod schema. */
 export class ZodPullRequestBodyValidator implements PullRequestBodyValidator {
-  private readonly sections: PullRequestBodySections = pullRequestBodySections;
+  private readonly sections: PullRequestBodySectionCodec =
+    pullRequestBodySectionCodec;
 
   validate(body: PullRequestBodyDraft): PullRequestBodyValidation {
-    const unsafe = this.renderUnsafeIssues(body);
+    const parsed = pullRequestBody.schema.safeParse(body);
+    const inputIssues = parsed.success ? [] : parsed.error.issues;
+    const unsafe = this.renderUnsafeIssues(inputIssues);
 
     if (unsafe.length > 0) {
       return {
@@ -69,7 +72,7 @@ export class ZodPullRequestBodyValidator implements PullRequestBodyValidator {
     const problems = this.sectionProblems(rendered);
     const reported = new Set(problems.map(({ section }) => section));
 
-    for (const issue of this.issues(body, rendered)) {
+    for (const issue of this.issues(inputIssues, rendered)) {
       const problem = this.problemOf(issue);
 
       if (!reported.has(problem.section)) problems.push(problem);
@@ -89,28 +92,24 @@ export class ZodPullRequestBodyValidator implements PullRequestBodyValidator {
   }
 
   /** Schema issues that stop the body from rendering at all: a wrong type, a missing format or blocks. */
-  private renderUnsafeIssues(body: PullRequestBodyDraft): z.core.$ZodIssue[] {
-    const parsed = pullRequestBody.schema.safeParse(body);
-
-    return parsed.success
-      ? []
-      : parsed.error.issues.filter(
-          ({ code, path }) =>
-            path.length === 0 ||
-            ((String(path[0]) === 'blocks' || fields.has(String(path[0]))) &&
-              !sizeCodes.has(code) &&
-              !(path.length === 1 && String(path[0]) === 'whyWasItChanged')),
-        );
+  private renderUnsafeIssues(
+    inputIssues: z.core.$ZodIssue[],
+  ): z.core.$ZodIssue[] {
+    return inputIssues.filter(
+      ({ code, path }) =>
+        path.length === 0 ||
+        ((String(path[0]) === 'blocks' || fields.has(String(path[0]))) &&
+          !sizeCodes.has(code) &&
+          !(path.length === 1 && String(path[0]) === 'whyWasItChanged')),
+    );
   }
 
   /** Issues in the blocks as the caller wrote them, and in the fields of the rendered-and-reparsed body, which are what the caller's edits become. */
   private issues(
-    body: PullRequestBodyDraft,
+    inputIssues: z.core.$ZodIssue[],
     rendered: PullRequestBodyDraft,
   ): z.core.$ZodIssue[] {
-    const input = pullRequestBody.schema.safeParse(body);
     const output = pullRequestBody.schema.safeParse(rendered);
-    const inputIssues = input.success ? [] : input.error.issues;
     const outputIssues = output.success ? [] : output.error.issues;
 
     return [

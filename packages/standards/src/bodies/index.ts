@@ -93,23 +93,27 @@ export {
 export {
   buildPullRequestBody,
   type PullRequestBodyBuilder,
-  type PullRequestBodyFields,
   pullRequestBodyBuilder,
-  pullRequestBodyFieldsSchema,
   SectionPullRequestBodyBuilder,
 } from '#src/bodies/pull-request-body/pull-request-body-builder.js';
 export {
+  type PullRequestBodyFields,
+  pullRequestBodyFieldsSchema,
+} from '#src/bodies/pull-request-body/pull-request-body-fields.js';
+export {
   type BodyFormatName,
   bodyFormatNameSchema,
+  type ParsedBody,
+} from '#src/bodies/any-body/parsed-body.js';
+export {
   type BodyParser,
   bodyParser,
   HeadingSniffingBodyParser,
   parseBody,
-  type ParsedBody,
-} from '#src/bodies/parse-body/body-parser.js';
+} from '#src/bodies/any-body/body-parser.js';
 export {
   type BodyRenderer,
   bodyRenderer,
   FormatDispatchingBodyRenderer,
   renderBody,
-} from '#src/bodies/parse-body/body-renderer.js';
+} from '#src/bodies/any-body/body-renderer.js';

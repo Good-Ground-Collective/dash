@@ -258,3 +258,23 @@ describe('parsePullRequestBody on other inputs', () => {
     expect(renderPullRequestBody(parsePullRequestBody(source))).toBe(source);
   }, 20_000);
 });
+
+describe('parsePullRequestBody nested bullets', () => {
+  it('reads only the top-level bullets of What Was Changed', () => {
+    expect(
+      parsePullRequestBody('## What Was Changed\n\n- a\n  - nested\n- b\n')
+        .whatWasChanged,
+    ).toEqual(['a', 'b']);
+  });
+
+  it('still reads a flat list, and a bullet with no item before it', () => {
+    expect(
+      parsePullRequestBody('## What Was Changed\n\n- a\n- b\n- c\n')
+        .whatWasChanged,
+    ).toEqual(['a', 'b', 'c']);
+    expect(
+      parsePullRequestBody('## What Was Changed\n\n  - first\n- b\n')
+        .whatWasChanged,
+    ).toEqual(['first', 'b']);
+  });
+});

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { BodyFixtures } from '#src/bodies/__tests__/support/body-fixtures.js';
 import { bugReport } from '#src/bodies/bug-report.js';
 import { layeredBody } from '#src/bodies/layered-body.js';
-import { parseBody } from '#src/bodies/parse-body/body-parser.js';
-import { renderBody } from '#src/bodies/parse-body/body-renderer.js';
+import { parseBody } from '#src/bodies/any-body/body-parser.js';
+import { renderBody } from '#src/bodies/any-body/body-renderer.js';
 import { pullRequestBody } from '#src/bodies/pull-request-body.js';
 
 class JoinedBlocks {
@@ -22,27 +22,21 @@ const layeredFixtures = (await BodyFixtures.load(layeredBody)).filter(
 );
 
 describe('parseBody detection', () => {
-  it.each(bugFixtures.filter(({ file }) => !file.includes('preamble')))(
-    'reads $file as a bug report',
-    ({ body }) => {
-      const source = JoinedBlocks.of(bugReport.schema.parse(body).blocks);
-      const parsed = parseBody(source);
+  it.each(bugFixtures)('reads $file as a bug report', ({ body }) => {
+    const source = JoinedBlocks.of(bugReport.schema.parse(body).blocks);
+    const parsed = parseBody(source);
 
-      expect(parsed.format).toBe('bug-report');
-      expect(renderBody(parsed)).toBe(source);
-    },
-  );
+    expect(parsed.format).toBe('bug-report');
+    expect(renderBody(parsed)).toBe(source);
+  });
 
-  it.each(prFixtures.filter(({ file }) => !file.includes('preamble')))(
-    'reads $file as a pull request body',
-    ({ body }) => {
-      const source = JoinedBlocks.of(pullRequestBody.schema.parse(body).blocks);
-      const parsed = parseBody(source);
+  it.each(prFixtures)('reads $file as a pull request body', ({ body }) => {
+    const source = JoinedBlocks.of(pullRequestBody.schema.parse(body).blocks);
+    const parsed = parseBody(source);
 
-      expect(parsed.format).toBe('pull-request-body');
-      expect(renderBody(parsed)).toBe(source);
-    },
-  );
+    expect(parsed.format).toBe('pull-request-body');
+    expect(renderBody(parsed)).toBe(source);
+  });
 
   it.each(layeredFixtures)('reads $file as a layered body', ({ body }) => {
     const source = JoinedBlocks.of(layeredBody.schema.parse(body).blocks);

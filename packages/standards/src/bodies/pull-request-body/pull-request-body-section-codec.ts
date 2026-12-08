@@ -1,0 +1,153 @@
+import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { LineScan } from '#src/bodies/markdown/line-scan.js';
+import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
+import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
+
+export type TicketReading = {
+  id?: string | undefined;
+  url?: string | undefined;
+};
+
+/** A top-level bullet under What Was Changed: the index of its line in the block, the text before its words (indent, marker and the space after it) and its words. */
+export type ChangeItem = { lineIndex: number; prefix: string; text: string };
+
+const linkPattern = /^\[([^\]]*)\]\(([^)\s]*)\)$/;
+const urlPattern = /^https?:\/\/\S+$/i;
+
+/** Reads the fields of a pull request body out of a block's own markdown, and writes them back as the block flight-rules renders. The parser reads with it, the renderer compares with it, the block editor locates lines with it, and the builder renders with it, so all four agree on what a block says. */
+export interface PullRequestBodySectionCodec {
+  changes(markdown: string): string[];
+  changeItems(markdown: string): ChangeItem[];
+  why(markdown: string): string;
+  otsMaterials(markdown: string): string;
+  ticket(markdown: string): TicketReading | undefined;
+  ticketLineIndex(markdown: string): number | undefined;
+  changesSection(changes: string[]): string;
+  whySection(why: string): string;
+  otsMaterialsSection(otsMaterials: string): string;
+  ticketSection(ticket: TicketReading): string | undefined;
+  ticketText(ticket: TicketReading): string | undefined;
+}
+
+type Bullet = { indent: number; prefix: string; text: string };
+
+/** Reads and writes the four sections by line rules, never by a syntax tree. */
+export class LineRulePullRequestBodySectionCodec implements PullRequestBodySectionCodec {
+  private readonly scanner = new LineScan();
+
+  /** The top-level bullets under What Was Changed, without their marker. */
+  changes(markdown: string): string[] {
+    return this.changeItems(markdown).map(({ text }) => text);
+  }
+
+  /** The bullets that are not nested under another bullet, outside code fences. A bullet indented two or more spaces past the last top-level bullet's marker is nested under it. */
+  changeItems(markdown: string): ChangeItem[] {
+    const fence = new MarkdownFence();
+    const items: ChangeItem[] = [];
+    let topIndent: number | undefined;
+
+    MarkdownLines.split(markdown).forEach((line, lineIndex) => {
+      const content = MarkdownLines.content(line);
+
+      if (lineIndex === 0 || fence.consume(content)) return;
+
+      const bullet = this.bullet(content);
+
+      if (bullet === undefined) return;
+      if (topIndent !== undefined && bullet.indent >= topIndent + 2) return;
+
+      topIndent = bullet.indent;
+      items.push({ lineIndex, prefix: bullet.prefix, text: bullet.text });
+    });
+
+    return items;
+  }
+
+  why(markdown: string): string {
+    return layeredBodyViews.subsectionText(markdown);
+  }
+
+  /** The text inside the details wrapper when the section opens with one, otherwise the section text. */
+  otsMaterials(markdown: string): string {
+    const body = MarkdownLines.split(markdown).slice(1).join('');
+
+    return body.trimStart().toLowerCase().startsWith('<details')
+      ? layeredBodyViews.detailsText(body)
+      : body.trim();
+  }
+
+  /** The first line of the section, read as `[id](url)`, a bare url or a bare id. */
+  ticket(markdown: string): TicketReading | undefined {
+    const index = this.ticketLineIndex(markdown);
+
+    if (index === undefined) return undefined;
+
+    const line = MarkdownLines.content(
+      MarkdownLines.split(markdown)[index] ?? '',
+    ).trim();
+    const text = this.bullet(line)?.text ?? line;
+    const link = linkPattern.exec(text);
+
+    if (link !== null) return { id: link[1] ?? '', url: link[2] ?? '' };
+    if (urlPattern.test(text)) return { url: text };
+
+    return text === '' ? undefined : { id: text };
+  }
+
+  /** The index of the first line after the heading that is not blank. */
+  ticketLineIndex(markdown: string): number | undefined {
+    const index = MarkdownLines.split(markdown).findIndex(
+      (line, position) => position > 0 && !MarkdownLines.isBlank(line),
+    );
+
+    return index === -1 ? undefined : index;
+  }
+
+  changesSection(changes: string[]): string {
+    return `## What Was Changed\n\n${changes.map((change) => `- ${change}`).join('\n')}`;
+  }
+
+  whySection(why: string): string {
+    return `## Why Was It Changed\n\n${why}`;
+  }
+
+  otsMaterialsSection(otsMaterials: string): string {
+    return `## OTS Materials\n\n<details><summary>Click to expand</summary>\n\n${otsMaterials}\n\n</details>`;
+  }
+
+  /** A markdown link when a URL is present, the bare id when only an id is, the bare URL when only a URL is, and nothing when neither is. */
+  ticketSection(ticket: TicketReading): string | undefined {
+    const text = this.ticketText(ticket);
+
+    return text === undefined ? undefined : `## Ticket Link\n\n- ${text}`;
+  }
+
+  ticketText(ticket: TicketReading): string | undefined {
+    const { id, url } = ticket;
+
+    if (id !== undefined && url !== undefined) return `[${id}](${url})`;
+
+    return id ?? url;
+  }
+
+  /** A `-`, `*` or `+` bullet indented by up to three spaces: its indent, the text before its words and its words. Undefined when the line is not one. */
+  private bullet(content: string): Bullet | undefined {
+    const indent = this.scanner.spaces(content, 3);
+
+    if (!'-*+'.includes(this.scanner.at(content, indent) || '\0')) {
+      return undefined;
+    }
+
+    const rest = content.slice(indent + 1);
+
+    if (rest !== '' && !/^\s/.test(rest)) return undefined;
+
+    const text = rest.trim();
+    const gap = text === '' ? ' ' : rest.slice(0, rest.indexOf(text));
+
+    return { indent, prefix: `${content.slice(0, indent + 1)}${gap}`, text };
+  }
+}
+
+export const pullRequestBodySectionCodec: PullRequestBodySectionCodec =
+  new LineRulePullRequestBodySectionCodec();

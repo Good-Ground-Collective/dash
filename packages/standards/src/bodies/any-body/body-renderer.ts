@@ -1,6 +1,6 @@
 import { renderBugReport } from '#src/bodies/bug-report/bug-report-renderer.js';
 import { renderLayeredBody } from '#src/bodies/layered-body/layered-body-renderer.js';
-import { type ParsedBody } from '#src/bodies/parse-body/body-parser.js';
+import { type ParsedBody } from '#src/bodies/any-body/parsed-body.js';
 import { renderPullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-renderer.js';
 
 /** Renders a body of any format back to markdown with the renderer of its own format. */

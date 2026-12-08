@@ -173,3 +173,19 @@ describe('validatePullRequestBody edits and other bodies', () => {
     }
   });
 });
+
+describe('validatePullRequestBody with nested bullets', () => {
+  it('counts only top-level bullets toward the limit of five', () => {
+    const items = ['a', 'b', 'c']
+      .map((name) => `- ${name}\n  - ${name} one\n  - ${name} two\n`)
+      .join('');
+
+    expect(
+      validatePullRequestBody(
+        parsePullRequestBody(
+          `## What Was Changed\n\n${items}\n## Why Was It Changed\n\nA reason.\n`,
+        ),
+      ),
+    ).toEqual({ ok: true, problems: [] });
+  });
+});

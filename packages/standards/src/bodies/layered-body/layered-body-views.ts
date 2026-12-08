@@ -26,6 +26,9 @@ export type MetadataReading =
   | { malformed: false; value: MetadataMapping }
   | { malformed: true; reason: string };
 
+/** Where the text of a `<details>` block starts and ends in the markdown. */
+export type DetailsRange = { start: number; end: number };
+
 export type WriteupReading = {
   context?: string;
   subsections: { heading: string; markdown: string }[];
@@ -36,6 +39,7 @@ export interface LayeredBodyViews {
   sectionText(kind: string, markdown: string): string;
   subsectionText(markdown: string): string;
   detailsText(markdown: string): string;
+  detailsRange(markdown: string): DetailsRange;
   criteria(markdown: string): CriterionLine[];
   contextLineIndex(headMarkdown: string): number | undefined;
   writeup(markdown: string): WriteupReading;
@@ -159,6 +163,13 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
   }
 
   detailsText(markdown: string): string {
+    const { start, end } = this.detailsRange(markdown);
+
+    return markdown.slice(start, end).trim();
+  }
+
+  /** The offsets of the text inside a `<details>` block: after its `</summary>` (or its opening tag when it has no summary) up to the last `</details>`, or the end of the text when none closes it. */
+  detailsRange(markdown: string): DetailsRange {
     const afterSummary = markdown.search(/<\/summary>/i);
     const start =
       afterSummary === -1
@@ -166,7 +177,7 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
         : afterSummary + '</summary>'.length;
     const end = markdown.lastIndexOf('</details>');
 
-    return markdown.slice(start, end < start ? undefined : end).trim();
+    return { start, end: end < start ? markdown.length : end };
   }
 }
 

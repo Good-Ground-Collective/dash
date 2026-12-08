@@ -1,8 +1,12 @@
 import type { PullRequestBodyDraft } from '#src/bodies/pull-request-body.js';
 import {
-  type PullRequestBodySections,
-  pullRequestBodySections,
-} from '#src/bodies/pull-request-body/pull-request-body-sections.js';
+  type PullRequestBodyBlockEditor,
+  pullRequestBodyBlockEditor,
+} from '#src/bodies/pull-request-body/pull-request-body-block-editor.js';
+import {
+  type PullRequestBodySectionCodec,
+  pullRequestBodySectionCodec,
+} from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
 
 type Block = PullRequestBodyDraft['blocks'][number];
 
@@ -11,9 +15,12 @@ export interface PullRequestBodyRenderer {
   render(body: PullRequestBodyDraft): string;
 }
 
-/** Joins the blocks' own markdown. Where a field differs from what its block says, only that block is rewritten, keeping its heading line, line endings and closing blank lines. A field with no block of its own kind is ignored, so a body gains a section by gaining a block. */
+/** Joins the blocks' own markdown. Where a field differs from what its block says, only that block is edited, and only the lines the field models: see `PullRequestBodyBlockEditor`. Fields are compared without their surrounding whitespace, which the format does not keep, so a body built from padded fields renders as built. A field with no block of its own kind is ignored, so a body gains a section by gaining a block. */
 export class FieldSyncingPullRequestBodyRenderer implements PullRequestBodyRenderer {
-  private readonly sections: PullRequestBodySections = pullRequestBodySections;
+  private readonly codec: PullRequestBodySectionCodec =
+    pullRequestBodySectionCodec;
+  private readonly editor: PullRequestBodyBlockEditor =
+    pullRequestBodyBlockEditor;
 
   render(body: PullRequestBodyDraft): string {
     return body.blocks
@@ -30,59 +37,52 @@ export class FieldSyncingPullRequestBodyRenderer implements PullRequestBodyRende
       body.blocks.findIndex((candidate) => candidate.kind === block.kind) ===
       index;
 
-    if (!isFirstOfKind) return block.markdown;
-
-    const section = this.editedSection(body, block);
-
-    return section === undefined
-      ? block.markdown
-      : this.sections.withContent(block.markdown, section);
+    return isFirstOfKind ? this.edited(body, block) : block.markdown;
   }
 
-  /** The section as the fields say it, when that differs from what the block says. */
-  private editedSection(
-    body: PullRequestBodyDraft,
-    block: Block,
-  ): string | undefined {
+  /** The block's markdown with the field written back when it differs from what the block says. */
+  private edited(body: PullRequestBodyDraft, block: Block): string {
     const { markdown } = block;
 
     if (block.kind === 'whatWasChanged') {
-      return this.sameList(body.whatWasChanged, this.sections.changes(markdown))
-        ? undefined
-        : this.sections.changesSection(body.whatWasChanged);
+      return this.sameList(body.whatWasChanged, this.codec.changes(markdown))
+        ? markdown
+        : this.editor.editChanges(markdown, body.whatWasChanged);
     }
+
+    const { whyWasItChanged, otsMaterials, ticket } = body;
 
     if (
       block.kind === 'whyWasItChanged' &&
-      body.whyWasItChanged !== undefined &&
-      body.whyWasItChanged !== this.sections.why(markdown)
+      whyWasItChanged !== undefined &&
+      whyWasItChanged.trim() !== this.codec.why(markdown)
     ) {
-      return this.sections.whySection(body.whyWasItChanged);
+      return this.editor.editWhy(markdown, whyWasItChanged);
     }
 
     if (
       block.kind === 'otsMaterials' &&
-      body.otsMaterials !== undefined &&
-      body.otsMaterials !== this.sections.otsMaterials(markdown)
+      otsMaterials !== undefined &&
+      otsMaterials.trim() !== this.codec.otsMaterials(markdown)
     ) {
-      return this.sections.otsMaterialsSection(body.otsMaterials);
+      return this.editor.editOtsMaterials(markdown, otsMaterials);
     }
 
-    if (block.kind === 'ticketLink' && body.ticket !== undefined) {
-      const current = this.sections.ticket(markdown);
+    if (block.kind === 'ticketLink' && ticket !== undefined) {
+      const current = this.codec.ticket(markdown);
 
-      return body.ticket.id === current?.id && body.ticket.url === current?.url
-        ? undefined
-        : this.sections.ticketSection(body.ticket);
+      return ticket.id?.trim() === current?.id && ticket.url === current?.url
+        ? markdown
+        : this.editor.editTicket(markdown, ticket);
     }
 
-    return undefined;
+    return markdown;
   }
 
   private sameList(left: string[], right: string[]): boolean {
     return (
       left.length === right.length &&
-      left.every((item, index) => item === right[index])
+      left.every((item, index) => item.trim() === right[index])
     );
   }
 }

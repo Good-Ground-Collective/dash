@@ -3,9 +3,9 @@ import {
   type PullRequestBodyDraft,
 } from '#src/bodies/pull-request-body.js';
 import {
-  type PullRequestBodySections,
-  pullRequestBodySections,
-} from '#src/bodies/pull-request-body/pull-request-body-sections.js';
+  type PullRequestBodySectionCodec,
+  pullRequestBodySectionCodec,
+} from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
 import {
   FenceAwareMarkdownBlocks,
   type MarkdownBlocks,
@@ -36,7 +36,8 @@ export interface PullRequestBodyParser {
 
 /** Parses with the fence-aware line scanner, keeping every byte in the blocks. The `<details>` wrapper of OTS Materials stays inside its section, because a `<details>` block with no matching summary is never a block of its own. */
 export class ScannerPullRequestBodyParser implements PullRequestBodyParser {
-  private readonly sections: PullRequestBodySections = pullRequestBodySections;
+  private readonly sections: PullRequestBodySectionCodec =
+    pullRequestBodySectionCodec;
   private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
     headingLevel: 2,
   });

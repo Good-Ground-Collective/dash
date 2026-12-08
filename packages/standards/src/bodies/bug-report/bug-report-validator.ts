@@ -32,7 +32,9 @@ const requiredSections = [
 /** Checks the sections of the body as it would read after rendering, so an edited view is judged as the markdown it would become, then the shape against the Zod schema. */
 export class ZodBugReportValidator implements BugReportValidator {
   validate(body: BugReportDraft): BugReportValidation {
-    const unsafe = this.renderUnsafeIssues(body);
+    const parsed = bugReport.schema.safeParse(body);
+    const bodyIssues = parsed.success ? [] : parsed.error.issues;
+    const unsafe = this.renderUnsafeIssues(bodyIssues);
 
     if (unsafe.length > 0) {
       return {
@@ -62,7 +64,10 @@ export class ZodBugReportValidator implements BugReportValidator {
       ...this.metadataProblems(rendered),
     ];
     const reported = new Set(problems.map(({ section }) => section));
-    const issues = [...this.inputIssues(body), ...this.viewIssues(rendered)];
+    const issues = [
+      ...this.inputIssues(bodyIssues),
+      ...this.viewIssues(rendered),
+    ];
 
     for (const issue of issues) {
       const problem = this.problemOf(issue);
@@ -85,28 +90,20 @@ export class ZodBugReportValidator implements BugReportValidator {
   }
 
   /** Schema issues in the fields the renderer reads, other than a list that is merely empty. A body with such an issue cannot be rendered, so it is reported as it stands. */
-  private renderUnsafeIssues(body: BugReportDraft): z.core.$ZodIssue[] {
-    const parsed = bugReport.schema.safeParse(body);
-
-    return parsed.success
-      ? []
-      : parsed.error.issues.filter(
-          ({ code, path }) =>
-            path.length === 0 ||
-            (renderedFields.has(String(path[0])) &&
-              !(code === 'too_small' && path.length === 1)),
-        );
+  private renderUnsafeIssues(
+    bodyIssues: z.core.$ZodIssue[],
+  ): z.core.$ZodIssue[] {
+    return bodyIssues.filter(
+      ({ code, path }) =>
+        path.length === 0 ||
+        (renderedFields.has(String(path[0])) &&
+          !(code === 'too_small' && path.length === 1)),
+    );
   }
 
   /** Issues in the input as the caller wrote it, leaving out the views the renderer rewrites. */
-  private inputIssues(body: BugReportDraft): z.core.$ZodIssue[] {
-    const parsed = bugReport.schema.safeParse(body);
-
-    return parsed.success
-      ? []
-      : parsed.error.issues.filter(
-          ({ path }) => !derivedViews.has(String(path[0])),
-        );
+  private inputIssues(bodyIssues: z.core.$ZodIssue[]): z.core.$ZodIssue[] {
+    return bodyIssues.filter(({ path }) => !derivedViews.has(String(path[0])));
   }
 
   /** Issues in the views of the rendered-and-reparsed body, which is what the caller's edits become. */
