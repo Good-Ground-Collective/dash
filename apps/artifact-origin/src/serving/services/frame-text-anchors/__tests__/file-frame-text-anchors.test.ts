@@ -115,7 +115,7 @@ describe('a selection that ends or repeats', () => {
     expect(session.selectionMessages()).toHaveLength(1);
   });
 
-  it('cuts a quote at 2000 characters and ends the passage there', async () => {
+  it('cuts a quote at 2000 code units and ends the passage there', async () => {
     session.show(`${'word '.repeat(600)}\n`);
 
     await session.selectWithin({ selector: 'main > p', from: 0, to: 2990 });
@@ -143,8 +143,8 @@ describe('a selection that ends or repeats', () => {
   });
 });
 
-describe('context cut at 200 UTF-16 code units', () => {
-  it('never opens the prefix on half of an emoji at the 200 UTF-16 code unit cut', async () => {
+describe('context cut at 200 code units', () => {
+  it('never opens the prefix on half of an emoji at the 200 code unit cut', async () => {
     session.show(`😀${'a'.repeat(198)} target\n`);
 
     await session.selectWithin({ selector: 'main > p', from: 201, to: 207 });
@@ -155,7 +155,7 @@ describe('context cut at 200 UTF-16 code units', () => {
     expect(prefix.isWellFormed()).toBe(true);
   });
 
-  it('never closes the suffix on half of an emoji at the 200 UTF-16 code unit cut', async () => {
+  it('never closes the suffix on half of an emoji at the 200 code unit cut', async () => {
     session.show(`target ${'a'.repeat(198)}😀\n`);
 
     await session.selectWithin({ selector: 'main > p', from: 0, to: 6 });
@@ -166,7 +166,7 @@ describe('context cut at 200 UTF-16 code units', () => {
     expect(suffix.isWellFormed()).toBe(true);
   });
 
-  it('keeps a whole emoji that opens the prefix exactly at the 200 UTF-16 code unit cut', async () => {
+  it('keeps a whole emoji that opens the prefix exactly at the 200 code unit cut', async () => {
     session.show(`😀${'a'.repeat(197)} target\n`);
 
     await session.selectWithin({ selector: 'main > p', from: 200, to: 206 });
@@ -176,7 +176,7 @@ describe('context cut at 200 UTF-16 code units', () => {
     expect(prefix).toBe(`😀${'a'.repeat(197)} `);
   });
 
-  it('keeps a whole emoji that closes the suffix exactly at the 200 UTF-16 code unit cut', async () => {
+  it('keeps a whole emoji that closes the suffix exactly at the 200 code unit cut', async () => {
     session.show(`target ${'a'.repeat(197)}😀\n`);
 
     await session.selectWithin({ selector: 'main > p', from: 0, to: 6 });
