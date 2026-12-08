@@ -138,6 +138,7 @@ describe('StudioCommentsSvelte reads during a post', () => {
             releasePost = resolve;
           }),
         postPinned: () => Promise.reject(new Error('unused')),
+        postPassage: () => Promise.reject(new Error('unused')),
         resolve: () => Promise.reject(new Error('unused')),
       },
     });

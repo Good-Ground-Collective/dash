@@ -5,6 +5,7 @@ import {
   artifactCommentsSchema,
 } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
 import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
+import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-anchor.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 
@@ -39,6 +40,14 @@ export interface ArtifactCommentWrites {
     variantKey: string;
     body: string;
     anchor: ArtifactAnchor;
+  }): Promise<ArtifactComment>;
+  /** Posts a comment pinned to the passage `textAnchor` names, on `version` of the document variant `variantKey`. Mission Control hands it to the agent as an `artifact.comment` at once, with the text anchor, and refuses with a `MissionControlError` when the version is not a document. Rejects as `postNote` does. */
+  postPassage(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    textAnchor: ArtifactTextAnchor;
   }): Promise<ArtifactComment>;
   /** Marks a comment resolved and returns it as it now stands. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
   resolve(props: {
@@ -94,6 +103,20 @@ export class HttpArtifactComments
     variantKey: string;
     body: string;
     anchor: ArtifactAnchor;
+  }): Promise<ArtifactComment> {
+    const { artifactId, ...comment } = props;
+    return this.send({
+      path: HttpArtifactComments.pathOf(artifactId),
+      body: comment,
+    });
+  }
+
+  async postPassage(props: {
+    artifactId: string;
+    version: number;
+    variantKey: string;
+    body: string;
+    textAnchor: ArtifactTextAnchor;
   }): Promise<ArtifactComment> {
     const { artifactId, ...comment } = props;
     return this.send({

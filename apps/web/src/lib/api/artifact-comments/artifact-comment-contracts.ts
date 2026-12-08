@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { artifactAnchorSchema } from '#lib/artifacts/artifact-messages.ts';
+import { artifactTextAnchorSchema } from '#lib/artifacts/passages/artifact-text-anchor.ts';
 
 export const artifactCommentSchema = z.object({
   id: z.uuid(),
@@ -11,6 +12,9 @@ export const artifactCommentSchema = z.object({
   anchor: artifactAnchorSchema
     .nullable()
     .describe('Where the comment is pinned. `null` for a general note.'),
+  textAnchor: artifactTextAnchorSchema
+    .nullable()
+    .describe('The passage of a document it is pinned to. `null` otherwise.'),
   number: z.number().int().min(1),
   status: z
     .enum(['open', 'addressed', 'resolved'])

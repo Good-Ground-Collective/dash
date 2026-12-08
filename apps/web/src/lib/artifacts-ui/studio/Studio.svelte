@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
+  import { PassageCommentSvelte } from '#lib/artifacts/passages/passage-comment.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
   import {
@@ -47,6 +48,7 @@
   } = $props();
 
   const commenting = new CommentPickerSvelte();
+  const passages = new PassageCommentSvelte();
 
   let view = $state<StudioViewChoice>(StudioViewModel.COMPARE);
   let widthChoice = $state<StudioWidth | null>(null);
@@ -84,7 +86,7 @@
       variants: artifact?.variants ?? [],
       agent,
       shownVersion: model?.shownVersion ?? artifact?.version ?? 0,
-      detached: commenting.detached,
+      detached: new Set([...commenting.detached, ...passages.detached]),
     }),
   );
 
@@ -138,12 +140,22 @@
 
   $effect(() => {
     void commenting.pending;
+    void passages.pending;
     comments.clearCommentFailure();
   });
 
   function postComment(body: string): Promise<boolean> {
     if (artifact === null) return Promise.resolve(false);
     return commenting.postPick({
+      comments,
+      artifactId: artifact.artifactId,
+      body,
+    });
+  }
+
+  function postPassageComment(body: string): Promise<boolean> {
+    if (artifact === null) return Promise.resolve(false);
+    return passages.postPending({
       comments,
       artifactId: artifact.artifactId,
       body,
@@ -163,7 +175,9 @@
   }
 
   function onEscape(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && commenting.escape()) event.preventDefault();
+    if (event.key === 'Escape' && (passages.escape() || commenting.escape())) {
+      event.preventDefault();
+    }
   }
 
   function postNote(body: string): Promise<boolean> {
@@ -205,9 +219,11 @@
         {agent}
         comments={comments.comments ?? []}
         {commenting}
+        {passages}
         posting={comments.posting}
         postFailed={comments.commentFailed}
         onpostcomment={postComment}
+        onpostpassage={postPassageComment}
         {updatedTo}
         onselect={onSelect}
         oncomment={onComment}

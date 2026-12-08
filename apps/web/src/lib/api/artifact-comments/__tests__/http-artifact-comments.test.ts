@@ -13,6 +13,7 @@ const stored = {
   authorName: 'Ada',
   body: 'Tighten the rows.',
   anchor: null,
+  textAnchor: null,
   number: 1,
   status: 'open',
   addressedInVersion: null,
@@ -150,5 +151,43 @@ describe('HttpArtifactComments refusals', () => {
     await expect(client.list({ artifactId })).rejects.toBeInstanceOf(
       MissionControlError,
     );
+  });
+});
+
+describe('HttpArtifactComments comments on a passage', () => {
+  it('posts a comment on a passage with its text anchor and no element anchor, and reads the anchor back', async () => {
+    const textAnchor = {
+      quote: 'grouped layout',
+      prefix: 'moves to the ',
+      suffix: ' next week.',
+      sourceLines: { start: 3, end: 3 },
+    };
+    const recording = new RecordingFetch({
+      response: () => Response.json({ ...stored, textAnchor }, { status: 201 }),
+    });
+    const client = new HttpArtifactComments({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+    const posted = await client.postPassage({
+      artifactId,
+      version: 3,
+      variantKey: 'reading',
+      body: 'Say when.',
+      textAnchor,
+    });
+
+    const [call] = recording.calls;
+    expect(call?.url).toBe(
+      `https://api.example.test/api/artifacts/${artifactId}/comments`,
+    );
+    expect(JSON.parse(String(call?.init?.body))).toEqual({
+      version: 3,
+      variantKey: 'reading',
+      body: 'Say when.',
+      textAnchor,
+    });
+    expect(posted.textAnchor).toEqual(textAnchor);
   });
 });
