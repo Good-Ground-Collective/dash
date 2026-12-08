@@ -195,6 +195,10 @@ func TestEnvFileIsRefusedWhenItIsNotPrivateOrNotARegularFile(t *testing.T) {
 			prepare: func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", 0o700) },
 			want:    "its mode is 0700, broader than 0600",
 		},
+		"setuid": {
+			prepare: func(t *testing.T, b *bench) { b.writeEnv("GITHUB_TOKEN="+githubToken+"\n", os.ModeSetuid|0o600) },
+			want:    "its mode is 4600, broader than 0600",
+		},
 		"a symlink to a private file": {
 			prepare: func(t *testing.T, b *bench) {
 				target := filepath.Join(b.programs, "real.env")

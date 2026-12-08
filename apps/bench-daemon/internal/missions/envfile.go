@@ -90,9 +90,9 @@ func (f *envFile) load(path string, owner int) ([]envVar, string) {
 		f.cached = false
 		return nil, "it is not a regular file"
 	}
-	if info.Mode().Perm()&^0o600 != 0 {
+	if mode := octalMode(info.Mode()); mode&^0o600 != 0 {
 		f.cached = false
-		return nil, fmt.Sprintf("its mode is %04o, broader than 0600", info.Mode().Perm())
+		return nil, fmt.Sprintf("its mode is %04o, broader than 0600", mode)
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || int(stat.Uid) != owner {
@@ -119,6 +119,23 @@ func (f *envFile) load(path string, owner int) ([]envVar, string) {
 		f.vars, f.problem = parseEnvFile(string(raw))
 	}
 	return f.vars, f.problem
+}
+
+// octalMode gives a file's permission bits together with its setuid, setgid
+// and sticky bits in their Unix octal places, so none of them slips past the
+// 0600 check.
+func octalMode(mode os.FileMode) uint32 {
+	octal := uint32(mode.Perm())
+	if mode&os.ModeSetuid != 0 {
+		octal |= 0o4000
+	}
+	if mode&os.ModeSetgid != 0 {
+		octal |= 0o2000
+	}
+	if mode&os.ModeSticky != 0 {
+		octal |= 0o1000
+	}
+	return octal
 }
 
 func errnoText(err error) string {
