@@ -30,6 +30,9 @@ describe('artifactTextAnchorSchema', () => {
     );
 
     expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe(
+      'Text must not contain half of a surrogate pair',
+    );
   });
 
   it('rejects a lone surrogate in the quote', () => {
