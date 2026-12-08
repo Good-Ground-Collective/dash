@@ -97,17 +97,19 @@ export class QuestionStackDriver {
     await this.option('4 Started').click();
   }
 
-  /** How far the footer's buttons reach below the viewport, so 0 or less when the whole footer is on screen. */
+  /** How far the footer's buttons reach below the viewport, so 0 or less when the whole footer is on screen. Throws when the footer has no buttons. */
   async footerBelowViewport(): Promise<number> {
-    return this.dialog()
+    const overhangs = await this.dialog()
       .locator('footer button')
       .evaluateAll((nodes) =>
-        Math.max(
-          ...nodes.map(
-            (node) => node.getBoundingClientRect().bottom - window.innerHeight,
-          ),
+        nodes.map(
+          (node) => node.getBoundingClientRect().bottom - window.innerHeight,
         ),
       );
+    if (overhangs.length === 0) {
+      throw new Error('footerBelowViewport: no footer button found');
+    }
+    return Math.max(...overhangs);
   }
 
   async overflow(): Promise<number> {
