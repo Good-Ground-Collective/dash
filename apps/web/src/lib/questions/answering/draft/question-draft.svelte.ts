@@ -46,14 +46,6 @@ export class QuestionDraftSvelte implements QuestionDraft {
     return this.state !== 'idle';
   }
 
-  get engaged(): boolean {
-    return (
-      this.focused !== null ||
-      this.picks.some((picked) => picked.length > 0) ||
-      this.others.some((other) => other.open)
-    );
-  }
-
   get complete(): boolean {
     return this.entries().every((entry) => entry !== null);
   }

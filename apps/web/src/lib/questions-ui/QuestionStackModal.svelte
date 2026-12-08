@@ -235,6 +235,8 @@
                   : null}
                 onSend={() => sender.send({ question: card, draft })}
                 onLater={later}
+                onMoveOn={later}
+                lastCard={total < 2}
               />
             </section>
           </div>

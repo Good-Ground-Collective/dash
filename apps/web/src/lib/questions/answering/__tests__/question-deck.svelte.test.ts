@@ -167,22 +167,20 @@ describe('QuestionDeckSvelte pending sends and drafts', () => {
 });
 
 describe('QuestionDeckSvelte pinned card', () => {
-  it('keeps the card on show while it has a pick, though it left the list', () => {
+  it('keeps an untouched card on show when it leaves the list, however long it takes', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
     deck.pin(first.ask.questionId);
-    deck.draftOf(first).pick(0, 1);
 
     deck.observe([second]);
     vi.advanceTimersByTime(5000);
     deck.observe([second]);
 
     expect(Deck.ids(deck)).toEqual(['1', '2']);
-    expect(deck.draftOf(first).picked(0)).toEqual([1]);
   });
 
-  it('keeps the pinned card in place when it closes under the pick, and when another question arrives', () => {
-    const { deck } = Deck.started();
+  it('keeps the card, with its pick, in place when it closes and when another question arrives', () => {
+    const { closings, deck } = Deck.started();
     deck.observe([first, second]);
     deck.pin(first.ask.questionId);
     deck.draftOf(first).pick(0, 1);
@@ -193,31 +191,23 @@ describe('QuestionDeckSvelte pinned card', () => {
     deck.observe([third, second]);
 
     expect(Deck.ids(deck)).toEqual(['1', '3', '2']);
+    expect(closings.closing(first.ask.questionId)?.leaving).toBe(true);
+    expect(deck.draftOf(first).picked(0)).toEqual([1]);
   });
 
-  it('lets a card without a pick leave, and releases a pinned one once the person moves on', () => {
+  it('keeps a closed card that is still in the list once its few seconds are over', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
     deck.pin(first.ask.questionId);
-    deck.observe([second]);
-    vi.advanceTimersByTime(1500);
-    deck.observe([second]);
-    expect(Deck.ids(deck)).toEqual(['2']);
 
+    Deck.closeInTerminal(first);
+    vi.advanceTimersByTime(5000);
     deck.observe([first, second]);
-    deck.draftOf(first).pick(0, 0);
-    deck.observe([second]);
+
     expect(Deck.ids(deck)).toEqual(['1', '2']);
-
-    deck.pin(second.ask.questionId);
-    vi.advanceTimersByTime(1500);
-    deck.observe([second]);
-    expect(Deck.ids(deck)).toEqual(['2']);
   });
-});
 
-describe('QuestionDeckSvelte pinned card release', () => {
-  it('lets a card go once this tab has sent its answer, though it still holds its picks', () => {
+  it('lets a card go once this tab has sent its answer, though it is still pinned', () => {
     const { closings, deck } = Deck.started();
     deck.observe([first, second]);
     deck.pin(first.ask.questionId);
@@ -228,23 +218,53 @@ describe('QuestionDeckSvelte pinned card release', () => {
 
     expect(Deck.ids(deck)).toEqual(['2']);
   });
+});
 
-  it('gives the pinned card the usual moment before it leaves once the person is no longer engaged with it', () => {
+describe('QuestionDeckSvelte pinned card release', () => {
+  it('lets a closed card leave at once when the pin moves to another card', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
     deck.pin(first.ask.questionId);
-    deck.draftOf(first).focus(0);
-    deck.observe([second]);
-    vi.advanceTimersByTime(5000);
+    Deck.closeInTerminal(first);
     deck.observe([second]);
     expect(Deck.ids(deck)).toEqual(['1', '2']);
 
-    deck.draftOf(first).focus(null);
-    deck.observe([second]);
-    expect(Deck.ids(deck)).toEqual(['1', '2']);
+    deck.pin(second.ask.questionId);
 
-    vi.advanceTimersByTime(1500);
-    deck.observe([second]);
     expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('lets a card that left the list leave at once when the pin is cleared', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+    deck.observe([second]);
+
+    deck.pin(null);
+
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('keeps a card that is still open when the pin moves on', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+
+    deck.pin(second.ask.questionId);
+
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+  });
+
+  it('keeps a card whose send is waiting on Retry when the pin moves on', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+    deck.draftOf(first).beginSend();
+    deck.draftOf(first).failSend();
+    deck.observe([second]);
+
+    deck.pin(second.ask.questionId);
+
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
   });
 });

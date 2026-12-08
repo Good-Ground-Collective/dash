@@ -56,6 +56,10 @@ export class QuestionStackDriver {
     return this.dialog().getByRole('button', { name: 'Send', exact: true });
   }
 
+  moveOn(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name: 'Move on', exact: true });
+  }
+
   status(): ReturnType<Page['getByRole']> {
     return this.dialog().getByRole('status');
   }
@@ -95,15 +99,6 @@ export class QuestionStackDriver {
   /** Resolves the named item the way Mission Control does before any `question.closed` arrives. */
   async resolve(item: string): Promise<void> {
     await this.post(`resolve?item=${item}`);
-  }
-
-  /** Takes focus away from whatever holds it, without stepping or closing the stack. */
-  async blur(): Promise<void> {
-    await this.page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
-    });
   }
 
   async answerLayoutAndColumns(): Promise<void> {

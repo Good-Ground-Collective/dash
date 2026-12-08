@@ -176,89 +176,6 @@ test('a failed send keeps the card and the picks, and Retry resends the same ans
   );
 });
 
-const closings = [
-  {
-    name: 'answered in the terminal',
-    query: 'outcome=answered&answeredIn=terminal',
-    line: 'otter got its answer in the terminal.',
-  },
-  {
-    name: 'withdrawn by the agent',
-    query: 'outcome=withdrawn&answeredIn=terminal&reason=agent',
-    line: 'otter withdrew this question.',
-  },
-  {
-    name: 'session ended',
-    query: 'outcome=cancelled',
-    line: "otter's session ended before you answered.",
-  },
-  {
-    name: 'answered on another device',
-    query: 'outcome=answered&answeredIn=dash',
-    line: 'Already answered on another device.',
-  },
-  {
-    name: 'I’m away switched off',
-    query: 'outcome=withdrawn&reason=away-off',
-    line: `Back to the terminal: you switched "I'm away" off.`,
-  },
-] as const;
-
-for (const closing of closings) {
-  test(`${closing.name} replaces the answer bar with its line, then the card leaves after 4 seconds`, async () => {
-    await stack.open();
-
-    await stack.close(closing.query);
-
-    await expect(stack.status()).toHaveText(closing.line);
-    await expect(stack.send()).toHaveCount(0);
-    await expect(stack.counter()).toHaveText('1 of 2');
-    await expect(stack.counter()).toHaveText('1 of 1', { timeout: 8000 });
-    await expect(stack.dialog()).toContainText('heron');
-  });
-}
-
-test('a card closed under a pick stays on show with no Send and answers nothing, until the person steps on', async () => {
-  await stack.open();
-  await stack.option(/Dense table/u).click();
-
-  await stack.close('outcome=answered&answeredIn=terminal');
-  await page.waitForTimeout(4500);
-
-  await expect(stack.counter()).toHaveText('1 of 2');
-  await expect(stack.status()).toHaveText(
-    'otter got its answer in the terminal.',
-  );
-  await expect(stack.send()).toHaveCount(0);
-  await page.keyboard.press('1');
-  await expect(stack.send()).toHaveCount(0);
-  expect(await stack.received()).toEqual([]);
-
-  await stack.dialog().getByRole('button', { name: 'Next question' }).click();
-
-  await expect(stack.dialog()).toContainText('heron');
-  await expect(stack.counter()).toHaveText('1 of 1', { timeout: 8000 });
-  expect(await stack.received()).toEqual([]);
-});
-
-test('a card that left the list, held by focus alone, leaves soon after focus moves out of the question', async () => {
-  await stack.open();
-  await stack.option(/Dense table/u).focus();
-
-  await stack.resolve('ask-layout');
-  await page.waitForTimeout(4500);
-
-  await expect(stack.counter()).toHaveText('1 of 2');
-  await expect(stack.dialog()).toContainText('otter');
-  await expect(stack.option(/Dense table/u)).toBeFocused();
-
-  await stack.blur();
-
-  await expect(stack.counter()).toHaveText('1 of 1', { timeout: 3000 });
-  await expect(stack.dialog()).toContainText('heron');
-  expect(await stack.received()).toEqual([]);
-});
-
 test('a card picked on keeps its id when the stack reorders before Send, and the POST carries it', async () => {
   await stack.open();
   await stack.dialog().getByRole('button', { name: 'Next question' }).click();
@@ -347,6 +264,12 @@ for (const look of looks) {
     await expect(
       stack.dialog().getByRole('button', { name: 'Send to otter' }),
     ).toBeEnabled();
+
+    await stack.close('outcome=answered&answeredIn=terminal');
+    await expect(stack.moveOn()).toBeVisible();
+    expect(await stack.overflow()).toBeLessThanOrEqual(0);
+    const moveOn = await stack.moveOn().boundingBox();
+    expect(moveOn?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 }
 
