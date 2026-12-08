@@ -18,6 +18,24 @@ describe('markdownDetails', () => {
     expect(markdown.slice(start, end)).toBe('\nInside.\n');
   });
 
+  it('counts a tag between escaped backticks when matching a wrapper', () => {
+    const markdown =
+      '<details>\nLiteral \\` <details> \\`\n</details>\nStill inside.\n</details>\nAfter.';
+
+    expect(markdownDetails.matchedDetailsText(markdown)).toBe(
+      'Literal \\` <details> \\`\n</details>\nStill inside.',
+    );
+  });
+
+  it('skips a tag inside a span that follows an escaped backtick', () => {
+    const markdown =
+      '<details>\nSay \\` then `<details>` here.\n</details>\nAfter.\n</details>';
+
+    expect(markdownDetails.matchedDetailsText(markdown)).toBe(
+      'Say \\` then `<details>` here.',
+    );
+  });
+
   it('runs to the end of the text when nothing closes the wrapper', () => {
     const markdown = '<details><summary>Open</summary>Inside.';
     const { start, end } = markdownDetails.detailsRange(markdown);

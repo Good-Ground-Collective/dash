@@ -135,35 +135,95 @@ export class LineScan {
     return -1;
   }
 
-  /** For each backtick run in the line from `from` that is followed by a run of the same length, the index just past that closing run. */
+  /** For each backtick run in the line from `from` that opens a code span, the index just past the run that closes it, keyed by the opening run's start. A backslash escapes a backtick outside a code span, so after an odd number of backslashes the run's first backtick is literal and the rest of the run opens; inside a span a backslash escapes nothing, so a closer is the next run of exactly the opener's length. An opener with no such closer is literal. Each run is visited once, so the work is linear. */
   codeSpans(content: string, from: number): Map<number, number> {
-    const runs: { start: number; length: number }[] = [];
+    const runs: { start: number; length: number; opens: number }[] = [];
+    const byLength = new Map<number, number[]>();
     let index = from;
 
     while (index < content.length) {
-      if (this.at(content, index) === '`') {
-        const length = this.run(content, index, '`');
-
-        runs.push({ start: index, length });
-        index += length;
-      } else {
+      if (this.at(content, index) !== '`') {
         index += 1;
+        continue;
       }
+
+      const length = this.run(content, index, '`');
+      const escaped = this.backslashesBefore(content, index, from) % 2 === 1;
+      const positions = byLength.get(length) ?? [];
+
+      positions.push(runs.length);
+      byLength.set(length, positions);
+      runs.push({
+        start: index,
+        length,
+        opens: escaped ? length - 1 : length,
+      });
+      index += length;
     }
 
     const spans = new Map<number, number>();
-    const nextStart = new Map<number, number>();
+    const cursors = new Map<number, number>();
+    let position = 0;
 
-    for (let position = runs.length - 1; position >= 0; position -= 1) {
-      const { start, length } = runs[position] ?? { start: 0, length: 0 };
-      const closer = nextStart.get(length);
+    while (position < runs.length) {
+      const { start, opens } = runs[position] ?? { start: 0, opens: 0 };
+      const closer = this.closerAfter(byLength, cursors, position, opens);
 
-      if (closer !== undefined) spans.set(start, closer + length);
+      if (closer === -1) {
+        position += 1;
+        continue;
+      }
 
-      nextStart.set(length, start);
+      const { start: closeStart, length } = runs[closer] ?? {
+        start: 0,
+        length: 0,
+      };
+
+      spans.set(start, closeStart + length);
+      position = closer + 1;
     }
 
     return spans;
+  }
+
+  /** The position of the next run after `position` whose raw length is `length`, or -1. The cursor for each length only moves forward, because `position` only does. */
+  private closerAfter(
+    byLength: ReadonlyMap<number, number[]>,
+    cursors: Map<number, number>,
+    position: number,
+    length: number,
+  ): number {
+    const positions = byLength.get(length);
+
+    if (length < 1 || positions === undefined) return -1;
+
+    let cursor = cursors.get(length) ?? 0;
+
+    while (cursor < positions.length && (positions[cursor] ?? 0) <= position) {
+      cursor += 1;
+    }
+
+    cursors.set(length, cursor);
+
+    return positions[cursor] ?? -1;
+  }
+
+  /** How many backslashes sit directly before `index`, not looking before `from`. */
+  private backslashesBefore(
+    content: string,
+    index: number,
+    from: number,
+  ): number {
+    let count = 0;
+
+    while (
+      index - count > from &&
+      this.at(content, index - count - 1) === '\\'
+    ) {
+      count += 1;
+    }
+
+    return count;
   }
 
   private isBlankChar(char: string): boolean {

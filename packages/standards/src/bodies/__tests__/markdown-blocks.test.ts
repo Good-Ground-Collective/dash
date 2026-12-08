@@ -120,7 +120,35 @@ describe('FenceAwareMarkdownBlocks details depth', () => {
 
     expect(segments.map(({ kind }) => kind)).toEqual(['details', 'heading']);
   });
+});
 
+describe('FenceAwareMarkdownBlocks escaped backticks', () => {
+  it('counts a nested block written between escaped backticks', () => {
+    const source =
+      '## One\n\n<details><summary>Walkthrough</summary>\n\nLiteral \\` <details><summary>Nested</summary> \\`\n\nnested\n\n</details>\n\n</details>\n';
+    const segments = scanner.scan(source);
+
+    expect(segments.map(({ kind }) => kind)).toEqual(['heading', 'details']);
+    expect(segments.map(({ markdown }) => markdown).join('')).toBe(source);
+  });
+
+  it.each([
+    [
+      'an escaped backtick before a real span',
+      'Say \\` then `<details>` here.',
+    ],
+    ['a double backslash before a span', 'Say \\\\`<details>` here.'],
+    ['a closer that follows a backslash', 'Say `<details>\\` here.'],
+  ])('keeps the walkthrough its own segment with %s', (_name, inner) => {
+    const source = InlineDetailsCases.wrap('## One\n\n', 'Walkthrough', inner);
+    const segments = scanner.scan(source);
+
+    expect(segments.map(({ kind }) => kind)).toEqual(['heading', 'details']);
+    expect(segments.map(({ markdown }) => markdown).join('')).toBe(source);
+  });
+});
+
+describe('FenceAwareMarkdownBlocks details tag text', () => {
   it.each(['<details/>', '<details-x>'])(
     'keeps a walkthrough with plain %s text as its own segment',
     (text) => {
