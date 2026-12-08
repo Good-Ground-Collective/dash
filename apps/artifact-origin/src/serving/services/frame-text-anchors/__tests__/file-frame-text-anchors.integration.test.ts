@@ -191,6 +191,41 @@ describe('a marked passage that scrolls out of view', () => {
   });
 });
 
+describe('two comments on the same passage', () => {
+  it('lays their badges side by side, each reporting its own number', async () => {
+    const textAnchor = await session.selectedAnchor({
+      selector: 'strong',
+      from: 0,
+      to: 14,
+    });
+    session.framed.run('window.innerHeight = 600');
+    session.stubMarkedBoxes();
+    await session.resolved([
+      { number: 1, textAnchor },
+      { number: 2, textAnchor },
+    ]);
+    await vi.waitFor(() => expect(session.pinDisplay(2)).toBe('block'));
+
+    const [first, second] = session.pinBoxes([1, 2]);
+    if (first === undefined || second === undefined) {
+      throw new Error('Both badges should have been laid out.');
+    }
+    const apart =
+      first.right <= second.left ||
+      second.right <= first.left ||
+      first.bottom <= second.top ||
+      second.bottom <= first.top;
+    expect(apart).toBe(true);
+
+    session.clickPin(1);
+    session.clickPin(2);
+    await session.framed.settled();
+    expect(
+      session.framed.posted.filter(({ type }) => type === 'pin'),
+    ).toMatchObject([{ number: 1 }, { number: 2 }]);
+  });
+});
+
 describe('a quote that appears more than once', () => {
   const twice = [
     'Alpha intro text before. Ship it now. Alpha text after it.',

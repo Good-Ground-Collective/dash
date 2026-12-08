@@ -80,7 +80,12 @@ describe('reporting the passage a person selects', () => {
 
   it('reports nothing for a selection that has no source line to map to', async () => {
     session.framed.setBody('<main><p>No lines here</p></main>');
-    await session.selectWithin({ selector: 'p', from: 0, to: 7 });
+    await session.selectWithin({
+      selector: 'p',
+      from: 0,
+      to: 7,
+      reports: false,
+    });
 
     expect(session.selectionMessages()).toEqual([]);
   });
@@ -100,7 +105,12 @@ describe('a selection that ends or repeats', () => {
 
   it('reports a selection that does not change once', async () => {
     await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
-    await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
+    await session.selectWithin({
+      selector: 'h1',
+      from: 0,
+      to: 7,
+      reports: false,
+    });
 
     expect(session.selectionMessages()).toHaveLength(1);
   });

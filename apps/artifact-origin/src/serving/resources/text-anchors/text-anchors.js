@@ -382,11 +382,31 @@ function dashArtifactTextAnchors(config) {
     }
   }
 
+  function badgeSpot(props) {
+    const diameter = badgeRadius * 2;
+    const right = viewportWidth() - badgeRadius;
+    const x = clamp(props.x, badgeRadius, right);
+    const step = x + diameter > right ? -diameter : diameter;
+    for (let n = 0; n <= props.taken.length; n += 1) {
+      const spot = { x: x + n * step, y: props.y };
+      const clear = props.taken.every(
+        (other) =>
+          Math.abs(other.x - spot.x) >= diameter ||
+          Math.abs(other.y - spot.y) >= diameter,
+      );
+      if (clear) {
+        return spot;
+      }
+    }
+    return { x, y: props.y };
+  }
+
   function layout() {
     frameQueued = false;
     if (overlay === null) {
       return;
     }
+    const taken = [];
     for (const pin of pins) {
       const rects = rectsOf(pin.range);
       fitMarks(pin, rects.length);
@@ -408,8 +428,14 @@ function dashArtifactTextAnchors(config) {
         pin.button.style.display = 'none';
       } else {
         pin.button.style.display = 'block';
-        pin.button.style.left = `${clamp(last.right, badgeRadius, viewportWidth() - badgeRadius)}px`;
-        pin.button.style.top = `${clamp(last.top, badgeRadius, height - badgeRadius)}px`;
+        const spot = badgeSpot({
+          x: last.right,
+          y: clamp(last.top, badgeRadius, height - badgeRadius),
+          taken,
+        });
+        taken.push(spot);
+        pin.button.style.left = `${spot.x}px`;
+        pin.button.style.top = `${spot.y}px`;
       }
     }
   }

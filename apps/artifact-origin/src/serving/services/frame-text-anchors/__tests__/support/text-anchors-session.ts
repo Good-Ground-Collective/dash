@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { z } from 'zod';
 
 import { FramedDocument } from '#src/serving/services/frame-bridge/__tests__/support/framed-document.ts';
@@ -14,6 +15,7 @@ interface TextAnchor {
 }
 
 const settleMs = 200;
+const reportTimeoutMs = 5000;
 
 /** A place in the page's text: the first element `selector` finds, and a character offset into its first text node. */
 export interface TextPoint {
@@ -52,8 +54,13 @@ export class TextAnchorsSession {
     );
   }
 
-  /** Selects from `from` to `to`, as a person dragging or the phone's handles would, and waits for the script to report it. */
-  async select(props: { from: TextPoint; to: TextPoint }): Promise<void> {
+  /** Selects from `from` to `to`, as a person dragging or the phone's handles would, and waits for the script to report it; `reports: false` says it will not, so the wait is a fixed pause instead. */
+  async select(props: {
+    from: TextPoint;
+    to: TextPoint;
+    reports?: boolean | undefined;
+  }): Promise<void> {
+    const before = this.selectionMessages().length;
     this.framed.run(`(() => {
       const at = (point) => {
         const element = document.querySelector(point.selector);
@@ -70,7 +77,7 @@ export class TextAnchorsSession {
       selection.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
     })()`);
-    await this.settle();
+    await this.awaitReport({ before, reports: props.reports ?? true });
   }
 
   /** Selects text of one element. */
@@ -78,19 +85,22 @@ export class TextAnchorsSession {
     selector: string;
     from: number;
     to: number;
+    reports?: boolean | undefined;
   }): Promise<void> {
     await this.select({
       from: { selector: props.selector, offset: props.from },
       to: { selector: props.selector, offset: props.to },
+      reports: props.reports,
     });
   }
 
   async collapseSelection(): Promise<void> {
+    const before = this.selectionMessages().length;
     this.framed.run(`(() => {
       window.getSelection().removeAllRanges();
       document.dispatchEvent(new Event('selectionchange'));
     })()`);
-    await this.settle();
+    await this.awaitReport({ before, reports: true });
   }
 
   /** What the script has posted about the selection, oldest first. */
@@ -134,6 +144,34 @@ export class TextAnchorsSession {
     this.framed.run(
       `window.markedTop = ${top}; window.dispatchEvent(new Event('scroll'))`,
     );
+  }
+
+  /** The boxes of the badges numbered `numbers`, each as a square of one badge diameter centred where the badge is laid out. */
+  pinBoxes(numbers: number[]): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  }[] {
+    const found = this.framed.run(`(() => {
+      const pins = Array.from(document.querySelector('dash-text-overlay').shadowRoot.querySelectorAll('.pin'));
+      return ${JSON.stringify(numbers)}.map((number) => {
+        const pin = pins.find((candidate) => candidate.textContent === String(number));
+        const x = parseFloat(pin.style.left);
+        const y = parseFloat(pin.style.top);
+        return { left: x - 11, top: y - 11, right: x + 11, bottom: y + 11 };
+      });
+    })()`);
+    return z
+      .array(
+        z.object({
+          left: z.number(),
+          top: z.number(),
+          right: z.number(),
+          bottom: z.number(),
+        }),
+      )
+      .parse(found);
   }
 
   /** The display style of the badge numbered `number`. */
@@ -193,8 +231,22 @@ export class TextAnchorsSession {
     this.framed.close();
   }
 
-  private async settle(): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, settleMs));
+  private async awaitReport(props: {
+    before: number;
+    reports: boolean;
+  }): Promise<void> {
+    if (!props.reports) {
+      await new Promise((resolve) => setTimeout(resolve, settleMs));
+      return;
+    }
+    await vi.waitFor(
+      () => {
+        if (this.selectionMessages().length <= props.before) {
+          throw new Error('The script has not reported the selection yet.');
+        }
+      },
+      { timeout: reportTimeoutMs, interval: 10 },
+    );
   }
 
   static readonly NONCE = nonce;
