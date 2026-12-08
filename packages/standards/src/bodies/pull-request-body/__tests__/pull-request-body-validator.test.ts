@@ -105,6 +105,19 @@ describe('validatePullRequestBody bullet size', () => {
     ]);
   });
 
+  it('names a non-string reason under its own section', () => {
+    const body = parsePullRequestBody(required);
+
+    // SAFETY: the test feeds a value the type forbids on purpose.
+    body.whyWasItChanged = 42 as never;
+
+    const result = validatePullRequestBody(body);
+
+    expect(result.ok).toBe(false);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]?.section).toBe('whyWasItChanged');
+  });
+
   it('names each missing required section', () => {
     expect(
       ParsedProblems.of('## Ticket Link\n\n- ref-1\n').map(

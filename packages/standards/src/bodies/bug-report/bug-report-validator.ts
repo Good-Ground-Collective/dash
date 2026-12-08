@@ -1,7 +1,9 @@
 import { type z } from 'zod';
 
 import { bugReport, type BugReportDraft } from '#src/bodies/bug-report.js';
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { markdownChecklist } from '#src/bodies/markdown/markdown-checklist.js';
+import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
+import { markdownMetadata } from '#src/bodies/markdown/markdown-metadata.js';
 import { parseBugReport } from '#src/bodies/bug-report/bug-report-parser.js';
 import { renderBugReport } from '#src/bodies/bug-report/bug-report-renderer.js';
 
@@ -129,7 +131,7 @@ export class ZodBugReportValidator implements BugReportValidator {
 
       if (
         section === 'fixedWhen' &&
-        layeredBodyViews.criteria(block.markdown).length === 0
+        markdownChecklist.criteria(block.markdown).length === 0
       ) {
         return [
           {
@@ -140,7 +142,7 @@ export class ZodBugReportValidator implements BugReportValidator {
         ];
       }
 
-      if (layeredBodyViews.subsectionText(block.markdown) === '') {
+      if (markdownDetails.subsectionText(block.markdown) === '') {
         return [
           { section, message: `The required section "${title}" is empty.` },
         ];
@@ -157,7 +159,7 @@ export class ZodBugReportValidator implements BugReportValidator {
 
     if (block === undefined) return [];
 
-    const reading = layeredBodyViews.metadata(block.markdown);
+    const reading = markdownMetadata.metadata(block.markdown);
 
     return reading.malformed
       ? [

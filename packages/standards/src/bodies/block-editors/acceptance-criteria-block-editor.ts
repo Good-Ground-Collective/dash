@@ -1,8 +1,8 @@
-import { listItemEditing } from '#src/bodies/block-editors/list-item-editing.js';
+import { listEditPlanner } from '#src/bodies/block-editors/list-edit-planner.js';
 import {
   checklistItemPattern,
-  layeredBodyViews,
-} from '#src/bodies/layered-body/layered-body-views.js';
+  markdownChecklist,
+} from '#src/bodies/markdown/markdown-checklist.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
 export type CriterionEdit = { text: string; done: boolean };
@@ -17,9 +17,9 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
   edit(markdown: string, items: CriterionEdit[]): string {
     const lines = MarkdownLines.split(markdown);
     const ending = MarkdownLines.dominantEnding(markdown);
-    const existing = layeredBodyViews.criteria(markdown);
+    const existing = markdownChecklist.criteria(markdown);
     const output: (string | undefined)[] = [...lines];
-    const plan = listItemEditing.plan(
+    const plan = listEditPlanner.plan(
       existing.map(({ text }) => text),
       items.map(({ text }) => text),
     );
@@ -32,7 +32,7 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
       if (wanted === undefined) {
         const next = existing[position + 1]?.lineIndex ?? lines.length;
         const last = Math.min(
-          listItemEditing.continuationEnd(lines, current.lineIndex),
+          listEditPlanner.continuationEnd(lines, current.lineIndex),
           next - 1,
         );
 
@@ -62,7 +62,7 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
     const anchor =
       last === undefined
         ? 0
-        : listItemEditing.continuationEnd(lines, last.lineIndex);
+        : listEditPlanner.continuationEnd(lines, last.lineIndex);
     const anchorLine = output[anchor] ?? lines[anchor] ?? '';
     const lead = last === undefined ? ending : '';
     const terminated = MarkdownLines.endingOf(anchorLine) === '' ? ending : '';

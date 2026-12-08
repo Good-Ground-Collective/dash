@@ -1,8 +1,7 @@
 import { type BugReport, type BugReportDraft } from '#src/bodies/bug-report.js';
-import {
-  type LayeredBodyViews,
-  layeredBodyViews,
-} from '#src/bodies/layered-body/layered-body-views.js';
+import { markdownChecklist } from '#src/bodies/markdown/markdown-checklist.js';
+import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
+import { markdownMetadata } from '#src/bodies/markdown/markdown-metadata.js';
 import {
   FenceAwareMarkdownBlocks,
   type MarkdownBlocks,
@@ -52,7 +51,6 @@ export interface BugReportParser {
 
 /** Parses with the fence-aware line scanner, keeping every byte in the blocks. The Reproduction Notes block works like the Guided Walkthrough of a layered body: a `<details>` block matched by its summary. */
 export class ScannerBugReportParser implements BugReportParser {
-  private readonly views: LayeredBodyViews = layeredBodyViews;
   private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
     headingLevel: 2,
     detailsSummaries: [/reproduction notes/i, /llm context/i],
@@ -112,7 +110,7 @@ export class ScannerBugReportParser implements BugReportParser {
     const metadata =
       metadataBlock === undefined
         ? undefined
-        : this.views.metadata(metadataBlock.markdown);
+        : markdownMetadata.metadata(metadataBlock.markdown);
 
     const draft: BugReportDraft = {
       format: 'bug-report',
@@ -120,7 +118,7 @@ export class ScannerBugReportParser implements BugReportParser {
       sections,
       fixedWhenItems: (fixedWhen === undefined
         ? []
-        : this.views.criteria(fixedWhen.markdown)
+        : markdownChecklist.criteria(fixedWhen.markdown)
       ).map(({ text, done }) => ({ text, done })),
     };
 
@@ -134,8 +132,8 @@ export class ScannerBugReportParser implements BugReportParser {
     markdown: string,
   ): string {
     return key === 'reproductionNotes'
-      ? this.views.detailsText(markdown)
-      : this.views.subsectionText(markdown);
+      ? markdownDetails.detailsText(markdown)
+      : markdownDetails.subsectionText(markdown);
   }
 }
 

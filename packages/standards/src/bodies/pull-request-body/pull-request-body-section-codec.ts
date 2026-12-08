@@ -1,6 +1,6 @@
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
+import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
 export type TicketReading = {
@@ -64,7 +64,7 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
   }
 
   why(markdown: string): string {
-    return layeredBodyViews.subsectionText(markdown);
+    return markdownDetails.subsectionText(markdown);
   }
 
   /** The text inside the details wrapper when the section opens with one, otherwise the section text. */
@@ -72,7 +72,7 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
     const body = MarkdownLines.split(markdown).slice(1).join('');
 
     return body.trimStart().toLowerCase().startsWith('<details')
-      ? layeredBodyViews.detailsText(body)
+      ? markdownDetails.detailsText(body)
       : body.trim();
   }
 

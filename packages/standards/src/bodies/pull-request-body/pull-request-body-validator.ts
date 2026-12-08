@@ -44,7 +44,7 @@ export class ZodPullRequestBodyValidator implements PullRequestBodyValidator {
   validate(body: PullRequestBodyDraft): PullRequestBodyValidation {
     const parsed = pullRequestBody.schema.safeParse(body);
     const inputIssues = parsed.success ? [] : parsed.error.issues;
-    const unsafe = this.renderUnsafeIssues(inputIssues);
+    const unsafe = this.renderUnsafeIssues(inputIssues, body);
 
     if (unsafe.length > 0) {
       return {
@@ -91,16 +91,21 @@ export class ZodPullRequestBodyValidator implements PullRequestBodyValidator {
     };
   }
 
-  /** Schema issues that stop the body from rendering at all: a wrong type, a missing format or blocks. */
+  /** Schema issues that stop the body from rendering at all: a wrong type, a missing format or blocks. A missing reason is exempt, since it renders and is reported as a missing section; a reason of the wrong type is not. */
   private renderUnsafeIssues(
     inputIssues: z.core.$ZodIssue[],
+    body: PullRequestBodyDraft,
   ): z.core.$ZodIssue[] {
     return inputIssues.filter(
       ({ code, path }) =>
         path.length === 0 ||
         ((String(path[0]) === 'blocks' || fields.has(String(path[0]))) &&
           !sizeCodes.has(code) &&
-          !(path.length === 1 && String(path[0]) === 'whyWasItChanged')),
+          !(
+            path.length === 1 &&
+            String(path[0]) === 'whyWasItChanged' &&
+            body.whyWasItChanged === undefined
+          )),
     );
   }
 

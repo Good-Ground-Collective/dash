@@ -1,5 +1,5 @@
-import { listItemEditing } from '#src/bodies/block-editors/list-item-editing.js';
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { listEditPlanner } from '#src/bodies/block-editors/list-edit-planner.js';
+import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 import {
   type PullRequestBodySectionCodec,
@@ -27,7 +27,7 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     const ending = MarkdownLines.dominantEnding(markdown);
     const existing = this.codec.changeItems(markdown);
     const wanted = changes.map((change) => change.trim());
-    const plan = listItemEditing.plan(
+    const plan = listEditPlanner.plan(
       existing.map(({ text }) => text),
       wanted,
     );
@@ -41,7 +41,7 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
       if (text === undefined) {
         const next = existing[position + 1]?.lineIndex ?? lines.length;
         const last = Math.min(
-          listItemEditing.continuationEnd(lines, item.lineIndex),
+          listEditPlanner.continuationEnd(lines, item.lineIndex),
           next - 1,
         );
 
@@ -62,7 +62,7 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     const anchor =
       last === undefined
         ? 0
-        : listItemEditing.continuationEnd(lines, last.lineIndex);
+        : listEditPlanner.continuationEnd(lines, last.lineIndex);
     const anchorLine = output[anchor] ?? lines[anchor] ?? '';
     const terminated = MarkdownLines.endingOf(anchorLine) === '' ? ending : '';
     const lead = last === undefined ? ending : '';
@@ -92,7 +92,7 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     }
 
     const ending = MarkdownLines.dominantEnding(markdown);
-    const { start, end } = layeredBodyViews.detailsRange(body);
+    const { start, end } = markdownDetails.detailsRange(body);
     const inner = body.slice(start, end);
     const text = MarkdownLines.withEnding(otsMaterials.trim(), ending);
     const replacement =

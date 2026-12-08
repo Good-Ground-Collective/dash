@@ -5,12 +5,12 @@ const blockStart =
   /^ {0,3}(?:#{1,6}(?:\s|$)|[-*+](?:\s|$)|\d+[.)](?:\s|$)|(?:`{3,}|~{3,})|<)/;
 
 /** What the block editors that rewrite a list in place share: which existing item an edited item becomes, and where an item's own lines end. */
-export interface ListItemEditing {
+export interface ListEditPlanner {
   plan(existing: string[], wanted: string[]): (number | undefined)[];
   continuationEnd(lines: string[], start: number): number;
 }
 
-export class IndentationListItemEditing implements ListItemEditing {
+export class IndentationListEditPlanner implements ListEditPlanner {
   /** For each existing item, the index of the edited item it becomes, or `undefined` when it is dropped. When the list is shorter, items match by text first, so an unchanged item keeps its line and continuation, and only reworded items match by position. */
   plan(existing: string[], wanted: string[]): (number | undefined)[] {
     const positional = existing.map((_item, position) =>
@@ -95,5 +95,5 @@ export class IndentationListItemEditing implements ListItemEditing {
   }
 }
 
-export const listItemEditing: ListItemEditing =
-  new IndentationListItemEditing();
+export const listEditPlanner: ListEditPlanner =
+  new IndentationListEditPlanner();
