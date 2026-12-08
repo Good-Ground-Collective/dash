@@ -8,14 +8,17 @@ export const artifactTextAnchorSchema = z.object({
     .string()
     .min(1)
     .max(2000)
+    .refine((text) => text.isWellFormed())
     .describe('The passage the comment is about.'),
   prefix: z
     .string()
     .max(200)
+    .refine((text) => text.isWellFormed())
     .describe('The text just before the quote, empty at the start.'),
   suffix: z
     .string()
     .max(200)
+    .refine((text) => text.isWellFormed())
     .describe('The text just after the quote, empty at the end.'),
   sourceLines: z
     .object({
