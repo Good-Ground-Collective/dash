@@ -126,6 +126,28 @@ describe('a selection that ends or repeats', () => {
     expect(suffix.startsWith(' word')).toBe(true);
   });
 
+  it('never opens the prefix on half of an emoji at the 200 character cut', async () => {
+    session.show(`😀${'a'.repeat(198)} target\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 201, to: 207 });
+
+    const { quote, prefix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(prefix).toBe(`${'a'.repeat(198)} `);
+    expect(prefix.isWellFormed()).toBe(true);
+  });
+
+  it('never closes the suffix on half of an emoji at the 200 character cut', async () => {
+    session.show(`target ${'a'.repeat(198)}😀\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 0, to: 6 });
+
+    const { quote, suffix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(suffix).toBe(` ${'a'.repeat(198)}`);
+    expect(suffix.isWellFormed()).toBe(true);
+  });
+
   it('forgets a selection the parent clears, so the same passage can be selected again', async () => {
     await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
 
