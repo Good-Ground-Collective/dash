@@ -1,0 +1,56 @@
+{
+  "format": "bug-report",
+  "blocks": [
+    {
+      "kind": "symptom",
+      "heading": "Symptom",
+      "markdown": "## Symptom\n\nThe export button does nothing when the list is filtered.\n\n"
+    },
+    {
+      "kind": "environment",
+      "heading": "Environment",
+      "markdown": "## Environment\n\nStaging, build 4.2.0, reviewer role, observed on a recent Tuesday.\n\n"
+    },
+    {
+      "kind": "stepsToReproduce",
+      "heading": "Steps To Reproduce",
+      "markdown": "## Steps To Reproduce\n\n1. Open the case list.\n2. Filter by status.\n3. Click Export.\n\n"
+    },
+    {
+      "kind": "expectedVsActual",
+      "heading": "Expected vs Actual",
+      "markdown": "## Expected vs Actual\n\n**Expected:** A file downloads.\n**Actual:** Nothing happens.\n\n"
+    },
+    {
+      "kind": "rootCause",
+      "heading": "Root Cause",
+      "markdown": "## Root Cause\n\nThe handler reads the unfiltered query.\n\n"
+    },
+    {
+      "kind": "fixedWhen",
+      "heading": "Fixed When",
+      "markdown": "## Fixed When\n\nTo be written.\n\n"
+    },
+    {
+      "kind": "evidence",
+      "heading": "Evidence",
+      "markdown": "## Evidence\n\n![Before](./before.png)\n\n"
+    },
+    {
+      "kind": "reproductionNotes",
+      "heading": "Reproduction Notes",
+      "markdown": "<details><summary>Reproduction Notes</summary>\n\nCall the export endpoint with a status filter.\n\n</details>\n\n"
+    }
+  ],
+  "sections": {
+    "symptom": "The export button does nothing when the list is filtered.",
+    "environment": "Staging, build 4.2.0, reviewer role, observed on a recent Tuesday.",
+    "stepsToReproduce": "1. Open the case list.\n2. Filter by status.\n3. Click Export.",
+    "expectedVsActual": "**Expected:** A file downloads.\n**Actual:** Nothing happens.",
+    "rootCause": "The handler reads the unfiltered query.",
+    "fixedWhen": "To be written.",
+    "evidence": "![Before](./before.png)",
+    "reproductionNotes": "Call the export endpoint with a status filter."
+  },
+  "fixedWhenItems": []
+}
