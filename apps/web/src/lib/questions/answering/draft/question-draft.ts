@@ -8,6 +8,8 @@ export interface QuestionDraft {
   readonly sendState: QuestionSendState;
   /** Whether a send is in flight or waiting on Retry, so the card must stay in the stack. */
   readonly pending: boolean;
+  /** Whether the person has started answering: something is picked or typed, or focus is in the question. */
+  readonly engaged: boolean;
   /** Whether every question in the ask has an answer. */
   readonly complete: boolean;
   /** The picks so far, or what is still missing, for the answer bar. */

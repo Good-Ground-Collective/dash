@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import {
@@ -82,6 +82,12 @@
       currentId = card.ask.questionId;
     }
   });
+
+  $effect.pre(() => {
+    deck.hold(currentId);
+  });
+
+  onDestroy(() => deck.hold(null));
 
   function step(direction: 1 | -1): void {
     const next = cards[(position + direction + total) % total];

@@ -30,6 +30,8 @@ export class QuestionDeckSvelte {
   private readonly graced = new Set<string>();
   private shown = $state.raw<readonly OpenQuestion[]>([]);
   private awaiting = $state.raw<ReadonlySet<string>>(new Set());
+  private pinned: string | null = null;
+  private lastLive: readonly OpenQuestion[] | null = null;
 
   constructor(props: QuestionDeckSvelteProps) {
     this.closings = questionDeckSveltePropsSchema.parse(props).closings;
@@ -50,7 +52,19 @@ export class QuestionDeckSvelte {
     return draft;
   }
 
+  /**
+   * Pins the card the person is looking at. While they have picked, typed or focused in it, a question that closed or
+   * left the list stays on show instead of handing its place, and the keys and Send, to another card. Pass `null`
+   * once the stack is not showing a card.
+   */
+  hold(questionId: string | null): void {
+    if (this.pinned === questionId) return;
+    this.pinned = questionId;
+    if (this.lastLive !== null) this.observe(this.lastLive);
+  }
+
   observe(live: readonly OpenQuestion[]): void {
+    this.lastLive = live;
     const previous = untrack(() => this.shown);
     this.awaitClosings({ live, previous });
     const next = this.compose({ live, previous });
@@ -58,7 +72,11 @@ export class QuestionDeckSvelte {
     for (const card of next) this.draftOf(card);
     const staying = new Set(next.map((card) => card.ask.questionId));
     for (const questionId of this.drafts.keys()) {
-      if (!staying.has(questionId) && !this.holdsDraft(questionId)) {
+      if (
+        !staying.has(questionId) &&
+        !this.holdsDraft(questionId) &&
+        !this.isPinned(questionId)
+      ) {
         this.drafts.delete(questionId);
       }
     }
@@ -82,6 +100,7 @@ export class QuestionDeckSvelte {
         (questionId) =>
           !liveIds.has(questionId) &&
           !this.graced.has(questionId) &&
+          !this.isPinned(questionId) &&
           this.closings.closing(questionId) === null &&
           !this.closings.sentFromHere(questionId) &&
           !this.holdsDraft(questionId),
@@ -115,6 +134,13 @@ export class QuestionDeckSvelte {
     return this.holdsDraft(card.ask.questionId);
   }
 
+  private isPinned(questionId: string): boolean {
+    return (
+      this.pinned === questionId &&
+      untrack(() => this.drafts.get(questionId)?.engaged === true)
+    );
+  }
+
   private holdsDraft(questionId: string): boolean {
     const pending = this.drafts.get(questionId)?.pending ?? false;
     return pending && this.closings.closing(questionId) === null;
@@ -122,7 +148,11 @@ export class QuestionDeckSvelte {
 
   private isLeaving(card: OpenQuestion): boolean {
     const closing = this.closings.closing(card.ask.questionId);
-    return closing?.leaving === true && !this.isPending(card);
+    return (
+      closing?.leaving === true &&
+      !this.isPending(card) &&
+      !this.isPinned(card.ask.questionId)
+    );
   }
 
   private isOnShow(card: OpenQuestion): boolean {
@@ -130,6 +160,7 @@ export class QuestionDeckSvelte {
     return (
       (closing !== null && !closing.leaving) ||
       this.isPending(card) ||
+      this.isPinned(card.ask.questionId) ||
       this.awaiting.has(card.ask.questionId)
     );
   }

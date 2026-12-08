@@ -165,3 +165,53 @@ describe('QuestionDeckSvelte pending sends and drafts', () => {
     expect(deck.draftOf(first)).not.toBe(draft);
   });
 });
+
+describe('QuestionDeckSvelte pinned card', () => {
+  it('keeps the card on show while it has a pick, though it left the list', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.hold(first.ask.questionId);
+    deck.draftOf(first).pick(0, 1);
+
+    deck.observe([second]);
+    vi.advanceTimersByTime(5000);
+    deck.observe([second]);
+
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+    expect(deck.draftOf(first).picked(0)).toEqual([1]);
+  });
+
+  it('keeps the pinned card in place when it closes under the pick, and when another question arrives', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.hold(first.ask.questionId);
+    deck.draftOf(first).pick(0, 1);
+
+    Deck.closeInTerminal(first);
+    deck.observe([third, second]);
+    vi.advanceTimersByTime(5000);
+    deck.observe([third, second]);
+
+    expect(Deck.ids(deck)).toEqual(['1', '3', '2']);
+  });
+
+  it('lets a card without a pick leave, and releases a pinned one once the person moves on', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.hold(first.ask.questionId);
+    deck.observe([second]);
+    vi.advanceTimersByTime(1500);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+
+    deck.observe([first, second]);
+    deck.draftOf(first).pick(0, 0);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
+    deck.hold(second.ask.questionId);
+    vi.advanceTimersByTime(1500);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+});
