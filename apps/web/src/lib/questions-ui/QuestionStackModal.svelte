@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { MediaQuery } from 'svelte/reactivity';
   import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
@@ -88,6 +88,12 @@
       currentId = card.ask.questionId;
     }
   });
+
+  $effect.pre(() => {
+    deck.pin(currentId);
+  });
+
+  onDestroy(() => deck.pin(null));
 
   function step(direction: 1 | -1): void {
     const next = cards[(position + direction + total) % total];
@@ -254,6 +260,8 @@
                   : null}
                 onSend={() => sender.send({ question: card, draft })}
                 onLater={later}
+                onMoveOn={later}
+                lastCard={total < 2}
               />
             </section>
           </div>
