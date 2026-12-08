@@ -14,7 +14,7 @@ describe('ShellLineReader words and quotes', () => {
       { words: ['echo', 'a|b;c&d#e'], operator: '', end: 16 },
     ],
     ["echo 'a b'c", { words: ['echo', 'a bc'], operator: '', end: 11 }],
-    ['echo "a \\" b"', { words: ['echo', 'a \\" b'], operator: '', end: 13 }],
+    ["echo 'a\\b'", { words: ['echo', 'a\\b'], operator: '', end: 10 }],
   ])('reads %j', (source, expected) => {
     expect(ShellLineReader.simpleCommand(source, 0)).toEqual(expected);
   });
@@ -106,6 +106,7 @@ describe('ShellLineReader comments', () => {
 describe('ShellLineReader refuses', () => {
   it.each<string>([
     'a \\; b',
+    'echo "a \\" b"',
     'a `b`',
     'a $(b)',
     '(a)',

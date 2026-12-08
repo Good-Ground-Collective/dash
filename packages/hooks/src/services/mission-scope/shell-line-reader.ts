@@ -132,7 +132,10 @@ export class ShellLineReader {
     return next !== '' && '>&|'.includes(next) ? 2 : 1;
   }
 
-  /** The index of the quote closing the one at `open`; `undefined` if unterminated or substituting. */
+  /**
+   * The index of the quote closing the one at `open`; `undefined` if unterminated, substituting,
+   * or holding a backslash inside double quotes. Single quotes keep a backslash literal.
+   */
   private static closingQuote(
     source: string,
     open: number,
@@ -151,7 +154,7 @@ export class ShellLineReader {
           return undefined;
         }
         if (char === '\\') {
-          index += 1;
+          return undefined;
         }
       }
       index += 1;

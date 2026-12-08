@@ -99,6 +99,17 @@ describe('MissionCommand accepts one leading cd', () => {
     });
   });
 
+  it.each<string>([
+    'flight-rules mission start epic 1; a || b',
+    'flight-rules mission start epic 1; sleep 1 &',
+    'flight-rules mission start epic 1 &> out && echo ok',
+    'flight-rules mission start epic 1 2>&1 | tail >&2',
+  ])('starts a mission in %j', (command) => {
+    expect(MissionCommand.parse(command, context)).toMatchObject({
+      verb: 'start',
+    });
+  });
+
   it('starts through npx after the cd', () => {
     expect(
       MissionCommand.parse(
@@ -106,6 +117,18 @@ describe('MissionCommand accepts one leading cd', () => {
         context,
       ),
     ).toEqual({ ...startEpic, directory: '/work' });
+  });
+});
+
+describe('MissionCommand rejects || and & in the start list', () => {
+  it.each<string>([
+    'flight-rules mission start epic 1 && echo ok || echo failed',
+    'flight-rules mission start epic 1 | tail || true',
+    'flight-rules mission start epic 1 2>&1 | tail -3 &',
+    'flight-rules mission stop | tee log &',
+    'flight-rules mission start epic 662 && echo done &',
+  ])('ignores %j', (command) => {
+    expect(MissionCommand.parse(command, context)).toBeUndefined();
   });
 });
 

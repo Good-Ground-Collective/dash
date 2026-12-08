@@ -29,6 +29,8 @@ const packageName = '@good-ground-collective/flight-rules';
 const environmentAssignmentPattern = /^[A-Za-z_]\w*=/;
 const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
 const refusedTerminators = new Set(['<<', '\n', '||', '&']);
+const listContinuers = new Set(['&&', '|']);
+const listBreakers = new Set(['||', '&']);
 
 /** Recognises a `flight-rules mission start|stop` that is the first command of a shell line. */
 export class MissionCommand {
@@ -36,8 +38,10 @@ export class MissionCommand {
    * The mission action the command carries, or `undefined` when the line does not begin with a
    * mission invocation, optionally after a single leading `cd <dir> &&`. What follows the
    * invocation is allowed: redirections, a pipe, `;`, `&&`, further commands and a trailing
-   * comment. `||` or `&` right after it is refused, and so is a later command on the line that is
-   * itself a mission start or stop, or a rest of the line that cannot be read. Anything before the
+   * comment. `||` or a control `&` anywhere in the and-or list holding the invocation, up to the
+   * first `;` or newline, is refused, since the line's outcome or backgrounding then no longer
+   * reflects the start; so is a later command on the line that is itself a mission start or stop,
+   * or a rest of the line that cannot be read. Later lists may use `||` and `&` freely. Anything before the
    * invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc or
    * newline met while reading it. A start carries the directory it runs in: the `cd` target, or
    * the context's `cwd` when there is no `cd`.
@@ -81,26 +85,38 @@ export class MissionCommand {
     );
 
     return action !== undefined &&
-      MissionCommand.restIsClear(source, command.end)
+      MissionCommand.restIsClear(
+        source,
+        command.end,
+        listContinuers.has(command.operator),
+      )
       ? action
       : undefined;
   }
 
   /**
    * Whether every later simple command from `start` can be read and none is itself a mission start
-   * or stop, which would make the line's outcome ambiguous.
+   * or stop, which would make the line's outcome ambiguous. While `inList` the commands still
+   * belong to the invocation's and-or list, where `||` and a control `&` are refused too.
    */
-  private static restIsClear(source: string, start: number): boolean {
+  private static restIsClear(
+    source: string,
+    start: number,
+    inList: boolean,
+  ): boolean {
     let index = start;
+    let sameList = inList;
     while (index < source.length) {
       const next = ShellLineReader.simpleCommand(source, index);
       if (
         next === undefined ||
         next.operator === '<<' ||
+        (sameList && listBreakers.has(next.operator)) ||
         MissionCommand.isMissionVerb(next.words)
       ) {
         return false;
       }
+      sameList = sameList && listContinuers.has(next.operator);
       index = next.end;
     }
 
