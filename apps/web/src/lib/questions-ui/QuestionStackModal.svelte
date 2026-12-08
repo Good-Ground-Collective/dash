@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
   import { untrack } from 'svelte';
+  import { goto } from '$app/navigation';
   import { MediaQuery } from 'svelte/reactivity';
   import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import {
@@ -8,6 +9,10 @@
     type ArtifactVariantRef,
   } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import {
+    StudioRoutes,
+    type StudioVisitState,
+  } from '#lib/artifacts/studio/studio-routes.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import type { QuestionStackStart } from '#lib/questions/question-stack.ts';
@@ -53,6 +58,10 @@
     ),
   );
   const phone = new MediaQuery('width < 40rem', false);
+  /** Open goes to Studio on a desktop screen, which needs no sheet, and to the sheet on a phone once something draws it. */
+  let canOpen = $derived(
+    StudioRoutes.opensStudio({ phone: phone.current }) || sheet.isRendered,
+  );
   let lastPosition = 0;
   let total = $derived(cards.length);
   let found = $derived(
@@ -95,6 +104,18 @@
   }): void {
     const { card, trigger } = props;
     if (props.variant === null) return;
+    if (StudioRoutes.opensStudio({ phone: phone.current })) {
+      const state: StudioVisitState = { fromQuestions: true };
+      void goto(
+        StudioRoutes.href({
+          questionId: card.ask.questionId,
+          artifactId: props.variant.artifactId,
+        }),
+        { state },
+      );
+      onClose();
+      return;
+    }
     sheet.open(
       { questionId: card.ask.questionId, ...props.variant },
       opener ?? trigger,
@@ -132,7 +153,7 @@
       {draft}
       locked={attached.locked}
       phone={phone.current}
-      onopen={sheet.isRendered
+      onopen={canOpen
         ? (variant, trigger) => openSheet({ card, variant, trigger })
         : null}
     />
@@ -220,7 +241,7 @@
                 agent={QuestionWording.agent(card)}
                 {draft}
                 {closing}
-                onOpen={sheet.isRendered &&
+                onOpen={canOpen &&
                 ArtifactsWording.opensInSheet({
                   artifacts: card.ask.artifacts ?? [],
                   phone: phone.current,

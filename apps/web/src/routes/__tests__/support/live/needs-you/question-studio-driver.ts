@@ -229,7 +229,12 @@ export class QuestionStudioDriver {
   async open(
     props: {
       size?: { width: number; height: number };
-      scenario?: 'studio' | 'studio-two' | 'studio-single' | 'studio-document';
+      scenario?:
+        | 'studio'
+        | 'studio-two'
+        | 'studio-single'
+        | 'studio-document'
+        | 'studio-then-plain';
       query?: string;
     } = {},
   ): Promise<void> {

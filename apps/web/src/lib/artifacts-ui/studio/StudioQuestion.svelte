@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { API_BASE_URL } from '$app/env/public';
   import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
   import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
+  import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
@@ -17,6 +19,7 @@
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
   import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
   import { getQuestionSender } from '#lib/questions/answering/sending/question-sender-context.ts';
+  import { getQuestionStack } from '#lib/questions/question-stack.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import ArtifactSheet from '#lib/artifacts-ui/ArtifactSheet.svelte';
   import Studio from '#lib/artifacts-ui/studio/Studio.svelte';
@@ -39,7 +42,9 @@
   const sender = getQuestionSender();
   const stream = getLiveEventStream();
   const phone = new MediaQuery('width < 40rem', false);
-  const backHref = NeedsYouPanelLink.href();
+  const stack = getQuestionStack();
+  const homeHref = NeedsYouPanelLink.href();
+  const sentPause = 1500;
   const questionId = untrack(() => question.ask.questionId);
 
   const browserComments = HttpArtifactComments.inBrowser({
@@ -56,6 +61,9 @@
 
   let held = $state.raw(untrack(() => question));
   let now = $state(new Date());
+  /** Where Back returns: the page the person came from, else Needs you on Home. */
+  let backHref = $state(homeHref);
+  let position = 0;
 
   let live = $derived(
     deck.cards.find((candidate) => candidate.ask.questionId === questionId),
@@ -64,6 +72,11 @@
   let draft = $derived(deck.draftOf(card));
   let agent = $derived(QuestionWording.agent(card));
   let closed = $derived(closings.closing(questionId));
+  let sentHere = $derived(
+    closed === null &&
+      draft.sendState === 'idle' &&
+      closings.sentFromHere(questionId),
+  );
   let closing = $derived(
     closed !== null
       ? QuestionClosingWording.of({
@@ -101,6 +114,58 @@
 
   $effect(() => {
     if (live !== undefined) held = live;
+  });
+
+  $effect.pre(() => {
+    const index = deck.cards.findIndex(
+      (candidate) => candidate.ask.questionId === questionId,
+    );
+    if (index !== -1) position = index;
+  });
+
+  afterNavigate(({ from }) => {
+    backHref = StudioRoutes.backHref({
+      from: from?.url ?? null,
+      origin: window.location.origin,
+      fallback: homeHref,
+    });
+  });
+
+  beforeNavigate(({ to, complete }) => {
+    if (
+      page.state.fromQuestions !== true ||
+      to === null ||
+      to.url.pathname.startsWith('/questions/') ||
+      live === undefined ||
+      closed !== null ||
+      sentHere
+    ) {
+      return;
+    }
+    void complete.then(() => {
+      stack.open({ questionId });
+    });
+  });
+
+  $effect(() => {
+    if (!sentHere) return;
+    const timer = setTimeout(() => {
+      const stop = StudioRoutes.after({
+        cards: untrack(() => deck.cards).filter(
+          (candidate) => closings.closing(candidate.ask.questionId) === null,
+        ),
+        sentId: questionId,
+        position,
+      });
+      if (stop.kind === 'studio') void goto(stop.href);
+      else if (stop.kind === 'home') void goto('/');
+      else {
+        void goto('/').then(() => {
+          stack.open({ questionId: stop.questionId });
+        });
+      }
+    }, sentPause);
+    return () => clearTimeout(timer);
   });
 
   $effect(() => comments.follow(stream));
