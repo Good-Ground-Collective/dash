@@ -35,6 +35,7 @@ export type WriteupReading = {
 export interface LayeredBodyViews {
   sectionText(kind: string, markdown: string): string;
   subsectionText(markdown: string): string;
+  detailsText(markdown: string): string;
   criteria(markdown: string): CriterionLine[];
   contextLineIndex(headMarkdown: string): number | undefined;
   writeup(markdown: string): WriteupReading;
@@ -50,7 +51,7 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
 
   sectionText(kind: string, markdown: string): string {
     if (kind === 'guidedWalkthrough' || kind === 'metadata') {
-      return this.detailsInner(markdown);
+      return this.detailsText(markdown);
     }
 
     return this.subsectionText(markdown);
@@ -157,7 +158,7 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
     return { malformed: false, value: mapping.data };
   }
 
-  private detailsInner(markdown: string): string {
+  detailsText(markdown: string): string {
     const afterSummary = markdown.search(/<\/summary>/i);
     const start =
       afterSummary === -1

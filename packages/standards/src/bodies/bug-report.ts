@@ -60,3 +60,8 @@ export const bugReport = new BodyFormatDefinition({
 });
 
 export type BugReport = z.infer<typeof bugReport.schema>;
+
+/** What the parser produces: a body whose required sections may be missing because the source did not have them. Every `BugReport` is one. */
+export type BugReportDraft = Omit<BugReport, 'sections'> & {
+  sections: Partial<BugReport['sections']>;
+};
