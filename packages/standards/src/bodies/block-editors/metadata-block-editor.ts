@@ -36,8 +36,28 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
         .map((line) => `${fence.indent}${line}`)
         .join(ending);
       const closing = fence.empty ? ending : '';
+      const character = markdown.charAt(fence.opening.at);
+      const run = this.fenceRun(
+        indented.split(ending),
+        character,
+        fence.opening.length,
+      );
+      const opening = run === undefined ? undefined : character.repeat(run);
 
-      return `${markdown.slice(0, fence.start)}${indented}${closing}${markdown.slice(fence.end)}`;
+      if (opening === undefined) {
+        return `${markdown.slice(0, fence.start)}${indented}${closing}${markdown.slice(fence.end)}`;
+      }
+
+      return [
+        markdown.slice(0, fence.opening.at),
+        opening,
+        markdown.slice(fence.opening.at + fence.opening.length, fence.start),
+        indented,
+        closing,
+        markdown.slice(fence.end, fence.closing.at),
+        opening,
+        markdown.slice(fence.closing.at + fence.closing.length),
+      ].join('');
     }
 
     return this.withNewFence(markdown, yaml, ending);
@@ -52,9 +72,30 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
     const lastLine = MarkdownLines.split(before).at(-1);
     const needsBlank = lastLine !== undefined && lastLine.trim() !== '';
     const lead = `${unterminated ? ending : ''}${needsBlank ? ending : ''}`;
-    const fence = ['```yaml', yaml, '```', ''].join(ending);
+    const run = this.fenceRun(yaml.split(ending), '`', 3) ?? 3;
+    const delimiter = '`'.repeat(run);
+    const fence = [`${delimiter}yaml`, yaml, delimiter, ''].join(ending);
 
     return `${before}${lead}${fence}${markdown.slice(at)}`;
+  }
+
+  /** The delimiter length that keeps `lines` from closing a fence of `character` and at least `length`, or `undefined` when no line would close it and the delimiters can stay. */
+  private fenceRun(
+    lines: string[],
+    character: string,
+    length: number,
+  ): number | undefined {
+    let longest = 0;
+
+    for (const line of lines) {
+      const run = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1];
+
+      if (run?.startsWith(character) && run.length >= length) {
+        longest = Math.max(longest, run.length);
+      }
+    }
+
+    return longest === 0 ? undefined : longest + 1;
   }
 
   private sorted(value: MetadataMapping): string {

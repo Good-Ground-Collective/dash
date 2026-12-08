@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { GrowthTimer } from '#src/bodies/__tests__/support/growth-timer.js';
+import { CountingProbe } from '#src/bodies/__tests__/support/counting-probe.js';
 import { FenceAwareMarkdownBlocks } from '#src/bodies/markdown-blocks.js';
 
 const scanner = new FenceAwareMarkdownBlocks({
   headingLevel: 2,
   detailsSummaries: [/walkthrough/i],
 });
+
+class Scans {
+  static count(markdown: string): CountingProbe {
+    const probe = new CountingProbe();
+
+    new FenceAwareMarkdownBlocks({
+      headingLevel: 2,
+      detailsSummaries: [/walkthrough/i],
+      probe,
+    }).scan(markdown);
+
+    return probe;
+  }
+}
 
 describe('FenceAwareMarkdownBlocks', () => {
   it('splits on headings of its level and keeps the preamble', () => {
@@ -42,14 +56,12 @@ describe('FenceAwareMarkdownBlocks', () => {
     ).toHaveLength(2);
   });
 
-  it('scans many unclosed details lines in linear time', () => {
-    expect(
-      GrowthTimer.ratio((size) => {
-        const markdown = '<details\n'.repeat(size);
+  it('scans many unclosed details lines in linear work', () => {
+    const count = (size: number): CountingProbe =>
+      Scans.count('<details\n'.repeat(size));
 
-        scanner.scan(markdown);
-      }, 4000),
-    ).toBeLessThan(8);
+    expect(count(2000).steps).toBeGreaterThan(2000);
+    expect(CountingProbe.isLinear(count(2000), count(8000))).toBe(true);
   });
 
   it('keeps every byte of many unclosed details lines', () => {
@@ -63,14 +75,12 @@ describe('FenceAwareMarkdownBlocks', () => {
     ).toBe(markdown);
   });
 
-  it('scans a heading with a long run of spaces in linear time', () => {
+  it('scans a heading with a long run of spaces in linear work', () => {
     const heading = (size: number) => `## a${' '.repeat(size)}b`;
+    const count = (size: number): CountingProbe => Scans.count(heading(size));
 
     expect(scanner.scan(heading(10))[0]?.heading).toBe(`a${' '.repeat(10)}b`);
-    expect(
-      GrowthTimer.ratio((size) => {
-        scanner.scan(heading(size));
-      }, 8000),
-    ).toBeLessThan(8);
+    expect(count(8000).characters).toBeGreaterThan(8000);
+    expect(CountingProbe.isLinear(count(8000), count(32000))).toBe(true);
   });
 });

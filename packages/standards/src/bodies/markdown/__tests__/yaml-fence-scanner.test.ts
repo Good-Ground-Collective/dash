@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { GrowthTimer } from '#src/bodies/__tests__/support/growth-timer.js';
-import { yamlFenceScanner } from '#src/bodies/markdown/yaml-fence-scanner.js';
+import { CountingProbe } from '#src/bodies/__tests__/support/counting-probe.js';
+import {
+  LineYamlFenceScanner,
+  yamlFenceScanner,
+} from '#src/bodies/markdown/yaml-fence-scanner.js';
 
 describe('yamlFenceScanner', () => {
   it('returns the content offsets of a yaml fence', () => {
@@ -58,13 +61,18 @@ describe('yamlFenceScanner', () => {
     expect(markdown.slice(fence?.start, fence?.end)).toBe('a: 1');
   });
 
-  it('scans one line of repeated fence openers in linear time', () => {
-    expect(
-      GrowthTimer.ratio((size) => {
-        yamlFenceScanner.find(
-          `<details><summary>LLM Context</summary>${'```yml'.repeat(size)}</details>`,
-        );
-      }, 20000),
-    ).toBeLessThan(8);
+  it('reads repeated fence openers on one line in linear work', () => {
+    const count = (size: number): CountingProbe => {
+      const probe = new CountingProbe();
+
+      new LineYamlFenceScanner(probe).find(
+        `<details><summary>LLM Context</summary>${'```yml'.repeat(size)}</details>`,
+      );
+
+      return probe;
+    };
+
+    expect(count(1000).characters).toBeGreaterThan(5000);
+    expect(CountingProbe.isLinear(count(1000), count(4000))).toBe(true);
   });
 });

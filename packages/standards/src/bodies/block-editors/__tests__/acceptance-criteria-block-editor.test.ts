@@ -26,6 +26,26 @@ describe('acceptanceCriteriaBlockEditor appending', () => {
     ).toBe('- [ ] multi\n  continued line\n- [ ] added\n');
   });
 
+  it('matches a reworded item by position', () => {
+    expect(
+      acceptanceCriteriaBlockEditor.edit('- [ ] a\n- [ ] b\n- [ ] c\n', [
+        item('a'),
+        item('renamed'),
+      ]),
+    ).toBe('- [ ] a\n- [ ] renamed\n');
+  });
+
+  it('rewords by position when the list does not get shorter', () => {
+    expect(
+      acceptanceCriteriaBlockEditor.edit('- [ ] a\n- [ ] b\n', [
+        item('b'),
+        item('c'),
+      ]),
+    ).toBe('- [ ] b\n- [ ] c\n');
+  });
+});
+
+describe('acceptanceCriteriaBlockEditor dropping a nested item', () => {
   it.each([
     ['LF', (text: string) => text],
     ['CRLF', crlf],
@@ -146,21 +166,24 @@ describe('acceptanceCriteriaBlockEditor dropping around other text', () => {
     ).toBe('  - [ ] nested\n    note nested\n- [ ] b\n');
   });
 
-  it('matches a reworded item by position', () => {
-    expect(
-      acceptanceCriteriaBlockEditor.edit('- [ ] a\n- [ ] b\n- [ ] c\n', [
-        item('a'),
-        item('renamed'),
-      ]),
-    ).toBe('- [ ] a\n- [ ] renamed\n');
-  });
-
-  it('rewords by position when the list does not get shorter', () => {
-    expect(
-      acceptanceCriteriaBlockEditor.edit('- [ ] a\n- [ ] b\n', [
-        item('b'),
-        item('c'),
-      ]),
-    ).toBe('- [ ] b\n- [ ] c\n');
-  });
+  it.each([
+    ['LF', (text: string) => text],
+    ['CRLF', crlf],
+  ])(
+    'keeps a sibling bullet when a nested criterion is dropped (%s)',
+    (_name, convert) => {
+      expect(
+        acceptanceCriteriaBlockEditor.edit(
+          convert(
+            '- [ ] Parent\n  - [ ] Nested\n  - Preserve this sibling bullet\n- [ ] Other\n',
+          ),
+          [item('Parent'), item('Other')],
+        ),
+      ).toBe(
+        convert(
+          '- [ ] Parent\n  - Preserve this sibling bullet\n- [ ] Other\n',
+        ),
+      );
+    },
+  );
 });

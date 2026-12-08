@@ -12,7 +12,7 @@ const blockStart =
 export type CriterionEdit = { text: string; done: boolean };
 
 /** Applies an edited checklist to an Acceptance Criteria block. A ticked box changes one character, a reworded item changes its own line, and prose between items stays where it is.
- * A dropped item is removed with its own continuation lines: the indented lines, lazy lines and fenced code that follow it. A nested `- [ ]` line is a criterion of its own, so it stays when its parent is dropped. When the list is shorter, items match by text first, so an unchanged item keeps its line and continuation, and only reworded items match by position. */
+ * A dropped item is removed with its own continuation lines: the indented lines, lazy lines and fenced code that follow it. A nested `- [ ]` line is a criterion of its own, so it stays when its parent is dropped, and a line at the item's own indentation or less, such as a sibling bullet, is never part of it. When the list is shorter, items match by text first, so an unchanged item keeps its line and continuation, and only reworded items match by position. */
 export interface AcceptanceCriteriaBlockEditor {
   edit(markdown: string, items: CriterionEdit[]): string;
 }
@@ -128,9 +128,22 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
     return plan;
   }
 
-  /** The index of the last line that belongs to the item at `start`: the indented lines, the lazy lines and everything inside a fence opened there, with the blank lines between them but none after the last. */
+  private indentOf(content: string): number {
+    let width = 0;
+
+    for (const character of content) {
+      if (character === ' ') width += 1;
+      else if (character === '\t') width += 4 - (width % 4);
+      else break;
+    }
+
+    return width;
+  }
+
+  /** The index of the last line that belongs to the item at `start`: the lines indented deeper than the item's own marker, the lazy lines and everything inside a fence opened there, with the blank lines between them but none after the last. */
   private continuationEnd(lines: string[], start: number): number {
     const fence = new MarkdownFence();
+    const marker = this.indentOf(MarkdownLines.content(lines[start] ?? ''));
     let end = start;
 
     for (let index = start + 1; index < lines.length; index += 1) {
@@ -139,7 +152,7 @@ export class ChecklistAcceptanceCriteriaBlockEditor implements AcceptanceCriteri
       if (!fence.open) {
         if (content.trim() === '') continue;
 
-        const indented = /^(?: {2,}|\t)/.test(content);
+        const indented = this.indentOf(content) > marker;
 
         if (!indented && (blockStart.test(content) || index > end + 1)) break;
       }
