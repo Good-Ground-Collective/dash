@@ -151,3 +151,19 @@ describe('validateLayeredBody on a malformed value', () => {
     );
   });
 });
+
+describe('validateLayeredBody closing hashes', () => {
+  it('accepts required headings written with closing hashes, byte for byte', () => {
+    const closed =
+      '## Problem Statement ##\n\nA problem.\n\n## Solution ##\n\nA solution.\n\n## Acceptance Criteria ##\n\n- [ ] A condition.\n\n';
+    const parsed = parseLayeredBody(closed);
+
+    expect(parsed.blocks.map((block) => block.kind)).toEqual([
+      'problemStatement',
+      'solution',
+      'acceptanceCriteria',
+    ]);
+    expect(validateLayeredBody(parsed)).toEqual({ ok: true, problems: [] });
+    expect(parsed.blocks.map((block) => block.markdown).join('')).toBe(closed);
+  });
+});

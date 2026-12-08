@@ -66,3 +66,24 @@ describe('FenceAwareMarkdownBlocks', () => {
     expect(segments[0]?.heading).toBe(`a${' '.repeat(200_000)}b`);
   }, 2000);
 });
+
+describe('FenceAwareMarkdownBlocks closing sequences', () => {
+  it('drops an optional closing sequence from the heading text and keeps the markdown', () => {
+    const cases: [string, string][] = [
+      ['## Solution ##\n', 'Solution'],
+      ['## Solution ##   \n', 'Solution'],
+      ['## Solution\t##\t\n', 'Solution'],
+      ['## ##\n', ''],
+      ['## C#\n', 'C#'],
+      ['## Solution#\n', 'Solution#'],
+      ['## Solution \\##\n', 'Solution \\##'],
+    ];
+
+    for (const [source, heading] of cases) {
+      const segments = scanner.scan(source);
+
+      expect(segments.map((segment) => segment.heading)).toEqual([heading]);
+      expect(segments.map((segment) => segment.markdown).join('')).toBe(source);
+    }
+  });
+});

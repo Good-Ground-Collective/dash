@@ -498,6 +498,8 @@ The JSON Schema for each format is generated with the message schemas into `sche
 | `technicalWriteup`        | no       | `{ context?, subsections }`, with a `{ heading, markdown }` for each level-3 heading such as Decisions or Deferred                                                                                |
 | `metadata`                | no       | The YAML of the LLM Context block, parsed                                                                                                                                                         |
 
+A heading matches by its text with trailing whitespace and an optional closing run of `#` (as in `## Solution ##`) removed; the block's `markdown` keeps them as written.
+
 A block's `kind` is one of `layeredBodyBlockKinds`: `preamble` (anything before the first heading), `problemStatement`, `solution`, `acceptanceCriteria`, `technicalWriteup`, `guidedWalkthrough`, `metadata` or `extra`. A level-2 section the format does not name is kept as an `extra` block, never rejected, so a body that predates the format still parses.
 
 The blocks are the source, and the views are derived from them. The renderer writes edits of three views back into their blocks: `metadata`, `technicalWriteup` and `acceptanceCriteriaItems`. Each is rendered only into an existing block of that kind and is ignored when the body has no such block, as with a body read back from Jira, which has no LLM Context block. `level` is read-only, and an edit to it is not rendered. The schema cannot check that they agree, because wire schemas avoid refinements (see Keeping schemas portable), so the parser that builds a body produces both.

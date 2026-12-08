@@ -139,16 +139,32 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     segments.push(segment);
   }
 
+  /** The heading text without trailing whitespace or an optional ATX closing sequence. */
   private trimmed(text: string | undefined): string | undefined {
     if (text === undefined) return undefined;
 
-    let end = text.length;
+    const end = this.withoutBlanks(text, text.length);
+    let hashes = end;
+
+    while (hashes > 0 && this.scanner.at(text, hashes - 1) === '#') {
+      hashes -= 1;
+    }
+
+    const closes =
+      hashes < end &&
+      (hashes === 0 || this.isBlankChar(this.scanner.at(text, hashes - 1)));
+
+    return text.slice(0, closes ? this.withoutBlanks(text, hashes) : end);
+  }
+
+  private withoutBlanks(text: string, from: number): number {
+    let end = from;
 
     while (end > 0 && this.isBlankChar(this.scanner.at(text, end - 1))) {
       end -= 1;
     }
 
-    return text.slice(0, end);
+    return end;
   }
 
   /** The heading text of an ATX heading at exactly this level, with its trailing whitespace still on. */
