@@ -124,7 +124,7 @@ function dashArtifactTextAnchors(config) {
     return code >= 0xdc00 && code <= 0xdfff;
   }
 
-  /** The up to `maxContext` characters before `start`, never opening on half of a surrogate pair. */
+  /** Up to `maxContext` UTF-16 code units before `start`, never opening on half of a surrogate pair. */
   function contextBefore(props) {
     const { text, start } = props;
     let from = Math.max(0, start - maxContext);
@@ -134,7 +134,7 @@ function dashArtifactTextAnchors(config) {
     return text.slice(from, start);
   }
 
-  /** The up to `maxContext` characters from `end`, never closing on half of a surrogate pair. */
+  /** Up to `maxContext` UTF-16 code units from `end`, never closing on half of a surrogate pair. */
   function contextAfter(props) {
     const { text, end } = props;
     let to = Math.min(text.length, end + maxContext);
