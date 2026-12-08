@@ -9,10 +9,7 @@
     type ArtifactVariantRef,
   } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
-  import {
-    StudioRoutes,
-    type StudioVisitState,
-  } from '#lib/artifacts/studio/studio-routes.ts';
+  import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import type { QuestionStackStart } from '#lib/questions/question-stack.ts';
@@ -97,7 +94,22 @@
     if (next !== undefined) currentId = next.ask.questionId;
   }
 
-  function openSheet(props: {
+  function openInStudio(props: {
+    card: OpenQuestion;
+    variant: ArtifactVariantRef;
+  }): void {
+    const state: App.PageState = { fromQuestions: true };
+    void goto(
+      StudioRoutes.href({
+        questionId: props.card.ask.questionId,
+        artifactId: props.variant.artifactId,
+      }),
+      { state },
+    );
+    onClose();
+  }
+
+  function openArtifact(props: {
     card: OpenQuestion;
     variant: ArtifactVariantRef | null;
     trigger: HTMLElement;
@@ -105,15 +117,7 @@
     const { card, trigger } = props;
     if (props.variant === null) return;
     if (StudioRoutes.opensStudio({ phone: phone.current })) {
-      const state: StudioVisitState = { fromQuestions: true };
-      void goto(
-        StudioRoutes.href({
-          questionId: card.ask.questionId,
-          artifactId: props.variant.artifactId,
-        }),
-        { state },
-      );
-      onClose();
+      openInStudio({ card, variant: props.variant });
       return;
     }
     sheet.open(
@@ -123,13 +127,13 @@
     onClose();
   }
 
-  function openBestVariant(props: {
+  function openBestArtifact(props: {
     card: OpenQuestion;
     draft: QuestionDraft;
     trigger: HTMLElement;
   }): void {
     const { card, draft } = props;
-    openSheet({
+    openArtifact({
       card,
       trigger: props.trigger,
       variant: ArtifactVariantChoices.requested({
@@ -154,7 +158,7 @@
       locked={attached.locked}
       phone={phone.current}
       onopen={canOpen
-        ? (variant, trigger) => openSheet({ card, variant, trigger })
+        ? (variant, trigger) => openArtifact({ card, variant, trigger })
         : null}
     />
   {/if}
@@ -246,7 +250,7 @@
                   artifacts: card.ask.artifacts ?? [],
                   phone: phone.current,
                 })
-                  ? (trigger) => openBestVariant({ card, draft, trigger })
+                  ? (trigger) => openBestArtifact({ card, draft, trigger })
                   : null}
                 onSend={() => sender.send({ question: card, draft })}
                 onLater={later}

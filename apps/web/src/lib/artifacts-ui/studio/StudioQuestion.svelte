@@ -44,7 +44,7 @@
   const phone = new MediaQuery('width < 40rem', false);
   const stack = getQuestionStack();
   const homeHref = NeedsYouPanelLink.href();
-  const sentPause = 1500;
+  const sentShownMs = 1500;
   const questionId = untrack(() => question.ask.questionId);
 
   const browserComments = HttpArtifactComments.inBrowser({
@@ -64,6 +64,7 @@
   /** Where Back returns: the page the person came from, else Needs you on Home. */
   let backHref = $state(homeHref);
   let position = 0;
+  let leavingLater = false;
 
   let live = $derived(
     deck.cards.find((candidate) => candidate.ask.questionId === questionId),
@@ -131,40 +132,32 @@
     });
   });
 
-  beforeNavigate(({ to, complete }) => {
+  beforeNavigate(({ type, to, complete }) => {
     if (
       page.state.fromQuestions !== true ||
       to === null ||
-      to.url.pathname.startsWith('/questions/') ||
+      leavingLater ||
+      !(
+        type === 'popstate' ||
+        StudioRoutes.isAt({ url: to.url, href: backHref })
+      ) ||
       live === undefined ||
       closed !== null ||
       sentHere
     ) {
       return;
     }
-    void complete.then(() => {
-      stack.open({ questionId });
-    });
+    void complete.then(
+      () => {
+        stack.open({ questionId });
+      },
+      () => undefined,
+    );
   });
 
   $effect(() => {
     if (!sentHere) return;
-    const timer = setTimeout(() => {
-      const stop = StudioRoutes.after({
-        cards: untrack(() => deck.cards).filter(
-          (candidate) => closings.closing(candidate.ask.questionId) === null,
-        ),
-        sentId: questionId,
-        position,
-      });
-      if (stop.kind === 'studio') void goto(stop.href);
-      else if (stop.kind === 'home') void goto('/');
-      else {
-        void goto('/').then(() => {
-          stack.open({ questionId: stop.questionId });
-        });
-      }
-    }, sentPause);
+    const timer = setTimeout(moveOnAfterSend, sentShownMs);
     return () => clearTimeout(timer);
   });
 
@@ -178,8 +171,42 @@
     }).start(),
   );
 
+  /** Goes to `href`, and tells whether it got there: a navigation that another one supersedes is not a failure to report. */
+  async function go(href: string): Promise<boolean> {
+    try {
+      await goto(href);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function moveOnAfterSend(): void {
+    const stop = StudioRoutes.after({
+      cards: untrack(() => deck.cards),
+      sentId: questionId,
+      position,
+      isWaiting: (waitingId) => closings.closing(waitingId) === null,
+    });
+
+    if (stop.kind === 'studio') void go(stop.href);
+    else if (stop.kind === 'home') void go('/');
+    else {
+      void go('/').then((arrived) => {
+        if (arrived) stack.open({ questionId: stop.questionId });
+      });
+    }
+  }
+
   function leave(): void {
-    void goto(backHref);
+    void go(backHref);
+  }
+
+  function later(): void {
+    leavingLater = true;
+    void go(backHref).then(() => {
+      leavingLater = false;
+    });
   }
 
   function send(): void {
@@ -200,7 +227,7 @@
           {now}
           {backHref}
           onsend={send}
-          onlater={leave}
+          onlater={later}
         />
       {/key}
     {/if}
@@ -221,7 +248,7 @@
             onBack={leave}
             onClose={leave}
             onSend={send}
-            onLater={leave}
+            onLater={later}
           />
         {/key}
       {:else}
@@ -229,7 +256,7 @@
           {artifact === null
             ? StudioWording.PHONE_NO_ARTIFACT
             : StudioWording.PHONE_WIDE_ONLY}
-          <a href={backHref}>{StudioWording.BACK}</a>
+          <a href={backHref}>{StudioWording.backLabel(backHref)}</a>
         </p>
       {/if}
     {/if}

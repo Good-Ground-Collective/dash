@@ -90,3 +90,45 @@ describe('StudioRoutes after Send', () => {
     ).toEqual({ kind: 'home' });
   });
 });
+
+describe('StudioRoutes choosing the next waiting question', () => {
+  it('skips a card that is no longer waiting and picks the first one still waiting after the sent card', () => {
+    const closed = { item, ask: { ...ask, questionId: 'closed' } };
+    const third = { item, ask: { ...ask, questionId: 'third' } };
+    const fourth = { item, ask: { ...ask, questionId: 'fourth' } };
+
+    expect(
+      StudioRoutes.after({
+        cards: [closed, sentCard, third, fourth],
+        sentId: 'sent',
+        position: 1,
+        isWaiting: (questionId) => questionId !== 'closed',
+      }),
+    ).toMatchObject({
+      kind: 'studio',
+      href: expect.stringContaining('/questions/third?'),
+    });
+  });
+
+  it('wraps round to a waiting card before the sent one', () => {
+    const first = { item, ask: { ...ask, questionId: 'first' } };
+
+    expect(
+      StudioRoutes.after({
+        cards: [first, sentCard],
+        sentId: 'sent',
+        position: 1,
+      }),
+    ).toMatchObject({ kind: 'studio' });
+  });
+
+  it('takes the card in the place of the sent one when it has already left the deck', () => {
+    expect(
+      StudioRoutes.after({
+        cards: [plainCard, artifactCard],
+        sentId: 'gone',
+        position: 1,
+      }),
+    ).toMatchObject({ kind: 'studio' });
+  });
+});

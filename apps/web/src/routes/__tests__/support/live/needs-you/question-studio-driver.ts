@@ -234,7 +234,8 @@ export class QuestionStudioDriver {
         | 'studio-two'
         | 'studio-single'
         | 'studio-document'
-        | 'studio-then-plain';
+        | 'studio-then-plain'
+        | 'studio-then-mockups';
       query?: string;
     } = {},
   ): Promise<void> {

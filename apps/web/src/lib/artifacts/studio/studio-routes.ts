@@ -1,16 +1,6 @@
 import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
+import type { StudioNextStop } from '#lib/artifacts/studio/studio-next-stop.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
-
-/** What the history entry of a Studio visit remembers, so Back can bring the question stack back when the visit began from it. */
-export interface StudioVisitState {
-  fromQuestions?: boolean;
-}
-
-/** Where the person goes once the answer from Studio has been sent. */
-export type StudioNextStop =
-  | { kind: 'studio'; href: string }
-  | { kind: 'modal'; questionId: string }
-  | { kind: 'home' };
 
 /** The places Open, Back and Send lead to around Studio. */
 export class StudioRoutes {
@@ -44,6 +34,12 @@ export class StudioRoutes {
     return `${from.pathname}${from.search}${from.hash}`;
   }
 
+  /** Whether `url` is the place `href`, a path with its query and hash, leads to. */
+  static isAt(props: { url: URL; href: string }): boolean {
+    const { url } = props;
+    return `${url.pathname}${url.search}${url.hash}` === props.href;
+  }
+
   /** The first artifact of the question that has a variant to show, which is what Studio opens. */
   static shownArtifactId(card: OpenQuestion): string | undefined {
     return (card.ask.artifacts ?? []).find(
@@ -51,17 +47,32 @@ export class StudioRoutes {
     )?.artifactId;
   }
 
-  /** The next waiting question after the one just sent. `cards` are the questions waiting, `position` is where the sent one stood so its successor takes that place. Studio when the next has an artifact to show, else the question modal on it, else Home. */
+  /** The next waiting question after the one just sent: the first card still waiting after the sent card's place in `cards`, the whole deck, wrapping round. `position` is where the sent card stood, used when it has already left the deck so its successor took that place. Studio when the next has an artifact to show, else the question modal on it, else Home. */
   static after(props: {
     cards: readonly OpenQuestion[];
     sentId: string;
     position: number;
+    /** Whether the question is still waiting for an answer, `true` for every question when not given. */
+    isWaiting?: (questionId: string) => boolean;
   }): StudioNextStop {
-    const waiting = props.cards.filter(
-      (card) => card.ask.questionId !== props.sentId,
-    );
-    const next = waiting[props.position % Math.max(waiting.length, 1)];
-    if (next === undefined) return { kind: 'home' };
+    const { cards, sentId } = props;
+    const isWaiting = props.isWaiting ?? (() => true);
+    const sentAt = cards.findIndex((card) => card.ask.questionId === sentId);
+    const start = sentAt === -1 ? props.position : sentAt + 1;
+    for (let step = 0; step < cards.length; step += 1) {
+      const next = cards[(start + step) % cards.length];
+      if (
+        next !== undefined &&
+        next.ask.questionId !== sentId &&
+        isWaiting(next.ask.questionId)
+      ) {
+        return StudioRoutes.stopAt(next);
+      }
+    }
+    return { kind: 'home' };
+  }
+
+  private static stopAt(next: OpenQuestion): StudioNextStop {
     const artifactId = StudioRoutes.shownArtifactId(next);
     return artifactId === undefined
       ? { kind: 'modal', questionId: next.ask.questionId }
