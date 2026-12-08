@@ -148,3 +148,20 @@ describe('metadataBlockEditor fence lengthening', () => {
     ).toBe(block('~~~yaml\nnotes: |-\n  a\n  ```\n  b\n~~~'));
   });
 });
+
+describe('metadataBlockEditor trailing newlines', () => {
+  it.each(['\n', '\r\n'])(
+    'keeps the trailing newlines of a block scalar for %j',
+    (eol) => {
+      const input = block('```yaml\nsize: ticket\n```\n').replaceAll('\n', eol);
+      const output = metadataBlockEditor.edit(input, { notes: 'a\n\n' });
+
+      expect(output).toContain('|+');
+      expect(layeredBodyViews.metadata(output)).toEqual({
+        malformed: false,
+        value: { notes: 'a\n\n' },
+      });
+      expect(output.match(/```/g)).toHaveLength(2);
+    },
+  );
+});

@@ -1,17 +1,9 @@
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
-import {
-  noScanProbe,
-  type ScanProbe,
-} from '#src/bodies/markdown/scan-probe.js';
 
 /** Tracks fenced code blocks line by line, so a heading or tag inside a fence is never read as structure. */
 export class MarkdownFence {
   private marker: string | undefined;
-  private readonly scan: LineScan;
-
-  constructor(probe: ScanProbe = noScanProbe) {
-    this.scan = new LineScan(probe);
-  }
+  private readonly scan = new LineScan();
 
   /** Whether the lines fed so far leave a fence unclosed. */
   get open(): boolean {

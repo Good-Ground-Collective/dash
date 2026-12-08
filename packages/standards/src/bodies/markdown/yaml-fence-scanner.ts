@@ -1,12 +1,8 @@
 import { LineScan, type DelimiterRun } from '#src/bodies/markdown/line-scan.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
-import {
-  noScanProbe,
-  type ScanProbe,
-} from '#src/bodies/markdown/scan-probe.js';
 
-/** Where the YAML of a fenced yaml block sits. `start` and `end` bound the content lines without the ending of the last one; they are equal when the fence has no content line. `indent` is the whitespace before the opening fence. */
+/** Where the YAML of a fenced yaml block sits. `start` and `end` bound the content lines including the ending of the last one, so no trailing newline of a block scalar is lost; they are equal when the fence has no content line. `indent` is the whitespace before the opening fence. */
 export type YamlFence = {
   start: number;
   end: number;
@@ -26,14 +22,10 @@ export interface YamlFenceScanner {
 
 /** Finds the first closed yaml fence by walking lines with `MarkdownFence`, so it opens and closes by the same rules as every other scan and costs one pass. */
 export class LineYamlFenceScanner implements YamlFenceScanner {
-  private readonly scan: LineScan;
-
-  constructor(private readonly probe: ScanProbe = noScanProbe) {
-    this.scan = new LineScan(probe);
-  }
+  private readonly scan = new LineScan();
 
   find(markdown: string): YamlFence | undefined {
-    const fence = new MarkdownFence(this.probe);
+    const fence = new MarkdownFence();
     let offset = 0;
     let candidate:
       { start: number; indent: string; opening: FenceRun } | undefined;
@@ -42,7 +34,6 @@ export class LineYamlFenceScanner implements YamlFenceScanner {
       const content = MarkdownLines.content(line);
       const wasOpen = fence.open;
 
-      this.probe.visit(line.length);
       fence.consume(content);
 
       if (!wasOpen && fence.open) {
@@ -57,18 +48,13 @@ export class LineYamlFenceScanner implements YamlFenceScanner {
                 opening: { at: offset + run.indent, length: run.length },
               };
       } else if (wasOpen && !fence.open && candidate !== undefined) {
-        const empty = offset === candidate.start;
-        const end = empty
-          ? offset
-          : offset - this.endingBefore(markdown, offset);
-
         const closer = this.scan.delimiter(content);
 
         return {
           start: candidate.start,
-          end,
+          end: offset,
           indent: candidate.indent,
-          empty,
+          empty: offset === candidate.start,
           opening: candidate.opening,
           closing: {
             at: offset + (closer?.indent ?? 0),
@@ -108,10 +94,6 @@ export class LineYamlFenceScanner implements YamlFenceScanner {
       this.scan.isPlainLine(content, after + 1)
       ? run
       : undefined;
-  }
-
-  private endingBefore(markdown: string, offset: number): number {
-    return markdown.charAt(offset - 2) === '\r' ? 2 : 1;
   }
 }
 

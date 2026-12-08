@@ -24,18 +24,14 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
     }
 
     const ending = MarkdownLines.dominantEnding(markdown);
-    const yaml = MarkdownLines.withEnding(
-      stringifyYaml(metadata).trimEnd(),
-      ending,
-    );
+    const yaml = MarkdownLines.withEnding(stringifyYaml(metadata), ending);
     const fence = yamlFenceScanner.find(markdown);
 
     if (fence !== undefined) {
       const indented = yaml
         .split(ending)
-        .map((line) => `${fence.indent}${line}`)
+        .map((line) => (line === '' ? line : `${fence.indent}${line}`))
         .join(ending);
-      const closing = fence.empty ? ending : '';
       const character = markdown.charAt(fence.opening.at);
       const run = this.fenceRun(
         indented.split(ending),
@@ -45,7 +41,7 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
       const opening = run === undefined ? undefined : character.repeat(run);
 
       if (opening === undefined) {
-        return `${markdown.slice(0, fence.start)}${indented}${closing}${markdown.slice(fence.end)}`;
+        return `${markdown.slice(0, fence.start)}${indented}${markdown.slice(fence.end)}`;
       }
 
       return [
@@ -53,7 +49,6 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
         opening,
         markdown.slice(fence.opening.at + fence.opening.length, fence.start),
         indented,
-        closing,
         markdown.slice(fence.end, fence.closing.at),
         opening,
         markdown.slice(fence.closing.at + fence.closing.length),
@@ -74,7 +69,7 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
     const lead = `${unterminated ? ending : ''}${needsBlank ? ending : ''}`;
     const run = this.fenceRun(yaml.split(ending), '`', 3) ?? 3;
     const delimiter = '`'.repeat(run);
-    const fence = [`${delimiter}yaml`, yaml, delimiter, ''].join(ending);
+    const fence = `${delimiter}yaml${ending}${yaml}${delimiter}${ending}`;
 
     return `${before}${lead}${fence}${markdown.slice(at)}`;
   }

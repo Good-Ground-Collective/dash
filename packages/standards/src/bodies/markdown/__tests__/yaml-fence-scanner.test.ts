@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { CountingProbe } from '#src/bodies/__tests__/support/counting-probe.js';
-import {
-  LineYamlFenceScanner,
-  yamlFenceScanner,
-} from '#src/bodies/markdown/yaml-fence-scanner.js';
+import { yamlFenceScanner } from '#src/bodies/markdown/yaml-fence-scanner.js';
 
 describe('yamlFenceScanner', () => {
   it('returns the content offsets of a yaml fence', () => {
     const markdown = 'a\n```yaml\nsize: epic\nx: 1\n```\nb\n';
     const fence = yamlFenceScanner.find(markdown);
 
-    expect(markdown.slice(fence?.start, fence?.end)).toBe('size: epic\nx: 1');
+    expect(markdown.slice(fence?.start, fence?.end)).toBe('size: epic\nx: 1\n');
     expect(fence?.empty).toBe(false);
   });
 
@@ -19,7 +15,7 @@ describe('yamlFenceScanner', () => {
     const markdown = '  ~~~yml\n  size: ticket\n   ~~~\n';
     const fence = yamlFenceScanner.find(markdown);
 
-    expect(markdown.slice(fence?.start, fence?.end)).toBe('  size: ticket');
+    expect(markdown.slice(fence?.start, fence?.end)).toBe('  size: ticket\n');
     expect(fence?.indent).toBe('  ');
   });
 
@@ -27,7 +23,7 @@ describe('yamlFenceScanner', () => {
     const markdown = '```yaml\nsize: epic\n ```\n';
     const fence = yamlFenceScanner.find(markdown);
 
-    expect(markdown.slice(fence?.start, fence?.end)).toBe('size: epic');
+    expect(markdown.slice(fence?.start, fence?.end)).toBe('size: epic\n');
   });
 
   it('does not open on a fence indented by four spaces', () => {
@@ -54,25 +50,30 @@ describe('yamlFenceScanner', () => {
     expect(fence?.end).toBe(fence?.start);
   });
 
-  it('excludes the CRLF of the last content line', () => {
+  it('includes the CRLF of the last content line', () => {
     const markdown = '```yaml\r\na: 1\r\n```\r\n';
     const fence = yamlFenceScanner.find(markdown);
 
-    expect(markdown.slice(fence?.start, fence?.end)).toBe('a: 1');
+    expect(markdown.slice(fence?.start, fence?.end)).toBe('a: 1\r\n');
   });
 
-  it('reads repeated fence openers on one line in linear work', () => {
-    const count = (size: number): CountingProbe => {
-      const probe = new CountingProbe();
+  it('reaches the yml opening match of a line with 240,000 characters of repeated yml text within the time limit', () => {
+    const markdown = `<details><summary>LLM Context</summary>\n~~~yml ${'yml`'.repeat(60_000)}\na: 1\n~~~\n</details>`;
+    const fence = yamlFenceScanner.find(markdown);
 
-      new LineYamlFenceScanner(probe).find(
-        `<details><summary>LLM Context</summary>${'```yml'.repeat(size)}</details>`,
-      );
+    expect(markdown.slice(fence?.start, fence?.end)).toBe('a: 1\n');
+  }, 2000);
 
-      return probe;
-    };
+  it('finds a yml fence whose info string is 300,000 characters of repeated openers within the time limit', () => {
+    const markdown = `~~~yml ${'~~~yml '.repeat(50_000)}\na: 1\n~~~\n`;
+    const fence = yamlFenceScanner.find(markdown);
 
-    expect(count(1000).characters).toBeGreaterThan(5000);
-    expect(CountingProbe.isLinear(count(1000), count(4000))).toBe(true);
-  });
+    expect(markdown.slice(fence?.start, fence?.end)).toBe('a: 1\n');
+  }, 2000);
+
+  it('does not open a backtick fence whose info string holds 300,000 characters of backticks', () => {
+    const markdown = `\`\`\`yml ${'```yml'.repeat(50_000)}\na: 1\n\`\`\`\n`;
+
+    expect(yamlFenceScanner.find(markdown)).toBe(undefined);
+  }, 2000);
 });

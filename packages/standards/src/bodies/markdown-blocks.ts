@@ -3,10 +3,6 @@ import { z } from 'zod';
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
-import {
-  noScanProbe,
-  type ScanProbe,
-} from '#src/bodies/markdown/scan-probe.js';
 
 /** One run of lines. `preamble` is whatever precedes the first boundary, `heading` is a heading with its content, `details` is a standalone `<details>` block with the blank lines after it, and `tail` is non-blank text that follows a `details` block before the next heading. */
 export type MarkdownSegment = {
@@ -33,10 +29,6 @@ const fenceAwareMarkdownBlocksPropsSchema = z.object({
     .describe(
       'A `<details>` block whose summary matches one of these is its own segment. Any other `<details>` block stays inside the segment it appears in.',
     ),
-  probe: z
-    .custom<ScanProbe>()
-    .default(noScanProbe)
-    .describe('Receives the characters each scan step reads.'),
 });
 
 export type FenceAwareMarkdownBlocksProps = z.input<
@@ -53,7 +45,6 @@ type OpenSegment = {
 export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
   private readonly headingLevel: number;
   private readonly detailsSummaries: RegExp[];
-  private readonly probe: ScanProbe;
   private readonly scanner: LineScan;
 
   constructor(props: FenceAwareMarkdownBlocksProps) {
@@ -61,14 +52,13 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
 
     this.headingLevel = parsed.headingLevel;
     this.detailsSummaries = parsed.detailsSummaries;
-    this.probe = parsed.probe;
-    this.scanner = new LineScan(parsed.probe);
+    this.scanner = new LineScan();
   }
 
   scan(markdown: string): MarkdownSegment[] {
     const lines = MarkdownLines.split(markdown);
     const segments: MarkdownSegment[] = [];
-    const fence = new MarkdownFence(this.probe);
+    const fence = new MarkdownFence();
     const detailsEnds = this.detailsEnds(lines);
     let open: OpenSegment | undefined;
     let index = 0;
@@ -76,8 +66,6 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     while (index < lines.length) {
       const line = lines[index] ?? '';
       const content = MarkdownLines.content(line);
-
-      this.probe.visit(line.length);
 
       const inFence = fence.consume(content);
       const heading = inFence
@@ -101,8 +89,6 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
       }
 
       const details = lines.slice(index, end + 1).join('');
-
-      this.probe.visit(details.length);
 
       const summary = this.matchedSummary(details);
 
@@ -187,8 +173,6 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
   }
 
   private isBlank(line: string): boolean {
-    this.scanner.visit(line.length);
-
     return MarkdownLines.isBlank(line);
   }
 
@@ -200,13 +184,11 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
   private detailsEnds(lines: string[]): Map<number, number> {
     const ends = new Map<number, number>();
     const pending: { line: number; baseline: number }[] = [];
-    const fence = new MarkdownFence(this.probe);
+    const fence = new MarkdownFence();
     let depth = 0;
 
     lines.forEach((line, index) => {
       const text = MarkdownLines.content(line);
-
-      this.probe.visit(line.length);
 
       if (fence.consume(text)) return;
 
@@ -247,8 +229,6 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     if (end < 0) return undefined;
 
     const summary = details.slice(start + opener.length, end).trim();
-
-    this.scanner.visit(summary.length);
 
     return this.detailsSummaries.some((pattern) => pattern.test(summary))
       ? summary

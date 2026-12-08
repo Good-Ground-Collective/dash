@@ -1,8 +1,3 @@
-import {
-  noScanProbe,
-  type ScanProbe,
-} from '#src/bodies/markdown/scan-probe.js';
-
 /** A run of three or more backticks or tildes after up to three spaces of indent. */
 export type DelimiterRun = {
   indent: number;
@@ -12,18 +7,9 @@ export type DelimiterRun = {
   end: number;
 };
 
-/** Reads a line one character at a time and reports every character it examines to the probe, so the work done inside a line is counted rather than hidden in a regular expression. */
+/** Reads a line one character at a time, so the work done inside a line is linear and is not hidden in a backtracking regular expression. */
 export class LineScan {
-  constructor(private readonly probe: ScanProbe = noScanProbe) {}
-
-  /** Reports characters read by work that is not done through this class, such as a split or a join. */
-  visit(characters: number): void {
-    this.probe.visit(characters);
-  }
-
   at(text: string, index: number): string {
-    this.probe.visit(1);
-
     return text.charAt(index);
   }
 
@@ -80,13 +66,13 @@ export class LineScan {
     return true;
   }
 
-  /** Whether no line terminator occurs from `from` on, which is what a regular expression's `.*` requires. */
+  /** Whether the text from `from` to the end holds no line terminator, matching what a regular expression's `.*` would accept; this treats U+2028 and U+2029 as terminators too. */
   isPlainLine(text: string, from: number): boolean {
     for (let index = from; index < text.length; index += 1) {
       const char = this.at(text, index);
 
       if (char === '\r' || char === '\n') return false;
-      if (char === ' ' || char === ' ') return false;
+      if (char === '\u2028' || char === '\u2029') return false;
     }
 
     return true;
