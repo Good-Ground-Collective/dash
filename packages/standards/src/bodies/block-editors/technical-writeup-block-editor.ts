@@ -1,4 +1,4 @@
-import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
+import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
 import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
 import {
   FenceAwareMarkdownBlocks,
@@ -63,7 +63,7 @@ export class SubsectionTechnicalWriteupBlockEditor implements TechnicalWriteupBl
   ): boolean {
     return (
       current.heading === wanted.heading &&
-      markdownDetails.subsectionText(current.markdown) === wanted.markdown
+      markdownSections.subsectionText(current.markdown) === wanted.markdown
     );
   }
 

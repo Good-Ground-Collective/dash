@@ -1,6 +1,7 @@
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
+import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
 export type TicketReading = {
@@ -64,7 +65,7 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
   }
 
   why(markdown: string): string {
-    return markdownDetails.subsectionText(markdown);
+    return markdownSections.subsectionText(markdown);
   }
 
   /** The text inside the details wrapper when the section opens with one, otherwise the section text. */

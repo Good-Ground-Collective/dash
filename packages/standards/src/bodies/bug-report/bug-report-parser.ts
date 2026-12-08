@@ -1,6 +1,7 @@
 import { type BugReport, type BugReportDraft } from '#src/bodies/bug-report.js';
 import { markdownChecklist } from '#src/bodies/markdown/markdown-checklist.js';
 import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
+import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
 import { markdownMetadata } from '#src/bodies/markdown/markdown-metadata.js';
 import {
   FenceAwareMarkdownBlocks,
@@ -133,7 +134,7 @@ export class ScannerBugReportParser implements BugReportParser {
   ): string {
     return key === 'reproductionNotes'
       ? markdownDetails.detailsText(markdown)
-      : markdownDetails.subsectionText(markdown);
+      : markdownSections.subsectionText(markdown);
   }
 }
 

@@ -7,6 +7,7 @@ import {
   markdownChecklist,
 } from '#src/bodies/markdown/markdown-checklist.js';
 import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
+import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 import {
@@ -42,7 +43,7 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
       return markdownDetails.detailsText(markdown);
     }
 
-    return markdownDetails.subsectionText(markdown);
+    return markdownSections.subsectionText(markdown);
   }
 
   criteria(markdown: string): CriterionLine[] {
@@ -81,7 +82,7 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
         .filter((segment) => segment.kind === 'heading')
         .map((segment) => ({
           heading: segment.heading ?? '',
-          markdown: markdownDetails.subsectionText(segment.markdown),
+          markdown: markdownSections.subsectionText(segment.markdown),
         })),
     };
 
