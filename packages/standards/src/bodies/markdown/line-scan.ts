@@ -112,28 +112,6 @@ export class LineScan {
     return -1;
   }
 
-  /** How many times `literal` occurs, not overlapping. With `wordEnd`, the character after it must not continue a word. */
-  count(text: string, literal: string, wordEnd = false): number {
-    let found = 0;
-    let index = 0;
-
-    while (index + literal.length <= text.length) {
-      const end = index + literal.length;
-
-      if (
-        this.literalAt(text, index, literal) &&
-        !(wordEnd && /\w/.test(this.at(text, end)))
-      ) {
-        found += 1;
-        index = end;
-      } else {
-        index += 1;
-      }
-    }
-
-    return found;
-  }
-
   /** For each backtick run in the line from `from` that is followed by a run of the same length, the index just past that closing run. */
   codeSpans(content: string, from: number): Map<number, number> {
     const runs: { start: number; length: number }[] = [];
