@@ -65,6 +65,7 @@
   let backHref = $state(homeHref);
   let position = 0;
   let leavingLater = false;
+  let leavingBack = false;
 
   let live = $derived(
     deck.cards.find((candidate) => candidate.ask.questionId === questionId),
@@ -133,14 +134,13 @@
   });
 
   beforeNavigate(({ type, to, complete }) => {
+    const back = leavingBack;
+    leavingBack = false;
     if (
       page.state.fromQuestions !== true ||
       to === null ||
       leavingLater ||
-      !(
-        type === 'popstate' ||
-        StudioRoutes.isAt({ url: to.url, href: backHref })
-      ) ||
+      !(type === 'popstate' || back) ||
       live === undefined ||
       closed !== null ||
       sentHere
@@ -198,7 +198,13 @@
     }
   }
 
+  /** Marks the navigation about to start as Back, the only one besides the browser's own back that reopens the question. */
+  function back(): void {
+    leavingBack = true;
+  }
+
   function leave(): void {
+    back();
     void go(backHref);
   }
 
@@ -226,6 +232,7 @@
           {comments}
           {now}
           {backHref}
+          onback={back}
           onsend={send}
           onlater={later}
         />
@@ -256,7 +263,9 @@
           {artifact === null
             ? StudioWording.PHONE_NO_ARTIFACT
             : StudioWording.PHONE_WIDE_ONLY}
-          <a href={backHref}>{StudioWording.backLabel(backHref)}</a>
+          <a href={backHref} onclick={back}>
+            {StudioWording.backLabel(backHref)}
+          </a>
         </p>
       {/if}
     {/if}

@@ -144,6 +144,21 @@ test('a top-nav link from a Studio opened from the stack does not open the quest
   await expect(studio.stack.dialog()).toHaveCount(0);
 });
 
+test('the Home link in the top nav from a Studio opened from the stack on Home does not open the question modal', async () => {
+  await studio.stack.open('ok', 'studio');
+  await studio.stack.dialog().getByRole('button', open).click();
+  await expect(studio.studio()).toBeVisible();
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Home' })
+    .click();
+
+  await expect(page).toHaveURL(/\/$/u);
+  await expect(studio.studio()).toHaveCount(0);
+  await expect(studio.stack.dialog()).toHaveCount(0);
+});
+
 test('Back during the pause after Send does not reopen the answered question', async () => {
   await studio.stack.open('ok', 'studio');
   await studio.stack.dialog().getByRole('button', open).click();

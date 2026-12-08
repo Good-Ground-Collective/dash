@@ -34,12 +34,6 @@ export class StudioRoutes {
     return `${from.pathname}${from.search}${from.hash}`;
   }
 
-  /** Whether `url` is the place `href`, a path with its query and hash, leads to. */
-  static isAt(props: { url: URL; href: string }): boolean {
-    const { url } = props;
-    return `${url.pathname}${url.search}${url.hash}` === props.href;
-  }
-
   /** The first artifact of the question that has a variant to show, which is what Studio opens. */
   static shownArtifactId(card: OpenQuestion): string | undefined {
     return (card.ask.artifacts ?? []).find(

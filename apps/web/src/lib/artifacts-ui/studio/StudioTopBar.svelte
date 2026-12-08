@@ -15,6 +15,7 @@
     card,
     now,
     backHref,
+    onback,
     model,
     onview,
     onwidth,
@@ -25,6 +26,7 @@
     card: OpenQuestion;
     now: Date;
     backHref: string;
+    onback: () => void;
     /** `null` when the question has no artifact. */
     model: StudioModel | null;
     onview: (choice: StudioViewChoice) => void;
@@ -39,7 +41,21 @@
 </script>
 
 <header class="bar" data-part="studio-top-bar">
-  <a class="back" href={backHref}>
+  <a
+    class="back"
+    href={backHref}
+    onclick={(event) => {
+      if (
+        event.button === 0 &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey
+      ) {
+        onback();
+      }
+    }}
+  >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="m15 18-6-6 6-6" />
     </svg>
