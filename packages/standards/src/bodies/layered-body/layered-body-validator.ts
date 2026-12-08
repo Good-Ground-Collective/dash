@@ -1,3 +1,5 @@
+import { type z } from 'zod';
+
 import {
   layeredBody,
   type LayeredBodyDraft,
@@ -19,6 +21,13 @@ export interface LayeredBodyValidator {
   validate(body: LayeredBodyDraft): LayeredBodyValidation;
 }
 
+const derivedViews = new Set([
+  'sections',
+  'acceptanceCriteriaItems',
+  'technicalWriteup',
+  'metadata',
+]);
+
 const requiredSections = [
   ['problemStatement', 'Problem Statement'],
   ['solution', 'Solution'],
@@ -34,25 +43,44 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
       ...this.metadataProblems(rendered),
     ];
     const reported = new Set(problems.map(({ section }) => section));
-    const parsed = layeredBody.schema.safeParse(body);
+    const issues = [...this.inputIssues(body), ...this.viewIssues(rendered)];
 
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        const isSection = issue.path[0] === 'sections';
-        const section = String(issue.path[isSection ? 1 : 0] ?? 'body');
-        const detail = issue.path.slice(isSection ? 2 : 1).join('.');
+    for (const issue of issues) {
+      const isSection = issue.path[0] === 'sections';
+      const section = String(issue.path[isSection ? 1 : 0] ?? 'body');
+      const detail = issue.path.slice(isSection ? 2 : 1).join('.');
 
-        if (reported.has(section)) continue;
+      if (reported.has(section)) continue;
 
-        problems.push({
-          section,
-          message:
-            detail === '' ? issue.message : `${detail}: ${issue.message}`,
-        });
-      }
+      problems.push({
+        section,
+        message: detail === '' ? issue.message : `${detail}: ${issue.message}`,
+      });
     }
 
     return { ok: problems.length === 0, problems };
+  }
+
+  /** Issues in the input as the caller wrote it, leaving out the views the renderer rewrites. */
+  private inputIssues(body: LayeredBodyDraft): z.core.$ZodIssue[] {
+    const parsed = layeredBody.schema.safeParse(body);
+
+    return parsed.success
+      ? []
+      : parsed.error.issues.filter(
+          ({ path }) => !derivedViews.has(String(path[0])),
+        );
+  }
+
+  /** Issues in the views of the rendered-and-reparsed body, which is what the caller's edits become. */
+  private viewIssues(rendered: LayeredBodyDraft): z.core.$ZodIssue[] {
+    const parsed = layeredBody.schema.safeParse(rendered);
+
+    return parsed.success
+      ? []
+      : parsed.error.issues.filter(({ path }) =>
+          derivedViews.has(String(path[0])),
+        );
   }
 
   private requiredSectionProblems(

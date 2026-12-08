@@ -245,9 +245,12 @@ describe('renderLayeredBody remediation edits', () => {
 
     body.acceptanceCriteriaItems.push({ text: 'a', done: false });
 
-    expect(
-      parseLayeredBody(renderLayeredBody(body)).acceptanceCriteriaItems,
-    ).toEqual([{ text: 'a', done: false }]);
+    const rendered = renderLayeredBody(body);
+
+    expect(rendered).toBe('## Acceptance Criteria\n\n- [ ] a\n\nSome prose\n');
+    expect(parseLayeredBody(rendered).acceptanceCriteriaItems).toEqual([
+      { text: 'a', done: false },
+    ]);
   });
 });
 
@@ -295,5 +298,34 @@ describe('renderLayeredBody metadata block edits', () => {
     expect(metadataBlockEditor.edit(input, { size: 'epic' })).toBe(
       `${input}\n\n\`\`\`yaml\nsize: epic\n\`\`\`\n`,
     );
+  });
+});
+
+describe('empty yaml fences', () => {
+  const cases = [
+    ['backtick LF', '```', '\n'],
+    ['tilde LF', '~~~', '\n'],
+    ['backtick CRLF', '```', '\r\n'],
+    ['tilde CRLF', '~~~', '\r\n'],
+  ] as const;
+
+  it.each(cases)('fills a %s fence in place', (_name, marker, eol) => {
+    const head = `## Solution${eol}${eol}s${eol}${eol}<details>${eol}<summary>LLM Context</summary>${eol}<!-- flight-rules:metadata -->${eol}${eol}`;
+    const tail = `${eol}</details>${eol}`;
+    const source = `${head}${marker}yaml${eol}${marker}${eol}${tail}`;
+    const body = parseLayeredBody(source);
+
+    expect(body.metadata).toEqual({});
+    expect(renderLayeredBody(body)).toBe(source);
+
+    body.metadata = { size: 'epic' };
+
+    const rendered = renderLayeredBody(body);
+
+    expect(rendered).toBe(
+      `${head}${marker}yaml${eol}size: epic${eol}${marker}${eol}${tail}`,
+    );
+    expect(rendered.split(marker).length - 1).toBe(2);
+    expect(parseLayeredBody(rendered).metadata).toEqual({ size: 'epic' });
   });
 });

@@ -97,4 +97,28 @@ describe('validateLayeredBody after an edit', () => {
       validateLayeredBody(body).problems.map(({ section }) => section),
     ).not.toContain('metadata');
   });
+
+  it('accepts a checklist item added to an empty Acceptance Criteria', () => {
+    const source =
+      '## Problem Statement\n\nA problem.\n\n## Solution\n\nA solution.\n\n## Acceptance Criteria\n\n';
+    const body = parseLayeredBody(source);
+
+    expect(validateLayeredBody(body).problems.map((p) => p.section)).toEqual([
+      'acceptanceCriteria',
+    ]);
+
+    body.acceptanceCriteriaItems.push({ text: 'a', done: false });
+
+    expect(validateLayeredBody(body)).toEqual({ ok: true, problems: [] });
+  });
+
+  it('still rejects a block of the wrong shape', () => {
+    const body = parseLayeredBody(required);
+    const [first] = body.blocks;
+
+    if (first === undefined) throw new Error('fixture has no blocks');
+    Object.assign(first, { kind: 'nonsense' });
+
+    expect(validateLayeredBody(body).ok).toBe(false);
+  });
 });

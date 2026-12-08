@@ -33,8 +33,9 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
     if (fence !== null) {
       const yamlStart = fence.index + fence[0].indexOf('\n') + 1;
       const yamlEnd = yamlStart + (fence[2] ?? '').length;
+      const closing = fence[2] === undefined ? ending : '';
 
-      return `${markdown.slice(0, yamlStart)}${yaml}${markdown.slice(yamlEnd)}`;
+      return `${markdown.slice(0, yamlStart)}${yaml}${closing}${markdown.slice(yamlEnd)}`;
     }
 
     return this.withNewFence(markdown, yaml, ending);
