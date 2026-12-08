@@ -126,6 +126,24 @@ describe('a selection that ends or repeats', () => {
     expect(suffix.startsWith(' word')).toBe(true);
   });
 
+  it('forgets a selection the parent clears, so the same passage can be selected again', async () => {
+    await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
+
+    session.framed.receive({
+      data: { type: 'clear-selection' },
+      fromParent: true,
+    });
+    await session.framed.settled();
+    await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
+
+    expect(session.selectionMessages().map(({ type }) => type)).toEqual([
+      'text-selected',
+      'text-selected',
+    ]);
+  });
+});
+
+describe('context cut at 200 characters', () => {
   it('never opens the prefix on half of an emoji at the 200 character cut', async () => {
     session.show(`😀${'a'.repeat(198)} target\n`);
 
@@ -148,19 +166,23 @@ describe('a selection that ends or repeats', () => {
     expect(suffix.isWellFormed()).toBe(true);
   });
 
-  it('forgets a selection the parent clears, so the same passage can be selected again', async () => {
-    await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
+  it('keeps a whole emoji that opens the prefix exactly at the 200 character cut', async () => {
+    session.show(`😀${'a'.repeat(197)} target\n`);
 
-    session.framed.receive({
-      data: { type: 'clear-selection' },
-      fromParent: true,
-    });
-    await session.framed.settled();
-    await session.selectWithin({ selector: 'h1', from: 0, to: 7 });
+    await session.selectWithin({ selector: 'main > p', from: 200, to: 206 });
 
-    expect(session.selectionMessages().map(({ type }) => type)).toEqual([
-      'text-selected',
-      'text-selected',
-    ]);
+    const { quote, prefix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(prefix).toBe(`😀${'a'.repeat(197)} `);
+  });
+
+  it('keeps a whole emoji that closes the suffix exactly at the 200 character cut', async () => {
+    session.show(`target ${'a'.repeat(197)}😀\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 0, to: 6 });
+
+    const { quote, suffix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(suffix).toBe(` ${'a'.repeat(197)}😀`);
   });
 });
