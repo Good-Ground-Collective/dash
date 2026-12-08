@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
   import type { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
+  import type { PassageCommentSvelte } from '#lib/artifacts/passages/passage-comment.svelte.ts';
   import { ArtifactPins } from '#lib/artifacts/artifact-pins.ts';
+  import { ArtifactTextPins } from '#lib/artifacts/passages/artifact-text-pins.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
   import { StudioWidths } from '#lib/artifacts/studio/studio-widths.ts';
@@ -10,6 +12,7 @@
   import ArtifactCommentComposer from '#lib/artifacts-ui/ArtifactCommentComposer.svelte';
   import ArtifactFrame from '#lib/artifacts-ui/ArtifactFrame.svelte';
   import ArtifactPickerBar from '#lib/artifacts-ui/ArtifactPickerBar.svelte';
+  import ArtifactSelectionBar from '#lib/artifacts-ui/ArtifactSelectionBar.svelte';
   import ArtifactSheetTabs from '#lib/artifacts-ui/ArtifactSheetTabs.svelte';
   import type { NeedsYouAskArtifact } from '#lib/needs-you/needs-you-ask-contracts.ts';
 
@@ -21,6 +24,7 @@
     phone,
     comments,
     commenting,
+    passages,
     posting,
     postFailed,
     updatedTo,
@@ -30,6 +34,7 @@
     oncomment,
     onescape,
     onpostcomment,
+    onpostpassage,
   }: {
     artifact: NeedsYouAskArtifact;
     /** The variant showing, `undefined` when the artifact has none. */
@@ -40,10 +45,14 @@
     /** The comments on the artifact, whose pinned ones the frame draws. */
     comments: readonly ArtifactComment[];
     commenting: CommentPickerSvelte;
+    /** The passage of a document selected for a comment, and the one a comment is being written on. */
+    passages: PassageCommentSvelte;
     posting: boolean;
     postFailed: boolean;
     /** Posts a comment on the element the person picked. Resolves whether Mission Control took it. */
     onpostcomment: (body: string) => Promise<boolean>;
+    /** Posts a comment on the passage the person selected. Resolves whether Mission Control took it. */
+    onpostpassage: (body: string) => Promise<boolean>;
     /** The version the frame was just updated to, `null` while it hasn't been. */
     updatedTo: number | null;
     /** What the artifact last proposed that the person hasn't touched since. */
@@ -56,6 +65,11 @@
 
   const panelId = $props.id();
   let reading = $derived(StudioWidths.reads(artifact));
+
+  function forget(variantKey: string): void {
+    commenting.forget(variantKey);
+    passages.forget(variantKey);
+  }
 
   let focusPin = $derived(
     commenting.focus?.target === 'pin'
@@ -119,8 +133,14 @@
             variantKey: variant.key,
           })}
           {focusPin}
-          onloaded={() => commenting.forget(variant.key)}
-          onclosed={() => commenting.forget(variant.key)}
+          textPins={ArtifactTextPins.of({
+            comments,
+            artifactId: artifact.artifactId,
+            variantKey: variant.key,
+          })}
+          clearSelection={passages.clearTick}
+          onloaded={() => forget(variant.key)}
+          onclosed={() => forget(variant.key)}
           onpicked={(anchor) =>
             commenting.pick({
               variantKey: variant.key,
@@ -130,8 +150,24 @@
           onpinsresolved={(report) =>
             commenting.report({ variantKey: variant.key, report })}
           onpin={(number) => commenting.focusThread(number)}
+          ontextselected={({ textAnchor, box }) =>
+            passages.select({
+              variantKey: variant.key,
+              version: artifact.version,
+              textAnchor,
+              box,
+            })}
+          ontextcleared={() => passages.release(variant.key)}
+          ontextpinsresolved={(report) =>
+            passages.report({ variantKey: variant.key, report })}
         />
       {/key}
+    {/if}
+    {#if passages.selection !== null && passages.selection.variantKey === variant?.key}
+      <ArtifactSelectionBar
+        quote={passages.selection.textAnchor.quote}
+        onbegin={() => passages.begin()}
+      />
     {/if}
   </div>
   {#if commenting.pickerOn}
@@ -173,6 +209,27 @@
       failed={postFailed}
       onpost={onpostcomment}
       oncancel={() => commenting.cancel()}
+    />
+  </ArtifactCommentBottomSheet>
+{/if}
+
+{#if passages.pending !== null && variant !== undefined}
+  {@const writing = passages.pending}
+  {@const where = StudioWording.frameTitle(variant, artifact.variants)}
+  <ArtifactCommentBottomSheet
+    label={ArtifactsWording.commentOn(where)}
+    oncancel={() => passages.cancel()}
+  >
+    <ArtifactCommentComposer
+      {where}
+      snippet={writing.textAnchor.quote}
+      subject="passage"
+      {agent}
+      version={writing.version}
+      {posting}
+      failed={postFailed}
+      onpost={onpostpassage}
+      oncancel={() => passages.cancel()}
     />
   </ArtifactCommentBottomSheet>
 {/if}
@@ -243,6 +300,7 @@
   }
 
   .frame {
+    position: relative;
     flex: 1 1 auto;
     min-height: 8rem;
     border-block: var(--border-hairline) dashed var(--line);

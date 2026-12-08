@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
   import type { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
+  import type { PassageCommentSvelte } from '#lib/artifacts/passages/passage-comment.svelte.ts';
   import { ArtifactPins } from '#lib/artifacts/artifact-pins.ts';
+  import { ArtifactTextPins } from '#lib/artifacts/passages/artifact-text-pins.ts';
   import type {
     StudioFrame,
     StudioModel,
@@ -12,6 +14,7 @@
   import ArtifactCommentPopover from '#lib/artifacts-ui/ArtifactCommentPopover.svelte';
   import ArtifactFrame from '#lib/artifacts-ui/ArtifactFrame.svelte';
   import ArtifactPickerBar from '#lib/artifacts-ui/ArtifactPickerBar.svelte';
+  import ArtifactSelectionBar from '#lib/artifacts-ui/ArtifactSelectionBar.svelte';
 
   /** The artifact itself: every variant in its own frame, side by side or one alone, each labelled with what it is and what runs it, and each able to propose itself as the choice. The frames are the sandboxed ones the sheet uses, so the agent's HTML can only propose; Dash's rail sends. */
   let {
@@ -21,6 +24,7 @@
     agent,
     comments,
     commenting,
+    passages,
     posting,
     postFailed,
     updatedTo,
@@ -29,6 +33,7 @@
     onchoose,
     onlatest,
     onpostcomment,
+    onpostpassage,
   }: {
     model: StudioModel;
     artifactId: string;
@@ -37,10 +42,14 @@
     /** The comments on the question's artifacts, whose pinned ones the frames draw. */
     comments: readonly ArtifactComment[];
     commenting: CommentPickerSvelte;
+    /** The passage of a document selected for a comment, and the one a comment is being written on. */
+    passages: PassageCommentSvelte;
     posting: boolean;
     postFailed: boolean;
     /** Posts a comment on the element the person picked. Resolves whether Mission Control took it. */
     onpostcomment: (body: string) => Promise<boolean>;
+    /** Posts a comment on the passage the person selected. Resolves whether Mission Control took it. */
+    onpostpassage: (body: string) => Promise<boolean>;
     /** The version the frames were just updated to, `null` while they have not been. */
     updatedTo: number | null;
     onselect: (optionLabel: string) => void;
@@ -55,6 +64,11 @@
 
   function frameKey(frame: StudioFrame): string {
     return `${frame.versionId ?? 'none'}:${frame.variantKey}`;
+  }
+
+  function forget(variantKey: string): void {
+    commenting.forget(variantKey);
+    passages.forget(variantKey);
   }
 
   function pinFocus(): { number: number; tick: number } | null {
@@ -89,6 +103,8 @@
   <div class="frames" data-view={model.view.kind} data-single={model.single}>
     {#each model.frames as frame (frame.variantKey)}
       {@const picked = commenting.pending}
+      {@const offered = passages.selection}
+      {@const writing = passages.pending}
       <section
         class="column"
         aria-label={model.single ? frame.title : `Variant ${frame.variantKey}`}
@@ -134,8 +150,14 @@
                     variantKey: frame.variantKey,
                   })}
                   focusPin={pinFocus()}
-                  onloaded={() => commenting.forget(frame.variantKey)}
-                  onclosed={() => commenting.forget(frame.variantKey)}
+                  textPins={ArtifactTextPins.of({
+                    comments,
+                    artifactId,
+                    variantKey: frame.variantKey,
+                  })}
+                  clearSelection={passages.clearTick}
+                  onloaded={() => forget(frame.variantKey)}
+                  onclosed={() => forget(frame.variantKey)}
                   onpicked={(anchor) =>
                     commenting.pick({
                       variantKey: frame.variantKey,
@@ -145,9 +167,54 @@
                   onpinsresolved={(report) =>
                     commenting.report({ variantKey: frame.variantKey, report })}
                   onpin={(number) => commenting.focusThread(number)}
-                  onescape={() => commenting.escapeFromFrame()}
+                  ontextselected={({ textAnchor, box }) =>
+                    passages.select({
+                      variantKey: frame.variantKey,
+                      version: model.shownVersion,
+                      textAnchor,
+                      box,
+                    })}
+                  ontextcleared={() => passages.release(frame.variantKey)}
+                  ontextpinsresolved={(report) =>
+                    passages.report({ variantKey: frame.variantKey, report })}
+                  onescape={() => {
+                    passages.escape();
+                    commenting.escapeFromFrame();
+                  }}
                 />
               {/key}
+            {/if}
+            {#if offered !== null && offered.variantKey === frame.variantKey}
+              <ArtifactSelectionBar
+                quote={offered.textAnchor.quote}
+                onbegin={() => passages.begin()}
+              />
+            {/if}
+            {#if writing !== null && writing.variantKey === frame.variantKey}
+              {@const rect = boxes[frame.variantKey]?.getBoundingClientRect()}
+              {#if rect !== undefined}
+                <ArtifactCommentPopover
+                  frame={{
+                    left: rect.left,
+                    top: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                  }}
+                  box={writing.box}
+                >
+                  <ArtifactCommentComposer
+                    where={frame.title}
+                    snippet={writing.textAnchor.quote}
+                    subject="passage"
+                    {agent}
+                    version={writing.version}
+                    {posting}
+                    failed={postFailed}
+                    onpost={onpostpassage}
+                    oncancel={() => passages.cancel()}
+                  />
+                </ArtifactCommentPopover>
+              {/if}
             {/if}
             {#if picked !== null && picked.variantKey === frame.variantKey}
               {@const rect = boxes[frame.variantKey]?.getBoundingClientRect()}
@@ -307,6 +374,7 @@
   }
 
   .box {
+    position: relative;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;

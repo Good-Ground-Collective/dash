@@ -162,13 +162,28 @@ describe('GET /v/:versionId/:variantKey for a document variant', () => {
     expect(response.body).toContain('<table data-source-lines="5-7">');
   });
 
-  it('leaves a Markdown variant of a markdown artifact without source lines', async () => {
+  it('installs the text anchor script after the page it works on, under the frame’s nonce', async () => {
+    const response = await app.inject({
+      url: `/v/${ServingFixtures.DOCUMENT_VERSION_ID}/doc?nonce=nonce-12345678`,
+    });
+
+    const html = response.body;
+    expect(html).toContain(
+      'dashArtifactTextAnchors({"nonce":"nonce-12345678"})',
+    );
+    expect(html.indexOf('dashArtifactDocument();')).toBeLessThan(
+      html.indexOf('dashArtifactTextAnchors('),
+    );
+  });
+
+  it('leaves a Markdown variant of a markdown artifact without source lines or text anchors', async () => {
     const response = await app.inject({
       url: ServingFixtures.frameUrl('notes'),
     });
 
     expect(response.body).not.toContain('data-source-lines');
     expect(response.body).not.toContain('dash-reading');
+    expect(response.body).not.toContain('dashArtifactTextAnchors');
   });
 });
 

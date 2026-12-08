@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { artifactTextAnchorSchema } from '#lib/artifacts/passages/artifact-text-anchor.ts';
 import {
   colorModeSchema,
   themeNameSchema,
@@ -72,6 +73,10 @@ const pinNumberSchema = z
 
 const pinNumbersSchema = z.array(pinNumberSchema).max(100);
 
+const selectionBoxSchema = boxSchema.describe(
+  'The selected passage’s box in the frame’s viewport, in CSS pixels.',
+);
+
 /** Where a comment attaches in an artifact's document; the version it belongs to is added by Dash, never by the frame. */
 export const artifactAnchorSchema = z.object({
   selector: selectorSchema,
@@ -96,6 +101,17 @@ export const artifactEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('pin'), number: pinNumberSchema }),
   z.object({ type: z.literal('key'), key: z.literal('Escape') }),
+  z.object({
+    type: z.literal('text-selected'),
+    textAnchor: artifactTextAnchorSchema,
+    box: selectionBoxSchema,
+  }),
+  z.object({ type: z.literal('text-selection-cleared') }),
+  z.object({
+    type: z.literal('text-pins-resolved'),
+    attached: pinNumbersSchema,
+    detached: pinNumbersSchema,
+  }),
 ]);
 
 export type ArtifactEvent = z.infer<typeof artifactEventSchema>;
@@ -139,6 +155,22 @@ const frameMessageSchema = z
       type: z.literal('key'),
       key: z.literal('Escape'),
     }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('text-selected'),
+      textAnchor: artifactTextAnchorSchema,
+      box: selectionBoxSchema,
+    }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('text-selection-cleared'),
+    }),
+    z.object({
+      ...frameMessageBase,
+      type: z.literal('text-pins-resolved'),
+      attached: pinNumbersSchema,
+      detached: pinNumbersSchema,
+    }),
   ])
   .transform(({ source: _source, nonce, ...event }) => ({ nonce, event }));
 
@@ -169,6 +201,32 @@ export const artifactPinsMessageSchema = z.object({
 
 export type ArtifactPinsMessage = z.infer<typeof artifactPinsMessageSchema>;
 
+/** The passages of a document Dash wants marked in the frame, each with the number to draw. The frame answers with `text-pins-resolved`: it marks a passage only where its quote, with its prefix and suffix, is found, and reports the rest as detached. */
+export const artifactTextPinsMessageSchema = z.object({
+  type: z.literal('text-pins'),
+  pins: z
+    .array(
+      z.object({
+        number: pinNumberSchema,
+        textAnchor: artifactTextAnchorSchema,
+      }),
+    )
+    .max(100),
+});
+
+export type ArtifactTextPinsMessage = z.infer<
+  typeof artifactTextPinsMessageSchema
+>;
+
+/** Drops the text the person has selected in the frame, once Dash has taken it or let it go. */
+export const artifactClearSelectionMessageSchema = z.object({
+  type: z.literal('clear-selection'),
+});
+
+export type ArtifactClearSelectionMessage = z.infer<
+  typeof artifactClearSelectionMessageSchema
+>;
+
 /** Scrolls the frame to the pin with this number. */
 export const artifactFocusMessageSchema = z.object({
   type: z.literal('focus'),
@@ -191,6 +249,10 @@ export interface ArtifactMessages {
   picker(on: boolean): ArtifactPickerMessage;
   /** The message that has the frame pin `pins`, replacing any it drew before. */
   pins(pins: ArtifactPinsMessage['pins']): ArtifactPinsMessage;
+  /** The message that has a document's frame mark `pins`, replacing any it marked before. */
+  textPins(pins: ArtifactTextPinsMessage['pins']): ArtifactTextPinsMessage;
+  /** The message that drops the frame's text selection. */
+  clearSelection(): ArtifactClearSelectionMessage;
   /** The message that scrolls the frame to the pin numbered `number`. */
   focus(number: number): ArtifactFocusMessage;
 }
@@ -228,6 +290,16 @@ export class NonceArtifactMessages implements ArtifactMessages {
 
   pins(pins: ArtifactPinsMessage['pins']): ArtifactPinsMessage {
     return artifactPinsMessageSchema.parse({ type: 'pins', pins });
+  }
+
+  textPins(pins: ArtifactTextPinsMessage['pins']): ArtifactTextPinsMessage {
+    return artifactTextPinsMessageSchema.parse({ type: 'text-pins', pins });
+  }
+
+  clearSelection(): ArtifactClearSelectionMessage {
+    return artifactClearSelectionMessageSchema.parse({
+      type: 'clear-selection',
+    });
   }
 
   focus(number: number): ArtifactFocusMessage {

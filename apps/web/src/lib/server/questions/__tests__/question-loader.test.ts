@@ -31,6 +31,7 @@ const note = {
   authorName: 'Ada Lovelace',
   body: 'Show the tool only while it is running.',
   anchor: null,
+  textAnchor: null,
   number: 1,
   status: 'open',
   addressedInVersion: null,

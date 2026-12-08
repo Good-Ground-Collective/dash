@@ -108,18 +108,20 @@ export const artifactCommentFields = z.object({
         .string()
         .min(1)
         .max(2000)
-        .describe('The exact text the comment is about, as in the source.'),
+        .describe(
+          'The text the comment is about, as the person read it on the rendered page: markup stripped, whitespace collapsed.',
+        ),
       prefix: z
         .string()
         .max(200)
         .describe(
-          'The source text just before the quote, trimmed to fit. Empty at the start of the source.',
+          'The rendered text just before the quote, in the same form as the quote, trimmed to fit. Empty at the start of the page.',
         ),
       suffix: z
         .string()
         .max(200)
         .describe(
-          'The source text just after the quote, trimmed to fit. Empty at the end of the source.',
+          'The rendered text just after the quote, in the same form as the quote, trimmed to fit. Empty at the end of the page.',
         ),
       sourceLines: z
         .object({
@@ -130,11 +132,13 @@ export const artifactCommentFields = z.object({
             'The line the quote ends on. Not before `start`; consumers check this.',
           ),
         })
-        .describe('Where the quote sits in the Markdown source.'),
+        .describe(
+          'Where the passage sits in the Markdown source, to locate it there. The quote itself is rendered text, not source.',
+        ),
     })
     .optional()
     .describe(
-      'Pins the comment to a passage of a `document` artifact. Absent for a general comment, and when `anchor` is set; consumers re-find the passage by quote, prefix and suffix when a later version moves it.',
+      'Pins the comment to a passage of a `document` artifact. Absent for a general comment, and when `anchor` is set; consumers re-find the passage by matching quote, prefix and suffix against the rendered text when a later version moves it, and use `sourceLines` to find it in the source.',
     ),
   author: z
     .object({

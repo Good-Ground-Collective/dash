@@ -14,6 +14,7 @@ export class CommentSamples {
       authorName: 'Ada',
       body: 'A note',
       anchor: null,
+      textAnchor: null,
       number: 1,
       status: 'open',
       addressedInVersion: null,

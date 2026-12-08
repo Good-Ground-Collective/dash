@@ -5,6 +5,7 @@
   import { API_BASE_URL } from '$app/env/public';
   import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
   import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
+  import { PassageCommentSvelte } from '#lib/artifacts/passages/passage-comment.svelte.ts';
   import { ArtifactProposals } from '#lib/artifacts/artifact-proposals.ts';
   import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
@@ -61,6 +62,7 @@
     writes: browserComments,
   });
   const commenting = new CommentPickerSvelte();
+  const passages = new PassageCommentSvelte();
 
   let chosenKey = $state(untrack(() => initialVariantKey));
   let shownVersion = $state(untrack(() => artifact.version));
@@ -92,11 +94,20 @@
 
   $effect(() => {
     void commenting.pending;
+    void passages.pending;
     comments.clearCommentFailure();
   });
 
   function postComment(body: string): Promise<boolean> {
     return commenting.postPick({
+      comments,
+      artifactId: artifact.artifactId,
+      body,
+    });
+  }
+
+  function postPassageComment(body: string): Promise<boolean> {
+    return passages.postPending({
       comments,
       artifactId: artifact.artifactId,
       body,
@@ -136,7 +147,7 @@
     </Dialog.Overlay>
     <Dialog.Content
       onEscapeKeydown={(event) => {
-        if (commenting.escape()) event.preventDefault();
+        if (passages.escape() || commenting.escape()) event.preventDefault();
       }}
     >
       {#snippet child({ props })}
@@ -210,16 +221,20 @@
             phone={phone.current}
             comments={comments.comments ?? []}
             {commenting}
+            {passages}
             posting={comments.posting}
             postFailed={comments.commentFailed}
             onpostcomment={postComment}
+            onpostpassage={postPassageComment}
             {updatedTo}
             {proposal}
             onselectvariant={(key) => (chosenKey = key)}
             onselect={onSelect}
             oncomment={onComment}
             onescape={() => {
-              if (!commenting.escapeFromFrame()) onClose();
+              const endedPassage = passages.escape();
+              const endedPick = commenting.escapeFromFrame();
+              if (!endedPassage && !endedPick) onClose();
             }}
           />
 

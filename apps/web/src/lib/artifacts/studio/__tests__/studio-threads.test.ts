@@ -12,6 +12,7 @@ class Samples {
       authorName: 'Ada',
       body: 'Tighten the rows.',
       anchor: null,
+      textAnchor: null,
       number: 1,
       status: 'open',
       addressedInVersion: null,
@@ -208,6 +209,50 @@ describe('StudioThreads detached comments', () => {
 
     expect(pinned).toMatchObject({ state: 'detached', seeVersion: 3 });
     expect(note).toMatchObject({ state: 'waiting', seeVersion: null });
+  });
+});
+
+describe('StudioThreads comments on a passage', () => {
+  const textAnchor = {
+    quote: 'grouped layout',
+    prefix: 'moves to the ',
+    suffix: ' next week.',
+    sourceLines: { start: 3, end: 3 },
+  };
+
+  it('lists the quoted passage as what the comment is about, and pinned', () => {
+    const [thread] = StudioThreads.of({
+      comments: [comment({ variantKey: 'A', textAnchor })],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
+      agent: 'juniper',
+      shownVersion: 3,
+      detached: new Set<number>(),
+    });
+
+    expect(thread).toMatchObject({
+      snippet: 'grouped layout',
+      pinned: true,
+      state: 'waiting',
+    });
+  });
+
+  it('says a passage the frame could not find is not attached in the shown version, in words about a passage', () => {
+    const [thread] = StudioThreads.of({
+      comments: [comment({ version: 2, variantKey: 'A', textAnchor })],
+      artifactId: 'd0000000-0000-4000-8000-000000000001',
+      variants: two,
+      agent: 'juniper',
+      shownVersion: 4,
+      detached: new Set([1]),
+    });
+
+    expect(thread).toMatchObject({
+      state: 'detached',
+      status: 'Not attached in v4',
+      detail:
+        'Made on v2. That passage is not in v4 as it was written, so it is not marked.',
+    });
   });
 });
 

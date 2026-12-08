@@ -14,7 +14,7 @@ export interface StudioThread {
   on: string;
   /** What it is about: the variant, or the whole artifact for a general note. */
   where: string;
-  /** What the pinned element said, `null` for a general note. */
+  /** What the pinned element said, or the passage quoted, `null` for a general note. */
   snippet: string | null;
   pinned: boolean;
   state: StudioThreadState;
@@ -76,8 +76,8 @@ export class StudioThreads {
       text: comment.body,
       on: StudioWording.version(comment.version),
       where: StudioThreads.whereOf({ comment, variants: props.variants }),
-      snippet: comment.anchor?.textSnippet ?? null,
-      pinned: comment.anchor !== null,
+      snippet: comment.anchor?.textSnippet ?? comment.textAnchor?.quote ?? null,
+      pinned: comment.anchor !== null || comment.textAnchor !== null,
       state,
       seeVersion: state === 'resolved' ? null : comment.addressedInVersion,
       ...StudioThreads.progressOf({
@@ -108,7 +108,8 @@ export class StudioThreads {
   }): StudioThreadState {
     const { comment } = props;
     if (comment.status === 'resolved') return 'resolved';
-    if (comment.anchor !== null && props.detached) return 'detached';
+    const pinned = comment.anchor !== null || comment.textAnchor !== null;
+    if (pinned && props.detached) return 'detached';
     return comment.status === 'addressed' ? 'addressed' : 'waiting';
   }
 
@@ -128,6 +129,7 @@ export class StudioThreads {
         detail: StudioWording.notAttachedDetail({
           made: comment.version,
           shown: props.shownVersion,
+          subject: comment.textAnchor === null ? 'element' : 'passage',
         }),
       };
     }

@@ -20,6 +20,7 @@ class Samples {
       authorName: 'Ada',
       body: 'Round it.',
       anchor,
+      textAnchor: null,
       number: 1,
       status: 'open',
       addressedInVersion: null,

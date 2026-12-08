@@ -2,10 +2,11 @@
   import { onMount } from 'svelte';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
 
-  /** The form for a comment on a picked element: where it is, the text of the element in quotes, a field for what the agent should change, and where the comment goes. The element's text comes from the agent's own page, so it is shown as plain text and never as markup. Cancel closes the form; Comment posts, and the form closes once Mission Control has taken the comment. */
+  /** The form for a comment on a picked element or a selected passage: where it is, the text of the element or the passage in quotes, a field for what the agent should change, and where the comment goes. The element's text comes from the agent's own page, so it is shown as plain text and never as markup. Cancel closes the form; Comment posts, and the form closes once Mission Control has taken the comment. */
   let {
     where,
     snippet,
+    subject = 'element',
     agent,
     version,
     posting,
@@ -15,8 +16,10 @@
   }: {
     /** What the comment is about, such as “A · Dense table”. */
     where: string;
-    /** The picked element's text, empty when it has none. */
+    /** The picked element's text or the selected passage, empty when an element has none. */
     snippet: string;
+    /** What the comment is pinned to, which the line saying where it goes names. */
+    subject?: 'element' | 'passage';
     agent: string;
     /** The version the comment is made on. */
     version: number;
@@ -57,7 +60,11 @@
     rows="3"
     maxlength="4000"
     bind:value={text}></textarea>
-  <p class="goes">{ArtifactsWording.commentGoes({ agent, version })}</p>
+  <p class="goes">
+    {subject === 'passage'
+      ? ArtifactsWording.commentGoesPassage({ agent, version })
+      : ArtifactsWording.commentGoes({ agent, version })}
+  </p>
   {#if failed}
     <p class="failed" role="alert">{ArtifactsWording.COMMENT_FAILED}</p>
   {/if}
