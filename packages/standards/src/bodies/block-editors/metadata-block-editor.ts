@@ -4,6 +4,7 @@ import {
   markdownMetadata,
   type MetadataMapping,
 } from '#src/bodies/markdown/markdown-metadata.js';
+import { LineScan } from '#src/bodies/markdown/line-scan.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 import { yamlFenceScanner } from '#src/bodies/markdown/yaml-fence-scanner.js';
 
@@ -13,6 +14,8 @@ export interface MetadataBlockEditor {
 }
 
 export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
+  private readonly scan = new LineScan();
+
   edit(markdown: string, metadata: MetadataMapping): string {
     const current = markdownMetadata.metadata(markdown);
 
@@ -60,7 +63,7 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
 
   /** Adds a yaml fence before the closing `</details>`, or at the end when there is none, and keeps every existing byte. */
   private withNewFence(markdown: string, yaml: string, ending: string): string {
-    const closing = markdown.lastIndexOf('</details>');
+    const closing = this.scan.lastClosingDetails(markdown);
     const at = closing === -1 ? markdown.length : closing;
     const before = markdown.slice(0, at);
     const unterminated = before !== '' && !before.endsWith('\n');

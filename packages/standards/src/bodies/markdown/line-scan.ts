@@ -112,26 +112,118 @@ export class LineScan {
     return -1;
   }
 
-  /** How many times `literal` occurs, not overlapping. With `wordEnd`, the character after it must not continue a word. */
-  count(text: string, literal: string, wordEnd = false): number {
-    let found = 0;
-    let index = 0;
+  /** Whether a `<details` opening tag starts at `index`: any letter case, then the end of the text, `>` or whitespace. `<details/>` and `<details-x>` are not opening tags. */
+  opensDetails(text: string, index: number): boolean {
+    if (!this.literalAt(text, index, '<details', true)) return false;
 
-    while (index + literal.length <= text.length) {
-      const end = index + literal.length;
+    const after = this.at(text, index + '<details'.length);
 
-      if (
-        this.literalAt(text, index, literal) &&
-        !(wordEnd && /\w/.test(this.at(text, end)))
-      ) {
-        found += 1;
-        index = end;
-      } else {
-        index += 1;
-      }
+    return after === '' || after === '>' || /\s/.test(after);
+  }
+
+  /** Whether a `</details>` closing tag starts at `index`, in any letter case. */
+  closesDetails(text: string, index: number): boolean {
+    return this.literalAt(text, index, '</details>', true);
+  }
+
+  /** The index of the last `</details>` closing tag, in any letter case, or -1. */
+  lastClosingDetails(text: string): number {
+    for (let index = text.length - 1; index >= 0; index -= 1) {
+      if (this.closesDetails(text, index)) return index;
     }
 
-    return found;
+    return -1;
+  }
+
+  /** For each backtick run in the line from `from` that opens a code span, the index just past the run that closes it, keyed by the opening run's start. A backslash escapes a backtick outside a code span, so after an odd number of backslashes the run's first backtick is literal and the rest of the run opens; inside a span a backslash escapes nothing, so a closer is the next run of exactly the opener's length. An opener with no such closer is literal. Each run is visited once, so the work is linear. */
+  codeSpans(content: string, from: number): Map<number, number> {
+    const runs: { start: number; length: number; opens: number }[] = [];
+    const byLength = new Map<number, number[]>();
+    let index = from;
+
+    while (index < content.length) {
+      if (this.at(content, index) !== '`') {
+        index += 1;
+        continue;
+      }
+
+      const length = this.run(content, index, '`');
+      const escaped = this.backslashesBefore(content, index, from) % 2 === 1;
+      const positions = byLength.get(length) ?? [];
+
+      positions.push(runs.length);
+      byLength.set(length, positions);
+      runs.push({
+        start: index,
+        length,
+        opens: escaped ? length - 1 : length,
+      });
+      index += length;
+    }
+
+    const spans = new Map<number, number>();
+    const cursors = new Map<number, number>();
+    let position = 0;
+
+    while (position < runs.length) {
+      const { start, opens } = runs[position] ?? { start: 0, opens: 0 };
+      const closer = this.closerAfter(byLength, cursors, position, opens);
+
+      if (closer === -1) {
+        position += 1;
+        continue;
+      }
+
+      const { start: closeStart, length } = runs[closer] ?? {
+        start: 0,
+        length: 0,
+      };
+
+      spans.set(start, closeStart + length);
+      position = closer + 1;
+    }
+
+    return spans;
+  }
+
+  /** The position of the next run after `position` whose raw length is `length`, or -1. The cursor for each length only moves forward, because `position` only does. */
+  private closerAfter(
+    byLength: ReadonlyMap<number, number[]>,
+    cursors: Map<number, number>,
+    position: number,
+    length: number,
+  ): number {
+    const positions = byLength.get(length);
+
+    if (length < 1 || positions === undefined) return -1;
+
+    let cursor = cursors.get(length) ?? 0;
+
+    while (cursor < positions.length && (positions[cursor] ?? 0) <= position) {
+      cursor += 1;
+    }
+
+    cursors.set(length, cursor);
+
+    return positions[cursor] ?? -1;
+  }
+
+  /** How many backslashes sit directly before `index`, not looking before `from`. */
+  private backslashesBefore(
+    content: string,
+    index: number,
+    from: number,
+  ): number {
+    let count = 0;
+
+    while (
+      index - count > from &&
+      this.at(content, index - count - 1) === '\\'
+    ) {
+      count += 1;
+    }
+
+    return count;
   }
 
   private isBlankChar(char: string): boolean {

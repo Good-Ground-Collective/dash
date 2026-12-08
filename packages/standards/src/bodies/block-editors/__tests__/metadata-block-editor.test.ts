@@ -69,6 +69,24 @@ describe('metadataBlockEditor without a fence', () => {
     );
   });
 
+  it.each([
+    ['uppercase', 'DETAILS'],
+    ['lowercase', 'details'],
+  ])('adds the fence inside a %s wrapper', (_name, tag) => {
+    const output = metadataBlockEditor.edit(
+      `<${tag}><summary>LLM Context</summary>\n\nnote\n\n</${tag}>\n`,
+      { size: 'epic' },
+    );
+
+    expect(output).toBe(
+      `<${tag}><summary>LLM Context</summary>\n\nnote\n\n\`\`\`yaml\nsize: epic\n\`\`\`\n</${tag}>\n`,
+    );
+    expect(layeredBodyViews.metadata(output)).toEqual({
+      malformed: false,
+      value: { size: 'epic' },
+    });
+  });
+
   it('appends a fence when the block text has no closing tag', () => {
     const input = '<details>\n<summary>LLM Context</summary>\nprose';
 

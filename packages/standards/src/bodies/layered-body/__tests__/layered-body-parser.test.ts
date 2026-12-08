@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BodyFixtures } from '#src/bodies/__tests__/support/body-fixtures.js';
+import { InlineDetailsCases } from '#src/bodies/__tests__/support/inline-details-cases.js';
 import { LayeredBodyGenerator } from '#src/bodies/layered-body/__tests__/support/layered-body-generator.js';
 import { layeredBody } from '#src/bodies/layered-body.js';
 import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
@@ -235,5 +236,40 @@ describe('parseLayeredBody on a body written before the format', () => {
     ]);
     expect(parsed.acceptanceCriteriaItems).toEqual([]);
     expect(renderLayeredBody(parsed)).toBe(legacy);
+  });
+});
+
+describe('parseLayeredBody with details tags in inline code', () => {
+  const bodyWith = (inner: string): string =>
+    InlineDetailsCases.wrap(
+      '## High-level technical writeup\n\nW\n\n',
+      'Guided Walkthrough',
+      inner,
+    );
+
+  it.each(InlineDetailsCases.ALL)(
+    'splits out the Guided Walkthrough with %s',
+    (_name, inner) => {
+      const source = bodyWith(inner);
+      const parsed = parseLayeredBody(source);
+
+      expect(parsed.blocks.map((block) => block.kind)).toEqual([
+        'technicalWriteup',
+        'guidedWalkthrough',
+      ]);
+      expect(parsed.sections.guidedWalkthrough).toBe(inner);
+      expect(parsed.sections.technicalWriteup).toBe('W');
+      expect(renderLayeredBody(parsed)).toBe(source);
+    },
+  );
+
+  it('still counts a real nested block after a stray backtick', () => {
+    const inner =
+      'A lone ` mark.\n\n<details><summary>More</summary>\n\nx\n\n</details>';
+    const source = bodyWith(inner);
+    const parsed = parseLayeredBody(source);
+
+    expect(parsed.sections.guidedWalkthrough).toBe(inner);
+    expect(renderLayeredBody(parsed)).toBe(source);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BodyFixtures } from '#src/bodies/__tests__/support/body-fixtures.js';
+import { InlineDetailsCases } from '#src/bodies/__tests__/support/inline-details-cases.js';
 import { BugReportGenerator } from '#src/bodies/bug-report/__tests__/support/bug-report-generator.js';
 import { bugReport } from '#src/bodies/bug-report.js';
 import { parseBugReport } from '#src/bodies/bug-report/bug-report-parser.js';
@@ -245,4 +246,25 @@ describe('parseBugReport on other inputs', () => {
 
     expect(renderBugReport(parseBugReport(source))).toBe(source);
   }, 20_000);
+});
+
+describe('parseBugReport with details tags in inline code', () => {
+  it.each(InlineDetailsCases.ALL)(
+    'splits out Reproduction Notes with %s',
+    (_name, inner) => {
+      const source = InlineDetailsCases.wrap(
+        '## Symptom\n\nS\n\n',
+        'Reproduction Notes',
+        inner,
+      );
+      const parsed = parseBugReport(source);
+
+      expect(parsed.blocks.map((block) => block.kind)).toEqual([
+        'symptom',
+        'reproductionNotes',
+      ]);
+      expect(parsed.sections.reproductionNotes).toBe(inner);
+      expect(renderBugReport(parsed)).toBe(source);
+    },
+  );
 });

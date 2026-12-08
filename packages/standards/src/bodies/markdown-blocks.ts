@@ -35,6 +35,8 @@ export type FenceAwareMarkdownBlocksProps = z.input<
   typeof fenceAwareMarkdownBlocksPropsSchema
 >;
 
+type DetailsTagCounts = { opens: number; closes: number };
+
 type OpenSegment = {
   kind: MarkdownSegment['kind'];
   heading?: string;
@@ -212,12 +214,14 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
 
       const first = this.scanner.skipWhitespace(text);
 
-      if (this.scanner.literalAt(text, first, '<details')) {
+      if (this.scanner.opensDetails(text, first)) {
         pending.push({ line: index, baseline });
       }
 
-      depth += this.scanner.count(text, '<details', true);
-      depth = Math.max(0, depth - this.scanner.count(text, '</details>'));
+      const tags = this.detailsTags(text);
+
+      depth += tags.opens;
+      depth = Math.max(0, depth - tags.closes);
 
       while (pending.length > 0 && depth <= (pending.at(-1)?.baseline ?? 0)) {
         const resolved = pending.pop();
@@ -227,6 +231,29 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     });
 
     return ends;
+  }
+
+  /** How many `<details` openers and `</details>` closers the line holds outside inline code spans. A backtick run with no matching run on the line is plain text, so tags after it still count. */
+  private detailsTags(text: string): DetailsTagCounts {
+    const spans = this.scanner.codeSpans(text, 0);
+    const tags = { opens: 0, closes: 0 };
+    let index = 0;
+
+    while (index < text.length) {
+      if (this.scanner.at(text, index) === '`') {
+        index = spans.get(index) ?? index + this.scanner.run(text, index, '`');
+      } else if (this.scanner.opensDetails(text, index)) {
+        tags.opens += 1;
+        index += 1;
+      } else if (this.scanner.closesDetails(text, index)) {
+        tags.closes += 1;
+        index += 1;
+      } else {
+        index += 1;
+      }
+    }
+
+    return tags;
   }
 
   private matchedSummary(details: string): string | undefined {
