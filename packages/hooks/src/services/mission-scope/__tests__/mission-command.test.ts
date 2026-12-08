@@ -99,17 +99,6 @@ describe('MissionCommand accepts one leading cd', () => {
     });
   });
 
-  it.each<string>([
-    'flight-rules mission start epic 1; a || b',
-    'flight-rules mission start epic 1; sleep 1 &',
-    'flight-rules mission start epic 1 &> out && echo ok',
-    'flight-rules mission start epic 1 2>&1 | tail >&2',
-  ])('starts a mission in %j', (command) => {
-    expect(MissionCommand.parse(command, context)).toMatchObject({
-      verb: 'start',
-    });
-  });
-
   it('starts through npx after the cd', () => {
     expect(
       MissionCommand.parse(
@@ -120,6 +109,20 @@ describe('MissionCommand accepts one leading cd', () => {
   });
 });
 
+describe('MissionCommand accepts || and & outside the start list', () => {
+  it.each<string>([
+    'flight-rules mission start epic 1; a || b',
+    'flight-rules mission start epic 1; sleep 1 &',
+    'flight-rules mission start epic 1; echo a\necho b &',
+    'flight-rules mission start epic 1 &> out && echo ok',
+    'flight-rules mission start epic 1 2>&1 | tail >&2',
+  ])('starts a mission in %j', (command) => {
+    expect(MissionCommand.parse(command, context)).toMatchObject({
+      verb: 'start',
+    });
+  });
+});
+
 describe('MissionCommand rejects || and & in the start list', () => {
   it.each<string>([
     'flight-rules mission start epic 1 && echo ok || echo failed',
@@ -127,6 +130,22 @@ describe('MissionCommand rejects || and & in the start list', () => {
     'flight-rules mission start epic 1 2>&1 | tail -3 &',
     'flight-rules mission stop | tee log &',
     'flight-rules mission start epic 662 && echo done &',
+    'flight-rules mission start epic 662 &&\necho done &',
+    'flight-rules mission start epic 1 |\ntail ||\ntrue',
+    'flight-rules mission start epic 1 && # c\necho ok || echo failed',
+  ])('ignores %j', (command) => {
+    expect(MissionCommand.parse(command, context)).toBeUndefined();
+  });
+});
+
+describe('MissionCommand rejects compound commands after the start', () => {
+  it.each<string>([
+    'flight-rules mission start epic 662 && { flight-rules mission stop; }',
+    'flight-rules mission start epic 662; if true; then flight-rules mission stop; fi',
+    `${fr}; FOO=1 while true; do x; done`,
+    `${fr}; ! true`,
+    `${fr}; time sleep 1`,
+    `${fr}; [[ -f x ]]`,
   ])('ignores %j', (command) => {
     expect(MissionCommand.parse(command, context)).toBeUndefined();
   });

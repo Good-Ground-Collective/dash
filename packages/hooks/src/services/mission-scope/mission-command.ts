@@ -31,6 +31,29 @@ const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
 const refusedTerminators = new Set(['<<', '\n', '||', '&']);
 const listContinuers = new Set(['&&', '|']);
 const listBreakers = new Set(['||', '&']);
+const reservedWords = new Set([
+  '{',
+  '}',
+  '!',
+  'if',
+  'then',
+  'else',
+  'elif',
+  'fi',
+  'case',
+  'esac',
+  'for',
+  'select',
+  'while',
+  'until',
+  'do',
+  'done',
+  'function',
+  '[[',
+  ']]',
+  'time',
+  'coproc',
+]);
 
 /** Recognises a `flight-rules mission start|stop` that is the first command of a shell line. */
 export class MissionCommand {
@@ -40,11 +63,13 @@ export class MissionCommand {
    * invocation is allowed: redirections, a pipe, `;`, `&&`, further commands and a trailing
    * comment. `||` or a control `&` anywhere in the and-or list holding the invocation, up to the
    * first `;` or newline, is refused, since the line's outcome or backgrounding then no longer
-   * reflects the start; so is a later command on the line that is itself a mission start or stop,
-   * or a rest of the line that cannot be read. Later lists may use `||` and `&` freely. Anything before the
-   * invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc or
-   * newline met while reading it. A start carries the directory it runs in: the `cd` target, or
-   * the context's `cwd` when there is no `cd`.
+   * reflects the start; so is a newline or comment right after `&&` or `|`, which continues that
+   * list. Also refused is a later command on the line that is itself a mission start or stop,
+   * that begins with a reserved word or grouping token (`{`, `if`, `!` and the like), or a rest
+   * of the line that cannot be read. Later lists may use `||` and `&` freely. Anything before
+   * the invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc
+   * or newline met while reading it. A start carries the directory it runs in: the `cd` target,
+   * or the context's `cwd` when there is no `cd`.
    */
   static parse(
     command: string | undefined,
@@ -111,8 +136,9 @@ export class MissionCommand {
       if (
         next === undefined ||
         next.operator === '<<' ||
-        (sameList && listBreakers.has(next.operator)) ||
-        MissionCommand.isMissionVerb(next.words)
+        (sameList && MissionCommand.endsOrContinues(next)) ||
+        MissionCommand.isMissionVerb(next.words) ||
+        MissionCommand.startsCompound(next.words)
       ) {
         return false;
       }
@@ -121,6 +147,26 @@ export class MissionCommand {
     }
 
     return true;
+  }
+
+  /**
+   * Whether a command still in the invocation's list is ended by `||` or a control `&`, or is an
+   * empty command ended by a newline or comment: a continuation line this scan does not follow.
+   */
+  private static endsOrContinues(command: SimpleCommand): boolean {
+    const continuation =
+      command.words.length === 0 &&
+      (command.operator === '\n' || command.operator === '#');
+
+    return continuation || listBreakers.has(command.operator);
+  }
+
+  private static startsCompound(words: string[]): boolean {
+    const first = words.find(
+      (word) => !environmentAssignmentPattern.test(word),
+    );
+
+    return first !== undefined && reservedWords.has(first);
   }
 
   private static isMissionVerb(words: string[]): boolean {

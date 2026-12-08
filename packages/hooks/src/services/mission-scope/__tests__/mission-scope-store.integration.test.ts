@@ -195,6 +195,7 @@ describe('FileHeartbeatHook with a mission command followed by shell plumbing', 
     'echo $(flight-rules mission start epic 662)',
     '(flight-rules mission start epic 662)',
     'flight-rules mission start epic 1 || true',
+    'flight-rules mission start epic 1 && echo ok || echo failed',
   ])('writes no record for %s', async (command) => {
     await MissionSession.run(command);
 
