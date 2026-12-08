@@ -21,46 +21,162 @@ export interface MissionCommandContext {
   home: string;
 }
 
+/** One simple command read from a shell line: its words and the operator that ended it. */
+interface SimpleCommand {
+  words: string[];
+  /** `&&`, `||`, `<<`, `;`, `|`, `&`, `<`, `>`, `#` (a comment), a newline, or `''` at the end. */
+  operator: string;
+  /** Where the next command begins in the source. */
+  end: number;
+}
+
 const packageName = '@good-ground-collective/flight-rules';
-const wordPattern = /'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'"]+/g;
-const unsafeCharacterPattern = /[\n\r;|<>()`#]/;
 const environmentAssignmentPattern = /^[A-Za-z_]\w*=/;
 const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
+const unreadableTerminators = new Set(['<<', '\n']);
+const operatorCharacters = ';|&<>';
 
-/** Recognises a `flight-rules mission start|stop` that is the whole shell command a session ran. */
+/** Recognises a `flight-rules mission start|stop` that is the first command of a shell line. */
 export class MissionCommand {
   /**
-   * The mission action the command carries, or `undefined` when it is not exactly one simple
-   * mission invocation, optionally after a single leading `cd <dir> &&`. Any other separator,
-   * newline, comment, redirection, heredoc, subshell or substitution makes the command unreadable,
-   * so it carries no action. A start carries the directory it runs in: the `cd` target, or the
-   * context's `cwd` when there is no `cd`.
+   * The mission action the command carries, or `undefined` when the line does not begin with a
+   * mission invocation, optionally after a single leading `cd <dir> &&`. Whatever follows the
+   * invocation is allowed: redirections, a pipe, `;`, `&&`, `||`, `&` and further commands, or a
+   * trailing comment. Anything before it makes the line unreadable, as do a subshell, substitution,
+   * backslash, heredoc or newline met while reading it. A start carries the directory it runs in:
+   * the `cd` target, or the context's `cwd` when there is no `cd`.
    */
   static parse(
     command: string | undefined,
     context: MissionCommandContext,
   ): MissionCommandAction | undefined {
-    if (command === undefined || unsafeCharacterPattern.test(command)) {
+    if (command === undefined) {
       return undefined;
     }
 
-    const parts = command.split('&&');
-    if (parts.length > 2 || parts.some((part) => part.includes('&'))) {
+    const first = MissionCommand.simpleCommand(command, 0);
+    if (first === undefined) {
       return undefined;
     }
+    if (first.operator !== '&&' || first.words[0] !== 'cd') {
+      return MissionCommand.invocation(first, context.cwd);
+    }
 
-    const invocation = MissionCommand.words(parts.at(-1) ?? '');
-    const directory =
-      parts.length === 2
-        ? MissionCommand.cdTarget(MissionCommand.words(parts[0] ?? ''), context)
-        : context.cwd;
+    const directory = MissionCommand.cdTarget(first.words, context);
+    const second = MissionCommand.simpleCommand(command, first.end);
 
-    return directory === undefined
+    return directory === undefined || second === undefined
       ? undefined
-      : MissionCommand.actionOf(
-          MissionCommand.afterLauncher(invocation),
-          directory,
-        );
+      : MissionCommand.invocation(second, directory);
+  }
+
+  private static invocation(
+    command: SimpleCommand,
+    directory: string,
+  ): MissionCommandAction | undefined {
+    if (unreadableTerminators.has(command.operator)) {
+      return undefined;
+    }
+
+    return MissionCommand.actionOf(
+      MissionCommand.afterLauncher(command.words),
+      directory,
+    );
+  }
+
+  /**
+   * Reads one simple command from `start`, honouring quotes: an operator character inside single
+   * or double quotes is part of a word. `undefined` when it holds a subshell, substitution,
+   * backslash or unterminated quote, which this reader does not evaluate.
+   */
+  private static simpleCommand(
+    source: string,
+    start: number,
+  ): SimpleCommand | undefined {
+    const words: string[] = [];
+    let word: string | undefined;
+    let index = start;
+
+    const finish = (operator: string, end: number): SimpleCommand => {
+      if (word !== undefined) {
+        words.push(word);
+      }
+
+      return { words, operator, end };
+    };
+
+    while (index < source.length) {
+      const char = source.charAt(index);
+      const next = source.charAt(index + 1);
+
+      if (char === ' ' || char === '\t') {
+        if (word !== undefined) {
+          words.push(word);
+          word = undefined;
+        }
+        index += 1;
+      } else if (char === '\n' || char === '\r') {
+        return finish('\n', index + 1);
+      } else if (char === "'" || char === '"') {
+        const closing = MissionCommand.closingQuote(source, index);
+        if (closing === undefined) {
+          return undefined;
+        }
+        word = (word ?? '') + source.slice(index + 1, closing);
+        index = closing + 1;
+      } else if (
+        char === '\\' ||
+        char === '`' ||
+        char === '(' ||
+        char === ')' ||
+        (char === '$' && next === '(')
+      ) {
+        return undefined;
+      } else if (char === '#' && word === undefined) {
+        return finish('#', source.length);
+      } else if (operatorCharacters.includes(char)) {
+        if (word !== undefined && /^\d+$/.test(word) && '<>'.includes(char)) {
+          word = undefined;
+        }
+        const pair = char + next;
+        const operator = ['&&', '||', '<<'].includes(pair) ? pair : char;
+
+        return finish(operator, index + operator.length);
+      } else {
+        word = (word ?? '') + char;
+        index += 1;
+      }
+    }
+
+    return finish('', index);
+  }
+
+  /** The index of the quote closing the one at `open`; `undefined` if unterminated or substituting. */
+  private static closingQuote(
+    source: string,
+    open: number,
+  ): number | undefined {
+    const quote = source.charAt(open);
+    let index = open + 1;
+    while (index < source.length) {
+      const char = source.charAt(index);
+      if (char === quote) {
+        return index;
+      }
+      if (quote === '"') {
+        const substitutes =
+          char === '`' || (char === '$' && source.charAt(index + 1) === '(');
+        if (substitutes) {
+          return undefined;
+        }
+        if (char === '\\') {
+          index += 1;
+        }
+      }
+      index += 1;
+    }
+
+    return undefined;
   }
 
   /**
@@ -90,21 +206,6 @@ export class MissionCommand {
     }
 
     return posix.resolve(context.cwd, target);
-  }
-
-  private static words(part: string): string[] {
-    return [...part.matchAll(wordPattern)].map(([word]) =>
-      MissionCommand.unquoted(word),
-    );
-  }
-
-  private static unquoted(token: string): string {
-    const quote = token[0];
-    if ((quote === "'" || quote === '"') && token.length >= 2) {
-      return token.slice(1, -1);
-    }
-
-    return token;
   }
 
   /** The words after the flight-rules executable, or `undefined` when the stage does not run it. */
