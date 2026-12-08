@@ -34,6 +34,17 @@ export class StudioRoutes {
     return `${from.pathname}${from.search}${from.hash}`;
   }
 
+  /** Whether a click on a link is the plain primary click that navigates in place, not a modified one that opens it elsewhere. */
+  static isPlainClick(event: MouseEvent): boolean {
+    return (
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    );
+  }
+
   /** The first artifact of the question that has a variant to show, which is what Studio opens. */
   static shownArtifactId(card: OpenQuestion): string | undefined {
     return (card.ask.artifacts ?? []).find(

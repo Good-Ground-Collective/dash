@@ -199,12 +199,12 @@
   }
 
   /** Marks the navigation about to start as Back, the only one besides the browser's own back that reopens the question. */
-  function back(): void {
+  function markLeavingBack(): void {
     leavingBack = true;
   }
 
   function leave(): void {
-    back();
+    markLeavingBack();
     void go(backHref);
   }
 
@@ -232,7 +232,7 @@
           {comments}
           {now}
           {backHref}
-          onback={back}
+          onback={markLeavingBack}
           onsend={send}
           onlater={later}
         />
@@ -263,7 +263,12 @@
           {artifact === null
             ? StudioWording.PHONE_NO_ARTIFACT
             : StudioWording.PHONE_WIDE_ONLY}
-          <a href={backHref} onclick={back}>
+          <a
+            href={backHref}
+            onclick={(event) => {
+              if (StudioRoutes.isPlainClick(event)) markLeavingBack();
+            }}
+          >
             {StudioWording.backLabel(backHref)}
           </a>
         </p>

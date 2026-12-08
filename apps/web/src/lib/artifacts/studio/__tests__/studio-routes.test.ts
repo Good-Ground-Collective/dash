@@ -132,3 +132,30 @@ describe('StudioRoutes choosing the next waiting question', () => {
     ).toMatchObject({ kind: 'studio' });
   });
 });
+
+describe('StudioRoutes telling a plain click from a modified one', () => {
+  // SAFETY: isPlainClick reads only button and the four modifier flags, all of which the stand-in sets.
+  const click = (init: Partial<MouseEvent> = {}): MouseEvent =>
+    ({
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      ...init,
+    }) as MouseEvent;
+
+  it('is plain for the primary button alone', () => {
+    expect(StudioRoutes.isPlainClick(click())).toBe(true);
+  });
+
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Meta', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['Alt', { altKey: true }],
+    ['middle button', { button: 1 }],
+  ])('is not plain with %s', (_name, init) => {
+    expect(StudioRoutes.isPlainClick(click(init))).toBe(false);
+  });
+});

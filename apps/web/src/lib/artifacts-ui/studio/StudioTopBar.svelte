@@ -5,6 +5,7 @@
     StudioWidth,
   } from '#lib/artifacts/studio/studio-view-model.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
@@ -45,15 +46,7 @@
     class="back"
     href={backHref}
     onclick={(event) => {
-      if (
-        event.button === 0 &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.shiftKey &&
-        !event.altKey
-      ) {
-        onback();
-      }
+      if (StudioRoutes.isPlainClick(event)) onback();
     }}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true">
