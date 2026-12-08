@@ -134,6 +134,37 @@ export class LineScan {
     return found;
   }
 
+  /** For each backtick run in the line from `from` that is followed by a run of the same length, the index just past that closing run. */
+  codeSpans(content: string, from: number): Map<number, number> {
+    const runs: { start: number; length: number }[] = [];
+    let index = from;
+
+    while (index < content.length) {
+      if (this.at(content, index) === '`') {
+        const length = this.run(content, index, '`');
+
+        runs.push({ start: index, length });
+        index += length;
+      } else {
+        index += 1;
+      }
+    }
+
+    const spans = new Map<number, number>();
+    const nextStart = new Map<number, number>();
+
+    for (let position = runs.length - 1; position >= 0; position -= 1) {
+      const { start, length } = runs[position] ?? { start: 0, length: 0 };
+      const closer = nextStart.get(length);
+
+      if (closer !== undefined) spans.set(start, closer + length);
+
+      nextStart.set(length, start);
+    }
+
+    return spans;
+  }
+
   private isBlankChar(char: string): boolean {
     return char === ' ' || char === '\t';
   }
