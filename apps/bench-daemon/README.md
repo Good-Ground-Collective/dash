@@ -455,6 +455,36 @@ profile. A flight-rules installed through a Node version manager, or one that
 needs tracker credentials from environment variables, may therefore fail to run
 here, and the logged error says why.
 
+To give flight-rules what it needs, create the opt-in file
+`~/.config/dash/bench-daemon.env` (or `$XDG_CONFIG_HOME/dash/bench-daemon.env`):
+
+```sh
+# Variables for `flight-rules mission status` only.
+GITHUB_TOKEN=<github-token>
+JIRA_EMAIL=<jira-account-email>
+JIRA_API_TOKEN=<jira-api-token>
+PATH=/home/<user>/.nvm/versions/node/<version>/bin:$PATH
+```
+
+- **Format.** `KEY=value` lines, with blank lines and `#` comment lines
+  allowed. A value is everything after the first `=`, trimmed, with one pair of
+  surrounding quotes removed. Nothing is expanded, except that `$PATH` (or
+  `${PATH}`) inside the `PATH` line stands for the daemon's own `PATH`. A bad
+  line refuses the whole file, and the log names only its line number.
+- **Where the values go.** They are laid over the daemon's environment for the
+  `flight-rules mission status` command and nowhere else: not for the daemon's
+  own requests, and not into its own environment. When the file sets `PATH`,
+  the daemon looks for flight-rules in those directories (absolute ones) first.
+  Anything the command prints is stripped of the file's values, replaced with
+  `[redacted]`, before it is logged or reported. Values shorter than 6
+  characters are not stripped, as they cannot be credentials.
+- **Permissions.** The daemon refuses the file, and logs why once, unless it is
+  a regular file owned by the user running the daemon whose mode has no bits
+  beyond `0600`. A symlink is refused. Run `chmod 600` on the file. A refused
+  file counts as absent, and so does a missing one.
+- **Reload.** The file is checked on every pass and read again when its
+  modification time or size changes, so editing it needs no restart.
+
 ## Installing from a release
 
 Each release of the daemon is a GitHub release tagged `bench-daemon-v<version>`

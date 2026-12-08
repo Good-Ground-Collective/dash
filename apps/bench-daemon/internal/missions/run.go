@@ -8,8 +8,6 @@ import (
 	"os/exec"
 	"strings"
 	"time"
-
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 )
 
 const (
@@ -30,10 +28,9 @@ type ran struct {
 }
 
 // runStatus runs the command in the record's directory, never through a shell,
-// with no input, in the environment the daemon runs in, and gives it until
-// timeout. Output and errors are kept apart, and a run that prints more than
+// with no input, in the given environment, and gives it until timeout. Output and errors are kept apart, and a run that prints more than
 // maxStdoutBytes is a problem, since its output cannot be the whole snapshot.
-func runStatus(ctx context.Context, runner harness.ExecRunner, path string, record Record, timeout time.Duration) ran {
+func runStatus(ctx context.Context, environment statusEnvironment, path string, record Record, timeout time.Duration) ran {
 	running, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -41,13 +38,16 @@ func runStatus(ctx context.Context, runner harness.ExecRunner, path string, reco
 	var stderr tailBuffer
 	process := exec.CommandContext(running, path, "mission", "status", record.Kind, record.ID)
 	process.Dir = record.Cwd
-	process.Env = runner.Environ()
+	process.Env = environment.Env
 	process.Stdout = &stdout
 	process.Stderr = &stderr
 	process.WaitDelay = killedGrace
 
 	err := process.Run()
-	result := ran{Stdout: stdout.kept.Bytes(), Stderr: stderr.String()}
+	result := ran{
+		Stdout: []byte(environment.Redactor.redact(stdout.kept.String())),
+		Stderr: environment.Redactor.redact(stderr.String()),
+	}
 
 	var exited *exec.ExitError
 	switch {
@@ -60,7 +60,7 @@ func runStatus(ctx context.Context, runner harness.ExecRunner, path string, reco
 		status := exited.ExitCode()
 		result.ExitStatus = &status
 	default:
-		result.Problem = fmt.Sprintf("could not run %s: %v", program, err)
+		result.Problem = environment.Redactor.redact(fmt.Sprintf("could not run %s: %v", program, err))
 	}
 	if result.Problem == "" && stdout.overflowed {
 		result.Problem = fmt.Sprintf("printed more than %d bytes", maxStdoutBytes)

@@ -80,7 +80,7 @@ func run(ctx context.Context) error {
 		Watcher:         &machine.Watcher{},
 		Finder:          harness.Finder{Runner: harnessRunner},
 		HarnessUpdater:  &harnessupdate.Updater{Runner: harnessRunner, Finder: harness.Finder{Runner: harnessRunner}},
-		Missions:        &missions.Reporter{Runner: harnessRunner},
+		Missions:        &missions.Reporter{Runner: harnessRunner, EnvFilePath: missions.ResolveEnvFilePath(os.Getenv, home)},
 		BacklogPath:     backlogPath,
 		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),
 

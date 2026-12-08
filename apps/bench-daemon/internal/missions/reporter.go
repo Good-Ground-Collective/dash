@@ -50,6 +50,10 @@ type Reporter struct {
 	Out      io.Writer
 	RelayLog func(now time.Time, format string, args ...any)
 
+	// EnvFilePath is the opt-in environment file whose variables go to the
+	// `flight-rules mission status` command and nowhere else. Empty means none.
+	EnvFilePath string
+
 	// Timeout is how long one command runs. Default 30 seconds.
 	Timeout time.Duration
 
@@ -65,6 +69,7 @@ type Reporter struct {
 	// Now is the current time. A nil Now means time.Now.
 	Now func() time.Time
 
+	envFile  envFile
 	lastRun  map[scope]time.Time
 	failing  map[scope]bool
 	rejected bool
@@ -99,7 +104,12 @@ func (r *Reporter) sleep(ctx context.Context) bool {
 }
 
 func (r *Reporter) pass(ctx context.Context) {
-	path, err := r.Runner.Locate(program)
+	environment := newStatusEnvironment(r.Runner.Environ(), r.envFile.read(r.EnvFilePath, r.log))
+	finder := r.Runner
+	if environment.FilePath != "" {
+		finder.Path = environment.FilePath
+	}
+	path, err := finder.Locate(program)
 	if err != nil {
 		return
 	}
@@ -108,7 +118,7 @@ func (r *Reporter) pass(ctx context.Context) {
 		if ctx.Err() != nil || !r.Holding.Held() {
 			return
 		}
-		r.report(ctx, path, record)
+		r.report(ctx, environment, path, record)
 	}
 }
 
@@ -147,7 +157,7 @@ func (r *Reporter) dueRecords() []Record {
 	return due
 }
 
-func (r *Reporter) report(ctx context.Context, path string, record Record) {
+func (r *Reporter) report(ctx context.Context, environment statusEnvironment, path string, record Record) {
 	if r.now().Before(r.resumeAt) {
 		return
 	}
@@ -155,7 +165,7 @@ func (r *Reporter) report(ctx context.Context, path string, record Record) {
 	key := record.scope()
 	r.lastRun[key] = r.now()
 
-	result := runStatus(ctx, r.Runner, path, record, orDefault(r.Timeout, defaultTimeout))
+	result := runStatus(ctx, environment, path, record, orDefault(r.Timeout, defaultTimeout))
 	if ctx.Err() != nil {
 		return
 	}
