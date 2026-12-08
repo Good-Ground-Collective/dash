@@ -120,4 +120,24 @@ describe('FenceAwareMarkdownBlocks details depth', () => {
 
     expect(segments.map(({ kind }) => kind)).toEqual(['details', 'heading']);
   });
+
+  it.each(['<details/>', '<details-x>'])(
+    'keeps a walkthrough with plain %s text as its own segment',
+    (text) => {
+      const source = `## One\n\n<details><summary>Walkthrough</summary>\n\nUse ${text} here.\n\n</details>\n`;
+      const segments = scanner.scan(source);
+
+      expect(segments.map(({ kind }) => kind)).toEqual(['heading', 'details']);
+      expect(segments.map(({ markdown }) => markdown).join('')).toBe(source);
+    },
+  );
+
+  it('balances an uppercase details wrapper into its own segment', () => {
+    const source =
+      '## One\n\n<DETAILS><summary>Walkthrough</summary>\n\nx\n\n</DETAILS>\n';
+    const segments = scanner.scan(source);
+
+    expect(segments.map(({ kind }) => kind)).toEqual(['heading', 'details']);
+    expect(segments.map(({ markdown }) => markdown).join('')).toBe(source);
+  });
 });

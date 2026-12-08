@@ -112,6 +112,29 @@ export class LineScan {
     return -1;
   }
 
+  /** Whether a `<details` opening tag starts at `index`: any letter case, then the end of the text, `>` or whitespace. `<details/>` and `<details-x>` are not opening tags. */
+  opensDetails(text: string, index: number): boolean {
+    if (!this.literalAt(text, index, '<details', true)) return false;
+
+    const after = this.at(text, index + '<details'.length);
+
+    return after === '' || after === '>' || /\s/.test(after);
+  }
+
+  /** Whether a `</details>` closing tag starts at `index`, in any letter case. */
+  closesDetails(text: string, index: number): boolean {
+    return this.literalAt(text, index, '</details>', true);
+  }
+
+  /** The index of the last `</details>` closing tag, in any letter case, or -1. */
+  lastClosingDetails(text: string): number {
+    for (let index = text.length - 1; index >= 0; index -= 1) {
+      if (this.closesDetails(text, index)) return index;
+    }
+
+    return -1;
+  }
+
   /** For each backtick run in the line from `from` that is followed by a run of the same length, the index just past that closing run. */
   codeSpans(content: string, from: number): Map<number, number> {
     const runs: { start: number; length: number }[] = [];

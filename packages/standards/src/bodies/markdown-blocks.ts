@@ -214,7 +214,7 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
 
       const first = this.scanner.skipWhitespace(text);
 
-      if (this.scanner.literalAt(text, first, '<details')) {
+      if (this.scanner.opensDetails(text, first)) {
         pending.push({ line: index, baseline });
       }
 
@@ -242,27 +242,18 @@ export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
     while (index < text.length) {
       if (this.scanner.at(text, index) === '`') {
         index = spans.get(index) ?? index + this.scanner.run(text, index, '`');
-      } else if (this.opensAt(text, index)) {
+      } else if (this.scanner.opensDetails(text, index)) {
         tags.opens += 1;
-        index += '<details'.length;
-      } else if (this.scanner.literalAt(text, index, '</details>')) {
+        index += 1;
+      } else if (this.scanner.closesDetails(text, index)) {
         tags.closes += 1;
-        index += '</details>'.length;
+        index += 1;
       } else {
         index += 1;
       }
     }
 
     return tags;
-  }
-
-  private opensAt(text: string, index: number): boolean {
-    const end = index + '<details'.length;
-
-    return (
-      this.scanner.literalAt(text, index, '<details') &&
-      !/\w/.test(this.scanner.at(text, end))
-    );
   }
 
   private matchedSummary(details: string): string | undefined {

@@ -13,8 +13,6 @@ export interface MarkdownDetails {
   matchedDetailsRange(markdown: string): DetailsRange;
 }
 
-const openTag = '<details';
-const closeTag = '</details>';
 const summaryClose = '</summary>';
 
 export class SummaryMarkdownDetails implements MarkdownDetails {
@@ -33,7 +31,7 @@ export class SummaryMarkdownDetails implements MarkdownDetails {
       afterSummary === -1
         ? markdown.indexOf('>') + 1
         : afterSummary + '</summary>'.length;
-    const end = markdown.lastIndexOf('</details>');
+    const end = this.scan.lastClosingDetails(markdown);
 
     return { start, end: end < start ? markdown.length : end };
   }
@@ -47,7 +45,7 @@ export class SummaryMarkdownDetails implements MarkdownDetails {
 
   /** Like `detailsRange`, but the wrapper is the first `<details>` in the text and ends at its own `</details>`, counting nested `<details>` blocks, so text after it is outside the range. Tags inside inline code spans (within one line) and inside fenced code are not tags. When the tags never balance, the wrapper ends at the last `</details>` after its opening tag, or at the end of the text when there is none. It runs in one pass over the text, whose cost is linear in its length. */
   matchedDetailsRange(markdown: string): DetailsRange {
-    const opening = this.nextTag(markdown, 0, openTag);
+    const opening = this.nextOpening(markdown);
     const openEnd = markdown.indexOf('>', opening === -1 ? 0 : opening);
     const bodyStart = openEnd === -1 ? markdown.length : openEnd + 1;
     const fence = new MarkdownFence();
@@ -84,11 +82,11 @@ export class SummaryMarkdownDetails implements MarkdownDetails {
         if (char === '<') {
           const at = lineStart + index;
 
-          if (this.tagAt(content, index, closeTag)) {
+          if (this.scan.closesDetails(content, index)) {
             depth -= 1;
 
             if (depth === 0) end = at;
-          } else if (this.opensDetails(content, index)) {
+          } else if (this.scan.opensDetails(content, index)) {
             if (firstNested === -1) firstNested = at;
 
             depth += 1;
@@ -107,7 +105,7 @@ export class SummaryMarkdownDetails implements MarkdownDetails {
     }
 
     if (end === -1) {
-      const last = markdown.lastIndexOf(closeTag);
+      const last = this.scan.lastClosingDetails(markdown);
 
       end = last < bodyStart ? markdown.length : last;
     }
@@ -125,22 +123,14 @@ export class SummaryMarkdownDetails implements MarkdownDetails {
     return markdown.slice(index, index + tag.length).toLowerCase() === tag;
   }
 
-  private opensDetails(markdown: string, index: number): boolean {
-    if (!this.tagAt(markdown, index, openTag)) return false;
-
-    const after = markdown.charAt(index + openTag.length);
-
-    return after === '' || after === '>' || /\s/.test(after);
-  }
-
-  private nextTag(markdown: string, from: number, tag: string): number {
-    let cursor = from;
+  private nextOpening(markdown: string): number {
+    let cursor = 0;
 
     while (cursor < markdown.length) {
       const next = markdown.indexOf('<', cursor);
 
       if (next === -1) return -1;
-      if (this.tagAt(markdown, next, tag)) return next;
+      if (this.scan.opensDetails(markdown, next)) return next;
 
       cursor = next + 1;
     }
