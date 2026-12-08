@@ -106,8 +106,7 @@ function dashArtifactTextAnchors(config) {
     }
     if (end - start > maxQuote) {
       end = start + maxQuote;
-      const last = text.charCodeAt(end - 1);
-      if (last >= 0xd800 && last <= 0xdbff) {
+      if (isHighSurrogate(text.charCodeAt(end - 1))) {
         end -= 1;
       }
     }
@@ -115,6 +114,34 @@ function dashArtifactTextAnchors(config) {
       end -= 1;
     }
     return end > start ? { start, end } : null;
+  }
+
+  function isHighSurrogate(code) {
+    return code >= 0xd800 && code <= 0xdbff;
+  }
+
+  function isLowSurrogate(code) {
+    return code >= 0xdc00 && code <= 0xdfff;
+  }
+
+  /** Up to `maxContext` UTF-16 code units before `start`, never opening on half of a surrogate pair. */
+  function contextBefore(props) {
+    const { text, start } = props;
+    let from = Math.max(0, start - maxContext);
+    if (from < start && isLowSurrogate(text.charCodeAt(from))) {
+      from += 1;
+    }
+    return text.slice(from, start);
+  }
+
+  /** Up to `maxContext` UTF-16 code units from `end`, never closing on half of a surrogate pair. */
+  function contextAfter(props) {
+    const { text, end } = props;
+    let to = Math.min(text.length, end + maxContext);
+    if (to > end && isHighSurrogate(text.charCodeAt(to - 1))) {
+      to -= 1;
+    }
+    return text.slice(end, to);
   }
 
   function linesAt(point) {
@@ -138,8 +165,8 @@ function dashArtifactTextAnchors(config) {
     }
     return {
       quote: map.text.slice(start, end),
-      prefix: map.text.slice(Math.max(0, start - maxContext), start),
-      suffix: map.text.slice(end, end + maxContext),
+      prefix: contextBefore({ text: map.text, start }),
+      suffix: contextAfter({ text: map.text, end }),
       sourceLines: {
         start: Math.min(first[0], last[0]),
         end: Math.max(first[1], last[1]),

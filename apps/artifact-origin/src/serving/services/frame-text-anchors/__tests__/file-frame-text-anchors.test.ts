@@ -142,3 +142,47 @@ describe('a selection that ends or repeats', () => {
     ]);
   });
 });
+
+describe('context cut at 200 characters', () => {
+  it('never opens the prefix on half of an emoji at the 200 character cut', async () => {
+    session.show(`😀${'a'.repeat(198)} target\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 201, to: 207 });
+
+    const { quote, prefix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(prefix).toBe(`${'a'.repeat(198)} `);
+    expect(prefix.isWellFormed()).toBe(true);
+  });
+
+  it('never closes the suffix on half of an emoji at the 200 character cut', async () => {
+    session.show(`target ${'a'.repeat(198)}😀\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 0, to: 6 });
+
+    const { quote, suffix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(suffix).toBe(` ${'a'.repeat(198)}`);
+    expect(suffix.isWellFormed()).toBe(true);
+  });
+
+  it('keeps a whole emoji that opens the prefix exactly at the 200 character cut', async () => {
+    session.show(`😀${'a'.repeat(197)} target\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 200, to: 206 });
+
+    const { quote, prefix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(prefix).toBe(`😀${'a'.repeat(197)} `);
+  });
+
+  it('keeps a whole emoji that closes the suffix exactly at the 200 character cut', async () => {
+    session.show(`target ${'a'.repeat(197)}😀\n`);
+
+    await session.selectWithin({ selector: 'main > p', from: 0, to: 6 });
+
+    const { quote, suffix } = session.lastAnchor();
+    expect(quote).toBe('target');
+    expect(suffix).toBe(` ${'a'.repeat(197)}😀`);
+  });
+});
