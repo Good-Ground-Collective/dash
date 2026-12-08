@@ -8,7 +8,7 @@ import {
 } from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
 
 /** Writes an edited field back into the block it was read from, touching only the lines the field models. The heading line, line endings and the blank lines that close the block always stay.
- * What Was Changed: a reworded bullet changes its own line and keeps its indent and marker; a dropped bullet goes with its continuation lines and nested bullets; added bullets follow the last bullet; prose around the list stays.
+ * What Was Changed: a reworded bullet changes its own line and keeps its indent and marker, and its continuation lines too unless the new text has several lines, which replace them; a dropped bullet goes with its continuation lines and nested bullets; added bullets follow the last bullet; prose around the list stays.
  * OTS Materials: only the text inside the details wrapper changes. Ticket Link: only the first ticket line changes. Why Was It Changed is the whole section, so its text is replaced.
  * Text is written without the whitespace that closes it, because the block's own closing whitespace is kept. */
 export interface PullRequestBodyBlockEditor {
@@ -27,9 +27,15 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     const ending = MarkdownLines.dominantEnding(markdown);
     const existing = this.codec.changeItems(markdown);
     const wanted = changes.map((change) => change.trim());
+    const sources = new Map<string, string>();
+
+    for (const { source, text } of [...existing].reverse()) {
+      sources.set(source, text);
+    }
+
     const plan = listEditPlanner.plan(
       existing.map(({ text }) => text),
-      wanted,
+      wanted.map((text) => sources.get(text) ?? text),
     );
     const output: (string | undefined)[] = [...lines];
 
@@ -39,18 +45,27 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
       const line = lines[item.lineIndex] ?? '';
 
       if (text === undefined) {
-        const next = existing[position + 1]?.lineIndex ?? lines.length;
-        const last = Math.min(
-          listEditPlanner.continuationEnd(lines, item.lineIndex),
-          next - 1,
-        );
-
-        for (let index = item.lineIndex; index <= last; index += 1) {
+        for (let index = item.lineIndex; index <= item.endIndex; index += 1) {
           output[index] = undefined;
         }
-      } else if (text !== item.text) {
+      } else if (text !== item.text && text !== item.source) {
+        const multiline = text.includes('\n');
+        const closing = MarkdownLines.endingOf(
+          multiline ? (lines[item.endIndex] ?? line) : line,
+        );
+
         output[item.lineIndex] =
-          `${item.prefix}${text}${MarkdownLines.endingOf(line)}`;
+          `${item.prefix}${MarkdownLines.withEnding(text, ending)}${closing}`;
+
+        if (multiline) {
+          for (
+            let index = item.lineIndex + 1;
+            index <= item.endIndex;
+            index += 1
+          ) {
+            output[index] = undefined;
+          }
+        }
       }
     });
 
@@ -59,10 +74,7 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     if (added.length === 0) return this.joined(output);
 
     const last = existing.at(-1);
-    const anchor =
-      last === undefined
-        ? 0
-        : listEditPlanner.continuationEnd(lines, last.lineIndex);
+    const anchor = last === undefined ? 0 : last.endIndex;
     const anchorLine = output[anchor] ?? lines[anchor] ?? '';
     const terminated = MarkdownLines.endingOf(anchorLine) === '' ? ending : '';
     const lead = last === undefined ? ending : '';

@@ -4,6 +4,7 @@ import {
   pullRequestBodyBlockEditor,
 } from '#src/bodies/pull-request-body/pull-request-body-block-editor.js';
 import {
+  type ChangeItem,
   type PullRequestBodySectionCodec,
   pullRequestBodySectionCodec,
 } from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
@@ -45,7 +46,10 @@ export class FieldSyncingPullRequestBodyRenderer implements PullRequestBodyRende
     const { markdown } = block;
 
     if (block.kind === 'whatWasChanged') {
-      return this.sameList(body.whatWasChanged, this.codec.changes(markdown))
+      return this.sameList(
+        body.whatWasChanged,
+        this.codec.changeItems(markdown),
+      )
         ? markdown
         : this.editor.editChanges(markdown, body.whatWasChanged);
     }
@@ -79,10 +83,15 @@ export class FieldSyncingPullRequestBodyRenderer implements PullRequestBodyRende
     return markdown;
   }
 
-  private sameList(left: string[], right: string[]): boolean {
+  /** A field is unedited when it is its item's words or its item's full source text, so a multi-line field built into a bullet and its continuation lines is not rewritten. */
+  private sameList(left: string[], right: ChangeItem[]): boolean {
     return (
       left.length === right.length &&
-      left.every((item, index) => item.trim() === right[index])
+      left.every((field, index) => {
+        const text = field.trim();
+
+        return text === right[index]?.text || text === right[index]?.source;
+      })
     );
   }
 }

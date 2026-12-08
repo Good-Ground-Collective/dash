@@ -1,3 +1,4 @@
+import { listEditPlanner } from '#src/bodies/block-editors/list-edit-planner.js';
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
@@ -9,8 +10,14 @@ export type TicketReading = {
   url?: string | undefined;
 };
 
-/** A top-level bullet under What Was Changed: the index of its line in the block, the text before its words (indent, marker and the space after it) and its words. */
-export type ChangeItem = { lineIndex: number; prefix: string; text: string };
+/** A top-level bullet under What Was Changed: the index of its line in the block, the text before its words (indent, marker and the space after it), its words, the index of the last line that belongs to it and its source text, which is its words followed by its continuation lines, joined with `\n`. */
+export type ChangeItem = {
+  lineIndex: number;
+  prefix: string;
+  text: string;
+  endIndex: number;
+  source: string;
+};
 
 const urlPattern = /^https?:\/\/\S+$/i;
 
@@ -43,10 +50,11 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
   /** The bullets that are not nested under another bullet, outside code fences. A bullet indented two or more spaces past the last top-level bullet's marker is nested under it. */
   changeItems(markdown: string): ChangeItem[] {
     const fence = new MarkdownFence();
-    const items: ChangeItem[] = [];
+    const lines = MarkdownLines.split(markdown);
+    const found: { lineIndex: number; prefix: string; text: string }[] = [];
     let topIndent: number | undefined;
 
-    MarkdownLines.split(markdown).forEach((line, lineIndex) => {
+    lines.forEach((line, lineIndex) => {
       const content = MarkdownLines.content(line);
 
       if (lineIndex === 0 || fence.consume(content)) return;
@@ -57,10 +65,25 @@ export class LineRulePullRequestBodySectionCodec implements PullRequestBodySecti
       if (topIndent !== undefined && bullet.indent >= topIndent + 2) return;
 
       topIndent = bullet.indent;
-      items.push({ lineIndex, prefix: bullet.prefix, text: bullet.text });
+      found.push({ lineIndex, prefix: bullet.prefix, text: bullet.text });
     });
 
-    return items;
+    return found.map((item, position) => {
+      const next = found[position + 1]?.lineIndex ?? lines.length;
+      const endIndex = Math.min(
+        listEditPlanner.continuationEnd(lines, item.lineIndex),
+        next - 1,
+      );
+      const continuation = lines
+        .slice(item.lineIndex + 1, endIndex + 1)
+        .map((line) => MarkdownLines.content(line));
+
+      return {
+        ...item,
+        endIndex,
+        source: [item.text, ...continuation].join('\n'),
+      };
+    });
   }
 
   why(markdown: string): string {

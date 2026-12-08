@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PullRequestBodyGenerator } from '#src/bodies/pull-request-body/__tests__/support/pull-request-body-generator.js';
+import { buildPullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-builder.js';
 import { parsePullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-parser.js';
 import { renderPullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-renderer.js';
 
@@ -307,5 +308,56 @@ describe('renderPullRequestBody edits on generated bodies', () => {
         `seed ${seed}`,
       ).toEqual(parsed.blocks.map((block) => block.markdown).slice(edit + 1));
     }
+  });
+});
+
+describe('multi-line What Was Changed fields', () => {
+  const source =
+    '## What Was Changed\n\n- First line\n  continuation\n- a\nb\n\n## Why Was It Changed\n\nBecause.';
+  const fields = {
+    whatWasChanged: ['First line\n  continuation', 'a\nb'],
+    whyWasItChanged: 'Because.',
+  };
+
+  it('builds and renders as flight-rules does, without rewriting the list', () => {
+    expect(renderPullRequestBody(buildPullRequestBody(fields))).toBe(source);
+  });
+
+  it('reads the first lines and leaves the source untouched', () => {
+    const parsed = parsePullRequestBody(source);
+
+    expect(parsed.whatWasChanged).toEqual(['First line', 'a']);
+    expect(renderPullRequestBody(parsed)).toBe(source);
+
+    parsed.whatWasChanged = ['First line\n  continuation', 'a\nb'];
+
+    expect(renderPullRequestBody(parsed)).toBe(source);
+  });
+
+  it('replaces an item and its continuation lines once when edited to several lines', () => {
+    const built = buildPullRequestBody(fields);
+
+    built.whatWasChanged = ['X\nY', 'a\nb'];
+
+    expect(renderPullRequestBody(built)).toBe(
+      '## What Was Changed\n\n- X\nY\n- a\nb\n\n## Why Was It Changed\n\nBecause.',
+    );
+  });
+
+  it('keeps the other item when one multi-line item is dropped', () => {
+    const built = buildPullRequestBody(fields);
+
+    built.whatWasChanged = ['a\nb'];
+
+    expect(renderPullRequestBody(built)).toBe(
+      '## What Was Changed\n\n- a\nb\n\n## Why Was It Changed\n\nBecause.',
+    );
+  });
+
+  it('parses a nested bullet as part of its parent', () => {
+    expect(
+      parsePullRequestBody('## What Was Changed\n\n- a\n  - nested\n- b\n')
+        .whatWasChanged,
+    ).toEqual(['a', 'b']);
   });
 });
