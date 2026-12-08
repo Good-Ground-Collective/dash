@@ -218,6 +218,75 @@ for (const closing of closings) {
   });
 }
 
+test('a card closed under a pick stays on show with no Send and answers nothing, until the person steps on', async () => {
+  await stack.open();
+  await stack.option(/Dense table/u).click();
+
+  await stack.close('outcome=answered&answeredIn=terminal');
+  await page.waitForTimeout(4500);
+
+  await expect(stack.counter()).toHaveText('1 of 2');
+  await expect(stack.status()).toHaveText(
+    'otter got its answer in the terminal.',
+  );
+  await expect(stack.send()).toHaveCount(0);
+  await page.keyboard.press('1');
+  await expect(stack.send()).toHaveCount(0);
+  expect(await stack.received()).toEqual([]);
+
+  await stack.dialog().getByRole('button', { name: 'Next question' }).click();
+
+  await expect(stack.dialog()).toContainText('heron');
+  await expect(stack.counter()).toHaveText('1 of 1', { timeout: 8000 });
+  expect(await stack.received()).toEqual([]);
+});
+
+test('a card that left the list, held by focus alone, leaves soon after focus moves out of the question', async () => {
+  await stack.open();
+  await stack.option(/Dense table/u).focus();
+
+  await stack.resolve('ask-layout');
+  await page.waitForTimeout(4500);
+
+  await expect(stack.counter()).toHaveText('1 of 2');
+  await expect(stack.dialog()).toContainText('otter');
+  await expect(stack.option(/Dense table/u)).toBeFocused();
+
+  await stack.blur();
+
+  await expect(stack.counter()).toHaveText('1 of 1', { timeout: 3000 });
+  await expect(stack.dialog()).toContainText('heron');
+  expect(await stack.received()).toEqual([]);
+});
+
+test('a card picked on keeps its id when the stack reorders before Send, and the POST carries it', async () => {
+  await stack.open();
+  await stack.dialog().getByRole('button', { name: 'Next question' }).click();
+  await expect(stack.dialog()).toContainText('heron');
+  await stack.option(/Yes/u).click();
+
+  await stack.close(
+    'outcome=answered&answeredIn=terminal',
+    'c0000000-0000-4000-8000-000000000012',
+  );
+  await page.waitForTimeout(4500);
+
+  await expect(stack.counter()).toHaveText('1 of 1');
+  await expect(stack.dialog()).toContainText('heron');
+  await expect(stack.option(/Yes/u, true)).toBeVisible();
+  await stack.send().click();
+
+  await expect
+    .poll(async () => (await stack.received()).length)
+    .toBeGreaterThan(0);
+  const sent = await stack.received();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.body).toEqual({
+    questionId: 'c0000000-0000-4000-8000-000000000013',
+    answers: [{ selected: ['Yes'] }],
+  });
+});
+
 test('a send that loses the race shows the winning answer from the 409, then the card leaves', async () => {
   await stack.open('conflict-dash');
   await stack.answerLayoutAndColumns();

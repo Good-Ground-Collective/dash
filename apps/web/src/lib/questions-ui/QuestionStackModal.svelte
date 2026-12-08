@@ -84,10 +84,10 @@
   });
 
   $effect.pre(() => {
-    deck.hold(currentId);
+    deck.pin(currentId);
   });
 
-  onDestroy(() => deck.hold(null));
+  onDestroy(() => deck.pin(null));
 
   function step(direction: 1 | -1): void {
     const next = cards[(position + direction + total) % total];

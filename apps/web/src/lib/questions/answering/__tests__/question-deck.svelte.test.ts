@@ -170,7 +170,7 @@ describe('QuestionDeckSvelte pinned card', () => {
   it('keeps the card on show while it has a pick, though it left the list', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
-    deck.hold(first.ask.questionId);
+    deck.pin(first.ask.questionId);
     deck.draftOf(first).pick(0, 1);
 
     deck.observe([second]);
@@ -184,7 +184,7 @@ describe('QuestionDeckSvelte pinned card', () => {
   it('keeps the pinned card in place when it closes under the pick, and when another question arrives', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
-    deck.hold(first.ask.questionId);
+    deck.pin(first.ask.questionId);
     deck.draftOf(first).pick(0, 1);
 
     Deck.closeInTerminal(first);
@@ -198,7 +198,7 @@ describe('QuestionDeckSvelte pinned card', () => {
   it('lets a card without a pick leave, and releases a pinned one once the person moves on', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
-    deck.hold(first.ask.questionId);
+    deck.pin(first.ask.questionId);
     deck.observe([second]);
     vi.advanceTimersByTime(1500);
     deck.observe([second]);
@@ -209,7 +209,40 @@ describe('QuestionDeckSvelte pinned card', () => {
     deck.observe([second]);
     expect(Deck.ids(deck)).toEqual(['1', '2']);
 
-    deck.hold(second.ask.questionId);
+    deck.pin(second.ask.questionId);
+    vi.advanceTimersByTime(1500);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+});
+
+describe('QuestionDeckSvelte pinned card release', () => {
+  it('lets a card go once this tab has sent its answer, though it still holds its picks', () => {
+    const { closings, deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+    deck.draftOf(first).pick(0, 1);
+    closings.markSent(first.ask.questionId);
+
+    deck.observe([second]);
+
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('gives the pinned card the usual moment before it leaves once the person is no longer engaged with it', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+    deck.draftOf(first).focus(0);
+    deck.observe([second]);
+    vi.advanceTimersByTime(5000);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
+    deck.draftOf(first).focus(null);
+    deck.observe([second]);
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+
     vi.advanceTimersByTime(1500);
     deck.observe([second]);
     expect(Deck.ids(deck)).toEqual(['2']);

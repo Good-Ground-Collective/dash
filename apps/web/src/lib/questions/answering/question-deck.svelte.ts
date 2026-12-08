@@ -21,8 +21,10 @@ export type QuestionDeckSvelteProps = z.input<
  * The cards in the question stack and the draft answer behind each. A card that stopped needing an answer stays on
  * show, taking its place in the stack, until its closing line has had its few seconds; a card whose send is on its
  * way or waiting on Retry never leaves. A card that left the list without this tab sending its answer waits a moment
- * for the `question.closed` that says why, as Mission Control resolves the item first and closes the question after. Call `observe` with the open questions inside an effect that runs before
- * rendering, and read `cards` inside a reactive scope.
+ * for the `question.closed` that says why, as Mission Control resolves the item first and closes the question after.
+ * The card the person is engaged with stays on show, and keeps the keys and Send, until they step to another card or
+ * close the stack; once they are no longer engaged with it, it gets the usual moment before it leaves. Call `observe`
+ * with the open questions inside an effect that runs before rendering, and read `cards` inside a reactive scope.
  */
 export class QuestionDeckSvelte {
   private readonly closings: QuestionClosings;
@@ -57,7 +59,7 @@ export class QuestionDeckSvelte {
    * left the list stays on show instead of handing its place, and the keys and Send, to another card. Pass `null`
    * once the stack is not showing a card.
    */
-  hold(questionId: string | null): void {
+  pin(questionId: string | null): void {
     if (this.pinned === questionId) return;
     this.pinned = questionId;
     if (this.lastLive !== null) this.observe(this.lastLive);
@@ -137,7 +139,8 @@ export class QuestionDeckSvelte {
   private isPinned(questionId: string): boolean {
     return (
       this.pinned === questionId &&
-      untrack(() => this.drafts.get(questionId)?.engaged === true)
+      !this.closings.sentFromHere(questionId) &&
+      this.drafts.get(questionId)?.engaged === true
     );
   }
 

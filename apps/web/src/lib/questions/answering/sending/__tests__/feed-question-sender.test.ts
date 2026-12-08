@@ -6,7 +6,6 @@ import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answ
 import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
 import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
 import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
-import { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
 import { Asking } from '#lib/questions/answering/__tests__/support/asking.ts';
 
 class Feed {
@@ -169,34 +168,5 @@ describe('FeedQuestionSender haptic', () => {
     await sender.send({ question, draft });
 
     expect(haptic.confirmed).toBe(0);
-  });
-});
-
-describe('FeedQuestionSender after the stack reorders', () => {
-  it('posts the id of the question whose option was chosen when another arrives between choosing and sending', async () => {
-    const { feed, closings, haptic } = Sending.setup();
-    const sender = new FeedQuestionSender({ feed, closings, haptic });
-    const deck = new QuestionDeckSvelte({ closings });
-    const chosen = Asking.card();
-    const arrival = Asking.card({
-      itemId: 'aaaaaaaa-0000-4000-8000-000000000002',
-      questionId: 'c0000000-0000-4000-8000-000000000002',
-    });
-    deck.observe([chosen]);
-    deck.hold(chosen.ask.questionId);
-    deck.draftOf(chosen).pick(0, 1);
-    deck.draftOf(chosen).pick(1, 0);
-
-    deck.observe([arrival]);
-    const card = deck.cards.find(
-      (candidate) => candidate.ask.questionId === chosen.ask.questionId,
-    );
-    expect(card).toBe(chosen);
-    await sender.send({ question: chosen, draft: deck.draftOf(chosen) });
-
-    expect(feed.sent).toHaveLength(1);
-    expect(feed.sent[0]?.question.ask.questionId).toBe(chosen.ask.questionId);
-    expect(feed.sent[0]?.answers[0]?.selected).toEqual(['Grouped by bench']);
-    expect(deck.draftOf(arrival).complete).toBe(false);
   });
 });
