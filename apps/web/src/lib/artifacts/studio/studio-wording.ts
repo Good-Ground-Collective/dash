@@ -1,9 +1,11 @@
 import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
 import { QuestionWording } from '#lib/questions/question-wording.ts';
 
 export class StudioWording {
-  static readonly BACK = 'Needs you';
+  static readonly BACK = 'Back';
+  static readonly BACK_TO_NEEDS_YOU = 'Needs you';
   static readonly COMPARE = 'Compare';
   static readonly VIEW_LABEL = 'View';
   static readonly WIDTH_LABEL = 'Width';
@@ -29,6 +31,13 @@ export class StudioWording {
     'This artifact is built for a wide screen. Open it on a desktop, or answer from Needs you.';
   static readonly LOAD_FAILED =
     'Mission Control could not send this question. Try again in a moment.';
+
+  /** The label of the way back to `backHref`: Needs you when that is where it leads, else a neutral Back. */
+  static backLabel(backHref: string): string {
+    return backHref === NeedsYouPanelLink.href()
+      ? StudioWording.BACK_TO_NEEDS_YOU
+      : StudioWording.BACK;
+  }
 
   /** “juniper · dash · #109 · asked 4m ago”, leaving out what the agent did not link. */
   static byline(props: { question: OpenQuestion; now: Date }): string {

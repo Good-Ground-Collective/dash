@@ -32,6 +32,7 @@
     comments,
     now,
     backHref,
+    onback,
     onsend,
     onlater,
   }: {
@@ -43,6 +44,8 @@
     comments: StudioCommentsSvelte;
     now: Date;
     backHref: string;
+    /** Called when the back link is followed, before it navigates. */
+    onback: () => void;
     onsend: () => void;
     onlater: () => void;
   } = $props();
@@ -197,6 +200,7 @@
     {card}
     {now}
     {backHref}
+    {onback}
     {model}
     onview={(choice) => {
       view = choice;

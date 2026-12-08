@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
+import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 
 class Samples {
@@ -102,5 +103,14 @@ describe('StudioWording.frameTitle', () => {
     );
     expect(StudioWording.frameTitle(variant, [variant])).toBe('Dense table');
     expect(StudioWording.frameTitle(variant, [])).toBe('A · Dense table');
+  });
+});
+
+describe('StudioWording.backLabel', () => {
+  it('labels the way back Needs you when it leads to Needs you, else Back', () => {
+    expect(StudioWording.backLabel(NeedsYouPanelLink.href())).toBe(
+      StudioWording.BACK_TO_NEEDS_YOU,
+    );
+    expect(StudioWording.backLabel('/objectives/x')).toBe(StudioWording.BACK);
   });
 });

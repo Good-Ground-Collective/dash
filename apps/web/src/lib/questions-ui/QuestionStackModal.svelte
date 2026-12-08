@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
   import { onDestroy, untrack } from 'svelte';
+  import { goto } from '$app/navigation';
   import { MediaQuery } from 'svelte/reactivity';
   import type { ArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import {
@@ -8,6 +9,7 @@
     type ArtifactVariantRef,
   } from '#lib/artifacts/artifact-variant-choices.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import ArtifactThumbnails from '#lib/artifacts-ui/ArtifactThumbnails.svelte';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import type { QuestionStackStart } from '#lib/questions/question-stack.ts';
@@ -53,6 +55,10 @@
     ),
   );
   const phone = new MediaQuery('width < 40rem', false);
+  /** Open goes to Studio on a desktop screen, which needs no sheet, and to the sheet on a phone once something draws it. */
+  let canOpen = $derived(
+    StudioRoutes.opensStudio({ phone: phone.current }) || sheet.isRendered,
+  );
   let lastPosition = 0;
   let total = $derived(cards.length);
   let found = $derived(
@@ -94,13 +100,32 @@
     if (next !== undefined) currentId = next.ask.questionId;
   }
 
-  function openSheet(props: {
+  function openInStudio(props: {
+    card: OpenQuestion;
+    variant: ArtifactVariantRef;
+  }): void {
+    const state: App.PageState = { fromQuestions: true };
+    void goto(
+      StudioRoutes.href({
+        questionId: props.card.ask.questionId,
+        artifactId: props.variant.artifactId,
+      }),
+      { state },
+    );
+    onClose();
+  }
+
+  function openArtifact(props: {
     card: OpenQuestion;
     variant: ArtifactVariantRef | null;
     trigger: HTMLElement;
   }): void {
     const { card, trigger } = props;
     if (props.variant === null) return;
+    if (StudioRoutes.opensStudio({ phone: phone.current })) {
+      openInStudio({ card, variant: props.variant });
+      return;
+    }
     sheet.open(
       { questionId: card.ask.questionId, ...props.variant },
       opener ?? trigger,
@@ -108,13 +133,13 @@
     onClose();
   }
 
-  function openBestVariant(props: {
+  function openBestArtifact(props: {
     card: OpenQuestion;
     draft: QuestionDraft;
     trigger: HTMLElement;
   }): void {
     const { card, draft } = props;
-    openSheet({
+    openArtifact({
       card,
       trigger: props.trigger,
       variant: ArtifactVariantChoices.requested({
@@ -138,8 +163,8 @@
       {draft}
       locked={attached.locked}
       phone={phone.current}
-      onopen={sheet.isRendered
-        ? (variant, trigger) => openSheet({ card, variant, trigger })
+      onopen={canOpen
+        ? (variant, trigger) => openArtifact({ card, variant, trigger })
         : null}
     />
   {/if}
@@ -226,12 +251,12 @@
                 agent={QuestionWording.agent(card)}
                 {draft}
                 {closing}
-                onOpen={sheet.isRendered &&
+                onOpen={canOpen &&
                 ArtifactsWording.opensInSheet({
                   artifacts: card.ask.artifacts ?? [],
                   phone: phone.current,
                 })
-                  ? (trigger) => openBestVariant({ card, draft, trigger })
+                  ? (trigger) => openBestArtifact({ card, draft, trigger })
                   : null}
                 onSend={() => sender.send({ question: card, draft })}
                 onLater={later}

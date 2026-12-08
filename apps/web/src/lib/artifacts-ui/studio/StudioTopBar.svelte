@@ -5,6 +5,7 @@
     StudioWidth,
   } from '#lib/artifacts/studio/studio-view-model.ts';
   import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+  import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
@@ -15,6 +16,7 @@
     card,
     now,
     backHref,
+    onback,
     model,
     onview,
     onwidth,
@@ -25,6 +27,7 @@
     card: OpenQuestion;
     now: Date;
     backHref: string;
+    onback: () => void;
     /** `null` when the question has no artifact. */
     model: StudioModel | null;
     onview: (choice: StudioViewChoice) => void;
@@ -39,11 +42,17 @@
 </script>
 
 <header class="bar" data-part="studio-top-bar">
-  <a class="back" href={backHref}>
+  <a
+    class="back"
+    href={backHref}
+    onclick={(event) => {
+      if (StudioRoutes.isPlainClick(event)) onback();
+    }}
+  >
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="m15 18-6-6 6-6" />
     </svg>
-    {StudioWording.BACK}
+    {StudioWording.backLabel(backHref)}
   </a>
   <span class="rule" aria-hidden="true"></span>
   <NeedsYouItemMark item={card.item} size={28} />

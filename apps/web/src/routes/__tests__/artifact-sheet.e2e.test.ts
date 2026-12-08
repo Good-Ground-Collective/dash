@@ -30,7 +30,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
 });
 
-test('Open on a card replaces the Questions stack with a sheet named after the question', async () => {
+test('Open on a card on a phone replaces the Questions stack with a sheet named after the question', async () => {
   await sheet.open();
 
   await expect(page.getByRole('dialog', { name: title })).toBeVisible();

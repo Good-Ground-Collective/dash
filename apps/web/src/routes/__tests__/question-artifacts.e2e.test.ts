@@ -78,8 +78,9 @@ test('a Choose question is answered from the card with its option buttons, and n
   await expect(page).toHaveURL(/\/$/u);
 });
 
-test('tapping a variant’s thumbnail opens the sheet at that variant and leaves the answer alone', async () => {
+test('tapping a variant’s thumbnail on a phone opens the sheet at that variant and leaves the answer alone', async () => {
   await stack.open('ok', 'mockups');
+  await page.setViewportSize({ width: 390, height: 844 });
 
   await stack
     .dialog()
@@ -96,6 +97,18 @@ test('tapping a variant’s thumbnail opens the sheet at that variant and leaves
     'false',
   );
   expect(await stack.received()).toEqual([]);
+});
+
+test('tapping a variant’s thumbnail on desktop opens Studio at that artifact', async () => {
+  await stack.open('ok', 'mockups');
+
+  await stack
+    .dialog()
+    .getByRole('button', { name: 'Open Grouped by bench' })
+    .click();
+
+  await expect(page).toHaveURL(/\/questions\/[^/?]+\?artifact=/u);
+  await expect(page.getByRole('dialog', { name: /^Sheet: / })).toHaveCount(0);
 });
 
 test('a Choose question is answered from the card with the option keys', async () => {
