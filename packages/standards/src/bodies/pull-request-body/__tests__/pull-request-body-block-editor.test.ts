@@ -117,3 +117,57 @@ describe('the OTS Materials wrapper ignores tags inside code', () => {
     expect(renderPullRequestBody(parsed)).toBe(source);
   }, 30000);
 });
+
+describe('appending after an edited What Was Changed item', () => {
+  const edit = (source: string, changes: string[]): string => {
+    const parsed = parsePullRequestBody(source);
+
+    parsed.whatWasChanged = changes;
+
+    return renderPullRequestBody(parsed);
+  };
+
+  it('anchors added bullets on the replacement, not the removed continuation', () => {
+    expect(edit('## What Was Changed\n\n- a\n  cont\n', ['X\nY', 'new'])).toBe(
+      '## What Was Changed\n\n- X\nY\n- new\n',
+    );
+  });
+
+  it('keeps following sections after the added bullets', () => {
+    expect(
+      edit(
+        '## What Was Changed\n\n- a\n  cont\n\n## Why Was It Changed\n\nBecause.',
+        ['X\nY', 'new'],
+      ),
+    ).toBe(
+      '## What Was Changed\n\n- X\nY\n- new\n\n## Why Was It Changed\n\nBecause.',
+    );
+  });
+
+  it('writes the new continuation once and no old one', () => {
+    expect(
+      edit('## What Was Changed\n\n- One.\n  old continuation\n', [
+        'New.\n  new continuation',
+        'Two.',
+      ]),
+    ).toBe('## What Was Changed\n\n- New.\n  new continuation\n- Two.\n');
+  });
+
+  it('holds with CRLF endings and prose after the list', () => {
+    expect(
+      edit('## What Was Changed\r\n\r\n- a\r\n  cont\r\n\r\nProse.\r\n', [
+        'X\nY',
+        'new',
+      ]),
+    ).toBe('## What Was Changed\r\n\r\n- X\r\nY\r\n- new\r\n\r\nProse.\r\n');
+  });
+
+  it('keeps continuation lines of a single-line reword before the new bullet', () => {
+    expect(
+      edit('## What Was Changed\n\n- One.\n  cont\n', [
+        'One, reworded.',
+        'Two.',
+      ]),
+    ).toBe('## What Was Changed\n\n- One, reworded.\n  cont\n- Two.\n');
+  });
+});

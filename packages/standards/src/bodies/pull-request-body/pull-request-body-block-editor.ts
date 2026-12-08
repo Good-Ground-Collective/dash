@@ -74,12 +74,15 @@ export class LinePullRequestBodyBlockEditor implements PullRequestBodyBlockEdito
     if (added.length === 0) return this.joined(output);
 
     const last = existing.at(-1);
-    const anchor = last === undefined ? 0 : last.endIndex;
-    const anchorLine = output[anchor] ?? lines[anchor] ?? '';
+    let anchor = last === undefined ? 0 : last.endIndex;
+
+    while (anchor > 0 && output[anchor] === undefined) anchor -= 1;
+
+    const anchorLine = output[anchor] ?? '';
     const terminated = MarkdownLines.endingOf(anchorLine) === '' ? ending : '';
     const lead = last === undefined ? ending : '';
     const prefix = last?.prefix ?? '- ';
-    const following = lines[anchor + 1];
+    const following = lines[(last?.endIndex ?? anchor) + 1];
     const trail =
       following !== undefined && !MarkdownLines.isBlank(following)
         ? ending
