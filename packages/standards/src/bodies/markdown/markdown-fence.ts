@@ -2,6 +2,11 @@
 export class MarkdownFence {
   private marker: string | undefined;
 
+  /** Whether the lines fed so far leave a fence unclosed. */
+  get open(): boolean {
+    return this.marker !== undefined;
+  }
+
   /** Feeds the next line, without its ending. Returns whether the line is part of a fence, counting the opening and closing fence lines. */
   consume(content: string): boolean {
     if (this.marker === undefined) {

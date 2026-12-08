@@ -3,9 +3,9 @@ import { stringify as stringifyYaml } from 'yaml';
 import {
   layeredBodyViews,
   type MetadataMapping,
-  yamlFencePattern,
 } from '#src/bodies/layered-body/layered-body-views.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
+import { yamlFenceScanner } from '#src/bodies/markdown/yaml-fence-scanner.js';
 
 /** Applies an edited metadata view to an LLM Context block. Only the YAML changes: the block's other text, its fence style and its line endings stay as written. */
 export interface MetadataBlockEditor {
@@ -28,14 +28,16 @@ export class YamlFenceMetadataBlockEditor implements MetadataBlockEditor {
       stringifyYaml(metadata).trimEnd(),
       ending,
     );
-    const fence = yamlFencePattern.exec(markdown);
+    const fence = yamlFenceScanner.find(markdown);
 
-    if (fence !== null) {
-      const yamlStart = fence.index + fence[0].indexOf('\n') + 1;
-      const yamlEnd = yamlStart + (fence[2] ?? '').length;
-      const closing = fence[2] === undefined ? ending : '';
+    if (fence !== undefined) {
+      const indented = yaml
+        .split(ending)
+        .map((line) => `${fence.indent}${line}`)
+        .join(ending);
+      const closing = fence.empty ? ending : '';
 
-      return `${markdown.slice(0, yamlStart)}${yaml}${closing}${markdown.slice(yamlEnd)}`;
+      return `${markdown.slice(0, fence.start)}${indented}${closing}${markdown.slice(fence.end)}`;
     }
 
     return this.withNewFence(markdown, yaml, ending);

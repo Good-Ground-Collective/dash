@@ -5,7 +5,7 @@ import { technicalWriteupBlockEditor } from '#src/bodies/block-editors/technical
 
 type Block = LayeredBodyDraft['blocks'][number];
 
-/** Turns a body back into markdown. */
+/** Rendering an unedited parse returns the source byte for byte. Only edits to `metadata`, `technicalWriteup` and `acceptanceCriteriaItems` are written back; the blocks are the source, so `sections` and `level` are never rendered. */
 export interface LayeredBodyRenderer {
   render(body: LayeredBodyDraft): string;
 }

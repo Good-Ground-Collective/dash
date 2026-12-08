@@ -7,6 +7,7 @@ import {
 } from '#src/bodies/markdown-blocks.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
+import { yamlFenceScanner } from '#src/bodies/markdown/yaml-fence-scanner.js';
 
 export type CriterionLine = {
   lineIndex: number;
@@ -15,9 +16,6 @@ export type CriterionLine = {
 };
 
 export const checklistItemPattern = /^( {0,3}-\s+\[)([ xX])(\]\s+)(.*)$/;
-/** A fenced yaml block in backticks or tildes. Group 1 is the fence marker, group 2 the YAML, which is absent when the fence closes on the line after it opens, and the closing fence repeats group 1. */
-export const yamlFencePattern =
-  /(`{3,}|~{3,})ya?ml[^\n]*\n(?:\1|([\s\S]*?)\r?\n\1)/;
 const contextLinePattern = /^\*\*Context:\*\*[ \t]*(.*)$/;
 
 export const metadataMappingSchema = z.record(z.string(), z.unknown());
@@ -127,12 +125,13 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
   }
 
   metadata(markdown: string): MetadataReading {
-    const fence = yamlFencePattern.exec(markdown);
-    const yaml = fence === null ? undefined : (fence[2] ?? '');
+    const fence = yamlFenceScanner.find(markdown);
 
-    if (yaml === undefined) {
+    if (fence === undefined) {
       return { malformed: true, reason: 'There is no fenced yaml block.' };
     }
+
+    const yaml = markdown.slice(fence.start, fence.end);
 
     let value: unknown;
 

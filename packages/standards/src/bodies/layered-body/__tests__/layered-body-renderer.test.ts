@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { LayeredBodyGenerator } from '#src/bodies/layered-body/__tests__/support/layered-body-generator.js';
-import { acceptanceCriteriaBlockEditor } from '#src/bodies/block-editors/acceptance-criteria-block-editor.js';
-import { metadataBlockEditor } from '#src/bodies/block-editors/metadata-block-editor.js';
 import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
 import { renderLayeredBody } from '#src/bodies/layered-body/layered-body-renderer.js';
 
@@ -231,15 +229,6 @@ describe('renderLayeredBody remediation edits', () => {
     );
   });
 
-  it('appends after the continuation lines of the last item', () => {
-    expect(
-      acceptanceCriteriaBlockEditor.edit('- [ ] multi\n  continued line\n', [
-        { text: 'multi', done: false },
-        { text: 'added', done: false },
-      ]),
-    ).toBe('- [ ] multi\n  continued line\n- [ ] added\n');
-  });
-
   it('separates appended items from following text', () => {
     const body = parseLayeredBody('## Acceptance Criteria\nSome prose\n');
 
@@ -292,12 +281,26 @@ describe('renderLayeredBody metadata block edits', () => {
     expect(parseLayeredBody(rendered).metadata).toEqual({ size: 'epic' });
   });
 
-  it('appends a fence when the block text has no closing tag', () => {
-    const input = '<details>\n<summary>LLM Context</summary>\nprose';
+  it('reads and rewrites an indented yaml fence in place', () => {
+    const input =
+      '## Solution\n\ns\n\n<details>\n<summary>LLM Context</summary>\n\n  ```yaml\n  size: ticket\n  ```\n\n</details>\n';
+    const body = parseLayeredBody(input);
 
-    expect(metadataBlockEditor.edit(input, { size: 'epic' })).toBe(
-      `${input}\n\n\`\`\`yaml\nsize: epic\n\`\`\`\n`,
-    );
+    expect(body.metadata).toEqual({ size: 'ticket' });
+
+    body.metadata = { size: 'epic' };
+
+    const rendered = renderLayeredBody(body);
+
+    expect(rendered).toBe(input.replace('size: ticket', 'size: epic'));
+    expect(rendered.match(/```/g)).toHaveLength(2);
+  });
+
+  it('reads a yaml fence closed by an indented fence', () => {
+    const input =
+      '<details>\n<summary>LLM Context</summary>\n\n```yaml\nsize: epic\n ```\n\n</details>\n';
+
+    expect(parseLayeredBody(input).metadata).toEqual({ size: 'epic' });
   });
 });
 

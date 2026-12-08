@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { GrowthTimer } from '#src/bodies/__tests__/support/growth-timer.js';
 import { FenceAwareMarkdownBlocks } from '#src/bodies/markdown-blocks.js';
 
 const scanner = new FenceAwareMarkdownBlocks({
@@ -42,8 +43,17 @@ describe('FenceAwareMarkdownBlocks', () => {
   });
 
   it('scans many unclosed details lines in linear time', () => {
-    const markdown = '<details\n'.repeat(8000);
-    const started = performance.now();
+    expect(
+      GrowthTimer.ratio((size) => {
+        const markdown = '<details\n'.repeat(size);
+
+        scanner.scan(markdown);
+      }, 4000),
+    ).toBeLessThan(8);
+  });
+
+  it('keeps every byte of many unclosed details lines', () => {
+    const markdown = '<details\n'.repeat(50);
 
     expect(
       scanner
@@ -51,14 +61,16 @@ describe('FenceAwareMarkdownBlocks', () => {
         .map(({ markdown }) => markdown)
         .join(''),
     ).toBe(markdown);
-    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('scans a heading with a long run of spaces in linear time', () => {
-    const markdown = `## a${' '.repeat(32000)}b`;
-    const started = performance.now();
+    const heading = (size: number) => `## a${' '.repeat(size)}b`;
 
-    expect(scanner.scan(markdown)[0]?.heading).toBe(`a${' '.repeat(32000)}b`);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(scanner.scan(heading(10))[0]?.heading).toBe(`a${' '.repeat(10)}b`);
+    expect(
+      GrowthTimer.ratio((size) => {
+        scanner.scan(heading(size));
+      }, 8000),
+    ).toBeLessThan(8);
   });
 });

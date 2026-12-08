@@ -28,6 +28,13 @@ const derivedViews = new Set([
   'metadata',
 ]);
 
+const renderedFields = new Set([
+  'blocks',
+  'acceptanceCriteriaItems',
+  'technicalWriteup',
+  'metadata',
+]);
+
 const requiredSections = [
   ['problemStatement', 'Problem Statement'],
   ['solution', 'Solution'],
@@ -37,7 +44,31 @@ const requiredSections = [
 /** Checks the sections of the body as it would read after rendering, so an edited view is judged as the markdown it would become, then the shape against the Zod schema. */
 export class ZodLayeredBodyValidator implements LayeredBodyValidator {
   validate(body: LayeredBodyDraft): LayeredBodyValidation {
-    const rendered = parseLayeredBody(renderLayeredBody(body));
+    const unsafe = this.renderUnsafeIssues(body);
+
+    if (unsafe.length > 0) {
+      return {
+        ok: false,
+        problems: unsafe.map((issue) => this.problemOf(issue)),
+      };
+    }
+
+    let rendered: LayeredBodyDraft;
+
+    try {
+      rendered = parseLayeredBody(renderLayeredBody(body));
+    } catch (error) {
+      return {
+        ok: false,
+        problems: [
+          {
+            section: 'blocks',
+            message: `The body could not be rendered. ${error instanceof Error ? error.message : String(error)}`,
+          },
+        ],
+      };
+    }
+
     const problems = [
       ...this.requiredSectionProblems(rendered),
       ...this.metadataProblems(rendered),
@@ -46,19 +77,37 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
     const issues = [...this.inputIssues(body), ...this.viewIssues(rendered)];
 
     for (const issue of issues) {
-      const isSection = issue.path[0] === 'sections';
-      const section = String(issue.path[isSection ? 1 : 0] ?? 'body');
-      const detail = issue.path.slice(isSection ? 2 : 1).join('.');
+      const problem = this.problemOf(issue);
 
-      if (reported.has(section)) continue;
-
-      problems.push({
-        section,
-        message: detail === '' ? issue.message : `${detail}: ${issue.message}`,
-      });
+      if (!reported.has(problem.section)) problems.push(problem);
     }
 
     return { ok: problems.length === 0, problems };
+  }
+
+  private problemOf(issue: z.core.$ZodIssue): LayeredBodyProblem {
+    const isSection = issue.path[0] === 'sections';
+    const section = String(issue.path[isSection ? 1 : 0] ?? 'body');
+    const detail = issue.path.slice(isSection ? 2 : 1).join('.');
+
+    return {
+      section,
+      message: detail === '' ? issue.message : `${detail}: ${issue.message}`,
+    };
+  }
+
+  /** Schema issues in the fields the renderer reads, other than a list that is merely empty. A body with such an issue cannot be rendered, so it is reported as it stands. */
+  private renderUnsafeIssues(body: LayeredBodyDraft): z.core.$ZodIssue[] {
+    const parsed = layeredBody.schema.safeParse(body);
+
+    return parsed.success
+      ? []
+      : parsed.error.issues.filter(
+          ({ code, path }) =>
+            path.length === 0 ||
+            (renderedFields.has(String(path[0])) &&
+              !(code === 'too_small' && path.length === 1)),
+        );
   }
 
   /** Issues in the input as the caller wrote it, leaving out the views the renderer rewrites. */
@@ -141,6 +190,6 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
 export const layeredBodyValidator: LayeredBodyValidator =
   new ZodLayeredBodyValidator();
 
-/** Validates a parsed body. Never throws; a body that follows the format returns `{ ok: true, problems: [] }`. */
+/** Validates a parsed body. Never throws, including for a value that is not a body at all; a body that follows the format returns `{ ok: true, problems: [] }`. */
 export const validateLayeredBody =
   layeredBodyValidator.validate.bind(layeredBodyValidator);

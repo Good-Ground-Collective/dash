@@ -122,3 +122,32 @@ describe('validateLayeredBody after an edit', () => {
     expect(validateLayeredBody(body).ok).toBe(false);
   });
 });
+
+describe('validateLayeredBody on a malformed value', () => {
+  it.each([
+    [
+      'a body with no checklist items view',
+      {
+        format: 'layered-body',
+        blocks: [
+          {
+            kind: 'acceptanceCriteria',
+            markdown: '## Acceptance Criteria\n- [ ] a\n',
+          },
+        ],
+        sections: {},
+      },
+      'acceptanceCriteriaItems',
+    ],
+    ['a body with no blocks', { format: 'layered-body' }, 'blocks'],
+    ['null', null, 'body'],
+  ])('reports %s as a problem and does not throw', (_name, value, section) => {
+    // SAFETY: the test feeds values the type forbids on purpose.
+    const result = validateLayeredBody(value as never);
+
+    expect(result.ok).toBe(false);
+    expect(result.problems.map((problem) => problem.section)).toContain(
+      section,
+    );
+  });
+});
