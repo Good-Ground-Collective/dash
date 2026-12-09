@@ -18,6 +18,18 @@ var ErrUnsupportedOS = errors.New("this operating system has no supported servic
 // never has it.
 const ManagedVariable = "BENCH_DAEMON_SERVICE"
 
+// The command that installs each mode, the one place they are spelled.
+const (
+	// InstallCommand installs the agent from the user's own session.
+	InstallCommand = "bench-daemon install"
+
+	// SudoInstallCommand installs the agent as root, for the invoking user.
+	SudoInstallCommand = "sudo " + InstallCommand
+
+	// HeadlessInstallCommand installs the headless daemon.
+	HeadlessInstallCommand = SudoInstallCommand + " --headless"
+)
+
 // Environment is what a service definition needs to know about the bench.
 type Environment struct {
 	// Executable is the absolute path of the bench-daemon binary the service
@@ -163,7 +175,7 @@ var ErrHeadlessUnsupported = errors.New("--headless installs a macOS LaunchDaemo
 
 // ErrHeadlessAsRoot means a headless install was asked to run the daemon as
 // root, which would read root's keychain instead of the bench user's.
-var ErrHeadlessAsRoot = errors.New("a headless install runs the daemon as your own account; run `sudo bench-daemon install --headless` from that account, not from a root shell")
+var ErrHeadlessAsRoot = errors.New("a headless install runs the daemon as your own account; run `" + HeadlessInstallCommand + "` from that account, not from a root shell")
 
 // Headless returns the definition that keeps the daemon running with nobody
 // logged in on goos, which only macOS has: a LaunchDaemon that runs as the

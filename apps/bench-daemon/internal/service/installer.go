@@ -216,29 +216,27 @@ func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
 	return nil
 }
 
-func (i Installer) isRoot() bool {
+// AsRoot reports whether the process is root, which under sudo is the case
+// even though the service is for the user who ran sudo.
+func (i Installer) AsRoot() bool {
 	if i.IsRoot != nil {
 		return i.IsRoot()
 	}
 	return os.Geteuid() == 0
 }
 
-// AsRoot reports whether the process is root, which under sudo is the case
-// even though the service is for the user who ran sudo.
-func (i Installer) AsRoot() bool { return i.isRoot() }
-
 // installCommand is the command that installs i.Definition's mode as root.
 func (i Installer) installCommand() string {
 	if i.Definition.RequiresRoot() {
-		return "sudo bench-daemon install --headless"
+		return HeadlessInstallCommand
 	}
-	return "sudo bench-daemon install"
+	return SudoInstallCommand
 }
 
 // requireRoot refuses a change to definition's system domain unless the
 // process is root, and names rerun, the command that does it with sudo.
 func (i Installer) requireRoot(definition Definition, dryRun bool, rerun string) error {
-	if dryRun || !definition.RequiresRoot() || i.isRoot() {
+	if dryRun || !definition.RequiresRoot() || i.AsRoot() {
 		return nil
 	}
 	return fmt.Errorf("the %s service is installed in a system domain: %w (run `%s`)",
@@ -258,7 +256,7 @@ func ownedPaths(definition Definition) []string {
 // writable by the user. It does nothing for a service that is the user's own.
 func (i Installer) HandToUser(dryRun bool, paths ...string) error {
 	ownership, ok := i.Definition.Ownership()
-	if !ok || (!dryRun && !i.isRoot()) {
+	if !ok || (!dryRun && !i.AsRoot()) {
 		return nil
 	}
 

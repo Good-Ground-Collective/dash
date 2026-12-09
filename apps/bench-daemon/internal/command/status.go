@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 )
 
@@ -27,9 +26,6 @@ func (d *Daemon) Status(ctx context.Context) error {
 	bench, err := d.loadPairedBench(ctx)
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` to pair with Dash.")
-		return err
-	}
-	if errors.Is(err, keychain.ErrLocked) {
 		return err
 	}
 	if err != nil {
@@ -84,9 +80,9 @@ func (d *Daemon) reportHeartbeats(bench pairedBench) {
 // mode it is installed in.
 func restartCommand(installer *service.Installer) string {
 	if installer.Definition.RequiresRoot() {
-		return "sudo bench-daemon install --headless"
+		return service.HeadlessInstallCommand
 	}
-	return "bench-daemon install"
+	return service.InstallCommand
 }
 
 func (d *Daemon) reportService(ctx context.Context) error {

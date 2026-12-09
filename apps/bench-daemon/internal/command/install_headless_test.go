@@ -266,11 +266,7 @@ func TestInstallHandsTheHooksStateDirectoriesItCreatedToTheUser(t *testing.T) {
 				filepath.Join(b.dir, "home"), filepath.Dir(parent), parent,
 				b.daemon.HooksState.Root, b.daemon.HooksState.ServiceMarker(),
 			} {
-				found := false
-				for _, call := range b.chowns.calls {
-					found = found || (call.path == want && call.uid == 501)
-				}
-				if !found {
+				if !slices.ContainsFunc(b.chowns.calls, func(call chownCall) bool { return call.path == want && call.uid == 501 }) {
 					t.Errorf("chowned %q, want %s handed to uid 501", b.chowns.paths(), want)
 				}
 			}

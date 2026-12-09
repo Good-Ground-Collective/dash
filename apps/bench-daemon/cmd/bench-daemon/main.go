@@ -50,8 +50,8 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	account, accountErr := service.Invoker{Getenv: os.Getenv, EUID: os.Geteuid(), LookupID: user.LookupId, Current: user.Current}.Account()
-	if accountErr == nil && managesService(os.Args[1:]) {
+	account, accountErr := currentAccount(runtime.GOOS)
+	if accountErr == nil && managesService(runtime.GOOS, os.Args[1:]) {
 		if err := adoptHome(account); err != nil {
 			return err
 		}
@@ -106,12 +106,24 @@ func run(ctx context.Context) error {
 	return daemon.Execute(ctx, os.Args[1:])
 }
 
-// managesService says whether args name a subcommand that manages the service,
-// the only ones that need the sudo user's home. Any other subcommand run under
-// sudo keeps root's home, so it writes root's files and not root-owned files
-// in the user's home.
-func managesService(args []string) bool {
-	if len(args) == 0 {
+// currentAccount is the account the service is for. Only macOS installs a
+// service as root on behalf of the sudo user, so elsewhere it is the current
+// user, sudo or not.
+func currentAccount(goos string) (*user.User, error) {
+	euid := os.Geteuid()
+	if goos != "darwin" {
+		return user.Current()
+	}
+	return service.Invoker{Getenv: os.Getenv, EUID: euid, LookupID: user.LookupId, Current: user.Current}.Account()
+}
+
+// managesService says whether, on goos, args name a subcommand that manages
+// the service for the sudo user, the only ones that need that user's home. Any
+// other subcommand run under sudo keeps root's home, so it writes root's files
+// and not root-owned files in the user's home. Off macOS nothing adopts the
+// sudo user's home.
+func managesService(goos string, args []string) bool {
+	if goos != "darwin" || len(args) == 0 {
 		return false
 	}
 	switch args[0] {
