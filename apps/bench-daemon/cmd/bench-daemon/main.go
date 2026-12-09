@@ -110,11 +110,14 @@ func run(ctx context.Context) error {
 // service as root on behalf of the sudo user, so elsewhere it is the current
 // user, sudo or not.
 func currentAccount(goos string) (*user.User, error) {
-	euid := os.Geteuid()
 	if goos != "darwin" {
-		return user.Current()
+		current, err := user.Current()
+		if err != nil {
+			return nil, fmt.Errorf("resolve the current user: %w", err)
+		}
+		return current, nil
 	}
-	return service.Invoker{Getenv: os.Getenv, EUID: euid, LookupID: user.LookupId, Current: user.Current}.Account()
+	return service.Invoker{Getenv: os.Getenv, EUID: os.Geteuid(), LookupID: user.LookupId, Current: user.Current}.Account()
 }
 
 // managesService says whether, on goos, args name a subcommand that manages

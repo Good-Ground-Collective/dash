@@ -20,7 +20,8 @@ const ManagedVariable = "BENCH_DAEMON_SERVICE"
 
 // The command that installs each mode, the one place they are spelled.
 const (
-	// InstallCommand installs the agent from the user's own session.
+	// InstallCommand installs the user's own service, run from the user's
+	// session: the agent on macOS, the systemd user unit on Linux.
 	InstallCommand = "bench-daemon install"
 
 	// SudoInstallCommand installs the agent as root, for the invoking user.
