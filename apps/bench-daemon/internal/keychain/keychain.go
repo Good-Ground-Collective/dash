@@ -36,12 +36,16 @@ const lockedExitCode = 36
 var ErrLocked = errors.New("the login keychain is locked; unlock it with `" + UnlockCommand + "`")
 
 // Keychain reads and writes the bench key in the operating system's secret
-// store: the login keychain by path on macOS, go-keyring elsewhere.
+// store: the login keychain by path on macOS, go-keyring elsewhere. Its zero
+// value is ready to use, but on macOS it searches the default keychain search
+// list, which a LaunchDaemon cannot see the login keychain through, so callers
+// build it with New.
 type Keychain struct {
-	// goos names the operating system whose store to use.
+	// goos names the operating system whose store to use. Empty means the one
+	// the program runs on.
 	goos string
 
-	// mac is the macOS login keychain, used when goos is darwin.
+	// mac is the macOS login keychain, used on darwin.
 	mac macKeychain
 }
 
@@ -49,11 +53,15 @@ type Keychain struct {
 // macOS it keeps the key in the login keychain under home, or in the default
 // search list when home has none.
 func New(home string) Keychain {
-	return Keychain{goos: runtime.GOOS, mac: macKeychain{home: home}}
+	return Keychain{mac: macKeychain{home: home}}
 }
 
 func (k Keychain) onMac() bool {
-	return k.goos == "darwin"
+	goos := k.goos
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	return goos == "darwin"
 }
 
 // Location describes where the key is, for status and pairing messages.

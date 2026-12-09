@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -40,6 +41,7 @@ func newMacKeychain(t *testing.T, withLogin bool, fake *fakeSecurity) (Keychain,
 			t.Fatal(err)
 		}
 	}
+
 	return Keychain{goos: "darwin", mac: macKeychain{runner: fake, home: home}}, login
 }
 
@@ -184,11 +186,20 @@ func TestQuoteEscapesSingleQuotes(t *testing.T) {
 	}
 }
 
-func TestNewUsesTheLoginKeychainUnderHome(t *testing.T) {
-	home := t.TempDir()
+func TestNewNamesTheLoginKeychainUnderHome(t *testing.T) {
+	_, login := newMacKeychain(t, true, &fakeSecurity{})
+	home := filepath.Dir(filepath.Dir(filepath.Dir(login)))
+	k := New(home)
+	k.goos = "darwin"
 
-	if got := New(home).mac.home; got != home {
-		t.Errorf("New(%q).mac.home = %q, want the home passed in", home, got)
+	if got, want := k.Location(), "in the login keychain ("+login+")"; got != want {
+		t.Errorf("Location() = %q, want %q", got, want)
+	}
+}
+
+func TestZeroKeychainUsesTheRunningOS(t *testing.T) {
+	if got, want := (Keychain{}).onMac(), runtime.GOOS == "darwin"; got != want {
+		t.Errorf("Keychain{}.onMac() = %v, want %v", got, want)
 	}
 }
 

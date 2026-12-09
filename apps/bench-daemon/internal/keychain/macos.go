@@ -45,10 +45,12 @@ func (execSecurityRunner) Run(ctx context.Context, args []string, stdin string) 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
+
 	err := cmd.Run()
 	if err == nil {
 		return stdout.Bytes(), nil
 	}
+
 	diagnostic := strings.TrimSpace(stderr.String())
 	if stdin != "" || diagnostic == "" {
 		return nil, err
