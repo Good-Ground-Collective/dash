@@ -40,7 +40,7 @@ func newMacKeychain(t *testing.T, withLogin bool, fake *fakeSecurity) (Keychain,
 			t.Fatal(err)
 		}
 	}
-	return Keychain{OS: "darwin", Mac: MacKeychain{Runner: fake, Home: home}}, login
+	return Keychain{goos: "darwin", mac: macKeychain{runner: fake, home: home}}, login
 }
 
 func TestMacKeyNamesTheLoginKeychainByPath(t *testing.T) {
@@ -135,24 +135,60 @@ func TestMacDeleteUsesTheSameKeychain(t *testing.T) {
 
 func TestMacMapsExitCodes(t *testing.T) {
 	tests := []struct {
-		name string
-		exit int
-		want error
+		name       string
+		exit       int
+		wantKey    error
+		wantDelete error
+		wantSave   error
 	}{
-		{"not found", 44, ErrNoKey},
-		{"locked", 36, ErrLocked},
+		{"not found", 44, ErrNoKey, ErrNoKey, ErrNoKey},
+		{"locked", 36, ErrLocked, ErrLocked, ErrLocked},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			k, _ := newMacKeychain(t, true, &fakeSecurity{err: exitStatus(tt.exit)})
 
-			if _, err := k.Key(t.Context()); !errors.Is(err, tt.want) {
-				t.Errorf("Key() with exit %d = %v, want %v", tt.exit, err, tt.want)
+			if _, err := k.Key(t.Context()); !errors.Is(err, tt.wantKey) {
+				t.Errorf("Key() with exit %d = %v, want %v", tt.exit, err, tt.wantKey)
 			}
-			if err := k.DeleteKey(t.Context()); tt.want == ErrNoKey && !errors.Is(err, ErrNoKey) {
-				t.Errorf("DeleteKey() with exit %d = %v, want ErrNoKey", tt.exit, err)
+			if err := k.DeleteKey(t.Context()); !errors.Is(err, tt.wantDelete) {
+				t.Errorf("DeleteKey() with exit %d = %v, want %v", tt.exit, err, tt.wantDelete)
+			}
+			if err := k.SaveKey(t.Context(), "secret-key"); !errors.Is(err, tt.wantSave) {
+				t.Errorf("SaveKey() with exit %d = %v, want %v", tt.exit, err, tt.wantSave)
 			}
 		})
+	}
+}
+
+func TestMacSaveFallsBackToTheDefaultSearchList(t *testing.T) {
+	fake := &fakeSecurity{}
+	k, _ := newMacKeychain(t, false, fake)
+
+	if err := k.SaveKey(t.Context(), "secret-key"); err != nil {
+		t.Fatalf("SaveKey() = %v, want nil", err)
+	}
+	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte("secret-key"))
+	want := []securityCall{{
+		Args:  []string{"-i"},
+		Stdin: "add-generic-password -U -s 'dash-bench-daemon' -a 'bench-api-key' -w '" + encoded + "'\n",
+	}}
+	if diff := cmp.Diff(want, fake.calls); diff != "" {
+		t.Errorf("security calls mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestQuoteEscapesSingleQuotes(t *testing.T) {
+	if got, want := quote("/Users/o'neil/login"), `'/Users/o'\''neil/login'`; got != want {
+		t.Errorf("quote() = %s, want %s", got, want)
+	}
+}
+
+func TestNewUsesTheLoginKeychainUnderHome(t *testing.T) {
+	home := t.TempDir()
+
+	if got := New(home).mac.home; got != home {
+		t.Errorf("New(%q).mac.home = %q, want the home passed in", home, got)
 	}
 }
 

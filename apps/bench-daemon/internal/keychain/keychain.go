@@ -36,28 +36,30 @@ const lockedExitCode = 36
 var ErrLocked = errors.New("the login keychain is locked; unlock it with `" + UnlockCommand + "`")
 
 // Keychain reads and writes the bench key in the operating system's secret
-// store: the login keychain by path on macOS, go-keyring elsewhere. Its zero
-// value is ready to use.
+// store: the login keychain by path on macOS, go-keyring elsewhere.
 type Keychain struct {
-	// OS names the operating system whose store to use. It defaults to the
-	// one the program runs on.
-	OS string
+	// goos names the operating system whose store to use.
+	goos string
 
-	// Mac is the macOS login keychain, used when OS is darwin.
-	Mac MacKeychain
+	// mac is the macOS login keychain, used when goos is darwin.
+	mac macKeychain
+}
+
+// New returns the Keychain for the operating system the program runs on. On
+// macOS it keeps the key in the login keychain under home, or in the default
+// search list when home has none.
+func New(home string) Keychain {
+	return Keychain{goos: runtime.GOOS, mac: macKeychain{home: home}}
 }
 
 func (k Keychain) onMac() bool {
-	if k.OS != "" {
-		return k.OS == "darwin"
-	}
-	return runtime.GOOS == "darwin"
+	return k.goos == "darwin"
 }
 
 // Location describes where the key is, for status and pairing messages.
 func (k Keychain) Location() string {
 	if k.onMac() {
-		return k.Mac.Location()
+		return k.mac.location()
 	}
 	return "in the system keychain (Secret Service)"
 }
@@ -119,7 +121,7 @@ func (k Keychain) DeleteKey(ctx context.Context) error {
 
 func (k Keychain) get(ctx context.Context, account string) (string, error) {
 	if k.onMac() {
-		return k.Mac.get(ctx, account)
+		return k.mac.get(ctx, account)
 	}
 	value, err := keyring.Get(Service, account)
 	if errors.Is(err, keyring.ErrNotFound) {
@@ -130,14 +132,14 @@ func (k Keychain) get(ctx context.Context, account string) (string, error) {
 
 func (k Keychain) set(ctx context.Context, account, value string) error {
 	if k.onMac() {
-		return k.Mac.set(ctx, account, value)
+		return k.mac.set(ctx, account, value)
 	}
 	return keyring.Set(Service, account, value)
 }
 
 func (k Keychain) remove(ctx context.Context, account string) error {
 	if k.onMac() {
-		return k.Mac.remove(ctx, account)
+		return k.mac.remove(ctx, account)
 	}
 	err := keyring.Delete(Service, account)
 	if errors.Is(err, keyring.ErrNotFound) {

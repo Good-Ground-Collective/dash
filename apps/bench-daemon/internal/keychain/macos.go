@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"strings"
 )
@@ -25,78 +24,77 @@ const (
 	loginKeychainName = "login.keychain-db"
 )
 
-// SecurityRunner runs the macOS `security` tool with args and stdin, and
+// securityRunner runs the macOS `security` tool with args and stdin, and
 // returns what it printed on stdout. A failure carries the tool's exit status
 // through an ExitCode method. Neither stdout nor stdin may appear in an error,
 // because they hold the key.
-type SecurityRunner interface {
+type securityRunner interface {
 	Run(ctx context.Context, args []string, stdin string) ([]byte, error)
 }
 
-// ExecSecurityRunner runs /usr/bin/security on this machine.
-type ExecSecurityRunner struct{}
+// execSecurityRunner runs /usr/bin/security on this machine.
+type execSecurityRunner struct{}
 
-// Run runs the security tool. Its errors are the bare *exec.ExitError, whose
-// text is only the exit status.
-func (ExecSecurityRunner) Run(ctx context.Context, args []string, stdin string) ([]byte, error) {
+// Run runs the security tool. Its errors never include stdout or stdin; a
+// nonzero exit is an *exec.ExitError, with security's own diagnostic added
+// when the call had no stdin (a `security -i` diagnostic may echo the command
+// it read, which holds the key).
+func (execSecurityRunner) Run(ctx context.Context, args []string, stdin string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, securityPath, args...)
 	cmd.Stdin = strings.NewReader(stdin)
-	var stdout bytes.Buffer
+	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
-	if err := cmd.Run(); err != nil {
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	if err == nil {
+		return stdout.Bytes(), nil
+	}
+	diagnostic := strings.TrimSpace(stderr.String())
+	if stdin != "" || diagnostic == "" {
 		return nil, err
 	}
-	return stdout.Bytes(), nil
+	return nil, fmt.Errorf("%w: %s", err, diagnostic)
 }
 
-// MacKeychain keeps items in the user's login keychain, named by path so the
+// macKeychain keeps items in the user's login keychain, named by path so the
 // item is found from any security session, including a LaunchDaemon's, whose
-// default search list holds only the System keychain. Its zero value is ready
-// to use.
-type MacKeychain struct {
-	// Runner runs the security tool. It defaults to ExecSecurityRunner.
-	Runner SecurityRunner
+// default search list holds only the System keychain.
+type macKeychain struct {
+	// runner runs the security tool. Nil means execSecurityRunner.
+	runner securityRunner
 
-	// Home is the home directory holding Library/Keychains. It defaults to
-	// $HOME, then the current user's home.
-	Home string
+	// home is the home directory holding Library/Keychains. Empty means the
+	// default search list.
+	home string
 }
 
 // path is the login keychain file, or "" when it does not exist, which sends
 // security to its default search list.
-func (m MacKeychain) path() string {
-	home := m.Home
-	if home == "" {
-		home = os.Getenv("HOME")
-	}
-	if home == "" {
-		if current, err := user.Current(); err == nil {
-			home = current.HomeDir
-		}
-	}
-	if home == "" {
+func (m macKeychain) path() string {
+	if m.home == "" {
 		return ""
 	}
-	login := filepath.Join(home, "Library", "Keychains", loginKeychainName)
+
+	login := filepath.Join(m.home, "Library", "Keychains", loginKeychainName)
 	if _, err := os.Stat(login); err != nil {
 		return ""
 	}
 	return login
 }
 
-// Location says which keychain the key is searched for in.
-func (m MacKeychain) Location() string {
+// location says which keychain the key is searched for in.
+func (m macKeychain) location() string {
 	if path := m.path(); path != "" {
 		return "in the login keychain (" + path + ")"
 	}
 	return "in the default keychain search list"
 }
 
-func (m MacKeychain) runner() SecurityRunner {
-	if m.Runner != nil {
-		return m.Runner
+func (m macKeychain) run(ctx context.Context, args []string, stdin string) ([]byte, error) {
+	if m.runner != nil {
+		return m.runner.Run(ctx, args, stdin)
 	}
-	return ExecSecurityRunner{}
+	return execSecurityRunner{}.Run(ctx, args, stdin)
 }
 
 func withKeychain(args []string, keychain string) []string {
@@ -108,9 +106,9 @@ func withKeychain(args []string, keychain string) []string {
 
 // get returns the stored value, ErrNoKey when absent and ErrLocked when the
 // keychain is locked.
-func (m MacKeychain) get(ctx context.Context, account string) (string, error) {
+func (m macKeychain) get(ctx context.Context, account string) (string, error) {
 	args := withKeychain([]string{"find-generic-password", "-s", Service, "-a", account, "-w"}, m.path())
-	out, err := m.runner().Run(ctx, args, "")
+	out, err := m.run(ctx, args, "")
 	if err != nil {
 		return "", classify(err)
 	}
@@ -119,23 +117,24 @@ func (m MacKeychain) get(ctx context.Context, account string) (string, error) {
 
 // set stores value, replacing any item. The value goes to `security -i` on
 // stdin, never in argv, base64-encoded as go-keyring does so keys written by
-// either are read by both.
-func (m MacKeychain) set(ctx context.Context, account, value string) error {
+// either are read by both. `security -i` exits with the status of the command
+// it ran, so exit 36 still means locked.
+func (m macKeychain) set(ctx context.Context, account, value string) error {
 	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte(value))
 	command := fmt.Sprintf("add-generic-password -U -s %s -a %s -w %s", quote(Service), quote(account), quote(encoded))
 	if path := m.path(); path != "" {
 		command += " " + quote(path)
 	}
-	if _, err := m.runner().Run(ctx, []string{"-i"}, command+"\n"); err != nil {
+	if _, err := m.run(ctx, []string{"-i"}, command+"\n"); err != nil {
 		return classify(err)
 	}
 	return nil
 }
 
 // remove deletes the item, returning ErrNoKey when absent.
-func (m MacKeychain) remove(ctx context.Context, account string) error {
+func (m macKeychain) remove(ctx context.Context, account string) error {
 	args := withKeychain([]string{"delete-generic-password", "-s", Service, "-a", account}, m.path())
-	if _, err := m.runner().Run(ctx, args, ""); err != nil {
+	if _, err := m.run(ctx, args, ""); err != nil {
 		return classify(err)
 	}
 	return nil
@@ -158,12 +157,12 @@ func classify(err error) error {
 }
 
 func decode(value string) (string, error) {
-	switch {
-	case strings.HasPrefix(value, base64Prefix):
-		decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(value, base64Prefix))
+	if encoded, ok := strings.CutPrefix(value, base64Prefix); ok {
+		decoded, err := base64.StdEncoding.DecodeString(encoded)
 		return string(decoded), err
-	case strings.HasPrefix(value, hexPrefix):
-		decoded, err := hex.DecodeString(strings.TrimPrefix(value, hexPrefix))
+	}
+	if encoded, ok := strings.CutPrefix(value, hexPrefix); ok {
+		decoded, err := hex.DecodeString(encoded)
 		return string(decoded), err
 	}
 	return value, nil

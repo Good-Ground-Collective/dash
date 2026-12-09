@@ -18,7 +18,7 @@ func (e exitStatus) ExitCode() int { return int(e) }
 func TestKeyReportsALockedKeychainAsErrLocked(t *testing.T) {
 	keyring.MockInitWithError(exitStatus(lockedExitCode))
 
-	_, err := (Keychain{OS: "linux"}).Key(t.Context())
+	_, err := (Keychain{goos: "linux"}).Key(t.Context())
 
 	if !errors.Is(err, ErrLocked) {
 		t.Fatalf("Key() with security exiting %d = %v, want ErrLocked", lockedExitCode, err)
@@ -31,7 +31,7 @@ func TestKeyReportsALockedKeychainAsErrLocked(t *testing.T) {
 func TestKeyDoesNotCallOtherFailuresALockedKeychain(t *testing.T) {
 	keyring.MockInitWithError(exitStatus(51))
 
-	_, err := (Keychain{OS: "linux"}).Key(t.Context())
+	_, err := (Keychain{goos: "linux"}).Key(t.Context())
 
 	if err == nil || errors.Is(err, ErrLocked) || errors.Is(err, ErrNoKey) {
 		t.Errorf("Key() with security exiting 51 = %v, want a plain read failure", err)

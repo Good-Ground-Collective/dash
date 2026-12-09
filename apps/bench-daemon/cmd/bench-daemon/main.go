@@ -76,7 +76,7 @@ func run(ctx context.Context) error {
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	daemon := &command.Daemon{
-		Keys:     newKeyStore(configDir),
+		Keys:     newKeyStore(configDir, home),
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
@@ -195,15 +195,16 @@ func newServiceInstallers(configDir string, account *user.User, accountErr error
 	return installer, &service.Installer{Definition: headless, Other: usual, Runner: service.ExecRunner{}, Out: os.Stdout}, nil
 }
 
-// newKeyStore keeps the key in the system keychain, and on Linux falls back to
-// a systemd credential in the config directory.
-func newKeyStore(configDir string) *keystore.Store {
+// newKeyStore keeps the key in the system keychain (on macOS the login keychain
+// under home), and on Linux falls back to a systemd credential in the config
+// directory.
+func newKeyStore(configDir, home string) *keystore.Store {
 	if runtime.GOOS != "linux" {
-		return keystore.New(keychain.Keychain{}, nil)
+		return keystore.New(keychain.New(home), nil)
 	}
 	credentials := systemdcreds.Store{
 		Runner: systemdcreds.ExecRunner{},
 		Path:   filepath.Join(configDir, "bench-daemon", "bench-api-key.cred"),
 	}
-	return keystore.New(keychain.Keychain{}, credentials)
+	return keystore.New(keychain.New(home), credentials)
 }
