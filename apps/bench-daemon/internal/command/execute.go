@@ -9,7 +9,7 @@ import (
 )
 
 // ErrUsage means the arguments did not name a subcommand the daemon has.
-var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--dry-run] | uninstall [--dry-run] | unpair")
+var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--headless] [--dry-run] | uninstall [--dry-run] | unpair")
 
 // Execute runs the subcommand named by args, which exclude the program name.
 func (d *Daemon) Execute(ctx context.Context, args []string) error {
@@ -28,7 +28,7 @@ func (d *Daemon) Execute(ctx context.Context, args []string) error {
 	case "update":
 		return d.executeUpdate(ctx, rest)
 	case "install":
-		return d.executeServiceChange(ctx, "install", rest, d.Install)
+		return d.executeInstall(ctx, rest)
 	case "uninstall":
 		return d.executeServiceChange(ctx, "uninstall", rest, d.Uninstall)
 	case "unpair":
@@ -69,6 +69,23 @@ func (d *Daemon) executeWithoutFlags(args []string, run func() error) error {
 		return ErrUsage
 	}
 	return run()
+}
+
+func (d *Daemon) executeInstall(ctx context.Context, args []string) error {
+	flags := flag.NewFlagSet("install", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	dryRun := flags.Bool("dry-run", false, "print the file and commands instead of changing anything")
+	headless := flags.Bool("headless", false, "install a macOS LaunchDaemon that runs with nobody logged in; needs sudo")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("install: %w", err)
+	}
+	if flags.NArg() > 0 {
+		return ErrUsage
+	}
+	if *headless {
+		return d.InstallHeadless(ctx, *dryRun)
+	}
+	return d.Install(ctx, *dryRun)
 }
 
 func (d *Daemon) executeServiceChange(ctx context.Context, name string, args []string, change func(context.Context, bool) error) error {

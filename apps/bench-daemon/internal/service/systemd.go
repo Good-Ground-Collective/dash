@@ -33,6 +33,16 @@ type Systemd struct {
 	Environment
 }
 
+// Mode is "systemd".
+func (s Systemd) Mode() string { return "systemd" }
+
+// RequiresRoot is false: a user unit is the user's own.
+func (s Systemd) RequiresRoot() bool { return false }
+
+// Ownership says nothing needs handing to the user: a user unit writes only
+// files the user already owns.
+func (s Systemd) Ownership() (Ownership, bool) { return Ownership{}, false }
+
 // UnitPath is the user unit file.
 func (s Systemd) UnitPath() string {
 	return filepath.Join(s.ConfigDir, "systemd", "user", systemdUnitName)

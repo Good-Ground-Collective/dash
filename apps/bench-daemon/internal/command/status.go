@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 )
 
 // ErrServiceNotRunning is returned by status when the service file exists but
@@ -75,21 +76,32 @@ func (d *Daemon) reportHeartbeats(bench pairedBench) {
 	}
 }
 
+// restartCommand is the install command that starts the service again in the
+// mode it is installed in.
+func restartCommand(installer *service.Installer) string {
+	if installer.Definition.RequiresRoot() {
+		return service.HeadlessInstallCommand
+	}
+	return service.InstallCommand
+}
+
 func (d *Daemon) reportService(ctx context.Context) error {
-	if d.Service == nil {
+	installer := d.installedService()
+	if installer == nil {
 		if d.ServiceErr != nil {
 			d.say("Service unavailable: %v.", d.ServiceErr)
 		}
 		return nil
 	}
-	if !d.Service.Installed() {
+	if !installer.Installed() {
 		d.say("Service not installed. Run `bench-daemon install` to start the daemon at boot.")
 		return nil
 	}
-	d.say("Service installed at %s. Logs: %s.", d.Service.Definition.UnitPath(), d.Service.Definition.LogLocation())
-	if d.Service.Running(ctx) {
+	d.say("Service installed at %s (%s mode). Logs: %s.", installer.Definition.UnitPath(), installer.Definition.Mode(), installer.Definition.LogLocation())
+	if installer.Running(ctx) {
+		d.say("The service is running.")
 		return nil
 	}
-	d.say("The service is installed but not running, so nothing reads the outbox. Run `bench-daemon install` to start it; it says what to do if this session cannot.")
+	d.say("The service is installed but not running, so nothing reads the outbox. Run `%s` to start it; it says what to do if this session cannot.", restartCommand(installer))
 	return ErrServiceNotRunning
 }

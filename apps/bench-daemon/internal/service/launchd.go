@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"text/template"
 )
 
@@ -22,14 +23,16 @@ var (
 	launchdPID          = regexp.MustCompile(`(?m)^\s*pid = [0-9]+\s*$`)
 )
 
+func escapeXML(text string) (string, error) {
+	var escaped bytes.Buffer
+	if err := xml.EscapeText(&escaped, []byte(text)); err != nil {
+		return "", err
+	}
+	return escaped.String(), nil
+}
+
 var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncMap{
-	"xml": func(text string) (string, error) {
-		var escaped bytes.Buffer
-		if err := xml.EscapeText(&escaped, []byte(text)); err != nil {
-			return "", err
-		}
-		return escaped.String(), nil
-	},
+	"xml": escapeXML,
 }).Parse(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -64,6 +67,25 @@ var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncM
 // restarted if it exits, and writes to a log file under ~/Library/Logs.
 type Launchd struct {
 	Environment
+}
+
+// Mode is "agent".
+func (l Launchd) Mode() string { return "agent" }
+
+// RequiresRoot is false: a user agent is the user's own.
+func (l Launchd) RequiresRoot() bool { return false }
+
+// Ownership names the files and directories a user agent installed by root,
+// as `sudo bench-daemon install` does to leave a headless install, must hand
+// to the user: root creates them, and the user's own later install could not
+// rewrite them. Run by the user, install hands nothing over.
+func (l Launchd) Ownership() (Ownership, bool) {
+	uid, uidErr := strconv.Atoi(l.UID)
+	gid, gidErr := strconv.Atoi(l.GID)
+	if uidErr != nil || gidErr != nil {
+		return Ownership{}, false
+	}
+	return Ownership{UID: uid, GID: gid, Paths: []string{filepath.Dir(l.UnitPath()), l.UnitPath(), l.logDirectory(), l.logPath()}}, true
 }
 
 // UnitPath is the user agent's property list.

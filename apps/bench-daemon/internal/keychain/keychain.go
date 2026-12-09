@@ -23,6 +23,18 @@ const (
 // ErrNoKey means the bench has no key stored, so it is not paired.
 var ErrNoKey = errors.New("no bench key is stored")
 
+// UnlockCommand is what a person runs, over SSH if need be, to unlock the
+// login keychain after a reboot so the daemon can read the bench key.
+const UnlockCommand = "security unlock-keychain ~/Library/Keychains/login.keychain-db"
+
+// lockedExitCode is the status `security` exits with when the keychain is
+// locked and nobody is there to unlock it (errSecInteractionNotAllowed).
+const lockedExitCode = 36
+
+// ErrLocked means the login keychain is locked, so the bench key cannot be
+// read until someone unlocks it.
+var ErrLocked = errors.New("the login keychain is locked; unlock it with `" + UnlockCommand + "`")
+
 // Keychain reads and writes the bench key in the operating system's secret
 // store. Its zero value is ready to use.
 type Keychain struct{}
@@ -61,6 +73,9 @@ func (Keychain) Key(_ context.Context) (string, error) {
 	if errors.Is(err, keyring.ErrNotFound) {
 		return "", ErrNoKey
 	}
+	if isLocked(err) {
+		return "", fmt.Errorf("read the bench key from the keychain: %w (%w)", ErrLocked, err)
+	}
 	if err != nil {
 		return "", fmt.Errorf("read the bench key from the keychain: %w", err)
 	}
@@ -85,4 +100,9 @@ func (Keychain) DeleteKey(_ context.Context) error {
 		return fmt.Errorf("delete the bench key from the keychain: %w", err)
 	}
 	return nil
+}
+
+func isLocked(err error) bool {
+	var exit interface{ ExitCode() int }
+	return errors.As(err, &exit) && exit.ExitCode() == lockedExitCode
 }

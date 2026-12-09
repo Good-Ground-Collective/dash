@@ -109,6 +109,11 @@ type Daemon struct {
 	// A nil Service means this operating system has none the daemon supports.
 	Service *service.Installer
 
+	// HeadlessService installs the daemon as a macOS LaunchDaemon that runs
+	// with nobody logged in. It is nil where there is no such mode, which is
+	// everywhere but macOS.
+	HeadlessService *service.Installer
+
 	// ServiceErr is why Service could not be built, when that was not because
 	// the operating system has no supported service manager. It is ignored when
 	// Service is set.
@@ -180,4 +185,14 @@ func (d *Daemon) serviceUnavailable() error {
 		return d.ServiceErr
 	}
 	return ErrNoServiceManager
+}
+
+// installedService is the service the bench has installed: the headless one
+// when its file exists, otherwise Service. It is nil when the operating system
+// has no service manager the daemon supports.
+func (d *Daemon) installedService() *service.Installer {
+	if d.HeadlessService != nil && d.HeadlessService.Installed() {
+		return d.HeadlessService
+	}
+	return d.Service
 }
