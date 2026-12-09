@@ -8,6 +8,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 )
 
 // ErrServiceNotRunning is returned by status when the service file exists but
@@ -29,7 +30,6 @@ func (d *Daemon) Status(ctx context.Context) error {
 		return err
 	}
 	if errors.Is(err, keychain.ErrLocked) {
-		d.say("The login keychain is locked, so the bench key cannot be read and the daemon cannot report. Unlock it with: %s", keychain.UnlockCommand)
 		return err
 	}
 	if err != nil {
@@ -80,6 +80,15 @@ func (d *Daemon) reportHeartbeats(bench pairedBench) {
 	}
 }
 
+// restartCommand is the install command that starts the service again in the
+// mode it is installed in.
+func restartCommand(installer *service.Installer) string {
+	if installer.Definition.RequiresRoot() {
+		return "sudo bench-daemon install --headless"
+	}
+	return "bench-daemon install"
+}
+
 func (d *Daemon) reportService(ctx context.Context) error {
 	installer := d.installedService()
 	if installer == nil {
@@ -97,6 +106,6 @@ func (d *Daemon) reportService(ctx context.Context) error {
 		d.say("The service is running.")
 		return nil
 	}
-	d.say("The service is installed but not running, so nothing reads the outbox. Run `bench-daemon install` to start it; it says what to do if this session cannot.")
+	d.say("The service is installed but not running, so nothing reads the outbox. Run `%s` to start it; it says what to do if this session cannot.", restartCommand(installer))
 	return ErrServiceNotRunning
 }

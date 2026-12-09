@@ -9,7 +9,7 @@ import (
 )
 
 // ErrUsage means the arguments did not name a subcommand the daemon has.
-var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--headless] [--dry-run] | uninstall [--headless] [--dry-run] | unpair")
+var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--headless] [--dry-run] | uninstall [--dry-run] | unpair")
 
 // Execute runs the subcommand named by args, which exclude the program name.
 func (d *Daemon) Execute(ctx context.Context, args []string) error {

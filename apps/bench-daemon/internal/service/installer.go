@@ -80,7 +80,7 @@ func (i Installer) Running(ctx context.Context) bool {
 // command. With dryRun it prints the file and the commands instead and changes
 // nothing, but may ask the manager read-only questions.
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
-	if err := i.requireRoot(i.Definition, dryRun); err != nil {
+	if err := i.requireRoot(i.Definition, dryRun, i.installCommand()); err != nil {
 		return err
 	}
 	unit, err := i.Definition.Render()
@@ -195,7 +195,7 @@ func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
 		i.say("The service is not installed. Nothing to remove.")
 		return nil
 	}
-	if err := i.requireRoot(i.Definition, dryRun); err != nil {
+	if err := i.requireRoot(i.Definition, dryRun, "sudo bench-daemon uninstall"); err != nil {
 		return err
 	}
 
@@ -223,12 +223,26 @@ func (i Installer) isRoot() bool {
 	return os.Geteuid() == 0
 }
 
-func (i Installer) requireRoot(definition Definition, dryRun bool) error {
+// AsRoot reports whether the process is root, which under sudo is the case
+// even though the service is for the user who ran sudo.
+func (i Installer) AsRoot() bool { return i.isRoot() }
+
+// installCommand is the command that installs i.Definition's mode as root.
+func (i Installer) installCommand() string {
+	if i.Definition.RequiresRoot() {
+		return "sudo bench-daemon install --headless"
+	}
+	return "sudo bench-daemon install"
+}
+
+// requireRoot refuses a change to definition's system domain unless the
+// process is root, and names rerun, the command that does it with sudo.
+func (i Installer) requireRoot(definition Definition, dryRun bool, rerun string) error {
 	if dryRun || !definition.RequiresRoot() || i.isRoot() {
 		return nil
 	}
-	return fmt.Errorf("the %s service is installed in a system domain: %w (for example `sudo bench-daemon install --headless` or `sudo bench-daemon uninstall`)",
-		definition.Mode(), ErrNeedsRoot)
+	return fmt.Errorf("the %s service is installed in a system domain: %w (run `%s`)",
+		definition.Mode(), ErrNeedsRoot, rerun)
 }
 
 func ownedPaths(definition Definition) []string {
@@ -278,7 +292,7 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 	if _, err := os.Stat(path); err != nil {
 		return nil
 	}
-	if err := i.requireRoot(i.Other, dryRun); err != nil {
+	if err := i.requireRoot(i.Other, dryRun, i.installCommand()); err != nil {
 		return fmt.Errorf("the %s service at %s must be replaced: %w", i.Other.Mode(), path, err)
 	}
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
@@ -55,11 +56,13 @@ func (d *Daemon) install(ctx context.Context, installer *service.Installer, dryR
 	return d.markServiceInstalled(installer, dryRun)
 }
 
-// checkPaired refuses an install on a bench that is not paired. A service that
-// root installs for the user cannot read the user's keychain from here, so it
-// checks only that the pairing is saved.
+// checkPaired refuses an install on a bench that is not paired. An install
+// that root performs for the user, which every headless install is and an
+// agent install under sudo can be, cannot read the user's keychain from here,
+// so it checks only that the pairing is saved.
 func (d *Daemon) checkPaired(ctx context.Context, installer *service.Installer) error {
-	if _, handsToUser := installer.Definition.Ownership(); !handsToUser {
+	_, forUser := installer.Definition.Ownership()
+	if !forUser || (!installer.Definition.RequiresRoot() && !installer.AsRoot()) {
 		_, err := d.loadPairedBench(ctx)
 		return err
 	}
@@ -95,14 +98,28 @@ func (d *Daemon) markServiceInstalled(installer *service.Installer, dryRun bool)
 		d.say("Would write %s, so the hooks leave sending heartbeats to the daemon.", d.HooksState.ServiceMarker())
 		return nil
 	}
+	created := missingDirectories(d.HooksState.Root)
 	if err := d.HooksState.MarkServiceInstalled(installer.Definition.UnitPath()); err != nil {
 		return fmt.Errorf("tell the hooks the service is installed: %w", err)
 	}
-	if err := installer.HandToUser(false, d.HooksState.Root, d.HooksState.ServiceMarker()); err != nil {
+	if err := installer.HandToUser(false, append(created, d.HooksState.ServiceMarker())...); err != nil {
 		return err
 	}
 	d.say("Wrote %s. The hooks' own relay is off while the service is installed.", d.HooksState.ServiceMarker())
 	return nil
+}
+
+// missingDirectories lists directory and each of its ancestors that does not
+// exist yet, outermost first: the directories creating directory will create.
+func missingDirectories(directory string) []string {
+	var missing []string
+	for path := filepath.Clean(directory); ; path = filepath.Dir(path) {
+		if _, err := os.Lstat(path); err == nil || filepath.Dir(path) == path {
+			break
+		}
+		missing = append([]string{path}, missing...)
+	}
+	return missing
 }
 
 func (d *Daemon) clearServiceMarker(dryRun bool) error {

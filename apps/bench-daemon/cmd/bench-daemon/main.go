@@ -51,7 +51,7 @@ func main() {
 
 func run(ctx context.Context) error {
 	account, accountErr := service.Invoker{Getenv: os.Getenv, EUID: os.Geteuid(), LookupID: user.LookupId, Current: user.Current}.Account()
-	if accountErr == nil {
+	if accountErr == nil && managesService(os.Args[1:]) {
 		if err := adoptHome(account); err != nil {
 			return err
 		}
@@ -104,6 +104,22 @@ func run(ctx context.Context) error {
 		Updater:    newUpdater(home),
 	}
 	return daemon.Execute(ctx, os.Args[1:])
+}
+
+// managesService says whether args name a subcommand that manages the service,
+// the only ones that need the sudo user's home. Any other subcommand run under
+// sudo keeps root's home, so it writes root's files and not root-owned files
+// in the user's home.
+func managesService(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "install", "uninstall", "status":
+		return true
+	default:
+		return false
+	}
 }
 
 // adoptHome points HOME at account's home directory, so that under sudo the

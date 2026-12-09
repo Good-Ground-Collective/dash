@@ -43,7 +43,8 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
   nobody is logged in on, such as a Mac reached over SSH. It installs a
   LaunchDaemon that runs as you and starts at boot (see Running headless on
   a Mac). Installing either mode replaces the other, so a bench never has
-  both.
+  both; going back to the agent is `sudo bench-daemon install`, because
+  removing the daemon needs root.
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
   including the logs and `bench-daemon.json`, so the hooks' relay sends again.
   It leaves the pairing alone. It also takes `--dry-run`. Removing a headless
@@ -247,6 +248,14 @@ naming that command, retries with a short backoff and starts working within
 about half a minute of the unlock, with no restart. The same unlock lets
 missions use the Claude Code and `gh` credentials kept in that keychain.
 `bench-daemon status` reports a locked keychain with the command.
+
+To go back to a LaunchAgent, run `sudo bench-daemon install` (no `--headless`).
+It removes the LaunchDaemon, installs the agent for the user who ran `sudo`,
+checks only that the bench is paired, because root cannot read your keychain,
+and hands every file it writes (the plist, the log, the hooks marker and the
+directories it created) to you. Without `sudo` it refuses while the daemon is
+installed and says so. If the daemon is not running, `status` tells you to run
+`sudo bench-daemon install --headless`.
 
 A laptop keeps the LaunchAgent, which needs no `sudo` and stops at logout.
 `--headless` is macOS only; a Linux service already starts at boot once

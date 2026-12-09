@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"text/template"
 )
 
@@ -74,9 +75,18 @@ func (l Launchd) Mode() string { return "agent" }
 // RequiresRoot is false: a user agent is the user's own.
 func (l Launchd) RequiresRoot() bool { return false }
 
-// Ownership says nothing needs handing to the user: a user agent writes only
-// files the user already owns.
-func (l Launchd) Ownership() (Ownership, bool) { return Ownership{}, false }
+// Ownership names the files and directories a user agent installed by root,
+// as `sudo bench-daemon install` does to leave a headless install, must hand
+// to the user: root creates them, and the user's own later install could not
+// rewrite them. Run by the user, install hands nothing over.
+func (l Launchd) Ownership() (Ownership, bool) {
+	uid, uidErr := strconv.Atoi(l.UID)
+	gid, gidErr := strconv.Atoi(l.GID)
+	if uidErr != nil || gidErr != nil {
+		return Ownership{}, false
+	}
+	return Ownership{UID: uid, GID: gid, Paths: []string{filepath.Dir(l.UnitPath()), l.UnitPath(), l.logDirectory(), l.logPath()}}, true
+}
 
 // UnitPath is the user agent's property list.
 func (l Launchd) UnitPath() string {

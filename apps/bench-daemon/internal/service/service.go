@@ -168,9 +168,9 @@ var ErrHeadlessAsRoot = errors.New("a headless install runs the daemon as your o
 // Headless returns the definition that keeps the daemon running with nobody
 // logged in on goos, which only macOS has: a LaunchDaemon that runs as the
 // user in env.
-func Headless(goos string, env Environment) (Definition, error) {
+func Headless(goos string, env Environment) (LaunchDaemon, error) {
 	if goos != "darwin" {
-		return nil, fmt.Errorf("%s: %w", goos, ErrHeadlessUnsupported)
+		return LaunchDaemon{}, fmt.Errorf("%s: %w", goos, ErrHeadlessUnsupported)
 	}
 	return LaunchDaemon{Environment: env}, nil
 }
