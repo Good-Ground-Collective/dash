@@ -72,6 +72,19 @@ func (s Systemd) StartCommands() []Command {
 // LoadCheck is false: systemctl finishes stopping a unit before it returns.
 func (s Systemd) LoadCheck() (LoadCheck, bool) { return LoadCheck{}, false }
 
+// SessionCheck is false: systemd's user manager is reachable from any
+// session.
+func (s Systemd) SessionCheck() (SessionCheck, bool) { return SessionCheck{}, false }
+
+// RunningCheck asks systemd whether the unit is active.
+func (s Systemd) RunningCheck() Command {
+	return Command{Name: "systemctl", Args: []string{"--user", "is-active", systemdUnitName}}
+}
+
+// IsRunning is true when is-active succeeds, which it does only for an active
+// unit.
+func (s Systemd) IsRunning(_ []byte, err error) bool { return err == nil }
+
 // StopCommands stop the unit and disable it.
 func (s Systemd) StopCommands() []Command {
 	return []Command{{Name: "systemctl", Args: []string{"--user", "disable", "--now", systemdUnitName}}}

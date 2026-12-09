@@ -1,10 +1,12 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -44,19 +46,43 @@ func (i Installer) Installed() bool {
 	return err == nil
 }
 
+// Running reports whether the service manager says the service's process is
+// running, not merely that its file exists.
+func (i Installer) Running(ctx context.Context) bool {
+	output, err := i.Runner.Run(ctx, i.Definition.RunningCheck())
+	return i.Definition.IsRunning(output, err)
+}
+
 // Install writes the service file and starts the service. A service that is
 // already installed is stopped first so the new file takes effect. Where the
 // service manager unloads asynchronously, install waits for the unload and
-// retries once a start that raced it. With dryRun it prints the file and the
-// commands instead and changes nothing.
+// retries once a start that raced it. Where the manager loads services only
+// from the graphical session and install runs elsewhere, such as over SSH, it
+// restarts a loaded service in place when the file is unchanged, refuses
+// before touching anything when the file would change, and otherwise tries to
+// load it. A service that does not start is an error that says the daemon is
+// not running and how to start it. Install never runs sudo; it prints the
+// command. With dryRun it prints the file and the commands instead and changes
+// nothing, but may ask the manager read-only questions.
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	unit, err := i.Definition.Render()
 	if err != nil {
 		return err
 	}
 
-	if err := i.stopRunning(ctx, dryRun); err != nil {
-		return err
+	var outside *SessionCheck
+	if session, ok := i.Definition.SessionCheck(); ok && !i.inSession(ctx, session) {
+		outside = &session
+		restarted, err := i.restartInPlace(ctx, unit, dryRun, session)
+		if err != nil || restarted {
+			return err
+		}
+	}
+
+	if outside == nil {
+		if err := i.stopRunning(ctx, dryRun); err != nil {
+			return err
+		}
 	}
 	i.runBestEffort(ctx, dryRun, i.Definition.PrepareCommands())
 
@@ -65,7 +91,7 @@ func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	}
 	for _, command := range i.Definition.StartCommands() {
 		if err := i.start(ctx, dryRun, command); err != nil {
-			return err
+			return i.notRunning(err, outside)
 		}
 	}
 
@@ -73,6 +99,69 @@ func (i Installer) Install(ctx context.Context, dryRun bool) error {
 		i.say("Installed and started. Logs: %s.", i.Definition.LogLocation())
 	}
 	return nil
+}
+
+func (i Installer) inSession(ctx context.Context, session SessionCheck) bool {
+	output, err := i.Runner.Run(ctx, session.Command)
+	return err == nil && strings.TrimSpace(string(output)) == session.Want
+}
+
+// recovery names both ways to load the service from a session that cannot.
+func (i Installer) recovery(session SessionCheck) string {
+	return fmt.Sprintf("either run `bench-daemon install` from %s, or from this shell run `%s` (root can load it into your GUI domain)",
+		session.Where, session.RootStart)
+}
+
+// commandText joins commands into the one line a user can paste.
+func commandText(commands []Command) string {
+	texts := make([]string, len(commands))
+	for n, command := range commands {
+		texts[n] = command.String()
+	}
+	return strings.Join(texts, " && ")
+}
+
+// restartInPlace handles install from a session that cannot load the service.
+// It reports true when the loaded service was restarted and install is done,
+// and false when the service is not loaded and install should go on. It
+// refuses when the file would change, because unloading the service would
+// leave no way to load it again from here.
+func (i Installer) restartInPlace(ctx context.Context, unit []byte, dryRun bool, session SessionCheck) (bool, error) {
+	check, ok := i.Definition.LoadCheck()
+	if !ok || !i.loaded(ctx, check) {
+		return false, nil
+	}
+
+	path := i.Definition.UnitPath()
+	current, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("read %s to compare it with the new file: %w", path, err)
+	}
+	if err != nil || !bytes.Equal(current, unit) {
+		return false, fmt.Errorf("%s is loaded and its file would change, but this session cannot load it again, so nothing was changed; "+
+			"either run `bench-daemon install` from %s, or from this shell run `%s` and then `bench-daemon install` again, "+
+			"which writes the new file and prints the command to load it if it cannot",
+			check.Name, session.Where, commandText(i.Definition.StopCommands()))
+	}
+
+	for _, command := range session.Restart {
+		if err := i.run(ctx, dryRun, command); err != nil {
+			return false, fmt.Errorf("restart %s: %w", check.Name, err)
+		}
+	}
+	if !dryRun {
+		i.say("Restarted %s in place; its file is unchanged. Logs: %s.", check.Name, i.Definition.LogLocation())
+	}
+	return true, nil
+}
+
+// notRunning says plainly that the daemon is not running after a start that
+// failed, and how to start it.
+func (i Installer) notRunning(err error, outside *SessionCheck) error {
+	if outside != nil {
+		return fmt.Errorf("the daemon is not running: %w; this session cannot load it; %s", err, i.recovery(*outside))
+	}
+	return fmt.Errorf("the daemon is not running: %w; start it with `%s`", err, i.manualStart())
 }
 
 // Uninstall stops the service and deletes the service file and the logs. With
@@ -143,12 +232,7 @@ func (i Installer) waitUnloaded(ctx context.Context, check LoadCheck) error {
 }
 
 func (i Installer) manualStart() string {
-	commands := i.Definition.StartCommands()
-	texts := make([]string, len(commands))
-	for n, command := range commands {
-		texts[n] = command.String()
-	}
-	return strings.Join(texts, " && ")
+	return commandText(i.Definition.StartCommands())
 }
 
 func (i Installer) pollInterval() time.Duration {

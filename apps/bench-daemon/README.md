@@ -11,8 +11,9 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
   bench. Pairing a bench that is already paired replaces its key. Without
   `--api-url` it reuses the address from the earlier pairing.
 - `bench-daemon status` says whether the bench is paired, whether Dash accepts
-  its key, and whether the service is installed and where its logs are. It
-  exits non-zero when the bench is not paired or Dash does not accept the key.
+  its key, and whether the service is installed, whether its process runs, and
+  where its logs are. It exits non-zero when the bench is not paired, Dash does
+  not accept the key, or the service is installed but not running.
 - `bench-daemon run` loads the pairing, checks it by fetching the bench's
   config when Dash answers, and keeps running until it receives SIGINT or SIGTERM. While it
   runs it forwards the agents' heartbeats to Dash (see below) and reports what
@@ -29,7 +30,15 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
   the service. It also writes `bench-daemon.json` in the hooks' state
   directory, so the hooks' own relay stands down (see Forwarding heartbeats).
   `--dry-run` prints the files it would write and the commands it would run,
-  and changes nothing.
+  and changes nothing. On a Mac, launchd lets only the GUI session load a user
+  agent, so over SSH install never unloads a loaded agent: with an unchanged
+  plist it restarts the agent in place (`launchctl kickstart -k`), with a
+  changed plist it refuses, and when it must load the agent and cannot it says
+  the daemon is not running. In each case it prints how to finish: run
+  `bench-daemon install` from a Terminal in the GUI session, or, when the
+  refusal came from a changed plist, run the printed `launchctl bootout` and
+  install again, or, when the load failed, run the printed
+  `sudo launchctl bootstrap gui/<uid> <plist>` yourself.
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
   including the logs and `bench-daemon.json`, so the hooks' relay sends again.
   It leaves the pairing alone. It also takes `--dry-run`.

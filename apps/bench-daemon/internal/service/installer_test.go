@@ -46,6 +46,7 @@ func newInstallation(t *testing.T, goos string) installation {
 	runner := &servicetest.Runner{}
 	if goos == "darwin" {
 		runner.Failures = map[string]error{"launchctl print": errNotLoaded}
+		runner.Outputs = map[string]string{"launchctl managername": "Aqua\n"}
 	}
 	out := &bytes.Buffer{}
 	return installation{
@@ -80,6 +81,7 @@ func TestInstallWritesTheUnitAndStartsTheService(t *testing.T) {
 		{
 			goos: "darwin",
 			wantCommands: []string{
+				"launchctl managername",
 				"launchctl print gui/501/com.good-ground-collective.dash.bench-daemon",
 				"launchctl bootstrap gui/501 {unit}",
 			},
@@ -138,8 +140,10 @@ func TestInstallDryRunPrintsAndChangesNothing(t *testing.T) {
 				t.Fatalf("Install(dry run) failed: %v", err)
 			}
 
-			if got := b.runner.Commands(); len(got) != 0 {
-				t.Errorf("dry run ran commands: %q", got)
+			for _, command := range b.runner.Commands() {
+				if command != "launchctl managername" {
+					t.Errorf("dry run ran %q, want only the read-only session check", command)
+				}
 			}
 			if got := filesUnder(t, b.home); len(got) != 0 {
 				t.Errorf("dry run wrote files: %q", got)
@@ -306,6 +310,7 @@ func (e exitError) ExitCode() int { return int(e) }
 type scriptedRunner struct {
 	mu       sync.Mutex
 	script   map[string][]error
+	outputs  map[string]string
 	commands []string
 }
 
@@ -325,6 +330,11 @@ func (r *scriptedRunner) Run(_ context.Context, command service.Command) ([]byte
 		}
 		return []byte("simulated output"), answer
 	}
+	for fragment, output := range r.outputs {
+		if strings.Contains(text, fragment) {
+			return []byte(output), nil
+		}
+	}
 	return nil, nil
 }
 
@@ -338,7 +348,7 @@ func newLaunchdInstallation(t *testing.T, script map[string][]error) (service.In
 	t.Helper()
 
 	b := newInstallation(t, "darwin")
-	runner := &scriptedRunner{script: script}
+	runner := &scriptedRunner{script: script, outputs: map[string]string{"launchctl managername": "Aqua\n"}}
 	b.installer.Runner = runner
 	b.installer.UnloadTimeout = 50 * time.Millisecond
 	b.installer.PollInterval = time.Millisecond
@@ -401,7 +411,7 @@ func TestInstallOnLaunchdWaitsForTheServiceToUnloadBeforeBootstrapping(t *testin
 
 			err := installer.Install(t.Context(), false)
 
-			var want []string
+			want := []string{"launchctl managername"}
 			for _, command := range test.wantCommands {
 				want = append(want, strings.ReplaceAll(command, "{unit}", unitPath))
 			}
@@ -440,7 +450,7 @@ func TestInstallOnLaunchdFailsNamingTheLabelWhenTheServiceNeverUnloads(t *testin
 			t.Errorf("ran %q although the service never unloaded", command)
 		}
 	}
-	if got := runner.Commands(); len(got) < 3 || !strings.Contains(got[1], "bootout") {
+	if got := runner.Commands(); len(got) < 3 || !strings.Contains(got[2], "bootout") {
 		t.Errorf("commands = %q, want a bootout then repeated prints", got)
 	}
 }
