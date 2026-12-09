@@ -47,6 +47,24 @@ func TestStatusWhenNotPaired(t *testing.T) {
 	}
 }
 
+func TestStatusWithoutAKeyNamesTheKeychainSearched(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	b := newBench(t, server)
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() failed: %v", err)
+	}
+	b.keys.key = ""
+
+	err := b.daemon.Status(t.Context())
+
+	if !errors.Is(err, command.ErrNotPaired) {
+		t.Fatalf("Status() error = %v, want %v", err, command.ErrNotPaired)
+	}
+	if !strings.Contains(err.Error(), "in the memory keychain") {
+		t.Errorf("Status() error = %q, want it to name the keychain searched", err)
+	}
+}
+
 func TestStatusWhenDashRejectsTheKey(t *testing.T) {
 	server := newServer(t, dashtest.Options{})
 	b := newBench(t, server)
