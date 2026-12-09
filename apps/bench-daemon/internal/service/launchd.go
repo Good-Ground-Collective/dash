@@ -130,13 +130,10 @@ func (l Launchd) SessionCheck() (SessionCheck, bool) {
 		Want:      launchdGraphicalSession,
 		Where:     "a Terminal in the Mac's GUI session",
 		RootStart: Command{Name: "sudo", Args: append([]string{start.Name}, start.Args...)},
+		// kickstart -k kills and restarts the loaded agent inside its domain,
+		// which launchd allows from any session of the user.
+		Restart: []Command{{Name: "launchctl", Args: []string{"kickstart", "-k", l.domain() + "/" + launchdLabel}}},
 	}, true
-}
-
-// RestartCommands kill and restart the loaded agent inside its domain, which
-// launchd allows from any session of the user.
-func (l Launchd) RestartCommands() []Command {
-	return []Command{{Name: "launchctl", Args: []string{"kickstart", "-k", l.domain() + "/" + launchdLabel}}}
 }
 
 // RunningCheck prints the agent, whose output says whether it runs.

@@ -9,6 +9,10 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 )
 
+// ErrServiceNotRunning is returned by status when the service file exists but
+// the service manager reports no running process.
+var ErrServiceNotRunning = errors.New("the service is installed but its process is not running")
+
 // Status says whether this bench is paired and whether Dash accepts its key,
 // without printing the key. It also says whether the service is installed and
 // where its logs go, and when it is installed whether its process runs. It
@@ -86,6 +90,6 @@ func (d *Daemon) reportService(ctx context.Context) error {
 	if d.Service.Running(ctx) {
 		return nil
 	}
-	d.say("The service is installed but not running, so nothing reads the outbox. Start it with `bench-daemon install` from a terminal in the bench's own login session (on a Mac, its GUI session).")
+	d.say("The service is installed but not running, so nothing reads the outbox. Run `bench-daemon install` to start it; it says what to do if this session cannot.")
 	return ErrServiceNotRunning
 }

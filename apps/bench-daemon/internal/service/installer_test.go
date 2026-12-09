@@ -320,11 +320,6 @@ func (r *scriptedRunner) Run(_ context.Context, command service.Command) ([]byte
 
 	text := command.String()
 	r.commands = append(r.commands, text)
-	for fragment, output := range r.outputs {
-		if strings.Contains(text, fragment) {
-			return []byte(output), nil
-		}
-	}
 	for fragment, answers := range r.script {
 		if !strings.Contains(text, fragment) {
 			continue
@@ -334,6 +329,11 @@ func (r *scriptedRunner) Run(_ context.Context, command service.Command) ([]byte
 			r.script[fragment] = answers[1:]
 		}
 		return []byte("simulated output"), answer
+	}
+	for fragment, output := range r.outputs {
+		if strings.Contains(text, fragment) {
+			return []byte(output), nil
+		}
 	}
 	return nil, nil
 }

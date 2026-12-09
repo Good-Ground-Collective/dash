@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -111,8 +112,8 @@ func (i Installer) recovery(session SessionCheck) string {
 		session.Where, session.RootStart)
 }
 
-func (i Installer) stopText() string {
-	commands := i.Definition.StopCommands()
+// commandText joins commands into the one line a user can paste.
+func commandText(commands []Command) string {
 	texts := make([]string, len(commands))
 	for n, command := range commands {
 		texts[n] = command.String()
@@ -131,15 +132,19 @@ func (i Installer) restartInPlace(ctx context.Context, unit []byte, dryRun bool,
 		return false, nil
 	}
 
-	current, err := os.ReadFile(i.Definition.UnitPath())
+	path := i.Definition.UnitPath()
+	current, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("read %s to compare it with the new file: %w", path, err)
+	}
 	if err != nil || !bytes.Equal(current, unit) {
 		return false, fmt.Errorf("%s is loaded and its file would change, but this session cannot load it again, so nothing was changed; "+
 			"either run `bench-daemon install` from %s, or from this shell run `%s` and then `bench-daemon install` again, "+
 			"which writes the new file and prints the command to load it if it cannot",
-			check.Name, session.Where, i.stopText())
+			check.Name, session.Where, commandText(i.Definition.StopCommands()))
 	}
 
-	for _, command := range i.Definition.RestartCommands() {
+	for _, command := range session.Restart {
 		if err := i.run(ctx, dryRun, command); err != nil {
 			return false, fmt.Errorf("restart %s: %w", check.Name, err)
 		}
@@ -227,12 +232,7 @@ func (i Installer) waitUnloaded(ctx context.Context, check LoadCheck) error {
 }
 
 func (i Installer) manualStart() string {
-	commands := i.Definition.StartCommands()
-	texts := make([]string, len(commands))
-	for n, command := range commands {
-		texts[n] = command.String()
-	}
-	return strings.Join(texts, " && ")
+	return commandText(i.Definition.StartCommands())
 }
 
 func (i Installer) pollInterval() time.Duration {

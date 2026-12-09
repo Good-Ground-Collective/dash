@@ -20,9 +20,7 @@ func pairedBenchWithServiceFile(t *testing.T, definition service.Definition) ben
 	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
 		t.Fatalf("Pair() failed: %v", err)
 	}
-	if definition != nil {
-		b.daemon.Service.Definition = definition
-	}
+	b.daemon.Service.Definition = definition
 	path := b.daemon.Service.Definition.UnitPath()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatalf("create unit directory: %v", err)

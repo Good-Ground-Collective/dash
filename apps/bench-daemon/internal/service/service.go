@@ -64,6 +64,10 @@ type SessionCheck struct {
 	// user's session from any other session. Install never runs it; it only
 	// prints it.
 	RootStart Command
+
+	// Restart restarts a loaded service in place, without unloading it, which
+	// works from a session that cannot load the service.
+	Restart []Command
 }
 
 // Definition is one service manager's way of running `bench-daemon run` for
@@ -98,10 +102,6 @@ type Definition interface {
 	// in, for a manager that loads a service only from the user's graphical
 	// session. It is false for a manager that works from any session.
 	SessionCheck() (SessionCheck, bool)
-
-	// RestartCommands restart a loaded service in place, without unloading
-	// it, which works from a session that cannot load the service.
-	RestartCommands() []Command
 
 	// RunningCheck is the command that asks the manager about the service's
 	// process.

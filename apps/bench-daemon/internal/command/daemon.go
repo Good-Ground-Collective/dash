@@ -181,7 +181,3 @@ func (d *Daemon) serviceUnavailable() error {
 	}
 	return ErrNoServiceManager
 }
-
-// ErrServiceNotRunning is returned by status when the service file exists but
-// the service manager reports no running process.
-var ErrServiceNotRunning = errors.New("the service is installed but its process is not running")

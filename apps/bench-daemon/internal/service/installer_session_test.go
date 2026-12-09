@@ -2,6 +2,9 @@ package service_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,22 +145,60 @@ func TestInstallOutsideTheGUISessionRefusesToReplaceALoadedAgentsChangedPlist(t 
 
 func TestInstallOutsideTheGUISessionSaysTheDaemonIsNotRunningWhenBootstrapFails(t *testing.T) {
 	for _, code := range []int{125, 1} {
-		installer, runner := newBackgroundInstallation(t, false, nil, exitError(code))
-		out := installer.Out
+		t.Run(fmt.Sprintf("exit %d", code), func(t *testing.T) {
+			installer, runner := newBackgroundInstallation(t, false, nil, exitError(code))
+			out := installer.Out
 
-		err := installer.Install(t.Context(), false)
+			err := installer.Install(t.Context(), false)
 
-		if err == nil {
-			t.Fatalf("Install() with bootstrap exit %d succeeded, want an error", code)
-		}
-		if !strings.Contains(err.Error(), "the daemon is not running") {
-			t.Errorf("error = %v, want it to say the daemon is not running", err)
-		}
-		assertBothRecoveries(t, installer, err.Error())
-		assertNoSudoOrBootout(t, runner)
-		if strings.Contains(out.(*bytes.Buffer).String(), "Installed and started") {
-			t.Errorf("output = %q, want no success message", out.(*bytes.Buffer).String())
-		}
+			if err == nil {
+				t.Fatalf("Install() with bootstrap exit %d succeeded, want an error", code)
+			}
+			if !strings.Contains(err.Error(), "the daemon is not running") {
+				t.Errorf("error = %v, want it to say the daemon is not running", err)
+			}
+			assertBothRecoveries(t, installer, err.Error())
+			assertNoSudoOrBootout(t, runner)
+			if strings.Contains(out.(*bytes.Buffer).String(), "Installed and started") {
+				t.Errorf("output = %q, want no success message", out.(*bytes.Buffer).String())
+			}
+		})
+	}
+}
+
+func TestInstallOutsideTheGUISessionReportsAnUnreadablePlistInsteadOfRefusing(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode 0o000 file")
+	}
+	installer, runner := newBackgroundInstallation(t, true, nil, nil)
+	path := installer.Definition.UnitPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("create LaunchAgents: %v", err)
+	}
+	if err := os.WriteFile(path, renderedUnit(t, installer), 0o644); err != nil {
+		t.Fatalf("write plist: %v", err)
+	}
+	if err := os.Chmod(path, 0o000); err != nil {
+		t.Fatalf("chmod plist: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
+
+	err := installer.Install(t.Context(), false)
+
+	if err == nil {
+		t.Fatal("Install() succeeded, want a read error")
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("error = %v, want it to wrap the permission error", err)
+	}
+	if !strings.Contains(err.Error(), path) {
+		t.Errorf("error = %v, want it to name %s", err, path)
+	}
+	if strings.Contains(err.Error(), "would change") {
+		t.Errorf("error = %v, want a read error, not the changed-file refusal", err)
+	}
+	if diff := cmp.Diff([]string{managername, printAgent}, runner.Commands()); diff != "" {
+		t.Errorf("commands run differ (-want +got):\n%s", diff)
 	}
 }
 

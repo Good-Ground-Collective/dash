@@ -76,11 +76,6 @@ func (s Systemd) LoadCheck() (LoadCheck, bool) { return LoadCheck{}, false }
 // session.
 func (s Systemd) SessionCheck() (SessionCheck, bool) { return SessionCheck{}, false }
 
-// RestartCommands restart the unit.
-func (s Systemd) RestartCommands() []Command {
-	return []Command{{Name: "systemctl", Args: []string{"--user", "restart", systemdUnitName}}}
-}
-
 // RunningCheck asks systemd whether the unit is active.
 func (s Systemd) RunningCheck() Command {
 	return Command{Name: "systemctl", Args: []string{"--user", "is-active", systemdUnitName}}
