@@ -24,12 +24,27 @@ const (
 	launchdBootstrapRaceExitCode = 5
 )
 
+// ErrNeedsRoot means the service lives in a system domain that only root can
+// change.
+var ErrNeedsRoot = errors.New("this needs root; run the same bench-daemon command with sudo")
+
 // Installer puts a Definition into the service manager and takes it out
 // again.
 type Installer struct {
 	Definition Definition
 	Runner     Runner
 	Out        io.Writer
+
+	// Other is the definition of the other way to run the daemon, such as the
+	// user agent for a headless install, which install removes first so a
+	// bench never runs both. Nil means there is none.
+	Other Definition
+
+	// IsRoot says whether the process is root. Nil asks the operating system.
+	IsRoot func() bool
+
+	// Chown hands a path to a user. Nil means os.Lchown.
+	Chown func(path string, uid, gid int) error
 
 	// UnloadTimeout bounds the wait for a stopped service to unload. Zero
 	// means ten seconds.
@@ -65,8 +80,14 @@ func (i Installer) Running(ctx context.Context) bool {
 // command. With dryRun it prints the file and the commands instead and changes
 // nothing, but may ask the manager read-only questions.
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
+	if err := i.requireRoot(i.Definition, dryRun); err != nil {
+		return err
+	}
 	unit, err := i.Definition.Render()
 	if err != nil {
+		return err
+	}
+	if err := i.replaceOther(ctx, dryRun); err != nil {
 		return err
 	}
 
@@ -87,6 +108,9 @@ func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	i.runBestEffort(ctx, dryRun, i.Definition.PrepareCommands())
 
 	if err := i.writeUnit(unit, dryRun); err != nil {
+		return err
+	}
+	if err := i.HandToUser(dryRun, ownedPaths(i.Definition)...); err != nil {
 		return err
 	}
 	for _, command := range i.Definition.StartCommands() {
@@ -171,6 +195,9 @@ func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
 		i.say("The service is not installed. Nothing to remove.")
 		return nil
 	}
+	if err := i.requireRoot(i.Definition, dryRun); err != nil {
+		return err
+	}
 
 	i.runBestEffort(ctx, dryRun, i.Definition.StopCommands())
 	for _, leftover := range i.Definition.Leftovers() {
@@ -186,6 +213,83 @@ func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
 			i.say("%s", note)
 		}
 	}
+	return nil
+}
+
+func (i Installer) isRoot() bool {
+	if i.IsRoot != nil {
+		return i.IsRoot()
+	}
+	return os.Geteuid() == 0
+}
+
+func (i Installer) requireRoot(definition Definition, dryRun bool) error {
+	if dryRun || !definition.RequiresRoot() || i.isRoot() {
+		return nil
+	}
+	return fmt.Errorf("the %s service is installed in a system domain: %w (for example `sudo bench-daemon install --headless` or `sudo bench-daemon uninstall`)",
+		definition.Mode(), ErrNeedsRoot)
+}
+
+func ownedPaths(definition Definition) []string {
+	ownership, ok := definition.Ownership()
+	if !ok {
+		return nil
+	}
+	return ownership.Paths
+}
+
+// HandToUser makes the user the service runs as the owner of the paths that
+// exist, for a service that root installs, so files root created stay
+// writable by the user. It does nothing for a service that is the user's own.
+func (i Installer) HandToUser(dryRun bool, paths ...string) error {
+	ownership, ok := i.Definition.Ownership()
+	if !ok || (!dryRun && !i.isRoot()) {
+		return nil
+	}
+
+	chown := i.Chown
+	if chown == nil {
+		chown = os.Lchown
+	}
+	for _, path := range paths {
+		if dryRun {
+			i.say("Would hand %s to uid %d", path, ownership.UID)
+			continue
+		}
+		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := chown(path, ownership.UID, ownership.GID); err != nil {
+			return fmt.Errorf("hand %s to the user the daemon runs as: %w", path, err)
+		}
+	}
+	return nil
+}
+
+// replaceOther removes the other way of running the daemon, if it is
+// installed, so a bench never has both. It stops the other service only when
+// the service manager says it is loaded.
+func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
+	if i.Other == nil {
+		return nil
+	}
+	path := i.Other.UnitPath()
+	if _, err := os.Stat(path); err != nil {
+		return nil
+	}
+	if err := i.requireRoot(i.Other, dryRun); err != nil {
+		return fmt.Errorf("the %s service at %s must be replaced: %w", i.Other.Mode(), path, err)
+	}
+
+	i.say("Replacing the %s service at %s.", i.Other.Mode(), path)
+	if check, ok := i.Other.LoadCheck(); !ok || dryRun || i.loaded(ctx, check) {
+		i.runBestEffort(ctx, dryRun, i.Other.StopCommands())
+	}
+	if err := i.remove(path, dryRun); err != nil {
+		return err
+	}
+	i.runBestEffort(ctx, dryRun, i.Other.AfterRemoveCommands())
 	return nil
 }
 

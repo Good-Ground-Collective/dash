@@ -36,6 +36,19 @@ type Environment struct {
 
 	// UID is that account's numeric id.
 	UID string
+
+	// GID is the numeric id of that account's primary group.
+	GID string
+}
+
+// Ownership names files a service installed by root must hand to the user the
+// service runs as, so the user can still write them later.
+type Ownership struct {
+	// UID and GID are the user's numeric ids.
+	UID, GID int
+
+	// Paths are the files and directories to hand over.
+	Paths []string
 }
 
 // LoadCheck asks a service manager whether a service is loaded.
@@ -73,6 +86,19 @@ type SessionCheck struct {
 // Definition is one service manager's way of running `bench-daemon run` for
 // the current user: the file it reads and the commands that drive it.
 type Definition interface {
+	// Mode names how the service runs, for status: "agent", "headless" or
+	// "systemd".
+	Mode() string
+
+	// RequiresRoot is true for a service that lives in a system domain, which
+	// only root may install or remove.
+	RequiresRoot() bool
+
+	// Ownership is what install, run as root, hands to the user the service
+	// runs as. It is false when everything the service writes is the user's
+	// already.
+	Ownership() (Ownership, bool)
+
 	// UnitPath is the service file the manager reads.
 	UnitPath() string
 
@@ -128,6 +154,25 @@ type Definition interface {
 	// UninstallNote is what uninstall cannot undo and what the user can do
 	// about it, or empty when it undoes everything.
 	UninstallNote() string
+}
+
+// ErrHeadlessUnsupported means the bench's operating system has no headless
+// install: only macOS needs one, because a Linux user service already starts
+// at boot and survives logout once lingering is on.
+var ErrHeadlessUnsupported = errors.New("--headless installs a macOS LaunchDaemon; a Linux service already runs at boot without a login")
+
+// ErrHeadlessAsRoot means a headless install was asked to run the daemon as
+// root, which would read root's keychain instead of the bench user's.
+var ErrHeadlessAsRoot = errors.New("a headless install runs the daemon as your own account; run `sudo bench-daemon install --headless` from that account, not from a root shell")
+
+// Headless returns the definition that keeps the daemon running with nobody
+// logged in on goos, which only macOS has: a LaunchDaemon that runs as the
+// user in env.
+func Headless(goos string, env Environment) (Definition, error) {
+	if goos != "darwin" {
+		return nil, fmt.Errorf("%s: %w", goos, ErrHeadlessUnsupported)
+	}
+	return LaunchDaemon{Environment: env}, nil
 }
 
 // For returns the service definition for goos, such as runtime.GOOS.

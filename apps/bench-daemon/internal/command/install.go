@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 )
 
 // Install sets the daemon up as a service of the operating system that starts
@@ -16,7 +19,29 @@ import (
 // stopped, and heartbeats wait in the outbox for it. With dryRun it prints what
 // it would write and run and changes nothing.
 func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
-	_, err := d.loadPairedBench(ctx)
+	if d.Service == nil {
+		return d.serviceUnavailable()
+	}
+	return d.install(ctx, d.Service, dryRun)
+}
+
+// InstallHeadless is Install for a bench that must keep reporting with nobody
+// logged in: on macOS it installs a LaunchDaemon that runs as the user, which
+// only root can do, and replaces a LaunchAgent. The bench key stays in the
+// user's login keychain, so after each reboot the keychain has to be unlocked
+// before the daemon can read it, which `run` waits for.
+func (d *Daemon) InstallHeadless(ctx context.Context, dryRun bool) error {
+	if d.HeadlessService == nil {
+		if d.Service == nil {
+			return d.serviceUnavailable()
+		}
+		return service.ErrHeadlessUnsupported
+	}
+	return d.install(ctx, d.HeadlessService, dryRun)
+}
+
+func (d *Daemon) install(ctx context.Context, installer *service.Installer, dryRun bool) error {
+	err := d.checkPaired(ctx, installer)
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` before installing the service.")
 		return err
@@ -24,30 +49,45 @@ func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
 	if err != nil {
 		return err
 	}
-	if d.Service == nil {
-		return d.serviceUnavailable()
-	}
-	if err := d.Service.Install(ctx, dryRun); err != nil {
+	if err := installer.Install(ctx, dryRun); err != nil {
 		return err
 	}
-	return d.markServiceInstalled(dryRun)
+	return d.markServiceInstalled(installer, dryRun)
+}
+
+// checkPaired refuses an install on a bench that is not paired. A service that
+// root installs for the user cannot read the user's keychain from here, so it
+// checks only that the pairing is saved.
+func (d *Daemon) checkPaired(ctx context.Context, installer *service.Installer) error {
+	if _, handsToUser := installer.Definition.Ownership(); !handsToUser {
+		_, err := d.loadPairedBench(ctx)
+		return err
+	}
+
+	_, err := d.Settings.Load()
+	if errors.Is(err, settings.ErrNotConfigured) {
+		return ErrNotPaired
+	}
+	return err
 }
 
 // Uninstall stops the service and removes what Install wrote, including the
 // marker that keeps the hooks' relay off, so the relay sends again. It leaves
-// the pairing alone; `unpair` removes that. With dryRun it prints what it would
-// run and remove and changes nothing.
+// the pairing alone; `unpair` removes that. A headless service needs root to
+// remove. With dryRun it prints what it would run and remove and changes
+// nothing.
 func (d *Daemon) Uninstall(ctx context.Context, dryRun bool) error {
-	if d.Service == nil {
+	installer := d.installedService()
+	if installer == nil {
 		return d.serviceUnavailable()
 	}
-	if err := d.Service.Uninstall(ctx, dryRun); err != nil {
+	if err := installer.Uninstall(ctx, dryRun); err != nil {
 		return err
 	}
 	return d.clearServiceMarker(dryRun)
 }
 
-func (d *Daemon) markServiceInstalled(dryRun bool) error {
+func (d *Daemon) markServiceInstalled(installer *service.Installer, dryRun bool) error {
 	if d.HooksState.Root == "" {
 		return nil
 	}
@@ -55,8 +95,11 @@ func (d *Daemon) markServiceInstalled(dryRun bool) error {
 		d.say("Would write %s, so the hooks leave sending heartbeats to the daemon.", d.HooksState.ServiceMarker())
 		return nil
 	}
-	if err := d.HooksState.MarkServiceInstalled(d.Service.Definition.UnitPath()); err != nil {
+	if err := d.HooksState.MarkServiceInstalled(installer.Definition.UnitPath()); err != nil {
 		return fmt.Errorf("tell the hooks the service is installed: %w", err)
+	}
+	if err := installer.HandToUser(false, d.HooksState.Root, d.HooksState.ServiceMarker()); err != nil {
+		return err
 	}
 	d.say("Wrote %s. The hooks' own relay is off while the service is installed.", d.HooksState.ServiceMarker())
 	return nil

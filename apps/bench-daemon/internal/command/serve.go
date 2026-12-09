@@ -43,9 +43,12 @@ func (d *Daemon) Serve(ctx context.Context) error {
 }
 
 func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) error {
-	bench, err := d.loadPairedBench(ctx)
+	bench, ready, err := d.awaitPairedBench(ctx)
 	if err != nil {
 		return err
+	}
+	if !ready {
+		return nil
 	}
 
 	out := shared(d.Out)

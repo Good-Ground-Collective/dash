@@ -50,6 +50,13 @@ func main() {
 }
 
 func run(ctx context.Context) error {
+	account, accountErr := service.Invoker{Getenv: os.Getenv, EUID: os.Geteuid(), LookupID: user.LookupId, Current: user.Current}.Account()
+	if accountErr == nil {
+		if err := adoptHome(account); err != nil {
+			return err
+		}
+	}
+
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		return fmt.Errorf("find the user config directory: %w", err)
@@ -67,13 +74,15 @@ func run(ctx context.Context) error {
 
 	backlogPath := backlog.DefaultPath(os.Getenv, home)
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
-	installer, serviceErr := newServiceInstaller(configDir)
+	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	daemon := &command.Daemon{
 		Keys:     newKeyStore(configDir),
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
 		Service:  installer,
+
+		HeadlessService: headless,
 
 		Host:            machine.Host{DaemonVersion: version},
 		Meter:           &machine.Meter{},
@@ -97,37 +106,62 @@ func run(ctx context.Context) error {
 	return daemon.Execute(ctx, os.Args[1:])
 }
 
-// newServiceInstaller returns a nil installer and a nil error when the
-// operating system has no supported service manager, and a nil installer with
-// the cause when it could not work out what to install.
-func newServiceInstaller(configDir string) (*service.Installer, error) {
+// adoptHome points HOME at account's home directory, so that under sudo the
+// config, state and log paths are the user's and not root's.
+func adoptHome(account *user.User) error {
+	if os.Getenv("HOME") == account.HomeDir {
+		return nil
+	}
+	if err := os.Setenv("HOME", account.HomeDir); err != nil {
+		return fmt.Errorf("use the home directory of %s: %w", account.Username, err)
+	}
+	return nil
+}
+
+// newServiceInstallers returns the installer for the operating system's usual
+// service and, on macOS, the one for the headless LaunchDaemon, each knowing
+// the other so installing one removes the other. Both are nil, with a nil
+// error, when the operating system has no supported service manager, and nil
+// with the cause when it could not work out what to install.
+func newServiceInstallers(configDir string, account *user.User, accountErr error) (*service.Installer, *service.Installer, error) {
+	if accountErr != nil {
+		return nil, nil, accountErr
+	}
 	executable, err := os.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("find the bench-daemon executable: %w", err)
+		return nil, nil, fmt.Errorf("find the bench-daemon executable: %w", err)
 	}
 	executable, err = filepath.EvalSymlinks(executable)
 	if err != nil {
-		return nil, fmt.Errorf("resolve the bench-daemon executable path: %w", err)
-	}
-	current, err := user.Current()
-	if err != nil {
-		return nil, fmt.Errorf("resolve the current user: %w", err)
+		return nil, nil, fmt.Errorf("resolve the bench-daemon executable path: %w", err)
 	}
 
-	definition, err := service.For(runtime.GOOS, service.Environment{
+	env := service.Environment{
 		Executable: executable,
-		Home:       current.HomeDir,
+		Home:       account.HomeDir,
 		ConfigDir:  configDir,
-		Username:   current.Username,
-		UID:        current.Uid,
-	})
+		Username:   account.Username,
+		UID:        account.Uid,
+		GID:        account.Gid,
+	}
+	usual, err := service.For(runtime.GOOS, env)
 	if errors.Is(err, service.ErrUnsupportedOS) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("define the %s service: %w", runtime.GOOS, err)
+		return nil, nil, fmt.Errorf("define the %s service: %w", runtime.GOOS, err)
 	}
-	return &service.Installer{Definition: definition, Runner: service.ExecRunner{}, Out: os.Stdout}, nil
+	installer := &service.Installer{Definition: usual, Runner: service.ExecRunner{}, Out: os.Stdout}
+
+	headless, err := service.Headless(runtime.GOOS, env)
+	if errors.Is(err, service.ErrHeadlessUnsupported) {
+		return installer, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("define the headless %s service: %w", runtime.GOOS, err)
+	}
+	installer.Other = headless
+	return installer, &service.Installer{Definition: headless, Other: usual, Runner: service.ExecRunner{}, Out: os.Stdout}, nil
 }
 
 // newKeyStore keeps the key in the system keychain, and on Linux falls back to

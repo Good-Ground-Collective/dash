@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
 )
 
 // ErrServiceNotRunning is returned by status when the service file exists but
@@ -25,6 +26,10 @@ func (d *Daemon) Status(ctx context.Context) error {
 	bench, err := d.loadPairedBench(ctx)
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` to pair with Dash.")
+		return err
+	}
+	if errors.Is(err, keychain.ErrLocked) {
+		d.say("The login keychain is locked, so the bench key cannot be read and the daemon cannot report. Unlock it with: %s", keychain.UnlockCommand)
 		return err
 	}
 	if err != nil {
@@ -76,18 +81,20 @@ func (d *Daemon) reportHeartbeats(bench pairedBench) {
 }
 
 func (d *Daemon) reportService(ctx context.Context) error {
-	if d.Service == nil {
+	installer := d.installedService()
+	if installer == nil {
 		if d.ServiceErr != nil {
 			d.say("Service unavailable: %v.", d.ServiceErr)
 		}
 		return nil
 	}
-	if !d.Service.Installed() {
+	if !installer.Installed() {
 		d.say("Service not installed. Run `bench-daemon install` to start the daemon at boot.")
 		return nil
 	}
-	d.say("Service installed at %s. Logs: %s.", d.Service.Definition.UnitPath(), d.Service.Definition.LogLocation())
-	if d.Service.Running(ctx) {
+	d.say("Service installed at %s (%s mode). Logs: %s.", installer.Definition.UnitPath(), installer.Definition.Mode(), installer.Definition.LogLocation())
+	if installer.Running(ctx) {
+		d.say("The service is running.")
 		return nil
 	}
 	d.say("The service is installed but not running, so nothing reads the outbox. Run `bench-daemon install` to start it; it says what to do if this session cannot.")

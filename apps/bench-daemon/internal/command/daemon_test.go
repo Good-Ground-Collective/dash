@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,6 +23,9 @@ import (
 const secretKey = "dash_bench_SECRET-KEY-VALUE"
 
 type memoryKeys struct {
+	mu          sync.Mutex
+	readErr     error
+	reads       int
 	key         string
 	probe       bool
 	writeProbe  error
@@ -46,7 +50,25 @@ func (m *memoryKeys) DeleteProbe(_ context.Context) error {
 	return nil
 }
 
+func (m *memoryKeys) failReads(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.readErr = err
+}
+
+func (m *memoryKeys) readCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.reads
+}
+
 func (m *memoryKeys) Key(_ context.Context) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reads++
+	if m.readErr != nil {
+		return "", m.readErr
+	}
 	if m.key == "" {
 		return "", keychain.ErrNoKey
 	}

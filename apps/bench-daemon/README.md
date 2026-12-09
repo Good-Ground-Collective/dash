@@ -39,9 +39,15 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
   refusal came from a changed plist, run the printed `launchctl bootout` and
   install again, or, when the load failed, run the printed
   `sudo launchctl bootstrap gui/<uid> <plist>` yourself.
+- `sudo bench-daemon install --headless` is the macOS install for a bench
+  nobody is logged in on, such as a Mac reached over SSH. It installs a
+  LaunchDaemon that runs as you and starts at boot (see Running headless on
+  a Mac). Installing either mode replaces the other, so a bench never has
+  both.
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
   including the logs and `bench-daemon.json`, so the hooks' relay sends again.
-  It leaves the pairing alone. It also takes `--dry-run`.
+  It leaves the pairing alone. It also takes `--dry-run`. Removing a headless
+  install needs `sudo bench-daemon uninstall`.
 - `bench-daemon update [--check]` installs the newest release now, or with
   `--check` only says whether there is one (see Updating).
 - `bench-daemon unpair` removes the key and the config from this machine. It
@@ -189,8 +195,8 @@ are never dropped; they stay in the hooks' outbox as described below.
 
 ## Running as a service
 
-The service is a per-user service, not a system one, so the daemon can read
-the user's keychain and the hooks outbox in the home directory.
+The service runs as the user, so the daemon can read the user's keychain and
+the hooks outbox in the home directory.
 
 - On macOS it is a launchd user agent,
   `~/Library/LaunchAgents/com.good-ground-collective.dash.bench-daemon.plist`.
@@ -205,7 +211,46 @@ bench-daemon.service`. A user unit only starts at boot while lingering is
   allowed to run it, and carries on. `uninstall` leaves lingering on, because
   other services may rely on it, and prints the command that turns it off.
 
-`bench-daemon status` says where the logs are.
+`bench-daemon status` says where the logs are, which mode is installed (agent
+or headless), whether the service's process is running, and whether the login
+keychain is locked.
+
+### Running headless on a Mac
+
+A LaunchAgent runs only inside a logged-in desktop session. When that session
+ends, at a logout or a reboot, launchd unloads the agent with it, and a Mac
+with nobody at the screen cannot load it again, even over SSH. A bench that
+must keep reporting without a desktop session installs a LaunchDaemon instead:
+
+```sh
+sudo bench-daemon install --headless
+```
+
+The daemon is `/Library/LaunchDaemons/com.good-ground-collective.dash.bench-daemon.plist`
+in the `system` domain, with `UserName` set to you, not root. Under `sudo`
+the daemon is defined for the user who ran `sudo` (`SUDO_USER`), so the config,
+the hooks' state and the log under `~/Library/Logs/bench-daemon` are yours.
+launchd starts it at boot with nobody logged in and restarts it if it exits.
+It gets `HOME` and a `PATH` in its plist, because a LaunchDaemon starts with
+almost no environment. Install works over SSH, boots out your LaunchAgent if
+you had one, and refuses to run without root.
+
+The bench key stays in your login keychain, which is locked after a reboot
+until someone unlocks it. After each reboot, unlock it over SSH:
+
+```sh
+security unlock-keychain ~/Library/Keychains/login.keychain-db
+```
+
+Until then the daemon does not exit or restart in a loop: it logs one line
+naming that command, retries with a short backoff and starts working within
+about half a minute of the unlock, with no restart. The same unlock lets
+missions use the Claude Code and `gh` credentials kept in that keychain.
+`bench-daemon status` reports a locked keychain with the command.
+
+A laptop keeps the LaunchAgent, which needs no `sudo` and stops at logout.
+`--headless` is macOS only; a Linux service already starts at boot once
+lingering is on.
 
 ## Forwarding heartbeats
 
@@ -684,8 +729,8 @@ line, arguments, a path or an environment.
   the hooks.
 - `internal/keychain`, `internal/systemdcreds` and `internal/settings` hold
   the key and the config, and `internal/keystore` picks between the first two.
-- `internal/service` writes the launchd or systemd service and drives the
-  service manager.
+- `internal/service` writes the launchd agent, launchd daemon or systemd
+  service and drives the service manager.
 - `internal/selfupdate` finds, verifies and installs newer releases.
 - `internal/harnessupdate` holds the allowlist of harness updates and runs them,
   and `internal/activity` follows which agents are working so an update can wait.

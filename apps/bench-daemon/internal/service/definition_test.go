@@ -28,6 +28,16 @@ func TestRenderMatchesTheFixture(t *testing.T) {
 			fixture: "testdata/launchd.plist",
 		},
 		{
+			name: "launchd daemon",
+			definition: service.LaunchDaemon{Environment: service.Environment{
+				Executable: "/Users/bench & co/.local/bin/bench-daemon",
+				Home:       "/Users/bench & co",
+				Username:   "bench",
+				UID:        "501",
+			}},
+			fixture: "testdata/launchdaemon.plist",
+		},
+		{
 			name: "systemd",
 			definition: service.Systemd{Environment: service.Environment{
 				Executable: "/home/bench co/.local/bin/bench-daemon",

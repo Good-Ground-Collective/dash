@@ -22,14 +22,16 @@ var (
 	launchdPID          = regexp.MustCompile(`(?m)^\s*pid = [0-9]+\s*$`)
 )
 
+func escapeXML(text string) (string, error) {
+	var escaped bytes.Buffer
+	if err := xml.EscapeText(&escaped, []byte(text)); err != nil {
+		return "", err
+	}
+	return escaped.String(), nil
+}
+
 var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncMap{
-	"xml": func(text string) (string, error) {
-		var escaped bytes.Buffer
-		if err := xml.EscapeText(&escaped, []byte(text)); err != nil {
-			return "", err
-		}
-		return escaped.String(), nil
-	},
+	"xml": escapeXML,
 }).Parse(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -65,6 +67,16 @@ var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncM
 type Launchd struct {
 	Environment
 }
+
+// Mode is "agent".
+func (l Launchd) Mode() string { return "agent" }
+
+// RequiresRoot is false: a user agent is the user's own.
+func (l Launchd) RequiresRoot() bool { return false }
+
+// Ownership says nothing needs handing to the user: a user agent writes only
+// files the user already owns.
+func (l Launchd) Ownership() (Ownership, bool) { return Ownership{}, false }
 
 // UnitPath is the user agent's property list.
 func (l Launchd) UnitPath() string {
