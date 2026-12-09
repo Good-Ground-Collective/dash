@@ -161,7 +161,7 @@ func (d *Daemon) loadPairedBench(ctx context.Context) (pairedBench, error) {
 
 	key, err := d.Keys.Key(ctx)
 	if errors.Is(err, keychain.ErrNoKey) {
-		return pairedBench{}, ErrNotPaired
+		return pairedBench{}, fmt.Errorf("%w: no bench key found %s", ErrNotPaired, d.Keys.Location())
 	}
 	if err != nil {
 		return pairedBench{}, err

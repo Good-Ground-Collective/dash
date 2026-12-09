@@ -13,7 +13,7 @@ import (
 // may call t.Parallel.
 func TestProbeWritesThenDeletesTheTestItem(t *testing.T) {
 	keyring.MockInit()
-	k := Keychain{}
+	k := Keychain{OS: "linux"}
 
 	if err := k.SaveProbe(t.Context()); err != nil {
 		t.Fatalf("SaveProbe() = %v, want nil", err)
@@ -32,7 +32,7 @@ func TestProbeWritesThenDeletesTheTestItem(t *testing.T) {
 func TestDeleteProbeWithNoItemSucceeds(t *testing.T) {
 	keyring.MockInit()
 
-	if err := (Keychain{}).DeleteProbe(t.Context()); err != nil {
+	if err := (Keychain{OS: "linux"}).DeleteProbe(t.Context()); err != nil {
 		t.Errorf("DeleteProbe() with no item = %v, want nil", err)
 	}
 }
@@ -40,7 +40,7 @@ func TestDeleteProbeWithNoItemSucceeds(t *testing.T) {
 func TestProbeFailuresAreUnavailableErrorsWrappingTheCause(t *testing.T) {
 	injected := errors.New("keychain is locked")
 	keyring.MockInitWithError(injected)
-	k := Keychain{}
+	k := Keychain{OS: "linux"}
 
 	for name, op := range map[string]func(context.Context) error{
 		"SaveProbe":   k.SaveProbe,
