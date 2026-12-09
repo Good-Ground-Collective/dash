@@ -12,10 +12,14 @@ import (
 )
 
 // Runner records commands and fails the ones whose text contains a key of
-// Failures.
+// Failures. A command whose text contains a key of Outputs prints its value.
 type Runner struct {
 	// Failures maps text found in a command's String to the error it returns.
 	Failures map[string]error
+
+	// Outputs maps text found in a command's String to what it prints when it
+	// does not fail.
+	Outputs map[string]string
 
 	mu       sync.Mutex
 	commands []string
@@ -31,6 +35,11 @@ func (r *Runner) Run(_ context.Context, command service.Command) ([]byte, error)
 	for fragment, err := range r.Failures {
 		if strings.Contains(text, fragment) {
 			return []byte("simulated failure"), err
+		}
+	}
+	for fragment, output := range r.Outputs {
+		if strings.Contains(text, fragment) {
+			return []byte(output), nil
 		}
 	}
 	return nil, nil

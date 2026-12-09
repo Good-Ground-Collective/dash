@@ -47,6 +47,25 @@ type LoadCheck struct {
 	Command Command
 }
 
+// SessionCheck asks a service manager whether the current process is in the
+// session the manager can load the service in.
+type SessionCheck struct {
+	// Command prints the name of the current session.
+	Command Command
+
+	// Want is the session name that can load the service.
+	Want string
+
+	// Where says where to run `bench-daemon install` instead, when the current
+	// session cannot load the service.
+	Where string
+
+	// RootStart is the command root can run to load the service into the
+	// user's session from any other session. Install never runs it; it only
+	// prints it.
+	RootStart Command
+}
+
 // Definition is one service manager's way of running `bench-daemon run` for
 // the current user: the file it reads and the commands that drive it.
 type Definition interface {
@@ -74,6 +93,23 @@ type Definition interface {
 	// must be waited on before the service is loaded again. It is false for
 	// a manager whose stop commands finish the job.
 	LoadCheck() (LoadCheck, bool)
+
+	// SessionCheck is how to ask the manager which session this process is
+	// in, for a manager that loads a service only from the user's graphical
+	// session. It is false for a manager that works from any session.
+	SessionCheck() (SessionCheck, bool)
+
+	// RestartCommands restart a loaded service in place, without unloading
+	// it, which works from a session that cannot load the service.
+	RestartCommands() []Command
+
+	// RunningCheck is the command that asks the manager about the service's
+	// process.
+	RunningCheck() Command
+
+	// IsRunning reads the output and error of RunningCheck and says whether
+	// the service's process is running.
+	IsRunning(output []byte, err error) bool
 
 	// StopCommands stop the service and stop the manager from starting it
 	// again.

@@ -11,10 +11,11 @@ import (
 
 // Status says whether this bench is paired and whether Dash accepts its key,
 // without printing the key. It also says whether the service is installed and
-// where its logs go. It returns an error unless the bench is paired and
-// Dash is reachable with its key.
+// where its logs go, and when it is installed whether its process runs. It
+// returns an error unless the bench is paired, Dash is reachable with its key
+// and an installed service is running.
 func (d *Daemon) Status(ctx context.Context) error {
-	d.reportService()
+	serviceErr := d.reportService(ctx)
 	d.reportUpdates()
 
 	bench, err := d.loadPairedBench(ctx)
@@ -42,7 +43,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 	}
 
 	d.say("Dash is reachable and accepts the key.")
-	return nil
+	return serviceErr
 }
 
 func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (dash.ConfigAnswer, error) {
@@ -70,16 +71,21 @@ func (d *Daemon) reportHeartbeats(bench pairedBench) {
 	}
 }
 
-func (d *Daemon) reportService() {
+func (d *Daemon) reportService(ctx context.Context) error {
 	if d.Service == nil {
 		if d.ServiceErr != nil {
 			d.say("Service unavailable: %v.", d.ServiceErr)
 		}
-		return
+		return nil
 	}
 	if !d.Service.Installed() {
 		d.say("Service not installed. Run `bench-daemon install` to start the daemon at boot.")
-		return
+		return nil
 	}
 	d.say("Service installed at %s. Logs: %s.", d.Service.Definition.UnitPath(), d.Service.Definition.LogLocation())
+	if d.Service.Running(ctx) {
+		return nil
+	}
+	d.say("The service is installed but not running, so nothing reads the outbox. Start it with `bench-daemon install` from a terminal in the bench's own login session (on a Mac, its GUI session).")
+	return ErrServiceNotRunning
 }

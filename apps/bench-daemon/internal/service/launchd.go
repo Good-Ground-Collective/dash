@@ -5,10 +5,22 @@ import (
 	"encoding/xml"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"text/template"
 )
 
-const launchdLabel = "com.good-ground-collective.dash.bench-daemon"
+const (
+	launchdLabel = "com.good-ground-collective.dash.bench-daemon"
+
+	// launchdGraphicalSession is the name launchctl managername gives the
+	// user's GUI session, the only one launchd lets bootstrap a user agent.
+	launchdGraphicalSession = "Aqua"
+)
+
+var (
+	launchdRunningState = regexp.MustCompile(`(?m)^\s*state = running\s*$`)
+	launchdPID          = regexp.MustCompile(`(?m)^\s*pid = [0-9]+\s*$`)
+)
 
 var launchdTemplate = template.Must(template.New("launchd").Funcs(template.FuncMap{
 	"xml": func(text string) (string, error) {
@@ -107,6 +119,35 @@ func (l Launchd) LoadCheck() (LoadCheck, bool) {
 		Name:    launchdLabel,
 		Command: Command{Name: "launchctl", Args: []string{"print", l.domain() + "/" + launchdLabel}},
 	}, true
+}
+
+// SessionCheck asks launchd for the session name; only the GUI session,
+// Aqua, may bootstrap a user agent, and root may bootstrap into its domain.
+func (l Launchd) SessionCheck() (SessionCheck, bool) {
+	start := l.StartCommands()[0]
+	return SessionCheck{
+		Command:   Command{Name: "launchctl", Args: []string{"managername"}},
+		Want:      launchdGraphicalSession,
+		Where:     "a Terminal in the Mac's GUI session",
+		RootStart: Command{Name: "sudo", Args: append([]string{start.Name}, start.Args...)},
+	}, true
+}
+
+// RestartCommands kill and restart the loaded agent inside its domain, which
+// launchd allows from any session of the user.
+func (l Launchd) RestartCommands() []Command {
+	return []Command{{Name: "launchctl", Args: []string{"kickstart", "-k", l.domain() + "/" + launchdLabel}}}
+}
+
+// RunningCheck prints the agent, whose output says whether it runs.
+func (l Launchd) RunningCheck() Command {
+	return Command{Name: "launchctl", Args: []string{"print", l.domain() + "/" + launchdLabel}}
+}
+
+// IsRunning needs both state = running and a pid: print also succeeds for a
+// loaded agent that has exited and waits to restart.
+func (l Launchd) IsRunning(output []byte, err error) bool {
+	return err == nil && launchdRunningState.Match(output) && launchdPID.Match(output)
 }
 
 // StopCommands unload the user agent, which stops it.
