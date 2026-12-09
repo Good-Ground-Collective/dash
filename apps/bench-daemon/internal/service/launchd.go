@@ -123,6 +123,8 @@ func (l Launchd) LoadCheck() (LoadCheck, bool) {
 
 // SessionCheck asks launchd for the session name; only the GUI session,
 // Aqua, may bootstrap a user agent, and root may bootstrap into its domain.
+// Its Restart is kickstart -k, which kills and restarts the loaded agent
+// inside its domain and works from any of the user's sessions.
 func (l Launchd) SessionCheck() (SessionCheck, bool) {
 	start := l.StartCommands()[0]
 	return SessionCheck{
@@ -130,9 +132,7 @@ func (l Launchd) SessionCheck() (SessionCheck, bool) {
 		Want:      launchdGraphicalSession,
 		Where:     "a Terminal in the Mac's GUI session",
 		RootStart: Command{Name: "sudo", Args: append([]string{start.Name}, start.Args...)},
-		// kickstart -k kills and restarts the loaded agent inside its domain,
-		// which launchd allows from any session of the user.
-		Restart: []Command{{Name: "launchctl", Args: []string{"kickstart", "-k", l.domain() + "/" + launchdLabel}}},
+		Restart:   []Command{{Name: "launchctl", Args: []string{"kickstart", "-k", l.domain() + "/" + launchdLabel}}},
 	}, true
 }
 
