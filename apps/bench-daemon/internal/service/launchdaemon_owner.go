@@ -10,9 +10,6 @@ import (
 	"os"
 )
 
-// UninstallCommand removes the service of the account that runs it.
-const UninstallCommand = "sudo bench-daemon uninstall"
-
 // ErrUnitUnreadable means an installed service file could not be read or
 // parsed, so the account it belongs to is not known.
 var ErrUnitUnreadable = errors.New("the installed service file cannot be read")

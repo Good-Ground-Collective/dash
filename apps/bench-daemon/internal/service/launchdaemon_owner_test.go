@@ -84,8 +84,12 @@ func TestHeadlessInstallRefusesAnUnparseablePlistAndKeepsIt(t *testing.T) {
 	if got := b.runner.Commands(); len(got) != 0 {
 		t.Errorf("commands = %q, want none", got)
 	}
-	if data, readErr := os.ReadFile(b.daemon.UnitPath()); readErr != nil || string(data) != "unit\n" {
-		t.Errorf("the unreadable plist was overwritten: %q, %v", data, readErr)
+	data, readErr := os.ReadFile(b.daemon.UnitPath())
+	if readErr != nil {
+		t.Fatalf("read the plist: %v", readErr)
+	}
+	if diff := cmp.Diff("unit\n", string(data)); diff != "" {
+		t.Errorf("the unreadable plist was overwritten (-want +got):\n%s", diff)
 	}
 }
 
@@ -153,6 +157,13 @@ func TestUnreadablePlistErrorGivesFactsAndTheRemovalAdviceThatWorks(t *testing.T
 	if installErr == nil || !strings.Contains(installErr.Error(), want) {
 		t.Errorf("Install() error = %v, want it to contain %q", installErr, want)
 	}
+	if installErr != nil {
+		check := "sudo plutil -p " + b.daemon.UnitPath()
+		checkAt, bootoutAt, rmAt := strings.Index(installErr.Error(), check), strings.Index(installErr.Error(), "`sudo "+bootoutDaemon), strings.Index(installErr.Error(), "`sudo rm ")
+		if checkAt < 0 || checkAt > bootoutAt || checkAt > rmAt {
+			t.Errorf("Install() error = %q, want %q before the bootout and rm commands", installErr, check)
+		}
+	}
 	if installErr != nil && strings.Contains(installErr.Error(), service.UninstallCommand) {
 		t.Errorf("Install() error = %q, want no advice to run %s", installErr, service.UninstallCommand)
 	}
@@ -170,8 +181,12 @@ func TestHeadlessUninstallRefusesAnUnreadablePlistAndKeepsIt(t *testing.T) {
 	if got := b.runner.Commands(); len(got) != 0 {
 		t.Errorf("commands = %q, want none", got)
 	}
-	if data, readErr := os.ReadFile(b.daemon.UnitPath()); readErr != nil || string(data) != "unit\n" {
-		t.Errorf("the unreadable plist was changed: %q, %v", data, readErr)
+	data, readErr := os.ReadFile(b.daemon.UnitPath())
+	if readErr != nil {
+		t.Fatalf("read the plist: %v", readErr)
+	}
+	if diff := cmp.Diff("unit\n", string(data)); diff != "" {
+		t.Errorf("the unreadable plist was changed (-want +got):\n%s", diff)
 	}
 }
 

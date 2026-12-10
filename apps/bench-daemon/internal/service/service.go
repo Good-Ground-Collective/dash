@@ -29,6 +29,9 @@ const (
 
 	// HeadlessInstallCommand installs the headless daemon.
 	HeadlessInstallCommand = SudoInstallCommand + " --headless"
+
+	// UninstallCommand removes the service of the account that runs it.
+	UninstallCommand = "sudo bench-daemon uninstall"
 )
 
 // Environment is what a service definition needs to know about the bench.

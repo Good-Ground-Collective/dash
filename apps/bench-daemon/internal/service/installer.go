@@ -247,7 +247,7 @@ func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
 		i.say("The service is not installed. Nothing to remove.")
 		return nil
 	}
-	if err := i.requireRoot(i.Definition, dryRun, "sudo bench-daemon uninstall"); err != nil {
+	if err := i.requireRoot(i.Definition, dryRun, UninstallCommand); err != nil {
 		return err
 	}
 
@@ -367,14 +367,16 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 }
 
 // withRemovalAdvice adds to an unreadable service file's error the commands
-// that remove it, which neither install nor uninstall can do for a file whose
-// owner is unknown. Any other error is returned as it is.
+// that check its owner and then remove it, which neither install nor uninstall
+// can do for a file whose owner is unknown. Any other error is returned as it
+// is.
 func (i Installer) withRemovalAdvice(definition Definition, err error) error {
 	if !errors.Is(err, ErrUnitUnreadable) {
 		return err
 	}
-	return fmt.Errorf("%w; remove it as root with `sudo %s` and `sudo rm %s`",
-		err, commandText(definition.StopCommands()), definition.UnitPath())
+	return fmt.Errorf("%w; its owner is unknown, so check it with `sudo plutil -p %s`; "+
+		"only if it is yours or abandoned, remove it as root with `sudo %s` and `sudo rm %s`",
+		err, definition.UnitPath(), commandText(definition.StopCommands()), definition.UnitPath())
 }
 
 func (i Installer) stopRunning(ctx context.Context, dryRun bool) error {

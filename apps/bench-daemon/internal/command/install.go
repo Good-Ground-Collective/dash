@@ -98,9 +98,11 @@ func (d *Daemon) Uninstall(ctx context.Context, dryRun bool) error {
 }
 
 // serviceToUninstall is installedService, except that a headless service file
-// that cannot be read is not taken for an absent one: its Uninstall refuses.
+// that cannot be read is not taken for an absent one when this account has no
+// agent installed: its Uninstall refuses.
 func (d *Daemon) serviceToUninstall() *service.Installer {
-	if d.HeadlessService != nil && errors.Is(d.HeadlessService.Conflict(), service.ErrUnitUnreadable) {
+	noAgent := d.Service == nil || !d.Service.Installed()
+	if noAgent && d.HeadlessService != nil && errors.Is(d.HeadlessService.Conflict(), service.ErrUnitUnreadable) {
 		return d.HeadlessService
 	}
 	return d.installedService()

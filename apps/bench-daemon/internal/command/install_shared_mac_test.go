@@ -121,10 +121,29 @@ func TestUninstallRefusesAnUnreadableHeadlessPlistAndKeepsTheMarker(t *testing.T
 	if got := b.services.Commands(); len(got) != 0 {
 		t.Errorf("commands = %q, want none", got)
 	}
-	if got := readPlist(t, b.launchDaemon.UnitPath()); got != "unit\n" {
-		t.Errorf("the unreadable plist changed: %q", got)
+	if diff := cmp.Diff("unit\n", readPlist(t, b.launchDaemon.UnitPath())); diff != "" {
+		t.Errorf("the unreadable plist changed (-want +got):\n%s", diff)
 	}
 	if _, statErr := os.Stat(b.state.ServiceMarker()); statErr != nil {
 		t.Errorf("a refused uninstall cleared the hooks' service marker: %v", statErr)
 	}
+}
+
+func TestUninstallRemovesTheAgentAndLeavesAnUnreadableHeadlessPlist(t *testing.T) {
+	b := newLaunchdBench(t, true)
+	b.pair(t)
+	writeUnit(t, b.launchAgent.UnitPath())
+	writeUnit(t, b.launchDaemon.UnitPath())
+
+	if err := b.daemon.Execute(t.Context(), []string{"uninstall"}); err != nil {
+		t.Fatalf("Execute(uninstall) failed: %v", err)
+	}
+
+	if _, statErr := os.Stat(b.launchAgent.UnitPath()); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("the agent unit is still there: %v", statErr)
+	}
+	if diff := cmp.Diff("unit\n", readPlist(t, b.launchDaemon.UnitPath())); diff != "" {
+		t.Errorf("the unreadable plist changed (-want +got):\n%s", diff)
+	}
+	assertNoSystemCommand(t, b)
 }
