@@ -1,0 +1,228 @@
+package command_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keystore"
+)
+
+type keyFileBench struct {
+	launchdBench
+	file keystore.File
+}
+
+func newKeyFileBench(t *testing.T) keyFileBench {
+	t.Helper()
+
+	b := newLaunchdBench(t, true)
+	b.pair(t)
+	file := keystore.File{Path: filepath.Join(b.dir, "bench-home", "bench-daemon", "bench-api-key")}
+	store := keystore.NewWithKeyFile(b.keys, file)
+	b.daemon.Keys = store
+	b.daemon.HeadlessKeys = store
+	return keyFileBench{launchdBench: b, file: file}
+}
+
+func TestInstallHeadlessMovesTheKeyIntoTheKeyFile(t *testing.T) {
+	b := newKeyFileBench(t)
+
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless"}); err != nil {
+		t.Fatalf("Execute(install --headless) failed: %v", err)
+	}
+
+	got, err := b.file.Key(t.Context())
+	if err != nil || got != secretKey {
+		t.Errorf("key file holds %q, %v, want the bench key", got, err)
+	}
+	if b.keys.key != "" {
+		t.Errorf("keychain still holds %q, want the item deleted", b.keys.key)
+	}
+	info, err := os.Stat(b.file.Path)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("key file mode = %v, %v, want 0600", info.Mode().Perm(), err)
+	}
+	directory, err := os.Stat(filepath.Dir(b.file.Path))
+	if err != nil || directory.Mode().Perm() != 0o700 {
+		t.Errorf("key directory mode = %v, %v, want 0700", directory.Mode().Perm(), err)
+	}
+	if strings.Contains(b.out.String(), secretKey) {
+		t.Errorf("output shows the key: %q", b.out.String())
+	}
+}
+
+func TestInstallHeadlessMovesTheKeyBeforeItLoadsTheDaemon(t *testing.T) {
+	b := newKeyFileBench(t)
+	b.services.Failures["launchctl bootstrap"] = errors.New("exit status 1")
+
+	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
+
+	if err == nil {
+		t.Fatal("Execute(install --headless) = nil, want the bootstrap failure")
+	}
+	if !b.file.Exists() {
+		t.Error("the key was not in the key file when the daemon failed to load")
+	}
+}
+
+func TestInstallHeadlessHandsTheKeyFileAndItsNewDirectoriesToTheUser(t *testing.T) {
+	b := newKeyFileBench(t)
+
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless"}); err != nil {
+		t.Fatalf("Execute(install --headless) failed: %v", err)
+	}
+
+	for _, want := range []string{b.file.Path, filepath.Dir(b.file.Path), filepath.Dir(filepath.Dir(b.file.Path))} {
+		if !slices.Contains(b.chowns.paths(), want) {
+			t.Errorf("chowned %q, want %s handed to the user", b.chowns.paths(), want)
+		}
+	}
+	for _, call := range b.chowns.calls {
+		if call.uid != 501 || call.gid != 20 {
+			t.Errorf("chown %s to %d:%d, want 501:20", call.path, call.uid, call.gid)
+		}
+	}
+}
+
+func TestInstallHeadlessOnALockedKeychainChangesNothing(t *testing.T) {
+	b := newKeyFileBench(t)
+	writeUnit(t, b.launchAgent.UnitPath())
+	b.keys.failReads(errLocked)
+
+	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
+
+	if !errors.Is(err, keychain.ErrLocked) {
+		t.Fatalf("Execute(install --headless) error = %v, want %v", err, keychain.ErrLocked)
+	}
+	if !strings.Contains(err.Error(), keychain.UnlockCommand) || !strings.Contains(err.Error(), "`sudo bench-daemon install --headless`") {
+		t.Errorf("error = %q, want the unlock command and the install command to run again", err)
+	}
+	if _, statErr := os.Stat(b.launchDaemon.UnitPath()); statErr == nil {
+		t.Error("a refused install wrote the LaunchDaemon plist")
+	}
+	if _, statErr := os.Stat(filepath.Dir(b.file.Path)); statErr == nil {
+		t.Error("a refused install created the key directory")
+	}
+	if _, statErr := os.Stat(b.launchAgent.UnitPath()); statErr != nil {
+		t.Errorf("a refused install removed the LaunchAgent: %v", statErr)
+	}
+	if b.keys.key != secretKey {
+		t.Errorf("keychain holds %q, want the item left in place", b.keys.key)
+	}
+	if len(b.services.Commands()) != 0 {
+		t.Errorf("a refused install ran %q, want no commands", b.services.Commands())
+	}
+}
+
+func TestInstallHeadlessWithTheKeyAlreadyInTheFileLeavesTheKeychainAlone(t *testing.T) {
+	b := newKeyFileBench(t)
+	if err := b.file.SaveKey(t.Context(), secretKey); err != nil {
+		t.Fatal(err)
+	}
+	b.keys.failReads(errLocked)
+	reads := b.keys.readCount()
+
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless"}); err != nil {
+		t.Fatalf("Execute(install --headless) failed: %v", err)
+	}
+
+	if got := b.keys.readCount(); got != reads {
+		t.Errorf("install read the keychain %d times, want none", got-reads)
+	}
+	if _, err := os.Stat(b.launchDaemon.UnitPath()); err != nil {
+		t.Errorf("install did not write the LaunchDaemon plist: %v", err)
+	}
+	if !slices.Contains(b.chowns.paths(), b.file.Path) {
+		t.Errorf("chowned %q, want the key file handed to the user again", b.chowns.paths())
+	}
+}
+
+func TestInstallHeadlessWithNoKeyAnywhereIsNotPaired(t *testing.T) {
+	b := newKeyFileBench(t)
+	b.keys.key = ""
+
+	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
+
+	if !errors.Is(err, command.ErrNotPaired) {
+		t.Errorf("Execute(install --headless) error = %v, want %v", err, command.ErrNotPaired)
+	}
+	if _, statErr := os.Stat(b.launchDaemon.UnitPath()); statErr == nil {
+		t.Error("an install with no key wrote the LaunchDaemon plist")
+	}
+}
+
+func TestInstallHeadlessDryRunMovesNothing(t *testing.T) {
+	b := newKeyFileBench(t)
+
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless", "--dry-run"}); err != nil {
+		t.Fatalf("Execute(install --headless --dry-run) failed: %v", err)
+	}
+
+	if b.file.Exists() || b.keys.key != secretKey {
+		t.Errorf("dry run left file existing = %v and keychain key = %q, want nothing moved", b.file.Exists(), b.keys.key)
+	}
+	if !strings.Contains(b.out.String(), b.file.Path) {
+		t.Errorf("output = %q, want it to name %s", b.out.String(), b.file.Path)
+	}
+}
+
+func TestInstallWithoutHeadlessLeavesTheKeyInTheKeychain(t *testing.T) {
+	b := newKeyFileBench(t)
+
+	if err := b.daemon.Execute(t.Context(), []string{"install"}); err != nil {
+		t.Fatalf("Execute(install) failed: %v", err)
+	}
+
+	if b.file.Exists() || b.keys.key != secretKey {
+		t.Errorf("agent install left file existing = %v and keychain key = %q, want the keychain untouched", b.file.Exists(), b.keys.key)
+	}
+}
+
+func TestPairOnAHeadlessInstallWritesTheKeyFile(t *testing.T) {
+	server := newServer(t, dashtest.Options{})
+	b := newKeyFileBench(t)
+	b.keys.key = ""
+	writeUnit(t, b.launchDaemon.UnitPath())
+
+	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
+		t.Fatalf("Pair() failed: %v", err)
+	}
+
+	got, err := b.file.Key(t.Context())
+	if err != nil || got != secretKey {
+		t.Errorf("key file holds %q, %v, want the new key", got, err)
+	}
+	if b.keys.key != "" {
+		t.Errorf("keychain holds %q, want none", b.keys.key)
+	}
+	if !strings.Contains(b.out.String(), "The key is in "+b.file.Path) {
+		t.Errorf("Pair() output = %q, want it to name %s", b.out.String(), b.file.Path)
+	}
+}
+
+func TestStatusAndUnpairUseTheKeyFile(t *testing.T) {
+	b := newKeyFileBench(t)
+	b.keys.key = ""
+	if err := b.file.SaveKey(t.Context(), secretKey); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = b.daemon.Status(t.Context())
+	if !strings.Contains(b.out.String(), "The key is in "+b.file.Path) {
+		t.Errorf("Status() output = %q, want it to name %s", b.out.String(), b.file.Path)
+	}
+
+	if err := b.daemon.Unpair(t.Context()); err != nil {
+		t.Fatalf("Unpair() failed: %v", err)
+	}
+	if b.file.Exists() {
+		t.Error("Unpair() left the key file")
+	}
+}

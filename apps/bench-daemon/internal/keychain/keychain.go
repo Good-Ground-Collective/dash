@@ -1,6 +1,6 @@
 // Package keychain keeps the bench's API key in the operating system's secret
-// store: the macOS login keychain, or the Secret Service on Linux. The key
-// lives nowhere else.
+// store: the macOS login keychain, or the Secret Service on Linux. Package
+// keystore decides when the key lives elsewhere instead.
 package keychain
 
 import (

@@ -20,8 +20,12 @@ var ErrNoAPIURL = errors.New("say where Dash is with --api-url")
 //
 // It writes and deletes a test item in the key store first, so a person never
 // approves a code whose key would have nowhere to go. The key store is the
-// system keychain, or on a headless Linux machine systemd-creds.
+// system keychain, or on a headless Linux machine systemd-creds, or the key
+// file when a headless macOS service is installed.
 func (d *Daemon) Pair(ctx context.Context, apiURL string) error {
+	if d.HeadlessKeys != nil && d.HeadlessService != nil && d.HeadlessService.Installed() {
+		d.HeadlessKeys.PreferFile()
+	}
 	if err := d.probeKeys(ctx); err != nil {
 		return err
 	}

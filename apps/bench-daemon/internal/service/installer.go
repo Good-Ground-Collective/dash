@@ -40,6 +40,13 @@ type Installer struct {
 	// bench never runs both. Nil means there is none.
 	Other Definition
 
+	// Prepare runs once install has checked that it may change the system and
+	// before it changes anything, so work that can still refuse, such as
+	// moving the bench key where the service can read it, leaves the bench as
+	// it was. It is not run for a dry run's changes: dryRun tells it so. Nil
+	// means there is none.
+	Prepare func(ctx context.Context, dryRun bool) error
+
 	// IsRoot says whether the process is root. Nil asks the operating system.
 	IsRoot func() bool
 
@@ -86,6 +93,11 @@ func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	unit, err := i.Definition.Render()
 	if err != nil {
 		return err
+	}
+	if i.Prepare != nil {
+		if err := i.Prepare(ctx, dryRun); err != nil {
+			return err
+		}
 	}
 	if err := i.replaceOther(ctx, dryRun); err != nil {
 		return err

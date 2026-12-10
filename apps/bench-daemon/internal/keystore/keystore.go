@@ -1,6 +1,8 @@
 // Package keystore decides where the bench key lives. It prefers the system
 // keychain and, on a headless Linux machine that has none, falls back to a
-// systemd credential, so the key is never in a file in readable form.
+// systemd credential, so the key is not in a file in readable form. The one
+// exception is a headless macOS bench, whose LaunchDaemon cannot reach the
+// login keychain: there the key lives in a file only the bench user can read.
 package keystore
 
 import (
@@ -24,14 +26,17 @@ type credentialHolder interface {
 	Exists() bool
 }
 
-// Store keeps the key in the system keychain, or in a systemd credential when
-// the keychain cannot be used. Probing picks the store; the credential file's
-// presence says afterwards which one holds the key, so reading, status and
-// unpairing need no record of the choice.
+// Store keeps the key in the system keychain, in a systemd credential when
+// the keychain cannot be used, or in a key file on a headless macOS bench.
+// Probing picks the store; the credential or key file's presence says
+// afterwards which one holds the key, so reading, status and unpairing need no
+// record of the choice.
 type Store struct {
 	keychain    holder
 	credentials credentialHolder
+	file        credentialHolder
 	chosen      holder
+	preferFile  bool
 }
 
 // New returns a Store over the keychain and, when credentials is not nil, the
@@ -40,10 +45,26 @@ func New(keychain holder, credentials credentialHolder) *Store {
 	return &Store{keychain: keychain, credentials: credentials, chosen: keychain}
 }
 
+// NewWithKeyFile returns a Store over the keychain and a key file, for a macOS
+// bench. The key lives in the keychain until the file exists, and in the file
+// from then on, whatever the keychain says.
+func NewWithKeyFile(keychain holder, file credentialHolder) *Store {
+	return &Store{keychain: keychain, file: file, chosen: keychain}
+}
+
 // SaveProbe tries the keychain first, then the systemd credential, and keeps
-// whichever works for SaveKey. When neither works it returns an
+// whichever works for SaveKey. A key file that exists, or that PreferFile asked
+// for, is used without trying the keychain. When neither works it returns an
 // *UnavailableError naming both ways to fix that.
 func (s *Store) SaveProbe(ctx context.Context) error {
+	if s.file != nil && (s.preferFile || s.file.Exists()) {
+		if err := s.file.SaveProbe(ctx); err != nil {
+			return err
+		}
+		s.chosen = s.file
+		return nil
+	}
+
 	keychainErr := s.keychain.SaveProbe(ctx)
 	if keychainErr == nil {
 		s.chosen = s.keychain
@@ -93,6 +114,9 @@ func (s *Store) Location() string {
 }
 
 func (s *Store) holding() holder {
+	if s.file != nil && s.file.Exists() {
+		return s.file
+	}
 	if s.credentials != nil && s.credentials.Exists() {
 		return s.credentials
 	}
@@ -103,6 +127,10 @@ func (s *Store) holding() holder {
 // not chosen. A keychain that cannot be reached holds no key the daemon could
 // read, so its failure does not fail the pairing.
 func (s *Store) clearOther(ctx context.Context) error {
+	if s.file != nil && s.chosen == s.file {
+		_ = s.keychain.DeleteKey(ctx)
+		return nil
+	}
 	if s.credentials == nil {
 		return nil
 	}

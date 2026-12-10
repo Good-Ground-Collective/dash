@@ -16,8 +16,12 @@ import (
 const key = "dash_bench_SECRET-KEY-VALUE"
 
 type fakeKeychain struct {
-	key      string
-	probeErr error
+	key       string
+	probeErr  error
+	readErr   error
+	deleteErr error
+	reads     int
+	deletes   int
 }
 
 func (f *fakeKeychain) SaveProbe(context.Context) error   { return f.probeErr }
@@ -25,6 +29,10 @@ func (f *fakeKeychain) DeleteProbe(context.Context) error { return nil }
 func (f *fakeKeychain) Location() string                  { return "in the fake keychain" }
 
 func (f *fakeKeychain) Key(context.Context) (string, error) {
+	f.reads++
+	if f.readErr != nil {
+		return "", f.readErr
+	}
 	if f.key == "" {
 		return "", keychain.ErrNoKey
 	}
@@ -37,6 +45,10 @@ func (f *fakeKeychain) SaveKey(_ context.Context, key string) error {
 }
 
 func (f *fakeKeychain) DeleteKey(context.Context) error {
+	f.deletes++
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
 	if f.key == "" {
 		return keychain.ErrNoKey
 	}

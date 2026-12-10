@@ -42,9 +42,28 @@ type KeyStore interface {
 	DeleteKey(ctx context.Context) error
 }
 
+// HeadlessKeys is the part of the key store a headless macOS install uses to
+// keep the key where the LaunchDaemon can read it.
+type HeadlessKeys interface {
+	// FilePath is where the key file is.
+	FilePath() string
+
+	// MoveToFile moves the key from the login keychain into the key file and
+	// reports whether it did; it moves nothing when the file already exists.
+	MoveToFile(ctx context.Context) (bool, error)
+
+	// PreferFile makes the next pairing write the key file, not the keychain.
+	PreferFile()
+}
+
 // Daemon is the bench daemon's subcommands and what they work with.
 type Daemon struct {
-	Keys     KeyStore
+	Keys KeyStore
+
+	// HeadlessKeys moves and pairs the key into a file for a headless
+	// install. Nil where the operating system has no headless install.
+	HeadlessKeys HeadlessKeys
+
 	Settings settings.File
 	Out      io.Writer
 

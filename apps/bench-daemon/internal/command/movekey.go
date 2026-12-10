@@ -1,0 +1,56 @@
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keychain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+)
+
+// moveKeyToFile is what a headless install does before it changes anything:
+// the LaunchDaemon cannot read the login keychain, so the key moves into the
+// key file, which stays with the user the daemon runs as. A locked keychain
+// stops the install with the unlock command and leaves the bench as it was.
+// With dryRun it says what it would do and touches nothing.
+func (d *Daemon) moveKeyToFile(ctx context.Context, installer *service.Installer, dryRun bool) error {
+	if d.HeadlessKeys == nil {
+		return nil
+	}
+
+	path := d.HeadlessKeys.FilePath()
+	if dryRun {
+		d.say("Would move the bench key from the login keychain to %s, unless it is already there.", path)
+		return nil
+	}
+
+	created := missingDirectories(filepath.Dir(path))
+	moved, moveErr := d.HeadlessKeys.MoveToFile(ctx)
+	if !moved && moveErr != nil {
+		return d.keyNotMoved(moveErr)
+	}
+
+	if err := installer.HandToUser(false, append(created, path)...); err != nil {
+		return err
+	}
+	if moveErr != nil {
+		return moveErr
+	}
+	if moved {
+		d.say("Moved the bench key from the login keychain to %s.", path)
+	}
+	return nil
+}
+
+func (d *Daemon) keyNotMoved(err error) error {
+	if errors.Is(err, keychain.ErrLocked) {
+		return fmt.Errorf("nothing was installed and the key is still in the login keychain: %w; unlock it in this same shell, then run `%s` again", err, service.HeadlessInstallCommand)
+	}
+	if errors.Is(err, keychain.ErrNoKey) {
+		d.say("Not paired. Run `bench-daemon pair --api-url <url>` before installing the service.")
+		return ErrNotPaired
+	}
+	return fmt.Errorf("move the bench key out of the login keychain: %w", err)
+}
