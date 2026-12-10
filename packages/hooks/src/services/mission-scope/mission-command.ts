@@ -74,11 +74,11 @@ export class MissionCommand {
    * reflects the start; so is a newline or comment right after `&&` or `|`, which continues that
    * list. Also refused is a later command on the line that is itself a mission start or stop,
    * that begins with a reserved word or grouping token (`{`, `if`, `!` and the like) or a wrapper
-   * (`command`, `builtin`, `exec`, `env`, `nohup`, `eval`), or a rest
-   * of the line that cannot be read. Later lists may use `||` and `&` freely. Anything before
-   * the invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc
-   * or newline met while reading it. A start carries the directory it runs in: the `cd` target,
-   * or the context's `cwd` when there is no `cd`.
+   * (`command`, `builtin`, `exec`, `env`, `nohup`, `eval`), or a rest of the line that cannot be
+   * read. Later lists may use `||` and `&` freely. Anything before the invocation makes the line
+   * unreadable, as do a subshell, substitution, backslash, heredoc or newline met while reading
+   * it. A start carries the directory it runs in: the `cd` target, or the context's `cwd` when
+   * there is no `cd`.
    */
   static parse(
     command: string | undefined,

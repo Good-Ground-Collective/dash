@@ -21,8 +21,9 @@ export class ShellLineReader {
    * Reads one simple command from `start`, honouring quotes: an operator character inside single
    * or double quotes is part of a word. Redirections (`> file`, `2>&1`, `&> file`, `< file`) are
    * consumed with their targets and add no word. A number just before `>`, `<` or their pairs is
-   * a file descriptor and dropped, unless it was quoted or the operator is `&>` or `&>>`. `undefined` when it holds a
-   * subshell, substitution, backslash or unterminated quote, which this reader does not evaluate.
+   * a file descriptor and dropped, unless it was quoted or the operator is `&>` or `&>>`.
+   * `undefined` when it holds a subshell, substitution, backslash or unterminated quote, which
+   * this reader does not evaluate.
    */
   static simpleCommand(
     source: string,
@@ -91,7 +92,10 @@ export class ShellLineReader {
     return finish('', index);
   }
 
-  /** The word, or `undefined` when it is an unquoted number that is a descriptor for the redirection at `operator`. */
+  /**
+   * The word, or `undefined` when it is an unquoted number that is a descriptor for the
+   * redirection at `operator`.
+   */
   private static withoutDescriptor(
     word: string | undefined,
     quoted: boolean,
