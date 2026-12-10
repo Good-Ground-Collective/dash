@@ -19,10 +19,7 @@ interface TextMatching {
 class Matching {
   static load(): TextMatching {
     const source = readFileSync(
-      new URL(
-        '../../../resources/text-anchors/text-matching.js',
-        import.meta.url,
-      ),
+      new URL('../text-matching.js', import.meta.url),
       'utf8',
     );
     // SAFETY: the script's last expression is the object `dashArtifactTextMatching` returns, which has the members `TextMatching` names.
@@ -99,7 +96,7 @@ describe('placeOf', () => {
     expect(
       matching.placeOf({
         text,
-        anchor: anchor({ quote, prefix: 'Plan C: ', suffix: ' ends.' }),
+        anchor: anchor({ quote, prefix: ': ', suffix: ' ' }),
       }),
     ).toBeNull();
   });

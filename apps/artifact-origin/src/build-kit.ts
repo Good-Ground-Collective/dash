@@ -33,5 +33,5 @@ copyFileSync(
 cpSync(
   new URL('./serving/resources/', import.meta.url),
   new URL('../dist/serving/resources/', import.meta.url),
-  { recursive: true },
+  { recursive: true, filter: (source) => !source.includes('__tests__') },
 );

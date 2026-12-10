@@ -18,10 +18,12 @@ describe('FrameReportsSvelte', () => {
       report: { attached: [], detached: [2, 3] },
     });
 
-    expect([...reports.detached].sort()).toEqual([2, 3]);
+    expect(
+      [...reports.detached].toSorted((left, right) => left - right),
+    ).toEqual([2, 3]);
   });
 
-  it('replaces a frame earlier report with its next', () => {
+  it('replaces a frame’s earlier report with its next', () => {
     const reports = new FrameReportsSvelte();
     reports.report({
       variantKey: 'a',

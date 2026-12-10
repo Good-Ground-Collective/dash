@@ -77,8 +77,6 @@ function dashArtifactTextMatching() {
 
   return {
     maxContext,
-    sharedStart,
-    sharedEnd,
     occurrencesOf,
     contextScore,
     placeOf,
