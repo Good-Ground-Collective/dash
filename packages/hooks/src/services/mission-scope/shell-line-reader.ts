@@ -20,8 +20,10 @@ export class ShellLineReader {
   /**
    * Reads one simple command from `start`, honouring quotes: an operator character inside single
    * or double quotes is part of a word. Redirections (`> file`, `2>&1`, `&> file`, `< file`) are
-   * consumed with their targets and add no word. `undefined` when it holds a subshell,
-   * substitution, backslash or unterminated quote, which this reader does not evaluate.
+   * consumed with their targets and add no word. A number just before `>`, `<` or their pairs is
+   * a file descriptor and dropped, unless it was quoted or the operator is `&>` or `&>>`.
+   * `undefined` when it holds a subshell, substitution, backslash or unterminated quote, which
+   * this reader does not evaluate.
    */
   static simpleCommand(
     source: string,
@@ -30,6 +32,7 @@ export class ShellLineReader {
     const words: string[] = [];
     let word: string | undefined;
     let skipNext = false;
+    let quoted = false;
     let index = start;
 
     const flush = (): void => {
@@ -40,6 +43,7 @@ export class ShellLineReader {
         skipNext = false;
       }
       word = undefined;
+      quoted = false;
     };
     const finish = (operator: string, end: number): SimpleCommand => {
       flush();
@@ -62,6 +66,7 @@ export class ShellLineReader {
         if (closing === undefined) {
           return undefined;
         }
+        quoted = true;
         word = (word ?? '') + source.slice(index + 1, closing);
         index = closing + 1;
       } else if (ShellLineReader.evaluates(char, next)) {
@@ -69,9 +74,7 @@ export class ShellLineReader {
       } else if (char === '#' && word === undefined) {
         return finish('#', ShellLineReader.commentEnd(source, index));
       } else if (redirection > 0) {
-        if (word !== undefined && /^\d+$/.test(word)) {
-          word = undefined;
-        }
+        word = ShellLineReader.withoutDescriptor(word, quoted, char);
         flush();
         skipNext = true;
         index += redirection;
@@ -87,6 +90,24 @@ export class ShellLineReader {
     }
 
     return finish('', index);
+  }
+
+  /**
+   * The word, or `undefined` when it is an unquoted number that is a descriptor for the
+   * redirection whose operator starts with `operatorStart`; `&>` and `&>>` have none.
+   */
+  private static withoutDescriptor(
+    word: string | undefined,
+    quoted: boolean,
+    operatorStart: string,
+  ): string | undefined {
+    const descriptor =
+      word !== undefined &&
+      !quoted &&
+      operatorStart !== '&' &&
+      /^\d+$/.test(word);
+
+    return descriptor ? undefined : word;
   }
 
   /** Whether the character starts a backslash, backtick, subshell or `$(` substitution. */

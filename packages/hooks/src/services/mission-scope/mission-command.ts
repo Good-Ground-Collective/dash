@@ -31,6 +31,14 @@ const missionIdSchema = z.string().regex(/^[\w./:-]+$/);
 const refusedTerminators = new Set(['<<', '\n', '||', '&']);
 const listContinuers = new Set(['&&', '|']);
 const listBreakers = new Set(['||', '&']);
+const commandWrappers = new Set([
+  'command',
+  'builtin',
+  'exec',
+  'env',
+  'nohup',
+  'eval',
+]);
 const reservedWords = new Set([
   '{',
   '}',
@@ -65,11 +73,12 @@ export class MissionCommand {
    * first `;` or newline, is refused, since the line's outcome or backgrounding then no longer
    * reflects the start; so is a newline or comment right after `&&` or `|`, which continues that
    * list. Also refused is a later command on the line that is itself a mission start or stop,
-   * that begins with a reserved word or grouping token (`{`, `if`, `!` and the like), or a rest
-   * of the line that cannot be read. Later lists may use `||` and `&` freely. Anything before
-   * the invocation makes the line unreadable, as do a subshell, substitution, backslash, heredoc
-   * or newline met while reading it. A start carries the directory it runs in: the `cd` target,
-   * or the context's `cwd` when there is no `cd`.
+   * that begins with a reserved word or grouping token (`{`, `if`, `!` and the like) or a wrapper
+   * (`command`, `builtin`, `exec`, `env`, `nohup`, `eval`), or a rest of the line that cannot be
+   * read. Later lists may use `||` and `&` freely. Anything before the invocation makes the line
+   * unreadable, as do a subshell, substitution, backslash, heredoc or newline met while reading
+   * it. A start carries the directory it runs in: the `cd` target, or the context's `cwd` when
+   * there is no `cd`.
    */
   static parse(
     command: string | undefined,
@@ -138,7 +147,8 @@ export class MissionCommand {
         next.operator === '<<' ||
         (sameList && MissionCommand.endsOrContinues(next)) ||
         MissionCommand.isMissionVerb(next.words) ||
-        MissionCommand.startsCompound(next.words)
+        MissionCommand.startsCompound(next.words) ||
+        MissionCommand.wrapsCommand(next.words)
       ) {
         return false;
       }
@@ -161,12 +171,20 @@ export class MissionCommand {
     return continuation || listBreakers.has(command.operator);
   }
 
+  private static commandWord(words: string[]): string | undefined {
+    return words.find((word) => !environmentAssignmentPattern.test(word));
+  }
+
   private static startsCompound(words: string[]): boolean {
-    const first = words.find(
-      (word) => !environmentAssignmentPattern.test(word),
-    );
+    const first = MissionCommand.commandWord(words);
 
     return first !== undefined && reservedWords.has(first);
+  }
+
+  private static wrapsCommand(words: string[]): boolean {
+    const first = MissionCommand.commandWord(words);
+
+    return first !== undefined && commandWrappers.has(posix.basename(first));
   }
 
   private static isMissionVerb(words: string[]): boolean {
@@ -206,14 +224,12 @@ export class MissionCommand {
 
   /** The words after the flight-rules executable, or `undefined` when the stage does not run it. */
   private static afterLauncher(stage: string[]): string[] | undefined {
-    const firstCommand = stage.findIndex(
-      (word) => !environmentAssignmentPattern.test(word),
-    );
-    if (firstCommand === -1) {
+    const firstCommand = MissionCommand.commandWord(stage);
+    if (firstCommand === undefined) {
       return undefined;
     }
 
-    const [first, ...rest] = stage.slice(firstCommand);
+    const [first, ...rest] = stage.slice(stage.indexOf(firstCommand));
     if (first === 'flight-rules' || first?.endsWith('/flight-rules')) {
       return rest;
     }

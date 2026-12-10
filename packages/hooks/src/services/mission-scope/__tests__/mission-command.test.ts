@@ -116,6 +116,12 @@ describe('MissionCommand accepts || and & outside the start list', () => {
     'flight-rules mission start epic 1; echo a\necho b &',
     'flight-rules mission start epic 1 &> out && echo ok',
     'flight-rules mission start epic 1 2>&1 | tail >&2',
+    'flight-rules mission start epic 1; echo if then done',
+    'flight-rules mission start epic 1 | grep time',
+    'flight-rules mission start epic 1 && echo ok\necho b &',
+    'flight-rules mission start epic 1; echo env',
+    'flight-rules mission start epic 1; envsubst < x',
+    'flight-rules mission start epic 1; FOO=1 make',
   ])('starts a mission in %j', (command) => {
     expect(MissionCommand.parse(command, context)).toMatchObject({
       verb: 'start',
@@ -136,6 +142,45 @@ describe('MissionCommand rejects || and & in the start list', () => {
   ])('ignores %j', (command) => {
     expect(MissionCommand.parse(command, context)).toBeUndefined();
   });
+});
+
+describe('MissionCommand reads a number beside a redirection', () => {
+  it.each<string>([
+    'flight-rules mission start epic 662&>out',
+    'flight-rules mission start epic "662">out',
+    'flight-rules mission start epic 662 2>&1',
+  ])('starts epic 662 in %j', (command) => {
+    expect(MissionCommand.parse(command, context)).toEqual(startEpic);
+  });
+});
+
+describe('MissionCommand rejects wrapped commands after the start', () => {
+  it.each<string>(['command', 'builtin', 'exec', 'env', 'nohup', 'eval'])(
+    'ignores a later %s',
+    (wrapper) => {
+      expect(
+        MissionCommand.parse(
+          `${fr}; ${wrapper} flight-rules mission stop`,
+          context,
+        ),
+      ).toBeUndefined();
+      expect(
+        MissionCommand.parse(`${fr}; FOO=1 ${wrapper} true`, context),
+      ).toBeUndefined();
+    },
+  );
+
+  it.each<string>(['/usr/bin/env', '/usr/bin/nohup'])(
+    'ignores a later %s given as a path',
+    (wrapper) => {
+      expect(
+        MissionCommand.parse(
+          `${fr}; ${wrapper} flight-rules mission stop`,
+          context,
+        ),
+      ).toBeUndefined();
+    },
+  );
 });
 
 describe('MissionCommand rejects compound commands after the start', () => {
