@@ -184,7 +184,7 @@ func (r *Reporter) report(ctx context.Context, environment statusEnvironment, pa
 	message, err := envelope(record, result.Stdout, r.now())
 	if err != nil {
 		if result.Redacted {
-			r.fail(key, record, result, redactedSnapshotProblem)
+			r.fail(key, record, result, redactedSnapshotProblem+exitNote(result))
 			return
 		}
 		r.fail(key, record, result, err.Error()+exitNote(result))

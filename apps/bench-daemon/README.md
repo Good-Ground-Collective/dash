@@ -556,8 +556,8 @@ PATH=/home/<user>/.nvm/versions/node/<version>/bin:$PATH
   Mission Control, so text in a status that matches a file value is hidden
   there too. When that leaves a snapshot unreadable (a value that matches a
   number in it, say), the report is dropped and the log gives a fixed reason,
-  never the value or the parser's error text. Values shorter than 6 bytes are not stripped, so ordinary short
-  output such as `true` or `1` is not mangled.
+  never the value or the parser's error text. Values shorter than 6 bytes are
+  not stripped, so ordinary short output such as `true` or `1` is not mangled.
 - **Permissions.** The daemon refuses the file, and logs why once, unless it is
   a regular file owned by the user running the daemon whose mode has no bits
   beyond `0600`. A symlink is refused. Run `chmod 600` on the file. A refused
