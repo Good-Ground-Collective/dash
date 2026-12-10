@@ -30,6 +30,7 @@ type ForeignServiceError struct {
 	Path string
 }
 
+// Error names the account and says how to remove the service.
 func (e *ForeignServiceError) Error() string {
 	return fmt.Sprintf("the headless service at %s belongs to the account %q, and a Mac has one headless service; "+
 		"nothing was changed. Run `%s` from that account to remove it first", e.Path, e.Account, UninstallCommand)
@@ -51,8 +52,7 @@ func (l LaunchDaemon) Conflict() error {
 
 	account, err := plistUserName(data)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %w; nothing was changed. Remove it with `%s` from the account that installed it, or delete it as root",
-			ErrUnitUnreadable, path, err, UninstallCommand)
+		return fmt.Errorf("%w: %s: %w", ErrUnitUnreadable, path, err)
 	}
 	if account != l.Username {
 		return &ForeignServiceError{Account: account, Path: path}
@@ -83,14 +83,16 @@ func userNameInDict(decoder *xml.Decoder) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		switch element := token.(type) {
-		case xml.EndElement:
+		if _, ended := token.(xml.EndElement); ended {
 			return "", errNoUserName
-		case xml.StartElement:
-			account, found, err := userNameFromEntry(decoder, element)
-			if err != nil || found {
-				return account, err
-			}
+		}
+		element, started := token.(xml.StartElement)
+		if !started {
+			continue
+		}
+		account, found, err := userNameFromEntry(decoder, element)
+		if err != nil || found {
+			return account, err
 		}
 	}
 }

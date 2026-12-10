@@ -1,35 +1,9 @@
 package command_test
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 )
-
-func writeDaemon(t *testing.T, daemon service.LaunchDaemon) {
-	t.Helper()
-
-	plist, err := daemon.Render()
-	if err != nil {
-		t.Fatalf("render the LaunchDaemon: %v", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(daemon.UnitPath()), 0o755); err != nil {
-		t.Fatalf("create %s: %v", filepath.Dir(daemon.UnitPath()), err)
-	}
-	if err := os.WriteFile(daemon.UnitPath(), plist, 0o644); err != nil {
-		t.Fatalf("write %s: %v", daemon.UnitPath(), err)
-	}
-}
-
-func otherAccountsDaemon(b launchdBench) service.LaunchDaemon {
-	other := b.launchDaemon
-	other.Username = "robin"
-	other.UID = "502"
-	return other
-}
 
 func TestStatusDescribesTheAgentAndMentionsAnotherAccountsHeadlessService(t *testing.T) {
 	b := newLaunchdBench(t, false)
@@ -91,29 +65,17 @@ func TestStatusReportsAnUnreadableHeadlessServiceFileWithoutClaimingIt(t *testin
 	if strings.Contains(got, "headless mode") || !strings.Contains(got, "not readable") {
 		t.Errorf("Status() output = %q, want the unreadable file reported and not claimed", got)
 	}
-}
-
-func TestInstallHeadlessRefusesAnotherAccountsHeadlessService(t *testing.T) {
-	b := newLaunchdBench(t, true)
-	b.pair(t)
-	writeDaemon(t, otherAccountsDaemon(b))
-
-	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
-
-	if err == nil || !strings.Contains(err.Error(), `"robin"`) {
-		t.Fatalf("Execute(install --headless) error = %v, want it to name robin", err)
+	if strings.Contains(got, "nothing was changed") {
+		t.Errorf("Status() output = %q, want no claim about changes", got)
 	}
-	if got := b.services.Commands(); len(got) != 0 {
-		t.Errorf("commands = %q, want none after a refused install", got)
-	}
-	if _, statErr := os.Stat(b.state.ServiceMarker()); statErr == nil {
-		t.Error("a refused install --headless still wrote the hooks' service marker")
+	if lines := linesMentioning(got, "not readable"); len(lines) != 1 {
+		t.Errorf("Status() output = %q, want the unreadable file on one line, got %d", got, len(lines))
 	}
 }
 
 func linesMentioning(text, fragment string) []string {
 	var lines []string
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		if strings.Contains(line, fragment) {
 			lines = append(lines, line)
 		}

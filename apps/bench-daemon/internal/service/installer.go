@@ -69,8 +69,19 @@ func (i Installer) Conflict() error {
 	return conflict(i.Definition)
 }
 
+// sharedDefinition is a Definition whose service file is shared by every
+// account on the machine, so it can belong to another account.
+type sharedDefinition interface {
+	// Conflict is nil when the file is absent or this account's, a
+	// *ForeignServiceError when it is another account's, and an error wrapping
+	// ErrUnitUnreadable when its owner cannot be told.
+	Conflict() error
+}
+
+var _ sharedDefinition = LaunchDaemon{}
+
 func conflict(definition Definition) error {
-	shared, ok := definition.(interface{ Conflict() error })
+	shared, ok := definition.(sharedDefinition)
 	if !ok {
 		return nil
 	}
@@ -114,7 +125,7 @@ func (i Installer) Install(ctx context.Context, dryRun bool) error {
 		return err
 	}
 	if err := i.Conflict(); err != nil {
-		return err
+		return i.withRemovalAdvice(i.Definition, err)
 	}
 	unit, err := i.Definition.Render()
 	if err != nil {
@@ -229,6 +240,9 @@ func (i Installer) notRunning(err error, outside *SessionCheck) error {
 // Uninstall stops the service and deletes the service file and the logs. With
 // dryRun it prints the commands and paths instead and changes nothing.
 func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
+	if err := i.Conflict(); errors.Is(err, ErrUnitUnreadable) {
+		return i.withRemovalAdvice(i.Definition, err)
+	}
 	if !i.Installed() {
 		i.say("The service is not installed. Nothing to remove.")
 		return nil
@@ -328,8 +342,14 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 	if _, err := os.Stat(path); err != nil {
 		return nil
 	}
-	if err := conflict(i.Other); err != nil {
-		return err
+	err := conflict(i.Other)
+	var foreign *ForeignServiceError
+	if errors.As(err, &foreign) {
+		i.say("Left the %s service at %s alone: it belongs to the account %q.", i.Other.Mode(), foreign.Path, foreign.Account)
+		return nil
+	}
+	if err != nil {
+		return i.withRemovalAdvice(i.Other, err)
 	}
 	if err := i.requireRoot(i.Other, dryRun, i.installCommand()); err != nil {
 		return fmt.Errorf("the %s service at %s must be replaced: %w", i.Other.Mode(), path, err)
@@ -344,6 +364,17 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 	}
 	i.runBestEffort(ctx, dryRun, i.Other.AfterRemoveCommands())
 	return nil
+}
+
+// withRemovalAdvice adds to an unreadable service file's error the commands
+// that remove it, which neither install nor uninstall can do for a file whose
+// owner is unknown. Any other error is returned as it is.
+func (i Installer) withRemovalAdvice(definition Definition, err error) error {
+	if !errors.Is(err, ErrUnitUnreadable) {
+		return err
+	}
+	return fmt.Errorf("%w; remove it as root with `sudo %s` and `sudo rm %s`",
+		err, commandText(definition.StopCommands()), definition.UnitPath())
 }
 
 func (i Installer) stopRunning(ctx context.Context, dryRun bool) error {
