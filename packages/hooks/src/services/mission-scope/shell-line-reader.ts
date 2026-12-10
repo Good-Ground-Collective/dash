@@ -94,15 +94,18 @@ export class ShellLineReader {
 
   /**
    * The word, or `undefined` when it is an unquoted number that is a descriptor for the
-   * redirection at `operator`.
+   * redirection whose operator starts with `operatorStart`; `&>` and `&>>` have none.
    */
   private static withoutDescriptor(
     word: string | undefined,
     quoted: boolean,
-    operator: string,
+    operatorStart: string,
   ): string | undefined {
     const descriptor =
-      word !== undefined && !quoted && operator !== '&' && /^\d+$/.test(word);
+      word !== undefined &&
+      !quoted &&
+      operatorStart !== '&' &&
+      /^\d+$/.test(word);
 
     return descriptor ? undefined : word;
   }

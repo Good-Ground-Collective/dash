@@ -184,7 +184,7 @@ export class MissionCommand {
   private static wrapsCommand(words: string[]): boolean {
     const first = MissionCommand.commandWord(words);
 
-    return first !== undefined && commandWrappers.has(first);
+    return first !== undefined && commandWrappers.has(posix.basename(first));
   }
 
   private static isMissionVerb(words: string[]): boolean {

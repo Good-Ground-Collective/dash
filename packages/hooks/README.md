@@ -120,7 +120,7 @@ The record is written when a `PostToolUse` event for a `Bash` call ran `flight-r
 
 **Accepted after the invocation**
 
-- Redirections: `2>&1`, `&> file`, `> file`, `>&2`. A number directly before `>`, `>>`, `<`, `>&`, `<&` or `<>` is a file descriptor and not part of the ID. A quoted number (`"662">out`) or one before `&>` (`662&>out`) is the ID.
+- Redirections: `2>&1`, `&> file`, `> file`, `>&2`. A number directly before any redirection except `&>` and `&>>` (`>`, `>>`, `>&`, `>|`, `<`, `<&`, `<>`) is a file descriptor and not part of the ID. A quoted number (`"662">out`) or one before `&>` (`662&>out`) is the ID.
 - A pipe to another command, `;`, `&&` and further commands, and a trailing `#` comment, which ends at the next newline.
 - `||` and a background `&` after a `;` or newline that ends the start's and-or list (the commands joined to it by `|` and `&&`). Later lists may use them freely. A `&` that is part of a redirection is not a background `&`.
 - Other later commands, such as `flight-rules mission status`, and reserved words used as arguments (`echo if then done`, `grep time`).
@@ -132,7 +132,7 @@ The record is written when a `PostToolUse` event for a `Bash` call ran `flight-r
 - A newline or comment right after `&&` or `|`, which continues that list in the shell.
 - A later command that is itself a mission start or stop, through any launcher form above (`flight-rules mission stop; flight-rules mission start epic 2`), since the line's outcome is then ambiguous.
 - A later command that begins with a reserved word or grouping token (`{`, `if`, `then`, `!`, `while`, `time` and the like), since a compound command could hide a mission start or stop.
-- A later command that begins with `command`, `builtin`, `exec`, `env`, `nohup` or `eval`, after any environment assignments, since it could wrap a mission stop (`flight-rules mission start epic 2; command flight-rules mission stop`). This also refuses harmless lines such as `flight-rules mission start epic 2 && command -v jq`. `sudo`, `timeout`, `xargs` and similar wrappers are not recognised.
+- A later command that begins with `command`, `builtin`, `exec`, `env`, `nohup` or `eval`, also given as a path (`/usr/bin/env`), after any environment assignments, since it could wrap a mission stop (`flight-rules mission start epic 2; command flight-rules mission stop`). This also refuses harmless lines such as `flight-rules mission start epic 2 && command -v jq`. `sudo`, `timeout`, `xargs` and similar wrappers are not recognised.
 - A rest of the line that cannot be read.
 - A subshell, `$(…)` or backticks, a backslash (also inside double quotes), a heredoc or other `<<`, a newline that ends the invocation, and a `#` comment that begins the invocation (including an unquoted `#` in an ID), in the leading `cd` as in the invocation itself.
 - A command whose tool response shows a non-zero exit code (`exit_code` or `exitCode`) or an error flag (`is_error` or `isError`).

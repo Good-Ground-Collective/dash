@@ -169,6 +169,18 @@ describe('MissionCommand rejects wrapped commands after the start', () => {
       ).toBeUndefined();
     },
   );
+
+  it.each<string>(['/usr/bin/env', '/usr/bin/nohup'])(
+    'ignores a later %s given as a path',
+    (wrapper) => {
+      expect(
+        MissionCommand.parse(
+          `${fr}; ${wrapper} flight-rules mission stop`,
+          context,
+        ),
+      ).toBeUndefined();
+    },
+  );
 });
 
 describe('MissionCommand rejects compound commands after the start', () => {
