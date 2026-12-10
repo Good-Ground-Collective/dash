@@ -125,7 +125,7 @@ func TestUninstallRefusesAnUnreadableHeadlessPlistAndKeepsTheMarker(t *testing.T
 		t.Errorf("the unreadable plist changed (-want +got):\n%s", diff)
 	}
 	if _, statErr := os.Stat(b.state.ServiceMarker()); statErr != nil {
-		t.Errorf("a refused uninstall cleared the hooks' service marker: %v", statErr)
+		t.Errorf("stat %s after a refused uninstall = %v, want nil", b.state.ServiceMarker(), statErr)
 	}
 }
 
@@ -140,7 +140,7 @@ func TestUninstallRemovesTheAgentAndLeavesAnUnreadableHeadlessPlist(t *testing.T
 	}
 
 	if _, statErr := os.Stat(b.launchAgent.UnitPath()); !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf("the agent unit is still there: %v", statErr)
+		t.Errorf("stat %s after uninstall = %v, want %v", b.launchAgent.UnitPath(), statErr, os.ErrNotExist)
 	}
 	if diff := cmp.Diff("unit\n", readPlist(t, b.launchDaemon.UnitPath())); diff != "" {
 		t.Errorf("the unreadable plist changed (-want +got):\n%s", diff)

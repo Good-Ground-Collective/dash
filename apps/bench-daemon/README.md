@@ -43,9 +43,9 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
   nobody is logged in on, such as a Mac reached over SSH. It installs a
   LaunchDaemon that runs as you and starts at boot (see Running headless on
   a Mac). Installing either mode replaces the other one of your own, so a
-  bench never has both; going back to the agent is `sudo bench-daemon
-install`, because removing the daemon needs root. On a Mac shared by
-  several accounts, see Shared Macs below.
+  bench never has both; going back to the agent is
+  `sudo bench-daemon install`, because removing the daemon needs root. On a
+  Mac shared by several accounts, see Shared Macs below.
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
   including the logs and `bench-daemon.json`, so the hooks' relay sends again.
   It leaves the pairing alone. It also takes `--dry-run`. Removing a headless
