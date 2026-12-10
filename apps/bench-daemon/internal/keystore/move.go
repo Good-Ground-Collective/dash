@@ -64,10 +64,17 @@ func (s *Store) DiscardFile(ctx context.Context) error {
 }
 
 // ForgetKeychainKey deletes the keychain item once the key file is safely in
-// the user's hands. A keychain with no item is not an error.
+// the user's hands. When it fails the caller discards the copy, so the
+// keychain stays the only holder. A keychain with no item is not an error,
+// including after a delete that failed but still removed the item, so the
+// caller never discards the copy once the file is the key's only home.
 func (s *Store) ForgetKeychainKey(ctx context.Context) error {
-	if err := s.keychain.DeleteKey(ctx); err != nil && !errors.Is(err, keychain.ErrNoKey) {
-		return fmt.Errorf("the key is now in %s but the keychain item was not removed: %w", s.FilePath(), err)
+	err := s.keychain.DeleteKey(ctx)
+	if err == nil || errors.Is(err, keychain.ErrNoKey) {
+		return nil
 	}
-	return nil
+	if _, readErr := s.keychain.Key(ctx); errors.Is(readErr, keychain.ErrNoKey) {
+		return nil
+	}
+	return fmt.Errorf("the keychain item was not removed: %w", err)
 }

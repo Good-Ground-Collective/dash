@@ -66,14 +66,32 @@ func TestWriteIgnoresALinkAtTheOldPredictableName(t *testing.T) {
 	}
 
 	content, err := os.ReadFile(sentinel)
-	info, statErr := os.Stat(sentinel)
-	if err != nil || statErr != nil || string(content) != "untouched" || info.Mode().Perm() != 0o644 {
-		t.Errorf("sentinel = %q, %v, mode %v, want it unchanged", content, err, info.Mode().Perm())
+	if err != nil {
+		t.Fatalf("ReadFile(%s) = %v", sentinel, err)
+	}
+	info, err := os.Stat(sentinel)
+	if err != nil {
+		t.Fatalf("Stat(%s) = %v", sentinel, err)
+	}
+	if string(content) != "untouched" {
+		t.Errorf("sentinel content = %q, want %q", content, "untouched")
+	}
+	if got := info.Mode().Perm(); got != 0o644 {
+		t.Errorf("sentinel mode = %v, want %v", got, os.FileMode(0o644))
 	}
 	got, err := os.ReadFile(target)
-	targetInfo, statErr := os.Stat(target)
-	if err != nil || statErr != nil || string(got) != "new" || targetInfo.Mode().Perm() != 0o600 {
-		t.Errorf("target = %q, %v, want new content with mode 0600", got, err)
+	if err != nil {
+		t.Fatalf("ReadFile(%s) = %v", target, err)
+	}
+	targetInfo, err := os.Stat(target)
+	if err != nil {
+		t.Fatalf("Stat(%s) = %v", target, err)
+	}
+	if string(got) != "new" {
+		t.Errorf("target content = %q, want %q", got, "new")
+	}
+	if mode := targetInfo.Mode().Perm(); mode != 0o600 {
+		t.Errorf("target mode = %v, want %v", mode, os.FileMode(0o600))
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {

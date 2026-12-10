@@ -243,8 +243,10 @@ SSH never reaches a system-domain job. So the install moves the bench key out
 of the keychain. It reads the key from your login keychain, copies it to
 `bench-daemon/bench-api-key` in your config directory (mode 0600, in a 0700
 directory), hands the file to you (not root), and only then deletes the
-keychain item, all before it writes the plist. If handing the file over
-fails, install removes the copy and leaves the keychain item in place. Unlock the keychain in the same shell first:
+keychain item, all before it writes the plist. If handing the file over or
+deleting the keychain item fails, install removes the copy, leaves the key in
+the keychain and writes nothing, so running it again retries the whole move.
+Unlock the keychain in the same shell first:
 
 ```sh
 security unlock-keychain ~/Library/Keychains/login.keychain-db

@@ -30,6 +30,7 @@ type memoryKeys struct {
 	probe       bool
 	writeProbe  error
 	deleteProbe error
+	deleteErr   error
 }
 
 func (m *memoryKeys) Location() string { return "in the memory keychain" }
@@ -80,7 +81,16 @@ func (m *memoryKeys) SaveKey(_ context.Context, key string) error {
 	return nil
 }
 
+func (m *memoryKeys) failDeletes(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.deleteErr = err
+}
+
 func (m *memoryKeys) DeleteKey(_ context.Context) error {
+	if m.deleteErr != nil {
+		return m.deleteErr
+	}
 	if m.key == "" {
 		return keychain.ErrNoKey
 	}

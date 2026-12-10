@@ -145,6 +145,47 @@ func TestInstallHeadlessKeepsTheKeychainItemWhenHandingTheKeyFileToTheUserFails(
 	}
 }
 
+func TestInstallHeadlessRollsBackTheCopyWhenTheKeychainItemCannotBeDeleted(t *testing.T) {
+	b := newKeyFileBench(t)
+	b.keys.failDeletes(errors.New("security: item is protected"))
+
+	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
+
+	if err == nil {
+		t.Fatal("Execute(install --headless) = nil, want the delete failure")
+	}
+	if !strings.Contains(err.Error(), "`sudo bench-daemon install --headless`") {
+		t.Errorf("error = %q, want the install command to run again", err)
+	}
+	if strings.Contains(err.Error(), secretKey) || strings.Contains(b.out.String(), secretKey) {
+		t.Errorf("error %q or output %q shows the key", err, b.out.String())
+	}
+	if b.file.Exists() {
+		t.Error("the key file was left behind after the keychain delete failed")
+	}
+	if b.keys.key != secretKey {
+		t.Errorf("keychain holds %q, want the item left in place", b.keys.key)
+	}
+	if _, statErr := os.Stat(b.launchDaemon.UnitPath()); statErr == nil {
+		t.Error("a failed install wrote the LaunchDaemon plist")
+	}
+
+	b.keys.failDeletes(nil)
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless"}); err != nil {
+		t.Fatalf("second Execute(install --headless) failed: %v", err)
+	}
+	got, readErr := b.file.Key(t.Context())
+	if readErr != nil {
+		t.Fatalf("read key file: %v", readErr)
+	}
+	if got != secretKey {
+		t.Errorf("key file holds a different key than the bench key")
+	}
+	if b.keys.key != "" {
+		t.Errorf("keychain holds %q, want the item deleted", b.keys.key)
+	}
+}
+
 func TestInstallHeadlessWithTheKeyAlreadyInTheFileLeavesTheKeychainAlone(t *testing.T) {
 	b := newKeyFileBench(t)
 	if err := b.file.SaveKey(t.Context(), secretKey); err != nil {
