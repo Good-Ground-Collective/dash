@@ -11,7 +11,7 @@ const maxPins = 100;
 
 /** Which comments Dash asks a frame to pin. */
 export class ArtifactPins {
-  /** Every open comment on `variantKey` of `artifactId` that is pinned to an element, numbered as the rail numbers it. Comments from earlier versions are included: the frame says which of them still match the version it shows, by selector and then text, and Dash never guesses. */
+  /** The first `maxPins` open comments, in number order, on `variantKey` of `artifactId` that are pinned to an element, numbered as the rail numbers it. Comments from earlier versions are included: the frame says which of them still match the version it shows, by selector and then text, and Dash never guesses. */
   static of(props: {
     comments: readonly ArtifactComment[];
     artifactId: string;

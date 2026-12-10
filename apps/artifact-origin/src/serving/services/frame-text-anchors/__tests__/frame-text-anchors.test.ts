@@ -31,6 +31,13 @@ class Matching {
     ) as TextMatching;
   }
 
+  /** `count` copies of `quote` apart by spaces, the 501st wrapped in an `x` and a `y`. */
+  static repeated(props: { quote: string; count: number }): string {
+    return Array.from({ length: props.count }, (_, index) =>
+      index === 500 ? `x${props.quote}y` : props.quote,
+    ).join(' ');
+  }
+
   static anchor(props: {
     quote: string;
     prefix?: string;
@@ -96,17 +103,23 @@ describe('placeOf', () => {
       }),
     ).toBeNull();
   });
+});
 
+describe('placeOf cap', () => {
   it('refuses a quote that occurs more often than the cap, and takes one at it', () => {
     const quote = 'repeated quote';
-    const atCap = Array.from({ length: 1000 }, () => quote).join(' ');
-    const overCap = `${atCap} ${quote}`;
     const target = anchor({ quote, prefix: 'x', suffix: 'y' });
+    const atCap = Matching.repeated({ quote, count: 1000 });
 
-    expect(matching.placeOf({ text: `${atCap} yx`, anchor: target })).not.toBe(
-      undefined,
+    expect(matching.placeOf({ text: atCap, anchor: target })).toBe(
+      atCap.indexOf(`x${quote}y`) + 1,
     );
-    expect(matching.placeOf({ text: overCap, anchor: target })).toBeNull();
+    expect(
+      matching.placeOf({
+        text: Matching.repeated({ quote, count: 1001 }),
+        anchor: target,
+      }),
+    ).toBeNull();
   });
 });
 
