@@ -87,6 +87,21 @@ func writeUnitFile(t *testing.T, path string) {
 	}
 }
 
+func writeDaemonFile(t *testing.T, daemon service.LaunchDaemon) {
+	t.Helper()
+
+	plist, err := daemon.Render()
+	if err != nil {
+		t.Fatalf("render the LaunchDaemon: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(daemon.UnitPath()), 0o755); err != nil {
+		t.Fatalf("create %s: %v", filepath.Dir(daemon.UnitPath()), err)
+	}
+	if err := os.WriteFile(daemon.UnitPath(), plist, 0o644); err != nil {
+		t.Fatalf("write %s: %v", daemon.UnitPath(), err)
+	}
+}
+
 func TestHeadlessInstallWritesTheDaemonAndLoadsItIntoTheSystemDomain(t *testing.T) {
 	b := newHeadlessInstallation(t, true)
 
@@ -213,7 +228,7 @@ func TestHeadlessInstallDoesNotBootOutAnAgentThatIsNotLoaded(t *testing.T) {
 
 func TestAgentInstallReplacesAHeadlessDaemonWhenRoot(t *testing.T) {
 	b := newHeadlessInstallation(t, true)
-	writeUnitFile(t, b.daemon.UnitPath())
+	writeDaemonFile(t, b.daemon)
 	b.runner.Failures = map[string]error{printAgentCmd: errNotLoaded}
 	b.runner.Outputs = map[string]string{"launchctl managername": "Aqua\n"}
 	agentInstaller := service.Installer{Definition: b.agent, Other: b.daemon, Runner: b.runner, Out: b.out, IsRoot: func() bool { return true }, Chown: func(string, int, int) error { return nil }}
@@ -235,7 +250,7 @@ func TestAgentInstallReplacesAHeadlessDaemonWhenRoot(t *testing.T) {
 
 func TestAgentInstallWithoutRootRefusesToLeaveAHeadlessDaemonBehind(t *testing.T) {
 	b := newHeadlessInstallation(t, false)
-	writeUnitFile(t, b.daemon.UnitPath())
+	writeDaemonFile(t, b.daemon)
 	b.runner.Outputs = map[string]string{"launchctl managername": "Aqua\n"}
 	agentInstaller := service.Installer{Definition: b.agent, Other: b.daemon, Runner: b.runner, Out: b.out, IsRoot: func() bool { return false }}
 
@@ -254,7 +269,7 @@ func TestAgentInstallWithoutRootRefusesToLeaveAHeadlessDaemonBehind(t *testing.T
 
 func TestHeadlessUninstallBootsOutTheDaemonAndRemovesItsFiles(t *testing.T) {
 	b := newHeadlessInstallation(t, true)
-	writeUnitFile(t, b.daemon.UnitPath())
+	writeDaemonFile(t, b.daemon)
 	logs := filepath.Join(b.home, "Library", "Logs", "bench-daemon")
 	writeUnitFile(t, filepath.Join(logs, "bench-daemon.log"))
 
@@ -274,7 +289,7 @@ func TestHeadlessUninstallBootsOutTheDaemonAndRemovesItsFiles(t *testing.T) {
 
 func TestHeadlessUninstallWithoutRootSaysToUseSudo(t *testing.T) {
 	b := newHeadlessInstallation(t, false)
-	writeUnitFile(t, b.daemon.UnitPath())
+	writeDaemonFile(t, b.daemon)
 
 	err := b.installer.Uninstall(t.Context(), false)
 

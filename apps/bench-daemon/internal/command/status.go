@@ -85,7 +85,23 @@ func restartCommand(installer *service.Installer) string {
 	return service.InstallCommand
 }
 
+// reportOtherAccountsService mentions in one line a headless service that is
+// not this account's, which status never describes as its own.
+func (d *Daemon) reportOtherAccountsService() {
+	if d.HeadlessService == nil {
+		return
+	}
+	var foreign *service.ForeignServiceError
+	err := d.HeadlessService.Conflict()
+	if errors.As(err, &foreign) {
+		d.say("Another account, %q, has the headless service at %s; it is not this account's.", foreign.Account, foreign.Path)
+	} else if err != nil {
+		d.say("The headless service file is not readable, so it is not described as this account's: %v.", err)
+	}
+}
+
 func (d *Daemon) reportService(ctx context.Context) error {
+	d.reportOtherAccountsService()
 	installer := d.installedService()
 	if installer == nil {
 		if d.ServiceErr != nil {

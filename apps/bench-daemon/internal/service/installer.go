@@ -62,15 +62,38 @@ type Installer struct {
 	PollInterval time.Duration
 }
 
-// Installed reports whether the service file exists.
-func (i Installer) Installed() bool {
-	_, err := os.Stat(i.Definition.UnitPath())
-	return err == nil
+// Conflict says whether the service file is not this account's, for a
+// definition whose file is shared by every account on the machine. It is nil
+// for any other definition and when the file is absent or this account's.
+func (i Installer) Conflict() error {
+	return conflict(i.Definition)
 }
 
-// Running reports whether the service manager says the service's process is
-// running, not merely that its file exists.
+func conflict(definition Definition) error {
+	shared, ok := definition.(interface{ Conflict() error })
+	if !ok {
+		return nil
+	}
+	return shared.Conflict()
+}
+
+// Installed reports whether this account's service file exists. A shared file
+// that belongs to another account, or whose owner is unknown, is not this
+// account's service.
+func (i Installer) Installed() bool {
+	if _, err := os.Stat(i.Definition.UnitPath()); err != nil {
+		return false
+	}
+	return i.Conflict() == nil
+}
+
+// Running reports whether the service manager says this account's service
+// process is running, not merely that its file exists. A shared service that
+// is another account's is not.
 func (i Installer) Running(ctx context.Context) bool {
+	if i.Conflict() != nil {
+		return false
+	}
 	output, err := i.Runner.Run(ctx, i.Definition.RunningCheck())
 	return i.Definition.IsRunning(output, err)
 }
@@ -88,6 +111,9 @@ func (i Installer) Running(ctx context.Context) bool {
 // nothing, but may ask the manager read-only questions.
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	if err := i.requireRoot(i.Definition, dryRun, i.installCommand()); err != nil {
+		return err
+	}
+	if err := i.Conflict(); err != nil {
 		return err
 	}
 	unit, err := i.Definition.Render()
@@ -301,6 +327,9 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 	path := i.Other.UnitPath()
 	if _, err := os.Stat(path); err != nil {
 		return nil
+	}
+	if err := conflict(i.Other); err != nil {
+		return err
 	}
 	if err := i.requireRoot(i.Other, dryRun, i.installCommand()); err != nil {
 		return fmt.Errorf("the %s service at %s must be replaced: %w", i.Other.Mode(), path, err)

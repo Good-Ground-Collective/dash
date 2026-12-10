@@ -41,7 +41,7 @@ func TestStatusNamesTheHeadlessModeAndWhetherItRuns(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			b := newLaunchdBench(t, true)
 			b.pair(t)
-			writeUnit(t, b.launchDaemon.UnitPath())
+			writeDaemon(t, b.launchDaemon)
 			b.services.Failures = nil
 			b.services.Outputs = map[string]string{"launchctl print system/": test.print}
 
