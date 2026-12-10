@@ -91,8 +91,9 @@ it by hand with `bench-daemon update` before the cutover, or re-pair it with
 
 The key is in the macOS Keychain or the Linux Secret Service under the service
 name `dash-bench-daemon`, or on a headless Linux machine in a systemd
-credential (see Headless Linux). It is never on screen and never in a file in
-readable form. `bench-daemon status` says which store holds it. The
+credential (see Headless Linux). It is never on screen, and the only plain file
+it lives in is the 0600 key file of a headless macOS install (see Running headless on a Mac).
+`bench-daemon status` says which store holds it. The
 config file, `bench-daemon/config.json` in the user's config directory, holds
 only Dash's address and the bench id.
 
@@ -236,22 +237,33 @@ It gets `HOME` and a `PATH` in its plist, because a LaunchDaemon starts with
 almost no environment. Install works over SSH, boots out your LaunchAgent if
 you had one, and refuses to run without root.
 
-The bench key stays in your login keychain, which is locked after a reboot
-until someone unlocks it. After each reboot, unlock it over SSH:
+A LaunchDaemon cannot read your login keychain: macOS keeps that keychain
+unlocked only for the security session that unlocked it, so unlocking it over
+SSH never reaches a system-domain job. So the install moves the bench key out
+of the keychain. It reads the key from your login keychain, copies it to
+`bench-daemon/bench-api-key` in your config directory (mode 0600, in a 0700
+directory), hands the file to you (not root), and only then deletes the
+keychain item, all before it writes the plist. If handing the file over or
+deleting the keychain item fails, install removes the copy, leaves the key in
+the keychain and writes nothing, so running it again retries the whole move.
+Unlock the keychain in the same shell first:
 
 ```sh
 security unlock-keychain ~/Library/Keychains/login.keychain-db
 ```
 
-Until then the daemon does not exit or restart in a loop: it logs one line
-naming that command, retries with a short backoff and starts working within
-about half a minute of the unlock, with no restart. The same unlock lets
-missions use the Claude Code and `gh` credentials kept in that keychain.
-`bench-daemon status` reports a locked keychain with the command.
+If the keychain is locked, install stops with that command, writes nothing and
+leaves the key where it was. Run it again after unlocking. If the key file
+already exists, install leaves the keychain alone. After that the daemon
+reads the key from the file at boot with no unlock, `pair` writes the file
+when the headless service is installed, and `status` and `unpair` use the file
+whenever it exists; `unpair` deletes it. `uninstall` leaves the file, which a
+later LaunchAgent install keeps using. The file is not encrypted: it has the
+same protection as the SSH keys and CLI tokens on that machine.
 
 To go back to a LaunchAgent, run `sudo bench-daemon install` (no `--headless`).
 It removes the LaunchDaemon, installs the agent for the user who ran `sudo`,
-checks only that the bench is paired, because root cannot read your keychain,
+checks only that the bench is paired,
 and hands every file it writes (the plist, the log, the hooks marker and the
 directories it created) to you. Without `sudo` it refuses while the daemon is
 installed and says so. If the daemon is not running, `status` tells you to run

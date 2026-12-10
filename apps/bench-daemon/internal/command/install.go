@@ -29,8 +29,10 @@ func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
 // InstallHeadless is Install for a bench that must keep reporting with nobody
 // logged in: on macOS it installs a LaunchDaemon that runs as the user, which
 // only root can do, and replaces a LaunchAgent. The bench key stays in the
-// user's login keychain, so after each reboot the keychain has to be unlocked
-// before the daemon can read it, which `run` waits for.
+// user's login keychain, which a LaunchDaemon cannot reach, so before it
+// changes anything the install moves the key into a file only the user can read
+// and deletes the keychain item. A locked keychain stops the install; the
+// error says how to unlock it. A key already in the file is left alone.
 func (d *Daemon) InstallHeadless(ctx context.Context, dryRun bool) error {
 	if d.HeadlessService == nil {
 		if d.Service == nil {
@@ -38,7 +40,12 @@ func (d *Daemon) InstallHeadless(ctx context.Context, dryRun bool) error {
 		}
 		return service.ErrHeadlessUnsupported
 	}
-	return d.install(ctx, d.HeadlessService, dryRun)
+
+	installer := *d.HeadlessService
+	installer.Prepare = func(ctx context.Context, dryRun bool) error {
+		return d.moveKeyToFile(ctx, &installer, dryRun)
+	}
+	return d.install(ctx, &installer, dryRun)
 }
 
 func (d *Daemon) install(ctx context.Context, installer *service.Installer, dryRun bool) error {

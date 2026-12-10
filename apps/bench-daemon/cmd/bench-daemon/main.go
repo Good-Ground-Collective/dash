@@ -75,14 +75,16 @@ func run(ctx context.Context) error {
 	backlogPath := backlog.DefaultPath(os.Getenv, home)
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
+	keys := newKeyStore(configDir, home)
 	daemon := &command.Daemon{
-		Keys:     newKeyStore(configDir, home),
+		Keys:     keys,
 		Settings: settings.NewFile(configDir),
 		Out:      os.Stdout,
 		OS:       runtime.GOOS,
 		Service:  installer,
 
 		HeadlessService: headless,
+		HeadlessKeys:    keys,
 
 		Host:            machine.Host{DaemonVersion: version},
 		Meter:           &machine.Meter{},
@@ -196,9 +198,14 @@ func newServiceInstallers(configDir string, account *user.User, accountErr error
 }
 
 // newKeyStore keeps the key in the system keychain (on macOS the login keychain
-// under home), and on Linux falls back to a systemd credential in the config
-// directory.
+// under home, or the key file in the config directory once a headless install
+// has moved it there), and on Linux falls back to a systemd credential in the
+// config directory.
 func newKeyStore(configDir, home string) *keystore.Store {
+	if runtime.GOOS == "darwin" {
+		file := keystore.File{Path: filepath.Join(configDir, "bench-daemon", "bench-api-key")}
+		return keystore.NewWithKeyFile(keychain.New(home), file)
+	}
 	if runtime.GOOS != "linux" {
 		return keystore.New(keychain.New(home), nil)
 	}
