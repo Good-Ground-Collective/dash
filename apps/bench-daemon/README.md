@@ -92,7 +92,7 @@ it by hand with `bench-daemon update` before the cutover, or re-pair it with
 The key is in the macOS Keychain or the Linux Secret Service under the service
 name `dash-bench-daemon`, or on a headless Linux machine in a systemd
 credential (see Headless Linux). It is never on screen, and the only plain file
-it lives in is the 0600 key file of a headless macOS install (see above).
+it lives in is the 0600 key file of a headless macOS install (see Running headless on a Mac).
 `bench-daemon status` says which store holds it. The
 config file, `bench-daemon/config.json` in the user's config directory, holds
 only Dash's address and the bench id.

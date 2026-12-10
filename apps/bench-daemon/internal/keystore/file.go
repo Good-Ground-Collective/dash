@@ -99,5 +99,8 @@ func (f File) write(path, value string) error {
 	if err := os.MkdirAll(filepath.Dir(path), keyDirectoryMode); err != nil {
 		return err
 	}
+	if err := os.Chmod(filepath.Dir(path), keyDirectoryMode); err != nil {
+		return fmt.Errorf("restrict the key directory to its owner: %w", err)
+	}
 	return atomicfile.Write(path, []byte(value), keyFileMode)
 }

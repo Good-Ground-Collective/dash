@@ -218,3 +218,26 @@ func TestMoveToFileWithoutAKeyFileIsRefused(t *testing.T) {
 		t.Errorf("MoveToFile() = %v, want keystore.ErrNoKeyFile", err)
 	}
 }
+
+func TestSaveKeyTightensAnExistingKeyDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "keys")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	file := keystore.File{Path: filepath.Join(dir, "bench.key")}
+	if err := file.SaveKey(t.Context(), "test-key-value"); err != nil {
+		t.Fatalf("SaveKey: %v", err)
+	}
+
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o700 {
+		t.Errorf("key directory mode = %o, want 700", got)
+	}
+}
