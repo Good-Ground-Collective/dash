@@ -1,5 +1,8 @@
 import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-anchor.ts';
-import type { PinReport } from '#lib/artifacts/comment-picker.svelte.ts';
+import {
+  FrameReportsSvelte,
+  type PinReport,
+} from '#lib/artifacts/frame-reports/frame-reports.svelte.ts';
 import type { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
 
 /** A passage of a document a person selected in a frame: which variant's frame it is in, the version that document showed, which a comment on it belongs to even if the frame has since reloaded, the passage's text anchor, and its box in the frame's viewport, where the comment form is placed beside it. */
@@ -14,7 +17,7 @@ export interface SelectedPassage {
 export class PassageCommentSvelte {
   private offered = $state.raw<SelectedPassage | null>(null);
   private composing = $state.raw<SelectedPassage | null>(null);
-  private reports = $state.raw<ReadonlyMap<string, PinReport>>(new Map());
+  private readonly frameReports = new FrameReportsSvelte();
   private clears = $state(0);
 
   /** The passage selected in a frame and not yet commented on, `null` when none. */
@@ -34,9 +37,7 @@ export class PassageCommentSvelte {
 
   /** The numbers of the comments any frame says it could not find its passage for. */
   get detached(): ReadonlySet<number> {
-    return new Set(
-      [...this.reports.values()].flatMap((report) => report.detached),
-    );
+    return this.frameReports.detached;
   }
 
   /** Changes each time the frames' own selection should be dropped, so the frame that holds it hears of it once. */
@@ -50,7 +51,7 @@ export class PassageCommentSvelte {
   }
 
   /** The frame of `variantKey` says nothing is selected in it now. */
-  release(variantKey: string): void {
+  selectionClearedIn(variantKey: string): void {
     if (this.offered?.variantKey === variantKey) this.offered = null;
   }
 
@@ -99,15 +100,12 @@ export class PassageCommentSvelte {
 
   /** Records what the frame of `variantKey` reported after it was sent its passages, replacing its earlier report. */
   report(props: { variantKey: string; report: PinReport }): void {
-    this.reports = new Map(this.reports).set(props.variantKey, props.report);
+    this.frameReports.report(props);
   }
 
   /** Forgets what the frame of `variantKey` reported, and the passage selected in it, because it loaded another document or left the screen. */
   forget(variantKey: string): void {
-    this.release(variantKey);
-    if (!this.reports.has(variantKey)) return;
-    const next = new Map(this.reports);
-    next.delete(variantKey);
-    this.reports = next;
+    this.selectionClearedIn(variantKey);
+    this.frameReports.forget(variantKey);
   }
 }

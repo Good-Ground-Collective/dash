@@ -157,7 +157,7 @@
               textAnchor,
               box,
             })}
-          ontextcleared={() => passages.release(variant.key)}
+          ontextcleared={() => passages.selectionClearedIn(variant.key)}
           ontextpinsresolved={(report) =>
             passages.report({ variantKey: variant.key, report })}
         />

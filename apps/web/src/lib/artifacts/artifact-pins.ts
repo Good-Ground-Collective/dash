@@ -6,7 +6,7 @@ import type {
 
 type PinnedComment = ArtifactComment & { anchor: ArtifactAnchor };
 
-/** The most pins the frame draws at once. */
+/** The most pins Dash asks the frame to draw at once, matching the frame's own cap of 100. */
 const maxPins = 100;
 
 /** Which comments Dash asks a frame to pin. */

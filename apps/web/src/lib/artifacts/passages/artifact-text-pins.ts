@@ -4,7 +4,7 @@ import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-a
 
 type PassageComment = ArtifactComment & { textAnchor: ArtifactTextAnchor };
 
-/** The most passages the frame marks at once. */
+/** The most passages Dash asks the frame to mark at once, matching the frame's own cap of 100. */
 const maxPins = 100;
 
 /** Which comments Dash asks a document's frame to mark. */

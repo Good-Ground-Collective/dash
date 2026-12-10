@@ -80,7 +80,7 @@ export class TextAnchorsSession {
     await this.awaitReport({ before, reports: props.reports ?? true });
   }
 
-  /** Selects text of one element. */
+  /** Selects text of one element, with `from` and `to` as offsets into the element's first text node. */
   async selectWithin(props: {
     selector: string;
     from: number;
