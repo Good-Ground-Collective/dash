@@ -18,23 +18,106 @@ func TestPreferFileSendsAPairingToTheFileBeforeItExists(t *testing.T) {
 
 	pair(t, store, key)
 
-	if got, _ := file.Key(t.Context()); got != key || keys.key != "" {
-		t.Errorf("file key = %q, keychain key = %q, want the new key in the file and none in the keychain", got, keys.key)
+	if got := readFileKey(t, file); got != key {
+		t.Errorf("file key = %q, want %q", got, key)
+	}
+	if keys.key != "" {
+		t.Errorf("keychain key = %q, want none", keys.key)
 	}
 }
 
-func TestCopyToFileCopiesTheKeyAndLeavesTheKeychainItem(t *testing.T) {
-	store, keys, file := newKeyFileStore(t)
-	keys.key = key
-
-	copied, err := store.CopyToFile(t.Context())
-
-	if err != nil || !copied {
-		t.Fatalf("CopyToFile() = %v, %v, want true, nil", copied, err)
+func TestCopyToFile(t *testing.T) {
+	tests := []struct {
+		name            string
+		keychainKey     string
+		readErr         error
+		fileExists      bool
+		wantCopied      bool
+		wantErr         error
+		wantFileKey     string
+		wantKeychainKey string
+		wantDirCreated  bool
+		wantReads       int
+	}{
+		{
+			name:            "copies the key and leaves the keychain item",
+			keychainKey:     key,
+			wantCopied:      true,
+			wantFileKey:     key,
+			wantKeychainKey: key,
+			wantDirCreated:  true,
+			wantReads:       1,
+		},
+		{
+			name:            "a locked keychain writes nothing",
+			keychainKey:     key,
+			readErr:         keychain.ErrLocked,
+			wantErr:         keychain.ErrLocked,
+			wantKeychainKey: key,
+			wantReads:       1,
+		},
+		{
+			name:      "without a key reports no key",
+			wantErr:   keychain.ErrNoKey,
+			wantReads: 1,
+		},
+		{
+			name:            "when the file exists leaves the keychain alone",
+			keychainKey:     key,
+			fileExists:      true,
+			wantFileKey:     key,
+			wantKeychainKey: key,
+			wantDirCreated:  true,
+		},
 	}
-	if got, _ := file.Key(t.Context()); got != key || keys.key != key || keys.deletes != 0 {
-		t.Errorf("file key = %q, keychain key = %q after %d deletes, want the key in both", got, keys.key, keys.deletes)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, keys, file := newKeyFileStore(t)
+			keys.key = tt.keychainKey
+			keys.readErr = tt.readErr
+			if tt.fileExists {
+				if err := file.SaveKey(t.Context(), key); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			copied, err := store.CopyToFile(t.Context())
+
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("CopyToFile() error = %v, want %v", err, tt.wantErr)
+			}
+			if copied != tt.wantCopied {
+				t.Errorf("CopyToFile() copied = %v, want %v", copied, tt.wantCopied)
+			}
+			if _, statErr := os.Stat(filepath.Dir(file.Path)); (statErr == nil) != tt.wantDirCreated {
+				t.Errorf("key directory exists = %v (Stat error %v), want %v", statErr == nil, statErr, tt.wantDirCreated)
+			}
+			if got := readFileKey(t, file); got != tt.wantFileKey {
+				t.Errorf("file key = %q, want %q", got, tt.wantFileKey)
+			}
+			if keys.key != tt.wantKeychainKey {
+				t.Errorf("keychain key = %q, want %q", keys.key, tt.wantKeychainKey)
+			}
+			if keys.deletes != 0 {
+				t.Errorf("keychain deletes = %d, want 0", keys.deletes)
+			}
+			if keys.reads != tt.wantReads {
+				t.Errorf("keychain reads = %d, want %d", keys.reads, tt.wantReads)
+			}
+		})
 	}
+}
+
+func readFileKey(t *testing.T, file keystore.File) string {
+	t.Helper()
+	if !file.Exists() {
+		return ""
+	}
+	got, err := file.Key(t.Context())
+	if err != nil {
+		t.Fatalf("Key() = %v", err)
+	}
+	return got
 }
 
 func TestForgetKeychainKeyDeletesTheItem(t *testing.T) {
@@ -74,55 +157,14 @@ func TestDiscardFileRemovesTheCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.DiscardFile(t.Context()); err != nil || file.Exists() {
-		t.Errorf("DiscardFile() = %v with file existing = %v, want nil and no file", err, file.Exists())
+	if err := store.DiscardFile(t.Context()); err != nil {
+		t.Errorf("DiscardFile() = %v, want nil", err)
+	}
+	if file.Exists() {
+		t.Error("file exists after DiscardFile(), want none")
 	}
 	if err := store.DiscardFile(t.Context()); err != nil {
 		t.Errorf("DiscardFile() on a missing file = %v, want nil", err)
-	}
-}
-
-func TestCopyToFileOnALockedKeychainWritesNothing(t *testing.T) {
-	store, keys, file := newKeyFileStore(t)
-	keys.key = key
-	keys.readErr = keychain.ErrLocked
-
-	copied, err := store.CopyToFile(t.Context())
-
-	if copied || !errors.Is(err, keychain.ErrLocked) {
-		t.Errorf("CopyToFile() = %v, %v, want false and keychain.ErrLocked", copied, err)
-	}
-	if _, statErr := os.Stat(filepath.Dir(file.Path)); statErr == nil {
-		t.Error("a refused copy created the key directory")
-	}
-	if keys.key != key || keys.deletes != 0 {
-		t.Errorf("keychain key = %q after %d deletes, want the item left in place", keys.key, keys.deletes)
-	}
-}
-
-func TestCopyToFileWithoutAKeyReportsNoKey(t *testing.T) {
-	store, _, file := newKeyFileStore(t)
-
-	copied, err := store.CopyToFile(t.Context())
-
-	if copied || !errors.Is(err, keychain.ErrNoKey) || file.Exists() {
-		t.Errorf("CopyToFile() = %v, %v with file existing = %v, want false and keychain.ErrNoKey", copied, err, file.Exists())
-	}
-}
-
-func TestCopyToFileWhenTheFileExistsLeavesTheKeychainAlone(t *testing.T) {
-	store, keys, file := newKeyFileStore(t)
-	if err := file.SaveKey(t.Context(), key); err != nil {
-		t.Fatal(err)
-	}
-
-	copied, err := store.CopyToFile(t.Context())
-
-	if copied || err != nil {
-		t.Errorf("CopyToFile() = %v, %v, want false, nil", copied, err)
-	}
-	if keys.reads != 0 || keys.deletes != 0 {
-		t.Errorf("keychain read %d times and deleted %d times, want untouched", keys.reads, keys.deletes)
 	}
 }
 
@@ -133,8 +175,11 @@ func TestForgetKeychainKeyNamesTheLeftoverItemWithoutTheKey(t *testing.T) {
 
 	err := store.ForgetKeychainKey(t.Context())
 
-	if err == nil || !strings.Contains(err.Error(), "keychain item was not removed") {
-		t.Fatalf("ForgetKeychainKey() = %v, want an error naming the leftover item", err)
+	if err == nil {
+		t.Fatal("ForgetKeychainKey() = nil, want an error naming the leftover item")
+	}
+	if got, want := err.Error(), "keychain item was not removed"; !strings.Contains(got, want) {
+		t.Fatalf("ForgetKeychainKey() = %q, want it to contain %q", got, want)
 	}
 	if strings.Contains(err.Error(), key) {
 		t.Errorf("error %q shows the key", err)

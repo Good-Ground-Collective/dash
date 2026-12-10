@@ -13,12 +13,11 @@ import (
 // moveKeyToFile is what a headless install does before it changes anything:
 // the LaunchDaemon cannot read the login keychain, so the key moves into the
 // key file, which stays with the user the daemon runs as. It copies the key,
-// hands the file to the user, and only then deletes the keychain item, so a
-// failed hand-over, or a failed delete, removes the copy and leaves the key
-// in the keychain, so a re-run retries the whole move. A locked
-// keychain stops the install with the unlock command and leaves the bench as
-// it was.
-// With dryRun it says what it would do and touches nothing.
+// hands the file to the user, and only then deletes the keychain item. If the
+// hand-over or the delete fails, it removes the copy and leaves the key in the
+// keychain. A re-run then retries the whole move. A locked keychain stops the
+// install with the unlock command and leaves the bench as it was. With dryRun
+// it says what it would do and touches nothing.
 func (d *Daemon) moveKeyToFile(ctx context.Context, installer *service.Installer, dryRun bool) error {
 	if d.HeadlessKeys == nil {
 		return nil

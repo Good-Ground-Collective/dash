@@ -34,15 +34,25 @@ func TestFileKeepsTheKeyReadableOnlyByItsOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fileInfo.Mode().Perm() != 0o600 || directoryInfo.Mode().Perm() != 0o700 {
-		t.Errorf("file mode %v and directory mode %v, want 0600 and 0700", fileInfo.Mode().Perm(), directoryInfo.Mode().Perm())
+	if got, want := fileInfo.Mode().Perm(), os.FileMode(0o600); got != want {
+		t.Errorf("file mode = %v, want %v", got, want)
 	}
-	if got, err := file.Key(t.Context()); err != nil || got != key {
-		t.Errorf("Key() = %q, %v, want the key", got, err)
+	if got, want := directoryInfo.Mode().Perm(), os.FileMode(0o700); got != want {
+		t.Errorf("directory mode = %v, want %v", got, want)
+	}
+	got, err := file.Key(t.Context())
+	if err != nil {
+		t.Fatalf("Key() = %v", err)
+	}
+	if got != key {
+		t.Errorf("Key() = %q, want %q", got, key)
 	}
 	entries, err := os.ReadDir(filepath.Dir(file.Path))
-	if err != nil || len(entries) != 1 {
-		t.Errorf("directory holds %v, %v, want only the key file", entries, err)
+	if err != nil {
+		t.Fatalf("ReadDir() = %v", err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("directory holds %v, want only the key file", entries)
 	}
 }
 
@@ -70,8 +80,11 @@ func TestStoreUsesTheKeychainUntilTheFileExists(t *testing.T) {
 
 	pair(t, store, key)
 
-	if keys.key != key || file.Exists() {
-		t.Errorf("keychain key = %q, file exists = %v, want the keychain only", keys.key, file.Exists())
+	if keys.key != key {
+		t.Errorf("keychain key = %q, want %q", keys.key, key)
+	}
+	if file.Exists() {
+		t.Error("key file exists, want the keychain only")
 	}
 }
 
@@ -84,8 +97,11 @@ func TestStoreReadsFromTheFileWheneverItExists(t *testing.T) {
 
 	got, err := store.Key(t.Context())
 
-	if err != nil || got != key {
-		t.Errorf("Key() = %q, %v, want the file's key", got, err)
+	if err != nil {
+		t.Fatalf("Key() = %v", err)
+	}
+	if got != key {
+		t.Errorf("Key() = %q, want %q", got, key)
 	}
 	if keys.reads != 0 {
 		t.Errorf("keychain read %d times, want none", keys.reads)
@@ -104,8 +120,11 @@ func TestPairingWithAnExistingFileWritesTheFileNotTheKeychain(t *testing.T) {
 
 	pair(t, store, key)
 
-	if got, _ := file.Key(t.Context()); got != key || keys.key != "" {
-		t.Errorf("file key = %q, keychain key = %q, want the new key in the file only", got, keys.key)
+	if got := readFileKey(t, file); got != key {
+		t.Errorf("file key = %q, want %q", got, key)
+	}
+	if keys.key != "" {
+		t.Errorf("keychain key = %q, want none", keys.key)
 	}
 }
 

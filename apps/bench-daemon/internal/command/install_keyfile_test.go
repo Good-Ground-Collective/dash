@@ -39,8 +39,11 @@ func TestInstallHeadlessMovesTheKeyIntoTheKeyFile(t *testing.T) {
 	}
 
 	got, err := b.file.Key(t.Context())
-	if err != nil || got != secretKey {
-		t.Errorf("key file holds %q, %v, want the bench key", got, err)
+	if err != nil {
+		t.Fatalf("Key() = %v", err)
+	}
+	if got != secretKey {
+		t.Errorf("key file holds %q, want %q", got, secretKey)
 	}
 	if b.keys.key != "" {
 		t.Errorf("keychain still holds %q, want the item deleted", b.keys.key)
@@ -86,8 +89,11 @@ func TestInstallHeadlessHandsTheKeyFileAndItsNewDirectoriesToTheUser(t *testing.
 		}
 	}
 	for _, call := range b.chowns.calls {
-		if call.uid != 501 || call.gid != 20 {
-			t.Errorf("chown %s to %d:%d, want 501:20", call.path, call.uid, call.gid)
+		if call.uid != 501 {
+			t.Errorf("chown %s uid = %d, want 501", call.path, call.uid)
+		}
+		if call.gid != 20 {
+			t.Errorf("chown %s gid = %d, want 20", call.path, call.gid)
 		}
 	}
 }
@@ -102,8 +108,11 @@ func TestInstallHeadlessOnALockedKeychainChangesNothing(t *testing.T) {
 	if !errors.Is(err, keychain.ErrLocked) {
 		t.Fatalf("Execute(install --headless) error = %v, want %v", err, keychain.ErrLocked)
 	}
-	if !strings.Contains(err.Error(), keychain.UnlockCommand) || !strings.Contains(err.Error(), "`sudo bench-daemon install --headless`") {
-		t.Errorf("error = %q, want the unlock command and the install command to run again", err)
+	if got, want := err.Error(), keychain.UnlockCommand; !strings.Contains(got, want) {
+		t.Errorf("error = %q, want it to contain %q", got, want)
+	}
+	if got, want := err.Error(), "`sudo bench-daemon install --headless`"; !strings.Contains(got, want) {
+		t.Errorf("error = %q, want it to contain %q", got, want)
 	}
 	if _, statErr := os.Stat(b.launchDaemon.UnitPath()); statErr == nil {
 		t.Error("a refused install wrote the LaunchDaemon plist")
@@ -157,8 +166,11 @@ func TestInstallHeadlessRollsBackTheCopyWhenTheKeychainItemCannotBeDeleted(t *te
 	if !strings.Contains(err.Error(), "`sudo bench-daemon install --headless`") {
 		t.Errorf("error = %q, want the install command to run again", err)
 	}
-	if strings.Contains(err.Error(), secretKey) || strings.Contains(b.out.String(), secretKey) {
-		t.Errorf("error %q or output %q shows the key", err, b.out.String())
+	if strings.Contains(err.Error(), secretKey) {
+		t.Errorf("error %q shows the key", err)
+	}
+	if strings.Contains(b.out.String(), secretKey) {
+		t.Errorf("output %q shows the key", b.out.String())
 	}
 	if b.file.Exists() {
 		t.Error("the key file was left behind after the keychain delete failed")
@@ -230,8 +242,11 @@ func TestInstallHeadlessDryRunMovesNothing(t *testing.T) {
 		t.Fatalf("Execute(install --headless --dry-run) failed: %v", err)
 	}
 
-	if b.file.Exists() || b.keys.key != secretKey {
-		t.Errorf("dry run left file existing = %v and keychain key = %q, want nothing moved", b.file.Exists(), b.keys.key)
+	if b.file.Exists() {
+		t.Error("key file exists, want nothing moved")
+	}
+	if b.keys.key != secretKey {
+		t.Errorf("keychain key = %q, want %q", b.keys.key, secretKey)
 	}
 	if !strings.Contains(b.out.String(), b.file.Path) {
 		t.Errorf("output = %q, want it to name %s", b.out.String(), b.file.Path)
@@ -245,8 +260,11 @@ func TestInstallWithoutHeadlessLeavesTheKeyInTheKeychain(t *testing.T) {
 		t.Fatalf("Execute(install) failed: %v", err)
 	}
 
-	if b.file.Exists() || b.keys.key != secretKey {
-		t.Errorf("agent install left file existing = %v and keychain key = %q, want the keychain untouched", b.file.Exists(), b.keys.key)
+	if b.file.Exists() {
+		t.Error("key file exists, want the keychain untouched")
+	}
+	if b.keys.key != secretKey {
+		t.Errorf("keychain key = %q, want %q", b.keys.key, secretKey)
 	}
 }
 
@@ -261,8 +279,11 @@ func TestPairOnAHeadlessInstallWritesTheKeyFile(t *testing.T) {
 	}
 
 	got, err := b.file.Key(t.Context())
-	if err != nil || got != secretKey {
-		t.Errorf("key file holds %q, %v, want the new key", got, err)
+	if err != nil {
+		t.Fatalf("Key() = %v", err)
+	}
+	if got != secretKey {
+		t.Errorf("key file holds %q, want %q", got, secretKey)
 	}
 	if b.keys.key != "" {
 		t.Errorf("keychain holds %q, want none", b.keys.key)
