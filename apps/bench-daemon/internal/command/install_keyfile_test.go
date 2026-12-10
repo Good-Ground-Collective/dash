@@ -45,13 +45,14 @@ func TestInstallHeadlessMovesTheKeyIntoTheKeyFile(t *testing.T) {
 	if b.keys.key != "" {
 		t.Errorf("keychain still holds %q, want the item deleted", b.keys.key)
 	}
-	info, err := os.Stat(b.file.Path)
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("key file mode = %v, %v, want 0600", info.Mode().Perm(), err)
-	}
-	directory, err := os.Stat(filepath.Dir(b.file.Path))
-	if err != nil || directory.Mode().Perm() != 0o700 {
-		t.Errorf("key directory mode = %v, %v, want 0700", directory.Mode().Perm(), err)
+	for path, want := range map[string]os.FileMode{b.file.Path: 0o600, filepath.Dir(b.file.Path): 0o700} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatalf("Stat(%s) = %v", path, err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("mode of %s = %v, want %v", path, got, want)
+		}
 	}
 	if strings.Contains(b.out.String(), secretKey) {
 		t.Errorf("output shows the key: %q", b.out.String())
@@ -118,6 +119,29 @@ func TestInstallHeadlessOnALockedKeychainChangesNothing(t *testing.T) {
 	}
 	if len(b.services.Commands()) != 0 {
 		t.Errorf("a refused install ran %q, want no commands", b.services.Commands())
+	}
+}
+
+func TestInstallHeadlessKeepsTheKeychainItemWhenHandingTheKeyFileToTheUserFails(t *testing.T) {
+	b := newKeyFileBench(t)
+	b.chowns.err = errors.New("chown: operation not permitted")
+
+	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
+
+	if err == nil {
+		t.Fatal("Execute(install --headless) = nil, want the chown failure")
+	}
+	if strings.Contains(err.Error(), secretKey) {
+		t.Errorf("error %q shows the key", err)
+	}
+	if b.keys.key != secretKey {
+		t.Errorf("keychain holds %q, want the item left in place", b.keys.key)
+	}
+	if b.file.Exists() {
+		t.Error("the key file was left behind after the hand-over failed")
+	}
+	if _, statErr := os.Stat(b.launchDaemon.UnitPath()); statErr == nil {
+		t.Error("a failed install wrote the LaunchDaemon plist")
 	}
 }
 

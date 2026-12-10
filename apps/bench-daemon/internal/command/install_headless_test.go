@@ -23,11 +23,12 @@ type chownCall struct {
 
 type chownRecorder struct {
 	calls []chownCall
+	err   error
 }
 
 func (c *chownRecorder) chown(path string, uid, gid int) error {
 	c.calls = append(c.calls, chownCall{path, uid, gid})
-	return nil
+	return c.err
 }
 
 func (c *chownRecorder) paths() []string {

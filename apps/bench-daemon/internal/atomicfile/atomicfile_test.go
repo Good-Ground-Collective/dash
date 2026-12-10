@@ -3,6 +3,7 @@ package atomicfile_test
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
@@ -45,5 +46,42 @@ func TestWriteFailsWhenTheFolderCannotBeCreated(t *testing.T) {
 
 	if err := atomicfile.Write(filepath.Join(blocker, "x.json"), []byte("x"), 0o600); err == nil {
 		t.Error("Write() under a file = nil, want an error")
+	}
+}
+
+func TestWriteIgnoresALinkAtTheOldPredictableName(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "state.json")
+	sentinel := filepath.Join(t.TempDir(), "sentinel")
+	if err := os.WriteFile(sentinel, []byte("untouched"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(dir, "."+filepath.Base(target)+"."+strconv.Itoa(os.Getpid())+".tmp")
+	if err := os.Symlink(sentinel, old); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := atomicfile.Write(target, []byte("new"), 0o600); err != nil {
+		t.Fatalf("Write() = %v", err)
+	}
+
+	content, err := os.ReadFile(sentinel)
+	info, statErr := os.Stat(sentinel)
+	if err != nil || statErr != nil || string(content) != "untouched" || info.Mode().Perm() != 0o644 {
+		t.Errorf("sentinel = %q, %v, mode %v, want it unchanged", content, err, info.Mode().Perm())
+	}
+	got, err := os.ReadFile(target)
+	targetInfo, statErr := os.Stat(target)
+	if err != nil || statErr != nil || string(got) != "new" || targetInfo.Mode().Perm() != 0o600 {
+		t.Errorf("target = %q, %v, want new content with mode 0600", got, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != "state.json" && entry.Name() != filepath.Base(old) {
+			t.Errorf("stray file %q left in the folder", entry.Name())
+		}
 	}
 }

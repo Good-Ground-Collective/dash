@@ -28,12 +28,12 @@ func (s *Store) PreferFile() {
 	s.preferFile = s.file != nil
 }
 
-// MoveToFile moves the key from the keychain into the file and deletes the
-// keychain item, so a service that cannot reach the keychain can read it. It
+// CopyToFile copies the key from the keychain into the file, leaving the
+// keychain item in place so a failure later in the install loses nothing. It
 // reports false, touching nothing, when the file already exists. It returns
-// the keychain's error, such as keychain.ErrLocked or keychain.ErrNoKey, before
-// writing anything when the key cannot be read.
-func (s *Store) MoveToFile(ctx context.Context) (bool, error) {
+// the keychain's error, such as keychain.ErrLocked or keychain.ErrNoKey,
+// before writing anything when the key cannot be read.
+func (s *Store) CopyToFile(ctx context.Context) (bool, error) {
 	if s.file == nil {
 		return false, ErrNoKeyFile
 	}
@@ -48,9 +48,26 @@ func (s *Store) MoveToFile(ctx context.Context) (bool, error) {
 	if err := s.file.SaveKey(ctx, key); err != nil {
 		return false, err
 	}
-
-	if err := s.keychain.DeleteKey(ctx); err != nil && !errors.Is(err, keychain.ErrNoKey) {
-		return true, fmt.Errorf("the key is now in %s but the keychain item was not removed: %w", s.FilePath(), err)
-	}
 	return true, nil
+}
+
+// DiscardFile removes the key file a CopyToFile wrote, when the install that
+// wanted it failed. A file that is already gone is not an error.
+func (s *Store) DiscardFile(ctx context.Context) error {
+	if s.file == nil {
+		return ErrNoKeyFile
+	}
+	if err := s.file.DeleteKey(ctx); err != nil && !errors.Is(err, keychain.ErrNoKey) {
+		return err
+	}
+	return nil
+}
+
+// ForgetKeychainKey deletes the keychain item once the key file is safely in
+// the user's hands. A keychain with no item is not an error.
+func (s *Store) ForgetKeychainKey(ctx context.Context) error {
+	if err := s.keychain.DeleteKey(ctx); err != nil && !errors.Is(err, keychain.ErrNoKey) {
+		return fmt.Errorf("the key is now in %s but the keychain item was not removed: %w", s.FilePath(), err)
+	}
+	return nil
 }

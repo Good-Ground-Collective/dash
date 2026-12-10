@@ -12,8 +12,11 @@ import (
 
 // moveKeyToFile is what a headless install does before it changes anything:
 // the LaunchDaemon cannot read the login keychain, so the key moves into the
-// key file, which stays with the user the daemon runs as. A locked keychain
-// stops the install with the unlock command and leaves the bench as it was.
+// key file, which stays with the user the daemon runs as. It copies the key,
+// hands the file to the user, and only then deletes the keychain item, so a
+// failed hand-over removes the copy and leaves the key where it was. A locked
+// keychain stops the install with the unlock command and leaves the bench as
+// it was.
 // With dryRun it says what it would do and touches nothing.
 func (d *Daemon) moveKeyToFile(ctx context.Context, installer *service.Installer, dryRun bool) error {
 	if d.HeadlessKeys == nil {
@@ -27,20 +30,27 @@ func (d *Daemon) moveKeyToFile(ctx context.Context, installer *service.Installer
 	}
 
 	created := missingDirectories(filepath.Dir(path))
-	moved, moveErr := d.HeadlessKeys.MoveToFile(ctx)
-	if !moved && moveErr != nil {
-		return d.keyNotMoved(moveErr)
+	copied, err := d.HeadlessKeys.CopyToFile(ctx)
+	if !copied && err != nil {
+		return d.keyNotMoved(err)
 	}
 
 	if err := installer.HandToUser(false, append(created, path)...); err != nil {
+		if copied {
+			if discardErr := d.HeadlessKeys.DiscardFile(ctx); discardErr != nil {
+				return errors.Join(err, discardErr)
+			}
+		}
 		return err
 	}
-	if moveErr != nil {
-		return moveErr
+	if !copied {
+		return nil
 	}
-	if moved {
-		d.say("Moved the bench key from the login keychain to %s.", path)
+
+	if err := d.HeadlessKeys.ForgetKeychainKey(ctx); err != nil {
+		return fmt.Errorf("%w; run `%s` again after removing it", err, service.HeadlessInstallCommand)
 	}
+	d.say("Moved the bench key from the login keychain to %s.", path)
 	return nil
 }
 

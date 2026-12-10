@@ -240,10 +240,11 @@ you had one, and refuses to run without root.
 A LaunchDaemon cannot read your login keychain: macOS keeps that keychain
 unlocked only for the security session that unlocked it, so unlocking it over
 SSH never reaches a system-domain job. So the install moves the bench key out
-of the keychain. It reads the key from your login keychain, writes it to
+of the keychain. It reads the key from your login keychain, copies it to
 `bench-daemon/bench-api-key` in your config directory (mode 0600, in a 0700
-directory, owned by you, not root) and then deletes the keychain item, all
-before it writes the plist. Unlock the keychain in the same shell first:
+directory), hands the file to you (not root), and only then deletes the
+keychain item, all before it writes the plist. If handing the file over
+fails, install removes the copy and leaves the keychain item in place. Unlock the keychain in the same shell first:
 
 ```sh
 security unlock-keychain ~/Library/Keychains/login.keychain-db

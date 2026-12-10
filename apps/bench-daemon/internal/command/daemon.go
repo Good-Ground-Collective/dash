@@ -48,9 +48,16 @@ type HeadlessKeys interface {
 	// FilePath is where the key file is.
 	FilePath() string
 
-	// MoveToFile moves the key from the login keychain into the key file and
-	// reports whether it did; it moves nothing when the file already exists.
-	MoveToFile(ctx context.Context) (bool, error)
+	// CopyToFile copies the key from the login keychain into the key file and
+	// reports whether it did; it copies nothing when the file already exists.
+	// The keychain item stays until ForgetKeychainKey.
+	CopyToFile(ctx context.Context) (bool, error)
+
+	// DiscardFile removes the key file CopyToFile wrote.
+	DiscardFile(ctx context.Context) error
+
+	// ForgetKeychainKey deletes the login keychain's item for the key.
+	ForgetKeychainKey(ctx context.Context) error
 
 	// PreferFile makes the next pairing write the key file, not the keychain.
 	PreferFile()
@@ -60,8 +67,8 @@ type HeadlessKeys interface {
 type Daemon struct {
 	Keys KeyStore
 
-	// HeadlessKeys moves and pairs the key into a file for a headless
-	// install. Nil where the operating system has no headless install.
+	// HeadlessKeys moves and pairs the key into a file. It does so only when
+	// HeadlessService is also set (a headless install on macOS).
 	HeadlessKeys HeadlessKeys
 
 	Settings settings.File

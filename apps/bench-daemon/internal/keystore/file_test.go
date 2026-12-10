@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -135,87 +136,148 @@ func TestUnpairDeletesTheKeyFile(t *testing.T) {
 	}
 }
 
-func TestMoveToFileMovesTheKeyAndDeletesTheKeychainItem(t *testing.T) {
+func TestCopyToFileCopiesTheKeyAndLeavesTheKeychainItem(t *testing.T) {
 	store, keys, file := newKeyFileStore(t)
 	keys.key = key
 
-	moved, err := store.MoveToFile(t.Context())
+	copied, err := store.CopyToFile(t.Context())
 
-	if err != nil || !moved {
-		t.Fatalf("MoveToFile() = %v, %v, want true, nil", moved, err)
+	if err != nil || !copied {
+		t.Fatalf("CopyToFile() = %v, %v, want true, nil", copied, err)
 	}
-	if got, _ := file.Key(t.Context()); got != key || keys.key != "" {
-		t.Errorf("file key = %q, keychain key = %q, want the key in the file only", got, keys.key)
+	if got, _ := file.Key(t.Context()); got != key || keys.key != key || keys.deletes != 0 {
+		t.Errorf("file key = %q, keychain key = %q after %d deletes, want the key in both", got, keys.key, keys.deletes)
 	}
 }
 
-func TestMoveToFileOnALockedKeychainWritesNothing(t *testing.T) {
+func TestForgetKeychainKeyDeletesTheItem(t *testing.T) {
+	store, keys, _ := newKeyFileStore(t)
+	keys.key = key
+
+	if err := store.ForgetKeychainKey(t.Context()); err != nil {
+		t.Fatalf("ForgetKeychainKey() = %v", err)
+	}
+	if keys.key != "" {
+		t.Errorf("keychain key = %q, want the item deleted", keys.key)
+	}
+}
+
+func TestForgetKeychainKeyIgnoresAMissingItem(t *testing.T) {
+	store, keys, _ := newKeyFileStore(t)
+	keys.deleteErr = keychain.ErrNoKey
+
+	if err := store.ForgetKeychainKey(t.Context()); err != nil {
+		t.Errorf("ForgetKeychainKey() = %v, want nil", err)
+	}
+}
+
+func TestDiscardFileRemovesTheCopy(t *testing.T) {
+	store, keys, file := newKeyFileStore(t)
+	keys.key = key
+	if _, err := store.CopyToFile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.DiscardFile(t.Context()); err != nil || file.Exists() {
+		t.Errorf("DiscardFile() = %v with file existing = %v, want nil and no file", err, file.Exists())
+	}
+	if err := store.DiscardFile(t.Context()); err != nil {
+		t.Errorf("DiscardFile() on a missing file = %v, want nil", err)
+	}
+}
+
+func TestCopyToFileOnALockedKeychainWritesNothing(t *testing.T) {
 	store, keys, file := newKeyFileStore(t)
 	keys.key = key
 	keys.readErr = keychain.ErrLocked
 
-	moved, err := store.MoveToFile(t.Context())
+	copied, err := store.CopyToFile(t.Context())
 
-	if moved || !errors.Is(err, keychain.ErrLocked) {
-		t.Errorf("MoveToFile() = %v, %v, want false and keychain.ErrLocked", moved, err)
+	if copied || !errors.Is(err, keychain.ErrLocked) {
+		t.Errorf("CopyToFile() = %v, %v, want false and keychain.ErrLocked", copied, err)
 	}
 	if _, statErr := os.Stat(filepath.Dir(file.Path)); statErr == nil {
-		t.Error("a refused move created the key directory")
+		t.Error("a refused copy created the key directory")
 	}
 	if keys.key != key || keys.deletes != 0 {
 		t.Errorf("keychain key = %q after %d deletes, want the item left in place", keys.key, keys.deletes)
 	}
 }
 
-func TestMoveToFileWithoutAKeyReportsNoKey(t *testing.T) {
+func TestCopyToFileWithoutAKeyReportsNoKey(t *testing.T) {
 	store, _, file := newKeyFileStore(t)
 
-	moved, err := store.MoveToFile(t.Context())
+	copied, err := store.CopyToFile(t.Context())
 
-	if moved || !errors.Is(err, keychain.ErrNoKey) || file.Exists() {
-		t.Errorf("MoveToFile() = %v, %v with file existing = %v, want false and keychain.ErrNoKey", moved, err, file.Exists())
+	if copied || !errors.Is(err, keychain.ErrNoKey) || file.Exists() {
+		t.Errorf("CopyToFile() = %v, %v with file existing = %v, want false and keychain.ErrNoKey", copied, err, file.Exists())
 	}
 }
 
-func TestMoveToFileWhenTheFileExistsLeavesTheKeychainAlone(t *testing.T) {
+func TestCopyToFileWhenTheFileExistsLeavesTheKeychainAlone(t *testing.T) {
 	store, keys, file := newKeyFileStore(t)
 	if err := file.SaveKey(t.Context(), key); err != nil {
 		t.Fatal(err)
 	}
 
-	moved, err := store.MoveToFile(t.Context())
+	copied, err := store.CopyToFile(t.Context())
 
-	if moved || err != nil {
-		t.Errorf("MoveToFile() = %v, %v, want false, nil", moved, err)
+	if copied || err != nil {
+		t.Errorf("CopyToFile() = %v, %v, want false, nil", copied, err)
 	}
 	if keys.reads != 0 || keys.deletes != 0 {
 		t.Errorf("keychain read %d times and deleted %d times, want untouched", keys.reads, keys.deletes)
 	}
 }
 
-func TestMoveToFileKeepsTheKeyInTheFileWhenTheKeychainItemWillNotDelete(t *testing.T) {
-	store, keys, file := newKeyFileStore(t)
+func TestForgetKeychainKeyNamesTheLeftoverItemWithoutTheKey(t *testing.T) {
+	store, keys, _ := newKeyFileStore(t)
 	keys.key = key
 	keys.deleteErr = errors.New("security: item is protected")
 
-	moved, err := store.MoveToFile(t.Context())
+	err := store.ForgetKeychainKey(t.Context())
 
-	if !moved || err == nil {
-		t.Fatalf("MoveToFile() = %v, %v, want true and an error naming the leftover item", moved, err)
-	}
-	if got, _ := file.Key(t.Context()); got != key {
-		t.Errorf("file key = %q, want the key kept in the file", got)
+	if err == nil || !strings.Contains(err.Error(), "keychain item was not removed") {
+		t.Fatalf("ForgetKeychainKey() = %v, want an error naming the leftover item", err)
 	}
 	if strings.Contains(err.Error(), key) {
 		t.Errorf("error %q shows the key", err)
 	}
 }
 
-func TestMoveToFileWithoutAKeyFileIsRefused(t *testing.T) {
+func TestCopyToFileWithoutAKeyFileIsRefused(t *testing.T) {
 	store := keystore.New(&fakeKeychain{key: key}, nil)
 
-	if _, err := store.MoveToFile(t.Context()); !errors.Is(err, keystore.ErrNoKeyFile) {
-		t.Errorf("MoveToFile() = %v, want keystore.ErrNoKeyFile", err)
+	if _, err := store.CopyToFile(t.Context()); !errors.Is(err, keystore.ErrNoKeyFile) {
+		t.Errorf("CopyToFile() = %v, want keystore.ErrNoKeyFile", err)
+	}
+}
+
+func TestSaveKeyDoesNotFollowALinkAtTheOldTemporaryName(t *testing.T) {
+	file := keystore.File{Path: filepath.Join(t.TempDir(), "bench-daemon", "bench-api-key")}
+	if err := os.MkdirAll(filepath.Dir(file.Path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(t.TempDir(), "sentinel")
+	if err := os.WriteFile(sentinel, []byte("untouched"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(filepath.Dir(file.Path), "."+filepath.Base(file.Path)+"."+strconv.Itoa(os.Getpid())+".tmp")
+	if err := os.Symlink(sentinel, old); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.SaveKey(t.Context(), key); err != nil {
+		t.Fatalf("SaveKey() = %v", err)
+	}
+
+	content, err := os.ReadFile(sentinel)
+	info, statErr := os.Stat(sentinel)
+	if err != nil || statErr != nil || string(content) != "untouched" || info.Mode().Perm() != 0o644 {
+		t.Errorf("sentinel = %q, %v, mode %v, want it unchanged", content, err, info.Mode().Perm())
+	}
+	if got, _ := file.Key(t.Context()); got != key {
+		t.Errorf("file key = %q, want the key", got)
 	}
 }
 
