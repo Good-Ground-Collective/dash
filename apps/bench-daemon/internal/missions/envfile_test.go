@@ -464,3 +464,30 @@ func TestEnvFileValueIsRedactedFromSnapshotsInItsJSONEscapedForms(t *testing.T) 
 		})
 	}
 }
+
+func TestEnvFileValueThatBreaksTheSnapshotDropsTheReportWithAFixedReason(t *testing.T) {
+	const value = "12345678"
+	b := newBench(t)
+	b.printing(epicStatus(t, `{"count":12345678}`), 0)
+	b.record("s1", "352", "example/widgets")
+	b.working("s1")
+	b.writeEnv("COUNT="+value+"\n", 0o600)
+	relay := &syncBuffer{}
+	b.run(b.envReporter(t, relay))
+
+	waitFor(t, "the log", func() bool { return b.out.String() != "" })
+	settle()
+
+	const reason = "the snapshot could not be read once the environment file's values were redacted from it"
+	if got := strings.Count(b.out.String(), reason); got != 1 {
+		t.Errorf("output has the reason %d times, want once: %q", got, b.out.String())
+	}
+	if reports := b.server.MissionReports(); len(reports) != 0 {
+		t.Errorf("reports = %v, want none", reports)
+	}
+	for where, text := range map[string]string{"output": b.out.String(), "relay.log": relay.String()} {
+		if strings.Contains(text, value) || strings.Contains(text, "not a version 1") {
+			t.Errorf("%s leaks the value or the parser's text: %s", where, text)
+		}
+	}
+}

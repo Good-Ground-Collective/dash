@@ -25,6 +25,9 @@ type ran struct {
 	Stderr     string
 	ExitStatus *int
 	Problem    string
+
+	// Redacted is true when redacting the environment file's values changed Stdout.
+	Redacted bool
 }
 
 // runStatus runs the command in the record's directory, never through a shell,
@@ -45,9 +48,12 @@ func runStatus(ctx context.Context, environment statusEnvironment, path string, 
 	process.WaitDelay = killedGrace
 
 	err := process.Run()
+	raw := stdout.kept.String()
+	redacted := environment.Redactor.redact(raw)
 	result := ran{
-		Stdout: []byte(environment.Redactor.redact(stdout.kept.String())),
-		Stderr: stderr.String(),
+		Stdout:   []byte(redacted),
+		Stderr:   stderr.String(),
+		Redacted: redacted != raw,
 	}
 
 	var exited *exec.ExitError
