@@ -149,7 +149,7 @@ func TestInstallHeadlessOffMacIsRefused(t *testing.T) {
 func TestInstallWithoutHeadlessReplacesAnInstalledDaemon(t *testing.T) {
 	b := newLaunchdBench(t, true)
 	b.pair(t)
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 
 	if err := b.daemon.Execute(t.Context(), []string{"install"}); err != nil {
 		t.Fatalf("Execute(install) failed: %v", err)
@@ -166,7 +166,7 @@ func TestInstallWithoutHeadlessReplacesAnInstalledDaemon(t *testing.T) {
 func TestInstallAsRootOverAHeadlessDaemonChecksOnlyTheSavedPairing(t *testing.T) {
 	b := newLaunchdBench(t, true)
 	b.pair(t)
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 	b.keys.failReads(errLocked)
 	reads := b.keys.readCount()
 
@@ -181,7 +181,7 @@ func TestInstallAsRootOverAHeadlessDaemonChecksOnlyTheSavedPairing(t *testing.T)
 
 func TestInstallAsRootOverAHeadlessDaemonRefusesAnUnpairedBench(t *testing.T) {
 	b := newLaunchdBench(t, true)
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 
 	err := b.daemon.Execute(t.Context(), []string{"install"})
 
@@ -196,7 +196,7 @@ func TestInstallAsRootOverAHeadlessDaemonRefusesAnUnpairedBench(t *testing.T) {
 func TestInstallAsRootOverAHeadlessDaemonHandsEveryWrittenPathToTheUser(t *testing.T) {
 	b := newLaunchdBench(t, true)
 	b.pair(t)
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 	logs := filepath.Join(b.dir, "Library", "Logs", "bench-daemon")
 	logFile := filepath.Join(logs, "bench-daemon.log")
 	writeUnit(t, logFile)
@@ -233,7 +233,7 @@ func TestInstallWithoutRootHandsNothingToAnyone(t *testing.T) {
 func TestInstallWithoutRootOverAHeadlessDaemonSaysToUseSudoForAgentMode(t *testing.T) {
 	b := newLaunchdBench(t, false)
 	b.pair(t)
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 
 	err := b.daemon.Execute(t.Context(), []string{"install"})
 
@@ -301,7 +301,7 @@ func TestUninstallRemovesAHeadlessDaemonItsLogsAndTheHooksMarker(t *testing.T) {
 func TestUninstallOfAHeadlessDaemonWithoutRootSaysToUseSudo(t *testing.T) {
 	b := newLaunchdBench(t, false)
 	b.pair(t)
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 
 	err := b.daemon.Execute(t.Context(), []string{"uninstall"})
 

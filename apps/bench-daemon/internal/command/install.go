@@ -87,7 +87,7 @@ func (d *Daemon) checkPaired(ctx context.Context, installer *service.Installer) 
 // remove. With dryRun it prints what it would run and remove and changes
 // nothing.
 func (d *Daemon) Uninstall(ctx context.Context, dryRun bool) error {
-	installer := d.installedService()
+	installer := d.serviceToUninstall()
 	if installer == nil {
 		return d.serviceUnavailable()
 	}
@@ -95,6 +95,17 @@ func (d *Daemon) Uninstall(ctx context.Context, dryRun bool) error {
 		return err
 	}
 	return d.clearServiceMarker(dryRun)
+}
+
+// serviceToUninstall is installedService, except that a headless service file
+// that cannot be read is not taken for an absent one when this account has no
+// agent installed: its Uninstall refuses.
+func (d *Daemon) serviceToUninstall() *service.Installer {
+	noAgent := d.Service == nil || !d.Service.Installed()
+	if noAgent && d.HeadlessService != nil && errors.Is(d.HeadlessService.Conflict(), service.ErrUnitUnreadable) {
+		return d.HeadlessService
+	}
+	return d.installedService()
 }
 
 func (d *Daemon) markServiceInstalled(installer *service.Installer, dryRun bool) error {

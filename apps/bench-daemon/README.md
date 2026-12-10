@@ -42,9 +42,10 @@ speaks for it to Dash. It is a Go module that reads and writes the messages in
 - `sudo bench-daemon install --headless` is the macOS install for a bench
   nobody is logged in on, such as a Mac reached over SSH. It installs a
   LaunchDaemon that runs as you and starts at boot (see Running headless on
-  a Mac). Installing either mode replaces the other, so a bench never has
-  both; going back to the agent is `sudo bench-daemon install`, because
-  removing the daemon needs root.
+  a Mac). Installing either mode replaces the other one of your own, so a
+  bench never has both; going back to the agent is
+  `sudo bench-daemon install`, because removing the daemon needs root. On a
+  Mac shared by several accounts, see Shared Macs below.
 - `bench-daemon uninstall` stops the service and removes what `install` wrote,
   including the logs and `bench-daemon.json`, so the hooks' relay sends again.
   It leaves the pairing alone. It also takes `--dry-run`. Removing a headless
@@ -272,6 +273,18 @@ installed and says so. If the daemon is not running, `status` tells you to run
 A laptop keeps the LaunchAgent, which needs no `sudo` and stops at logout.
 `--headless` is macOS only; a Linux service already starts at boot once
 lingering is on.
+
+#### Shared Macs
+
+A Mac has one headless service. `sudo bench-daemon install --headless` refuses
+when another account owns it, names that account, changes nothing, and says to
+run `sudo bench-daemon uninstall` from that account first. `bench-daemon
+install` (the agent) leaves another account's headless service running, and
+`status` says in one line that it is there. If the service's plist cannot be
+read, so its owner is unknown, install stops, and so does uninstall unless
+this account has its own agent to remove. Both print how to check the owner
+with `sudo plutil -p` and, only if it is yours or abandoned, remove it as
+root.
 
 ## Forwarding heartbeats
 

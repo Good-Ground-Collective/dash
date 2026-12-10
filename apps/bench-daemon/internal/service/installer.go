@@ -62,15 +62,49 @@ type Installer struct {
 	PollInterval time.Duration
 }
 
-// Installed reports whether the service file exists.
-func (i Installer) Installed() bool {
-	_, err := os.Stat(i.Definition.UnitPath())
-	return err == nil
+// Conflict says whether the service file is not this account's, for a
+// definition whose file is shared by every account on the machine. It is nil
+// for any other definition and when the file is absent or this account's.
+func (i Installer) Conflict() error {
+	return conflict(i.Definition)
 }
 
-// Running reports whether the service manager says the service's process is
-// running, not merely that its file exists.
+// sharedDefinition is a Definition whose service file is shared by every
+// account on the machine, so it can belong to another account.
+type sharedDefinition interface {
+	// Conflict is nil when the file is absent or this account's, a
+	// *ForeignServiceError when it is another account's, and an error wrapping
+	// ErrUnitUnreadable when its owner cannot be told.
+	Conflict() error
+}
+
+var _ sharedDefinition = LaunchDaemon{}
+
+func conflict(definition Definition) error {
+	shared, ok := definition.(sharedDefinition)
+	if !ok {
+		return nil
+	}
+	return shared.Conflict()
+}
+
+// Installed reports whether this account's service file exists. A shared file
+// that belongs to another account, or whose owner is unknown, is not this
+// account's service.
+func (i Installer) Installed() bool {
+	if _, err := os.Stat(i.Definition.UnitPath()); err != nil {
+		return false
+	}
+	return i.Conflict() == nil
+}
+
+// Running reports whether the service manager says this account's service
+// process is running, not merely that its file exists. A shared service that
+// is another account's is not.
 func (i Installer) Running(ctx context.Context) bool {
+	if i.Conflict() != nil {
+		return false
+	}
 	output, err := i.Runner.Run(ctx, i.Definition.RunningCheck())
 	return i.Definition.IsRunning(output, err)
 }
@@ -89,6 +123,9 @@ func (i Installer) Running(ctx context.Context) bool {
 func (i Installer) Install(ctx context.Context, dryRun bool) error {
 	if err := i.requireRoot(i.Definition, dryRun, i.installCommand()); err != nil {
 		return err
+	}
+	if err := i.Conflict(); err != nil {
+		return i.withRemovalAdvice(i.Definition, err)
 	}
 	unit, err := i.Definition.Render()
 	if err != nil {
@@ -203,11 +240,14 @@ func (i Installer) notRunning(err error, outside *SessionCheck) error {
 // Uninstall stops the service and deletes the service file and the logs. With
 // dryRun it prints the commands and paths instead and changes nothing.
 func (i Installer) Uninstall(ctx context.Context, dryRun bool) error {
+	if err := i.Conflict(); errors.Is(err, ErrUnitUnreadable) {
+		return i.withRemovalAdvice(i.Definition, err)
+	}
 	if !i.Installed() {
 		i.say("The service is not installed. Nothing to remove.")
 		return nil
 	}
-	if err := i.requireRoot(i.Definition, dryRun, "sudo bench-daemon uninstall"); err != nil {
+	if err := i.requireRoot(i.Definition, dryRun, UninstallCommand); err != nil {
 		return err
 	}
 
@@ -302,6 +342,15 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 	if _, err := os.Stat(path); err != nil {
 		return nil
 	}
+	err := conflict(i.Other)
+	var foreign *ForeignServiceError
+	if errors.As(err, &foreign) {
+		i.say("Left the %s service at %s alone: it belongs to the account %q.", i.Other.Mode(), foreign.Path, foreign.Account)
+		return nil
+	}
+	if err != nil {
+		return i.withRemovalAdvice(i.Other, err)
+	}
 	if err := i.requireRoot(i.Other, dryRun, i.installCommand()); err != nil {
 		return fmt.Errorf("the %s service at %s must be replaced: %w", i.Other.Mode(), path, err)
 	}
@@ -315,6 +364,19 @@ func (i Installer) replaceOther(ctx context.Context, dryRun bool) error {
 	}
 	i.runBestEffort(ctx, dryRun, i.Other.AfterRemoveCommands())
 	return nil
+}
+
+// withRemovalAdvice adds to an unreadable service file's error the commands
+// that check its owner and then remove it, which neither install nor uninstall
+// can do for a file whose owner is unknown. Any other error is returned as it
+// is.
+func (i Installer) withRemovalAdvice(definition Definition, err error) error {
+	if !errors.Is(err, ErrUnitUnreadable) {
+		return err
+	}
+	return fmt.Errorf("%w; its owner is unknown, so check it with `sudo plutil -p %s`; "+
+		"only if it is yours or abandoned, remove it as root with `sudo %s` and `sudo rm %s`",
+		err, definition.UnitPath(), commandText(definition.StopCommands()), definition.UnitPath())
 }
 
 func (i Installer) stopRunning(ctx context.Context, dryRun bool) error {

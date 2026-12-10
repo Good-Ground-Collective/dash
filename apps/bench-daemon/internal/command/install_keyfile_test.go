@@ -272,7 +272,7 @@ func TestPairOnAHeadlessInstallWritesTheKeyFile(t *testing.T) {
 	server := newServer(t, dashtest.Options{})
 	b := newKeyFileBench(t)
 	b.keys.key = ""
-	writeUnit(t, b.launchDaemon.UnitPath())
+	writeDaemon(t, b.launchDaemon)
 
 	if err := b.daemon.Pair(t.Context(), server.URL); err != nil {
 		t.Fatalf("Pair() failed: %v", err)
