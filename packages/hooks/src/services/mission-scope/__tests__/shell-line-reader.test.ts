@@ -69,6 +69,19 @@ describe('ShellLineReader redirections', () => {
     expect(read?.operator).toBe('');
   });
 
+  it.each<[string, string[]]>([
+    ['a "2">err', ['a', '2']],
+    ['a 2&>out', ['a', '2']],
+    ['a 2&>>out', ['a', '2']],
+    ['a x2>err', ['a', 'x2']],
+    ['a 2> err', ['a']],
+  ])(
+    'drops a number only before a descriptor redirection in %j',
+    (source, words) => {
+      expect(ShellLineReader.simpleCommand(source, 0)?.words).toEqual(words);
+    },
+  );
+
   it('keeps reading after a redirection up to the next operator', () => {
     expect(ShellLineReader.simpleCommand('a 2>&1 | tail -3', 0)).toEqual({
       words: ['a'],

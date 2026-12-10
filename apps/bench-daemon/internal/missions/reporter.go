@@ -22,6 +22,8 @@ const (
 	defaultRejectedWait = 10 * time.Minute
 )
 
+const redactedSnapshotProblem = "the snapshot could not be read once the environment file's values were redacted from it"
+
 // Reporter sends Mission Control the status of each mission running on this
 // bench, as the hooks' relay does: for every distinct repository, kind and ID
 // among the scope records of sessions still at work it runs
@@ -111,8 +113,8 @@ func (r *Reporter) sleep(ctx context.Context) bool {
 func (r *Reporter) pass(ctx context.Context) {
 	environment := newStatusEnvironment(r.Runner.Environ(), r.envFile.read(r.EnvFilePath, r.EnvFileOwner, r.log))
 	finder := r.Runner
-	if environment.FilePath != "" {
-		finder.Path = environment.FilePath
+	if environment.SearchPath != "" {
+		finder.Path = environment.SearchPath
 	}
 	path, err := finder.Locate(program)
 	if err != nil {
@@ -181,6 +183,10 @@ func (r *Reporter) report(ctx context.Context, environment statusEnvironment, pa
 
 	message, err := envelope(record, result.Stdout, r.now())
 	if err != nil {
+		if result.Redacted {
+			r.fail(key, record, result, redactedSnapshotProblem+exitNote(result))
+			return
+		}
 		r.fail(key, record, result, err.Error()+exitNote(result))
 		return
 	}

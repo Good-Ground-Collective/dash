@@ -190,12 +190,12 @@ func unquote(value string) string {
 
 // statusEnvironment is what the `flight-rules mission status` command runs
 // with: the daemon's environment with the file's variables laid over it, the
-// PATH to find flight-rules in when the file sets one, and the means to keep
+// PATH value to find flight-rules in when the file sets one, and the means to keep
 // the file's values out of what the command prints.
 type statusEnvironment struct {
-	Env      []string
-	FilePath string
-	Redactor redactor
+	Env        []string
+	SearchPath string
+	Redactor   redactor
 }
 
 // newStatusEnvironment never touches the daemon's own process environment. The
@@ -221,7 +221,7 @@ func newStatusEnvironment(base []string, vars []envVar) statusEnvironment {
 		value := v.Value
 		if v.Name == "PATH" {
 			value = strings.NewReplacer("${PATH}", basePath, "$PATH", basePath).Replace(value)
-			result.FilePath = value
+			result.SearchPath = value
 		} else {
 			secrets = append(secrets, value)
 		}
