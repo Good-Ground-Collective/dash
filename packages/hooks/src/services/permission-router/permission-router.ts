@@ -243,6 +243,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
       const settled = await this.settle({
         call,
         question,
+        ask,
         fingerprint,
         interrupt: invocation.interrupt,
         watchAway: !(await SessionRole.isOrchestrator(ask.mailbox)),
@@ -269,16 +270,12 @@ export class MailboxPermissionRouter implements PermissionRouter {
   private async settle(props: {
     call: ToolCallInput;
     question: AgentQuestion;
+    ask: ClosedQuestion;
     fingerprint: string;
     interrupt: AbortSignal | undefined;
     watchAway: boolean;
   }): Promise<PermissionSettlement> {
-    const { call, question } = props;
-    const ask = {
-      mailbox: this.mailbox(call.sessionId),
-      questionId: question.id,
-      sessionId: call.sessionId,
-    };
+    const { call, question, ask } = props;
     const abort = new AbortController();
     const watchers = [
       this.pending.watchRun({
@@ -311,7 +308,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
             : AbortSignal.any([abort.signal, props.interrupt]),
       });
 
-      return await this.conclusion.conclude({ ...props, outcome, ask });
+      return await this.conclusion.conclude({ ...props, outcome });
     } finally {
       for (const watcher of watchers) {
         clearInterval(watcher);
