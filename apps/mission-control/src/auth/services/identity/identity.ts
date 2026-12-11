@@ -122,7 +122,8 @@ const globallyThrottledPaths = [
  * It keys on the client address, which isn't trusted behind the proxy, so it skips the setup and
  * recovery endpoints, each with its own process-wide throttle, and a bench's key poll, which the
  * device flow slows with `slow_down`. The limiter counts every allowed request as fresh activity,
- * so a poll every few seconds never lets its window lapse and would be refused once the polls reach `rateLimitMax`.
+ * so a poll every few seconds never lets its window lapse and would be refused once the polls pass
+ * `rateLimitMax`.
  */
 export class BetterAuthIdentity implements Identity {
   readonly auth: Auth;
