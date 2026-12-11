@@ -6,10 +6,12 @@ import type {
 } from '#lib/objectives/mission/mission-rows.ts';
 import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import { MissionWording } from '#lib/objectives/mission/mission-wording.ts';
+import { QualifiedIssueId } from '#lib/objectives/mission/qualified-issue-id.ts';
 
 interface EpicGroup {
   id: string;
   key: string;
+  url: string | null;
   title: string | null;
   href: string | null;
   members: BucketedItem[];
@@ -29,7 +31,10 @@ export class MissionEpicOrder {
     const { epicInFlight } = props;
     const epics = MissionEpicOrder.groups(props);
     const nowIndex = epics.findIndex(
-      ({ key, hasTickets }) => hasTickets && key === epicInFlight,
+      (epic) =>
+        epic.hasTickets &&
+        epicInFlight !== null &&
+        MissionEpicOrder.names(epic, epicInFlight),
     );
     const nextKey =
       nowIndex < 0
@@ -51,7 +56,7 @@ export class MissionEpicOrder {
       return {
         id: epic.id,
         key: epic.key,
-        reference: MissionWording.reference(epic.key),
+        reference: MissionWording.reference(epic.key, props.repository),
         title: epic.title,
         href: epic.href,
         state,
@@ -78,7 +83,19 @@ export class MissionEpicOrder {
     );
   }
 
-  /** The initiative's epics in its order, then any epic the status names that Dash doesn't list, each with its items. An epic key belongs to one epic only, so two epics numbered alike never claim the same tickets. */
+  /** Whether an epic id from the status names this epic: for an epic Dash lists, a bare id by the last segment of the epic's URL and an `owner/repo#n` id by the repository and number in it; for one it doesn't, the id itself. */
+  private static names(
+    epic: { key: string; url: string | null },
+    epicId: string,
+  ): boolean {
+    if (epic.url === null) return epic.key === epicId;
+    if (QualifiedIssueId.parse(epicId) !== null) {
+      return QualifiedIssueId.matchesUrl(epicId, epic.url);
+    }
+    return epic.key === epicId;
+  }
+
+  /** The initiative's epics in its order, then any epic the status names that Dash doesn't list, each with its items. A bare epic id belongs to one epic only, so two epics numbered alike never claim the same tickets; a qualified id names its epic exactly. */
   private static groups(props: {
     initiative: InitiativeObjective;
     items: BucketedItem[];
@@ -89,23 +106,26 @@ export class MissionEpicOrder {
     const known = initiative.epics.map((epic) => ({
       id: epic.id,
       key: MissionEpicOrder.trailingKey(epic.url),
+      url: epic.url,
       title: epic.title,
       href: `/objectives/${encodeURIComponent(epic.id)}`,
       claims: claimants.has(epic.id),
       closed: epic.status === 'done',
     }));
-    const knownKeys = new Set(known.map(({ key }) => key));
     const unknown = [
       ...new Set(
         items
           .map(({ item }) => item.ticket.epicId)
-          .filter((id) => !knownKeys.has(id)),
+          .filter(
+            (id) => !known.some((epic) => MissionEpicOrder.names(epic, id)),
+          ),
       ),
     ]
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       .map((key) => ({
         id: `unlisted:${key}`,
         key,
+        url: null,
         title: null,
         href: null,
         claims: true,
@@ -113,9 +133,11 @@ export class MissionEpicOrder {
       }));
 
     return [...known, ...unknown].map(({ claims, closed, ...epic }) => {
-      const members = claims
-        ? items.filter(({ item }) => item.ticket.epicId === epic.key)
-        : [];
+      const members = items.filter(
+        ({ item }) =>
+          MissionEpicOrder.names(epic, item.ticket.epicId) &&
+          (claims || QualifiedIssueId.parse(item.ticket.epicId) !== null),
+      );
       const done = members.filter(({ bucket }) => bucket === 'done').length;
       return {
         ...epic,

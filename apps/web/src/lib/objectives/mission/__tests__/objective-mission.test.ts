@@ -126,7 +126,11 @@ describe('ObjectiveMission buckets', () => {
 describe('ObjectiveMission waiting and next', () => {
   it('lists the tickets waiting on you', () => {
     expect(Missions.running().waiting).toEqual([
-      { reference: '#45', title: 'Conflict rules for offline edits' },
+      {
+        id: '45',
+        reference: '#45',
+        title: 'Conflict rules for offline edits',
+      },
     ]);
   });
 
@@ -244,47 +248,28 @@ describe('ObjectiveMission open question', () => {
   });
 });
 
-describe('ObjectiveMission stop', () => {
-  const requestedAt = new Date('2026-12-05T10:05:00Z');
-  const now = new Date('2026-12-05T10:06:00Z');
-  const running = SampleMissions.running();
+describe('ObjectiveMission references across repositories', () => {
+  const ticket = (id: string) =>
+    SampleMissions.item({ id, action: 'human', epicId: id });
 
-  const withStop = (
-    stop: {
-      deliveredAt: Date | null;
-      expiredAt: Date | null;
-    } | null,
-  ) =>
-    new ObjectiveMission({
-      report: {
-        ...running,
-        stop: stop === null ? null : { requestedAt, ...stop },
-      },
-    }).stopRequest;
+  it('names a ticket of another repository by its repository, and one of its own by number, keeping rows apart by id', () => {
+    const report = SampleMissions.running({
+      next: [],
+      counts: { ...SampleMissions.running().status.counts, awaitingHuman: 2 },
+      awaitingHuman: [ticket('orchard/sync#9'), ticket('acme/api#9')],
+    });
 
-  it('can be asked for while no stop was made', () => {
-    const open = withStop(null);
-
-    expect(open.stateAt(now)).toBe('none');
-    expect(open.canAskAt(now)).toBe(true);
+    expect(new ObjectiveMission({ report }).waiting).toEqual([
+      { id: 'orchard/sync#9', reference: '#9', title: 'Ticket orchard/sync#9' },
+      { id: 'acme/api#9', reference: 'api#9', title: 'Ticket acme/api#9' },
+    ]);
   });
 
-  it('says requested, delivered or expired, and offers the button only when expired', () => {
-    const asked = withStop({ deliveredAt: null, expiredAt: null });
-    const sent = withStop({ deliveredAt: now, expiredAt: null });
-    const lapsed = withStop({ deliveredAt: null, expiredAt: now });
+  it('names a qualified epic by its repository too', () => {
+    const report = SampleMissions.running({
+      scope: { kind: 'epic', id: 'acme/api#2', title: 'API' },
+    });
 
-    expect([asked.stateAt(now), asked.canAskAt(now)]).toEqual([
-      'requested',
-      false,
-    ]);
-    expect([sent.stateAt(now), sent.canAskAt(now)]).toEqual([
-      'delivered',
-      false,
-    ]);
-    expect([lapsed.stateAt(now), lapsed.canAskAt(now)]).toEqual([
-      'expired',
-      true,
-    ]);
+    expect(new ObjectiveMission({ report }).epic).toBe('Epic api#2 API');
   });
 });

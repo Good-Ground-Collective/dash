@@ -1,0 +1,211 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "initiative",
+      "id": "12"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "initiative",
+        "id": "12",
+        "title": "Launch"
+      },
+      "epicInFlight": "42",
+      "complete": false,
+      "next": ["close", "remediate", "start"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 5,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 0,
+        "done": 1
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "2",
+            "title": "Ticket 2",
+            "status": "todo",
+            "epicId": "42"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "wave 0, no open blocker, epic is in flight"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "inFlight": [
+        {
+          "ticket": {
+            "id": "1",
+            "title": "Ticket 1",
+            "status": "done",
+            "epicId": "41"
+          },
+          "wave": 0,
+          "action": "close",
+          "pr": {
+            "number": 90,
+            "url": "https://github.com/orchard/sync/pull/90",
+            "state": "merged",
+            "isDraft": false,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "closed-with-stale-status",
+              "detail": "ticket is closed but still carries status \"in-review\""
+            }
+          ],
+          "excludedBy": "settled"
+        },
+        {
+          "ticket": {
+            "id": "4",
+            "title": "Ticket 4",
+            "status": "in-review",
+            "epicId": "42"
+          },
+          "wave": 0,
+          "action": "remediate",
+          "pr": {
+            "number": 91,
+            "url": "https://github.com/orchard/sync/pull/91",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "behind",
+              "detail": "branch is behind main"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "5",
+            "title": "Ticket 5",
+            "status": "in-review",
+            "epicId": "42"
+          },
+          "wave": 0,
+          "action": "wait",
+          "pr": {
+            "number": 92,
+            "url": "https://github.com/orchard/sync/pull/92",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "outdated-threads",
+              "detail": "2 unresolved threads are outdated"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "41",
+            "title": "A",
+            "status": "todo",
+            "epicId": "41"
+          },
+          "wave": 0,
+          "action": "close",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "epic-complete",
+              "detail": "every ticket of epic 41 is done; the epic is still open"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "43",
+            "title": "C",
+            "status": "in-progress",
+            "epicId": "43"
+          },
+          "wave": 0,
+          "action": "close",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "epic-complete",
+              "detail": "every ticket of epic 43 is done; the epic is still open"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [],
+      "done": [
+        {
+          "ticket": {
+            "id": "3",
+            "title": "Ticket 3",
+            "status": "done",
+            "epicId": "43"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "ticket is done"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "warnings": [],
+      "run": {
+        "goAhead": {
+          "givenAt": "2026-12-10T00:00:00Z",
+          "trustedLogins": ["review-bot[bot]"],
+          "baseBranch": "main",
+          "subset": null
+        },
+        "settled": [
+          {
+            "ticket": "1",
+            "action": "close",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "reason": "gave up",
+            "settledAt": "2026-12-07T11:00:00Z",
+            "holds": true
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,9 +1,14 @@
+import type {
+  MissionAction,
+  MissionReasonCode,
+  missionBuckets,
+} from '@good-ground-collective/agentic-communication-standards';
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
 import type { ChipTone } from '#lib/objectives/chip-tones.ts';
 import type { MissionEpicState } from '#lib/objectives/mission/mission-rows.ts';
+import { QualifiedIssueId } from '#lib/objectives/mission/qualified-issue-id.ts';
 
-export type MissionBucketKey =
-  'startable' | 'inFlight' | 'mergeable' | 'awaitingHuman' | 'blocked' | 'done';
+export type MissionBucketKey = (typeof missionBuckets)[number];
 
 export type MissionState = 'running' | 'waiting' | 'complete';
 
@@ -69,41 +74,51 @@ const epicStateTones = {
   later: 'hint',
 } satisfies Record<MissionEpicState, ChipTone>;
 
-const actionLabels = new Map([
-  ['start', 'Start'],
-  ['merge', 'Merge'],
-  ['remediate', 'Fix'],
-  ['close', 'Close'],
-  ['wait', 'Wait for'],
-  ['human', 'Ask you about'],
-]);
+const actionLabels = {
+  start: 'Start',
+  merge: 'Merge',
+  remediate: 'Fix',
+  close: 'Close',
+  wait: 'Wait for',
+  human: 'Ask you about',
+} satisfies Partial<Record<MissionAction, string>>;
 
-const reasonWords = new Map([
-  ['policy-never', 'Never merged by policy'],
-  ['not-open', 'Pull request not open'],
-  ['draft', 'Still a draft'],
-  ['hold-label', 'Held by a label'],
-  ['no-reviewer-verdict', 'No reviewer verdict yet'],
-  ['verdict-not-approved', 'Review not approved'],
-  ['verdict-stale', 'Review is out of date'],
-  ['checks-pending', 'Checks still running'],
-  ['checks-failed', 'Checks failing'],
-  ['checks-truncated', 'Checks list cut short'],
-  ['unresolved-threads', 'Open review threads'],
-  ['conflicting', 'Merge conflicts'],
-  ['merge-state-unknown', 'Merge state unknown'],
-  ['merge-state-blocked', 'GitHub blocks the merge'],
-  ['behind', 'Behind the base branch'],
-  ['policy-ready', 'Approved and green'],
-  ['ready-to-start', 'Ready to start'],
-  ['ticket-done', 'Ticket is done'],
-  ['no-open-pr', 'No open pull request'],
-  ['in-review-without-pr', 'In review without a pull request'],
-  ['external-blocker', 'Blocked outside this epic'],
-  ['epic-not-in-flight', 'Epic not in flight'],
-  ['waiting-on-blocker', 'Waiting on another ticket'],
-  ['merged-pending-close', 'Merged, ticket still open'],
-]);
+const actionWords = new Map<string, string>(Object.entries(actionLabels));
+
+const reasonLabels = {
+  'policy-never': 'Never merged by policy',
+  'not-open': 'Pull request not open',
+  draft: 'Still a draft',
+  'hold-label': 'Held by a label',
+  'no-reviewer-verdict': 'No reviewer verdict yet',
+  'verdict-not-approved': 'Review not approved',
+  'verdict-stale': 'Review is out of date',
+  'checks-pending': 'Checks still running',
+  'checks-failed': 'Checks failing',
+  'checks-truncated': 'Checks list cut short',
+  'unresolved-threads': 'Open review threads',
+  conflicting: 'Merge conflicts',
+  'merge-state-unknown': 'Merge state unknown',
+  'merge-state-blocked': 'GitHub blocks the merge',
+  behind: 'Behind the base branch',
+  'policy-ready': 'Approved and green',
+  'ready-to-start': 'Ready to start',
+  'ticket-done': 'Ticket is done',
+  'no-open-pr': 'No open pull request',
+  'in-review-without-pr': 'In review without a pull request',
+  'external-blocker': 'Blocked outside this epic',
+  'epic-not-in-flight': 'Epic not in flight',
+  'waiting-on-blocker': 'Waiting on another ticket',
+  'merged-pending-close': 'Merged, ticket still open',
+  'outdated-threads': 'Outdated review threads',
+  'reviewer-usage-limit': 'Reviewer is at its usage limit',
+  'other-repository': 'Lives in another repository',
+  'closed-with-stale-status': 'Closed, status label out of date',
+  'epic-complete': 'Every ticket done, epic still open',
+  'wip-limit': 'Held back by the ticket limit',
+} satisfies Record<MissionReasonCode, string>;
+
+const reasonWords = new Map<string, string>(Object.entries(reasonLabels));
 
 /** The words the Mission panel uses for what flight-rules reports. */
 export class MissionWording {
@@ -142,7 +157,7 @@ export class MissionWording {
 
   /** The verb an agent action reads as, as a sentence's start: “Merge”, “Fix”, “Start”. */
   static actionLabel(action: string): string {
-    return actionLabels.get(action) ?? action;
+    return actionWords.get(action) ?? action;
   }
 
   /** A reason code in short words; a code flight-rules has not documented shows as itself. */
@@ -150,9 +165,18 @@ export class MissionWording {
     return reasonWords.get(code) ?? code;
   }
 
-  /** “#412” for a pull request or a numeric ticket id; a Jira key stays as it is. */
-  static reference(id: string | number): string {
+  /** “#412” for a pull request, a numeric ticket id or an `owner/repo#n` id in the mission's own repository, “repo#412” for an `owner/repo#n` id in another one; a Jira key stays as it is. */
+  static reference(
+    id: string | number,
+    repository: string | null = null,
+  ): string {
     const text = String(id);
+    const issue = QualifiedIssueId.parse(text);
+    if (issue !== null) {
+      return QualifiedIssueId.isIn(text, repository)
+        ? `#${issue.number}`
+        : `${issue.repository}#${issue.number}`;
+    }
     return /^\d+$/u.test(text) ? `#${text}` : text;
   }
 

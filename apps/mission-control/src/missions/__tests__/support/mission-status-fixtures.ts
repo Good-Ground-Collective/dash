@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
+import {
+  type MissionStatus,
+  missionStatus,
+} from '@good-ground-collective/agentic-communication-standards';
 
 /** The people and service accounts in the mission tests: Ada owns two benches, and Grace owns one. */
 export const missionIds = {
@@ -32,7 +35,7 @@ export class MissionStatusFixtures {
         ? {}
         : { repository: changes.repository ?? 'example/widgets' };
     return {
-      schemaVersion: '1.0',
+      schemaVersion: missionStatus.version,
       kind: 'mission.status',
       id: randomUUID(),
       emittedAt: changes.emittedAt ?? '2026-12-05T10:00:00Z',
@@ -68,6 +71,53 @@ export class MissionStatusFixtures {
           cycles: [],
           crossEpicEdges: [],
           warnings: [],
+        },
+      },
+    };
+  }
+
+  /** A snapshot whose only item has an action this version does not list and a qualified 200-character ticket id, in an epic whose id is qualified too. */
+  static futureMessage(): MissionStatus {
+    const report = MissionStatusFixtures.message();
+    const { status } = report.payload;
+    const qualified = `${'o'.repeat(39)}/${'r'.repeat(100)}#${'9'.repeat(59)}`;
+    const item = status.startable[0]!;
+
+    status.next = ['abandon'];
+    status.epicInFlight = qualified;
+    status.startable = [
+      {
+        ...item,
+        action: 'abandon',
+        ticket: { ...item.ticket, id: qualified, epicId: qualified },
+      },
+    ];
+    return report;
+  }
+
+  /** What flight-rules prints for `report`: its status with the `excludedBy` on each item and a stored `run`. */
+  static asPrinted(report: MissionStatus) {
+    const { status } = report.payload;
+
+    return {
+      ...report,
+      payload: {
+        ...report.payload,
+        status: {
+          ...status,
+          startable: status.startable.map((item) => ({
+            ...item,
+            excludedBy: null,
+          })),
+          run: {
+            goAhead: {
+              givenAt: '2026-12-10T09:30:00Z',
+              trustedLogins: ['review-bot[bot]'],
+              baseBranch: 'main',
+              subset: null,
+            },
+            settled: [],
+          },
         },
       },
     };

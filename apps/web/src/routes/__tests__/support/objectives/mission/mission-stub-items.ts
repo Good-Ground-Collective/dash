@@ -1,6 +1,8 @@
+import type { MissionItem } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+
 const defaultEpicId = '41';
 
-export type StubTicketStatus = 'todo' | 'in-progress' | 'in-review' | 'done';
+export type StubTicketStatus = MissionItem['ticket']['status'];
 
 export interface StubMissionItem {
   ticket: {

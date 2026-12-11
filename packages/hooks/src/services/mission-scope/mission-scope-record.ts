@@ -1,8 +1,10 @@
+import { missionScopeKindSchema } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { hookHarnessSchema } from '#src/contracts/hook-harness.js';
 
-export const missionKindSchema = z.enum(['epic', 'initiative']);
+/** What a mission runs over: the standards' scope kinds. */
+export const missionKindSchema = missionScopeKindSchema;
 
 export type MissionKind = z.output<typeof missionKindSchema>;
 

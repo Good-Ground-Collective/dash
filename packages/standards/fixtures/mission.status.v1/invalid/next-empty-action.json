@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "epic",
+      "id": "352"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "epic",
+        "id": "352",
+        "title": "Mission status"
+      },
+      "epicInFlight": "352",
+      "complete": false,
+      "next": [""],
+      "counts": {
+        "startable": 1,
+        "inFlight": 3,
+        "mergeable": 0,
+        "awaitingHuman": 1,
+        "blocked": 1,
+        "done": 1
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "362",
+            "title": "Render the mission report",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 1,
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "Every blocker is done."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "inFlight": [
+        {
+          "ticket": {
+            "id": "363",
+            "title": "Fix the planner",
+            "status": "in-progress",
+            "epicId": "352"
+          },
+          "wave": 1,
+          "action": "abandon",
+          "pr": {
+            "number": 413,
+            "url": "https://github.com/example/widgets/pull/413",
+            "state": "open",
+            "isDraft": true,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "future-reason",
+              "detail": "A reason this reader has never seen."
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "367",
+            "title": "Wire the reviewer",
+            "status": "in-review",
+            "epicId": "352"
+          },
+          "wave": 1,
+          "action": "wait",
+          "pr": {
+            "number": 414,
+            "url": "https://github.com/example/widgets/pull/414",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "reviewer-usage-limit",
+              "detail": "the reviewer hit its usage limit; resets 2026-12-11T18:00:00Z"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "368",
+            "title": "Park the spike",
+            "status": "in-progress",
+            "epicId": "352"
+          },
+          "wave": 2,
+          "action": "pause",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "no-open-pr",
+              "detail": "In progress with no open pull request."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "mergeable": [],
+      "awaitingHuman": [
+        {
+          "ticket": {
+            "id": "364",
+            "title": "Choose the layout",
+            "status": "in-review",
+            "epicId": "352"
+          },
+          "wave": 2,
+          "action": "human",
+          "pr": {
+            "number": 415,
+            "url": "https://github.com/example/widgets/pull/415",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "abc123def4567890abc123def4567890abc12345",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "outdated-threads",
+              "detail": "Review threads are outdated but unresolved."
+            }
+          ],
+          "excludedBy": "settled"
+        }
+      ],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "365",
+            "title": "Ship it",
+            "status": "todo",
+            "epicId": "352"
+          },
+          "wave": 3,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "waiting-on-blocker",
+              "detail": "Waiting on 362."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "done": [
+        {
+          "ticket": {
+            "id": "358",
+            "title": "Done ticket",
+            "status": "done",
+            "epicId": "352"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "The ticket is done."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "warnings": [],
+      "run": {
+        "goAhead": {
+          "givenAt": "2026-12-10T09:30:00Z",
+          "trustedLogins": ["reviewer-bot"],
+          "baseBranch": "main",
+          "subset": null
+        },
+        "settled": [
+          {
+            "ticket": "364",
+            "action": "human",
+            "headSha": null,
+            "reason": "Waiting for the layout decision.",
+            "settledAt": "2026-12-10T10:00:00Z",
+            "holds": true
+          }
+        ]
+      }
+    }
+  }
+}

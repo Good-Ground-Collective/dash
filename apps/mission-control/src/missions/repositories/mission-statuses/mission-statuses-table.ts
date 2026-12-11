@@ -60,7 +60,10 @@ export const missionStatusTable = pgTable(
     index('mission_status_reported_by_idx').on(table.reportedBy),
     check(
       'mission_status_scope_kind_check',
-      sql`${table.scopeKind} in ('epic', 'initiative')`,
+      sql`${table.scopeKind} in (${sql.join(
+        missionScopeKinds.map((kind) => sql.raw(`'${kind}'`)),
+        sql`, `,
+      )})`,
     ),
   ],
 );

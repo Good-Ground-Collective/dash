@@ -56,6 +56,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `2.x`.",
+      "examples": ["2.0"],
       "pattern": "^2\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

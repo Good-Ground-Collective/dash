@@ -117,6 +117,93 @@ describe('ObjectiveMission over an initiative', () => {
   });
 });
 
+class Qualified {
+  static report(repository: string | null) {
+    const base = SampleMissions.initiative();
+    const epicIdOf = (epicId: string) =>
+      epicId === '99' ? 'Acme/Web#99' : `Orchard/Sync#${epicId}`;
+    const qualify = (items: typeof base.status.done) =>
+      items.map((item) => ({
+        ...item,
+        ticket: { ...item.ticket, epicId: epicIdOf(item.ticket.epicId) },
+      }));
+    const { status } = base;
+
+    return {
+      ...base,
+      repository,
+      status: {
+        ...status,
+        epicInFlight: epicIdOf('11'),
+        startable: qualify(status.startable),
+        inFlight: qualify(status.inFlight),
+        mergeable: qualify(status.mergeable),
+        awaitingHuman: qualify(status.awaitingHuman),
+        blocked: qualify(status.blocked),
+        done: qualify(status.done),
+      },
+    };
+  }
+
+  static mission(repository: string | null = null) {
+    return new ObjectiveMission({
+      report: Qualified.report(repository),
+      initiative: Launch.initiative(),
+    });
+  }
+}
+
+describe('ObjectiveMission epic order with qualified epic ids', () => {
+  it('matches owner/repo#n to the epic whose URL it names, in any letter case, and marks Now', () => {
+    expect(
+      Qualified.mission().epicOrder.map(({ key, label }) => [key, label]),
+    ).toEqual([
+      ['10', 'Done'],
+      ['11', 'Now'],
+      ['12', 'Next'],
+      ['13', 'Later'],
+      ['Acme/Web#99', 'Later'],
+    ]);
+  });
+
+  it('gives the matched epic its tickets and waves', () => {
+    const [done, now] = Qualified.mission().epicOrder;
+
+    expect(done).toMatchObject({ total: 2, detail: '2 of 2 done' });
+    expect(now).toMatchObject({ total: 3, detail: '1 of 3 done' });
+    expect(now?.waves.map(({ number }) => number)).toEqual([0, 1, 2]);
+  });
+
+  it('shows an epic of another repository as an untitled row named by its repository', () => {
+    const unlisted = Qualified.mission('orchard/sync').epicOrder.at(-1);
+
+    expect(unlisted).toMatchObject({
+      href: null,
+      title: null,
+      reference: 'Web#99',
+    });
+  });
+
+  it('gives each of two epics numbered alike its own tickets by repository', () => {
+    const twins = SampleObjectives.initiative({
+      epics: [
+        Launch.epic(11, 'Web queue', { id: 'E_b', repo: 'orchard/web' }),
+        Launch.epic(11, 'Sync queue', { id: 'E_a', repo: 'orchard/sync' }),
+      ],
+    });
+    const report = Qualified.report('orchard/web');
+
+    const rows = new ObjectiveMission({ report, initiative: twins }).epicOrder;
+
+    expect(
+      rows.slice(0, 2).map(({ id, label, total }) => [id, label, total]),
+    ).toEqual([
+      ['E_b', 'Later', 0],
+      ['E_a', 'Now', 3],
+    ]);
+  });
+});
+
 describe('ObjectiveMission epic order edge cases', () => {
   const twins = () =>
     SampleObjectives.initiative({

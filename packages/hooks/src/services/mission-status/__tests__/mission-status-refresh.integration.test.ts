@@ -141,6 +141,20 @@ describe('mission status in the relay', () => {
     expect((await fake.calls())[0]).toMatch(/ mission status epic 10$/);
   });
 
+  it('reports a status with an unknown action and qualified ids as flight-rules prints it', async () => {
+    fake = await FakeFlightRules.install(state.directory);
+    await fake.printsText(FakeFlightRules.printedFutureStatus());
+    await MissionScenario.record({});
+
+    await MissionScenario.relayThrough(
+      () => ingest.missionsRoute.reports.length === 1,
+    );
+
+    expect(ingest.missionsRoute.reports[0]?.payload.status).toEqual(
+      FakeFlightRules.futureStatus(),
+    );
+  });
+
   it('still reports a status flight-rules printed before exiting non-zero on a cycle', async () => {
     fake = await FakeFlightRules.install(state.directory);
     const cyclic = { ...FakeFlightRules.snapshot(), cycles: [['1', '2', '1']] };

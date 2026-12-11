@@ -61,7 +61,10 @@ export const missionStopTable = pgTable(
     index('mission_stop_requested_by_idx').on(table.requestedByUserId),
     check(
       'mission_stop_scope_kind_check',
-      sql`${table.scopeKind} in ('epic', 'initiative')`,
+      sql`${table.scopeKind} in (${sql.join(
+        missionScopeKinds.map((kind) => sql.raw(`'${kind}'`)),
+        sql`, `,
+      )})`,
     ),
   ],
 );

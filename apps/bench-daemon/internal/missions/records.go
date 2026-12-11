@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 // Record is the mission scope a session is running, as the hooks wrote it to
@@ -51,7 +53,8 @@ func (r Record) startedAt() time.Time {
 
 func (r Record) usable() bool {
 	return r.SessionID != "" && r.Harness != "" && r.ID != "" && filepath.IsAbs(r.Cwd) &&
-		(r.Kind == "epic" || r.Kind == "initiative")
+		(standards.MissionStatusV1PayloadScopeKind(r.Kind) == standards.MissionStatusV1PayloadScopeKindEpic ||
+			standards.MissionStatusV1PayloadScopeKind(r.Kind) == standards.MissionStatusV1PayloadScopeKindInitiative)
 }
 
 // ReadRecords reads the scope records in dir. It skips temporary files, files

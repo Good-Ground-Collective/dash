@@ -127,6 +127,21 @@ func assertKnownFieldsKept(t *testing.T, original []byte, message any) {
 }
 
 func isSubset(got, want any) bool {
+	gotArray, gotIsArray := got.([]any)
+	wantArray, wantIsArray := want.([]any)
+	if gotIsArray && wantIsArray {
+		if len(gotArray) != len(wantArray) {
+			return false
+		}
+		for i := range gotArray {
+			if !isSubset(gotArray[i], wantArray[i]) {
+				return false
+			}
+		}
+
+		return true
+	}
+
 	gotObject, gotIsObject := got.(map[string]any)
 	wantObject, wantIsObject := want.(map[string]any)
 	if !gotIsObject || !wantIsObject {

@@ -1,80 +1,29 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
 import { MessageContract } from '#src/messages/__tests__/support/message-contract.js';
 import {
+  buckets,
+  epic,
+  item,
+  items,
+  StatusMessages,
+  accepts,
+  withItem,
+  withPayload,
+  withStatus,
+} from '#src/messages/mission/__tests__/support/status-messages.js';
+import { textLimitCases } from '#src/messages/mission/__tests__/support/text-limit-cases.js';
+import { missionStatus } from '#src/messages/mission/mission-status.js';
+import {
+  missionActionLimit,
   missionActions,
   missionBucketLimit,
+  missionIdLimit,
   missionScopeKinds,
-  type MissionStatus,
-  missionStatus,
   missionTicketStatuses,
-} from '#src/messages/mission/mission-status.js';
+} from '#src/messages/mission/mission-vocabulary.js';
 
 await MessageContract.describe(missionStatus);
-
-type Payload = MissionStatus['payload'];
-type Status = Payload['status'];
-type Item = Status['startable'][number];
-
-const buckets = [
-  'startable',
-  'inFlight',
-  'mergeable',
-  'awaitingHuman',
-  'blocked',
-  'done',
-] as const;
-
-/** Reads the shared fixtures and builds messages for the tests: a valid base with one part replaced. */
-class StatusMessages {
-  static rawFixture(name: string): z.infer<typeof z.json> {
-    const url = new URL(
-      `../../../../fixtures/mission.status.v1/valid/${name}.json`,
-      import.meta.url,
-    );
-
-    return z.json().parse(JSON.parse(readFileSync(url, 'utf8')));
-  }
-
-  static fixture(name: string): MissionStatus {
-    return missionStatus.schema.parse(StatusMessages.rawFixture(name));
-  }
-
-  static withPayload(changes: Partial<Payload>) {
-    return {
-      ...epic,
-      payload: { ...epic.payload, ...changes },
-    };
-  }
-
-  static withStatus(changes: Partial<Status>) {
-    return StatusMessages.withPayload({
-      status: { ...epic.payload.status, ...changes },
-    });
-  }
-
-  static withItem(changes: Partial<Item>) {
-    return StatusMessages.withStatus({
-      startable: [{ ...item, ...changes }],
-    });
-  }
-
-  static accepts(candidate: ReturnType<typeof StatusMessages.withPayload>) {
-    return missionStatus.schema.safeParse(candidate).success;
-  }
-
-  static items(count: number) {
-    return Array.from({ length: count }, () => item);
-  }
-}
-
-const epic = StatusMessages.fixture('epic-snapshot');
-const item: Item = epic.payload.status.startable[0]!;
-
-const { withPayload, withStatus, withItem, accepts, items } = StatusMessages;
 
 describe('missionStatus', () => {
   it('lists its enums', () => {
@@ -95,18 +44,26 @@ describe('missionStatus', () => {
     ]);
     expect(missionScopeKinds).toEqual(['epic', 'initiative']);
     expect(missionBucketLimit).toBe(200);
+    expect(missionIdLimit).toBe(200);
+    expect(missionActionLimit).toBe(64);
   });
 });
 
 describe('missionStatus snapshots', () => {
-  it.each(['epic-snapshot', 'initiative-snapshot', 'long-cycle'])(
-    'parses the %s fixture unchanged',
-    (name) => {
-      const raw = StatusMessages.rawFixture(name);
+  it.each([
+    'epic-snapshot',
+    'initiative-snapshot',
+    'long-cycle',
+    'unknown-action',
+    'qualified-ids',
+    'flight-rules-epic-complete',
+    'flight-rules-initiative-settled',
+    'flight-rules-qualified',
+  ])('parses the %s fixture unchanged', (name) => {
+    const raw = StatusMessages.rawFixture(name);
 
-      expect(missionStatus.schema.parse(raw)).toEqual(raw);
-    },
-  );
+    expect(missionStatus.schema.parse(raw)).toEqual(raw);
+  });
 
   it('rejects a status whose v is not 1', () => {
     const status = { ...epic.payload.status, v: 2 };
@@ -155,6 +112,47 @@ describe('missionStatus snapshots', () => {
   });
 });
 
+describe('missionStatus flight-rules shapes', () => {
+  it('keeps an unknown action, the run and excludedBy', () => {
+    const raw = StatusMessages.rawFixture('unknown-action');
+    const parsed = missionStatus.schema.parse(raw);
+    const { status } = parsed.payload;
+
+    expect(status.next).toEqual(['abandon', 'remediate', 'start']);
+    expect(status.inFlight.map((entry) => entry.action)).toEqual([
+      'abandon',
+      'wait',
+      'pause',
+    ]);
+    expect(status.run?.settled[0]).toMatchObject({
+      action: 'human',
+      holds: true,
+    });
+    expect(status.awaitingHuman[0]?.excludedBy).toBe('settled');
+    expect(status.inFlight[1]!.reasons[0]).toEqual({
+      code: 'reviewer-usage-limit',
+      detail: 'the reviewer hit its usage limit; resets 2026-12-11T18:00:00Z',
+    });
+  });
+
+  it('keeps qualified ids in every place an id travels', () => {
+    const { status } = missionStatus.schema.parse(
+      StatusMessages.rawFixture('qualified-ids'),
+    ).payload;
+    const longId = status.blocked[1]!.ticket.id;
+
+    expect(longId).toMatch(/^[^/]+\/r{100}#1234567$/);
+    expect(status.blocked[0]!.ticket.epicId).toBe('Example/Gadgets#820');
+    expect(status.cycles).toEqual([
+      ['Example/Gadgets#842', 'Example/Gadgets#843'],
+    ]);
+    expect(status.crossEpicEdges[1]!.blockerEpic).toBe(longId);
+    expect(status.inFlight[0]!.ticket.id).toBe(
+      status.inFlight[0]!.ticket.epicId,
+    );
+  });
+});
+
 describe('missionStatus enums', () => {
   it.each(missionActions)('accepts the action %s', (action) => {
     expect(accepts(withItem({ action }))).toBe(true);
@@ -170,11 +168,20 @@ describe('missionStatus enums', () => {
     expect(accepts(withPayload({ scope: { kind, id: '1' } }))).toBe(true);
   });
 
+  it('accepts an action and a next entry this version does not list', () => {
+    expect(accepts(withItem({ action: 'abandon' }))).toBe(true);
+    expect(accepts(withStatus({ next: ['abandon'] }))).toBe(true);
+  });
+
+  it('rejects an empty action and an empty next entry', () => {
+    expect(accepts(withItem({ action: '' }))).toBe(false);
+    expect(accepts(withStatus({ next: [''] }))).toBe(false);
+  });
+
   it('rejects values outside the closed enums', () => {
     // SAFETY: each value is outside its closed enum on purpose, to check the schema rejects it.
     const outside = (value: string) => value as never;
 
-    expect(accepts(withItem({ action: outside('abandon') }))).toBe(false);
     expect(
       accepts(
         withItem({ ticket: { ...item.ticket, status: outside('blocked') } }),
@@ -233,42 +240,7 @@ describe('missionStatus counts', () => {
 });
 
 describe('missionStatus text limits', () => {
-  it.each([
-    {
-      field: 'scope.id',
-      limit: 64,
-      build: (text: string) =>
-        withPayload({ scope: { kind: 'epic', id: text } }),
-    },
-    {
-      field: 'ticket.title',
-      limit: 500,
-      build: (text: string) =>
-        withItem({ ticket: { ...item.ticket, title: text } }),
-    },
-    {
-      field: 'reasons[].code',
-      limit: 64,
-      build: (text: string) =>
-        withItem({ reasons: [{ code: text, detail: '' }] }),
-    },
-    {
-      field: 'reasons[].detail',
-      limit: 200,
-      build: (text: string) =>
-        withItem({ reasons: [{ code: 'x', detail: text }] }),
-    },
-    {
-      field: 'warnings[]',
-      limit: 500,
-      build: (text: string) => withStatus({ warnings: [text] }),
-    },
-    {
-      field: 'sessionId',
-      limit: 256,
-      build: (text: string) => withPayload({ sessionId: text }),
-    },
-  ])(
+  it.each(textLimitCases)(
     'accepts $field at $limit characters and rejects one more',
     ({ limit, build }) => {
       expect(accepts(build('x'.repeat(limit)))).toBe(true);

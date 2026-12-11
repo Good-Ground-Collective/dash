@@ -61,7 +61,8 @@ def goName:
 
 # The structs go-jsonschema generates for the schema at $path, named $name, as {name, path}:
 # none unless it is an object. A nullable object gets a second struct for the object branch
-# of its anyOf, suffixed with that branch's index, which the first decodes through.
+# of its anyOf, suffixed with that branch's index, which the first decodes through. The
+# properties of that object are named after the second struct.
 def struct($name; $path):
   if (unwrapped | .type == "object" and (.properties | type) == "object") then
     {name: $name, path: $path},
@@ -73,9 +74,12 @@ def struct($name; $path):
 # Every struct go-jsonschema generates below the root, as {name, path}: the generated type
 # name and the steps from the root rules to its own.
 def structs($name; $path):
-  unwrapped
+  (if has("anyOf") and (unwrapped | .type == "object")
+   then "\($name)_\(.anyOf | map(.type != "null") | index(true))"
+   else $name end) as $parent
+  | unwrapped
   | ((.properties // {}) | to_entries[]
-      | ($name + (.key | goName)) as $child
+      | ($parent + (.key | goName)) as $child
       | ($path + [.key]) as $steps
       | (.value | struct($child; $steps), structs($child; $steps))),
     (if (.items | type) == "object" then

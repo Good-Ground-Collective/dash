@@ -11,6 +11,7 @@
   import MissionNextActions from '#lib/objectives-ui/MissionNextActions.svelte';
   import MissionPullTable from '#lib/objectives-ui/MissionPullTable.svelte';
   import MissionStopControl from '#lib/objectives-ui/MissionStopControl.svelte';
+  import MissionUnlistedActions from '#lib/objectives-ui/MissionUnlistedActions.svelte';
   import MissionWaitingOnYou from '#lib/objectives-ui/MissionWaitingOnYou.svelte';
   import MissionWaves from '#lib/objectives-ui/MissionWaves.svelte';
 
@@ -74,6 +75,13 @@
         <section class="part" aria-labelledby="mission-next">
           <h3 id="mission-next">Next, on its own</h3>
           <MissionNextActions next={mission.next} />
+        </section>
+      {/if}
+
+      {#if mission.unlisted.length > 0}
+        <section class="part" aria-labelledby="mission-unlisted">
+          <h3 id="mission-unlisted">Other actions</h3>
+          <MissionUnlistedActions items={mission.unlisted} />
         </section>
       {/if}
 

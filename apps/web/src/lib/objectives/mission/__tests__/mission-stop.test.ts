@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 import {
   MissionStop,
   missionStopExpiryMilliseconds,
@@ -70,5 +72,50 @@ describe('MissionStop', () => {
     expect(
       Stops.of({ deliveredAt: null, expiredAt: bound }, true).canAskAt(bound),
     ).toBe(false);
+  });
+});
+
+describe('ObjectiveMission stop', () => {
+  const requestedAt = new Date('2026-12-05T10:05:00Z');
+  const now = new Date('2026-12-05T10:06:00Z');
+  const running = SampleMissions.running();
+
+  const withStop = (
+    stop: {
+      deliveredAt: Date | null;
+      expiredAt: Date | null;
+    } | null,
+  ) =>
+    new ObjectiveMission({
+      report: {
+        ...running,
+        stop: stop === null ? null : { requestedAt, ...stop },
+      },
+    }).stopRequest;
+
+  it('can be asked for while no stop was made', () => {
+    const open = withStop(null);
+
+    expect(open.stateAt(now)).toBe('none');
+    expect(open.canAskAt(now)).toBe(true);
+  });
+
+  it('says requested, delivered or expired, and offers the button only when expired', () => {
+    const asked = withStop({ deliveredAt: null, expiredAt: null });
+    const sent = withStop({ deliveredAt: now, expiredAt: null });
+    const lapsed = withStop({ deliveredAt: null, expiredAt: now });
+
+    expect([asked.stateAt(now), asked.canAskAt(now)]).toEqual([
+      'requested',
+      false,
+    ]);
+    expect([sent.stateAt(now), sent.canAskAt(now)]).toEqual([
+      'delivered',
+      false,
+    ]);
+    expect([lapsed.stateAt(now), lapsed.canAskAt(now)]).toEqual([
+      'expired',
+      true,
+    ]);
   });
 });

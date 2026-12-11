@@ -107,8 +107,8 @@ func (j *MissionStatusV1PayloadScope) UnmarshalJSON(value []byte) error {
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	*j = MissionStatusV1PayloadScope(plain)
 	return nil
@@ -122,7 +122,9 @@ type MissionStatusV1PayloadStatus struct {
 	// Blocked corresponds to the JSON schema field "blocked".
 	Blocked []MissionStatusV1PayloadStatusBlockedElem `json:"blocked"`
 
-	// True when every ticket is in `done`.
+	// True only when every ticket is done and no close is pending, whether for an
+	// open epic or a stale status label. A close the mission was told to leave out
+	// (subset) or gave up on (settled) does not keep it false.
 	Complete bool `json:"complete"`
 
 	// Counts corresponds to the JSON schema field "counts".
@@ -131,13 +133,14 @@ type MissionStatusV1PayloadStatus struct {
 	// CrossEpicEdges corresponds to the JSON schema field "crossEpicEdges".
 	CrossEpicEdges []MissionStatusV1PayloadStatusCrossEpicEdgesElem `json:"crossEpicEdges"`
 
-	// Each entry lists the ticket ids of one dependency cycle.
+	// One sorted id list per strongly connected component of the blocked-by graph
+	// among open tickets, ordered by first id.
 	Cycles [][]string `json:"cycles"`
 
 	// Done corresponds to the JSON schema field "done".
 	Done []MissionStatusV1PayloadStatusDoneElem `json:"done"`
 
-	// The epic the mission works now, null when none is open.
+	// Null when no epic has open tickets.
 	EpicInFlight MissionStatusV1PayloadStatusEpicInFlight `json:"epicInFlight"`
 
 	// InFlight corresponds to the JSON schema field "inFlight".
@@ -147,7 +150,11 @@ type MissionStatusV1PayloadStatus struct {
 	Mergeable []MissionStatusV1PayloadStatusMergeableElem `json:"mergeable"`
 
 	// The agent actions present, sorted.
-	Next []MissionStatusV1PayloadStatusNextElem `json:"next"`
+	Next []string `json:"next"`
+
+	// The stored go-ahead, including the trusted review logins, and the settled items
+	// with their free-text reasons. Absent from a flight-rules that predates it.
+	Run *MissionStatusV1PayloadStatusRun `json:"run,omitempty,omitzero"`
 
 	// Scope corresponds to the JSON schema field "scope".
 	Scope MissionStatusV1PayloadStatusScope `json:"scope"`
@@ -155,7 +162,7 @@ type MissionStatusV1PayloadStatus struct {
 	// Startable corresponds to the JSON schema field "startable".
 	Startable []MissionStatusV1PayloadStatusStartableElem `json:"startable"`
 
-	// The flight-rules v1 JSON version. A reader ignores any other value.
+	// V corresponds to the JSON schema field "v".
 	V float64 `json:"v"`
 
 	// Warnings corresponds to the JSON schema field "warnings".
@@ -163,8 +170,11 @@ type MissionStatusV1PayloadStatus struct {
 }
 
 type MissionStatusV1PayloadStatusAwaitingHumanElem struct {
-	// Action corresponds to the JSON schema field "action".
-	Action MissionStatusV1PayloadStatusAwaitingHumanElemAction `json:"action"`
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+	ExcludedBy MissionStatusV1PayloadStatusAwaitingHumanElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusAwaitingHumanElemPr `json:"pr"`
@@ -175,49 +185,13 @@ type MissionStatusV1PayloadStatusAwaitingHumanElem struct {
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusAwaitingHumanElemTicket `json:"ticket"`
 
-	// Wave corresponds to the JSON schema field "wave".
+	// Never negative: a done ticket is wave 0; a ticket in or behind a dependency
+	// cycle is one past the last planned wave.
 	Wave int `json:"wave"`
 }
 
-type MissionStatusV1PayloadStatusAwaitingHumanElemAction string
-
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionClose MissionStatusV1PayloadStatusAwaitingHumanElemAction = "close"
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionHuman MissionStatusV1PayloadStatusAwaitingHumanElemAction = "human"
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionMerge MissionStatusV1PayloadStatusAwaitingHumanElemAction = "merge"
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionNone MissionStatusV1PayloadStatusAwaitingHumanElemAction = "none"
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionRemediate MissionStatusV1PayloadStatusAwaitingHumanElemAction = "remediate"
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionStart MissionStatusV1PayloadStatusAwaitingHumanElemAction = "start"
-const MissionStatusV1PayloadStatusAwaitingHumanElemActionWait MissionStatusV1PayloadStatusAwaitingHumanElemAction = "wait"
-
-var enumValues_MissionStatusV1PayloadStatusAwaitingHumanElemAction = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusAwaitingHumanElemAction) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
-		return err
-	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusAwaitingHumanElemAction {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusAwaitingHumanElemAction, v)
-	}
-	*j = MissionStatusV1PayloadStatusAwaitingHumanElemAction(v)
-	return nil
-}
+// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusAwaitingHumanElemExcludedBy *string
 
 // Null when no pull request matches the ticket.
 type MissionStatusV1PayloadStatusAwaitingHumanElemPr struct {
@@ -353,7 +327,7 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr) UnmarshalJSON(value []
 }
 
 type MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem struct {
-	// Open on the wire; flight-rules documents its enum separately.
+	// Open on the wire: a code outside `missionReasonCodes` shows as itself.
 	Code string `json:"code"`
 
 	// Detail corresponds to the JSON schema field "detail".
@@ -400,7 +374,7 @@ type MissionStatusV1PayloadStatusAwaitingHumanElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
-	// Status corresponds to the JSON schema field "status".
+	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusAwaitingHumanElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
@@ -470,14 +444,14 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemTicket) UnmarshalJSON(valu
 	if utf8.RuneCountInString(string(plain.EpicID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epicId", 1)
 	}
-	if utf8.RuneCountInString(string(plain.EpicID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "epicId", 64)
+	if utf8.RuneCountInString(string(plain.EpicID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "epicId", 200)
 	}
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -518,6 +492,12 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []by
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -532,8 +512,11 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElem) UnmarshalJSON(value []by
 }
 
 type MissionStatusV1PayloadStatusBlockedElem struct {
-	// Action corresponds to the JSON schema field "action".
-	Action MissionStatusV1PayloadStatusBlockedElemAction `json:"action"`
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+	ExcludedBy MissionStatusV1PayloadStatusBlockedElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusBlockedElemPr `json:"pr"`
@@ -544,49 +527,13 @@ type MissionStatusV1PayloadStatusBlockedElem struct {
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusBlockedElemTicket `json:"ticket"`
 
-	// Wave corresponds to the JSON schema field "wave".
+	// Never negative: a done ticket is wave 0; a ticket in or behind a dependency
+	// cycle is one past the last planned wave.
 	Wave int `json:"wave"`
 }
 
-type MissionStatusV1PayloadStatusBlockedElemAction string
-
-const MissionStatusV1PayloadStatusBlockedElemActionClose MissionStatusV1PayloadStatusBlockedElemAction = "close"
-const MissionStatusV1PayloadStatusBlockedElemActionHuman MissionStatusV1PayloadStatusBlockedElemAction = "human"
-const MissionStatusV1PayloadStatusBlockedElemActionMerge MissionStatusV1PayloadStatusBlockedElemAction = "merge"
-const MissionStatusV1PayloadStatusBlockedElemActionNone MissionStatusV1PayloadStatusBlockedElemAction = "none"
-const MissionStatusV1PayloadStatusBlockedElemActionRemediate MissionStatusV1PayloadStatusBlockedElemAction = "remediate"
-const MissionStatusV1PayloadStatusBlockedElemActionStart MissionStatusV1PayloadStatusBlockedElemAction = "start"
-const MissionStatusV1PayloadStatusBlockedElemActionWait MissionStatusV1PayloadStatusBlockedElemAction = "wait"
-
-var enumValues_MissionStatusV1PayloadStatusBlockedElemAction = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusBlockedElemAction) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
-		return err
-	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusBlockedElemAction {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusBlockedElemAction, v)
-	}
-	*j = MissionStatusV1PayloadStatusBlockedElemAction(v)
-	return nil
-}
+// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusBlockedElemExcludedBy *string
 
 // Null when no pull request matches the ticket.
 type MissionStatusV1PayloadStatusBlockedElemPr struct {
@@ -722,7 +669,7 @@ func (j *MissionStatusV1PayloadStatusBlockedElemPr) UnmarshalJSON(value []byte) 
 }
 
 type MissionStatusV1PayloadStatusBlockedElemReasonsElem struct {
-	// Open on the wire; flight-rules documents its enum separately.
+	// Open on the wire: a code outside `missionReasonCodes` shows as itself.
 	Code string `json:"code"`
 
 	// Detail corresponds to the JSON schema field "detail".
@@ -769,7 +716,7 @@ type MissionStatusV1PayloadStatusBlockedElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
-	// Status corresponds to the JSON schema field "status".
+	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusBlockedElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
@@ -839,14 +786,14 @@ func (j *MissionStatusV1PayloadStatusBlockedElemTicket) UnmarshalJSON(value []by
 	if utf8.RuneCountInString(string(plain.EpicID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epicId", 1)
 	}
-	if utf8.RuneCountInString(string(plain.EpicID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "epicId", 64)
+	if utf8.RuneCountInString(string(plain.EpicID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "epicId", 200)
 	}
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -886,6 +833,12 @@ func (j *MissionStatusV1PayloadStatusBlockedElem) UnmarshalJSON(value []byte) er
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
+	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
 	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
@@ -1045,28 +998,31 @@ func (j *MissionStatusV1PayloadStatusCrossEpicEdgesElem) UnmarshalJSON(value []b
 	if utf8.RuneCountInString(string(plain.BlockedBy)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "blockedBy", 1)
 	}
-	if utf8.RuneCountInString(string(plain.BlockedBy)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "blockedBy", 64)
+	if utf8.RuneCountInString(string(plain.BlockedBy)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "blockedBy", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Ticket)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "ticket", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Ticket)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "ticket", 64)
+	if utf8.RuneCountInString(string(plain.Ticket)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "ticket", 200)
 	}
 	if utf8.RuneCountInString(string(plain.TicketEpic)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "ticketEpic", 1)
 	}
-	if utf8.RuneCountInString(string(plain.TicketEpic)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "ticketEpic", 64)
+	if utf8.RuneCountInString(string(plain.TicketEpic)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "ticketEpic", 200)
 	}
 	*j = MissionStatusV1PayloadStatusCrossEpicEdgesElem(plain)
 	return nil
 }
 
 type MissionStatusV1PayloadStatusDoneElem struct {
-	// Action corresponds to the JSON schema field "action".
-	Action MissionStatusV1PayloadStatusDoneElemAction `json:"action"`
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+	ExcludedBy MissionStatusV1PayloadStatusDoneElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusDoneElemPr `json:"pr"`
@@ -1077,49 +1033,13 @@ type MissionStatusV1PayloadStatusDoneElem struct {
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusDoneElemTicket `json:"ticket"`
 
-	// Wave corresponds to the JSON schema field "wave".
+	// Never negative: a done ticket is wave 0; a ticket in or behind a dependency
+	// cycle is one past the last planned wave.
 	Wave int `json:"wave"`
 }
 
-type MissionStatusV1PayloadStatusDoneElemAction string
-
-const MissionStatusV1PayloadStatusDoneElemActionClose MissionStatusV1PayloadStatusDoneElemAction = "close"
-const MissionStatusV1PayloadStatusDoneElemActionHuman MissionStatusV1PayloadStatusDoneElemAction = "human"
-const MissionStatusV1PayloadStatusDoneElemActionMerge MissionStatusV1PayloadStatusDoneElemAction = "merge"
-const MissionStatusV1PayloadStatusDoneElemActionNone MissionStatusV1PayloadStatusDoneElemAction = "none"
-const MissionStatusV1PayloadStatusDoneElemActionRemediate MissionStatusV1PayloadStatusDoneElemAction = "remediate"
-const MissionStatusV1PayloadStatusDoneElemActionStart MissionStatusV1PayloadStatusDoneElemAction = "start"
-const MissionStatusV1PayloadStatusDoneElemActionWait MissionStatusV1PayloadStatusDoneElemAction = "wait"
-
-var enumValues_MissionStatusV1PayloadStatusDoneElemAction = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusDoneElemAction) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
-		return err
-	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusDoneElemAction {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusDoneElemAction, v)
-	}
-	*j = MissionStatusV1PayloadStatusDoneElemAction(v)
-	return nil
-}
+// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusDoneElemExcludedBy *string
 
 // Null when no pull request matches the ticket.
 type MissionStatusV1PayloadStatusDoneElemPr struct {
@@ -1255,7 +1175,7 @@ func (j *MissionStatusV1PayloadStatusDoneElemPr) UnmarshalJSON(value []byte) err
 }
 
 type MissionStatusV1PayloadStatusDoneElemReasonsElem struct {
-	// Open on the wire; flight-rules documents its enum separately.
+	// Open on the wire: a code outside `missionReasonCodes` shows as itself.
 	Code string `json:"code"`
 
 	// Detail corresponds to the JSON schema field "detail".
@@ -1302,7 +1222,7 @@ type MissionStatusV1PayloadStatusDoneElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
-	// Status corresponds to the JSON schema field "status".
+	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusDoneElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
@@ -1372,14 +1292,14 @@ func (j *MissionStatusV1PayloadStatusDoneElemTicket) UnmarshalJSON(value []byte)
 	if utf8.RuneCountInString(string(plain.EpicID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epicId", 1)
 	}
-	if utf8.RuneCountInString(string(plain.EpicID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "epicId", 64)
+	if utf8.RuneCountInString(string(plain.EpicID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "epicId", 200)
 	}
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -1420,6 +1340,12 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -1433,12 +1359,15 @@ func (j *MissionStatusV1PayloadStatusDoneElem) UnmarshalJSON(value []byte) error
 	return nil
 }
 
-// The epic the mission works now, null when none is open.
+// Null when no epic has open tickets.
 type MissionStatusV1PayloadStatusEpicInFlight *string
 
 type MissionStatusV1PayloadStatusInFlightElem struct {
-	// Action corresponds to the JSON schema field "action".
-	Action MissionStatusV1PayloadStatusInFlightElemAction `json:"action"`
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+	ExcludedBy MissionStatusV1PayloadStatusInFlightElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusInFlightElemPr `json:"pr"`
@@ -1449,49 +1378,13 @@ type MissionStatusV1PayloadStatusInFlightElem struct {
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusInFlightElemTicket `json:"ticket"`
 
-	// Wave corresponds to the JSON schema field "wave".
+	// Never negative: a done ticket is wave 0; a ticket in or behind a dependency
+	// cycle is one past the last planned wave.
 	Wave int `json:"wave"`
 }
 
-type MissionStatusV1PayloadStatusInFlightElemAction string
-
-const MissionStatusV1PayloadStatusInFlightElemActionClose MissionStatusV1PayloadStatusInFlightElemAction = "close"
-const MissionStatusV1PayloadStatusInFlightElemActionHuman MissionStatusV1PayloadStatusInFlightElemAction = "human"
-const MissionStatusV1PayloadStatusInFlightElemActionMerge MissionStatusV1PayloadStatusInFlightElemAction = "merge"
-const MissionStatusV1PayloadStatusInFlightElemActionNone MissionStatusV1PayloadStatusInFlightElemAction = "none"
-const MissionStatusV1PayloadStatusInFlightElemActionRemediate MissionStatusV1PayloadStatusInFlightElemAction = "remediate"
-const MissionStatusV1PayloadStatusInFlightElemActionStart MissionStatusV1PayloadStatusInFlightElemAction = "start"
-const MissionStatusV1PayloadStatusInFlightElemActionWait MissionStatusV1PayloadStatusInFlightElemAction = "wait"
-
-var enumValues_MissionStatusV1PayloadStatusInFlightElemAction = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusInFlightElemAction) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
-		return err
-	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusInFlightElemAction {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusInFlightElemAction, v)
-	}
-	*j = MissionStatusV1PayloadStatusInFlightElemAction(v)
-	return nil
-}
+// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusInFlightElemExcludedBy *string
 
 // Null when no pull request matches the ticket.
 type MissionStatusV1PayloadStatusInFlightElemPr struct {
@@ -1627,7 +1520,7 @@ func (j *MissionStatusV1PayloadStatusInFlightElemPr) UnmarshalJSON(value []byte)
 }
 
 type MissionStatusV1PayloadStatusInFlightElemReasonsElem struct {
-	// Open on the wire; flight-rules documents its enum separately.
+	// Open on the wire: a code outside `missionReasonCodes` shows as itself.
 	Code string `json:"code"`
 
 	// Detail corresponds to the JSON schema field "detail".
@@ -1674,7 +1567,7 @@ type MissionStatusV1PayloadStatusInFlightElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
-	// Status corresponds to the JSON schema field "status".
+	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusInFlightElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
@@ -1744,14 +1637,14 @@ func (j *MissionStatusV1PayloadStatusInFlightElemTicket) UnmarshalJSON(value []b
 	if utf8.RuneCountInString(string(plain.EpicID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epicId", 1)
 	}
-	if utf8.RuneCountInString(string(plain.EpicID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "epicId", 64)
+	if utf8.RuneCountInString(string(plain.EpicID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "epicId", 200)
 	}
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -1792,6 +1685,12 @@ func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) e
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -1806,8 +1705,11 @@ func (j *MissionStatusV1PayloadStatusInFlightElem) UnmarshalJSON(value []byte) e
 }
 
 type MissionStatusV1PayloadStatusMergeableElem struct {
-	// Action corresponds to the JSON schema field "action".
-	Action MissionStatusV1PayloadStatusMergeableElemAction `json:"action"`
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+	ExcludedBy MissionStatusV1PayloadStatusMergeableElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusMergeableElemPr `json:"pr"`
@@ -1818,49 +1720,13 @@ type MissionStatusV1PayloadStatusMergeableElem struct {
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusMergeableElemTicket `json:"ticket"`
 
-	// Wave corresponds to the JSON schema field "wave".
+	// Never negative: a done ticket is wave 0; a ticket in or behind a dependency
+	// cycle is one past the last planned wave.
 	Wave int `json:"wave"`
 }
 
-type MissionStatusV1PayloadStatusMergeableElemAction string
-
-const MissionStatusV1PayloadStatusMergeableElemActionClose MissionStatusV1PayloadStatusMergeableElemAction = "close"
-const MissionStatusV1PayloadStatusMergeableElemActionHuman MissionStatusV1PayloadStatusMergeableElemAction = "human"
-const MissionStatusV1PayloadStatusMergeableElemActionMerge MissionStatusV1PayloadStatusMergeableElemAction = "merge"
-const MissionStatusV1PayloadStatusMergeableElemActionNone MissionStatusV1PayloadStatusMergeableElemAction = "none"
-const MissionStatusV1PayloadStatusMergeableElemActionRemediate MissionStatusV1PayloadStatusMergeableElemAction = "remediate"
-const MissionStatusV1PayloadStatusMergeableElemActionStart MissionStatusV1PayloadStatusMergeableElemAction = "start"
-const MissionStatusV1PayloadStatusMergeableElemActionWait MissionStatusV1PayloadStatusMergeableElemAction = "wait"
-
-var enumValues_MissionStatusV1PayloadStatusMergeableElemAction = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusMergeableElemAction) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
-		return err
-	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusMergeableElemAction {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusMergeableElemAction, v)
-	}
-	*j = MissionStatusV1PayloadStatusMergeableElemAction(v)
-	return nil
-}
+// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusMergeableElemExcludedBy *string
 
 // Null when no pull request matches the ticket.
 type MissionStatusV1PayloadStatusMergeableElemPr struct {
@@ -1996,7 +1862,7 @@ func (j *MissionStatusV1PayloadStatusMergeableElemPr) UnmarshalJSON(value []byte
 }
 
 type MissionStatusV1PayloadStatusMergeableElemReasonsElem struct {
-	// Open on the wire; flight-rules documents its enum separately.
+	// Open on the wire: a code outside `missionReasonCodes` shows as itself.
 	Code string `json:"code"`
 
 	// Detail corresponds to the JSON schema field "detail".
@@ -2043,7 +1909,7 @@ type MissionStatusV1PayloadStatusMergeableElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
-	// Status corresponds to the JSON schema field "status".
+	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusMergeableElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
@@ -2113,14 +1979,14 @@ func (j *MissionStatusV1PayloadStatusMergeableElemTicket) UnmarshalJSON(value []
 	if utf8.RuneCountInString(string(plain.EpicID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epicId", 1)
 	}
-	if utf8.RuneCountInString(string(plain.EpicID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "epicId", 64)
+	if utf8.RuneCountInString(string(plain.EpicID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "epicId", 200)
 	}
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -2161,6 +2027,12 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
 	}
@@ -2174,43 +2046,219 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 	return nil
 }
 
-type MissionStatusV1PayloadStatusNextElem string
+// The stored go-ahead, including the trusted review logins, and the settled items
+// with their free-text reasons. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusRun struct {
+	// GoAhead corresponds to the JSON schema field "goAhead".
+	GoAhead MissionStatusV1PayloadStatusRun_0GoAhead `json:"goAhead"`
 
-const MissionStatusV1PayloadStatusNextElemClose MissionStatusV1PayloadStatusNextElem = "close"
-const MissionStatusV1PayloadStatusNextElemHuman MissionStatusV1PayloadStatusNextElem = "human"
-const MissionStatusV1PayloadStatusNextElemMerge MissionStatusV1PayloadStatusNextElem = "merge"
-const MissionStatusV1PayloadStatusNextElemNone MissionStatusV1PayloadStatusNextElem = "none"
-const MissionStatusV1PayloadStatusNextElemRemediate MissionStatusV1PayloadStatusNextElem = "remediate"
-const MissionStatusV1PayloadStatusNextElemStart MissionStatusV1PayloadStatusNextElem = "start"
-const MissionStatusV1PayloadStatusNextElemWait MissionStatusV1PayloadStatusNextElem = "wait"
+	// Settled corresponds to the JSON schema field "settled".
+	Settled []MissionStatusV1PayloadStatusRun_0SettledElem `json:"settled"`
+}
 
-var enumValues_MissionStatusV1PayloadStatusNextElem = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
+type MissionStatusV1PayloadStatusRun_0 struct {
+	// GoAhead corresponds to the JSON schema field "goAhead".
+	GoAhead MissionStatusV1PayloadStatusRun_0GoAhead `json:"goAhead"`
+
+	// Settled corresponds to the JSON schema field "settled".
+	Settled []MissionStatusV1PayloadStatusRun_0SettledElem `json:"settled"`
+}
+
+type MissionStatusV1PayloadStatusRun_0GoAhead struct {
+	// The branch every ticket branches from; null when none was given.
+	BaseBranch MissionStatusV1PayloadStatusRun_0GoAheadBaseBranch `json:"baseBranch"`
+
+	// When `mission start` recorded the go-ahead, as an ISO 8601 UTC time.
+	GivenAt string `json:"givenAt"`
+
+	// The tickets the go-ahead covers; null means the whole scope.
+	Subset *MissionStatusV1PayloadStatusRun_0GoAheadSubset `json:"subset"`
+
+	// Review logins whose threads remediation may fix.
+	TrustedLogins []string `json:"trustedLogins"`
+}
+
+// The branch every ticket branches from; null when none was given.
+type MissionStatusV1PayloadStatusRun_0GoAheadBaseBranch *string
+
+// The tickets the go-ahead covers; null means the whole scope.
+type MissionStatusV1PayloadStatusRun_0GoAheadSubset []string
+
+type MissionStatusV1PayloadStatusRun_0GoAheadSubset_0 []string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *MissionStatusV1PayloadStatusRun_0GoAhead) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusRun_0GoAhead, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["baseBranch"]; raw != nil && !ok {
+		return fmt.Errorf("field baseBranch in MissionStatusV1PayloadStatusRun_0GoAhead: required")
+	}
+	if _, ok := raw["givenAt"]; raw != nil && !ok {
+		return fmt.Errorf("field givenAt in MissionStatusV1PayloadStatusRun_0GoAhead: required")
+	}
+	if _, ok := raw["subset"]; raw != nil && !ok {
+		return fmt.Errorf("field subset in MissionStatusV1PayloadStatusRun_0GoAhead: required")
+	}
+	if _, ok := raw["trustedLogins"]; raw != nil && !ok {
+		return fmt.Errorf("field trustedLogins in MissionStatusV1PayloadStatusRun_0GoAhead: required")
+	}
+	type Plain MissionStatusV1PayloadStatusRun_0GoAhead
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.GivenAt)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "givenAt", 1)
+	}
+	if utf8.RuneCountInString(string(plain.GivenAt)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "givenAt", 64)
+	}
+	if len(plain.TrustedLogins) > 50 {
+		return fmt.Errorf("field %s length: must be <= %d", "trustedLogins", 50)
+	}
+	*j = MissionStatusV1PayloadStatusRun_0GoAhead(plain)
+	return nil
+}
+
+type MissionStatusV1PayloadStatusRun_0SettledElem struct {
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// The pull request head when it was settled; null without a pull request.
+	HeadSha MissionStatusV1PayloadStatusRun_0SettledElemHeadSha `json:"headSha"`
+
+	// True while the ticket still reports the same action and pull request head; only
+	// a holding item is left out of `next`.
+	Holds bool `json:"holds"`
+
+	// Reason corresponds to the JSON schema field "reason".
+	Reason string `json:"reason"`
+
+	// SettledAt corresponds to the JSON schema field "settledAt".
+	SettledAt string `json:"settledAt"`
+
+	// Ticket corresponds to the JSON schema field "ticket".
+	Ticket string `json:"ticket"`
+}
+
+// The pull request head when it was settled; null without a pull request.
+type MissionStatusV1PayloadStatusRun_0SettledElemHeadSha *string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *MissionStatusV1PayloadStatusRun_0SettledElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusRun_0SettledElem, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["action"]; raw != nil && !ok {
+		return fmt.Errorf("field action in MissionStatusV1PayloadStatusRun_0SettledElem: required")
+	}
+	if _, ok := raw["headSha"]; raw != nil && !ok {
+		return fmt.Errorf("field headSha in MissionStatusV1PayloadStatusRun_0SettledElem: required")
+	}
+	if _, ok := raw["holds"]; raw != nil && !ok {
+		return fmt.Errorf("field holds in MissionStatusV1PayloadStatusRun_0SettledElem: required")
+	}
+	if _, ok := raw["reason"]; raw != nil && !ok {
+		return fmt.Errorf("field reason in MissionStatusV1PayloadStatusRun_0SettledElem: required")
+	}
+	if _, ok := raw["settledAt"]; raw != nil && !ok {
+		return fmt.Errorf("field settledAt in MissionStatusV1PayloadStatusRun_0SettledElem: required")
+	}
+	if _, ok := raw["ticket"]; raw != nil && !ok {
+		return fmt.Errorf("field ticket in MissionStatusV1PayloadStatusRun_0SettledElem: required")
+	}
+	type Plain MissionStatusV1PayloadStatusRun_0SettledElem
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
+	}
+	if utf8.RuneCountInString(string(plain.Reason)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "reason", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Reason)) > 500 {
+		return fmt.Errorf("field %s length: must be <= %d", "reason", 500)
+	}
+	if utf8.RuneCountInString(string(plain.SettledAt)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "settledAt", 1)
+	}
+	if utf8.RuneCountInString(string(plain.SettledAt)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "settledAt", 64)
+	}
+	if utf8.RuneCountInString(string(plain.Ticket)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "ticket", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Ticket)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "ticket", 200)
+	}
+	*j = MissionStatusV1PayloadStatusRun_0SettledElem(plain)
+	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusNextElem) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
+func (j *MissionStatusV1PayloadStatusRun_0) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusRun_0, value); err != nil {
 		return err
 	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusNextElem {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
 	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusNextElem, v)
+	if _, ok := raw["goAhead"]; raw != nil && !ok {
+		return fmt.Errorf("field goAhead in MissionStatusV1PayloadStatusRun_0: required")
 	}
-	*j = MissionStatusV1PayloadStatusNextElem(v)
+	if _, ok := raw["settled"]; raw != nil && !ok {
+		return fmt.Errorf("field settled in MissionStatusV1PayloadStatusRun_0: required")
+	}
+	type Plain MissionStatusV1PayloadStatusRun_0
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if len(plain.Settled) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "settled", 200)
+	}
+	*j = MissionStatusV1PayloadStatusRun_0(plain)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *MissionStatusV1PayloadStatusRun) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusRun, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	var missionStatusV1PayloadStatusRun_0 MissionStatusV1PayloadStatusRun_0
+	var errs []error
+	if err := missionStatusV1PayloadStatusRun_0.UnmarshalJSON(value); err != nil {
+		errs = append(errs, err)
+	}
+	if len(errs) == 1 {
+		return fmt.Errorf("all validators failed: %s", errors.Join(errs...))
+	}
+	type Plain MissionStatusV1PayloadStatusRun
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	*j = MissionStatusV1PayloadStatusRun(plain)
 	return nil
 }
 
@@ -2281,8 +2329,8 @@ func (j *MissionStatusV1PayloadStatusScope) UnmarshalJSON(value []byte) error {
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -2295,8 +2343,11 @@ func (j *MissionStatusV1PayloadStatusScope) UnmarshalJSON(value []byte) error {
 }
 
 type MissionStatusV1PayloadStatusStartableElem struct {
-	// Action corresponds to the JSON schema field "action".
-	Action MissionStatusV1PayloadStatusStartableElemAction `json:"action"`
+	// Open on the wire: a value outside `missionActions` is read as not actionable.
+	Action string `json:"action"`
+
+	// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+	ExcludedBy MissionStatusV1PayloadStatusStartableElemExcludedBy `json:"excludedBy,omitempty,omitzero"`
 
 	// Null when no pull request matches the ticket.
 	Pr *MissionStatusV1PayloadStatusStartableElemPr `json:"pr"`
@@ -2307,49 +2358,13 @@ type MissionStatusV1PayloadStatusStartableElem struct {
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusStartableElemTicket `json:"ticket"`
 
-	// Wave corresponds to the JSON schema field "wave".
+	// Never negative: a done ticket is wave 0; a ticket in or behind a dependency
+	// cycle is one past the last planned wave.
 	Wave int `json:"wave"`
 }
 
-type MissionStatusV1PayloadStatusStartableElemAction string
-
-const MissionStatusV1PayloadStatusStartableElemActionClose MissionStatusV1PayloadStatusStartableElemAction = "close"
-const MissionStatusV1PayloadStatusStartableElemActionHuman MissionStatusV1PayloadStatusStartableElemAction = "human"
-const MissionStatusV1PayloadStatusStartableElemActionMerge MissionStatusV1PayloadStatusStartableElemAction = "merge"
-const MissionStatusV1PayloadStatusStartableElemActionNone MissionStatusV1PayloadStatusStartableElemAction = "none"
-const MissionStatusV1PayloadStatusStartableElemActionRemediate MissionStatusV1PayloadStatusStartableElemAction = "remediate"
-const MissionStatusV1PayloadStatusStartableElemActionStart MissionStatusV1PayloadStatusStartableElemAction = "start"
-const MissionStatusV1PayloadStatusStartableElemActionWait MissionStatusV1PayloadStatusStartableElemAction = "wait"
-
-var enumValues_MissionStatusV1PayloadStatusStartableElemAction = []interface{}{
-	"start",
-	"merge",
-	"remediate",
-	"close",
-	"wait",
-	"human",
-	"none",
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (j *MissionStatusV1PayloadStatusStartableElemAction) UnmarshalJSON(value []byte) error {
-	var v string
-	if err := json.Unmarshal(value, &v); err != nil {
-		return err
-	}
-	var ok bool
-	for _, expected := range enumValues_MissionStatusV1PayloadStatusStartableElemAction {
-		if reflect.DeepEqual(v, expected) {
-			ok = true
-			break
-		}
-	}
-	if !ok {
-		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_MissionStatusV1PayloadStatusStartableElemAction, v)
-	}
-	*j = MissionStatusV1PayloadStatusStartableElemAction(v)
-	return nil
-}
+// Why `next` leaves the item out. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusStartableElemExcludedBy *string
 
 // Null when no pull request matches the ticket.
 type MissionStatusV1PayloadStatusStartableElemPr struct {
@@ -2485,7 +2500,7 @@ func (j *MissionStatusV1PayloadStatusStartableElemPr) UnmarshalJSON(value []byte
 }
 
 type MissionStatusV1PayloadStatusStartableElemReasonsElem struct {
-	// Open on the wire; flight-rules documents its enum separately.
+	// Open on the wire: a code outside `missionReasonCodes` shows as itself.
 	Code string `json:"code"`
 
 	// Detail corresponds to the JSON schema field "detail".
@@ -2532,7 +2547,7 @@ type MissionStatusV1PayloadStatusStartableElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
-	// Status corresponds to the JSON schema field "status".
+	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusStartableElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
@@ -2602,14 +2617,14 @@ func (j *MissionStatusV1PayloadStatusStartableElemTicket) UnmarshalJSON(value []
 	if utf8.RuneCountInString(string(plain.EpicID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epicId", 1)
 	}
-	if utf8.RuneCountInString(string(plain.EpicID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "epicId", 64)
+	if utf8.RuneCountInString(string(plain.EpicID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "epicId", 200)
 	}
 	if utf8.RuneCountInString(string(plain.ID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
 	}
-	if utf8.RuneCountInString(string(plain.ID)) > 64 {
-		return fmt.Errorf("field %s length: must be <= %d", "id", 64)
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
 	}
 	if utf8.RuneCountInString(string(plain.Title)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
@@ -2649,6 +2664,12 @@ func (j *MissionStatusV1PayloadStatusStartableElem) UnmarshalJSON(value []byte) 
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
+	}
+	if utf8.RuneCountInString(string(plain.Action)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "action", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Action)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "action", 64)
 	}
 	if len(plain.Reasons) > 8 {
 		return fmt.Errorf("field %s length: must be <= %d", "reasons", 8)
@@ -2743,8 +2764,8 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	if len(plain.Mergeable) > 200 {
 		return fmt.Errorf("field %s length: must be <= %d", "mergeable", 200)
 	}
-	if len(plain.Next) > 7 {
-		return fmt.Errorf("field %s length: must be <= %d", "next", 7)
+	if len(plain.Next) > 20 {
+		return fmt.Errorf("field %s length: must be <= %d", "next", 20)
 	}
 	if len(plain.Startable) > 200 {
 		return fmt.Errorf("field %s length: must be <= %d", "startable", 200)
