@@ -94,7 +94,8 @@ func TestForwarderUploadsMissingContentBeforePostingTheEnvelopeThenDeletesBoth(t
 	r.start(t, r.contentForwarder())
 
 	content := r.contentFile("s1", hash)
-	waitFor(t, "the envelope and its content file to be deleted", func() bool { return !fileExists(envelope) && !fileExists(content) })
+	waitFor(t, "the envelope to be deleted", func() bool { return !fileExists(envelope) })
+	waitFor(t, "the content file to be deleted", func() bool { return !fileExists(content) })
 
 	want := []dashtest.ReceivedUpload{{SHA256: hash, MediaType: "text/markdown", Bytes: 4}}
 	if diff := cmp.Diff(want, r.server.ArtifactUploads()); diff != "" {
@@ -181,7 +182,8 @@ func TestForwarderAnswersContentDashRefusesInTheInboxAndDeletesTheEnvelope(t *te
 			r.start(t, r.contentForwarder())
 
 			content := r.contentFile("s1", hash)
-			waitFor(t, "the envelope and its content file to be deleted", func() bool { return !fileExists(envelope) && !fileExists(content) })
+			waitFor(t, "the envelope to be deleted", func() bool { return !fileExists(envelope) })
+			waitFor(t, "the content file to be deleted", func() bool { return !fileExists(content) })
 
 			status := r.status(t, "s1", artifactOne, 3)
 			if status.Payload.State != standards.ArtifactStatusV1PayloadStateRejected || status.Payload.SessionID != "s1" {

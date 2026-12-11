@@ -226,17 +226,15 @@ func TestServeSaysWhenItCannotKeepAChangedConfig(t *testing.T) {
 		t.Skip("the state directory is writable despite its mode")
 	}
 
-	s.out.Reset()
+	out := &lockedBuffer{}
+	s.daemon.Out = out
 	s.server.SetConfigOutage(true)
 	s.appendHeartbeats(t, "session-a", 1, 3)
 	s.start(t)
 	s.waitForHeartbeats(t, 3)
-	before := len(s.server.ConfigRequests())
 	s.server.SetConfigOutage(false)
-	waitFor(t, "two config polls after the outage", func() bool { return len(s.server.ConfigRequests()) >= before+2 })
+	waitFor(t, `the line "Could not keep the config for the next start"`, func() bool {
+		return strings.Contains(out.String(), "Could not keep the config for the next start")
+	})
 	s.stop()
-
-	if !strings.Contains(s.out.String(), "Could not keep the config for the next start") {
-		t.Errorf("output does not say the changed config could not be kept:\n%s", s.out.String())
-	}
 }
