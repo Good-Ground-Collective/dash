@@ -202,11 +202,25 @@ class ExecForm {
   }
 }
 
+const [npmRegistration, pluginRegistration] = await Promise.all([
+  Registrations.read(Registrations.PACKAGE),
+  Registrations.read(Registrations.PLUGIN),
+]);
+
+const registrations = [
+  ['the npm package', npmRegistration],
+  ['the Claude Code plugin', pluginRegistration],
+] as const;
+
+const registeredInvocations = registrations.flatMap(([name, { invocations }]) =>
+  invocations.map(
+    (invocation) => [invocation.args.join(' '), name, invocation] as const,
+  ),
+);
+
 describe('hook registration', () => {
-  it('registers every event dash-hooks handles, each with its own subcommand', async () => {
-    const { command, entries } = await Registrations.read(
-      Registrations.PACKAGE,
-    );
+  it('registers every event dash-hooks handles, each with its own subcommand', () => {
+    const { command, entries } = npmRegistration;
 
     expect(command).toBe('dash-hooks');
     expect(entries.map((entry) => entry.split(' ')[0]).sort()).toEqual(
@@ -222,12 +236,11 @@ describe('hook registration', () => {
     }
   });
 
-  it('registers the same events and matchers in the Claude Code plugin', async () => {
-    const plugin = await Registrations.read(Registrations.PLUGIN);
-    const npm = await Registrations.read(Registrations.PACKAGE);
-
-    expect(plugin.command).toBe('${CLAUDE_PLUGIN_ROOT}/scripts/dash-hooks.sh');
-    expect(plugin.entries).toEqual(npm.entries);
+  it('registers the same events and matchers in the Claude Code plugin', () => {
+    expect(pluginRegistration.command).toBe(
+      '${CLAUDE_PLUGIN_ROOT}/scripts/dash-hooks.sh',
+    );
+    expect(pluginRegistration.entries).toEqual(npmRegistration.entries);
   });
 });
 
@@ -277,23 +290,25 @@ describe('hook commands as Claude Code runs them', () => {
     await exec.remove();
   });
 
-  it.each([
-    ['the npm package', Registrations.PACKAGE],
-    ['the Claude Code plugin', Registrations.PLUGIN],
-  ])('hands dash-hooks its subcommand from %s', async (_name, file) => {
-    const { invocations } = await Registrations.read(file);
-
-    for (const invocation of invocations) {
+  it.each(registeredInvocations)(
+    'hands dash-hooks its %s subcommand from %s',
+    async (_subcommand, _name, invocation) => {
       await exec.run(invocation);
-    }
 
-    expect(await exec.received()).toEqual(
-      invocations.map(({ args }) => args.join(' ')),
-    );
-    expect((await exec.received()).sort()).toEqual(
-      claudeCodeCommands.map(([command]) => command).sort(),
-    );
-  });
+      expect(await exec.received()).toEqual([invocation.args.join(' ')]);
+    },
+  );
+});
+
+describe('registered hook invocations', () => {
+  it.each(registrations)(
+    'cover every Claude Code subcommand in %s',
+    (_name, { invocations }) => {
+      expect(invocations.map(({ args }) => args.join(' ')).sort()).toEqual(
+        claudeCodeCommands.map(([command]) => command).sort(),
+      );
+    },
+  );
 });
 
 describe('dash-heartbeats plugin version', () => {

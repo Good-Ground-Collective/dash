@@ -165,10 +165,14 @@ describe('dash-hooks away on|off', () => {
 });
 
 describe('dash-hooks away failures', () => {
-  it('prints a one-line error, exits non-zero and leaves the cache alone when the key is refused', async () => {
-    ingest.mode = 'refuse';
+  it.each([
+    { command: 'away', args: [] },
+    { command: 'away on', args: ['on'] },
+  ])(
+    'prints a one-line error, exits non-zero and leaves the cache alone when the key is refused for $command',
+    async ({ args }) => {
+      ingest.mode = 'refuse';
 
-    for (const args of [[], ['on']]) {
       const run = await AwayRun.run(args);
 
       expect(run.code).toBe(1);
@@ -178,11 +182,11 @@ describe('dash-hooks away failures', () => {
       expect(await AwayRun.everythingPrinted(run)).not.toContain(
         FakeIngest.API_KEY,
       );
-    }
-    await expect(stat(state.config.awayCachePath)).rejects.toMatchObject({
-      code: 'ENOENT',
-    });
-  });
+      await expect(stat(state.config.awayCachePath)).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+    },
+  );
 
   it('does not write the cache when setting fails because Mission Control is unreachable', async () => {
     await ingest.stop();
