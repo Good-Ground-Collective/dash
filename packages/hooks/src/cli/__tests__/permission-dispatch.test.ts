@@ -8,6 +8,9 @@ import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js
 import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
 import { PermissionScenario } from '#src/__tests__/support/permission-scenario/permission-scenario.js';
 
+/** Each of these tests starts real `dash-hooks` processes, which can take longer than the 5-second default on a busy runner. */
+const processTestTimeoutMs = 15_000;
+
 let scenario: PermissionScenario;
 
 beforeEach(async () => {
@@ -36,146 +39,178 @@ class Notifications {
 }
 
 describe('dash-hooks permission-request for a prompt that stays in the terminal', () => {
-  it('prints nothing and sends no ask, and the permission_prompt notification then writes the one question heartbeat', async () => {
-    const result = await scenario.runPermissionProcess();
+  it(
+    'prints nothing and sends no ask, and the permission_prompt notification then writes the one question heartbeat',
+    async () => {
+      const result = await scenario.runPermissionProcess();
 
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect((await scenario.outbox()).questions).toEqual([]);
-    expect(await scenario.questionHeartbeats()).toEqual([]);
+      expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+      expect((await scenario.outbox()).questions).toEqual([]);
+      expect(await scenario.questionHeartbeats()).toEqual([]);
 
-    await Notifications.run();
+      await Notifications.run();
 
-    const [only, ...others] = await scenario.questionHeartbeats();
-    expect(others).toEqual([]);
-    expect(only?.payload.question).toEqual({
-      text: 'Claude needs your permission to use Bash',
-    });
-  });
+      const [only, ...others] = await scenario.questionHeartbeats();
+      expect(others).toEqual([]);
+      expect(only?.payload.question).toEqual({
+        text: 'Claude needs your permission to use Bash',
+      });
+    },
+    processTestTimeoutMs,
+  );
 
-  it('writes no heartbeat and no ask when the relay is not configured, until the notification', async () => {
-    await scenario.setRole('orchestrator');
+  it(
+    'writes no heartbeat and no ask when the relay is not configured, until the notification',
+    async () => {
+      await scenario.setRole('orchestrator');
 
-    const result = await scenario.runPermissionProcess({ relayed: false });
+      const result = await scenario.runPermissionProcess({ relayed: false });
 
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect((await scenario.outbox()).questions).toEqual([]);
-    expect(await scenario.questionHeartbeats()).toEqual([]);
+      expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+      expect((await scenario.outbox()).questions).toEqual([]);
+      expect(await scenario.questionHeartbeats()).toEqual([]);
 
-    await Notifications.run();
+      await Notifications.run();
 
-    expect(await scenario.questionHeartbeats()).toHaveLength(1);
-  });
+      expect(await scenario.questionHeartbeats()).toHaveLength(1);
+    },
+    processTestTimeoutMs,
+  );
 
-  it('writes nothing of its own for AskUserQuestion, which PreToolUse handles', async () => {
-    await scenario.setRole('orchestrator');
+  it(
+    'writes nothing of its own for AskUserQuestion, which PreToolUse handles',
+    async () => {
+      await scenario.setRole('orchestrator');
 
-    const result = await scenario.runPermissionProcess({
-      stdin: scenario.permissionStdin({
-        toolName: 'AskUserQuestion',
-        cwd: scenario.state.directory,
-      }),
-    });
+      const result = await scenario.runPermissionProcess({
+        stdin: scenario.permissionStdin({
+          toolName: 'AskUserQuestion',
+          cwd: scenario.state.directory,
+        }),
+      });
 
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect((await scenario.outbox()).questions).toEqual([]);
-    expect(await scenario.questionHeartbeats()).toEqual([]);
-  });
+      expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+      expect((await scenario.outbox()).questions).toEqual([]);
+      expect(await scenario.questionHeartbeats()).toEqual([]);
+    },
+    processTestTimeoutMs,
+  );
 });
 
 describe('dash-hooks permission-request for a Bash call that turns the sandbox off', () => {
-  it('sends no ask and prints nothing, so the terminal prompt decides', async () => {
-    await scenario.setRole('orchestrator');
+  it(
+    'sends no ask and prints nothing, so the terminal prompt decides',
+    async () => {
+      await scenario.setRole('orchestrator');
 
-    const result = await scenario.runPermissionProcess({
-      stdin: scenario.permissionStdin({
-        toolInput: {
-          command: 'touch ~/probe',
-          dangerouslyDisableSandbox: true,
-        },
-        cwd: scenario.state.directory,
-      }),
-    });
+      const result = await scenario.runPermissionProcess({
+        stdin: scenario.permissionStdin({
+          toolInput: {
+            command: 'touch ~/probe',
+            dangerouslyDisableSandbox: true,
+          },
+          cwd: scenario.state.directory,
+        }),
+      });
 
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect((await scenario.outbox()).questions).toEqual([]);
-  });
+      expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+      expect((await scenario.outbox()).questions).toEqual([]);
+    },
+    processTestTimeoutMs,
+  );
 });
 
 describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
-  it('holds for Dash, prints the decision, and sends the ask without a question heartbeat', async () => {
-    await scenario.setRole('orchestrator');
+  it(
+    'holds for Dash, prints the decision, and sends the ask without a question heartbeat',
+    async () => {
+      await scenario.setRole('orchestrator');
 
-    const running = scenario.runPermissionProcess();
-    const id = await scenario.waitForQuestionId();
-    await scenario.decide(id, { decision: { behavior: 'allow' } });
-    const result = await running;
+      const running = scenario.runPermissionProcess();
+      const id = await scenario.waitForQuestionId();
+      await scenario.decide(id, { decision: { behavior: 'allow' } });
+      const result = await running;
 
-    expect(result.code).toBe(0);
-    expect(result.stdout).toBe(
-      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
-    );
-    expect(await scenario.questionHeartbeats()).toEqual([]);
-    expect(
-      await scenario.outbox().then(({ questions }) => questions),
-    ).toHaveLength(1);
-  });
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe(
+        '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
+      );
+      expect(await scenario.questionHeartbeats()).toEqual([]);
+      expect(
+        await scenario.outbox().then(({ questions }) => questions),
+      ).toHaveLength(1);
+    },
+    processTestTimeoutMs,
+  );
 
-  it('prints a deny with the owner’s note', async () => {
-    await scenario.setRole('orchestrator');
+  it(
+    'prints a deny with the owner’s note',
+    async () => {
+      await scenario.setRole('orchestrator');
 
-    const running = scenario.runPermissionProcess();
-    const id = await scenario.waitForQuestionId();
-    await scenario.decide(id, {
-      decision: { behavior: 'deny', note: 'Use staging' },
-    });
-    const result = await running;
+      const running = scenario.runPermissionProcess();
+      const id = await scenario.waitForQuestionId();
+      await scenario.decide(id, {
+        decision: { behavior: 'deny', note: 'Use staging' },
+      });
+      const result = await running;
 
-    expect(JSON.parse(result.stdout)).toEqual({
-      hookSpecificOutput: {
-        hookEventName: 'PermissionRequest',
-        decision: { behavior: 'deny', message: 'Use staging' },
-      },
-    });
-  });
+      expect(JSON.parse(result.stdout)).toEqual({
+        hookSpecificOutput: {
+          hookEventName: 'PermissionRequest',
+          decision: { behavior: 'deny', message: 'Use staging' },
+        },
+      });
+    },
+    processTestTimeoutMs,
+  );
 });
 
 describe('dash-hooks permission-request notifications and signals', () => {
-  it('adds no second question heartbeat when the permission_prompt notification follows', async () => {
-    await scenario.setRole('orchestrator');
-    const running = scenario.runPermissionProcess();
-    const id = await scenario.waitForQuestionId();
+  it(
+    'adds no second question heartbeat when the permission_prompt notification follows',
+    async () => {
+      await scenario.setRole('orchestrator');
+      const running = scenario.runPermissionProcess();
+      const id = await scenario.waitForQuestionId();
 
-    const notified = await Notifications.run();
-    await scenario.decide(id, { decision: { behavior: 'allow' } });
-    await running;
+      const notified = await Notifications.run();
+      await scenario.decide(id, { decision: { behavior: 'allow' } });
+      await running;
 
-    expect(notified.code).toBe(0);
-    expect(await scenario.questionHeartbeats()).toEqual([]);
-  });
+      expect(notified.code).toBe(0);
+      expect(await scenario.questionHeartbeats()).toEqual([]);
+    },
+    processTestTimeoutMs,
+  );
 
-  it('withdraws the ask and prints nothing when it is sent SIGTERM, as Claude Code does when the prompt is answered No', async () => {
-    await scenario.setRole('orchestrator');
-    let child: ChildProcess | undefined;
+  it(
+    'withdraws the ask and prints nothing when it is sent SIGTERM, as Claude Code does when the prompt is answered No',
+    async () => {
+      await scenario.setRole('orchestrator');
+      let child: ChildProcess | undefined;
 
-    const running = scenario.runPermissionProcess({
-      onStart: (started) => {
-        child = started;
-      },
-    });
-    await scenario.waitForQuestionId();
-    child?.kill('SIGTERM');
-    const result = await running;
+      const running = scenario.runPermissionProcess({
+        onStart: (started) => {
+          child = started;
+        },
+      });
+      await scenario.waitForQuestionId();
+      child?.kill('SIGTERM');
+      const result = await running;
 
-    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
-    const { questions, answers } = await scenario.outbox();
-    expect(answers).toHaveLength(1);
-    expect(answers[0]?.payload).toMatchObject({
-      questionId: questions[0]?.id,
-      outcome: 'withdrawn',
-      reason: 'agent',
-    });
-    expect(await scenario.questionHeartbeats()).toEqual([]);
-  });
+      expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+      const { questions, answers } = await scenario.outbox();
+      expect(answers).toHaveLength(1);
+      expect(answers[0]?.payload).toMatchObject({
+        questionId: questions[0]?.id,
+        outcome: 'withdrawn',
+        reason: 'agent',
+      });
+      expect(await scenario.questionHeartbeats()).toEqual([]);
+    },
+    processTestTimeoutMs,
+  );
 });
 
 describe('dash-hooks post-tool-use for a prompt held for Dash', () => {
@@ -209,6 +244,7 @@ describe('dash-hooks post-tool-use for a prompt held for Dash', () => {
         answers: [],
       });
     },
+    processTestTimeoutMs,
   );
 });
 
