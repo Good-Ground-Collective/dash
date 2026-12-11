@@ -3,7 +3,7 @@ import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objec
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
 /** Builds missions whose acme/api and orchard/sync epics are both numbered 11. */
-export class Twins {
+export class TwinEpicMissions {
   static epic(repository: string, id: string) {
     return SampleObjectives.epic({
       id,
@@ -18,8 +18,8 @@ export class Twins {
     epicInFlight: string;
     repository?: string | null;
   }) {
-    const foreign = Twins.epic('acme/api', 'foreign');
-    const local = Twins.epic('orchard/sync', 'local');
+    const foreign = TwinEpicMissions.epic('acme/api', 'foreign');
+    const local = TwinEpicMissions.epic('orchard/sync', 'local');
     const base = SampleMissions.initiative();
     const report = {
       ...base,

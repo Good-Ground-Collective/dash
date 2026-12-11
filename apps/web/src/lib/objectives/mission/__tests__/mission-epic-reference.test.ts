@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
-import { Twins } from '#lib/objectives/__tests__/support/twin-epic-missions.ts';
+import { TwinEpicMissions } from '#lib/objectives/__tests__/support/twin-epic-missions.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 
 describe('MissionEpicReference', () => {
   const references = (repository: string | null) =>
     Object.fromEntries(
-      Twins.mission({
+      TwinEpicMissions.mission({
         order: 'foreign-first',
         epicInFlight: '11',
         repository,

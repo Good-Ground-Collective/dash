@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Twins } from '#lib/objectives/__tests__/support/twin-epic-missions.ts';
+import { TwinEpicMissions } from '#lib/objectives/__tests__/support/twin-epic-missions.ts';
 describe('MissionEpicMatch with epics numbered alike holding tickets', () => {
   it.each(['foreign-first', 'local-first'] as const)(
     'marks only the mission repository epic Now for a bare epicInFlight, listed %s',
     (order) => {
-      const labels = Twins.labels(Twins.mission({ order, epicInFlight: '11' }));
+      const labels = TwinEpicMissions.labels(
+        TwinEpicMissions.mission({ order, epicInFlight: '11' }),
+      );
 
       expect(labels['local']).toBe('Now');
       expect(labels['foreign']).not.toBe('Now');
@@ -14,8 +16,8 @@ describe('MissionEpicMatch with epics numbered alike holding tickets', () => {
   it.each(['foreign-first', 'local-first'] as const)(
     'marks only the epic a qualified epicInFlight names Now, listed %s',
     (order) => {
-      const labels = Twins.labels(
-        Twins.mission({ order, epicInFlight: 'acme/api#11' }),
+      const labels = TwinEpicMissions.labels(
+        TwinEpicMissions.mission({ order, epicInFlight: 'acme/api#11' }),
       );
 
       expect(labels['foreign']).toBe('Now');
