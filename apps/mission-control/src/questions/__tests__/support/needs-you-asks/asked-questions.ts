@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import type { AskedQuestion } from '#src/questions/__tests__/support/needs-you-asks/asked-question.ts';
 import type {
   MailboxResponse,
   QuestionsHarness,
@@ -9,12 +10,6 @@ import type {
 const askedQuestionsPropsSchema = z.object({
   served: z.custom<QuestionsHarness>(),
 });
-
-/** A question delivered to the mailbox, with the Needs you item it opened. */
-export interface AskedQuestion {
-  questionId: string;
-  itemId: string;
-}
 
 /** Delivers permission asks and plain questions through a harness and answers them from Dash. */
 export class AskedQuestions {
