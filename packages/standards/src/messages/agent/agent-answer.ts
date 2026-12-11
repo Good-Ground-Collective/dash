@@ -14,13 +14,16 @@ export const agentAnswerOutcomes = [
 /** Why a question was withdrawn: the dash-hooks relay withdrew it because "I'm away" was switched off, or the agent no longer needs an answer. */
 export const agentAnswerReasons = ['away-off', 'agent'] as const;
 
+/** The two decisions a person can give a permission ask. */
+export const agentAnswerDecisions = ['allow', 'deny'] as const;
+
 /** Where the question was settled. */
 export const agentAnswerPlaces = ['dash', 'terminal'] as const;
 
 /** How an `agent.question` was settled, in either direction: Dash to the agent's inbox, or the agent to Dash's outbox. */
 export const agentAnswer = new MessageDefinition({
   kind: 'agent.answer',
-  version: '1.1',
+  version: '1.2',
   payload: z.object({
     questionId: z
       .uuid()
@@ -91,6 +94,26 @@ export const agentAnswer = new MessageDefinition({
       .max(4)
       .describe(
         'One entry per question, in order. Empty unless `outcome` is `answered`; consumers check this. An entry with `selected: []` and no `other` is a skipped question, valid and kept so the list stays one entry per question; consumers accept it.',
+      ),
+    decision: z
+      .object({
+        behavior: z
+          .enum(agentAnswerDecisions)
+          .describe(
+            '`allow` runs the tool once. `deny` refuses it. Neither changes any permission setting.',
+          ),
+        note: z
+          .string()
+          .min(1)
+          .max(4000)
+          .optional()
+          .describe(
+            'Why the person denied, passed to the agent as the reason. Consumers check it is absent on `allow`.',
+          ),
+      })
+      .optional()
+      .describe(
+        'The person\'s decision on a permission ask. Dash also fills `answers` for readers that do not know this block: "Allow once" or "Deny" selected, the note as `other`.',
       ),
   }),
 });

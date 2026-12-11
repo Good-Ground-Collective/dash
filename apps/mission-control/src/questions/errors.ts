@@ -78,6 +78,43 @@ export class QuestionClosedError extends Error {
   }
 }
 
+/** Answers 409 in the shape of `QuestionClosedError`, for a permission ask answered after its `expiresAt`. The ask is still open until the hook withdraws it, so `closed` reports it as withdrawn, answered nowhere. */
+export class QuestionExpiredError extends Error {
+  override name = 'QuestionExpiredError';
+  readonly statusCode = 409;
+  readonly code = 'QUESTION_CLOSED';
+  readonly closed: QuestionClosedState = {
+    outcome: 'withdrawn',
+    answeredIn: null,
+  };
+
+  constructor() {
+    super('This permission ask has expired and can no longer be answered.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class AnswerDecisionRequiredError extends Error {
+  override name = 'AnswerDecisionRequiredError';
+  readonly statusCode = 400;
+  readonly code = 'ANSWER_DECISION_REQUIRED';
+
+  constructor() {
+    super('A permission ask is answered with a decision, allow or deny.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class AnswerDecisionNotAskedError extends Error {
+  override name = 'AnswerDecisionNotAskedError';
+  readonly statusCode = 400;
+  readonly code = 'ANSWER_DECISION_NOT_ASKED';
+
+  constructor() {
+    super('Only a permission ask takes a decision.');
+  }
+}
+
 /** Fastify answers with `statusCode` and `code`. */
 export class AnswerCountMismatchError extends Error {
   override name = 'AnswerCountMismatchError';

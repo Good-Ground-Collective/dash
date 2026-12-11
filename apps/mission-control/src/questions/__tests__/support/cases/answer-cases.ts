@@ -15,6 +15,7 @@ import {
 export class AnswerCases {
   static define(subject: AgentQuestionRepositorySubject): void {
     AnswerCases.recordsAnswerGivenInDash(subject);
+    AnswerCases.recordsDecisionOnPermissionAsk(subject);
     AnswerCases.keepsFirstAnswerOverSecond(subject);
     AnswerCases.reportsClosedOrUnknownQuestion(subject);
   }
@@ -50,6 +51,41 @@ export class AnswerCases {
         expect(
           result.kind === 'changed' && result.question.answeredAt,
         ).toBeInstanceOf(Date);
+      },
+    );
+  }
+
+  private static recordsDecisionOnPermissionAsk(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      'records the decision on a permission ask beside the answers older readers see',
+      subject,
+      async (repository) => {
+        const recording = AgentQuestionFixtures.recording({ permission: true });
+        await repository().record(recording);
+        const answer = AgentQuestionFixtures.answerMessage(recording.id, {
+          answers: [
+            {
+              question: 'Allow Bash to run this command?',
+              selected: ['Deny'],
+              other: 'Use the dev database.',
+            },
+          ],
+          decision: { behavior: 'deny', note: 'Use the dev database.' },
+        });
+
+        await repository().answer(recording.id, answer, questionIds.grace);
+
+        expect(await repository().find(recording.id)).toMatchObject({
+          status: 'answered',
+          answer: {
+            payload: {
+              decision: { behavior: 'deny', note: 'Use the dev database.' },
+              answers: [{ selected: ['Deny'] }],
+            },
+          },
+        });
       },
     );
   }

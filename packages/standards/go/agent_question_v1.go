@@ -48,6 +48,12 @@ type AgentQuestionV1Payload struct {
 	// Where the question comes from, so a reader can open it.
 	Links *AgentQuestionV1PayloadLinks `json:"links,omitempty,omitzero"`
 
+	// Set when the question asks permission to run a tool. It carries exactly one
+	// question with the options "Allow once" and "Deny", which readers that do not
+	// know this block render as usual. Allow once is the only grant: nothing here
+	// creates standing access.
+	Permission *AgentQuestionV1PayloadPermission `json:"permission,omitempty,omitzero"`
+
 	// One to four questions asked together.
 	Questions []AgentQuestionV1PayloadQuestionsElem `json:"questions"`
 
@@ -137,6 +143,83 @@ func (j *AgentQuestionV1PayloadLinks) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "ticket", 512)
 	}
 	*j = AgentQuestionV1PayloadLinks(plain)
+	return nil
+}
+
+// Set when the question asks permission to run a tool. It carries exactly one
+// question with the options "Allow once" and "Deny", which readers that do not
+// know this block render as usual. Allow once is the only grant: nothing here
+// creates standing access.
+type AgentQuestionV1PayloadPermission struct {
+	// The command or tool input to approve, shown verbatim and never trimmed or
+	// reflowed.
+	Command string `json:"command"`
+
+	// The working directory the tool would run in.
+	Cwd string `json:"cwd"`
+
+	// When the ask stops being answerable, in UTC. Consumers check it is at most 16
+	// minutes after the envelope `emittedAt`.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Why the harness or hook is asking, when it said.
+	Reason *string `json:"reason,omitempty,omitzero"`
+
+	// The tool the agent wants to run, such as `Bash`.
+	Tool string `json:"tool"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentQuestionV1PayloadPermission) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadPermission, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["command"]; raw != nil && !ok {
+		return fmt.Errorf("field command in AgentQuestionV1PayloadPermission: required")
+	}
+	if _, ok := raw["cwd"]; raw != nil && !ok {
+		return fmt.Errorf("field cwd in AgentQuestionV1PayloadPermission: required")
+	}
+	if _, ok := raw["expiresAt"]; raw != nil && !ok {
+		return fmt.Errorf("field expiresAt in AgentQuestionV1PayloadPermission: required")
+	}
+	if _, ok := raw["tool"]; raw != nil && !ok {
+		return fmt.Errorf("field tool in AgentQuestionV1PayloadPermission: required")
+	}
+	type Plain AgentQuestionV1PayloadPermission
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Command)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "command", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Command)) > 8000 {
+		return fmt.Errorf("field %s length: must be <= %d", "command", 8000)
+	}
+	if utf8.RuneCountInString(string(plain.Cwd)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "cwd", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Cwd)) > 4096 {
+		return fmt.Errorf("field %s length: must be <= %d", "cwd", 4096)
+	}
+	if plain.Reason != nil && utf8.RuneCountInString(string(*plain.Reason)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "reason", 1)
+	}
+	if plain.Reason != nil && utf8.RuneCountInString(string(*plain.Reason)) > 2000 {
+		return fmt.Errorf("field %s length: must be <= %d", "reason", 2000)
+	}
+	if utf8.RuneCountInString(string(plain.Tool)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "tool", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Tool)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "tool", 200)
+	}
+	*j = AgentQuestionV1PayloadPermission(plain)
 	return nil
 }
 

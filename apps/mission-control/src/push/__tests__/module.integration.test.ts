@@ -164,6 +164,37 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'Push delivery of permission asks',
+  () => {
+    it('pushes each permission ask on its own even when its item already went out', async () => {
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+      const itemId = crypto.randomUUID();
+      const item = NeedsYouEvents.needsInput({ id: itemId });
+      const asks = [crypto.randomUUID(), crypto.randomUUID()];
+
+      fixture.liveEvents.publish(
+        NeedsYouEvents.opened({ userId: fixture.owner, data: item }),
+      );
+      for (const questionId of [...asks, asks[0] ?? '']) {
+        fixture.liveEvents.publish(
+          NeedsYouEvents.opened({
+            userId: fixture.owner,
+            data: NeedsYouEvents.permissionAsk({
+              questionId,
+              item: { id: itemId },
+            }),
+          }),
+        );
+      }
+      await fixture.untilPushed(3);
+      await fixture.untilSettled();
+
+      expect(fixture.sender.sent).toHaveLength(3);
+    }, 30_000);
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'Push delivery that goes wrong or is not due',
   () => {
     it('keeps a subscription whose push service keeps failing and never lets it block the others', async () => {

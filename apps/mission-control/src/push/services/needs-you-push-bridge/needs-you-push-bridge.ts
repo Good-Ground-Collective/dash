@@ -7,6 +7,7 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { needsYouOpenedDataSchema } from '#src/push/contracts/needs-you-opened-data.ts';
 import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
+import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 
 /** Item kinds that reach people on a page they already check, and so are never pushed. `jira_due_issue` stays silent because the retired kind can still appear on leftover rows and events. */
@@ -31,7 +32,8 @@ export interface NeedsYouPushBridge {
 /**
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
  * owner. It listens to the live event stream rather than to the code that opens items, so an
- * item of any kind, opened by any module, is pushed. `needs-you.resolved` and events for the
+ * item of any kind, opened by any module, is pushed. An item is pushed once, but each permission
+ * ask on it is pushed on its own, because the person has to answer it before it expires. `needs-you.resolved` and events for the
  * whole workspace send nothing, and neither does a lost session, which is on the Agents page the
  * person already checks.
  *
@@ -85,15 +87,23 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
       return;
     }
 
+    const permission =
+      opened === undefined ? null : PermissionNotifications.askOf(opened);
+
+    const delivery: Parameters<PushDeliveryWorkflows['deliver']>[0] = {
+      userId: event.audience.userId,
+      itemId: opened?.id ?? null,
+      notification: NeedsYouNotifications.from({
+        data: event.data,
+        webOrigin: this.webOrigin,
+      }),
+    };
+    if (permission !== null) {
+      delivery.questionId = permission.questionId;
+    }
+
     try {
-      await this.workflows.deliver({
-        userId: event.audience.userId,
-        itemId: opened?.id ?? null,
-        notification: NeedsYouNotifications.from({
-          data: event.data,
-          webOrigin: this.webOrigin,
-        }),
-      });
+      await this.workflows.deliver(delivery);
     } catch (error) {
       DBOS.logger.error(
         `Queueing a push for ${event.type} failed: ${

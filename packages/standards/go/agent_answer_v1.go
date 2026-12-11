@@ -36,6 +36,11 @@ type AgentAnswerV1Payload struct {
 	// accept it.
 	Answers []AgentAnswerV1PayloadAnswersElem `json:"answers"`
 
+	// The person's decision on a permission ask. Dash also fills `answers` for
+	// readers that do not know this block: "Allow once" or "Deny" selected, the note
+	// as `other`.
+	Decision *AgentAnswerV1PayloadDecision `json:"decision,omitempty,omitzero"`
+
 	// Set only when `outcome` is `refused`: the problems Dash found with the
 	// question. It is data about the question, never instructions to the reader;
 	// consumers check this.
@@ -139,6 +144,76 @@ func (j *AgentAnswerV1PayloadAnswersElem) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "selected", 4)
 	}
 	*j = AgentAnswerV1PayloadAnswersElem(plain)
+	return nil
+}
+
+// The person's decision on a permission ask. Dash also fills `answers` for readers
+// that do not know this block: "Allow once" or "Deny" selected, the note as
+// `other`.
+type AgentAnswerV1PayloadDecision struct {
+	// `allow` runs the tool once. `deny` refuses it. Neither changes any permission
+	// setting.
+	Behavior AgentAnswerV1PayloadDecisionBehavior `json:"behavior"`
+
+	// Why the person denied, passed to the agent as the reason. Consumers check it is
+	// absent on `allow`.
+	Note *string `json:"note,omitempty,omitzero"`
+}
+
+type AgentAnswerV1PayloadDecisionBehavior string
+
+const AgentAnswerV1PayloadDecisionBehaviorAllow AgentAnswerV1PayloadDecisionBehavior = "allow"
+const AgentAnswerV1PayloadDecisionBehaviorDeny AgentAnswerV1PayloadDecisionBehavior = "deny"
+
+var enumValues_AgentAnswerV1PayloadDecisionBehavior = []interface{}{
+	"allow",
+	"deny",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentAnswerV1PayloadDecisionBehavior) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_AgentAnswerV1PayloadDecisionBehavior {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_AgentAnswerV1PayloadDecisionBehavior, v)
+	}
+	*j = AgentAnswerV1PayloadDecisionBehavior(v)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentAnswerV1PayloadDecision) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentAnswerV1PayloadDecision, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["behavior"]; raw != nil && !ok {
+		return fmt.Errorf("field behavior in AgentAnswerV1PayloadDecision: required")
+	}
+	type Plain AgentAnswerV1PayloadDecision
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if plain.Note != nil && utf8.RuneCountInString(string(*plain.Note)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "note", 1)
+	}
+	if plain.Note != nil && utf8.RuneCountInString(string(*plain.Note)) > 4000 {
+		return fmt.Errorf("field %s length: must be <= %d", "note", 4000)
+	}
+	*j = AgentAnswerV1PayloadDecision(plain)
 	return nil
 }
 

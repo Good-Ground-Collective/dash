@@ -35,11 +35,12 @@ type DeliverWorkflow = (
 ) => Promise<void>;
 
 export interface PushDeliveryWorkflows extends WorkflowModule {
-  /** Queues a notification to every browser the person subscribed. A push for the same non-null `itemId` is queued once, however often it is asked for. */
+  /** Queues a notification to every browser the person subscribed. A push for the same `questionId` is queued once, however often it is asked for, and it is queued even when a push for its item already went out. Without a `questionId`, a push for the same non-null `itemId` is queued once. */
   deliver(props: {
     userId: string;
     notification: PushNotification;
     itemId: string | null;
+    questionId?: string;
   }): Promise<void>;
 }
 
@@ -81,12 +82,15 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
     userId: string;
     notification: PushNotification;
     itemId: string | null;
+    questionId?: string;
   }): Promise<void> {
     if (this.registered === null) {
       throw new PushDeliveryNotRegisteredError();
     }
     const options: StartOptions = { queueName };
-    if (props.itemId !== null) {
+    if (props.questionId !== undefined) {
+      options.workflowID = `push:question:${props.questionId}`;
+    } else if (props.itemId !== null) {
       options.workflowID = `push:${props.itemId}`;
     }
     await DBOS.startWorkflow(this.registered, options)(

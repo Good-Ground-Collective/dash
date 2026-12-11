@@ -2,6 +2,7 @@ import {
   type NeedsYouOpenedData,
   needsYouOpenedDataSchema,
 } from '#src/push/contracts/needs-you-opened-data.ts';
+import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import {
   notificationBodyLimit,
@@ -12,7 +13,7 @@ const ellipsis = '…';
 
 /**
  * Words a notification for a Needs you item that was just opened. The wording follows the
- * item's kind: a question an agent asked, a workflow failing on its default branch, or a mention that needs a reply. A kind this code does
+ * item's kind: a permission ask ("<agent> wants to run <tool>" over the trimmed command), a question an agent asked, a workflow failing on its default branch, or a mention that needs a reply. A kind this code does
  * not know still gets a plain notification, so a new kind reaches people before anyone
  * teaches this class about it.
  *
@@ -30,6 +31,24 @@ export class NeedsYouNotifications {
       webOrigin: props.webOrigin,
     });
 
+    const permission =
+      item === null ? null : PermissionNotifications.askOf(item);
+    if (item !== null && permission !== null) {
+      return {
+        title: NeedsYouNotifications.trimmed({
+          text: PermissionNotifications.titleOf({
+            agent: NeedsYouNotifications.agentName(item),
+            permission,
+          }),
+          limit: notificationTitleLimit,
+        }),
+        body: NeedsYouNotifications.trimmed({
+          text: permission.command,
+          limit: notificationBodyLimit,
+        }),
+        url,
+      };
+    }
     if (item?.kind === 'needs_input') {
       const notification: PushNotification = {
         title: NeedsYouNotifications.agentName(item),

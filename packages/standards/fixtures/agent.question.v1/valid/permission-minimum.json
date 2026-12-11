@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.2",
+  "kind": "agent.question",
+  "id": "9d2e4b6a-1c3f-4a5b-8e7d-0f1a2b3c4d5e",
+  "emittedAt": "2026-11-27T09:30:00Z",
+  "payload": {
+    "sessionId": "s",
+    "harness": "claude-code",
+    "context": "The agent wants to run a command and needs approval.",
+    "questions": [
+      {
+        "question": "Allow Bash to run this command?",
+        "header": "Permission",
+        "options": [
+          {
+            "label": "Allow once"
+          },
+          {
+            "label": "Deny"
+          }
+        ]
+      }
+    ],
+    "blocking": true,
+    "permission": {
+      "tool": "Bash",
+      "command": "pnpm test\n  --filter web",
+      "cwd": "/work/dash",
+      "expiresAt": "2026-11-27T09:45:00Z"
+    }
+  }
+}
