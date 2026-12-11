@@ -4,10 +4,10 @@ import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
 import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
 import { markdownMetadata } from '#src/bodies/markdown/markdown-metadata.js';
 import {
-  FenceAwareMarkdownBlocks,
-  type MarkdownBlocks,
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
   type MarkdownSegment,
-} from '#src/bodies/markdown-blocks.js';
+} from '#src/bodies/markdown/markdown-block-scanner.js';
 
 type Block = BugReport['blocks'][number];
 type BlockKind = Block['kind'];
@@ -52,10 +52,11 @@ export interface BugReportParser {
 
 /** Parses with the fence-aware line scanner, keeping every byte in the blocks. The Reproduction Notes block works like the Guided Walkthrough of a layered body: a `<details>` block matched by its summary. */
 export class ScannerBugReportParser implements BugReportParser {
-  private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
-    headingLevel: 2,
-    detailsSummaries: [/reproduction notes/i, /llm context/i],
-  });
+  private readonly blocks: MarkdownBlockScanner =
+    new FenceAwareMarkdownBlockScanner({
+      headingLevel: 2,
+      detailsSummaries: [/reproduction notes/i, /llm context/i],
+    });
 
   parse(markdown: string): BugReportDraft {
     const seen = new Set<BlockKind>();

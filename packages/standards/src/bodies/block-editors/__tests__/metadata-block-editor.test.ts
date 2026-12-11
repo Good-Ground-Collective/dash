@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { metadataBlockEditor } from '#src/bodies/block-editors/metadata-block-editor.js';
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { layeredBodyViewReader } from '#src/bodies/layered-body/layered-body-view-reader.js';
 
 class Blocks {
   static of(fence: string): string {
@@ -47,7 +47,7 @@ describe('metadataBlockEditor', () => {
   it('reads and rewrites a fence closed by an indented fence', () => {
     const input = block('```yaml\nsize: epic\n ```\n');
 
-    expect(layeredBodyViews.metadata(input)).toEqual({
+    expect(layeredBodyViewReader.metadata(input)).toEqual({
       malformed: false,
       value: { size: 'epic' },
     });
@@ -81,7 +81,7 @@ describe('metadataBlockEditor without a fence', () => {
     expect(output).toBe(
       `<${tag}><summary>LLM Context</summary>\n\nnote\n\n\`\`\`yaml\nsize: epic\n\`\`\`\n</${tag}>\n`,
     );
-    expect(layeredBodyViews.metadata(output)).toEqual({
+    expect(layeredBodyViewReader.metadata(output)).toEqual({
       malformed: false,
       value: { size: 'epic' },
     });
@@ -127,7 +127,7 @@ describe('metadataBlockEditor fence lengthening', () => {
         `<details>${eol}${longer}yaml${eol}notes: |-${eol}  a${eol}  ${closer}${eol}  b${eol}${longer}${eol}</details>${eol}`,
       );
       expect(output.endsWith(`${longer}${eol}</details>${eol}`)).toBe(true);
-      expect(layeredBodyViews.metadata(output)).toEqual({
+      expect(layeredBodyViewReader.metadata(output)).toEqual({
         malformed: false,
         value: metadata,
       });
@@ -140,7 +140,7 @@ describe('metadataBlockEditor fence lengthening', () => {
     });
 
     expect(output).toContain('``````yaml\n');
-    expect(layeredBodyViews.metadata(output)).toEqual({
+    expect(layeredBodyViewReader.metadata(output)).toEqual({
       malformed: false,
       value: { notes: 'a\n`````\nb' },
     });
@@ -152,7 +152,7 @@ describe('metadataBlockEditor fence lengthening', () => {
     });
 
     expect(output).toContain('````yaml\n');
-    expect(layeredBodyViews.metadata(output)).toEqual({
+    expect(layeredBodyViewReader.metadata(output)).toEqual({
       malformed: false,
       value: { notes: 'a\n```\nb' },
     });
@@ -175,7 +175,7 @@ describe('metadataBlockEditor trailing newlines', () => {
       const output = metadataBlockEditor.edit(input, { notes: 'a\n\n' });
 
       expect(output).toContain('|+');
-      expect(layeredBodyViews.metadata(output)).toEqual({
+      expect(layeredBodyViewReader.metadata(output)).toEqual({
         malformed: false,
         value: { notes: 'a\n\n' },
       });

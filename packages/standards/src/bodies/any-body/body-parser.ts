@@ -6,9 +6,9 @@ import {
 import { parseBugReport } from '#src/bodies/bug-report/bug-report-parser.js';
 import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
 import {
-  FenceAwareMarkdownBlocks,
-  type MarkdownBlocks,
-} from '#src/bodies/markdown-blocks.js';
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
+} from '#src/bodies/markdown/markdown-block-scanner.js';
 import { parsePullRequestBody } from '#src/bodies/pull-request-body/pull-request-body-parser.js';
 
 /** Picks a body format and parses with it. The format comes from the hint when it names one, then from the first level-2 heading, and otherwise it is a layered body. It never throws. */
@@ -19,9 +19,10 @@ export interface BodyParser {
 
 /** Detects by heading only. Issue types and metadata kinds are tracker concepts, so a caller that knows them passes its answer in as the hint. */
 export class HeadingSniffingBodyParser implements BodyParser {
-  private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
-    headingLevel: 2,
-  });
+  private readonly blocks: MarkdownBlockScanner =
+    new FenceAwareMarkdownBlockScanner({
+      headingLevel: 2,
+    });
 
   parse(markdown: string, hint?: BodyFormatName): ParsedBody {
     switch (this.formatOf(markdown, hint)) {

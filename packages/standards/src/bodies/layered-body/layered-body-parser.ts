@@ -4,14 +4,14 @@ import {
   layeredBodyLevels,
 } from '#src/bodies/layered-body.js';
 import {
-  type LayeredBodyViews,
-  layeredBodyViews,
-} from '#src/bodies/layered-body/layered-body-views.js';
+  type LayeredBodyViewReader,
+  layeredBodyViewReader,
+} from '#src/bodies/layered-body/layered-body-view-reader.js';
 import {
-  FenceAwareMarkdownBlocks,
-  type MarkdownBlocks,
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
   type MarkdownSegment,
-} from '#src/bodies/markdown-blocks.js';
+} from '#src/bodies/markdown/markdown-block-scanner.js';
 
 type Block = LayeredBody['blocks'][number];
 type BlockKind = Block['kind'];
@@ -39,11 +39,12 @@ export interface LayeredBodyParser {
 
 /** Parses with the fence-aware line scanner, keeping every byte in the blocks. */
 export class ScannerLayeredBodyParser implements LayeredBodyParser {
-  private readonly views: LayeredBodyViews = layeredBodyViews;
-  private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
-    headingLevel: 2,
-    detailsSummaries: [/guided walkthrough/i, /llm context/i],
-  });
+  private readonly views: LayeredBodyViewReader = layeredBodyViewReader;
+  private readonly blocks: MarkdownBlockScanner =
+    new FenceAwareMarkdownBlockScanner({
+      headingLevel: 2,
+      detailsSummaries: [/guided walkthrough/i, /llm context/i],
+    });
 
   parse(markdown: string): LayeredBodyDraft {
     const seen = new Set<BlockKind>();

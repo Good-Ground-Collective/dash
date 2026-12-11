@@ -1,6 +1,8 @@
-import { z } from 'zod';
-
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
+import {
+  fenceAwareMarkdownBlockScannerPropsSchema,
+  type FenceAwareMarkdownBlockScannerProps,
+} from '#src/bodies/markdown/markdown-block-scanner-props.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
@@ -12,28 +14,9 @@ export type MarkdownSegment = {
 };
 
 /** Cuts markdown into consecutive segments that, joined, give the markdown back byte for byte. */
-export interface MarkdownBlocks {
+export interface MarkdownBlockScanner {
   scan(markdown: string): MarkdownSegment[];
 }
-
-const fenceAwareMarkdownBlocksPropsSchema = z.object({
-  headingLevel: z
-    .number()
-    .int()
-    .min(1)
-    .max(6)
-    .describe('The heading level that starts a segment.'),
-  detailsSummaries: z
-    .array(z.instanceof(RegExp))
-    .default([])
-    .describe(
-      'A `<details>` block whose summary matches one of these is its own segment. Any other `<details>` block stays inside the segment it appears in.',
-    ),
-});
-
-export type FenceAwareMarkdownBlocksProps = z.input<
-  typeof fenceAwareMarkdownBlocksPropsSchema
->;
 
 type DetailsTagCounts = { opens: number; closes: number };
 
@@ -44,13 +27,13 @@ type OpenSegment = {
 };
 
 /** A hand-written line scanner that skips fenced code and unmatched `<details>` blocks, and keeps every line ending. It builds no syntax tree, so nothing is normalised. */
-export class FenceAwareMarkdownBlocks implements MarkdownBlocks {
+export class FenceAwareMarkdownBlockScanner implements MarkdownBlockScanner {
   private readonly headingLevel: number;
   private readonly detailsSummaries: RegExp[];
   private readonly scanner: LineScan;
 
-  constructor(props: FenceAwareMarkdownBlocksProps) {
-    const parsed = fenceAwareMarkdownBlocksPropsSchema.parse(props);
+  constructor(props: FenceAwareMarkdownBlockScannerProps) {
+    const parsed = fenceAwareMarkdownBlockScannerPropsSchema.parse(props);
 
     this.headingLevel = parsed.headingLevel;
     this.detailsSummaries = parsed.detailsSummaries;
