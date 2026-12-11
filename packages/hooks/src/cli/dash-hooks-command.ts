@@ -89,17 +89,10 @@ export class DashHooksCommand {
     const { event, invocation, deadline } = props;
     const config = HooksConfig.fromEnvironment();
     const relayConfig = await DashHooksCommand.loadRelayConfig();
-    const permissionRouted = await PermissionDispatch.routes({
-      config,
-      relayConfig,
-      invocation,
+    const heartbeat = await new FileHeartbeatHook({ config }).handle({
+      ...invocation,
+      now: new Date(),
     });
-    const heartbeat = permissionRouted
-      ? undefined
-      : await new FileHeartbeatHook({ config }).handle({
-          ...invocation,
-          now: new Date(),
-        });
     const startRelay = () => {
       DashHooksCommand.startRelay({ config, relayConfig });
     };
@@ -116,7 +109,7 @@ export class DashHooksCommand {
       relayConfig,
       wroteHeartbeat: heartbeat !== undefined,
     });
-    if (permissionRouted) {
+    if (await PermissionDispatch.routes({ config, relayConfig, invocation })) {
       await PermissionDispatch.ask({
         config,
         invocation,

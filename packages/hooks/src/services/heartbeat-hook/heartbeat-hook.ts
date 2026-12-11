@@ -10,6 +10,7 @@ import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { type HookInput, hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
+import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-plan.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import {
   MissionCommand,
@@ -19,6 +20,7 @@ import {
   FileMissionScopeStore,
   type MissionScopeStore,
 } from '#src/services/mission-scope/mission-scope-store.js';
+import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
 import { OutboxRetention } from '#src/services/outbox-retention/outbox-retention.js';
 import {
   FileSessionLedger,
@@ -55,6 +57,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
   private readonly ledger: SessionLedger;
   private readonly missions: MissionScopeStore;
   private readonly log: HookLog;
+  private readonly pending: PendingPermissions;
 
   constructor(props: FileHeartbeatHookProps) {
     const { config } = fileHeartbeatHookPropsSchema.parse(props);
@@ -63,6 +66,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
     this.ledger = new FileSessionLedger({ config });
     this.missions = new FileMissionScopeStore({ config });
     this.log = new FileHookLog({ logPath: config.logPath });
+    this.pending = new PendingPermissions({ config });
   }
 
   async handle(
@@ -93,7 +97,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
       machine: this.config.machine,
     });
     const heartbeat =
-      plan === undefined
+      plan === undefined || (await this.yieldsToRoutedAsk(plan, input))
         ? undefined
         : await this.ledger.record(plan, invocation.now);
 
@@ -103,6 +107,26 @@ export class FileHeartbeatHook implements HeartbeatHook {
       await this.pruneOutbox(invocation);
     }
     return heartbeat;
+  }
+
+  /**
+   * Whether the plan stands down for a permission ask routed to Dash from this session. Reads
+   * the pending record only for a plan that can yield, so other events cost nothing. When the
+   * record can't be read the heartbeat is written: a missed prompt is worse than a second push.
+   */
+  private async yieldsToRoutedAsk(
+    plan: HeartbeatPlan,
+    input: HookInput,
+  ): Promise<boolean> {
+    if (plan.yieldsToRoutedAsk !== true) {
+      return false;
+    }
+
+    try {
+      return await this.pending.hasLiveAsk(input.sessionId);
+    } catch {
+      return false;
+    }
   }
 
   /**

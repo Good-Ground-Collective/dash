@@ -45,7 +45,7 @@ describe('PermissionTerminalCloser when the tool ran after a Yes in the terminal
     },
   );
 
-  it('leaves no file for a later tool call to meet, once the hook has ended', async () => {
+  it('leaves no file or folder for a later tool call to meet, once the hook has ended', async () => {
     await scenario.askPermission(async () => {
       await closer.close(scenario.toolRan());
     });
@@ -55,7 +55,7 @@ describe('PermissionTerminalCloser when the tool ran after a Yes in the terminal
       'permission-asks',
       AskScenario.SESSION,
     );
-    expect(await readdir(folder)).toEqual([]);
+    await expect(readdir(folder)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('discards an answer from Dash that arrives as the tool ran', async () => {
@@ -81,7 +81,6 @@ describe('PermissionTerminalCloser closes nothing it should not', () => {
       'the same command with an extra field',
       { toolInput: { command: 'touch ~/probe', description: 'Probe', x: 1 } },
     ],
-    ['another working directory', { cwd: '/elsewhere' }],
     ['another session', { extra: { session_id: 'someone-else' } }],
     ['another agent', { extra: { agent_id: 'subagent-9' } }],
   ])('does not close an ask for %s', async (_name, overrides) => {
@@ -118,6 +117,21 @@ describe('PermissionTerminalCloser matching a tool call', () => {
     expect(closed).toBe(true);
   });
 
+  it('matches when the tool ran in another working directory, as after a Bash cd', async () => {
+    let closed: boolean | undefined;
+
+    const output = await scenario.askPermission(async () => {
+      closed = await closer.close(scenario.toolRan({ cwd: '/elsewhere' }));
+    });
+
+    expect(closed).toBe(true);
+    expect(output).toBeUndefined();
+    expect((await scenario.outbox()).answers[0]?.payload).toMatchObject({
+      outcome: 'answered',
+      answeredIn: 'terminal',
+    });
+  });
+
   it('closes nothing for a tool call that needed no prompt, and writes nothing', async () => {
     expect(await closer.close(scenario.toolRan())).toBe(false);
 
@@ -138,29 +152,34 @@ describe('PermissionTerminalCloser matching a tool call', () => {
 });
 
 describe('PermissionTerminalCloser with identical asks', () => {
-  it('closes neither of two identical asks, which cannot be told apart', async () => {
-    const stdin = scenario.permissionStdin();
-    const gate = Promise.withResolvers<void>();
-    const asks = [0, 1].map(() =>
-      scenario.permissionRouter({ waitMs: 400 }).ask({
-        stdin,
-        now: AskScenario.NOW,
-        onQuestionWritten: async () => gate.promise,
-      }),
-    );
-    await scenario.waitForQuestions(2);
+  it.each([
+    ['in the same directory', ['/work', '/work']],
+    ['in different directories', ['/work', '/other']],
+  ])(
+    'closes neither of two identical asks %s, which cannot be told apart',
+    async (_name, directories) => {
+      const gate = Promise.withResolvers<void>();
+      const asks = directories.map((cwd) =>
+        scenario.permissionRouter({ waitMs: 400 }).ask({
+          stdin: scenario.permissionStdin({ cwd }),
+          now: AskScenario.NOW,
+          onQuestionWritten: async () => gate.promise,
+        }),
+      );
+      await scenario.waitForQuestions(2);
 
-    const closed = await closer.close(scenario.toolRan());
-    gate.resolve();
-    await Promise.all(asks);
+      const closed = await closer.close(scenario.toolRan());
+      gate.resolve();
+      await Promise.all(asks);
 
-    expect(closed).toBe(false);
-    const { answers } = await scenario.outbox();
-    expect(answers.map(({ payload }) => payload.outcome)).toEqual([
-      'withdrawn',
-      'withdrawn',
-    ]);
-  });
+      expect(closed).toBe(false);
+      const { answers } = await scenario.outbox();
+      expect(answers.map(({ payload }) => payload.outcome)).toEqual([
+        'withdrawn',
+        'withdrawn',
+      ]);
+    },
+  );
 
   it('does not let the tool call of an ask Dash allowed close an identical ask still waiting', async () => {
     const stdin = scenario.permissionStdin();

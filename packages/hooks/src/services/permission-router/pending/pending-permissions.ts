@@ -1,19 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
+import { readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
-import { pendingPermissionRecordSchema } from '#src/services/permission-router/pending/pending-permission-record.js';
+import { PendingFileNames } from '#src/services/permission-router/pending/pending-file-names.js';
+import { PendingFolder } from '#src/services/permission-router/pending/pending-folder.js';
+import { PermissionAskSweep } from '#src/services/permission-router/pending/permission-ask-sweep.js';
 
 const pendingPermissionsPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
@@ -23,11 +17,6 @@ export type PendingPermissionsProps = z.input<
   typeof pendingPermissionsPropsSchema
 >;
 
-interface Waiting {
-  questionId: string;
-  fingerprint: string;
-}
-
 /**
  * The files, in the state directory, that tie a waiting permission hook to the tool call that
  * settles its prompt. `PermissionRequest` has no tool call ID, so a `PostToolUse` finds the ask by
@@ -35,7 +24,9 @@ interface Waiting {
  * sit in a session's folder: an ask the hook is waiting on, a `.ran` mark a `PostToolUse` puts
  * there to tell the hook its tool ran, and a token the hook leaves when Dash allowed the call, so
  * the call's own `PostToolUse` is not taken for a terminal Yes to an identical ask. A file a
- * killed hook leaves is removed once its process is gone or it is old.
+ * killed hook leaves is removed once its process is gone or it is old. A session's folder is
+ * removed when its last file goes, and `register` clears stale files and empty folders out of
+ * other sessions' folders too, so nothing is left for sessions that never run again.
  */
 export class PendingPermissions {
   private readonly config: HooksConfig;
@@ -52,20 +43,25 @@ export class PendingPermissions {
     fingerprint: string;
   }): Promise<void> {
     const directory = this.directory(props.sessionId);
-
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await this.sweep(directory);
     const target = path.join(
       directory,
-      `${props.questionId}${PendingPermissions.ASK_SUFFIX}`,
+      `${props.questionId}${PendingFileNames.ASK_SUFFIX}`,
     );
     const temporary = `${target}.${process.pid}.tmp`;
 
-    await writeFile(
-      temporary,
-      JSON.stringify({ fingerprint: props.fingerprint, pid: process.pid }),
-      { mode: 0o600 },
-    );
+    await PendingFolder.write({
+      directory,
+      file: temporary,
+      content: JSON.stringify({
+        fingerprint: props.fingerprint,
+        pid: process.pid,
+      }),
+    });
+    await PermissionAskSweep.sweep(directory);
+    await PermissionAskSweep.sweepOtherSessions({
+      root: this.root(),
+      keep: path.basename(directory),
+    });
     await rename(temporary, target);
   }
 
@@ -77,9 +73,10 @@ export class PendingPermissions {
     const base = path.join(this.directory(props.sessionId), props.questionId);
 
     await Promise.all([
-      rm(`${base}${PendingPermissions.ASK_SUFFIX}`, { force: true }),
-      rm(`${base}${PendingPermissions.RAN_SUFFIX}`, { force: true }),
+      rm(`${base}${PendingFileNames.ASK_SUFFIX}`, { force: true }),
+      rm(`${base}${PendingFileNames.RAN_SUFFIX}`, { force: true }),
     ]);
+    await PermissionAskSweep.removeIfEmpty(this.directory(props.sessionId));
   }
 
   async hasRan(props: {
@@ -89,7 +86,7 @@ export class PendingPermissions {
     return stat(
       path.join(
         this.directory(props.sessionId),
-        `${props.questionId}${PendingPermissions.RAN_SUFFIX}`,
+        `${props.questionId}${PendingFileNames.RAN_SUFFIX}`,
       ),
     ).then(
       () => true,
@@ -123,15 +120,25 @@ export class PendingPermissions {
   }): Promise<void> {
     const directory = this.directory(props.sessionId);
 
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await writeFile(
-      path.join(
+    await PendingFolder.write({
+      directory,
+      file: path.join(
         directory,
-        `${props.fingerprint}.${randomUUID()}${PendingPermissions.ALLOWED_SUFFIX}`,
+        `${props.fingerprint}.${randomUUID()}${PendingFileNames.ALLOWED_SUFFIX}`,
       ),
-      '',
-      { mode: 0o600 },
-    );
+      content: '',
+    });
+  }
+
+  /**
+   * Whether the session has an ask whose hook is alive and waiting. Only reads: it removes
+   * nothing, and a `.ran` mark or a token does not count. When the folder can't be read it
+   * says no.
+   */
+  async hasLiveAsk(sessionId: string): Promise<boolean> {
+    const { asks } = await PermissionAskSweep.scan(this.directory(sessionId));
+
+    return asks.length > 0;
   }
 
   /**
@@ -144,14 +151,25 @@ export class PendingPermissions {
     fingerprint: string;
   }): Promise<string | undefined> {
     const directory = this.directory(props.sessionId);
+    const claimed = await this.claimIn(directory, props.fingerprint);
+
+    await PermissionAskSweep.removeIfEmpty(directory);
+
+    return claimed;
+  }
+
+  private async claimIn(
+    directory: string,
+    fingerprint: string,
+  ): Promise<string | undefined> {
     const names = await readdir(directory).catch(() => []);
     if (names.length === 0) {
       return undefined;
     }
 
-    const live = await this.sweep(directory, names);
+    const live = await PermissionAskSweep.sweep(directory, names);
     const token = live.tokens.find((name) =>
-      name.startsWith(`${props.fingerprint}.`),
+      name.startsWith(`${fingerprint}.`),
     );
     if (token !== undefined) {
       await rm(path.join(directory, token), { force: true });
@@ -159,7 +177,7 @@ export class PendingPermissions {
     }
 
     const [only, ...others] = live.asks.filter(
-      ({ fingerprint }) => fingerprint === props.fingerprint,
+      (ask) => ask.fingerprint === fingerprint,
     );
     if (only === undefined || others.length > 0) {
       return undefined;
@@ -174,8 +192,8 @@ export class PendingPermissions {
   ): Promise<string | undefined> {
     try {
       await rename(
-        path.join(directory, `${questionId}${PendingPermissions.ASK_SUFFIX}`),
-        path.join(directory, `${questionId}${PendingPermissions.RAN_SUFFIX}`),
+        path.join(directory, `${questionId}${PendingFileNames.ASK_SUFFIX}`),
+        path.join(directory, `${questionId}${PendingFileNames.RAN_SUFFIX}`),
       );
       return questionId;
     } catch {
@@ -183,85 +201,11 @@ export class PendingPermissions {
     }
   }
 
-  /** Removes stale files and returns the live asks and tokens. */
-  private async sweep(
-    directory: string,
-    known?: string[],
-  ): Promise<{ asks: Waiting[]; tokens: string[] }> {
-    const names = known ?? (await readdir(directory).catch(() => []));
-    const asks: Waiting[] = [];
-    const tokens: string[] = [];
-
-    for (const name of names) {
-      const file = path.join(directory, name);
-      const isToken = name.endsWith(PendingPermissions.ALLOWED_SUFFIX);
-      const isAsk = name.endsWith(PendingPermissions.ASK_SUFFIX);
-      const waiting = isAsk ? await this.waiting(name, file) : undefined;
-      const old = await this.isOld(
-        file,
-        isToken
-          ? PendingPermissions.ALLOWED_MAX_AGE_MS
-          : PendingPermissions.ASK_MAX_AGE_MS,
-      );
-
-      if (old || (isAsk && waiting === undefined)) {
-        await rm(file, { force: true });
-      } else if (isToken) {
-        tokens.push(name);
-      } else if (waiting !== undefined) {
-        asks.push(waiting);
-      }
-    }
-
-    return { asks, tokens };
-  }
-
-  private async isOld(file: string, maxAgeMs: number): Promise<boolean> {
-    const modified = await stat(file).then(
-      ({ mtimeMs }) => mtimeMs,
-      () => undefined,
-    );
-
-    return modified !== undefined && Date.now() - modified > maxAgeMs;
-  }
-
-  private async waiting(
-    name: string,
-    file: string,
-  ): Promise<Waiting | undefined> {
-    const text = await readFile(file, 'utf8').catch(() => '');
-    const record = pendingPermissionRecordSchema.safeParse(text);
-
-    return record.success && PendingPermissions.isAlive(record.data.pid)
-      ? {
-          questionId: name.slice(0, -PendingPermissions.ASK_SUFFIX.length),
-          fingerprint: record.data.fingerprint,
-        }
-      : undefined;
-  }
-
   private directory(sessionId: string): string {
-    return path.join(
-      this.config.stateDirectory,
-      'permission-asks',
-      encodeURIComponent(sessionId),
-    );
+    return path.join(this.root(), encodeURIComponent(sessionId));
   }
 
-  static readonly ASK_SUFFIX = '.ask';
-  static readonly RAN_SUFFIX = '.ran';
-  static readonly ALLOWED_SUFFIX = '.allowed';
-  static readonly ASK_MAX_AGE_MS = 20 * 60_000;
-  static readonly ALLOWED_MAX_AGE_MS = 60 * 60_000;
-
-  private static isAlive(pid: number): boolean {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (cause) {
-      return (
-        cause instanceof Error && 'code' in cause && cause.code === 'EPERM'
-      );
-    }
+  private root(): string {
+    return path.join(this.config.stateDirectory, 'permission-asks');
   }
 }

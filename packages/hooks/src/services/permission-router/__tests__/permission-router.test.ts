@@ -343,7 +343,7 @@ describe('MailboxPermissionRouter when the answer cannot be used', () => {
     );
   });
 
-  it('leaves nothing on disk for a later tool call to match once it has finished', async () => {
+  it('leaves no file or folder on disk for a later tool call to match once it has finished', async () => {
     await scenario.setRole('orchestrator');
 
     await scenario.askPermission(async (questionId) => {
@@ -357,6 +357,6 @@ describe('MailboxPermissionRouter when the answer cannot be used', () => {
     );
     await expect(
       import('node:fs/promises').then(({ readdir }) => readdir(folder)),
-    ).resolves.toEqual([]);
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

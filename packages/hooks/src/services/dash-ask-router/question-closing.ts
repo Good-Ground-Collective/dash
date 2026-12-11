@@ -1,7 +1,7 @@
 import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
-import type { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
+import type { ClosedQuestion } from '#src/services/dash-ask-router/closed-question.js';
 import type { MailboxWriter } from '#src/services/mailbox-writer/mailbox-writer.js';
 import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
 
@@ -12,13 +12,6 @@ const questionClosingPropsSchema = z.object({
 });
 
 export type QuestionClosingProps = z.input<typeof questionClosingPropsSchema>;
-
-/** The question a closing answer settles. */
-export interface ClosedQuestion {
-  mailbox: SessionMailbox;
-  questionId: string;
-  sessionId: string;
-}
 
 /** Publishes the `agent.answer` an agent sends when it no longer needs a question answered in Dash. */
 export class QuestionClosing {

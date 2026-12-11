@@ -9,10 +9,8 @@ import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.j
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { AnswerMapper } from '#src/services/dash-ask-router/answer-mapper.js';
 import { AwayWatcher } from '#src/services/dash-ask-router/away-watcher.js';
-import {
-  type ClosedQuestion,
-  QuestionClosing,
-} from '#src/services/dash-ask-router/question-closing.js';
+import type { ClosedQuestion } from '#src/services/dash-ask-router/closed-question.js';
+import { QuestionClosing } from '#src/services/dash-ask-router/question-closing.js';
 import { SessionRole } from '#src/services/dash-ask-router/session-role.js';
 import {
   FileMailboxWriter,

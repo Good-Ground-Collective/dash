@@ -1,9 +1,10 @@
-import { readdir, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { PermissionAskSweep } from '#src/services/permission-router/pending/permission-ask-sweep.js';
 import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
 
 let state: ScratchState;
@@ -138,7 +139,9 @@ describe('PendingPermissions leftovers', () => {
     expect(
       await pending.claim({ sessionId: Folder.SESSION, fingerprint: 'fp-a' }),
     ).toBeUndefined();
-    expect(await readdir(Folder.path(state))).toEqual([]);
+    await expect(stat(Folder.path(state))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
 
   it('removes a record that is not readable', async () => {
@@ -151,7 +154,9 @@ describe('PendingPermissions leftovers', () => {
 
     await pending.claim({ sessionId: Folder.SESSION, fingerprint: 'fp-b' });
 
-    expect(await readdir(Folder.path(state))).toEqual([]);
+    await expect(stat(Folder.path(state))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
 });
 
@@ -186,7 +191,7 @@ describe('PendingPermissions clearing out', () => {
     expect(await readdir(Folder.path(state))).toEqual(['q-3.ask']);
   });
 
-  it('release removes the ask and its mark', async () => {
+  it('release removes the ask and its mark, and then the empty session folder', async () => {
     await pending.register({
       sessionId: Folder.SESSION,
       questionId: 'q-1',
@@ -196,6 +201,126 @@ describe('PendingPermissions clearing out', () => {
 
     await pending.release({ sessionId: Folder.SESSION, questionId: 'q-1' });
 
-    expect(await readdir(Folder.path(state))).toEqual([]);
+    await expect(stat(Folder.path(state))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it('release leaves the folder while a token or another ask is in it, and ignores a folder already gone', async () => {
+    await pending.register({
+      sessionId: Folder.SESSION,
+      questionId: 'q-1',
+      fingerprint: 'fp-a',
+    });
+    await pending.register({
+      sessionId: Folder.SESSION,
+      questionId: 'q-2',
+      fingerprint: 'fp-b',
+    });
+
+    await pending.release({ sessionId: Folder.SESSION, questionId: 'q-1' });
+    expect(await readdir(Folder.path(state))).toEqual(['q-2.ask']);
+
+    await pending.release({ sessionId: Folder.SESSION, questionId: 'q-2' });
+    await expect(
+      pending.release({ sessionId: Folder.SESSION, questionId: 'q-2' }),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('PendingPermissions clearing out other sessions', () => {
+  const root = () => path.join(state.directory, 'permission-asks');
+
+  it('removes the stale files and empty folders of sessions that never ran again, and leaves a live ask alone', async () => {
+    await mkdir(path.join(root(), 'empty'), { recursive: true });
+    await mkdir(path.join(root(), 'stale'), { recursive: true });
+    const stale = path.join(root(), 'stale', 'old.allowed');
+    await writeFile(stale, '');
+    const longAgo = new Date(Date.now() - 2 * 60 * 60_000);
+    await utimes(stale, longAgo, longAgo);
+    await pending.register({
+      sessionId: 'live',
+      questionId: 'q-9',
+      fingerprint: 'fp-z',
+    });
+
+    await pending.register({
+      sessionId: Folder.SESSION,
+      questionId: 'q-1',
+      fingerprint: 'fp-a',
+    });
+
+    expect((await readdir(root())).sort()).toEqual(['live', Folder.SESSION]);
+    expect(await readdir(path.join(root(), 'live'))).toEqual(['q-9.ask']);
+  });
+
+  it('looks at no more than a bounded number of other folders', async () => {
+    const extra = 10;
+    for (
+      let index = 0;
+      index < PermissionAskSweep.OTHER_SESSIONS_LIMIT + extra;
+      index += 1
+    ) {
+      await mkdir(path.join(root(), `s-${index}`), { recursive: true });
+    }
+
+    await pending.register({
+      sessionId: Folder.SESSION,
+      questionId: 'q-1',
+      fingerprint: 'fp-a',
+    });
+
+    expect(await readdir(root())).toHaveLength(extra + 1);
+  });
+
+  it('registers all the same when another session cannot be cleaned', async () => {
+    await mkdir(root(), { recursive: true });
+    await writeFile(path.join(root(), 'not-a-folder'), 'x');
+
+    await expect(
+      pending.register({
+        sessionId: Folder.SESSION,
+        questionId: 'q-1',
+        fingerprint: 'fp-a',
+      }),
+    ).resolves.toBeUndefined();
+    expect(await readdir(Folder.path(state))).toEqual(['q-1.ask']);
+  });
+});
+
+describe('PendingPermissions hasLiveAsk', () => {
+  it('is true for an ask whose hook is alive, and removes nothing', async () => {
+    await pending.register({
+      sessionId: Folder.SESSION,
+      questionId: 'q-1',
+      fingerprint: 'fp-a',
+    });
+
+    expect(await pending.hasLiveAsk(Folder.SESSION)).toBe(true);
+    expect(await readdir(Folder.path(state))).toEqual(['q-1.ask']);
+  });
+
+  it('is false for another session, a missing folder, a ran mark, a token and a record whose process has gone', async () => {
+    expect(await pending.hasLiveAsk(Folder.SESSION)).toBe(false);
+
+    await pending.register({
+      sessionId: Folder.SESSION,
+      questionId: 'q-1',
+      fingerprint: 'fp-a',
+    });
+    expect(await pending.hasLiveAsk('other')).toBe(false);
+
+    await pending.claim({ sessionId: Folder.SESSION, fingerprint: 'fp-a' });
+    await pending.allowedFromDash({
+      sessionId: Folder.SESSION,
+      fingerprint: 'fp-b',
+    });
+    await writeFile(
+      path.join(Folder.path(state), 'q-2.ask'),
+      JSON.stringify({ fingerprint: 'fp-c', pid: 2_147_483_000 }),
+    );
+
+    expect(await pending.hasLiveAsk(Folder.SESSION)).toBe(false);
+    expect(await readdir(Folder.path(state))).toContain('q-2.ask');
   });
 });

@@ -48,6 +48,8 @@ export interface HeartbeatPlan {
   clearsAwaitingPrompt?: boolean | undefined;
   /** A resumed session's start: if the agent still has a deferred question open, this heartbeat reports that question instead of `complete`, since the person's next prompt is yet to answer it. A `compact` start doesn't set it: a turn is running, and its end raises the question. */
   raisesDeferredQuestion?: boolean | undefined;
+  /** The heartbeat is not written while its session has a live permission ask routed to Dash, since that ask opens the Needs you item and a heartbeat as well would push the one prompt twice. */
+  yieldsToRoutedAsk?: boolean | undefined;
   /** The session's last heartbeat, after which the relay may delete its outbox once it is delivered. */
   endsSession?: boolean | undefined;
 }

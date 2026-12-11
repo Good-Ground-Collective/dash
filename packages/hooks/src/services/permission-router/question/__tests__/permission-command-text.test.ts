@@ -23,6 +23,27 @@ describe('PermissionCommandText', () => {
     ).toEqual({ fits: false });
   });
 
+  it('does not show a Bash command that asks to run with the sandbox off, which the card could not say', () => {
+    expect(
+      PermissionCommandText.of({
+        toolName: 'Bash',
+        toolInput: { command: 'ls', dangerouslyDisableSandbox: true },
+      }),
+    ).toEqual({ fits: false });
+  });
+
+  it.each([false, undefined])(
+    'shows a Bash command whose dangerouslyDisableSandbox is %s',
+    (flag) => {
+      expect(
+        PermissionCommandText.of({
+          toolName: 'Bash',
+          toolInput: { command: 'ls', dangerouslyDisableSandbox: flag ?? null },
+        }),
+      ).toEqual({ fits: true, text: 'ls' });
+    },
+  );
+
   it('shows a Bash command of exactly the limit', () => {
     expect(
       PermissionCommandText.of({

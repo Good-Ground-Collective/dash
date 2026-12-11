@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { PermissionCommandTextResult } from '#src/services/permission-router/question/permission-command-text-result.js';
 import type { ToolCallInput } from '#src/services/permission-router/tool-call/tool-call-input.js';
 
 const bashCommandSchema = z.object({ command: z.string().min(1) });
@@ -13,13 +14,11 @@ const mainInputSchema = z
   .pipe(z.tuple([z.string()]))
   .transform(([only]) => only);
 
-/** What the card shows of the tool input, or that it can't be shown whole. */
-export type PermissionCommandTextResult =
-  { fits: true; text: string } | { fits: false };
-
 /**
  * The text a person approves. A Bash command is shown verbatim, and one longer than the wire
- * allows is not shown at all, since a cut command could hide what it does. Any other tool shows
+ * allows is not shown at all, since a cut command could hide what it does. A Bash call that
+ * asks to run with the sandbox off is not shown either, since the card has no way to say so.
+ * Any other tool shows
  * its one main input, such as a file path or URL, or else all of its input as JSON, cut with a
  * visible marker when too long.
  */
@@ -33,7 +32,8 @@ export class PermissionCommandText {
     const bash = bashCommandSchema.safeParse(call.toolInput);
 
     if (call.toolName === 'Bash' && bash.success) {
-      return bash.data.command.length <= PermissionCommandText.MAX_LENGTH
+      return bash.data.command.length <= PermissionCommandText.MAX_LENGTH &&
+        call.toolInput.dangerouslyDisableSandbox !== true
         ? { fits: true, text: bash.data.command }
         : { fits: false };
     }

@@ -1,3 +1,6 @@
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AsyncQuestionReplay } from '#src/__tests__/support/async-question-replay.js';
@@ -5,12 +8,29 @@ import {
   type CodexPayload,
   CodexFixtures,
 } from '#src/__tests__/support/codex-fixtures.js';
+import {
+  type RecordedPayload,
+  RecordedPayloads,
+} from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import type { HookCommand } from '#src/contracts/hook-event.js';
+import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
 
 const run = AsyncQuestionReplay.RUN;
 const colourQuestion = 'Which colour do you prefer?';
 
+const sessionId = RecordedPayloads.SESSION_ID;
+
 let state: ScratchState;
+
+class Payloads {
+  static for(command: HookCommand): RecordedPayload {
+    return RecordedPayloads.for(command, {
+      cwd: state.directory,
+      transcriptPath: 'unused',
+    });
+  }
+}
 
 beforeEach(() => {
   state = new ScratchState();
@@ -235,5 +255,90 @@ describe('FileHeartbeatHook with an async question and a blocking question', () 
       'question',
     ]);
     expect(beats.at(-1)?.question?.text).toBe(colourQuestion);
+  });
+});
+
+describe('FileHeartbeatHook permission requests', () => {
+  it('writes nothing for a Claude Code PermissionRequest, which fires for every prompt at once', async () => {
+    const heartbeat = await state.run(
+      'permission-request',
+      Payloads.for('permission-request'),
+    );
+
+    expect(heartbeat).toBeUndefined();
+  });
+
+  it('still asks from a Codex PermissionRequest', async () => {
+    const heartbeat = await state.run(
+      'permission-request',
+      Payloads.for('permission-request'),
+      undefined,
+      'codex',
+    );
+
+    expect(heartbeat?.payload.status).toBe('question');
+  });
+});
+
+describe('FileHeartbeatHook permission prompt notification beside a routed ask', () => {
+  const register = async (): Promise<void> => {
+    await new PendingPermissions({ config: state.config }).register({
+      sessionId,
+      questionId: 'q-1',
+      fingerprint: 'fp',
+    });
+  };
+
+  it('writes none while the session has a live ask routed to Dash', async () => {
+    await register();
+
+    const heartbeat = await state.run(
+      'notification',
+      Payloads.for('notification'),
+    );
+
+    expect(heartbeat).toBeUndefined();
+  });
+
+  it('writes one when only a record of a hook that has gone is left', async () => {
+    await register();
+    const folder = path.join(
+      state.directory,
+      'permission-asks',
+      encodeURIComponent(sessionId),
+    );
+    await writeFile(
+      path.join(folder, 'q-1.ask'),
+      JSON.stringify({ fingerprint: 'fp', pid: 2_147_483_000 }),
+    );
+
+    const heartbeat = await state.run(
+      'notification',
+      Payloads.for('notification'),
+    );
+
+    expect(heartbeat?.payload.status).toBe('question');
+    expect(await readdir(folder)).toContain('q-1.ask');
+  });
+
+  it('writes one when the record cannot be read', async () => {
+    await mkdir(path.join(state.directory, 'permission-asks'), {
+      recursive: true,
+    });
+    await writeFile(
+      path.join(
+        state.directory,
+        'permission-asks',
+        encodeURIComponent(sessionId),
+      ),
+      'not a folder',
+    );
+
+    const heartbeat = await state.run(
+      'notification',
+      Payloads.for('notification'),
+    );
+
+    expect(heartbeat?.payload.status).toBe('question');
   });
 });

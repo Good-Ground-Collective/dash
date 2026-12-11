@@ -5,8 +5,9 @@ import type { ToolCallInput } from '#src/services/permission-router/tool-call/to
 
 /**
  * What identifies a tool call across the events Claude Code sends for it. `PermissionRequest` has
- * no tool call ID, so the session's agent, the tool, its whole input and the working directory
- * stand in. Two calls with the same fingerprint cannot be told apart.
+ * no tool call ID, so the session's agent, the tool and its whole input stand in. The working
+ * directory is left out: a Bash `cd` changes it between the request and the tool's own event. Two
+ * calls with the same fingerprint, whatever their directories, cannot be told apart.
  */
 export class ToolCallFingerprint {
   static of(call: ToolCallInput): string {
@@ -16,7 +17,6 @@ export class ToolCallFingerprint {
           call.agentId ?? null,
           call.toolName,
           call.toolInput,
-          call.cwd,
         ]),
       )
       .digest('hex');

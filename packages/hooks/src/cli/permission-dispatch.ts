@@ -1,27 +1,20 @@
 import type { HooksConfig } from '#src/config/hooks-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
-import type { HookHarness } from '#src/contracts/hook-harness.js';
+import type { DashAskInvocation } from '#src/services/dash-ask-router/dash-ask-router.js';
 import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
 import { MailboxPermissionRouter } from '#src/services/permission-router/permission-router.js';
 import { PermissionTerminalCloser } from '#src/services/permission-router/permission-terminal-closer.js';
-
-/** The hook as the command received it. */
-interface HookCall {
-  command: string | undefined;
-  harness: HookHarness;
-  stdin: string;
-}
 
 /**
  * The steps of `dash-hooks` that send a Claude Code permission prompt to Dash and close it again.
  * Each fails closed: an error leaves the terminal prompt as it is.
  */
 export class PermissionDispatch {
-  /** Whether this `PermissionRequest` goes to Dash. A routed prompt writes no question heartbeat, since its ask opens the Needs you item and a heartbeat first would push the same prompt twice. */
+  /** Whether this `PermissionRequest` goes to Dash. */
   static async routes(props: {
     config: HooksConfig;
     relayConfig: RelayConfig | undefined;
-    invocation: HookCall;
+    invocation: DashAskInvocation;
   }): Promise<boolean> {
     try {
       return await new MailboxPermissionRouter({
@@ -38,7 +31,7 @@ export class PermissionDispatch {
    */
   static async ask(props: {
     config: HooksConfig;
-    invocation: HookCall;
+    invocation: DashAskInvocation;
     deadline: NodeJS.Timeout;
     startRelay: () => void;
   }): Promise<void> {
@@ -68,7 +61,7 @@ export class PermissionDispatch {
   /** Closes the ask a tool call that ran settled, and starts the relay to send the closing answer. */
   static async closeWhenToolRan(props: {
     config: HooksConfig;
-    invocation: HookCall;
+    invocation: DashAskInvocation;
     startRelay: () => void;
   }): Promise<void> {
     const closed = await new PermissionTerminalCloser({

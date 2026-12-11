@@ -243,6 +243,7 @@ export class HeartbeatMapper {
     return toolName !== undefined && tools[context.harness].has(toolName);
   }
 
+  /** Claude Code's `permission_prompt` yields to a live routed ask, whose own card opens the Needs you item; the other needs-input notifications always report. */
   private static notification(
     context: HeartbeatContext,
   ): HeartbeatPlan | undefined {
@@ -250,31 +251,29 @@ export class HeartbeatMapper {
     if (!HeartbeatMapper.NEEDS_INPUT_NOTIFICATIONS.has(type)) {
       return undefined;
     }
-    if (context.harness === 'claude-code' && type === 'permission_prompt') {
-      return undefined;
-    }
 
-    return HeartbeatMapper.question(context, {
-      text: context.input.message || type,
-    });
+    return {
+      ...HeartbeatMapper.question(context, {
+        text: context.input.message || type,
+      }),
+      yieldsToRoutedAsk:
+        context.harness === 'claude-code' && type === 'permission_prompt',
+    };
   }
 
   /**
-   * A permission prompt, from the `PermissionRequest` event: the harness's own explanation when it
-   * gives one, else the tool and its command. Claude Code sends the `permission_prompt`
-   * notification for the same prompt a few seconds later, so only this event makes a heartbeat
-   * there, and a plain `AskUserQuestion` already has its own from `PreToolUse`.
+   * Codex's counterpart of a Claude Code permission prompt: the harness's own explanation when it
+   * gives one, else the tool and its command. Claude Code's `PermissionRequest` makes none, since
+   * its `permission_prompt` notification reports the prompt once it has waited some seconds, and a
+   * prompt answered at the terminal at once then never reaches Dash.
    */
   private static permissionRequest(
     context: HeartbeatContext,
   ): HeartbeatPlan | undefined {
-    const { toolName, toolCommand, toolDescription } = context.input;
-    if (
-      context.harness === 'claude-code' &&
-      HeartbeatMapper.isAskTool(context, HeartbeatMapper.ASK_TOOLS)
-    ) {
+    if (context.harness === 'claude-code') {
       return undefined;
     }
+    const { toolName, toolCommand, toolDescription } = context.input;
     const subject = [toolName ?? 'a tool', toolCommand]
       .filter((part) => part !== undefined && part !== '')
       .join(': ');

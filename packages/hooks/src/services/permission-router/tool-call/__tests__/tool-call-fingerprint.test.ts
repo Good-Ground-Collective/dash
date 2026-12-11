@@ -52,10 +52,15 @@ describe('ToolCallFingerprint', () => {
     );
   });
 
+  it('is the same when only the working directory differs, as after a Bash cd', () => {
+    expect(ToolCallFingerprint.of(Calls.with({ cwd: '/work/sub' }))).toBe(
+      ToolCallFingerprint.of(Calls.with()),
+    );
+  });
+
   it.each([
     ['tool', { tool_name: 'Edit' }],
     ['input', { tool_input: { command: 'ls -l' } }],
-    ['directory', { cwd: '/other' }],
     ['agent', { agent_id: 'sub' }],
     [
       'array order',

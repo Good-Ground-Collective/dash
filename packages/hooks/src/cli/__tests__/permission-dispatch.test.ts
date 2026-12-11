@@ -17,22 +17,50 @@ afterEach(async () => {
   await scenario.remove();
 });
 
+class Notifications {
+  static run() {
+    return HookProcess.run({
+      stateDirectory: scenario.state.directory,
+      command: 'notification',
+      stdin: JSON.stringify({
+        session_id: AskScenario.SESSION,
+        cwd: scenario.state.directory,
+        hook_event_name: 'Notification',
+        message: 'Claude needs your permission to use Bash',
+        notification_type: 'permission_prompt',
+      }),
+    });
+  }
+}
+
 describe('dash-hooks permission-request for a prompt that stays in the terminal', () => {
-  it('prints nothing, sends no ask and writes the one question heartbeat', async () => {
+  it('prints nothing and sends no ask, and the permission_prompt notification then writes the one question heartbeat', async () => {
     const result = await scenario.runPermissionProcess();
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect((await scenario.outbox()).questions).toEqual([]);
-    expect(await scenario.questionHeartbeats()).toHaveLength(1);
+    expect(await scenario.questionHeartbeats()).toEqual([]);
+
+    await Notifications.run();
+
+    const [only, ...others] = await scenario.questionHeartbeats();
+    expect(others).toEqual([]);
+    expect(only?.payload.question).toEqual({
+      text: 'Claude needs your permission to use Bash',
+    });
   });
 
-  it('writes the question heartbeat and no ask when the relay is not configured', async () => {
+  it('writes no heartbeat and no ask when the relay is not configured, until the notification', async () => {
     await scenario.setRole('orchestrator');
 
     const result = await scenario.runPermissionProcess({ relayed: false });
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect((await scenario.outbox()).questions).toEqual([]);
+    expect(await scenario.questionHeartbeats()).toEqual([]);
+
+    await Notifications.run();
+
     expect(await scenario.questionHeartbeats()).toHaveLength(1);
   });
 
@@ -52,8 +80,27 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
   });
 });
 
+describe('dash-hooks permission-request for a Bash call that turns the sandbox off', () => {
+  it('sends no ask and prints nothing, so the terminal prompt decides', async () => {
+    await scenario.setRole('orchestrator');
+
+    const result = await scenario.runPermissionProcess({
+      stdin: scenario.permissionStdin({
+        toolInput: {
+          command: 'touch ~/probe',
+          dangerouslyDisableSandbox: true,
+        },
+        cwd: scenario.state.directory,
+      }),
+    });
+
+    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect((await scenario.outbox()).questions).toEqual([]);
+  });
+});
+
 describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
-  it('holds for Dash, prints the decision, and sends the ask without a question heartbeat, so the prompt pushes once', async () => {
+  it('holds for Dash, prints the decision, and sends the ask without a question heartbeat', async () => {
     await scenario.setRole('orchestrator');
 
     const running = scenario.runPermissionProcess();
@@ -96,17 +143,7 @@ describe('dash-hooks permission-request notifications and signals', () => {
     const running = scenario.runPermissionProcess();
     const id = await scenario.waitForQuestionId();
 
-    const notified = await HookProcess.run({
-      stateDirectory: scenario.state.directory,
-      command: 'notification',
-      stdin: JSON.stringify({
-        session_id: AskScenario.SESSION,
-        cwd: scenario.state.directory,
-        hook_event_name: 'Notification',
-        message: 'Claude needs your permission to use Bash',
-        notification_type: 'permission_prompt',
-      }),
-    });
+    const notified = await Notifications.run();
     await scenario.decide(id, { decision: { behavior: 'allow' } });
     await running;
 

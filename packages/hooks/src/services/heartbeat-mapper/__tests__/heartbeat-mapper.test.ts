@@ -30,14 +30,28 @@ class Plans {
 }
 
 describe('HeartbeatMapper for a Claude Code permission prompt', () => {
-  it('makes the one question heartbeat from PermissionRequest', () => {
-    expect(Plans.for('permission-request', 'claude-code')?.draft.status).toBe(
-      'question',
-    );
+  it('makes none from PermissionRequest, which fires at once for every prompt', () => {
+    expect(Plans.for('permission-request', 'claude-code')).toBeUndefined();
   });
 
-  it('makes none from the permission_prompt notification that follows, so a prompt is one heartbeat', () => {
-    expect(Plans.for('notification', 'claude-code')).toBeUndefined();
+  it('makes the one question heartbeat from the permission_prompt notification, with its message', () => {
+    const plan = Plans.for('notification', 'claude-code');
+
+    expect(plan?.draft.status).toBe('question');
+    expect(plan?.draft.question).toEqual({
+      text: 'Claude needs your permission to use Bash',
+    });
+  });
+
+  it('marks that heartbeat to stand down for a live routed ask, and no other notification', () => {
+    expect(Plans.for('notification', 'claude-code')?.yieldsToRoutedAsk).toBe(
+      true,
+    );
+    expect(
+      Plans.for('notification', 'claude-code', {
+        notification_type: 'elicitation_dialog',
+      })?.yieldsToRoutedAsk,
+    ).toBe(false);
   });
 
   it('still makes one from an MCP elicitation notification', () => {
@@ -48,23 +62,16 @@ describe('HeartbeatMapper for a Claude Code permission prompt', () => {
     ).toBe('question');
   });
 
-  it('makes none from PermissionRequest for AskUserQuestion, whose PreToolUse already made one', () => {
-    expect(
-      Plans.for('permission-request', 'claude-code', {
-        tool_name: 'AskUserQuestion',
-      }),
-    ).toBeUndefined();
-  });
-
   it('makes none from PostToolUseFailure', () => {
     expect(Plans.for('post-tool-use-failure', 'claude-code')).toBeUndefined();
   });
 });
 
 describe('HeartbeatMapper for a Codex permission request', () => {
-  it('makes a question heartbeat, as before', () => {
-    expect(Plans.for('permission-request', 'codex')?.draft.status).toBe(
-      'question',
-    );
+  it('makes a question heartbeat, as before, that never yields to a routed ask', () => {
+    const plan = Plans.for('permission-request', 'codex');
+
+    expect(plan?.draft.status).toBe('question');
+    expect(plan?.yieldsToRoutedAsk).toBeUndefined();
   });
 });
