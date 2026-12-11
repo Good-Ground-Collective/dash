@@ -19,7 +19,11 @@ export class BriefingsItems {
     return new Date(Date.now() - minutes * 60_000).toISOString();
   }
 
-  static sections(): StubSections {
+  /**
+   * A briefing written before the closing became optional. It is still stored
+   * with the filler closing about the pace being too thin to call.
+   */
+  static storedBeforeOptionalClosingSections(): StubSections {
     return {
       opening: [
         {
@@ -121,7 +125,7 @@ export class BriefingsItems {
       id: ownerRunId,
       status: 'succeeded',
       finishedMinutesAgo: minutesAgo,
-      sections: BriefingsItems.sections(),
+      sections: BriefingsItems.storedBeforeOptionalClosingSections(),
     });
   }
 

@@ -45,7 +45,7 @@ export class BriefingRuns {
         ],
         closing: [
           {
-            text: 'The pace is too thin to call. Check back later.',
+            text: 'At this rate the card should reach verification by the next update.',
             href: null,
           },
         ],

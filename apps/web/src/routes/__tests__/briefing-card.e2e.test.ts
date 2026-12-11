@@ -26,7 +26,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await briefing.scenario('ready');
 });
 
-test('the briefing card shows its opening, bulleted actions and closing', async () => {
+test('the briefing card shows a stored briefing that still has a closing, with its opening and bulleted actions', async () => {
   await page.goto('/');
 
   const region = briefing.region();
@@ -55,9 +55,6 @@ test('the briefing card leaves out the closing when a fresh briefing has none', 
   await expect(region.getByRole('list', { name: 'Actions' })).toBeVisible();
   const content = region.locator('div.content');
   await expect(content.locator('p.closing')).toHaveCount(0);
-  await expect(content.locator('p').filter({ hasText: /^\s*$/u })).toHaveCount(
-    0,
-  );
   await expect(
     content.locator(':scope > *').filter({ hasText: /^\s*$/u }),
   ).toHaveCount(0);

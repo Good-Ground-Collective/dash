@@ -158,7 +158,7 @@ describe('Writing a briefing that needs cleanup', () => {
   });
 });
 
-describe('OpenAiBriefingWriter closing', () => {
+describe('Writing a briefing with or without a closing', () => {
   const clearPaceMarker = 'Wire the card';
 
   const thinPaceSnapshot = () => {
@@ -180,7 +180,7 @@ describe('OpenAiBriefingWriter closing', () => {
     };
   };
 
-  it('returns no closing when the thin-pace snapshot has no concrete projection', async () => {
+  it('accepts a draft whose closing has no segments', async () => {
     const harness = new Harness();
     harness.fake.replyWithDraft({
       draft: { ...draft, closing: { segments: [] } },
@@ -193,7 +193,7 @@ describe('OpenAiBriefingWriter closing', () => {
     expect(written.opening.segments.length).toBeGreaterThan(0);
   });
 
-  it('returns the closing when the snapshot shows a clear pace', async () => {
+  it('keeps the closing the model returned', async () => {
     const harness = new Harness();
     harness.fake.replyWithDraft({ draft });
 
