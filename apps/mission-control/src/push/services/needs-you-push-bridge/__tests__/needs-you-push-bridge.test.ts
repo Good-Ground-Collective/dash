@@ -187,13 +187,19 @@ describe('LiveNeedsYouPushBridge for asks announced together', () => {
     bridged.liveEvents.publish(NeedsYouEvents.opened({ userId: adaId, data }));
 
     expect(bridged.deliveries.requests).toHaveLength(2);
+    expect(bridged.deliveries.requests[0]).toMatchObject({
+      itemId: 'item-1',
+      notification: { title: 'Studio Mac' },
+    });
     expect(bridged.deliveries.requests[0]).not.toHaveProperty('questionId');
     expect(bridged.deliveries.requests[1]).toMatchObject({
       questionId: older,
       notification: { title: 'Studio Mac wants to run Bash' },
     });
   });
+});
 
+describe('LiveNeedsYouPushBridge for a plain question', () => {
   it('keeps a plain question keyed by its item alone', () => {
     const bridged = new Bridged();
 
