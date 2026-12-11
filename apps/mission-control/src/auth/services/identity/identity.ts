@@ -60,7 +60,7 @@ export const identitySettingsSchema = z.object({
     .positive()
     .default(100)
     .describe(
-      "How many requests one address may make to one endpoint within Better Auth's rate-limit window before it is refused with 429. Tests lower it so they reach the limit in a few requests.",
+      "How many requests one client address may make to one auth endpoint within Better Auth's rate-limit window before further ones are refused with 429. Endpoints with a stricter built-in Better Auth limit, such as sign-in and sign-up, keep their own. The setup, recovery and bench key-poll endpoints are exempt.",
     ),
 });
 
@@ -122,7 +122,7 @@ const globallyThrottledPaths = [
  * It keys on the client address, which isn't trusted behind the proxy, so it skips the setup and
  * recovery endpoints, each with its own process-wide throttle, and a bench's key poll, which the
  * device flow slows with `slow_down`. The limiter counts every allowed request as fresh activity,
- * so a poll every few seconds never lets its window lapse and would be refused after 100 polls.
+ * so a poll every few seconds never lets its window lapse and would be refused once the polls reach `rateLimitMax`.
  */
 export class BetterAuthIdentity implements Identity {
   readonly auth: Auth;
