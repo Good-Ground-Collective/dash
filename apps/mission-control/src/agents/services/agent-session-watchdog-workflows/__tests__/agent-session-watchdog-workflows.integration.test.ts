@@ -109,7 +109,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
   it('rolls a lost mark back when opening the stopped_responding item fails, and marks it on the next sweep', async () => {
     await fixture.hear({ sessionId: 'quiet', seq: 1 });
     const real = fixture.records.needsYou;
-    const failing = new OpenFailingNeedsYouItems(real);
+    const failing = new OpenFailingNeedsYouItems({ real });
 
     const thrown = await fixture.sweepWith({ needsYou: failing, minutes: 31 });
 

@@ -1,5 +1,6 @@
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
+  type DismissalOutcome,
   type DismissedRequestScope,
   NeedsYouItemDismissals,
 } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
@@ -23,6 +24,17 @@ export class InMemoryItemDismissals {
     const fresh = !this.keys.has(key);
     this.keys.add(key);
     return fresh;
+  }
+
+  /** Records the clearing as `add` does, and answers `recorded` or `already`, or `asked` with nothing recorded when an open mailbox question in `asks` is linked to the item. */
+  async record(
+    props: { id: string; userId: string },
+    asks: ItemAskLookup | undefined,
+  ): Promise<DismissalOutcome> {
+    if (await InMemoryItemAsks.hasOpen(asks, props.id)) {
+      return 'asked';
+    }
+    return this.add(props) ? 'recorded' : 'already';
   }
 
   has(props: { id: string; userId: string }): boolean {

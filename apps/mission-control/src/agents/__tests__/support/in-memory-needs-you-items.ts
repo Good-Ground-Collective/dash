@@ -1,4 +1,7 @@
-import type { DismissedRequestScope } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
+import type {
+  DismissalOutcome,
+  DismissedRequestScope,
+} from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
 import { InMemoryItemDismissals } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-dismissals.ts';
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
@@ -197,12 +200,11 @@ export class InMemoryNeedsYouItems
     );
   }
 
-  async hasOpenQuestion(props: { id: string }): Promise<boolean> {
-    return InMemoryItemAsks.hasOpen(this.asks, props.id);
-  }
-
-  async dismissFor(props: { id: string; userId: string }): Promise<boolean> {
-    return this.dismissals.add(props);
+  async dismissFor(props: {
+    id: string;
+    userId: string;
+  }): Promise<DismissalOutcome> {
+    return this.dismissals.record(props, this.asks);
   }
 
   async resolveDismissed(

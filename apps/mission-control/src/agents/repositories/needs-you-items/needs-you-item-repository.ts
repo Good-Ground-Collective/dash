@@ -9,8 +9,8 @@ import type {
 } from '#src/agents/contracts/needs-you-item.ts';
 import type { AgentNeedsYouKind } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
-import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import {
+  type DismissalOutcome,
   type DismissedRequestScope,
   NeedsYouItemDismissals,
 } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
@@ -101,14 +101,12 @@ export interface NeedsYouItemRepository {
     id: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem[]>;
-  /** Whether a mailbox question is open and linked to the item. */
-  hasOpenQuestion(props: { id: string }): Promise<boolean>;
-  /** Clears the item from `userId`'s Needs you for good, on every device, without resolving it or telling its agent anything: it stays open for everyone else and for the agent, and a heartbeat that repeats the same request neither reopens nor shows it, while a later request is a new item. Answers whether the item was newly cleared, `false` when `userId` had already cleared it. Runs on `transaction` when given. */
+  /** Clears the item from `userId`'s Needs you for good, on every device, without resolving it or telling its agent anything: it stays open for everyone else and for the agent, and a heartbeat that repeats the same request neither reopens nor shows it, while a later request is a new item. Answers `recorded` when the item was newly cleared and `already` when `userId` had cleared it. Records nothing and answers `asked` when a mailbox question is open and linked to the item, checking that and inserting in one transaction that locks the item row, as the question linker does, so a question linked meanwhile is not missed. Runs on `transaction` when given, else in one of its own. */
   dismissFor(props: {
     id: string;
     userId: string;
     transaction?: DatabaseExecutor | undefined;
-  }): Promise<boolean>;
+  }): Promise<DismissalOutcome>;
   /** Resolves as `answered` the open request of one session or subagent that `userId` dismissed, when it asked something other than `question` and has no open mailbox question linked to it, and answers it, or nothing when there is no such item. A request the person dismissed holds the session's open slot, so the agent's next, different request could not open until this closes it; the same question repeated leaves it dismissed. The caller takes `lockParent` first. Runs on `transaction` when given. */
   resolveDismissed(props: DismissedRequestScope): Promise<AgentNeedsYouItem[]>;
   /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over, or whose workflow has no failing run since `idleBefore` (an item's last failing run is kept, and a read that shows a newer one advances it). Runs on `transaction` when given, else in one of its own. */
@@ -256,10 +254,6 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     });
   }
 
-  async hasOpenQuestion(props: { id: string }): Promise<boolean> {
-    return NeedsYouItemAsks.hasOpen({ executor: this.database.orm, ...props });
-  }
-
   async dismissStopped(
     props: Props<'dismissStopped'>,
   ): Promise<AgentNeedsYouItem[]> {
@@ -270,11 +264,10 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     );
   }
 
-  async dismissFor(props: Props<'dismissFor'>): Promise<boolean> {
-    return NeedsYouItemDismissals.record({
-      executor: props.transaction ?? this.database.orm,
-      ...props,
-    });
+  async dismissFor(props: Props<'dismissFor'>): Promise<DismissalOutcome> {
+    return this.within(props.transaction, (executor) =>
+      NeedsYouItemDismissals.record({ executor, ...props }),
+    );
   }
 
   async resolveDismissed(

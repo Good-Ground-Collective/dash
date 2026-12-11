@@ -16,6 +16,7 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
+import { needsYouItemDismissalTable } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissal-table.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import {
   adaId,
@@ -75,7 +76,7 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
       userId: adaId,
     });
 
-    expect([fresh, again]).toEqual([true, false]);
+    expect([fresh, again]).toEqual(['recorded', 'already']);
     expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
     expect(await needsYou.listOpen({ userId: graceId })).toMatchObject([
       { id: row?.id, resolvedAt: null },
@@ -111,8 +112,8 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
   });
 });
 
-describe.skipIf(databaseUrl === null)('Needs you item open questions', () => {
-  it('says whether a mailbox question is open and linked to the item', async () => {
+describe.skipIf(databaseUrl === null)('Needs you item dismissal asked', () => {
+  it('records nothing and answers asked while a mailbox question is open and linked to the item, and records once it closed', async () => {
     const { database, needsYou } = GithubRecordsDatabase.required(store);
     const [row] = await database.orm
       .insert(needsYouItemTable)
@@ -120,7 +121,6 @@ describe.skipIf(databaseUrl === null)('Needs you item open questions', () => {
       .returning();
     const id = row?.id ?? '';
     const questionId = randomUUID();
-    const before = await needsYou.hasOpenQuestion({ id });
     await database.orm.insert(agentQuestionTable).values({
       id: questionId,
       reportedBy,
@@ -128,17 +128,19 @@ describe.skipIf(databaseUrl === null)('Needs you item open questions', () => {
       needsYouItemId: id,
       message: AgentQuestionFixtures.message(questionId),
     });
-    const open = await needsYou.hasOpenQuestion({ id });
+
+    const asked = await needsYou.dismissFor({ id, userId: adaId });
+    const rows = await database.orm
+      .select()
+      .from(needsYouItemDismissalTable)
+      .where(eq(needsYouItemDismissalTable.itemId, id));
     await database.orm
       .update(agentQuestionTable)
       .set({ status: 'withdrawn', closedAt: new Date() })
       .where(eq(agentQuestionTable.id, questionId));
+    const closed = await needsYou.dismissFor({ id, userId: adaId });
 
-    expect([before, open, await needsYou.hasOpenQuestion({ id })]).toEqual([
-      false,
-      true,
-      false,
-    ]);
+    expect([asked, rows, closed]).toEqual(['asked', [], 'recorded']);
   });
 });
 

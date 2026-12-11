@@ -66,10 +66,11 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     if (item.resolvedAt !== null) {
       return item;
     }
-    if (await this.items.hasOpenQuestion({ id: item.id })) {
+    const outcome = await this.items.dismissFor({ id: item.id, userId });
+    if (outcome === 'asked') {
       throw new NeedsYouItemAskedError();
     }
-    if (await this.items.dismissFor({ id: item.id, userId })) {
+    if (outcome === 'recorded') {
       this.announce({ item, userId });
     }
     return item;

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import { DismissedRequestSupersession } from '#src/agents/services/needs-you-triage/dismissed-request-supersession.ts';
 import type { NeedsYouDecision } from '#src/agents/services/needs-you-triage/needs-you-triage-rule.ts';
 import { needsYouTriageRules } from '#src/agents/services/needs-you-triage/needs-you-triage-rules.ts';
 import type {
@@ -59,6 +59,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   private readonly liveEvents: LiveEvents;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly questions: SessionQuestions;
+  private readonly supersession: DismissedRequestSupersession;
 
   constructor(props: z.input<typeof rulesNeedsYouTriagePropsSchema>) {
     const parsed = rulesNeedsYouTriagePropsSchema.parse(props);
@@ -66,6 +67,10 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     this.liveEvents = parsed.liveEvents;
     this.principals = parsed.principals;
     this.questions = parsed.questions;
+    this.supersession = new DismissedRequestSupersession({
+      repository: parsed.repository,
+      principals: parsed.principals,
+    });
   }
 
   async triage(props: {
@@ -180,7 +185,12 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     const { state, decision, transaction, outcome } = props;
 
     if (decision.action === 'open') {
-      await this.openRequest({ state, decision, transaction, outcome });
+      await this.supersession.open({
+        state,
+        decision,
+        transaction,
+        outcome,
+      });
       return;
     }
 
@@ -196,61 +206,6 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
         })),
       );
     }
-  }
-
-  /** Opens the item for a question heartbeat. When the session or subagent's item is still open because the owner dismissed it, and this heartbeat asks something else, the dismissed item is resolved, unless a mailbox question is still open on it, and a new item opens in its place. */
-  private async openRequest(props: {
-    state: AgentSessionState;
-    decision: Extract<NeedsYouDecision, { action: 'open' }>;
-    transaction: DatabaseExecutor | undefined;
-    outcome: HeartbeatTriageOutcome;
-  }): Promise<void> {
-    const { state, decision, transaction, outcome } = props;
-    const request = {
-      reportedBy: state.reportedBy,
-      sessionId: state.sessionId,
-      agentId: state.agentId,
-      question: decision.question,
-      kind: 'needs_input' as const,
-      transaction,
-    };
-
-    let opened = await this.repository.open(request);
-    if (opened === null) {
-      const superseded = await this.supersedeDismissed({
-        state,
-        question: decision.question,
-        transaction,
-      });
-      outcome.resolved.push(...superseded);
-      if (superseded.length > 0) {
-        opened = await this.repository.open(request);
-      }
-    }
-    if (opened !== null) {
-      outcome.opened.push(opened);
-    }
-  }
-
-  private async supersedeDismissed(props: {
-    state: AgentSessionState;
-    question: AgentHeartbeatQuestion | null;
-    transaction: DatabaseExecutor | undefined;
-  }): Promise<NeedsYouItem[]> {
-    const { state, transaction } = props;
-    const userId = await this.ownerOf(state.reportedBy);
-    if (userId === null) {
-      return [];
-    }
-
-    return this.repository.resolveDismissed({
-      reportedBy: state.reportedBy,
-      sessionId: state.sessionId,
-      agentId: state.agentId,
-      question: props.question,
-      userId,
-      transaction,
-    });
   }
 
   private announceCancelled(props: {

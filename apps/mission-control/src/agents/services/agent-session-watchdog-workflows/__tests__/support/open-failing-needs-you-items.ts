@@ -1,11 +1,17 @@
+import { z } from 'zod';
+
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+
+const openFailingNeedsYouItemsPropsSchema = z.object({
+  real: z.custom<NeedsYouItemRepository>(),
+});
 
 /** Needs you items that read and resolve through `real`, and fail to open any. */
 export class OpenFailingNeedsYouItems implements NeedsYouItemRepository {
   private readonly real: NeedsYouItemRepository;
 
-  constructor(real: NeedsYouItemRepository) {
-    this.real = real;
+  constructor(props: z.input<typeof openFailingNeedsYouItemsPropsSchema>) {
+    this.real = openFailingNeedsYouItemsPropsSchema.parse(props).real;
   }
 
   open: NeedsYouItemRepository['open'] = () =>
@@ -24,8 +30,6 @@ export class OpenFailingNeedsYouItems implements NeedsYouItemRepository {
     this.real.findAgentItem(props);
   dismissStopped: NeedsYouItemRepository['dismissStopped'] = (props) =>
     this.real.dismissStopped(props);
-  hasOpenQuestion: NeedsYouItemRepository['hasOpenQuestion'] = (props) =>
-    this.real.hasOpenQuestion(props);
   dismissFor: NeedsYouItemRepository['dismissFor'] = (props) =>
     this.real.dismissFor(props);
   resolveDismissed: NeedsYouItemRepository['resolveDismissed'] = (props) =>
