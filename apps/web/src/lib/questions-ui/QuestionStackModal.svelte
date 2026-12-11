@@ -93,13 +93,15 @@
         closed: closed.state,
         reason: closed.reason,
         agent,
-        permission:
-          permission === undefined
-            ? undefined
-            : { expiresAt: permission.expiresAt, closedAt: closed.closedAt },
+        permissionAsk: permission !== undefined,
       });
     }
-    return expired ? QuestionClosingWording.expired(agent) : null;
+    return expired
+      ? QuestionClosingWording.expired({
+          agent,
+          sendState: draft?.sendState ?? 'idle',
+        })
+      : null;
   });
   let asksPermission = $derived(permission !== undefined);
 

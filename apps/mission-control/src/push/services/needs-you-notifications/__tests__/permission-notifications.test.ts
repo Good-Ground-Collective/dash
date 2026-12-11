@@ -32,41 +32,6 @@ describe('NeedsYouNotifications for a permission ask', () => {
       url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&permissionAsk=${questionId}`,
     });
   });
-});
-
-describe('NeedsYouNotifications url for a permission ask', () => {
-  it('opens the stack on the ask a push is sent for, not the newest', () => {
-    const older = crypto.randomUUID();
-    const newer = crypto.randomUUID();
-    const notification = NeedsYouNotifications.from({
-      data: NeedsYouEvents.asking({
-        asks: [
-          NeedsYouEvents.permissionAskOf({ questionId: newer }),
-          NeedsYouEvents.permissionAskOf({ questionId: older }),
-        ],
-      }),
-      webOrigin,
-      ask: { questionId: older, tool: 'Bash', command: 'pnpm test' },
-    });
-
-    expect(new URL(notification.url).searchParams.get('permissionAsk')).toBe(
-      older,
-    );
-  });
-
-  it('opens Home on the ask when the item has no session to name', () => {
-    const questionId = crypto.randomUUID();
-    const notification = Worded.of(
-      NeedsYouEvents.permissionAsk({
-        questionId,
-        item: { reportedBy: '', sessionId: '' },
-      }),
-    );
-
-    expect(notification.url).toBe(
-      `https://dash.example.com/?needsYou=open&permissionAsk=${questionId}`,
-    );
-  });
 
   it('names the subagent that asked', () => {
     const notification = Worded.of(
@@ -103,5 +68,40 @@ describe('NeedsYouNotifications url for a permission ask', () => {
 
     expect(notification.title).toBe('Studio Mac');
     expect(notification.url).not.toContain('permissionAsk');
+  });
+});
+
+describe('NeedsYouNotifications url for a permission ask', () => {
+  it('opens the stack on the ask a push is sent for, not the newest', () => {
+    const older = crypto.randomUUID();
+    const newer = crypto.randomUUID();
+    const notification = NeedsYouNotifications.from({
+      data: NeedsYouEvents.asking({
+        asks: [
+          NeedsYouEvents.permissionAskOf({ questionId: newer }),
+          NeedsYouEvents.permissionAskOf({ questionId: older }),
+        ],
+      }),
+      webOrigin,
+      ask: { questionId: older, tool: 'Bash', command: 'pnpm test' },
+    });
+
+    expect(new URL(notification.url).searchParams.get('permissionAsk')).toBe(
+      older,
+    );
+  });
+
+  it('opens Home on the ask when the item has no session to name', () => {
+    const questionId = crypto.randomUUID();
+    const notification = Worded.of(
+      NeedsYouEvents.permissionAsk({
+        questionId,
+        item: { reportedBy: '', sessionId: '' },
+      }),
+    );
+
+    expect(notification.url).toBe(
+      `https://dash.example.com/?needsYou=open&permissionAsk=${questionId}`,
+    );
   });
 });

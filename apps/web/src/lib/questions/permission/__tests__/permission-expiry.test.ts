@@ -31,26 +31,3 @@ describe('PermissionExpiry timeLeft', () => {
     );
   });
 });
-
-describe('PermissionExpiry closedByExpiry', () => {
-  it('reads a close after expiresAt as the ask running out', () => {
-    expect(
-      PermissionExpiry.closedByExpiry({ expiresAt, closedAt: At.of(2000) }),
-    ).toBe(true);
-  });
-
-  it('reads a close just before expiresAt as the ask running out, as clocks differ a little', () => {
-    expect(
-      PermissionExpiry.closedByExpiry({
-        expiresAt,
-        closedAt: At.of(-PermissionExpiry.CLOCK_SKEW_MS),
-      }),
-    ).toBe(true);
-  });
-
-  it('reads a close with time to spare as the agent withdrawing it', () => {
-    expect(
-      PermissionExpiry.closedByExpiry({ expiresAt, closedAt: At.of(-60_000) }),
-    ).toBe(false);
-  });
-});

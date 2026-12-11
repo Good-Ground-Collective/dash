@@ -18,10 +18,6 @@ export const feedQuestionSenderPropsSchema = z.object({
   haptic: z.custom<SendHaptic>(
     (value) => value instanceof Object && 'confirmSent' in value,
   ),
-  now: z
-    .custom<() => Date>((value) => value instanceof Function)
-    .default(() => () => new Date())
-    .describe('The time a permission ask is checked against its expiry.'),
 });
 
 export type FeedQuestionSenderProps = z.input<
@@ -33,14 +29,12 @@ export class FeedQuestionSender implements QuestionSender {
   private readonly feed: Pick<NeedsYouFeed, 'answer'>;
   private readonly closings: QuestionClosings;
   private readonly haptic: SendHaptic;
-  private readonly now: () => Date;
 
   constructor(props: FeedQuestionSenderProps) {
     const valid = feedQuestionSenderPropsSchema.parse(props);
     this.feed = valid.feed;
     this.closings = valid.closings;
     this.haptic = valid.haptic;
-    this.now = valid.now;
   }
 
   async send(props: {
@@ -50,7 +44,13 @@ export class FeedQuestionSender implements QuestionSender {
     const { question, draft } = props;
     if (draft.sendState === 'sending') return;
     const { questionId } = question.ask;
-    if (this.refuses({ question, draft })) return;
+
+    if (this.lacksDecision({ question, draft })) return;
+
+    if (this.hasExpired(question)) {
+      this.recordExpiryClose(questionId);
+      return;
+    }
 
     draft.beginSend();
     this.closings.markSent(questionId);
@@ -73,25 +73,31 @@ export class FeedQuestionSender implements QuestionSender {
     }
   }
 
-  private refuses(props: {
+  private lacksDecision(props: {
     question: OpenQuestion;
     draft: QuestionDraft;
   }): boolean {
-    const { questionId, permission } = props.question.ask;
-    if (permission === undefined) return false;
-    if (props.draft.decision === null) return true;
-    if (
+    return (
+      props.question.ask.permission !== undefined &&
+      props.draft.decision === null
+    );
+  }
+
+  private hasExpired(question: OpenQuestion): boolean {
+    const { permission } = question.ask;
+    return (
+      permission !== undefined &&
       PermissionExpiry.isPast({
         expiresAt: permission.expiresAt,
-        now: this.now(),
+        now: new Date(),
       })
-    ) {
-      this.closings.recordClosed({
-        questionId,
-        state: { outcome: 'withdrawn', answeredIn: null },
-      });
-      return true;
-    }
-    return false;
+    );
+  }
+
+  private recordExpiryClose(questionId: string): void {
+    this.closings.recordClosed({
+      questionId,
+      state: { outcome: 'withdrawn', answeredIn: null },
+    });
   }
 }

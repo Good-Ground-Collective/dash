@@ -1,5 +1,5 @@
 import type { QuestionClosedState } from '#lib/questions/answering/question-answer-contracts.ts';
-import { PermissionExpiry } from '#lib/questions/permission/permission-expiry.ts';
+import type { QuestionSendState } from '#lib/questions/answering/draft/question-draft.ts';
 import { QuestionAnswerWording } from '#lib/questions/answering/draft/question-answer-wording.ts';
 
 /** How a question that stopped needing an answer is told on its card. */
@@ -17,24 +17,31 @@ export class QuestionClosingWording {
   static readonly MOVE_ON = 'Move on';
   static readonly CLOSE_STACK = 'Done';
 
-  /** The line for a permission ask that ran out, which it shows from `expiresAt` on even before Mission Control has closed it. */
-  static expired(agent: string): QuestionClosingLine {
+  /** The line for a permission ask that ran out, which it shows from `expiresAt` on even before Mission Control has closed it. While an answer is still going or has failed to go, it may yet have been allowed, so the line does not say otherwise. */
+  static expired(props: {
+    agent: string;
+    sendState: QuestionSendState;
+  }): QuestionClosingLine {
+    const unsettled =
+      props.sendState === 'sending' || props.sendState === 'failed';
     return {
       kind: 'expired',
-      line: `Expired: ${agent} went back to the terminal prompt. Nothing was allowed.`,
+      line: unsettled
+        ? `Expired: the time to answer ran out for ${props.agent}.`
+        : `Expired: ${props.agent} went back to the terminal prompt. Nothing was allowed.`,
       tone: 'warn',
       nobodyWaiting: true,
     };
   }
 
-  /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. `permission` is set for a permission ask, with when it closed, so a close after its `expiresAt` reads as Expired and not as the agent withdrawing it. */
+  /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. `permissionAsk` is true for a permission ask, whose withdrawal for any reason but "I'm away" off is Mission Control letting it expire, so it reads as Expired whatever this tab's clock says. */
   static of(props: {
     closed: QuestionClosedState;
     reason: 'away-off' | 'agent' | null;
     agent: string;
-    permission?: { expiresAt: Date; closedAt: Date } | undefined;
+    permissionAsk?: boolean;
   }): QuestionClosingLine {
-    const { closed, agent, permission } = props;
+    const { closed, agent } = props;
 
     if (closed.outcome === 'cancelled') {
       return {
@@ -52,17 +59,13 @@ export class QuestionClosingWording {
         nobodyWaiting: true,
       };
     }
-    if (
-      closed.outcome === 'withdrawn' &&
-      permission !== undefined &&
-      PermissionExpiry.closedByExpiry(permission)
-    ) {
-      return QuestionClosingWording.expired(agent);
+    if (closed.outcome === 'withdrawn' && props.permissionAsk === true) {
+      return QuestionClosingWording.expired({ agent, sendState: 'idle' });
     }
     if (closed.outcome === 'withdrawn') {
       return {
         kind: 'withdrawn',
-        line: `${agent} withdrew this ${permission === undefined ? 'question' : 'request'}.`,
+        line: `${agent} withdrew this question.`,
         tone: 'muted',
         nobodyWaiting: true,
       };

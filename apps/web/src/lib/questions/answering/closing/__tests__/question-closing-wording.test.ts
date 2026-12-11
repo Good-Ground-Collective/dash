@@ -34,6 +34,7 @@ describe('QuestionClosingWording', () => {
       Closing.line({ outcome: 'withdrawn', answeredIn: null }),
     ).toMatchObject({
       kind: 'withdrawn',
+      line: 'otter withdrew this question.',
     });
   });
 
@@ -90,52 +91,86 @@ describe('QuestionClosingWording moving on', () => {
 });
 
 describe('QuestionClosingWording for a permission ask', () => {
-  const expiresAt = new Date('2026-12-11T12:15:00.000Z');
+  const expired = {
+    kind: 'expired',
+    line: 'Expired: otter went back to the terminal prompt. Nothing was allowed.',
+    tone: 'warn',
+    nobodyWaiting: true,
+  };
 
   class Permission {
-    static line(closedAtOffsetMs: number) {
+    static line(
+      closed: QuestionClosedState,
+      reason: 'away-off' | 'agent' | null,
+    ) {
       return QuestionClosingWording.of({
-        closed: { outcome: 'withdrawn', answeredIn: null },
-        reason: null,
+        closed,
+        reason,
         agent: 'otter',
-        permission: {
-          expiresAt,
-          closedAt: new Date(expiresAt.getTime() + closedAtOffsetMs),
-        },
+        permissionAsk: true,
       });
     }
   }
 
-  it('says Expired for a withdrawal after the ask ran out', () => {
-    expect(Permission.line(3000)).toEqual({
-      kind: 'expired',
-      line: 'Expired: otter went back to the terminal prompt. Nothing was allowed.',
-      tone: 'warn',
-      nobodyWaiting: true,
-    });
-  });
+  it.each(['agent', null] as const)(
+    'says Expired for a withdrawal with reason %s, whatever the time',
+    (reason) => {
+      expect(
+        Permission.line({ outcome: 'withdrawn', answeredIn: null }, reason),
+      ).toEqual(expired);
+    },
+  );
 
-  it('says the agent withdrew the request when it did so with time left', () => {
-    expect(Permission.line(-120_000)).toMatchObject({
-      kind: 'withdrawn',
-      line: 'otter withdrew this request.',
-    });
-  });
-
-  it('keeps "I’m away" off as the reason even past the expiry', () => {
+  it('says Expired for a withdrawal told by a 409, which carries no reason', () => {
     expect(
-      QuestionClosingWording.of({
-        closed: { outcome: 'withdrawn', answeredIn: null },
-        reason: 'away-off',
-        agent: 'otter',
-        permission: { expiresAt, closedAt: new Date(expiresAt.getTime() + 1) },
-      }),
+      Permission.line({ outcome: 'withdrawn', answeredIn: 'terminal' }, null),
+    ).toEqual(expired);
+  });
+
+  it('keeps "I’m away" off as the reason', () => {
+    expect(
+      Permission.line({ outcome: 'withdrawn', answeredIn: null }, 'away-off'),
     ).toMatchObject({ kind: 'away-off' });
   });
 
-  it('words an expired card the same before and after Mission Control closes it', () => {
-    expect(QuestionClosingWording.expired('otter')).toEqual(
-      Permission.line(3000),
-    );
+  it('keeps its own line for a permission ask answered in the terminal or in Dash', () => {
+    expect(
+      Permission.line({ outcome: 'answered', answeredIn: 'terminal' }, null),
+    ).toMatchObject({ kind: 'terminal' });
+    expect(
+      Permission.line({ outcome: 'answered', answeredIn: 'dash' }, null),
+    ).toMatchObject({ kind: 'elsewhere' });
   });
+
+  it('keeps its own line for a permission ask cancelled with the session', () => {
+    expect(
+      Permission.line({ outcome: 'cancelled', answeredIn: null }, null),
+    ).toMatchObject({ kind: 'ended' });
+  });
+
+  it('words an expired card the same before and after Mission Control closes it', () => {
+    expect(
+      QuestionClosingWording.expired({ agent: 'otter', sendState: 'idle' }),
+    ).toEqual(expired);
+  });
+});
+
+describe('QuestionClosingWording while an answer is unsettled', () => {
+  it.each(['sending', 'failed'] as const)(
+    'says Expired without claiming the outcome while the send is %s',
+    (sendState) => {
+      const expired = QuestionClosingWording.expired({
+        agent: 'otter',
+        sendState,
+      });
+
+      expect(expired).toEqual({
+        kind: 'expired',
+        line: 'Expired: the time to answer ran out for otter.',
+        tone: 'warn',
+        nobodyWaiting: true,
+      });
+      expect(expired.line).not.toContain('Nothing was allowed');
+    },
+  );
 });

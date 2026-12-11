@@ -128,6 +128,31 @@ test('a failed send keeps the decision for Retry', async () => {
   ]);
 });
 
+test('a failed card brought back into view cannot be retried by a tap meant for the card before', async () => {
+  await stack.open('fail-once', 'permission-pair');
+  await stack.allowOnce().click();
+  await expect(stack.status()).toContainText("Couldn't send");
+  const next = stack.dialog().getByRole('button', { name: 'Next question' });
+  await next.click();
+  await expect(stack.dialog()).toContainText('swift wants to run Bash');
+  await stack
+    .dialog()
+    .getByRole('button', { name: 'Previous question' })
+    .click();
+  await expect(stack.dialog()).toContainText('sparrow wants to run Bash');
+
+  const retry = stack.dialog().getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  expect(await stack.received()).toHaveLength(1);
+  await expect(retry).toBeEnabled();
+  await retry.click();
+
+  await expect(stack.dialog()).toContainText('swift wants to run Bash');
+  expect(await stack.received()).toHaveLength(2);
+});
+
 test('a permission ask past its expiry reads Expired and cannot be answered', async () => {
   await stack.open('ok', 'permission-expired');
 
@@ -159,14 +184,52 @@ test('a 409 for an ask that has just run out shows Expired', async () => {
   await expect(stack.allowOnce()).toHaveCount(0);
 });
 
-test('an ask the agent withdrew with time left is not called expired', async () => {
+test('a 409 for an ask with plenty of time left reads Expired too', async () => {
+  await stack.open('conflict-expired', 'permission');
+  await expect(stack.dialog().getByText(/^1[34]m \d\ds left$/u)).toBeVisible();
+
+  await stack.allowOnce().click();
+
+  await expect(stack.status()).toContainText('Expired');
+  await expect(stack.status()).not.toContainText('withdrew');
+  await expect(stack.allowOnce()).toHaveCount(0);
+});
+
+test('an ask the agent withdrew with time left reads Expired', async () => {
   await stack.open('ok', 'permission');
 
   await stack.close('outcome=withdrawn&reason=agent', askId);
 
-  await expect(stack.status()).toContainText('sparrow withdrew this request');
-  await expect(stack.status()).not.toContainText('Expired');
+  await expect(stack.status()).toContainText('Expired');
+  await expect(stack.status()).not.toContainText('withdrew');
   await expect(stack.allowOnce()).toHaveCount(0);
+});
+
+test('an ask withdrawn with no reason reads Expired', async () => {
+  await stack.open('ok', 'permission');
+
+  await stack.close('outcome=withdrawn', askId);
+
+  await expect(stack.status()).toContainText('Expired');
+  await expect(stack.allowOnce()).toHaveCount(0);
+});
+
+test('an ask closed because I’m away was switched off keeps that line', async () => {
+  await stack.open('ok', 'permission');
+
+  await stack.close('outcome=withdrawn&reason=away-off', askId);
+
+  await expect(stack.status()).toContainText('you switched "I\'m away" off');
+  await expect(stack.status()).not.toContainText('Expired');
+});
+
+test('an ask cancelled with its session keeps that line', async () => {
+  await stack.open('ok', 'permission');
+
+  await stack.close('outcome=cancelled', askId);
+
+  await expect(stack.status()).toContainText('session ended');
+  await expect(stack.status()).not.toContainText('Expired');
 });
 
 test('an ask answered on another device says so, with what was chosen', async () => {

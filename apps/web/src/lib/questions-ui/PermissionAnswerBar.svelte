@@ -71,7 +71,15 @@
   <footer class="bar" data-tone="bad" data-part="permission-bar">
     <span class="dot" aria-hidden="true"></span>
     <p class="status" role="status">{QuestionAnswerWording.SEND_FAILED}</p>
-    <button type="button" class="plain" onclick={onSend}>Retry</button>
+    <button
+      type="button"
+      class="plain"
+      data-part="permission-retry"
+      disabled={!armed}
+      onclick={onSend}
+    >
+      Retry
+    </button>
     <button type="button" class="plain" onclick={onLater}>Later</button>
   </footer>
 {:else if denying}

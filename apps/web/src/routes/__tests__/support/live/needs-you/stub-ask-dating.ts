@@ -17,6 +17,7 @@ export class StubAskDating {
         ...structuredClone(ask),
         openedAt: new Date(Date.parse(openedAt) - index * 60_000).toISOString(),
       };
+
       if (permission !== undefined) {
         const { expiresInSeconds, ...fields } = permission;
         dated.permission = {

@@ -176,6 +176,7 @@ export class AskAnswerStub {
     if (ask.permission === undefined) {
       return body.decision === undefined ? null : bad;
     }
+
     if (body.decision === undefined) return bad;
     if (
       body.decision.behavior === 'allow' &&
@@ -183,7 +184,9 @@ export class AskAnswerStub {
     ) {
       return bad;
     }
+
     if (Date.parse(ask.permission.expiresAt) > Date.now()) return null;
+
     return {
       status: 409,
       body: {

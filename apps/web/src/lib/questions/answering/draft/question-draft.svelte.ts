@@ -67,6 +67,7 @@ export class QuestionDraftSvelte implements QuestionDraft {
 
   get decision(): QuestionDecision | null {
     if (this.chosen === null || this.ask.permission === undefined) return null;
+
     const note = this.noted.trim();
     return this.chosen === 'deny' && note !== ''
       ? { behavior: 'deny', note }

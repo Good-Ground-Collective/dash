@@ -5,8 +5,6 @@ export interface ClosedQuestion {
   state: QuestionClosedState;
   /** Why it was withdrawn, known only from `question.closed`. */
   reason: 'away-off' | 'agent' | null;
-  /** When this tab learned the question had closed. */
-  closedAt: Date;
   /** Whether the card's few seconds on show are over. */
   leaving: boolean;
 }

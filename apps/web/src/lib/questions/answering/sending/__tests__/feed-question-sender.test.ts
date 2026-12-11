@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedQuestionSender } from '#lib/questions/answering/sending/feed-question-sender.ts';
 import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
 import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
@@ -141,13 +141,21 @@ class Permitting {
       feed,
       closings,
       haptic: new CountingHaptic(),
-      now: () => Permitting.NOW,
     });
     return { feed, closings, question, draft, sender };
   }
 }
 
 describe('FeedQuestionSender on a permission ask', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Permitting.NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('sends the decision with no answers', async () => {
     const { feed, question, draft, sender } = Permitting.setup({
       expiresInMs: 60_000,
@@ -168,6 +176,15 @@ describe('FeedQuestionSender on a permission ask', () => {
 });
 
 describe('FeedQuestionSender on a permission ask that cannot go', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Permitting.NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('never sends a permission ask without a decision', async () => {
     const { feed, closings, question, draft, sender } = Permitting.setup({
       expiresInMs: 60_000,

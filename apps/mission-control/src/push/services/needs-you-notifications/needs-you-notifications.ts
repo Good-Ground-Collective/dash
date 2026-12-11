@@ -141,9 +141,11 @@ export class NeedsYouNotifications {
       reportedBy && sessionId ? { reportedBy, session: sessionId } : {},
     );
     query.set('needsYou', 'open');
+
     if (props.questionId !== undefined) {
       query.set('permissionAsk', props.questionId);
     }
+
     const path = reportedBy && sessionId ? '/agents' : '/';
     return `${props.webOrigin}${path}?${query.toString()}`;
   }
