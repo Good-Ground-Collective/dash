@@ -157,3 +157,31 @@ describe('Writing a briefing that needs cleanup', () => {
     expect(error.costMicroUsd).toBeGreaterThan(0);
   });
 });
+
+describe('OpenAiBriefingWriter closing', () => {
+  it('returns no closing when the model had no concrete projection', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: { ...draft, closing: { segments: [] } },
+    });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(written.closing.segments).toEqual([]);
+    expect(written.opening.segments.length).toBeGreaterThan(0);
+  });
+
+  it('returns the closing when the snapshot shows a clear pace', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({ draft });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(written.closing.segments).toEqual([
+      {
+        text: 'At this rate the card should reach verification by the next update.',
+        url: null,
+      },
+    ]);
+  });
+});

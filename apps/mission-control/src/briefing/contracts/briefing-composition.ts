@@ -25,7 +25,7 @@ export const briefingRawCompositionSchema = z.object({
     .array(compositionParagraphSchema)
     .describe('The actions the owner should take, one sentence each.'),
   closing: compositionParagraphSchema.describe(
-    '2 to 3 forward-looking sentences based on the pace seen in the snapshot.',
+    '1 to 3 forward-looking sentences, only when the snapshot supports a concrete projection from its pace. Empty segments otherwise; never a sentence about lacking data to forecast.',
   ),
 });
 
