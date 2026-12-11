@@ -31,8 +31,14 @@ func (f *fakeSecurity) Run(_ context.Context, args []string, stdin string) ([]by
 
 func newMacKeychain(t *testing.T, withLogin bool, fake *fakeSecurity) (Keychain, string) {
 	t.Helper()
-	home := t.TempDir()
-	login := filepath.Join(home, "Library", "Keychains", "login.keychain-db")
+	return newMacKeychainAt(t, t.TempDir(), withLogin, fake)
+}
+
+// newMacKeychainAt builds a darwin Keychain whose home is home, creating the
+// login keychain file under it when withLogin is set.
+func newMacKeychainAt(t *testing.T, home string, withLogin bool, fake *fakeSecurity) (Keychain, string) {
+	t.Helper()
+	login := filepath.Join(home, "Library", "Keychains", loginKeychainName)
 	if withLogin {
 		if err := os.MkdirAll(filepath.Dir(login), 0o755); err != nil {
 			t.Fatal(err)
@@ -233,34 +239,34 @@ func TestParseSecurityLineFollowsTheSecurityToolsKnownOutputs(t *testing.T) {
 	tests := []struct {
 		name string
 		line string
-		want string
+		want []string
 	}{
-		{"closing quote ends the argument", `'ab'"cd"`, "ab"},
-		{"shell-style apostrophe escape splits", `'o'\''neil'`, "o"},
-		{"text after a closing quote is a new argument", `"ab"cd`, "ab"},
-		{"quotes inside an unquoted argument are literal", `ab"cd"`, `ab"cd"`},
-		{"backslash escapes a backslash in quotes", `'a\\b'`, `a\b`},
-		{"double quotes keep an apostrophe", `"o'neil" x`, "o'neil"},
+		{"closing quote ends the argument", `'ab'"cd"`, []string{"ab", "cd"}},
+		{"shell-style apostrophe escape splits", `'o'\''neil'`, []string{"o", `''neil'`}},
+		{"text after a closing quote is a new argument", `"ab"cd`, []string{"ab", "cd"}},
+		{"quotes inside an unquoted argument are literal", `ab"cd"`, []string{`ab"cd"`}},
+		{"backslash escapes a backslash in quotes", `'a\\b'`, []string{`a\b`}},
+		{"double quotes keep an apostrophe", `"o'neil" x`, []string{"o'neil", "x"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := parseSecurityLine(tt.line)
 
-			if len(got) == 0 || got[0] != tt.want {
-				t.Errorf("first argument of %s = %q, want %q", tt.line, got, tt.want)
+			if diff := cmp.Diff(tt.want, got); diff != "" {
+				t.Errorf("parse of %s mismatch (-want +got):\n%s", tt.line, diff)
 			}
 		})
 	}
 }
 
 func TestShellStyleApostropheQuotingDoesNotParseAsOneArgument(t *testing.T) {
-	word := "/Users/o'neil/Library/Keychains/login.keychain-db"
-	shellQuoted := "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+	line := `add-generic-password '/Users/o'\''neil/Library/Keychains/login.keychain-db'`
 
-	got := parseSecurityLine("add-generic-password " + shellQuoted)
+	got := parseSecurityLine(line)
 
-	if diff := cmp.Diff([]string{"add-generic-password", word}, got); diff == "" {
-		t.Errorf("shell-style quoting %s parsed back as the single argument %q", shellQuoted, word)
+	want := []string{"add-generic-password", "/Users/o", "''neil/Library/Keychains/login.keychain-db'"}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("parse of %s mismatch (-want +got):\n%s", line, diff)
 	}
 }
 
@@ -293,22 +299,33 @@ func TestQuoteRoundTripsThroughTheSecurityLineParser(t *testing.T) {
 func TestMacSaveSendsAPathWithAnApostropheAsOneArgument(t *testing.T) {
 	fake := &fakeSecurity{}
 	home := filepath.Join(t.TempDir(), `o'neil "x" \y`)
-	login := filepath.Join(home, "Library", "Keychains", loginKeychainName)
-	if err := os.MkdirAll(filepath.Dir(login), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(login, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	k := Keychain{goos: "darwin", mac: macKeychain{runner: fake, home: home}}
+	k, login := newMacKeychainAt(t, home, true, fake)
 
 	if err := k.SaveKey(t.Context(), "secret-key"); err != nil {
 		t.Fatalf("SaveKey() = %v, want nil", err)
+	}
+	if len(fake.calls) != 1 {
+		t.Fatalf("SaveKey() made %d security calls, want 1", len(fake.calls))
 	}
 	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte("secret-key"))
 	want := []string{"add-generic-password", "-U", "-s", Service, "-a", keyAccount, "-w", encoded, login}
 	if diff := cmp.Diff(want, parseSecurityLine(fake.calls[0].Stdin)); diff != "" {
 		t.Errorf("parsed security line mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestMacSaveRefusesAPathWithALineBreak(t *testing.T) {
+	fake := &fakeSecurity{}
+	home := filepath.Join(t.TempDir(), "o'neil\nrest")
+	k, _ := newMacKeychainAt(t, home, true, fake)
+
+	err := k.SaveKey(t.Context(), "secret-key")
+
+	if err == nil {
+		t.Errorf("SaveKey() = nil, want an error for a path with a line break")
+	}
+	if len(fake.calls) != 0 {
+		t.Errorf("SaveKey() made %d security calls, want 0", len(fake.calls))
 	}
 }
 

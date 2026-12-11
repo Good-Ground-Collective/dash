@@ -122,9 +122,14 @@ func (m macKeychain) get(ctx context.Context, account string) (string, error) {
 // either are read by both. `security -i` exits with the status of the command
 // it ran, so exit 36 still means locked.
 func (m macKeychain) set(ctx context.Context, account, value string) error {
+	path := m.path()
+	if strings.ContainsAny(path, "\r\n") {
+		return fmt.Errorf("login keychain path %q contains a line break, which security -i cannot accept", path)
+	}
+
 	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte(value))
 	command := fmt.Sprintf("add-generic-password -U -s %s -a %s -w %s", quote(Service), quote(account), quote(encoded))
-	if path := m.path(); path != "" {
+	if path != "" {
 		command += " " + quote(path)
 	}
 	if _, err := m.run(ctx, []string{"-i"}, command+"\n"); err != nil {
@@ -171,8 +176,10 @@ func decode(value string) (string, error) {
 }
 
 // quote wraps word in double quotes for the `security -i` line parser, which
-// is not a shell: a backslash makes the next character literal, so only the
-// backslash and the double quote need escaping.
+// is not a shell: a backslash makes the next character literal, so a backslash
+// and a double quote are escaped with a backslash. A line break cannot be
+// escaped, because the tool reads one command per line; callers must refuse
+// any word containing '\n' or '\r' instead of quoting it.
 func quote(word string) string {
 	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(word)
 	return `"` + escaped + `"`
