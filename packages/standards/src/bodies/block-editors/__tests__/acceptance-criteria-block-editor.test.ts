@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { acceptanceCriteriaBlockEditor } from '#src/bodies/block-editors/acceptance-criteria-block-editor.js';
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { layeredBodyViewReader } from '#src/bodies/layered-body/layered-body-view-reader.js';
 
 class Text {
   static item(text: string, done = false) {
@@ -61,9 +61,9 @@ describe('acceptanceCriteriaBlockEditor dropping a nested item', () => {
       ]);
 
       expect(edited).toBe(`${source}${convert('- [ ] added\n')}`);
-      expect(layeredBodyViews.criteria(edited).map(({ text }) => text)).toEqual(
-        ['Existing', 'added'],
-      );
+      expect(
+        layeredBodyViewReader.criteria(edited).map(({ text }) => text),
+      ).toEqual(['Existing', 'added']);
     },
   );
 

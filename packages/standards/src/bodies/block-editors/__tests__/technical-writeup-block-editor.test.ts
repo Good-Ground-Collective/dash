@@ -61,6 +61,7 @@ describe.each(variants)(
   (_name, eol) => {
     const heading = '## High-level technical writeup\n';
     const subsections = '### A\n\nfirst\n\n### B\n\nsecond\n';
+
     it('inserts a context line after the blank line that follows the heading', () => {
       expect(
         technicalWriteupBlockEditor.edit(eol(`${heading}\nProse.\n`), {
@@ -107,6 +108,36 @@ describe.each(variants)(
           ],
         }),
       ).toBe(eol(`${heading}\n### A\n\nfirst\n\n### B\n\nchanged\n`));
+    });
+  },
+);
+
+describe.each(variants)(
+  'technicalWriteupBlockEditor closing hash sequences in %s',
+  (_name, eol) => {
+    const heading = '## High-level technical writeup\n';
+    const both = [
+      { heading: 'A', markdown: 'first' },
+      { heading: 'B', markdown: 'second' },
+    ];
+
+    it('treats a subsection heading with a closing hash sequence as its stripped name and keeps it as written', () => {
+      const input = eol(
+        `${heading}\n### A ###\n\nfirst\n\n### B ##\n\nsecond\n`,
+      );
+
+      expect(
+        technicalWriteupBlockEditor.edit(input, { subsections: both }),
+      ).toBe(input);
+    });
+
+    it('keeps the closing hash sequence when only the text of that subsection changes', () => {
+      expect(
+        technicalWriteupBlockEditor.edit(
+          eol(`${heading}\n### A ###\n\nfirst\n`),
+          { subsections: [{ heading: 'A', markdown: 'changed' }] },
+        ),
+      ).toBe(eol(`${heading}\n### A ###\n\nchanged\n`));
     });
   },
 );
