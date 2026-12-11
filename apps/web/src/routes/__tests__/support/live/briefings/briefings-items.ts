@@ -71,12 +71,7 @@ export class BriefingsItems {
           { text: ' still needs you.', href: null },
         ],
       ],
-      closing: [
-        {
-          text: 'The pace is too thin to call. Check back at the next update.',
-          href: null,
-        },
-      ],
+      closing: [],
     };
   }
 

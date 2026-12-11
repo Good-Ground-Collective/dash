@@ -159,14 +159,36 @@ describe('Writing a briefing that needs cleanup', () => {
 });
 
 describe('OpenAiBriefingWriter closing', () => {
-  it('returns no closing when the model had no concrete projection', async () => {
+  const clearPaceMarker = 'Wire the card';
+
+  const thinPaceSnapshot = () => {
+    const clear = SampleSnapshot.build();
+    return {
+      ...clear,
+      sinceLastBriefing: {
+        ...clear.sinceLastBriefing,
+        totals: {
+          initiativesClosed: 0,
+          epicsClosed: 0,
+          epicsStarted: 0,
+          epicsProgressed: 0,
+          ticketsClosed: 0,
+          pullRequestsMerged: 0,
+        },
+        changes: [],
+      },
+    };
+  };
+
+  it('returns no closing when the thin-pace snapshot has no concrete projection', async () => {
     const harness = new Harness();
     harness.fake.replyWithDraft({
       draft: { ...draft, closing: { segments: [] } },
     });
 
-    const written = await harness.writer.write(SampleSnapshot.build());
+    const written = await harness.writer.write(thinPaceSnapshot());
 
+    expect(harness.fake.requests[0]?.input).not.toContain(clearPaceMarker);
     expect(written.closing.segments).toEqual([]);
     expect(written.opening.segments.length).toBeGreaterThan(0);
   });
@@ -177,6 +199,7 @@ describe('OpenAiBriefingWriter closing', () => {
 
     const written = await harness.writer.write(SampleSnapshot.build());
 
+    expect(harness.fake.requests[0]?.input).toContain(clearPaceMarker);
     expect(written.closing.segments).toEqual([
       {
         text: 'At this rate the card should reach verification by the next update.',
