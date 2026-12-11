@@ -1,6 +1,6 @@
 import { LineScan } from '#src/bodies/markdown/line-scan.js';
 import {
-  markdownBlockScannerPropsSchema,
+  fenceAwareMarkdownBlockScannerPropsSchema,
   type FenceAwareMarkdownBlockScannerProps,
 } from '#src/bodies/markdown/markdown-block-scanner-props.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
@@ -33,7 +33,7 @@ export class FenceAwareMarkdownBlockScanner implements MarkdownBlockScanner {
   private readonly scanner: LineScan;
 
   constructor(props: FenceAwareMarkdownBlockScannerProps) {
-    const parsed = markdownBlockScannerPropsSchema.parse(props);
+    const parsed = fenceAwareMarkdownBlockScannerPropsSchema.parse(props);
 
     this.headingLevel = parsed.headingLevel;
     this.detailsSummaries = parsed.detailsSummaries;

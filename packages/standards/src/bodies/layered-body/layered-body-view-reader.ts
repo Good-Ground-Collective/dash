@@ -10,12 +10,12 @@ import { markdownDetails } from '#src/bodies/markdown/markdown-details.js';
 import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
 import { MarkdownFence } from '#src/bodies/markdown/markdown-fence.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
-import { contextLinePattern } from '#src/bodies/layered-body/layered-body-patterns.js';
-import type { WriteupReading } from '#src/bodies/layered-body/writeup-reading.js';
 import {
   markdownMetadata,
   type MetadataReading,
 } from '#src/bodies/markdown/markdown-metadata.js';
+import { contextLinePattern } from '#src/bodies/layered-body/context-line-pattern.js';
+import { type WriteupReading } from '#src/bodies/layered-body/writeup-reading.js';
 
 /** Reads the typed views back out of a block's own markdown. The parser builds the views with it and the renderer compares against it, so both agree on what a block says. */
 export interface LayeredBodyViewReader {

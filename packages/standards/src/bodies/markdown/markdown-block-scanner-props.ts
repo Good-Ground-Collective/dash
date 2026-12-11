@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const markdownBlockScannerPropsSchema = z.object({
+export const fenceAwareMarkdownBlockScannerPropsSchema = z.object({
   headingLevel: z
     .number()
     .int()
@@ -16,5 +16,5 @@ export const markdownBlockScannerPropsSchema = z.object({
 });
 
 export type FenceAwareMarkdownBlockScannerProps = z.input<
-  typeof markdownBlockScannerPropsSchema
+  typeof fenceAwareMarkdownBlockScannerPropsSchema
 >;

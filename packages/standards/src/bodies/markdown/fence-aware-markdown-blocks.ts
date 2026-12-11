@@ -1,6 +1,8 @@
-import { FenceAwareMarkdownBlockScanner } from '#src/bodies/markdown/markdown-block-scanner.js';
-import type { MarkdownBlockScanner } from '#src/bodies/markdown/markdown-block-scanner.js';
-import type { FenceAwareMarkdownBlockScannerProps } from '#src/bodies/markdown/markdown-block-scanner-props.js';
+import {
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
+} from '#src/bodies/markdown/markdown-block-scanner.js';
+import { type FenceAwareMarkdownBlockScannerProps } from '#src/bodies/markdown/markdown-block-scanner-props.js';
 
 /** @deprecated Renamed to `MarkdownBlockScanner`. */
 export type MarkdownBlocks = MarkdownBlockScanner;
