@@ -61,14 +61,14 @@ describe('NeedsYouNotifications for a question', () => {
     expect(notification.body).toBe('Waiting for your input');
   });
 
-  it('keeps a question that fits as it is, spaced on one line', () => {
+  it('carries only the line that asks, without its Markdown', () => {
     const notification = Worded.of(
       NeedsYouEvents.needsInput({
-        question: { text: '  Ship it?\n\nOr   wait?  ' },
+        question: { text: '  Call   **it** x?\n\n- **Yes** works' },
       }),
     );
 
-    expect(notification.body).toBe('Ship it? Or wait?');
+    expect(notification.body).toBe('Call it x?');
   });
 
   it('trims a long question to the limit with an ellipsis', () => {

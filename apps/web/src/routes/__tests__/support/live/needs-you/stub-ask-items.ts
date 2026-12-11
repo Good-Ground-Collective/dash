@@ -91,7 +91,7 @@ const bannerAsk: StubAskBody = {
   links: { repository: 'flight-rules', ticket: '#388' },
   questions: [
     {
-      question: 'Call it .github/merge-policy.yml?',
+      question: 'Call it .github/merge-policy.yml?\n\n- **Yes** works',
       header: 'Policy file',
       multiSelect: false,
       options: [{ label: 'Yes' }, { label: 'No' }],

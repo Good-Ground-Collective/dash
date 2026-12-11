@@ -1,3 +1,4 @@
+import { AskingLine } from '#src/platform/services/asking-line/asking-line.ts';
 import {
   type NeedsYouOpenedData,
   needsYouOpenedDataSchema,
@@ -46,7 +47,7 @@ export class NeedsYouNotifications {
         title: NeedsYouNotifications.agentName(item),
         body:
           NeedsYouNotifications.trimmed({
-            text: item.question?.text ?? '',
+            text: AskingLine.of(item.question?.text ?? ''),
             limit: notificationBodyLimit,
           }) || 'Waiting for your input',
         url,

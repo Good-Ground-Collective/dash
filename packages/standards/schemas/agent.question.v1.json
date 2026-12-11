@@ -45,7 +45,7 @@
           "type": "boolean"
         },
         "context": {
-          "description": "Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it needs an answer.",
+          "description": "Markdown for someone who isn't in the session: what the agent is doing and why it needs an answer. Keep paragraphs to two or three sentences and put separate points in bullets.",
           "maxLength": 4000,
           "minLength": 1,
           "type": "string"
@@ -190,7 +190,7 @@
                 "type": "array"
               },
               "question": {
-                "description": "The question, complete. Unique within the message; consumers check this.",
+                "description": "The question, complete, in Markdown. Put a short question on the first line, and any detail after a blank line in short paragraphs or bullets. Unique within the message; consumers check this.",
                 "maxLength": 2000,
                 "minLength": 1,
                 "type": "string"

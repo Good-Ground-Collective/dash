@@ -13,6 +13,15 @@ describe('NeedsYouWording', () => {
     expect(NeedsYouWording.headline(asked)).toBe('Which outbox path?');
   });
 
+  it('shows only the line that asks when a question carries detail', () => {
+    const detailed = {
+      ...asked,
+      question: { text: 'Call it x?\n\n- **Yes** works' },
+    };
+
+    expect(NeedsYouWording.headline(detailed)).toBe('Call it x?');
+  });
+
   it('labels a needs-input item with no question as Needs input', () => {
     const silent = { ...asked, question: null };
 

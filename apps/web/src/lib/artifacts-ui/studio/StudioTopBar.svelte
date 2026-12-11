@@ -8,6 +8,7 @@
   import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+  import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import StudioVersionMenu from '#lib/artifacts-ui/studio/StudioVersionMenu.svelte';
 
@@ -38,7 +39,9 @@
     ontogglepicker: () => void;
   } = $props();
 
-  let heading = $derived(card.ask.questions[0]?.question ?? '');
+  let heading = $derived(
+    QuestionMarkdown.summary(card.ask.questions[0]?.question ?? ''),
+  );
 </script>
 
 <header class="bar" data-part="studio-top-bar">

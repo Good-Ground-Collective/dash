@@ -7,7 +7,7 @@
     "sessionId": "REPLACE-WITH-CLAUDE_CODE_SESSION_ID",
     "harness": "claude-code",
     "artifacts": [{ "artifactId": "6c1d8e2a-7f3b-4b5d-8a90-1e2f3a4b5c6d" }],
-    "context": "I am reworking the Harbor Tea order page and have two layouts for the delivery status. Both fit a phone and a wide pane. Which one should I build?",
+    "context": "I am reworking the Harbor Tea order page and have two layouts for the delivery status:\n\n- **Status strip:** one line above the basket\n- **Side card:** a card beside the basket\n\nBoth fit a phone and a wide pane.",
     "questions": [
       {
         "question": "Which layout should the order status use?",
