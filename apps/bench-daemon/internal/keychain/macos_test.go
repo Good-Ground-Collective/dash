@@ -315,17 +315,28 @@ func TestMacSaveSendsAPathWithAnApostropheAsOneArgument(t *testing.T) {
 }
 
 func TestMacSaveRefusesAPathWithALineBreak(t *testing.T) {
-	fake := &fakeSecurity{}
-	home := filepath.Join(t.TempDir(), "o'neil\nrest")
-	k, _ := newMacKeychainAt(t, home, true, fake)
-
-	err := k.SaveKey(t.Context(), "secret-key")
-
-	if err == nil {
-		t.Errorf("SaveKey() = nil, want an error for a path with a line break")
+	tests := []struct {
+		name string
+		dir  string
+	}{
+		{name: "line feed", dir: "o'neil\nrest"},
+		{name: "carriage return", dir: "o'neil\rrest"},
 	}
-	if len(fake.calls) != 0 {
-		t.Errorf("SaveKey() made %d security calls, want 0", len(fake.calls))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := &fakeSecurity{}
+			home := filepath.Join(t.TempDir(), tt.dir)
+			k, _ := newMacKeychainAt(t, home, true, fake)
+
+			err := k.SaveKey(t.Context(), "secret-key")
+
+			if err == nil {
+				t.Errorf("SaveKey() = nil, want an error for a path with a line break")
+			}
+			if len(fake.calls) != 0 {
+				t.Errorf("SaveKey() made %d security calls, want 0", len(fake.calls))
+			}
+		})
 	}
 }
 
