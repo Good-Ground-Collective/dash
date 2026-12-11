@@ -89,6 +89,10 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
       .insert(needsYouItemTable)
       .values({ kind: 'needs_input', reportedBy, sessionId: 'asking' })
       .returning();
+    const dismissed = await needsYou.dismissFor({
+      id: row?.id ?? '',
+      userId: adaId,
+    });
     const questionId = randomUUID();
     await database.orm.insert(agentQuestionTable).values({
       id: questionId,
@@ -97,8 +101,8 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
       needsYouItemId: row?.id ?? null,
       message: AgentQuestionFixtures.message(questionId),
     });
-    await needsYou.dismissFor({ id: row?.id ?? '', userId: adaId });
 
+    expect(dismissed).toBe('recorded');
     expect(await needsYou.listOpen({ userId: adaId })).toMatchObject([
       { id: row?.id, asks: [{ questionId }] },
     ]);
