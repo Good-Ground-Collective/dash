@@ -3,6 +3,7 @@ import {
   needsYouOpenedDataSchema,
 } from '#src/push/contracts/needs-you-opened-data.ts';
 import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
+import type { PermissionNotificationAsk } from '#src/push/contracts/permission-notification-ask.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import {
   notificationBodyLimit,
@@ -23,8 +24,12 @@ const ellipsis = '…';
  * item's session when it has one, else on Home.
  */
 export class NeedsYouNotifications {
-  /** The notification for the data of a `needs-you.opened` event; data of any shape gives one. */
-  static from(props: { data: unknown; webOrigin: string }): PushNotification {
+  /** The notification for the data of a `needs-you.opened` event; data of any shape gives one. With `ask`, it words that permission ask instead of the newest one. */
+  static from(props: {
+    data: unknown;
+    webOrigin: string;
+    ask?: PermissionNotificationAsk;
+  }): PushNotification {
     const item = needsYouOpenedDataSchema.safeParse(props.data).data ?? null;
     const url = NeedsYouNotifications.urlFor({
       item,
@@ -32,22 +37,9 @@ export class NeedsYouNotifications {
     });
 
     const permission =
-      item === null ? null : PermissionNotifications.askOf(item);
+      item === null ? null : (props.ask ?? PermissionNotifications.askOf(item));
     if (item !== null && permission !== null) {
-      return {
-        title: NeedsYouNotifications.trimmed({
-          text: PermissionNotifications.titleOf({
-            agent: NeedsYouNotifications.agentName(item),
-            permission,
-          }),
-          limit: notificationTitleLimit,
-        }),
-        body: NeedsYouNotifications.trimmed({
-          text: permission.command,
-          limit: notificationBodyLimit,
-        }),
-        url,
-      };
+      return NeedsYouNotifications.permissionAsked({ item, permission, url });
     }
     if (item?.kind === 'needs_input') {
       const notification: PushNotification = {
@@ -82,6 +74,27 @@ export class NeedsYouNotifications {
       return NeedsYouNotifications.mentioned({ item, url });
     }
     return { title: 'Dash', body: 'Something needs you', url };
+  }
+
+  private static permissionAsked(props: {
+    item: NeedsYouOpenedData;
+    permission: PermissionNotificationAsk;
+    url: string;
+  }): PushNotification {
+    return {
+      title: NeedsYouNotifications.trimmed({
+        text: PermissionNotifications.titleOf({
+          agent: NeedsYouNotifications.agentName(props.item),
+          permission: props.permission,
+        }),
+        limit: notificationTitleLimit,
+      }),
+      body: NeedsYouNotifications.trimmed({
+        text: props.permission.command,
+        limit: notificationBodyLimit,
+      }),
+      url: props.url,
+    };
   }
 
   private static mentioned(props: {

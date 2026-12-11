@@ -21,7 +21,7 @@ export class PermissionAsk {
     );
   }
 
-  /** Whether `expiresAt` is no more than `MAX_LIFETIME_MS` after the envelope's `emittedAt`. */
+  /** Whether `expiresAt` is after the envelope's `emittedAt` and no more than `MAX_LIFETIME_MS` after it. `emittedAt` is trusted on purpose, and Mission Control's own clock is not used for the bound, because this check runs again when stored messages are re-parsed and so must not depend on the time. An ask that has already lapsed is refused at answer time as expired. */
   static expiresWithinLifetime(message: AgentQuestion): boolean {
     const { permission } = message.payload;
     if (permission === undefined) {
@@ -29,7 +29,7 @@ export class PermissionAsk {
     }
     const lifetime =
       Date.parse(permission.expiresAt) - Date.parse(message.emittedAt);
-    return lifetime <= PermissionAsk.MAX_LIFETIME_MS;
+    return lifetime > 0 && lifetime <= PermissionAsk.MAX_LIFETIME_MS;
   }
 
   /** Whether the ask can no longer be answered at `now`. A question with no permission block never expires. */

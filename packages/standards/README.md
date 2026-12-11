@@ -291,7 +291,7 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
 - Every `variant.artifactId` is listed in `artifacts`.
 - Each artifact a question references is sent before the question or in the same batch.
-  `agent.question` is at 1.2: `artifacts` and `variant` (1.1) and `permission` (1.2) are optional additions, so each is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
+  `agent.question` is at 1.2: `artifacts` and `variant` (1.1) and `permission` (1.2) are optional additions, so each is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 or 1.1 reader strips the new fields and still reads a 1.2 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
@@ -337,7 +337,7 @@ Rules the schema does not enforce, because wire schemas avoid refinements (see K
 - Every label in `selected` must match a label the question offered.
 - An `answers` entry with `selected: []` and no `other` is a skipped question. It is valid and consumers accept it; it is kept so `answers` stays one entry per question, in order.
 
-`agent.answer` is at 1.2: the optional `decision` is a minor bump. In 1.1 the outcome `refused` and the optional `issues` are additions, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate: only a forwarder writes `refused`, into an inbox, and Dash never sends it anywhere that parses it as a 1.0 answer. Every 1.0 answer is still valid, and Mission Control still takes 1.0 answers from an outbox. A reader built for 1.0 rejects a `refused` message as a whole, because the outcome is not in its enum. It does not read it as an unknown outcome: an older `dash-hooks await` finds an answer file it cannot parse and exits 1.
+`agent.answer` is at 1.2: 1.2 added the optional `decision`, a minor bump. 1.1 added the outcome `refused` and the optional `issues`, also treated as a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate: only a forwarder writes `refused`, into an inbox, and Dash never sends it anywhere that parses it as a 1.0 answer. Every 1.0 answer is still valid, and Mission Control still takes 1.0 answers from an outbox. A reader built for 1.0 rejects a `refused` message as a whole, because the outcome is not in its enum. It does not read it as an unknown outcome: an older `dash-hooks await` finds an answer file it cannot parse and exits 1.
 
 Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000, counted as described under Length limits.
 

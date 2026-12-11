@@ -33,7 +33,7 @@ export interface NeedsYouPushBridge {
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
  * owner. It listens to the live event stream rather than to the code that opens items, so an
  * item of any kind, opened by any module, is pushed. An item is pushed once, but each permission
- * ask on it is pushed on its own, because the person has to answer it before it expires. `needs-you.resolved` and events for the
+ * ask listed on it is pushed on its own, keyed by its question, because the person has to answer it before it expires. `needs-you.resolved` and events for the
  * whole workspace send nothing, and neither does a lost session, which is on the Agents page the
  * person already checks.
  *
@@ -87,26 +87,53 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
       return;
     }
 
-    const permission =
-      opened === undefined ? null : PermissionNotifications.askOf(opened);
-
-    const delivery: Parameters<PushDeliveryWorkflows['deliver']>[0] = {
+    const asks =
+      opened === undefined ? [] : PermissionNotifications.asksOf(opened);
+    const base = {
       userId: event.audience.userId,
       itemId: opened?.id ?? null,
-      notification: NeedsYouNotifications.from({
-        data: event.data,
-        webOrigin: this.webOrigin,
-      }),
     };
-    if (permission !== null) {
-      delivery.questionId = permission.questionId;
-    }
 
+    if (asks.length === 0) {
+      await this.deliver({
+        type: event.type,
+        delivery: {
+          ...base,
+          notification: NeedsYouNotifications.from({
+            data: event.data,
+            webOrigin: this.webOrigin,
+          }),
+        },
+      });
+      return;
+    }
+    await Promise.all(
+      asks.map((ask) =>
+        this.deliver({
+          type: event.type,
+          delivery: {
+            ...base,
+            questionId: ask.questionId,
+            notification: NeedsYouNotifications.from({
+              data: event.data,
+              webOrigin: this.webOrigin,
+              ask,
+            }),
+          },
+        }),
+      ),
+    );
+  }
+
+  private async deliver(props: {
+    type: string;
+    delivery: Parameters<PushDeliveryWorkflows['deliver']>[0];
+  }): Promise<void> {
     try {
-      await this.workflows.deliver(delivery);
+      await this.workflows.deliver(props.delivery);
     } catch (error) {
       DBOS.logger.error(
-        `Queueing a push for ${event.type} failed: ${
+        `Queueing a push for ${props.type} failed: ${
           error instanceof Error ? error.message : 'non-error thrown'
         }`,
       );

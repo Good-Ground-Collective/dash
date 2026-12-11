@@ -11,6 +11,25 @@ beforeEach(async () => {
   await served.useBenchKey(bench);
 });
 
+/** Delivers a permission ask under a session of its own, or a plain question, and returns it with its item. */
+class Asked {
+  static async permission(
+    changes: Parameters<typeof AgentQuestionFixtures.permissionMessage>[0] = {},
+  ): Promise<{ askId: string; askItemId: string }> {
+    const ask = AgentQuestionFixtures.permissionMessage(changes);
+    await served.deliverAsBench([
+      { ...ask, payload: { ...ask.payload, sessionId: 'session-permission' } },
+    ]);
+    return { askId: ask.id, askItemId: await served.itemOf(ask.id) };
+  }
+
+  static async plain(): Promise<{ questionId: string; itemId: string }> {
+    const message = AgentQuestionFixtures.message();
+    await served.deliverAsBench([message]);
+    return { questionId: message.id, itemId: await served.itemOf(message.id) };
+  }
+}
+
 afterEach(async () => {
   await served.stop();
 });
@@ -196,5 +215,128 @@ describe('GET /api/needs-you asks of one session', () => {
     const [item] = await served.openNeedsYou();
 
     expect(item).not.toHaveProperty('asks');
+  });
+});
+
+describe('POST /api/needs-you/:id/answer deciding a permission ask', () => {
+  it('allows once and fills answers for older readers', async () => {
+    const { askId, askItemId } = await Asked.permission();
+    const response = await served.answer({
+      itemId: askItemId,
+      payload: AgentQuestionFixtures.decisionBody(askId, {
+        behavior: 'allow',
+      }),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      payload: {
+        outcome: 'answered',
+        answeredIn: 'dash',
+        decision: { behavior: 'allow' },
+        answers: [
+          {
+            question: 'Allow Bash to run this command?',
+            selected: ['Allow once'],
+          },
+        ],
+      },
+    });
+    expect((await served.questions.find(askId))?.status).toBe('answered');
+  });
+
+  it('denies with a note, which travels as the decision note and as other', async () => {
+    const { askId, askItemId } = await Asked.permission();
+    const response = await served.answer({
+      itemId: askItemId,
+      payload: AgentQuestionFixtures.decisionBody(askId, {
+        behavior: 'deny',
+        note: 'Use the dev database instead.',
+      }),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      payload: {
+        decision: { behavior: 'deny', note: 'Use the dev database instead.' },
+        answers: [
+          { selected: ['Deny'], other: 'Use the dev database instead.' },
+        ],
+      },
+    });
+  });
+});
+
+describe('POST /api/needs-you/:id/answer refusing a permission answer', () => {
+  it('answers 400 without a decision and leaves the ask open', async () => {
+    const { askId, askItemId } = await Asked.permission();
+    const response = await served.answer({
+      itemId: askItemId,
+      payload: JSON.stringify({
+        questionId: askId,
+        answers: [{ selected: ['Allow once'] }],
+      }),
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      body: { code: 'ANSWER_DECISION_REQUIRED' },
+    });
+    expect((await served.questions.find(askId))?.status).toBe('open');
+  });
+
+  it('answers 400 to a note on allow and leaves the ask open', async () => {
+    const { askId, askItemId } = await Asked.permission();
+    const response = await served.answer({
+      itemId: askItemId,
+      payload: AgentQuestionFixtures.decisionBody(askId, {
+        behavior: 'allow',
+        note: 'Go ahead.',
+      }),
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect((await served.questions.find(askId))?.status).toBe('open');
+  });
+
+  it('answers 400 to a decision on a question that is not a permission ask', async () => {
+    const { questionId, itemId } = await Asked.plain();
+    const response = await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.decisionBody(questionId, {
+        behavior: 'allow',
+      }),
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      body: { code: 'ANSWER_DECISION_NOT_ASKED' },
+    });
+    expect((await served.questions.find(questionId))?.status).toBe('open');
+  });
+});
+
+describe('POST /api/needs-you/:id/answer an expired permission ask', () => {
+  it('answers 409 in the closed shape and leaves the ask for the hook to withdraw', async () => {
+    const expired = await Asked.permission({
+      emittedMinutesAgo: 30,
+      lifetimeMinutes: 15,
+    });
+
+    const response = await served.answer({
+      itemId: expired.askItemId,
+      payload: AgentQuestionFixtures.decisionBody(expired.askId, {
+        behavior: 'allow',
+      }),
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: {
+        code: 'QUESTION_CLOSED',
+        closed: { outcome: 'withdrawn', answeredIn: null },
+      },
+    });
+    expect((await served.questions.find(expired.askId))?.status).toBe('open');
   });
 });

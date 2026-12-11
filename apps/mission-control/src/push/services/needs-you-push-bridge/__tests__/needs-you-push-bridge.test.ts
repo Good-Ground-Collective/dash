@@ -139,6 +139,38 @@ describe('LiveNeedsYouPushBridge for permission asks', () => {
       'Studio Mac wants to run Bash',
     );
   });
+});
+
+describe('LiveNeedsYouPushBridge for asks announced together', () => {
+  it('queues a push for each of two permission asks listed in one event, worded from its own command', () => {
+    const bridged = new Bridged();
+    const newer = crypto.randomUUID();
+    const older = crypto.randomUUID();
+    const data = NeedsYouEvents.asking({
+      item: { id: 'item-1' },
+      asks: [
+        NeedsYouEvents.permissionAskOf({ questionId: newer }),
+        NeedsYouEvents.permissionAskOf({
+          questionId: older,
+          tool: 'Edit',
+          command: 'sed -i s/a/b/ file',
+        }),
+      ],
+    });
+
+    bridged.liveEvents.publish(NeedsYouEvents.opened({ userId: adaId, data }));
+
+    expect(
+      bridged.deliveries.requests.map(({ questionId, notification }) => [
+        questionId,
+        notification.title,
+        notification.body,
+      ]),
+    ).toEqual([
+      [newer, 'Studio Mac wants to run Bash', 'pnpm test'],
+      [older, 'Studio Mac wants to run Edit', 'sed -i s/a/b/ file'],
+    ]);
+  });
 
   it('keeps a plain question keyed by its item alone', () => {
     const bridged = new Bridged();

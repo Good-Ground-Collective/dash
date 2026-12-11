@@ -85,9 +85,15 @@ export class AgentAnswerEnvelopes {
       throw new AnswerDecisionRequiredError();
     }
 
-    const [only] = props.question.message.payload.questions;
+    const [only, ...rest] = props.question.message.payload.questions;
+    if (only === undefined || rest.length > 0) {
+      throw new AnswerCountMismatchError({
+        asked: rest.length + (only === undefined ? 0 : 1),
+        given: 1,
+      });
+    }
     const entry: AgentAnswer['payload']['answers'][number] = {
-      question: only?.question ?? '',
+      question: only.question,
       selected: [
         decision.behavior === 'allow'
           ? PermissionAsk.ALLOW_LABEL

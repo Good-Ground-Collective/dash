@@ -23,18 +23,25 @@ export class NeedsYouEvents {
   }): EventData {
     return NeedsYouEvents.asking({
       item: props.item,
-      asks: [
-        {
-          questionId: props.questionId ?? crypto.randomUUID(),
-          permission: {
-            tool: props.tool ?? 'Bash',
-            command: props.command ?? 'pnpm test',
-            cwd: '/work/dash',
-            expiresAt: '2026-11-27T09:45:00Z',
-          },
-        },
-      ],
+      asks: [NeedsYouEvents.permissionAskOf(props)],
     });
+  }
+
+  /** One permission entry of an item's `asks`. */
+  static permissionAskOf(props: {
+    questionId?: string;
+    tool?: string;
+    command?: string;
+  }): EventData {
+    return {
+      questionId: props.questionId ?? crypto.randomUUID(),
+      permission: {
+        tool: props.tool ?? 'Bash',
+        command: props.command ?? 'pnpm test',
+        cwd: '/work/dash',
+        expiresAt: '2026-11-27T09:45:00Z',
+      },
+    };
   }
 
   /** An open item carrying `asks`, the open questions an announcement lists newest first. */

@@ -40,6 +40,16 @@ describe('mailboxQuestionSchema refusing a permission ask', () => {
       'payload.permission.expiresAt',
     ],
     [
+      'expires before it was emitted',
+      { lifetimeMinutes: -1 },
+      'payload.permission.expiresAt',
+    ],
+    [
+      'expires the moment it was emitted',
+      { lifetimeMinutes: 0 },
+      'payload.permission.expiresAt',
+    ],
+    [
       'offers only one option',
       { options: [{ label: 'Allow once' }] },
       'payload.questions.0.options',
