@@ -10,6 +10,7 @@ import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { type HookInput, hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
+import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-plan.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import {
   MissionCommand,
@@ -19,6 +20,7 @@ import {
   FileMissionScopeStore,
   type MissionScopeStore,
 } from '#src/services/mission-scope/mission-scope-store.js';
+import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { OutboxRetention } from '#src/services/outbox-retention/outbox-retention.js';
 import {
   FileSessionLedger,
@@ -55,6 +57,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
   private readonly ledger: SessionLedger;
   private readonly missions: MissionScopeStore;
   private readonly log: HookLog;
+  private readonly absorption: NotificationAbsorption;
 
   constructor(props: FileHeartbeatHookProps) {
     const { config } = fileHeartbeatHookPropsSchema.parse(props);
@@ -63,6 +66,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
     this.ledger = new FileSessionLedger({ config });
     this.missions = new FileMissionScopeStore({ config });
     this.log = new FileHookLog({ logPath: config.logPath });
+    this.absorption = new NotificationAbsorption({ config });
   }
 
   async handle(
@@ -92,8 +96,11 @@ export class FileHeartbeatHook implements HeartbeatHook {
       input,
       machine: this.config.machine,
     });
+    if (event === 'PermissionRequest' && invocation.harness === 'claude-code') {
+      await this.clearCredits(input.sessionId);
+    }
     const heartbeat =
-      plan === undefined
+      plan === undefined || (await this.yieldsToRoutedAsk(plan, input))
         ? undefined
         : await this.ledger.record(plan, invocation.now);
 
@@ -103,6 +110,39 @@ export class FileHeartbeatHook implements HeartbeatHook {
       await this.pruneOutbox(invocation);
     }
     return heartbeat;
+  }
+
+  /**
+   * Whether the plan stands down for a permission ask routed to Dash from this session, which
+   * absorbs the notification. Reads the pending files only for a plan that can yield, so other
+   * events cost nothing. When they can't be read the heartbeat is written: a missed prompt is
+   * worse than a second push.
+   */
+  private async yieldsToRoutedAsk(
+    plan: HeartbeatPlan,
+    input: HookInput,
+  ): Promise<boolean> {
+    if (plan.yieldsToRoutedAsk !== true) {
+      return false;
+    }
+
+    try {
+      return await this.absorption.absorbs({
+        sessionId: input.sessionId,
+        agentId: input.agentId,
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  /** A new permission request means the last prompt's notification, if it was still to come, no longer is. Never fails the hook. */
+  private async clearCredits(sessionId: string): Promise<void> {
+    try {
+      await this.absorption.clearCredits(sessionId);
+    } catch {
+      return;
+    }
   }
 
   /**

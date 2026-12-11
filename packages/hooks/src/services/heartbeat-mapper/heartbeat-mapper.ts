@@ -124,6 +124,9 @@ export class HeartbeatMapper {
   private static turnEnd(context: HeartbeatContext): HeartbeatPlan | undefined {
     const { event, input } = context;
 
+    if (event === 'PostToolUseFailure') {
+      return undefined;
+    }
     if (event === 'Stop') {
       const reported = input.backgroundTaskCount;
       const hasBackgroundTasks = (reported ?? 0) > 0;
@@ -240,6 +243,7 @@ export class HeartbeatMapper {
     return toolName !== undefined && tools[context.harness].has(toolName);
   }
 
+  /** Claude Code's `permission_prompt` yields to a routed ask that has not yielded to one yet, whose own card opens the Needs you item; the other needs-input notifications always report. */
   private static notification(
     context: HeartbeatContext,
   ): HeartbeatPlan | undefined {
@@ -248,13 +252,27 @@ export class HeartbeatMapper {
       return undefined;
     }
 
-    return HeartbeatMapper.question(context, {
-      text: context.input.message || type,
-    });
+    return {
+      ...HeartbeatMapper.question(context, {
+        text: context.input.message || type,
+      }),
+      yieldsToRoutedAsk:
+        context.harness === 'claude-code' && type === 'permission_prompt',
+    };
   }
 
-  /** Codex's counterpart of a Claude Code permission prompt: the harness's own explanation when it gives one, else the tool and its command. */
-  private static permissionRequest(context: HeartbeatContext): HeartbeatPlan {
+  /**
+   * Codex's counterpart of a Claude Code permission prompt: the harness's own explanation when it
+   * gives one, else the tool and its command. Claude Code's `PermissionRequest` makes none, since
+   * its `permission_prompt` notification reports the prompt once it has waited some seconds, and a
+   * prompt answered at the terminal at once then never reaches Dash.
+   */
+  private static permissionRequest(
+    context: HeartbeatContext,
+  ): HeartbeatPlan | undefined {
+    if (context.harness === 'claude-code') {
+      return undefined;
+    }
     const { toolName, toolCommand, toolDescription } = context.input;
     const subject = [toolName ?? 'a tool', toolCommand]
       .filter((part) => part !== undefined && part !== '')

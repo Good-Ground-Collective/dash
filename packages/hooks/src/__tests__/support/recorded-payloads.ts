@@ -110,6 +110,14 @@ export class RecordedPayloads {
         tool_use_id: 'toolu_01DEF456',
         duration_ms: 1200,
       },
+      'post-tool-use-failure': {
+        ...common,
+        hook_event_name: 'PostToolUseFailure',
+        tool_name: 'Bash',
+        tool_input: { command: 'npm test' },
+        tool_use_id: 'toolu_01DEF456',
+        error: 'Command exited with non-zero status code 1',
+      },
       notification: {
         ...common,
         hook_event_name: 'Notification',

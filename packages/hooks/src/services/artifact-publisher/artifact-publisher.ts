@@ -6,7 +6,7 @@ import { agentArtifact } from '@good-ground-collective/agentic-communication-sta
 import type { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
-import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
+import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 import {
   InvalidArtifactEnvelopeError,
   UnknownArtifactError,

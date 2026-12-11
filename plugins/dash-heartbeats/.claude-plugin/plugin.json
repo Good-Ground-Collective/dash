@@ -1,6 +1,6 @@
 {
   "name": "dash-heartbeats",
-  "version": "1.17.0",
+  "version": "1.21.0",
   "description": "Writes an agent.heartbeat line to the local Dash outbox on each Claude Code session event and relays it to Mission Control, so Dash can show what every session is doing, and a skill for showing Dash artifacts",
   "author": {
     "name": "Good Ground Collective"
