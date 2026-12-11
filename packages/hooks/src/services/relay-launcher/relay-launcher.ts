@@ -37,6 +37,18 @@ export class RelayLauncher {
     return 'ready';
   }
 
+  /** Whether something will carry the mailbox to Mission Control: the bench daemon wherever its service is installed, otherwise this package's relay once it is configured and its key hasn't been refused. */
+  static canDeliver(props: {
+    config: HooksConfig;
+    relayConfig: RelayConfig | undefined;
+  }): boolean {
+    if (!RelayPermission.mayRelay(props.config)) {
+      return true;
+    }
+    const readiness = RelayLauncher.readiness(props);
+    return readiness !== 'unconfigured' && readiness !== 'halted';
+  }
+
   /**
    * `executable` and `args` are how this process was started, such as `node --flags dash-hooks.js`;
    * the relay adds `relay` to them, so it runs the same build with the same Node options.

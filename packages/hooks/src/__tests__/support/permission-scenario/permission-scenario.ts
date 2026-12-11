@@ -131,7 +131,7 @@ export class PermissionScenario extends AskScenario {
     return file;
   }
 
-  /** Runs the real `dash-hooks <command>` process, with the bench daemon's marker in place so a routed prompt is held but no relay starts. */
+  /** Runs the real `dash-hooks <command>` process. With a relay configured the bench daemon's marker is put in place, so a routed prompt is held but no relay starts; `relayed: false` leaves neither, so nothing can deliver an ask. */
   async runPermissionProcess(
     props: {
       command?: string;
@@ -140,12 +140,14 @@ export class PermissionScenario extends AskScenario {
       relayed?: boolean;
     } = {},
   ): Promise<HookRun> {
-    const service = path.join(this.state.directory, 'bench.service');
-    await writeFile(service, '');
-    await writeFile(
-      this.state.config.benchServicePath,
-      JSON.stringify({ serviceUnit: service }),
-    );
+    if (props.relayed !== false) {
+      const service = path.join(this.state.directory, 'bench.service');
+      await writeFile(service, '');
+      await writeFile(
+        this.state.config.benchServicePath,
+        JSON.stringify({ serviceUnit: service }),
+      );
+    }
 
     const mailbox = { AGENTIC_STATE_DIR: this.state.config.mailboxRoot };
     const env =

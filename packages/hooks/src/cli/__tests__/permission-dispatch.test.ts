@@ -329,4 +329,21 @@ describe('PermissionDispatch.routes', () => {
       'Cannot read properties of null',
     );
   });
+
+  it('routes through the bench daemon when this package has no relay configuration', async () => {
+    await scenario.setRole('orchestrator');
+    await scenario.state.installBenchService();
+
+    const routed = await PermissionDispatch.routes({
+      config: scenario.state.config,
+      relayConfig: undefined,
+      invocation: {
+        command: 'permission-request',
+        harness: 'claude-code',
+        stdin: scenario.permissionStdin(),
+      },
+    });
+
+    expect(routed).toBe(true);
+  });
 });

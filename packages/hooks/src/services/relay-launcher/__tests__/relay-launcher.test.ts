@@ -47,3 +47,25 @@ describe('RelayLauncher', () => {
     expect(launch()).toBe('started');
   });
 });
+
+describe('RelayLauncher.canDeliver', () => {
+  it('cannot deliver with no relay configuration and no bench daemon', () => {
+    expect(
+      RelayLauncher.canDeliver({
+        config: state.config,
+        relayConfig: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it('delivers through the bench daemon when this package has no relay configuration', async () => {
+    await state.installBenchService();
+
+    expect(
+      RelayLauncher.canDeliver({
+        config: state.config,
+        relayConfig: undefined,
+      }),
+    ).toBe(true);
+  });
+});

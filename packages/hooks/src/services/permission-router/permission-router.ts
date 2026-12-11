@@ -162,11 +162,12 @@ export class MailboxPermissionRouter implements PermissionRouter {
     ) {
       return false;
     }
-    const readiness = RelayLauncher.readiness({
-      config: this.config,
-      relayConfig: invocation.relayConfig,
-    });
-    if (readiness === 'unconfigured' || readiness === 'halted') {
+    if (
+      !RelayLauncher.canDeliver({
+        config: this.config,
+        relayConfig: invocation.relayConfig,
+      })
+    ) {
       return false;
     }
 
