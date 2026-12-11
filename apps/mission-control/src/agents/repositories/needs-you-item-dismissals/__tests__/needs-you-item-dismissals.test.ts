@@ -38,11 +38,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await store?.reset();
-  await store?.database.orm.delete(needsYouItemTable);
   await store?.database.orm
     .delete(userTable)
     .where(eq(userTable.id, reportedBy));
+  await store?.reset();
+  await store?.database.orm.delete(needsYouItemTable);
   await store?.database.orm
     .insert(userTable)
     .values({ id: reportedBy, name: 'Agent', email: 'agent@example.com' });
