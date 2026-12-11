@@ -72,6 +72,30 @@ describe('workItemSchema objective detail', () => {
   });
 });
 
+describe('workItemSchema engineer avatar', () => {
+  const engineer = {
+    name: 'Grace',
+    avatarUrl: null,
+    source: 'jira-epic',
+    inherited: false,
+  };
+  const parses = (avatarUrl: string | null): boolean =>
+    workItemSchema.safeParse({
+      ...base,
+      level: 'initiative',
+      engineer: { ...engineer, avatarUrl },
+    }).success;
+
+  it('accepts an https avatar URL or null', () => {
+    expect(parses('https://avatars.example.com/grace.png')).toBe(true);
+    expect(parses(null)).toBe(true);
+  });
+
+  it('refuses an avatar URL that is not http(s)', () => {
+    expect(parses('javascript:alert(1)')).toBe(false);
+  });
+});
+
 describe('workItemSchema validation', () => {
   it('accepts a missing priority and due date as null', () => {
     const item = workItemSchema.parse({

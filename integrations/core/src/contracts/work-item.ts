@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { webUrlSchema } from '#src/contracts/activity-feed-records.ts';
 import { externalRecordSchema } from '#src/contracts/external-record.ts';
 
 export const workItemStateSchema = z.enum(['open', 'closed']);
@@ -34,8 +35,7 @@ const trackedItemSchema = externalRecordSchema.extend({
 
 export const objectiveEngineerSchema = z.object({
   name: z.string().min(1).describe('The engineer’s display name.'),
-  avatarUrl: z
-    .url()
+  avatarUrl: webUrlSchema
     .nullable()
     .describe('Null when the tracker has no avatar.'),
   source: z
