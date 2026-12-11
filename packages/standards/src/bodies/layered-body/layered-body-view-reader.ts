@@ -1,7 +1,7 @@
 import {
-  FenceAwareMarkdownBlocks,
-  type MarkdownBlocks,
-} from '#src/bodies/markdown-blocks.js';
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
+} from '#src/bodies/markdown/markdown-block-scanner.js';
 import {
   type CriterionLine,
   markdownChecklist,
@@ -14,16 +14,11 @@ import {
   markdownMetadata,
   type MetadataReading,
 } from '#src/bodies/markdown/markdown-metadata.js';
-
-const contextLinePattern = /^\*\*Context:\*\*[ \t]*(.*)$/;
-
-export type WriteupReading = {
-  context?: string;
-  subsections: { heading: string; markdown: string }[];
-};
+import { contextLinePattern } from '#src/bodies/layered-body/context-line-pattern.js';
+import { type WriteupReading } from '#src/bodies/layered-body/writeup-reading.js';
 
 /** Reads the typed views back out of a block's own markdown. The parser builds the views with it and the renderer compares against it, so both agree on what a block says. */
-export interface LayeredBodyViews {
+export interface LayeredBodyViewReader {
   sectionText(kind: string, markdown: string): string;
   criteria(markdown: string): CriterionLine[];
   contextLineIndex(headMarkdown: string): number | undefined;
@@ -32,9 +27,9 @@ export interface LayeredBodyViews {
 }
 
 /** Views derived from markdown by the same line rules the scanner uses. */
-export class MarkdownLayeredBodyViews implements LayeredBodyViews {
-  private readonly subsectionBlocks: MarkdownBlocks =
-    new FenceAwareMarkdownBlocks({
+export class MarkdownLayeredBodyViewReader implements LayeredBodyViewReader {
+  private readonly subsectionBlocks: MarkdownBlockScanner =
+    new FenceAwareMarkdownBlockScanner({
       headingLevel: 3,
     });
 
@@ -96,5 +91,5 @@ export class MarkdownLayeredBodyViews implements LayeredBodyViews {
   }
 }
 
-export const layeredBodyViews: LayeredBodyViews =
-  new MarkdownLayeredBodyViews();
+export const layeredBodyViewReader: LayeredBodyViewReader =
+  new MarkdownLayeredBodyViewReader();

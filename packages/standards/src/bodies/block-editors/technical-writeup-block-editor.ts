@@ -1,10 +1,10 @@
 import { markdownSections } from '#src/bodies/markdown/markdown-sections.js';
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { layeredBodyViewReader } from '#src/bodies/layered-body/layered-body-view-reader.js';
 import {
-  FenceAwareMarkdownBlocks,
-  type MarkdownBlocks,
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
   type MarkdownSegment,
-} from '#src/bodies/markdown-blocks.js';
+} from '#src/bodies/markdown/markdown-block-scanner.js';
 import { MarkdownLines } from '#src/bodies/markdown/markdown-lines.js';
 
 export type WriteupEdit = {
@@ -18,9 +18,10 @@ export interface TechnicalWriteupBlockEditor {
 }
 
 export class SubsectionTechnicalWriteupBlockEditor implements TechnicalWriteupBlockEditor {
-  private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
-    headingLevel: 3,
-  });
+  private readonly blocks: MarkdownBlockScanner =
+    new FenceAwareMarkdownBlockScanner({
+      headingLevel: 3,
+    });
 
   edit(markdown: string, writeup: WriteupEdit): string {
     const ending = MarkdownLines.dominantEnding(markdown);
@@ -93,13 +94,13 @@ export class SubsectionTechnicalWriteupBlockEditor implements TechnicalWriteupBl
     context: string | undefined,
     ending: string,
   ): string {
-    const current = layeredBodyViews.writeup(head).context;
+    const current = layeredBodyViewReader.writeup(head).context;
     const wanted = context === '' ? undefined : context;
 
     if (current === wanted) return head;
 
     const lines = MarkdownLines.split(head);
-    const index = layeredBodyViews.contextLineIndex(head);
+    const index = layeredBodyViewReader.contextLineIndex(head);
 
     if (index !== undefined && wanted === undefined) {
       return lines.filter((_line, position) => position !== index).join('');

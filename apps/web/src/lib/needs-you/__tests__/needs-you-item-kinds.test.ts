@@ -89,11 +89,25 @@ describe('NeedsYouItemRow dismissing', () => {
     );
   });
 
-  it.each([
-    [
-      'an agent question',
+  it('offers Dismiss, saying the agent is not answered, on a permission request', () => {
+    const html = RenderedRow.html(
       SampleNeedsYouItems.open({
         id: 'aaaaaaaa-0000-4000-8000-000000000001',
+        openedAt: rowOpenedAt,
+      }),
+    );
+
+    expect(html).toMatch(
+      /<button[^>]*class="[^"]*dismiss[^"]*"[^>]*>\s*Dismiss/u,
+    );
+    expect(html).toContain('Your agent isn’t answered.');
+  });
+
+  it.each([
+    [
+      'a question asked through the mailbox',
+      SampleNeedsYouItems.question({
+        id: 'aaaaaaaa-0000-4000-8000-000000000002',
         openedAt: rowOpenedAt,
       }),
     ],

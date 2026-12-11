@@ -10,6 +10,8 @@ export class RecordedSessionQuestions implements SessionQuestions {
   readonly open = new Map<string, CancelledSessionQuestion[]>();
   /** The ids of the items that still have an open question, which `askedItemIds` answers. */
   readonly askedItems = new Set<string>();
+  /** How many times `askedItemIds` was read. */
+  askedCalls = 0;
   readonly cancelCalls: {
     principalId: string;
     sessionId: string;
@@ -44,6 +46,7 @@ export class RecordedSessionQuestions implements SessionQuestions {
   }
 
   async askedItemIds(): Promise<string[]> {
+    this.askedCalls += 1;
     return [...this.askedItems];
   }
 

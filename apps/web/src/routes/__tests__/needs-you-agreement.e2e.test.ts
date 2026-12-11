@@ -206,14 +206,26 @@ test('dismissing the lost agent clears its button, leaves it lost on the Agents 
   await expect(lost.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
 });
 
-test('Needs you rows carry no Dismiss button', async () => {
+test('only the agent request row carries Dismiss, and the lost agent and the failing deploy bring none', async () => {
   await page.goto('/');
   await briefing.listening();
   await Surfaces.openBubble();
 
-  await expect(
-    Surfaces.bubblePanel().getByRole('button', { name: 'Dismiss' }),
-  ).toHaveCount(0);
+  const rows = Surfaces.bubblePanel().locator('ul.items > li');
+  const dismiss = Surfaces.bubblePanel().getByRole('button', {
+    name: 'Dismiss',
+  });
+  const request = rows.filter({
+    hasText: 'Which outbox path should be the default?',
+  });
+  const deploy = rows.filter({ hasText: 'Deploy to staging' });
+
+  await expect(rows).toHaveCount(expectedCount);
+  await expect(dismiss).toHaveCount(1);
+  await expect(request.getByRole('button', { name: 'Dismiss' })).toHaveCount(1);
+  await expect(deploy.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+  await expect(Surfaces.bubblePanel()).not.toContainText('Stopped responding');
+  await Surfaces.closeBubble();
 });
 
 for (const viewport of [

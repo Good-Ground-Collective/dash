@@ -46,7 +46,7 @@ export class SampleBriefings {
         ],
         closing: [
           {
-            text: 'At this rate the console epic should reach verification by the next update. The pace on billing is too thin to call.',
+            text: 'At this rate the console epic should reach verification by the next update.',
             href: null,
           },
         ],

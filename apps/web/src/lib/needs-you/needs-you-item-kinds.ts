@@ -24,6 +24,14 @@ export class NeedsYouItemKinds {
     return (item.asks ?? []).map((ask) => ({ item, ask }));
   }
 
+  /** A request an agent is waiting on that no mailbox question carries, such as a permission prompt. It can be cleared from Needs you without an answer, which the row offers as Dismiss. */
+  static request(item: NeedsYouItem): item is AgentNeedsYouItem {
+    return (
+      item.kind === 'needs_input' &&
+      NeedsYouItemKinds.openQuestions(item).length === 0
+    );
+  }
+
   /** A mention of the person, the only kind a row offers Dismiss on. */
   static mention(item: NeedsYouItem): item is MentionNeedsYouItem {
     return item.kind === 'mention';

@@ -64,6 +64,24 @@ export class NeedsYouItemAsks {
     );
   }
 
+  /** Whether a mailbox question is open and linked to the item. */
+  static async hasOpen(props: {
+    executor: DatabaseExecutor;
+    id: string;
+  }): Promise<boolean> {
+    const [row] = await props.executor
+      .select({ id: agentQuestionTable.id })
+      .from(agentQuestionTable)
+      .where(
+        and(
+          eq(agentQuestionTable.needsYouItemId, props.id),
+          eq(agentQuestionTable.status, 'open'),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   /** The items, each carrying every open question linked to it, newest first. Items with no open question linked are left as they are. */
   static async attach(props: {
     executor: DatabaseExecutor;

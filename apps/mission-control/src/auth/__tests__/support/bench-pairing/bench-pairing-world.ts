@@ -210,10 +210,11 @@ export class BenchPairingWorld {
     return world;
   }
 
-  /** Migrates `name` on the server at `serverUrl`, creating it when it is missing, and starts Mission Control on it. */
+  /** Migrates `name` on the server at `serverUrl`, creating it when it is missing, and starts Mission Control on it. `rateLimitMax` lowers how many requests one address may make to one endpoint per window; leave it out unless the test is about the limiter. */
   static async start(props: {
     serverUrl: string;
     name: string;
+    rateLimitMax?: number;
   }): Promise<BenchPairingWorld> {
     const database = await BenchPairingWorld.migrated(props);
     const servicePrincipals = new DrizzleServicePrincipalRepository({
@@ -229,6 +230,7 @@ export class BenchPairingWorld {
       trustedOrigins: [passkeyWebOrigin],
       secureCookies: false,
       benchPairingPollSeconds: 1,
+      rateLimitMax: props.rateLimitMax,
     });
     const app = await new HttpServer({
       config: {

@@ -1,4 +1,4 @@
-/** What one briefing snapshot keeps: how many items each section holds, how long free text may run, and the size the whole serialized digest may reach. It also holds how long the written briefing may be: three actions, one sentence each, between an opening of one to three sentences and a closing of up to three. The prompt still asks the model for two to three in each. */
+/** What one briefing snapshot keeps: how many items each section holds, how long free text may run, and the size the whole serialized digest may reach. It also holds how long the written briefing may be: three actions, one sentence each, between an opening of one to three sentences and an optional closing of up to three. The prompt asks the model for two to three in the opening and leaves the closing out when it has no concrete projection. */
 export const briefingLimits = {
   initiatives: 10,
   epicsPerInitiative: 5,

@@ -179,7 +179,7 @@ export const mentionNeedsYouItemSchema = z.object({
     ),
 });
 
-/** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. */
+/** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. `needs-you.resolved` also means the item is no longer in this person's Needs you: a request the person dismissed, which stays open for its agent, arrives under it with `resolvedAt` `null`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,

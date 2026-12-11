@@ -6,7 +6,7 @@ import {
 } from '#src/bodies/layered-body.js';
 import { parseLayeredBody } from '#src/bodies/layered-body/layered-body-parser.js';
 import { renderLayeredBody } from '#src/bodies/layered-body/layered-body-renderer.js';
-import { layeredBodyViews } from '#src/bodies/layered-body/layered-body-views.js';
+import { layeredBodyViewReader } from '#src/bodies/layered-body/layered-body-view-reader.js';
 
 /** A reason a body does not follow the format. `section` is the key of the section at fault: a section name such as `problemStatement`, `acceptanceCriteria` or `metadata`, or the top-level field, such as `blocks`. */
 export type LayeredBodyProblem = { section: string; message: string };
@@ -146,7 +146,7 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
 
       if (
         section === 'acceptanceCriteria' &&
-        layeredBodyViews.criteria(block.markdown).length === 0
+        layeredBodyViewReader.criteria(block.markdown).length === 0
       ) {
         return [
           {
@@ -157,7 +157,7 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
         ];
       }
 
-      if (layeredBodyViews.sectionText(section, block.markdown) === '') {
+      if (layeredBodyViewReader.sectionText(section, block.markdown) === '') {
         return [
           { section, message: `The required section "${title}" is empty.` },
         ];
@@ -174,7 +174,7 @@ export class ZodLayeredBodyValidator implements LayeredBodyValidator {
 
     if (block === undefined) return [];
 
-    const reading = layeredBodyViews.metadata(block.markdown);
+    const reading = layeredBodyViewReader.metadata(block.markdown);
 
     return reading.malformed
       ? [

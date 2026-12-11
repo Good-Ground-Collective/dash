@@ -56,13 +56,15 @@ export class NeedsYouItemNotYoursError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
-export class NeedsYouItemNotDismissableError extends Error {
-  override name = 'NeedsYouItemNotDismissableError';
+export class NeedsYouItemAskedError extends Error {
+  override name = 'NeedsYouItemAskedError';
   readonly statusCode = 409;
-  readonly code = 'NEEDS_YOU_ITEM_NOT_DISMISSABLE';
+  readonly code = 'NEEDS_YOU_ITEM_ASKED';
 
   constructor() {
-    super('Only an agent that stopped responding can be dismissed.');
+    super(
+      'The agent has a question open on this item, so it cannot be dismissed.',
+    );
   }
 }
 

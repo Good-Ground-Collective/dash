@@ -54,6 +54,14 @@ export const identitySettingsSchema = z.object({
     .describe(
       'Marks cookies `Secure` and `__Host-` prefixed, which keeps them host-only and unsettable by any other host.',
     ),
+  rateLimitMax: z
+    .number()
+    .int()
+    .positive()
+    .default(100)
+    .describe(
+      "How many requests one client address may make to one auth endpoint within Better Auth's rate-limit window before further ones are refused with 429. Endpoints with a stricter built-in Better Auth limit, such as sign-in and sign-up, keep their own. The setup, recovery and bench key-poll endpoints are exempt.",
+    ),
 });
 
 export type IdentitySettings = z.input<typeof identitySettingsSchema>;
@@ -114,7 +122,8 @@ const globallyThrottledPaths = [
  * It keys on the client address, which isn't trusted behind the proxy, so it skips the setup and
  * recovery endpoints, each with its own process-wide throttle, and a bench's key poll, which the
  * device flow slows with `slow_down`. The limiter counts every allowed request as fresh activity,
- * so a poll every few seconds never lets its window lapse and would be refused after 100 polls.
+ * so a poll every few seconds never lets its window lapse and would be refused once the polls pass
+ * `rateLimitMax`.
  */
 export class BetterAuthIdentity implements Identity {
   readonly auth: Auth;
@@ -177,6 +186,7 @@ export class BetterAuthIdentity implements Identity {
       },
       rateLimit: {
         enabled: true,
+        max: settings.rateLimitMax,
         customRules: Object.fromEntries(
           globallyThrottledPaths.map((path) => [path, false]),
         ),

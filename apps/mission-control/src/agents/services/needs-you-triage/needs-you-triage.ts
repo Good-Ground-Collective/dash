@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import { DismissedRequestSupersession } from '#src/agents/services/needs-you-triage/dismissed-request-supersession.ts';
 import type { NeedsYouDecision } from '#src/agents/services/needs-you-triage/needs-you-triage-rule.ts';
 import { needsYouTriageRules } from '#src/agents/services/needs-you-triage/needs-you-triage-rules.ts';
 import type {
@@ -58,6 +59,7 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
   private readonly liveEvents: LiveEvents;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly questions: SessionQuestions;
+  private readonly supersession: DismissedRequestSupersession;
 
   constructor(props: z.input<typeof rulesNeedsYouTriagePropsSchema>) {
     const parsed = rulesNeedsYouTriagePropsSchema.parse(props);
@@ -65,6 +67,10 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     this.liveEvents = parsed.liveEvents;
     this.principals = parsed.principals;
     this.questions = parsed.questions;
+    this.supersession = new DismissedRequestSupersession({
+      repository: parsed.repository,
+      principals: parsed.principals,
+    });
   }
 
   async triage(props: {
@@ -179,17 +185,12 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
     const { state, decision, transaction, outcome } = props;
 
     if (decision.action === 'open') {
-      const opened = await this.repository.open({
-        reportedBy: state.reportedBy,
-        sessionId: state.sessionId,
-        agentId: state.agentId,
-        question: decision.question,
-        kind: 'needs_input',
+      await this.supersession.open({
+        state,
+        decision,
         transaction,
+        outcome,
       });
-      if (opened !== null) {
-        outcome.opened.push(opened);
-      }
       return;
     }
 

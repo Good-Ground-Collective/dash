@@ -42,7 +42,10 @@ export const written: BriefingWritten = {
   ],
   closing: {
     segments: [
-      { text: 'The pace is too thin to call. Check back later.', url: null },
+      {
+        text: 'At this rate the card should reach verification by the next update.',
+        url: null,
+      },
     ],
   },
   unknownRefs: 0,
@@ -62,7 +65,10 @@ export const writtenSections = {
     ],
   ],
   closing: [
-    { text: 'The pace is too thin to call. Check back later.', href: null },
+    {
+      text: 'At this rate the card should reach verification by the next update.',
+      href: null,
+    },
   ],
 };
 

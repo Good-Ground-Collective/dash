@@ -24,6 +24,8 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
+import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
 
@@ -31,6 +33,7 @@ const agentsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   records: z.instanceof(InMemoryAgentRecords),
   needsYouItems: z.instanceof(InMemoryNeedsYouItems),
+  questions: z.instanceof(InMemoryAgentQuestions),
   usage: z.instanceof(InMemoryAgentSessionUsage),
   published: z
     .custom<LiveEvent[]>((value) => Array.isArray(value))
@@ -50,6 +53,7 @@ export class AgentsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly records: InMemoryAgentRecords;
   readonly needsYouItems: InMemoryNeedsYouItems;
+  readonly questions: InMemoryAgentQuestions;
   readonly usage: InMemoryAgentSessionUsage;
   readonly published: LiveEvent[];
   readonly app: ZodFastifyInstance;
@@ -62,6 +66,7 @@ export class AgentsHarness {
     this.accounts = parsed.accounts;
     this.records = parsed.records;
     this.needsYouItems = parsed.needsYouItems;
+    this.questions = parsed.questions;
     this.usage = parsed.usage;
     this.published = parsed.published;
     this.app = parsed.app;
@@ -271,7 +276,11 @@ export class AgentsHarness {
   static async start(): Promise<AgentsHarness> {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
-    const needsYouItems = new InMemoryNeedsYouItems({ records });
+    const questions = new InMemoryAgentQuestions();
+    const needsYouItems = new InMemoryNeedsYouItems({
+      records,
+      asks: { questions, ...new ArtifactMailboxWorld().lookup },
+    });
     const usage = new InMemoryAgentSessionUsage();
     const liveEvents = new InProcessLiveEvents();
     const published: LiveEvent[] = [];
@@ -304,6 +313,7 @@ export class AgentsHarness {
       accounts,
       records,
       needsYouItems,
+      questions,
       usage,
       published,
       app,

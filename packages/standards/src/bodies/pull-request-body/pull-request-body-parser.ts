@@ -7,10 +7,10 @@ import {
   pullRequestBodySectionCodec,
 } from '#src/bodies/pull-request-body/pull-request-body-section-codec.js';
 import {
-  FenceAwareMarkdownBlocks,
-  type MarkdownBlocks,
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
   type MarkdownSegment,
-} from '#src/bodies/markdown-blocks.js';
+} from '#src/bodies/markdown/markdown-block-scanner.js';
 
 type Block = PullRequestBody['blocks'][number];
 type BlockKind = Block['kind'];
@@ -38,9 +38,10 @@ export interface PullRequestBodyParser {
 export class ScannerPullRequestBodyParser implements PullRequestBodyParser {
   private readonly sections: PullRequestBodySectionCodec =
     pullRequestBodySectionCodec;
-  private readonly blocks: MarkdownBlocks = new FenceAwareMarkdownBlocks({
-    headingLevel: 2,
-  });
+  private readonly blocks: MarkdownBlockScanner =
+    new FenceAwareMarkdownBlockScanner({
+      headingLevel: 2,
+    });
 
   parse(markdown: string): PullRequestBodyDraft {
     const seen = new Set<BlockKind>();

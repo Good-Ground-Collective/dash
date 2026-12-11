@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { InlineDetailsCases } from '#src/bodies/__tests__/support/inline-details-cases.js';
-import { FenceAwareMarkdownBlocks } from '#src/bodies/markdown-blocks.js';
+import { FenceAwareMarkdownBlockScanner } from '#src/bodies/markdown/markdown-block-scanner.js';
 
-const scanner = new FenceAwareMarkdownBlocks({
+const scanner = new FenceAwareMarkdownBlockScanner({
   headingLevel: 2,
   detailsSummaries: [/walkthrough/i],
 });
 
-describe('FenceAwareMarkdownBlocks', () => {
+describe('FenceAwareMarkdownBlockScanner', () => {
   it('splits on headings of its level and keeps the preamble', () => {
     const segments = scanner.scan('intro\n\n## One\n\ntext\n### Sub\n## Two\n');
 
@@ -68,7 +68,7 @@ describe('FenceAwareMarkdownBlocks', () => {
   }, 2000);
 });
 
-describe('FenceAwareMarkdownBlocks closing sequences', () => {
+describe('FenceAwareMarkdownBlockScanner closing sequences', () => {
   it('drops an optional closing sequence from the heading text and keeps the markdown', () => {
     const cases: [string, string][] = [
       ['## Solution ##\n', 'Solution'],
@@ -89,7 +89,7 @@ describe('FenceAwareMarkdownBlocks closing sequences', () => {
   });
 });
 
-describe('FenceAwareMarkdownBlocks details depth', () => {
+describe('FenceAwareMarkdownBlockScanner details depth', () => {
   it.each(InlineDetailsCases.ALL)(
     'makes the walkthrough its own segment with %s',
     (_name, inner) => {
@@ -122,7 +122,7 @@ describe('FenceAwareMarkdownBlocks details depth', () => {
   });
 });
 
-describe('FenceAwareMarkdownBlocks escaped backticks', () => {
+describe('FenceAwareMarkdownBlockScanner escaped backticks', () => {
   it('counts a nested block written between escaped backticks', () => {
     const source =
       '## One\n\n<details><summary>Walkthrough</summary>\n\nLiteral \\` <details><summary>Nested</summary> \\`\n\nnested\n\n</details>\n\n</details>\n';
@@ -149,7 +149,7 @@ describe('FenceAwareMarkdownBlocks escaped backticks', () => {
   });
 });
 
-describe('FenceAwareMarkdownBlocks details tag text', () => {
+describe('FenceAwareMarkdownBlockScanner details tag text', () => {
   it.each(['<details/>', '<details-x>'])(
     'keeps a walkthrough with plain %s text as its own segment',
     (text) => {

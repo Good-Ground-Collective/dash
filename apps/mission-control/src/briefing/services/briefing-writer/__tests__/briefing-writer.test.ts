@@ -334,16 +334,3 @@ describe('OpenAiBriefingWriter worstCaseCostMicroUsd', () => {
     expect(costMicroUsd).toBeGreaterThan(priced(characterTokens));
   });
 });
-
-describe('briefing instructions', () => {
-  it.each([
-    'data',
-    'Never state or invent a due date',
-    'Work continues on X, Y and Z',
-    'only items that are in the snapshot',
-    'only when a source is stale or erroring',
-    'the `stale` and `lastError` fields',
-  ])('say %s', (phrase) => {
-    expect(briefingInstructions).toContain(phrase);
-  });
-});

@@ -157,3 +157,54 @@ describe('Writing a briefing that needs cleanup', () => {
     expect(error.costMicroUsd).toBeGreaterThan(0);
   });
 });
+
+describe('Writing a briefing with or without a closing', () => {
+  const clearPaceMarker = 'Wire the card';
+
+  const thinPaceSnapshot = () => {
+    const clear = SampleSnapshot.build();
+    return {
+      ...clear,
+      sinceLastBriefing: {
+        ...clear.sinceLastBriefing,
+        totals: {
+          initiativesClosed: 0,
+          epicsClosed: 0,
+          epicsStarted: 0,
+          epicsProgressed: 0,
+          ticketsClosed: 0,
+          pullRequestsMerged: 0,
+        },
+        changes: [],
+      },
+    };
+  };
+
+  it('accepts a draft whose closing has no segments', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({
+      draft: { ...draft, closing: { segments: [] } },
+    });
+
+    const written = await harness.writer.write(thinPaceSnapshot());
+
+    expect(harness.fake.requests[0]?.input).not.toContain(clearPaceMarker);
+    expect(written.closing.segments).toEqual([]);
+    expect(written.opening.segments.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the closing the model returned', async () => {
+    const harness = new Harness();
+    harness.fake.replyWithDraft({ draft });
+
+    const written = await harness.writer.write(SampleSnapshot.build());
+
+    expect(harness.fake.requests[0]?.input).toContain(clearPaceMarker);
+    expect(written.closing.segments).toEqual([
+      {
+        text: 'At this rate the card should reach verification by the next update.',
+        url: null,
+      },
+    ]);
+  });
+});

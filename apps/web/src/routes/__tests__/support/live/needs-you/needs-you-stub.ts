@@ -195,12 +195,15 @@ export class NeedsYouStub {
       return { status: 503, body: { code: 'UNAVAILABLE' } };
     }
     const item = this.open.get(id);
-    if (item?.kind !== 'stopped_responding') {
+    if (item?.kind !== 'stopped_responding' && item?.kind !== 'needs_input') {
       return { status: 404, body: { code: 'NEEDS_YOU_ITEM_NOT_FOUND' } };
     }
 
     this.open.delete(id);
-    const dismissed = { ...item, resolvedAt: new Date().toISOString() };
+    const dismissed =
+      item.kind === 'needs_input'
+        ? item
+        : { ...item, resolvedAt: new Date().toISOString() };
     this.events.publish({ type: 'needs-you.resolved', data: dismissed });
     return { status: 200, body: dismissed };
   }

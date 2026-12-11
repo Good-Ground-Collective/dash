@@ -45,11 +45,16 @@ export {
   ZodLayeredBodyValidator,
 } from '#src/bodies/layered-body/layered-body-validator.js';
 export {
+  FenceAwareMarkdownBlockScanner,
+  type MarkdownBlockScanner,
+  type MarkdownSegment,
+} from '#src/bodies/markdown/markdown-block-scanner.js';
+export { type FenceAwareMarkdownBlockScannerProps } from '#src/bodies/markdown/markdown-block-scanner-props.js';
+export {
   FenceAwareMarkdownBlocks,
   type FenceAwareMarkdownBlocksProps,
   type MarkdownBlocks,
-  type MarkdownSegment,
-} from '#src/bodies/markdown-blocks.js';
+} from '#src/bodies/markdown/fence-aware-markdown-blocks.js';
 export {
   type BugReportParser,
   bugReportParser,

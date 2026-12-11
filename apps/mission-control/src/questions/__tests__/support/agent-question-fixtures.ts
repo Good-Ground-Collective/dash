@@ -43,6 +43,23 @@ export class AgentQuestionFixtures {
     };
   }
 
+  /** The question with links, a recommended option and a preview on the second option, which `asks` carries whole. */
+  static fullyAskedMessage(): AgentQuestion {
+    const message = AgentQuestionFixtures.message();
+    message.payload.links = { repository: 'acme/widgets', branch: 'cache' };
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.recommended = 'In memory';
+    first.options[1] = { label: 'On disk', preview: 'const cache = disk();' };
+    return message;
+  }
+
+  /** The question as the subagent `agentId` asks it. */
+  static subagentMessage(agentId: string): AgentQuestion {
+    const message = AgentQuestionFixtures.message();
+    return { ...message, payload: { ...message.payload, agentId } };
+  }
+
   /** A permission ask emitted `emittedMinutesAgo` minutes ago that expires `lifetimeMinutes` after it was emitted. By default it is fresh and open for 15 minutes. */
   static permissionMessage(
     changes: {
@@ -91,6 +108,14 @@ export class AgentQuestionFixtures {
     decision: { behavior: 'allow' | 'deny'; note?: string },
   ): string {
     return JSON.stringify({ questionId, decision });
+  }
+
+  /** An answer body that picks "Allow once" and carries no `decision`. */
+  static decisionlessBody(questionId: string): string {
+    return JSON.stringify({
+      questionId,
+      answers: [{ selected: ['Allow once'] }],
+    });
   }
 
   /** The arguments to record a new question, with one part replaced where a test needs it. */
