@@ -64,7 +64,10 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
     async () => {
       await scenario.setRole('orchestrator');
 
-      const result = await scenario.runPermissionProcess({ relayed: false });
+      const result = await scenario.runPermissionProcess({
+        relayConfigured: false,
+        benchDaemon: false,
+      });
 
       expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
       expect((await scenario.outbox()).questions).toEqual([]);
@@ -328,5 +331,22 @@ describe('PermissionDispatch.routes', () => {
     expect(await readFile(scenario.state.config.logPath, 'utf8')).toContain(
       'Cannot read properties of null',
     );
+  });
+
+  it('routes through the bench daemon when this package has no relay configuration', async () => {
+    await scenario.setRole('orchestrator');
+    await scenario.state.installBenchService();
+
+    const routed = await PermissionDispatch.routes({
+      config: scenario.state.config,
+      relayConfig: undefined,
+      invocation: {
+        command: 'permission-request',
+        harness: 'claude-code',
+        stdin: scenario.permissionStdin(),
+      },
+    });
+
+    expect(routed).toBe(true);
   });
 });

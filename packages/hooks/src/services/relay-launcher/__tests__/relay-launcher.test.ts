@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 let state: ScratchState;
@@ -45,5 +46,56 @@ describe('RelayLauncher', () => {
     await state.uninstallBenchService();
 
     expect(launch()).toBe('started');
+  });
+});
+
+describe('RelayLauncher.canDeliver', () => {
+  it('cannot deliver with no relay configuration and no bench daemon', () => {
+    expect(
+      RelayLauncher.canDeliver({
+        config: state.config,
+        relayConfig: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it('delivers through the bench daemon when this package has no relay configuration', async () => {
+    await state.installBenchService();
+
+    expect(
+      RelayLauncher.canDeliver({
+        config: state.config,
+        relayConfig: undefined,
+      }),
+    ).toBe(true);
+  });
+
+  it('delivers through a configured relay whose key has not been refused', () => {
+    expect(
+      RelayLauncher.canDeliver({
+        config: state.config,
+        relayConfig: state.relayConfig('http://127.0.0.1:1'),
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['cannot deliver', false],
+    ['delivers through the bench daemon', true],
+  ])('%s once Mission Control has refused the relay key', async (_, bench) => {
+    const relayConfig = state.relayConfig('http://127.0.0.1:1');
+    await RelayHaltRecord.record({
+      haltPath: state.config.relayHaltPath,
+      fingerprint: relayConfig.fingerprint,
+      status: 401,
+      now: new Date(),
+    });
+    if (bench) {
+      await state.installBenchService();
+    }
+
+    expect(
+      RelayLauncher.canDeliver({ config: state.config, relayConfig }),
+    ).toBe(bench);
   });
 });
