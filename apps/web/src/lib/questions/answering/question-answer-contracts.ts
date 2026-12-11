@@ -13,10 +13,24 @@ export const questionAnswerEntrySchema = z.object({
     .describe('Free text typed instead of, or beside, the labels.'),
 });
 
-/** What a person sends to answer a question: its id and one entry per question, in order. */
+/** The decision a person gives a permission ask. It never grants more than the one run. */
+export const questionDecisionSchema = z.object({
+  behavior: z
+    .enum(['allow', 'deny'])
+    .describe('`allow` runs the tool once. `deny` refuses it.'),
+  note: z
+    .string()
+    .min(1)
+    .max(4000)
+    .optional()
+    .describe('Why it was denied, passed to the agent. Never sent with allow.'),
+});
+
+/** What a person sends to answer a question: its id and one entry per question, in order, with a decision for a permission ask. */
 export const questionAnswerRequestSchema = z.object({
   questionId: z.uuid(),
   answers: z.array(questionAnswerEntrySchema).max(4),
+  decision: questionDecisionSchema.optional(),
 });
 
 /** How a question that is no longer open ended, as Mission Control tells it in a 409 and in `question.closed`. */
@@ -64,6 +78,7 @@ export const questionAnswerAcceptedSchema = z.object({
 });
 
 export type QuestionAnswerEntry = z.infer<typeof questionAnswerEntrySchema>;
+export type QuestionDecision = z.infer<typeof questionDecisionSchema>;
 export type QuestionAnswerRequest = z.infer<typeof questionAnswerRequestSchema>;
 export type QuestionClosedState = z.infer<typeof questionClosedStateSchema>;
 export type QuestionClosedEvent = z.infer<typeof questionClosedEventSchema>;

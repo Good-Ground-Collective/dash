@@ -34,6 +34,7 @@ describe('QuestionClosingWording', () => {
       Closing.line({ outcome: 'withdrawn', answeredIn: null }),
     ).toMatchObject({
       kind: 'withdrawn',
+      line: 'otter withdrew this question.',
     });
   });
 
@@ -87,4 +88,89 @@ describe('QuestionClosingWording moving on', () => {
     expect(QuestionClosingWording.MOVE_ON).toBe('Move on');
     expect(QuestionClosingWording.CLOSE_STACK).toBe('Done');
   });
+});
+
+describe('QuestionClosingWording for a permission ask', () => {
+  const expired = {
+    kind: 'expired',
+    line: 'Expired: otter went back to the terminal prompt. Nothing was allowed.',
+    tone: 'warn',
+    nobodyWaiting: true,
+  };
+
+  class Permission {
+    static line(
+      closed: QuestionClosedState,
+      reason: 'away-off' | 'agent' | null,
+    ) {
+      return QuestionClosingWording.of({
+        closed,
+        reason,
+        agent: 'otter',
+        permissionAsk: true,
+      });
+    }
+  }
+
+  it.each(['agent', null] as const)(
+    'says Expired for a withdrawal with reason %s, whatever the time',
+    (reason) => {
+      expect(
+        Permission.line({ outcome: 'withdrawn', answeredIn: null }, reason),
+      ).toEqual(expired);
+    },
+  );
+
+  it('says Expired for a withdrawal told by a 409, which carries no reason', () => {
+    expect(
+      Permission.line({ outcome: 'withdrawn', answeredIn: 'terminal' }, null),
+    ).toEqual(expired);
+  });
+
+  it('keeps "I’m away" off as the reason', () => {
+    expect(
+      Permission.line({ outcome: 'withdrawn', answeredIn: null }, 'away-off'),
+    ).toMatchObject({ kind: 'away-off' });
+  });
+
+  it('keeps its own line for a permission ask answered in the terminal or in Dash', () => {
+    expect(
+      Permission.line({ outcome: 'answered', answeredIn: 'terminal' }, null),
+    ).toMatchObject({ kind: 'terminal' });
+    expect(
+      Permission.line({ outcome: 'answered', answeredIn: 'dash' }, null),
+    ).toMatchObject({ kind: 'elsewhere' });
+  });
+
+  it('keeps its own line for a permission ask cancelled with the session', () => {
+    expect(
+      Permission.line({ outcome: 'cancelled', answeredIn: null }, null),
+    ).toMatchObject({ kind: 'ended' });
+  });
+
+  it('words an expired card the same before and after Mission Control closes it', () => {
+    expect(
+      QuestionClosingWording.expired({ agent: 'otter', sendState: 'idle' }),
+    ).toEqual(expired);
+  });
+});
+
+describe('QuestionClosingWording while an answer is unsettled', () => {
+  it.each(['sending', 'failed'] as const)(
+    'says Expired without claiming the outcome while the send is %s',
+    (sendState) => {
+      const expired = QuestionClosingWording.expired({
+        agent: 'otter',
+        sendState,
+      });
+
+      expect(expired).toEqual({
+        kind: 'expired',
+        line: 'Expired: the time to answer ran out for otter.',
+        tone: 'warn',
+        nobodyWaiting: true,
+      });
+      expect(expired.line).not.toContain('Nothing was allowed');
+    },
+  );
 });

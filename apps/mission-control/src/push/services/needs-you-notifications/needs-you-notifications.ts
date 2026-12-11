@@ -32,13 +32,14 @@ export class NeedsYouNotifications {
     ask?: PermissionNotificationAsk;
   }): PushNotification {
     const item = needsYouOpenedDataSchema.safeParse(props.data).data ?? null;
+    const permission =
+      item === null ? null : (props.ask ?? PermissionNotifications.askOf(item));
     const url = NeedsYouNotifications.urlFor({
       item,
       webOrigin: props.webOrigin,
+      questionId: permission?.questionId,
     });
 
-    const permission =
-      item === null ? null : (props.ask ?? PermissionNotifications.askOf(item));
     if (item !== null && permission !== null) {
       return NeedsYouNotifications.permissionAsked({ item, permission, url });
     }
@@ -129,21 +130,24 @@ export class NeedsYouNotifications {
     return null;
   }
 
-  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. */
+  /** The page a click opens, with the Needs you panel requested by `needsYou=open`; the session's query names are the Agents page's own. A permission ask adds `permissionAsk`, which opens the question stack on that ask's card. */
   private static urlFor(props: {
     item: NeedsYouOpenedData | null;
     webOrigin: string;
+    questionId: string | undefined;
   }): string {
     const { reportedBy, sessionId } = props.item ?? {};
-    if (!reportedBy || !sessionId) {
-      return `${props.webOrigin}/?needsYou=open`;
+    const query = new URLSearchParams(
+      reportedBy && sessionId ? { reportedBy, session: sessionId } : {},
+    );
+    query.set('needsYou', 'open');
+
+    if (props.questionId !== undefined) {
+      query.set('permissionAsk', props.questionId);
     }
-    const query = new URLSearchParams({
-      reportedBy,
-      session: sessionId,
-      needsYou: 'open',
-    });
-    return `${props.webOrigin}/agents?${query.toString()}`;
+
+    const path = reportedBy && sessionId ? '/agents' : '/';
+    return `${props.webOrigin}${path}?${query.toString()}`;
   }
 
   /** The subagent that asked, else the name the session reports as, cut to `notificationTitleLimit` characters. */

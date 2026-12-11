@@ -19,7 +19,11 @@
   import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
   import type { QuestionSender } from '#lib/questions/answering/sending/question-sender.ts';
+  import { PermissionClockSvelte } from '#lib/questions/permission/permission-clock.svelte.ts';
+  import { PermissionExpiry } from '#lib/questions/permission/permission-expiry.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
+  import PermissionAnswerBar from '#lib/questions-ui/PermissionAnswerBar.svelte';
+  import PermissionCard from '#lib/questions-ui/PermissionCard.svelte';
   import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
   import QuestionCard from '#lib/questions-ui/QuestionCard.svelte';
 
@@ -72,15 +76,39 @@
   let closed = $derived(
     card === undefined ? null : closings.closing(card.ask.questionId),
   );
-  let closing = $derived(
-    card === undefined || closed === null
-      ? null
-      : QuestionClosingWording.of({
-          closed: closed.state,
-          reason: closed.reason,
-          agent: QuestionWording.agent(card),
-        }),
+  const clock = new PermissionClockSvelte();
+  let permission = $derived(card?.ask.permission);
+  let expired = $derived(
+    permission !== undefined &&
+      PermissionExpiry.isPast({
+        expiresAt: permission.expiresAt,
+        now: clock.now,
+      }),
   );
+  let closing = $derived.by(() => {
+    if (card === undefined) return null;
+    const agent = QuestionWording.agent(card);
+    if (closed !== null) {
+      return QuestionClosingWording.of({
+        closed: closed.state,
+        reason: closed.reason,
+        agent,
+        permissionAsk: permission !== undefined,
+      });
+    }
+    return expired
+      ? QuestionClosingWording.expired({
+          agent,
+          sendState: draft?.sendState ?? 'idle',
+        })
+      : null;
+  });
+  let asksPermission = $derived(permission !== undefined);
+
+  $effect(() => {
+    if (!asksPermission) return;
+    return clock.start();
+  });
 
   $effect.pre(() => {
     lastPosition = position;
@@ -235,34 +263,56 @@
               </header>
               <div class="body">
                 {#key card.ask.questionId}
-                  <QuestionCard
-                    question={card}
-                    {now}
-                    {draft}
-                    {closing}
-                    attachment={card.ask.artifacts === undefined ||
-                    card.ask.artifacts.length === 0
-                      ? undefined
-                      : artifacts}
-                  />
+                  {#if asksPermission}
+                    <PermissionCard
+                      question={card}
+                      {now}
+                      clock={clock.now}
+                      struck={closing?.nobodyWaiting ?? false}
+                    />
+                  {:else}
+                    <QuestionCard
+                      question={card}
+                      {now}
+                      {draft}
+                      {closing}
+                      attachment={card.ask.artifacts === undefined ||
+                      card.ask.artifacts.length === 0
+                        ? undefined
+                        : artifacts}
+                    />
+                  {/if}
                 {/key}
               </div>
-              <QuestionAnswerBar
-                agent={QuestionWording.agent(card)}
-                {draft}
-                {closing}
-                onOpen={canOpen &&
-                ArtifactsWording.opensInSheet({
-                  artifacts: card.ask.artifacts ?? [],
-                  phone: phone.current,
-                })
-                  ? (trigger) => openBestArtifact({ card, draft, trigger })
-                  : null}
-                onSend={() => sender.send({ question: card, draft })}
-                onLater={later}
-                onMoveOn={later}
-                lastCard={total < 2}
-              />
+              {#if asksPermission}
+                {#key card.ask.questionId}
+                  <PermissionAnswerBar
+                    {draft}
+                    {closing}
+                    onSend={() => sender.send({ question: card, draft })}
+                    onLater={later}
+                    onMoveOn={later}
+                    lastCard={total < 2}
+                  />
+                {/key}
+              {:else}
+                <QuestionAnswerBar
+                  agent={QuestionWording.agent(card)}
+                  {draft}
+                  {closing}
+                  onOpen={canOpen &&
+                  ArtifactsWording.opensInSheet({
+                    artifacts: card.ask.artifacts ?? [],
+                    phone: phone.current,
+                  })
+                    ? (trigger) => openBestArtifact({ card, draft, trigger })
+                    : null}
+                  onSend={() => sender.send({ question: card, draft })}
+                  onLater={later}
+                  onMoveOn={later}
+                  lastCard={total < 2}
+                />
+              {/if}
             </section>
           </div>
         {/snippet}

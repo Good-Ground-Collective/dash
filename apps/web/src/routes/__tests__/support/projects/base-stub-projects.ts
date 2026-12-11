@@ -39,6 +39,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'question-stack', port: 4342 },
   { name: 'question-answering', port: 4402 },
   { name: 'question-closing', port: 4416 },
+  { name: 'question-permission', port: 4419 },
   { name: 'agents', port: 4334 },
   { name: 'agents-waiting', port: 4401 },
   { name: 'agents-subagent-order', port: 4370 },

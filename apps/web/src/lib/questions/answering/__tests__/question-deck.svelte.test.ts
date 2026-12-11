@@ -18,6 +18,12 @@ const third = Asking.card({
   questionId: 'c0000000-0000-4000-8000-000000000003',
 });
 
+const permission = Asking.permission({
+  itemId: 'aaaaaaaa-0000-4000-8000-000000000004',
+  questionId: 'c0000000-0000-4000-8000-000000000004',
+  expiresAt: new Date('2030-01-01'),
+});
+
 class Deck {
   static ids(deck: QuestionDeckSvelte): string[] {
     return deck.cards.map((card) => card.ask.questionId.slice(-1));
@@ -266,5 +272,29 @@ describe('QuestionDeckSvelte pinned card release', () => {
     deck.pin(second.ask.questionId);
 
     expect(Deck.ids(deck)).toEqual(['1', '2']);
+  });
+
+  it('holds a permission ask and a question side by side, each with its own draft', () => {
+    const { deck } = Deck.started();
+
+    deck.observe([permission, first]);
+
+    expect(Deck.ids(deck)).toEqual(['4', '1']);
+    expect(deck.draftOf(permission)).not.toBe(deck.draftOf(first));
+    deck.draftOf(permission).decide('allow');
+    expect(deck.draftOf(first).decision).toBeNull();
+  });
+
+  it('keeps the permission ask on show when another ask arrives ahead of it', () => {
+    const { deck } = Deck.started();
+    deck.observe([permission]);
+    deck.pin(permission.ask.questionId);
+
+    deck.observe([first, permission]);
+    Deck.closeInTerminal(permission);
+    deck.observe([first]);
+
+    expect(Deck.ids(deck)).toEqual(['1', '4']);
+    expect(deck.draftOf(permission).decision).toBeNull();
   });
 });

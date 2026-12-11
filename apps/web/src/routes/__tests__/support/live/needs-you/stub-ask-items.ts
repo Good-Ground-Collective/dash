@@ -3,6 +3,11 @@ import {
   StubAskArtifacts,
   type StubAskArtifact,
 } from './stub-ask-artifacts.ts';
+import { StubAskDating, type StubAskBody } from './stub-ask-dating.ts';
+import {
+  StubAskPermissions,
+  type StubAskPermission,
+} from './stub-ask-permissions.ts';
 import { StubAskStudio } from './stub-ask-studio.ts';
 import type { StubAgentNeedsYouItem, StubSession } from './needs-you-items.ts';
 
@@ -29,11 +34,10 @@ export interface StubNeedsYouAsk {
   }[];
   artifacts?: StubAskArtifact[];
   blocking: boolean;
+  permission?: StubAskPermission;
   questionId: string;
   openedAt: string;
 }
-
-export type StubAskBody = Omit<StubNeedsYouAsk, 'openedAt'>;
 
 /** An agent item whose mailbox question reached Mission Control. */
 export type StubAskNeedsYouItem = StubAgentNeedsYouItem & {
@@ -204,6 +208,7 @@ const sessions = [
   },
   ...StubAskArtifacts.SESSIONS,
   ...StubAskStudio.SESSIONS,
+  ...StubAskPermissions.SESSIONS,
   {
     reportedBy,
     sessionId: missionSessionId,
@@ -225,6 +230,7 @@ export class StubAskItems {
     'ask-boundary',
     ...StubAskArtifacts.NAMES,
     ...StubAskStudio.NAMES,
+    ...StubAskPermissions.NAMES,
   ] as const;
 
   /** The session behind an ask item, `null` for any other session. */
@@ -254,7 +260,7 @@ export class StubAskItems {
       agentId: asked.agentId,
       kind: 'needs_input',
       question: { text: asked.text },
-      asks: StubAskItems.datedAsks(asked.asks, openedAt),
+      asks: StubAskDating.dated(asked.asks, openedAt),
       where: {
         harness: session?.harness ?? 'claude-code',
         machine: session?.machine ?? null,
@@ -299,6 +305,7 @@ export class StubAskItems {
       },
       ...StubAskArtifacts.asked(),
       ...StubAskStudio.asked(),
+      ...StubAskPermissions.asked(),
       'ask-boundary': {
         sessionId: missionSessionId,
         id: 'b0000000-0000-4000-8000-000000000021',
@@ -307,15 +314,5 @@ export class StubAskItems {
         asks: [boundaryAsk],
       },
     };
-  }
-
-  private static datedAsks(
-    asks: StubAskBody[],
-    openedAt: string,
-  ): StubNeedsYouAsk[] {
-    return asks.map((ask, index) => ({
-      ...structuredClone(ask),
-      openedAt: new Date(Date.parse(openedAt) - index * 60_000).toISOString(),
-    }));
   }
 }

@@ -27,6 +27,7 @@ const modeSchema = z.enum([
   'conflict-terminal',
   'conflict-withdrawn',
   'conflict-cancelled',
+  'conflict-expired',
 ]);
 
 const closeSchema = z.object({
@@ -41,6 +42,12 @@ const answerBodySchema = z.object({
   answers: z.array(
     z.object({ selected: z.array(z.string()), other: z.string().optional() }),
   ),
+  decision: z
+    .object({
+      behavior: z.enum(['allow', 'deny']),
+      note: z.string().optional(),
+    })
+    .optional(),
 });
 
 type StubAnswerBody = z.infer<typeof answerBodySchema>;
@@ -64,6 +71,7 @@ const conflicts = {
   'conflict-terminal': { outcome: 'answered', answeredIn: 'terminal' },
   'conflict-withdrawn': { outcome: 'withdrawn', answeredIn: 'terminal' },
   'conflict-cancelled': { outcome: 'cancelled', answeredIn: null },
+  'conflict-expired': { outcome: 'withdrawn', answeredIn: null },
 } satisfies Record<string, Closed>;
 
 /**
@@ -141,15 +149,14 @@ export class AskAnswerStub {
     if (found === null) {
       return { status: 404, body: { code: 'QUESTION_NOT_FOUND' } };
     }
+    const refused = this.refusal({ ask: found.ask, body: props.body });
+    if (refused !== null) return refused;
     this.settle({
       ...found,
       closed: {
         outcome: 'answered',
         answeredIn: 'dash',
-        answers: props.body.answers.map((answer, index) => ({
-          question: found.ask.questions[index]?.question ?? '',
-          ...answer,
-        })),
+        answers: this.filled({ ask: found.ask, body: props.body }),
       },
       reason: null,
     });
@@ -157,6 +164,62 @@ export class AskAnswerStub {
       status: 200,
       body: { payload: { questionId: props.body.questionId } },
     };
+  }
+
+  /** What Mission Control refuses: a permission ask without a decision, a note on allow, a decision on any other question, and a permission ask past its expiry, which it answers as closed. */
+  private refusal(props: {
+    ask: StubNeedsYouAsk;
+    body: StubAnswerBody;
+  }): StubJson | null {
+    const { ask, body } = props;
+    const bad = { status: 400, body: { code: 'INVALID_ANSWER' } };
+    if (ask.permission === undefined) {
+      return body.decision === undefined ? null : bad;
+    }
+
+    if (body.decision === undefined) return bad;
+    if (
+      body.decision.behavior === 'allow' &&
+      body.decision.note !== undefined
+    ) {
+      return bad;
+    }
+
+    if (Date.parse(ask.permission.expiresAt) > Date.now()) return null;
+
+    return {
+      status: 409,
+      body: {
+        statusCode: 409,
+        code: 'QUESTION_CLOSED',
+        error: 'Conflict',
+        message: 'This question is no longer open to an answer.',
+        closed: conflicts['conflict-expired'],
+      },
+    };
+  }
+
+  /** The answers the winning close carries, as Mission Control fills them for a decision: "Allow once" or "Deny" selected and the note as the free text. */
+  private filled(props: {
+    ask: StubNeedsYouAsk;
+    body: StubAnswerBody;
+  }): NonNullable<Closed['answers']> {
+    const { ask, body } = props;
+    const question = ask.questions[0]?.question ?? '';
+    if (body.decision === undefined) {
+      return body.answers.map((answer, index) => ({
+        question: ask.questions[index]?.question ?? '',
+        ...answer,
+      }));
+    }
+    const selected = [
+      body.decision.behavior === 'allow' ? 'Allow once' : 'Deny',
+    ];
+    return [
+      body.decision.note === undefined
+        ? { question, selected }
+        : { question, selected, other: body.decision.note },
+    ];
   }
 
   private closes(searchParams: URLSearchParams): StubJson {

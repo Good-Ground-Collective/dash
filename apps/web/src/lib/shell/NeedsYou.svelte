@@ -24,8 +24,14 @@
   afterNavigate(() => {
     const requested = NeedsYouPanelLink.requested(page.url.searchParams);
     open = requested && !hasQuestions;
-    if (requested && hasQuestions) questionStack.open();
-    else questionStack.close();
+    const permissionAsk = NeedsYouPanelLink.permissionAsk(
+      page.url.searchParams,
+    );
+    if (requested && hasQuestions) {
+      questionStack.open(
+        permissionAsk === null ? undefined : { questionId: permissionAsk },
+      );
+    } else questionStack.close();
   });
 
   function setOpen(next: boolean): void {

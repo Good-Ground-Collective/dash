@@ -1,61 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import type { SendHaptic } from '#lib/questions/answering/sending/send-haptic.ts';
-import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedQuestionSender } from '#lib/questions/answering/sending/feed-question-sender.ts';
-import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
 import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
-import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
 import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
+import { CountingHaptic } from '#lib/questions/answering/sending/__tests__/support/counting-haptic.ts';
+import { RecordingClosings } from '#lib/questions/answering/sending/__tests__/support/recording-closings.ts';
+import { RecordingFeed } from '#lib/questions/answering/sending/__tests__/support/recording-feed.ts';
 import { Asking } from '#lib/questions/answering/__tests__/support/asking.ts';
-
-class Feed {
-  readonly sent: {
-    question: OpenQuestion;
-    answers: readonly QuestionAnswerEntry[];
-  }[] = [];
-  failure: Error | null = null;
-  release: (() => void) | null = null;
-
-  answer = async (props: {
-    question: OpenQuestion;
-    answers: readonly QuestionAnswerEntry[];
-  }): Promise<void> => {
-    this.sent.push(props);
-    if (this.release === null) {
-      if (this.failure !== null) throw this.failure;
-      return;
-    }
-    await new Promise<void>((resolve) => {
-      this.release = resolve;
-    });
-  };
-}
-
-class Closings implements QuestionClosings {
-  readonly sent = new Set<string>();
-  readonly closed: string[] = [];
-  closing = (): null => null;
-  sentFromHere = (questionId: string): boolean => this.sent.has(questionId);
-  markSent = (questionId: string): void => void this.sent.add(questionId);
-  unmarkSent = (questionId: string): void => void this.sent.delete(questionId);
-  recordClosed = (props: { questionId: string }): void => {
-    this.closed.push(props.questionId);
-  };
-  start = (): (() => void) => () => {};
-}
-
-class Haptic implements SendHaptic {
-  confirmed = 0;
-  confirmSent = (): void => {
-    this.confirmed += 1;
-  };
-}
 
 class Sending {
   static setup() {
-    const feed = new Feed();
-    const closings = new Closings();
-    const haptic = new Haptic();
+    const feed = new RecordingFeed();
+    const closings = new RecordingClosings();
+    const haptic = new CountingHaptic();
     const question = Asking.card();
     const draft = new QuestionDraftSvelte({ ask: question.ask });
     draft.pick(0, 0);
@@ -168,5 +124,127 @@ describe('FeedQuestionSender haptic', () => {
     await sender.send({ question, draft });
 
     expect(haptic.confirmed).toBe(0);
+  });
+});
+
+class Permitting {
+  static readonly NOW = new Date('2026-12-11T12:00:00.000Z');
+
+  static setup(props: { expiresInMs: number }) {
+    const feed = new RecordingFeed();
+    const closings = new RecordingClosings();
+    const question = Asking.permission({
+      expiresAt: new Date(Permitting.NOW.getTime() + props.expiresInMs),
+    });
+    const draft = new QuestionDraftSvelte({ ask: question.ask });
+    const sender = new FeedQuestionSender({
+      feed,
+      closings,
+      haptic: new CountingHaptic(),
+    });
+    return { feed, closings, question, draft, sender };
+  }
+}
+
+describe('FeedQuestionSender on a permission ask', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Permitting.NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends the decision with no answers', async () => {
+    const { feed, question, draft, sender } = Permitting.setup({
+      expiresInMs: 60_000,
+    });
+    draft.decide('deny');
+    draft.typeNote('Use staging.');
+
+    await sender.send({ question, draft });
+
+    expect(feed.sent).toEqual([
+      {
+        question,
+        answers: [],
+        decision: { behavior: 'deny', note: 'Use staging.' },
+      },
+    ]);
+  });
+});
+
+describe('FeedQuestionSender on a permission ask that cannot go', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Permitting.NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('never sends a permission ask without a decision', async () => {
+    const { feed, closings, question, draft, sender } = Permitting.setup({
+      expiresInMs: 60_000,
+    });
+
+    await sender.send({ question, draft });
+
+    expect(feed.sent).toEqual([]);
+    expect(draft.sendState).toBe('idle');
+    expect(closings.sent.size).toBe(0);
+  });
+
+  it('does not ask Mission Control once the ask has expired, and closes the card as withdrawn', async () => {
+    const { feed, closings, question, draft, sender } = Permitting.setup({
+      expiresInMs: 0,
+    });
+    draft.decide('allow');
+
+    await sender.send({ question, draft });
+
+    expect(feed.sent).toEqual([]);
+    expect(closings.closed).toEqual([question.ask.questionId]);
+    expect(closings.closedStates).toEqual([
+      { outcome: 'withdrawn', answeredIn: null },
+    ]);
+    expect(closings.sent.size).toBe(0);
+  });
+
+  it('records a 409 from Mission Control as the close it describes', async () => {
+    const { feed, closings, question, draft, sender } = Permitting.setup({
+      expiresInMs: 5000,
+    });
+    feed.failure = new QuestionClosedAnswerError({
+      closed: { outcome: 'withdrawn', answeredIn: null },
+    });
+    draft.decide('allow');
+
+    await sender.send({ question, draft });
+
+    expect(closings.closed).toEqual([question.ask.questionId]);
+    expect(draft.sendState).toBe('idle');
+  });
+
+  it('keeps the decision for Retry when the send fails', async () => {
+    const { feed, question, draft, sender } = Permitting.setup({
+      expiresInMs: 60_000,
+    });
+    feed.failure = new Error('offline');
+    draft.decide('allow');
+
+    await sender.send({ question, draft });
+    expect(draft.sendState).toBe('failed');
+    expect(draft.decision).toEqual({ behavior: 'allow' });
+
+    feed.failure = null;
+    await sender.send({ question, draft });
+
+    expect(feed.sent.map((sent) => sent.decision)).toEqual([
+      { behavior: 'allow' },
+      { behavior: 'allow' },
+    ]);
   });
 });

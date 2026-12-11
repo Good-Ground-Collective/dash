@@ -1,5 +1,5 @@
 import type { StubSession } from './needs-you-items.ts';
-import type { StubAskBody } from './stub-ask-items.ts';
+import type { StubAskBody } from './stub-ask-dating.ts';
 
 /** An artifact attached to a question, with the thumbnail of each variant at each width that has rendered. */
 export interface StubAskArtifact {

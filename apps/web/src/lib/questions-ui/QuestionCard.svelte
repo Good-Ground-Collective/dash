@@ -5,8 +5,8 @@
   import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
-  import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
+  import QuestionAsker from '#lib/questions-ui/QuestionAsker.svelte';
   import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
 
   /** One open question: who asked and where it comes from, the context they wrote, what they attached, then every question with its options to answer by tapping or with the keys 1 to 4. */
@@ -26,7 +26,6 @@
     attachment?: Snippet<[{ locked: boolean }]> | undefined;
   } = $props();
 
-  let chips = $derived(QuestionWording.chips(question));
   let locked = $derived(closing !== null || draft.sendState !== 'idle');
 
   function onOptionKey(event: KeyboardEvent): void {
@@ -40,43 +39,7 @@
   class="card"
   aria-label={`Question from ${QuestionWording.agent(question)}`}
 >
-  <header class="asker">
-    <NeedsYouItemMark item={question.item} size={48} />
-    <div class="who">
-      <p class="name-line">
-        <span class="name">{QuestionWording.agent(question)}</span>
-        <span class="byline">{QuestionWording.byline({ question, now })}</span>
-      </p>
-      {#if chips.length > 0}
-        <ul class="chips">
-          {#each chips as chip (chip.key)}
-            <li>
-              {#if chip.href === null}
-                <span
-                  class="link-chip"
-                  data-part="question-chip"
-                  data-kind={chip.key}
-                >
-                  {chip.label}
-                </span>
-              {:else}
-                <a
-                  class="link-chip"
-                  data-part="question-chip"
-                  data-kind={chip.key}
-                  href={chip.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {chip.label}
-                </a>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  </header>
+  <QuestionAsker {question} {now} />
 
   <ContextBody source={question.ask.context} />
 
@@ -110,38 +73,6 @@
     min-width: 0;
   }
 
-  .asker {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-  }
-
-  .who {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .name-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 var(--space-2);
-  }
-
-  .name {
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    font-weight: 700;
-    overflow-wrap: anywhere;
-  }
-
-  .byline {
-    font-size: var(--font-size-xs);
-    color: var(--ink-muted);
-  }
-
   .attachment {
     display: flex;
     flex-direction: column;
@@ -152,40 +83,5 @@
   .waiting {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .link-chip {
-    display: inline-flex;
-    align-items: center;
-    max-width: 100%;
-    padding: 1px var(--space-2);
-    border: var(--border-hairline) solid transparent;
-    border-radius: var(--radius-pill);
-    background: var(--faint);
-    font-size: var(--font-size-xs);
-    color: var(--ink);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-  }
-
-  .link-chip[data-kind='branch'] {
-    font-family: var(--font-mono);
-  }
-
-  @media (width < 40rem) {
-    .link-chip {
-      min-height: 2rem;
-      padding: 0 var(--space-3);
-      font-size: var(--font-size-sm);
-    }
   }
 </style>
