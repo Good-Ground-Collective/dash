@@ -268,7 +268,7 @@ for (const viewport of [
   { name: 'phone', size: phone },
 ]) {
   test(`at ${viewport.name} width the panel does not scroll sideways and its controls are 44 px tall`, async () => {
-    await mission.setMission('waiting');
+    await mission.setMission('unlisted');
     await mission.setQuestions('boundary');
     await page.setViewportSize(viewport.size);
     await page.goto(epicPath);

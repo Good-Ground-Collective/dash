@@ -46,7 +46,13 @@ func (b *syncBuffer) String() string {
 func epicStatus(t *testing.T, extra string) string {
 	t.Helper()
 
-	raw, err := os.ReadFile("../../../../packages/standards/fixtures/mission.status.v1/valid/epic-snapshot.json")
+	return fixtureStatus(t, "epic-snapshot", extra)
+}
+
+func fixtureStatus(t *testing.T, name, extra string) string {
+	t.Helper()
+
+	raw, err := os.ReadFile("../../../../packages/standards/fixtures/mission.status.v1/valid/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,8 +268,8 @@ func TestReporterSendsTheSnapshotAsAMissionStatusMessage(t *testing.T) {
 	stop()
 
 	report := b.server.MissionReports()[0]
-	if report.Kind != "mission.status" || report.SchemaVersion != "1.0" {
-		t.Errorf("message = %s %s, want mission.status 1.0", report.Kind, report.SchemaVersion)
+	if report.Kind != "mission.status" || report.SchemaVersion != standards.MissionStatusV1Version {
+		t.Errorf("message = %s %s, want mission.status %s", report.Kind, report.SchemaVersion, standards.MissionStatusV1Version)
 	}
 	if report.EmittedAt.Location() != time.UTC {
 		t.Errorf("EmittedAt is in %v, want UTC", report.EmittedAt.Location())
@@ -285,6 +291,76 @@ func TestReporterSendsTheSnapshotAsAMissionStatusMessage(t *testing.T) {
 	}
 	if diff := cmp.Diff([]string{resolved + "|mission status epic 352"}, b.runs()); diff != "" {
 		t.Errorf("runs (-want +got):\n%s", diff)
+	}
+	if b.out.String() != "" {
+		t.Errorf("logged %q, want nothing for a clean report", b.out.String())
+	}
+}
+
+func TestReporterSendsASnapshotWithAnActionThisVersionDoesNotList(t *testing.T) {
+	b := newBench(t)
+	b.printing(fixtureStatus(t, "unknown-action", ""), 0)
+	b.record("s1", "352", "example/widgets")
+	b.working("s1")
+	stop := b.run(b.reporter(t))
+
+	waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) == 1 })
+	stop()
+
+	status := b.server.MissionReports()[0].Payload.Status
+	if diff := cmp.Diff([]string{"abandon", "remediate", "start"}, status.Next); diff != "" {
+		t.Errorf("next (-want +got):\n%s", diff)
+	}
+	var actions []string
+	for _, item := range status.InFlight {
+		actions = append(actions, item.Action)
+	}
+	if diff := cmp.Diff([]string{"abandon", "wait", "pause"}, actions); diff != "" {
+		t.Errorf("in-flight actions (-want +got):\n%s", diff)
+	}
+	if status.Run == nil {
+		t.Fatal("run = nil, want the stored run kept")
+	}
+	if len(status.Run.Settled) != 1 || status.Run.Settled[0].Action != "human" {
+		t.Errorf("settled = %+v, want one item with action human", status.Run.Settled)
+	}
+	if len(status.AwaitingHuman) == 0 {
+		t.Fatalf("awaitingHuman = %d items, want at least 1", len(status.AwaitingHuman))
+	}
+	if status.AwaitingHuman[0].ExcludedBy == nil {
+		t.Errorf("awaitingHuman[0].excludedBy = nil, want it kept")
+	}
+	if b.out.String() != "" {
+		t.Errorf("logged %q, want nothing for a clean report", b.out.String())
+	}
+}
+
+func TestReporterSendsASnapshotWithQualifiedIDsUpTo200Characters(t *testing.T) {
+	b := newBench(t)
+	b.printing(fixtureStatus(t, "qualified-ids", ""), 0)
+	b.record("s1", "442", "example/widgets")
+	b.working("s1")
+	stop := b.run(b.reporter(t))
+
+	waitFor(t, "the report", func() bool { return len(b.server.MissionReports()) == 1 })
+	stop()
+
+	status := b.server.MissionReports()[0].Payload.Status
+	if len(status.Blocked) != 2 {
+		t.Fatalf("blocked = %d items, want 2", len(status.Blocked))
+	}
+	if len(status.CrossEpicEdges) != 2 {
+		t.Fatalf("crossEpicEdges = %d items, want 2", len(status.CrossEpicEdges))
+	}
+	long := status.Blocked[1].Ticket.ID
+	if !strings.HasSuffix(long, "#1234567") || len(long) <= 64 || len(long) > 200 {
+		t.Errorf("long ticket id = %q (%d characters), want a qualified id between 65 and 200 characters", long, len(long))
+	}
+	if got := status.Blocked[0].Ticket.EpicID; got != "Example/Gadgets#820" {
+		t.Errorf("epic id = %q, want Example/Gadgets#820", got)
+	}
+	if got := status.CrossEpicEdges[1].BlockerEpic; got == nil || *got != long {
+		t.Errorf("blocker epic = %v, want %q", got, long)
 	}
 	if b.out.String() != "" {
 		t.Errorf("logged %q, want nothing for a clean report", b.out.String())

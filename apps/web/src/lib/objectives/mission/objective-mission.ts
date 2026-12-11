@@ -1,3 +1,7 @@
+import {
+  missionAgentActions,
+  missionBuckets,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
@@ -10,30 +14,22 @@ import type {
   MissionEpicRow,
   MissionNextAction,
   MissionPullRow,
+  MissionUnlistedItem,
   MissionWaiting,
   MissionWave,
 } from '#lib/objectives/mission/mission-rows.ts';
 import { MissionEpicOrder } from '#lib/objectives/mission/mission-epic-order.ts';
+import { MissionUnlistedActions } from '#lib/objectives/mission/mission-unlisted-actions.ts';
 import { MissionStop } from '#lib/objectives/mission/mission-stop.ts';
 import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import {
-  type MissionBucketKey,
   type MissionState,
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
 
-const bucketOrder = [
-  'startable',
-  'inFlight',
-  'mergeable',
-  'awaitingHuman',
-  'blocked',
-  'done',
-] as const satisfies readonly MissionBucketKey[];
+const agentActions = new Set<string>(missionAgentActions);
 
-const agentActions = ['start', 'merge', 'remediate', 'close'];
-
-const listedActions = new Set(['start', 'merge', 'remediate', 'close', 'wait']);
+const listedActions = new Set<string>([...missionAgentActions, 'wait']);
 
 export const objectiveMissionPropsSchema = z.object({
   report: z.custom<ObjectiveMissionReport>(),
@@ -65,12 +61,15 @@ export class ObjectiveMission {
   readonly buckets: MissionBucket[];
   readonly waiting: MissionWaiting[];
   readonly next: MissionNextAction[];
+  /** Items whose action Dash does not know, outside `next` and `waiting`. */
+  readonly unlisted: MissionUnlistedItem[];
   readonly pulls: MissionPullRow[];
 
   constructor(props: ObjectiveMissionProps) {
     const { report, initiative } = objectiveMissionPropsSchema.parse(props);
     const { status } = report;
-    const items = bucketOrder.flatMap((bucket) =>
+    const { repository } = report;
+    const items = missionBuckets.flatMap((bucket) =>
       status[bucket].map((item) => ({ bucket, item })),
     );
 
@@ -84,14 +83,14 @@ export class ObjectiveMission {
     this.epic =
       status.scope.kind === 'initiative'
         ? `Initiative ${status.scope.title}`
-        : `Epic ${MissionWording.reference(status.scope.id)} ${status.scope.title}`;
+        : `Epic ${MissionWording.reference(status.scope.id, repository)} ${status.scope.title}`;
     this.epicOrder =
       status.scope.kind === 'initiative' && initiative !== null
         ? MissionEpicOrder.of({
             initiative,
             items,
             epicInFlight: status.epicInFlight,
-            repository: report.repository,
+            repository,
           })
         : [];
     this.harness = AgentWording.harnessLabel(report.harness);
@@ -99,18 +98,26 @@ export class ObjectiveMission {
     this.sessionId = report.sessionId;
     this.reportedAt = report.reportedAt;
     this.waves = MissionWaveRows.of(items);
-    this.buckets = bucketOrder.map((key) => ({
+    this.buckets = missionBuckets.map((key) => ({
       key,
       label: MissionWording.bucketLabel(key),
       count: status.counts[key],
       tone: MissionWording.bucketTone(key),
     }));
-    this.waiting = status.awaitingHuman.map(({ ticket }) => ({
-      reference: MissionWording.reference(ticket.id),
-      title: ticket.title,
-    }));
-    this.next = ObjectiveMission.nextOf({ next: status.next, items });
-    this.pulls = ObjectiveMission.pullsOf(items);
+    this.waiting = status.awaitingHuman
+      .filter(({ action }) => MissionUnlistedActions.isKnown(action))
+      .map(({ ticket }) => ({
+        id: ticket.id,
+        reference: MissionWording.reference(ticket.id, repository),
+        title: ticket.title,
+      }));
+    this.next = ObjectiveMission.nextOf({
+      next: status.next,
+      items,
+      repository,
+    });
+    this.unlisted = MissionUnlistedActions.of({ items, repository });
+    this.pulls = ObjectiveMission.pullsOf({ items, repository });
   }
 
   /** The open question the viewer holds from the session running this mission, the one an Answer button opens. */
@@ -124,16 +131,19 @@ export class ObjectiveMission {
     status: ObjectiveMissionReport['status'],
   ): MissionState {
     if (status.complete) return 'complete';
-    const agentCanAct = status.next.some((action) =>
-      agentActions.includes(action),
-    );
-    if (status.counts.awaitingHuman > 0 && !agentCanAct) return 'waiting';
+    const agentCanAct = status.next.some((action) => agentActions.has(action));
+    const unlistedAwaitingHuman = status.awaitingHuman.filter(
+      ({ action }) => !MissionUnlistedActions.isKnown(action),
+    ).length;
+    const humanWork = status.counts.awaitingHuman - unlistedAwaitingHuman;
+    if (humanWork > 0 && !agentCanAct) return 'waiting';
     return 'running';
   }
 
   private static nextOf(props: {
     next: readonly string[];
     items: BucketedItem[];
+    repository: string | null;
   }): MissionNextAction[] {
     return props.next
       .filter((action) => listedActions.has(action))
@@ -149,6 +159,7 @@ export class ObjectiveMission {
               action === 'merge' && item.pr !== null
                 ? item.pr.number
                 : item.ticket.id,
+              props.repository,
             )}`,
             title: item.ticket.title,
           })),
@@ -156,8 +167,11 @@ export class ObjectiveMission {
       });
   }
 
-  private static pullsOf(items: BucketedItem[]): MissionPullRow[] {
-    return items
+  private static pullsOf(props: {
+    items: BucketedItem[];
+    repository: string | null;
+  }): MissionPullRow[] {
+    return props.items
       .flatMap(({ bucket, item }) => {
         const { pr } = item;
         if (pr === null) return [];
@@ -167,7 +181,10 @@ export class ObjectiveMission {
             number: pr.number,
             reference: MissionWording.reference(pr.number),
             href: pr.url.startsWith('https://') ? pr.url : null,
-            ticketReference: MissionWording.reference(item.ticket.id),
+            ticketReference: MissionWording.reference(
+              item.ticket.id,
+              props.repository,
+            ),
             ticketTitle: item.ticket.title,
             bucket,
             verdict: MissionWording.bucketLabel(bucket),

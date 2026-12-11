@@ -25,7 +25,7 @@
       {/if}
       {#if waiting.length > 0}
         <ul class="tickets" aria-label="Tickets waiting on you">
-          {#each waiting as ticket (ticket.reference)}
+          {#each waiting as ticket (ticket.id)}
             <li>
               <span class="reference">{ticket.reference}</span>
               {ticket.title}

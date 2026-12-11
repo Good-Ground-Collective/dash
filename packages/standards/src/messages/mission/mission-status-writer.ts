@@ -1,0 +1,230 @@
+import { z } from 'zod';
+
+import {
+  missionActions,
+  missionAgentActions,
+  missionBucketLimit,
+  missionCycleLimit,
+  missionDetailLimit,
+  missionExclusions,
+  missionIdLimit,
+  missionJustificationLength,
+  missionPullStates,
+  missionReasonCodes,
+  missionReasonLimit,
+  missionScopeKinds,
+  missionSettledLimit,
+  missionSettleReasonLength,
+  missionSubsetLimit,
+  missionTicketStatuses,
+  missionTitleLimit,
+  missionTrustedLoginLength,
+  missionTrustedLoginLimit,
+  missionWarningLength,
+  missionWarningLimit,
+  missionWaveLimit,
+} from '#src/messages/mission/mission-vocabulary.js';
+
+/** An action flight-rules reports today. */
+export const missionActionSchema = z.enum(missionActions);
+
+/** A reason code flight-rules reports today. */
+export const missionReasonCodeSchema = z.enum(missionReasonCodes);
+
+/** What a mission runs over. */
+export const missionScopeKindSchema = z.enum(missionScopeKinds);
+
+/** The detail beside a reason code. */
+export const missionDetailSchema = z.string().max(missionDetailLimit);
+
+/** A ticket or epic id: a bare number or key, or `owner/repo#n` for an issue outside the configured repository. */
+export const missionIdSchema = z.string().min(1).max(missionIdLimit);
+
+/** The pull request an item is held against. */
+export const missionPullSchema = z.object({
+  number: z.number().int().min(1).max(2147483647),
+  url: z.string().min(1).max(512),
+  state: z.enum(missionPullStates),
+  isDraft: z.boolean(),
+  headSha: z.string().min(1).max(64),
+  baseRefName: z.string().min(1).max(256),
+});
+
+/** The ticket an item is about. */
+export const missionTicketSchema = z.object({
+  id: missionIdSchema,
+  title: z.string().min(1).max(missionTitleLimit),
+  status: z.enum(missionTicketStatuses).describe('Normalized across trackers.'),
+  epicId: missionIdSchema,
+});
+
+/** One reason an item sits where it does. */
+export const missionReasonSchema = z.object({
+  code: missionReasonCodeSchema,
+  detail: missionDetailSchema,
+});
+
+/** One item of a bucket, as flight-rules writes it: every value a known one. */
+export const missionItemSchema = z.object({
+  ticket: missionTicketSchema,
+  wave: z
+    .number()
+    .int()
+    .min(0)
+    .max(missionWaveLimit)
+    .describe(
+      'Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.',
+    ),
+  action: missionActionSchema,
+  pr: missionPullSchema
+    .nullable()
+    .describe(
+      'Null when no pull request matches the ticket. With several matches, an open one beats a merged one, then the highest number wins.',
+    ),
+  reasons: z.array(missionReasonSchema).min(1).max(missionReasonLimit),
+  excludedBy: z
+    .enum(missionExclusions)
+    .nullable()
+    .describe(
+      'Why `next` leaves the item out: a holding settled entry, or a ticket outside the go-ahead subset. Null when it counts.',
+    ),
+});
+
+/** A dependency that crosses from one epic into another. */
+export const missionCrossEpicEdgeSchema = z.object({
+  ticket: missionIdSchema,
+  ticketEpic: missionIdSchema,
+  blockedBy: missionIdSchema,
+  blockerEpic: missionIdSchema.nullable(),
+  justification: z.string().max(missionJustificationLength).nullable(),
+});
+
+/** What `mission start` recorded when the person gave the go-ahead. */
+export const missionGoAheadSchema = z.object({
+  givenAt: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe(
+      'When `mission start` recorded the go-ahead, as an ISO 8601 UTC time.',
+    ),
+  trustedLogins: z
+    .array(z.string().min(1).max(missionTrustedLoginLength))
+    .max(missionTrustedLoginLimit)
+    .describe('Review logins whose threads remediation may fix.'),
+  baseBranch: z
+    .string()
+    .min(1)
+    .max(256)
+    .nullable()
+    .describe(
+      'The branch every ticket branches from; null when none was given.',
+    ),
+  subset: z
+    .array(missionIdSchema)
+    .min(1)
+    .max(missionSubsetLimit)
+    .nullable()
+    .describe('The tickets the go-ahead covers; null means the whole scope.'),
+});
+
+/** An item the mission gave up on, as it is stored. */
+export const missionSettledItemSchema = z.object({
+  ticket: missionIdSchema,
+  action: missionActionSchema.describe(
+    'The action the item reported when it was settled.',
+  ),
+  headSha: z
+    .string()
+    .min(1)
+    .max(64)
+    .nullable()
+    .describe(
+      'The pull request head when it was settled; null without a pull request.',
+    ),
+  reason: z.string().min(1).max(missionSettleReasonLength),
+  settledAt: z.string().min(1).max(64),
+});
+
+/** A settled item with whether it still holds. */
+export const missionSettledViewSchema = missionSettledItemSchema.extend({
+  holds: z
+    .boolean()
+    .describe(
+      'True while the ticket still reports the same action and pull request head; only a holding item is left out of `next`.',
+    ),
+});
+
+/** The stored go-ahead and settled items of a started mission. */
+export const missionRunViewSchema = z.object({
+  goAhead: missionGoAheadSchema,
+  settled: z.array(missionSettledViewSchema).max(missionSettledLimit),
+});
+
+const bucket = z.array(missionItemSchema).max(missionBucketLimit);
+
+/**
+ * The complete output of `flight-rules mission status`, as flight-rules writes it. Every action,
+ * code and bound is a known one, so a writer can validate what it prints against it. Readers
+ * parse `missionStatus` instead, which accepts values a later flight-rules adds.
+ */
+export const missionSnapshotSchema = z.object({
+  v: z.literal(1),
+  scope: z.object({
+    kind: missionScopeKindSchema,
+    id: missionIdSchema,
+    title: z.string().min(1).max(missionTitleLimit),
+  }),
+  epicInFlight: missionIdSchema
+    .nullable()
+    .describe('Null when no epic has open tickets.'),
+  complete: z
+    .boolean()
+    .describe(
+      'True only when every ticket is done and no close is pending, whether for an open epic or a stale status label. A close the mission was told to leave out (subset) or gave up on (settled) does not keep it false.',
+    ),
+  next: z
+    .array(z.enum(missionAgentActions))
+    .describe(
+      'The sorted set of `start`, `merge`, `remediate` and `close` present, leaving out settled items and tickets outside the subset.',
+    ),
+  counts: z.object({
+    startable: z.number().int().min(0),
+    inFlight: z.number().int().min(0),
+    mergeable: z.number().int().min(0),
+    awaitingHuman: z.number().int().min(0),
+    blocked: z.number().int().min(0),
+    done: z.number().int().min(0),
+  }),
+  startable: bucket,
+  inFlight: bucket,
+  mergeable: bucket,
+  awaitingHuman: bucket,
+  blocked: bucket,
+  done: bucket,
+  cycles: z
+    .array(z.array(missionIdSchema).max(missionBucketLimit))
+    .max(missionCycleLimit)
+    .describe(
+      'One sorted id list per strongly connected component of the blocked-by graph among open tickets, ordered by first id.',
+    ),
+  crossEpicEdges: z.array(missionCrossEpicEdgeSchema).max(missionBucketLimit),
+  warnings: z
+    .array(z.string().max(missionWarningLength))
+    .max(missionWarningLimit),
+  run: missionRunViewSchema
+    .nullable()
+    .describe(
+      'The stored go-ahead and settled items of a started mission in this checkout; null when none is stored.',
+    ),
+});
+
+export type MissionAction = z.infer<typeof missionActionSchema>;
+export type MissionReasonCode = z.infer<typeof missionReasonCodeSchema>;
+export type MissionItem = z.infer<typeof missionItemSchema>;
+export type MissionCrossEpicEdge = z.infer<typeof missionCrossEpicEdgeSchema>;
+export type MissionGoAhead = z.infer<typeof missionGoAheadSchema>;
+export type MissionSettledItem = z.infer<typeof missionSettledItemSchema>;
+export type MissionSettledView = z.infer<typeof missionSettledViewSchema>;
+export type MissionRunView = z.infer<typeof missionRunViewSchema>;
+export type MissionSnapshot = z.infer<typeof missionSnapshotSchema>;

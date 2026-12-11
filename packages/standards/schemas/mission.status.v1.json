@@ -33,7 +33,7 @@
         "scope": {
           "description": "What the snapshot was taken over.",
           "properties": {
-            "id": { "maxLength": 64, "minLength": 1, "type": "string" },
+            "id": { "maxLength": 200, "minLength": 1, "type": "string" },
             "kind": { "enum": ["epic", "initiative"], "type": "string" }
           },
           "required": ["kind", "id"],
@@ -52,16 +52,17 @@
               "items": {
                 "properties": {
                   "action": {
-                    "enum": [
-                      "start",
-                      "merge",
-                      "remediate",
-                      "close",
-                      "wait",
-                      "human",
-                      "none"
-                    ],
+                    "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                    "maxLength": 64,
+                    "minLength": 1,
                     "type": "string"
+                  },
+                  "excludedBy": {
+                    "anyOf": [
+                      { "maxLength": 32, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ],
+                    "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
                   "pr": {
                     "anyOf": [
@@ -112,7 +113,7 @@
                     "items": {
                       "properties": {
                         "code": {
-                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "description": "Open on the wire: a code outside `missionReasonCodes` shows as itself.",
                           "maxLength": 64,
                           "minLength": 1,
                           "type": "string"
@@ -128,16 +129,17 @@
                   "ticket": {
                     "properties": {
                       "epicId": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "id": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "status": {
+                        "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
                         "type": "string"
                       },
@@ -150,7 +152,12 @@
                     "required": ["id", "title", "status", "epicId"],
                     "type": "object"
                   },
-                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                  "wave": {
+                    "description": "Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
                 },
                 "required": ["ticket", "wave", "action", "pr", "reasons"],
                 "type": "object"
@@ -162,16 +169,17 @@
               "items": {
                 "properties": {
                   "action": {
-                    "enum": [
-                      "start",
-                      "merge",
-                      "remediate",
-                      "close",
-                      "wait",
-                      "human",
-                      "none"
-                    ],
+                    "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                    "maxLength": 64,
+                    "minLength": 1,
                     "type": "string"
+                  },
+                  "excludedBy": {
+                    "anyOf": [
+                      { "maxLength": 32, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ],
+                    "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
                   "pr": {
                     "anyOf": [
@@ -222,7 +230,7 @@
                     "items": {
                       "properties": {
                         "code": {
-                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "description": "Open on the wire: a code outside `missionReasonCodes` shows as itself.",
                           "maxLength": 64,
                           "minLength": 1,
                           "type": "string"
@@ -238,16 +246,17 @@
                   "ticket": {
                     "properties": {
                       "epicId": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "id": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "status": {
+                        "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
                         "type": "string"
                       },
@@ -260,7 +269,12 @@
                     "required": ["id", "title", "status", "epicId"],
                     "type": "object"
                   },
-                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                  "wave": {
+                    "description": "Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
                 },
                 "required": ["ticket", "wave", "action", "pr", "reasons"],
                 "type": "object"
@@ -269,7 +283,7 @@
               "type": "array"
             },
             "complete": {
-              "description": "True when every ticket is in `done`.",
+              "description": "True only when every ticket is done and no close is pending, whether for an open epic or a stale status label. A close the mission was told to leave out (subset) or gave up on (settled) does not keep it false.",
               "type": "boolean"
             },
             "counts": {
@@ -315,13 +329,13 @@
               "items": {
                 "properties": {
                   "blockedBy": {
-                    "maxLength": 64,
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "blockerEpic": {
                     "anyOf": [
-                      { "maxLength": 64, "minLength": 1, "type": "string" },
+                      { "maxLength": 200, "minLength": 1, "type": "string" },
                       { "type": "null" }
                     ]
                   },
@@ -332,12 +346,12 @@
                     ]
                   },
                   "ticket": {
-                    "maxLength": 64,
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "ticketEpic": {
-                    "maxLength": 64,
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   }
@@ -355,9 +369,9 @@
               "type": "array"
             },
             "cycles": {
-              "description": "Each entry lists the ticket ids of one dependency cycle.",
+              "description": "One sorted id list per strongly connected component of the blocked-by graph among open tickets, ordered by first id.",
               "items": {
-                "items": { "maxLength": 64, "minLength": 1, "type": "string" },
+                "items": { "maxLength": 200, "minLength": 1, "type": "string" },
                 "maxItems": 200,
                 "type": "array"
               },
@@ -368,16 +382,17 @@
               "items": {
                 "properties": {
                   "action": {
-                    "enum": [
-                      "start",
-                      "merge",
-                      "remediate",
-                      "close",
-                      "wait",
-                      "human",
-                      "none"
-                    ],
+                    "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                    "maxLength": 64,
+                    "minLength": 1,
                     "type": "string"
+                  },
+                  "excludedBy": {
+                    "anyOf": [
+                      { "maxLength": 32, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ],
+                    "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
                   "pr": {
                     "anyOf": [
@@ -428,7 +443,7 @@
                     "items": {
                       "properties": {
                         "code": {
-                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "description": "Open on the wire: a code outside `missionReasonCodes` shows as itself.",
                           "maxLength": 64,
                           "minLength": 1,
                           "type": "string"
@@ -444,16 +459,17 @@
                   "ticket": {
                     "properties": {
                       "epicId": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "id": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "status": {
+                        "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
                         "type": "string"
                       },
@@ -466,7 +482,12 @@
                     "required": ["id", "title", "status", "epicId"],
                     "type": "object"
                   },
-                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                  "wave": {
+                    "description": "Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
                 },
                 "required": ["ticket", "wave", "action", "pr", "reasons"],
                 "type": "object"
@@ -476,25 +497,26 @@
             },
             "epicInFlight": {
               "anyOf": [
-                { "maxLength": 64, "minLength": 1, "type": "string" },
+                { "maxLength": 200, "minLength": 1, "type": "string" },
                 { "type": "null" }
               ],
-              "description": "The epic the mission works now, null when none is open."
+              "description": "Null when no epic has open tickets."
             },
             "inFlight": {
               "items": {
                 "properties": {
                   "action": {
-                    "enum": [
-                      "start",
-                      "merge",
-                      "remediate",
-                      "close",
-                      "wait",
-                      "human",
-                      "none"
-                    ],
+                    "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                    "maxLength": 64,
+                    "minLength": 1,
                     "type": "string"
+                  },
+                  "excludedBy": {
+                    "anyOf": [
+                      { "maxLength": 32, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ],
+                    "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
                   "pr": {
                     "anyOf": [
@@ -545,7 +567,7 @@
                     "items": {
                       "properties": {
                         "code": {
-                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "description": "Open on the wire: a code outside `missionReasonCodes` shows as itself.",
                           "maxLength": 64,
                           "minLength": 1,
                           "type": "string"
@@ -561,16 +583,17 @@
                   "ticket": {
                     "properties": {
                       "epicId": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "id": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "status": {
+                        "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
                         "type": "string"
                       },
@@ -583,7 +606,12 @@
                     "required": ["id", "title", "status", "epicId"],
                     "type": "object"
                   },
-                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                  "wave": {
+                    "description": "Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
                 },
                 "required": ["ticket", "wave", "action", "pr", "reasons"],
                 "type": "object"
@@ -595,16 +623,17 @@
               "items": {
                 "properties": {
                   "action": {
-                    "enum": [
-                      "start",
-                      "merge",
-                      "remediate",
-                      "close",
-                      "wait",
-                      "human",
-                      "none"
-                    ],
+                    "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                    "maxLength": 64,
+                    "minLength": 1,
                     "type": "string"
+                  },
+                  "excludedBy": {
+                    "anyOf": [
+                      { "maxLength": 32, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ],
+                    "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
                   "pr": {
                     "anyOf": [
@@ -655,7 +684,7 @@
                     "items": {
                       "properties": {
                         "code": {
-                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "description": "Open on the wire: a code outside `missionReasonCodes` shows as itself.",
                           "maxLength": 64,
                           "minLength": 1,
                           "type": "string"
@@ -671,16 +700,17 @@
                   "ticket": {
                     "properties": {
                       "epicId": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "id": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "status": {
+                        "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
                         "type": "string"
                       },
@@ -693,7 +723,12 @@
                     "required": ["id", "title", "status", "epicId"],
                     "type": "object"
                   },
-                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                  "wave": {
+                    "description": "Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
                 },
                 "required": ["ticket", "wave", "action", "pr", "reasons"],
                 "type": "object"
@@ -704,23 +739,136 @@
             "next": {
               "description": "The agent actions present, sorted.",
               "items": {
-                "enum": [
-                  "start",
-                  "merge",
-                  "remediate",
-                  "close",
-                  "wait",
-                  "human",
-                  "none"
-                ],
+                "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                "maxLength": 64,
+                "minLength": 1,
                 "type": "string"
               },
-              "maxItems": 7,
+              "maxItems": 20,
               "type": "array"
+            },
+            "run": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "goAhead": {
+                      "properties": {
+                        "baseBranch": {
+                          "anyOf": [
+                            {
+                              "maxLength": 256,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            { "type": "null" }
+                          ],
+                          "description": "The branch every ticket branches from; null when none was given."
+                        },
+                        "givenAt": {
+                          "description": "When `mission start` recorded the go-ahead, as an ISO 8601 UTC time.",
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "subset": {
+                          "anyOf": [
+                            {
+                              "items": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "maxItems": 200,
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            { "type": "null" }
+                          ],
+                          "description": "The tickets the go-ahead covers; null means the whole scope."
+                        },
+                        "trustedLogins": {
+                          "description": "Review logins whose threads remediation may fix.",
+                          "items": {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 50,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "givenAt",
+                        "trustedLogins",
+                        "baseBranch",
+                        "subset"
+                      ],
+                      "type": "object"
+                    },
+                    "settled": {
+                      "items": {
+                        "properties": {
+                          "action": {
+                            "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "headSha": {
+                            "anyOf": [
+                              {
+                                "maxLength": 64,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "The pull request head when it was settled; null without a pull request."
+                          },
+                          "holds": {
+                            "description": "True while the ticket still reports the same action and pull request head; only a holding item is left out of `next`.",
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "settledAt": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "ticket": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ticket",
+                          "action",
+                          "headSha",
+                          "reason",
+                          "settledAt",
+                          "holds"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 200,
+                      "type": "array"
+                    }
+                  },
+                  "required": ["goAhead", "settled"],
+                  "type": "object"
+                },
+                { "type": "null" }
+              ],
+              "description": "The stored go-ahead, including the trusted review logins, and the settled items with their free-text reasons. Absent from a flight-rules that predates it."
             },
             "scope": {
               "properties": {
-                "id": { "maxLength": 64, "minLength": 1, "type": "string" },
+                "id": { "maxLength": 200, "minLength": 1, "type": "string" },
                 "kind": { "enum": ["epic", "initiative"], "type": "string" },
                 "title": { "maxLength": 500, "minLength": 1, "type": "string" }
               },
@@ -731,16 +879,17 @@
               "items": {
                 "properties": {
                   "action": {
-                    "enum": [
-                      "start",
-                      "merge",
-                      "remediate",
-                      "close",
-                      "wait",
-                      "human",
-                      "none"
-                    ],
+                    "description": "Open on the wire: a value outside `missionActions` is read as not actionable.",
+                    "maxLength": 64,
+                    "minLength": 1,
                     "type": "string"
+                  },
+                  "excludedBy": {
+                    "anyOf": [
+                      { "maxLength": 32, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ],
+                    "description": "Why `next` leaves the item out. Absent from a flight-rules that predates it."
                   },
                   "pr": {
                     "anyOf": [
@@ -791,7 +940,7 @@
                     "items": {
                       "properties": {
                         "code": {
-                          "description": "Open on the wire; flight-rules documents its enum separately.",
+                          "description": "Open on the wire: a code outside `missionReasonCodes` shows as itself.",
                           "maxLength": 64,
                           "minLength": 1,
                           "type": "string"
@@ -807,16 +956,17 @@
                   "ticket": {
                     "properties": {
                       "epicId": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "id": {
-                        "maxLength": 64,
+                        "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
                       },
                       "status": {
+                        "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
                         "type": "string"
                       },
@@ -829,7 +979,12 @@
                     "required": ["id", "title", "status", "epicId"],
                     "type": "object"
                   },
-                  "wave": { "maximum": 1000, "minimum": 0, "type": "integer" }
+                  "wave": {
+                    "description": "Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.",
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
                 },
                 "required": ["ticket", "wave", "action", "pr", "reasons"],
                 "type": "object"
@@ -837,11 +992,7 @@
               "maxItems": 200,
               "type": "array"
             },
-            "v": {
-              "const": 1,
-              "description": "The flight-rules v1 JSON version. A reader ignores any other value.",
-              "type": "number"
-            },
+            "v": { "const": 1, "type": "number" },
             "warnings": {
               "items": { "maxLength": 500, "type": "string" },
               "maxItems": 50,
@@ -873,6 +1024,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "examples": ["1.1"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

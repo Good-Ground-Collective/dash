@@ -53,6 +53,8 @@ export interface MissionBucket {
 
 /** A ticket that is waiting on the viewer. */
 export interface MissionWaiting {
+  /** The ticket's id as flight-rules wrote it, which stays unique when two repositories share a number. */
+  id: string;
   reference: string;
   title: string;
 }
@@ -62,6 +64,16 @@ export interface MissionNextAction {
   action: string;
   label: string;
   items: { key: string; text: string; title: string }[];
+}
+
+/** An item whose action Dash has no word for: shown with the action as flight-rules wrote it, and counted as neither the agent's work nor yours. */
+export interface MissionUnlistedItem {
+  /** The ticket's id as flight-rules wrote it. */
+  id: string;
+  reference: string;
+  title: string;
+  action: string;
+  pullReference: string | null;
 }
 
 /** A pull request and where it stands under the merge policy. */

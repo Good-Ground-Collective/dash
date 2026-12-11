@@ -18,6 +18,7 @@ const scenarioSchema = z.enum([
   'none',
   'running',
   'waiting',
+  'unlisted',
   'complete',
   'initiative',
 ]);
@@ -34,7 +35,7 @@ const epic = { id: '41', title: 'Sync queue' };
 /**
  * The mission `ObjectivesStub` serves over the Sign-in with passkeys epic. `POST /objectives/__stub/mission?name=`
  * picks `none`, `running`, `waiting` (a held pull request waits on you, with the wave boundary question open from
- * its session) or `complete`. `initiative` instead runs a mission over the Public launch initiative, and the epic then has none. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
+ * its session) `unlisted` (the `waiting` mission plus an item whose action Dash has no words for, with a 183-character `owner/repo#n` id from another repository) or `complete`. `initiative` instead runs a mission over the Public launch initiative, and the epic then has none. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
  * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST /objectives/__stub/mission-stop-expired` marks it expired.
  */
 export class ObjectivesMissionStub {
@@ -193,6 +194,9 @@ export class ObjectivesMissionStub {
       blocked: [ObjectivesMissionStub.blockedItem()],
     };
     if (scenario === 'waiting') return waiting;
+    if (scenario === 'unlisted') {
+      return { ...waiting, inFlight: [MissionStubItems.unlisted()] };
+    }
     return { ...waiting, ...ObjectivesMissionStub.workingItems() };
   }
 

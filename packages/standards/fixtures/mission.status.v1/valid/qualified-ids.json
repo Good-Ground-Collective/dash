@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "epic",
+      "id": "442"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "epic",
+        "id": "442",
+        "title": "Clear the decks"
+      },
+      "epicInFlight": "442",
+      "complete": false,
+      "next": ["close", "start"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 2,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 2,
+        "done": 1
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "443",
+            "title": "Accept new shapes",
+            "status": "todo",
+            "epicId": "442"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "Every blocker is done."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "inFlight": [
+        {
+          "ticket": {
+            "id": "442",
+            "title": "Clear the decks",
+            "status": "in-progress",
+            "epicId": "442"
+          },
+          "wave": 0,
+          "action": "close",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "epic-complete",
+              "detail": "Every ticket of the epic is done and the epic is still open."
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "Example/Gadgets#841",
+            "title": "Close a stale ticket",
+            "status": "in-review",
+            "epicId": "Example/Gadgets#820"
+          },
+          "wave": 0,
+          "action": "close",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "closed-with-stale-status",
+              "detail": "The ticket is closed but still carries status:in-review."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "Example/Gadgets#842",
+            "title": "Wire the gadget",
+            "status": "todo",
+            "epicId": "Example/Gadgets#820"
+          },
+          "wave": 1,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "other-repository",
+              "detail": "The ticket lives in another repository, so this checkout cannot act on it."
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "Example-Organisation-With-A-Long-Name-3/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#1234567",
+            "title": "Ticket in a repository with a very long name",
+            "status": "todo",
+            "epicId": "Example-Organisation-With-A-Long-Name-3/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#1234567"
+          },
+          "wave": 1,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "other-repository",
+              "detail": "The ticket lives in another repository, so this checkout cannot act on it."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "done": [
+        {
+          "ticket": {
+            "id": "440",
+            "title": "Fix cross-repository ids",
+            "status": "done",
+            "epicId": "442"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "The ticket is done."
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "cycles": [["Example/Gadgets#842", "Example/Gadgets#843"]],
+      "crossEpicEdges": [
+        {
+          "ticket": "Example/Gadgets#842",
+          "ticketEpic": "Example/Gadgets#820",
+          "blockedBy": "443",
+          "blockerEpic": "442",
+          "justification": null
+        },
+        {
+          "ticket": "443",
+          "ticketEpic": "442",
+          "blockedBy": "Example-Organisation-With-A-Long-Name-3/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#1234567",
+          "blockerEpic": "Example-Organisation-With-A-Long-Name-3/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr#1234567",
+          "justification": "Needs the other repository first."
+        }
+      ],
+      "warnings": [],
+      "run": null
+    }
+  }
+}

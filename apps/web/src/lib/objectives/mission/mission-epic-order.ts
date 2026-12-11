@@ -4,18 +4,22 @@ import type {
   MissionEpicRow,
   MissionEpicState,
 } from '#lib/objectives/mission/mission-rows.ts';
+import { MissionEpicMatch } from '#lib/objectives/mission/mission-epic-match.ts';
+import { MissionEpicReference } from '#lib/objectives/mission/mission-epic-reference.ts';
 import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import { MissionWording } from '#lib/objectives/mission/mission-wording.ts';
 
 interface EpicGroup {
   id: string;
   key: string;
+  url: string | null;
   title: string | null;
   href: string | null;
   members: BucketedItem[];
   done: number;
   finished: boolean;
   hasTickets: boolean;
+  claims: boolean;
 }
 
 /** The epics of an initiative mission as Epic order lists them: the initiative's own order, one Now, the first open one after it Next. */
@@ -29,7 +33,10 @@ export class MissionEpicOrder {
     const { epicInFlight } = props;
     const epics = MissionEpicOrder.groups(props);
     const nowIndex = epics.findIndex(
-      ({ key, hasTickets }) => hasTickets && key === epicInFlight,
+      (epic) =>
+        epic.hasTickets &&
+        epicInFlight !== null &&
+        MissionEpicMatch.holds(epic, epicInFlight),
     );
     const nextKey =
       nowIndex < 0
@@ -51,7 +58,7 @@ export class MissionEpicOrder {
       return {
         id: epic.id,
         key: epic.key,
-        reference: MissionWording.reference(epic.key),
+        reference: MissionEpicReference.of(epic, props.repository),
         title: epic.title,
         href: epic.href,
         state,
@@ -68,17 +75,7 @@ export class MissionEpicOrder {
     });
   }
 
-  /** The matching key of an epic URL: the issue number or the Jira key it ends in. */
-  private static trailingKey(url: string): string {
-    return (
-      url
-        .replace(/[?#].*$/u, '')
-        .split('/')
-        .findLast((part) => part !== '') ?? url
-    );
-  }
-
-  /** The initiative's epics in its order, then any epic the status names that Dash doesn't list, each with its items. An epic key belongs to one epic only, so two epics numbered alike never claim the same tickets. */
+  /** The initiative's epics in its order, then any epic the status names that Dash doesn't list, each with its items. A bare epic id belongs to one epic only, so two epics numbered alike never claim the same tickets; a qualified id names its epic exactly. */
   private static groups(props: {
     initiative: InitiativeObjective;
     items: BucketedItem[];
@@ -88,34 +85,37 @@ export class MissionEpicOrder {
     const claimants = MissionEpicOrder.claimants({ initiative, repository });
     const known = initiative.epics.map((epic) => ({
       id: epic.id,
-      key: MissionEpicOrder.trailingKey(epic.url),
+      key: MissionEpicMatch.trailingKey(epic.url),
+      url: epic.url,
       title: epic.title,
       href: `/objectives/${encodeURIComponent(epic.id)}`,
       claims: claimants.has(epic.id),
       closed: epic.status === 'done',
     }));
-    const knownKeys = new Set(known.map(({ key }) => key));
     const unknown = [
       ...new Set(
         items
           .map(({ item }) => item.ticket.epicId)
-          .filter((id) => !knownKeys.has(id)),
+          .filter(
+            (id) => !known.some((epic) => MissionEpicMatch.names(epic, id)),
+          ),
       ),
     ]
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       .map((key) => ({
         id: `unlisted:${key}`,
         key,
+        url: null,
         title: null,
         href: null,
         claims: true,
         closed: false,
       }));
 
-    return [...known, ...unknown].map(({ claims, closed, ...epic }) => {
-      const members = claims
-        ? items.filter(({ item }) => item.ticket.epicId === epic.key)
-        : [];
+    return [...known, ...unknown].map(({ closed, ...epic }) => {
+      const members = items.filter(({ item }) =>
+        MissionEpicMatch.holds(epic, item.ticket.epicId),
+      );
       const done = members.filter(({ bucket }) => bucket === 'done').length;
       return {
         ...epic,
@@ -134,7 +134,7 @@ export class MissionEpicOrder {
   }): Set<string> {
     const owner = new Map<string, { id: string; inRepository: boolean }>();
     for (const epic of props.initiative.epics) {
-      const key = MissionEpicOrder.trailingKey(epic.url);
+      const key = MissionEpicMatch.trailingKey(epic.url);
       const inRepository =
         props.repository !== null &&
         epic.url.startsWith(`https://github.com/${props.repository}/`);

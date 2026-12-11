@@ -34,7 +34,7 @@ func envelope(record Record, stdout []byte, now time.Time) (standards.MissionSta
 		payload.Repository = &record.Repository
 	}
 	message := standards.MissionStatusV1{
-		ID: messageid.New(), Kind: "mission.status", SchemaVersion: "1.0",
+		ID: messageid.New(), Kind: "mission.status", SchemaVersion: standards.MissionStatusV1Version,
 		EmittedAt: now.UTC(), Payload: payload,
 	}
 

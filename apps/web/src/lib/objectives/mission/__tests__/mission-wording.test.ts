@@ -1,32 +1,13 @@
+import {
+  missionActions,
+  missionReasonCodes,
+} from '@good-ground-collective/agentic-communication-standards';
 import { describe, expect, it } from 'vitest';
 import { MissionWording } from '#lib/objectives/mission/mission-wording.ts';
 
-const codes = [
-  'policy-never',
-  'not-open',
-  'draft',
-  'hold-label',
-  'no-reviewer-verdict',
-  'verdict-not-approved',
-  'verdict-stale',
-  'checks-pending',
-  'checks-failed',
-  'checks-truncated',
-  'unresolved-threads',
-  'conflicting',
-  'merge-state-unknown',
-  'merge-state-blocked',
-  'behind',
-  'policy-ready',
-  'ready-to-start',
-  'ticket-done',
-  'no-open-pr',
-  'in-review-without-pr',
-  'external-blocker',
-  'epic-not-in-flight',
-  'waiting-on-blocker',
-  'merged-pending-close',
-];
+const codes: readonly string[] = missionReasonCodes;
+
+const labelled = missionActions.filter((action) => action !== 'none');
 
 describe('MissionWording.reason', () => {
   it.each(codes)('says %s in words rather than as its code', (code) => {
@@ -41,6 +22,31 @@ describe('MissionWording.reason', () => {
 
   it('shows a code it does not know as itself', () => {
     expect(MissionWording.reason('stale-branch')).toBe('stale-branch');
+  });
+});
+
+describe('MissionWording.actionLabel', () => {
+  it.each(labelled)('says %s as a verb rather than as itself', (action) => {
+    expect(MissionWording.actionLabel(action)).not.toBe(action);
+  });
+
+  it('shows an action it does not know as itself', () => {
+    expect(MissionWording.actionLabel('abandon')).toBe('abandon');
+  });
+});
+
+describe('MissionWording.reference', () => {
+  it.each([
+    ['412', null, '#412'],
+    [412, null, '#412'],
+    ['DL-11', 'orchard/sync', 'DL-11'],
+    ['orchard/sync#842', 'orchard/sync', '#842'],
+    ['Orchard/Sync#842', 'orchard/sync', '#842'],
+    ['acme/api#9', 'orchard/sync', 'api#9'],
+    ['acme/api#9', null, 'api#9'],
+    ['orchard/sync-tools#9', 'orchard/sync', 'sync-tools#9'],
+  ])('shows %j in %j as %j', (id, repository, expected) => {
+    expect(MissionWording.reference(id, repository)).toBe(expected);
   });
 });
 

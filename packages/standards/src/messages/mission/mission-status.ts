@@ -5,52 +5,37 @@ import {
   harnessName,
   identifier,
 } from '#src/messages/agent/agent-identifiers.js';
+import {
+  missionDetailSchema,
+  missionIdSchema,
+  missionItemSchema,
+  missionPullSchema,
+  missionRunViewSchema,
+  missionScopeKindSchema,
+  missionSettledViewSchema,
+  missionSnapshotSchema,
+} from '#src/messages/mission/mission-status-writer.js';
+import {
+  missionActionLimit,
+  missionBucketLimit,
+  missionNextLimit,
+  missionReasonCodeLength,
+  missionReasonLimit,
+  missionSettledLimit,
+} from '#src/messages/mission/mission-vocabulary.js';
 
-/** What a mission runs over. */
-export const missionScopeKinds = ['epic', 'initiative'] as const;
+const missionAction = z
+  .string()
+  .min(1)
+  .max(missionActionLimit)
+  .describe(
+    'Open on the wire: a value outside `missionActions` is read as not actionable.',
+  );
 
-/** The one thing a mission item asks for next. `none` means nothing is left for an agent to do. */
-export const missionActions = [
-  'start',
-  'merge',
-  'remediate',
-  'close',
-  'wait',
-  'human',
-  'none',
-] as const;
-
-/** A ticket's status, normalized across GitHub and Jira. */
-export const missionTicketStatuses = [
-  'todo',
-  'in-progress',
-  'in-review',
-  'done',
-] as const;
-
-/** The most items one bucket carries. */
-export const missionBucketLimit = 200;
-
-const ticketId = z.string().min(1).max(64);
-
-const missionItem = z.object({
-  ticket: z.object({
-    id: ticketId,
-    title: z.string().min(1).max(500),
-    status: z.enum(missionTicketStatuses),
-    epicId: ticketId,
-  }),
-  wave: z.number().int().min(0).max(1000),
-  action: z.enum(missionActions),
-  pr: z
-    .object({
-      number: z.number().int().min(1).max(2147483647),
-      url: z.string().min(1).max(512),
-      state: z.string().min(1).max(32),
-      isDraft: z.boolean(),
-      headSha: z.string().min(1).max(64),
-      baseRefName: z.string().min(1).max(256),
-    })
+const wireItem = missionItemSchema.extend({
+  action: missionAction,
+  pr: missionPullSchema
+    .extend({ state: z.string().min(1).max(32) })
     .nullable()
     .describe('Null when no pull request matches the ticket.'),
   reasons: z
@@ -59,24 +44,71 @@ const missionItem = z.object({
         code: z
           .string()
           .min(1)
-          .max(64)
+          .max(missionReasonCodeLength)
           .describe(
-            'Open on the wire; flight-rules documents its enum separately.',
+            'Open on the wire: a code outside `missionReasonCodes` shows as itself.',
           ),
-        detail: z.string().max(200),
+        detail: missionDetailSchema,
       }),
     )
-    .max(8),
+    .max(missionReasonLimit),
+  excludedBy: z
+    .string()
+    .min(1)
+    .max(32)
+    .nullable()
+    .optional()
+    .describe(
+      'Why `next` leaves the item out. Absent from a flight-rules that predates it.',
+    ),
 });
 
-const bucket = z.array(missionItem).max(missionBucketLimit);
+const wireBucket = z.array(wireItem).max(missionBucketLimit);
 
 const count = z.number().int().min(0).max(100000);
+
+const wireRun = missionRunViewSchema
+  .extend({
+    settled: z
+      .array(missionSettledViewSchema.extend({ action: missionAction }))
+      .max(missionSettledLimit),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    'The stored go-ahead, including the trusted review logins, and the settled items with their free-text reasons. Absent from a flight-rules that predates it.',
+  );
+
+const wireStatus = missionSnapshotSchema
+  .extend({
+    next: z
+      .array(missionAction)
+      .max(missionNextLimit)
+      .describe('The agent actions present, sorted.'),
+    counts: z.object({
+      startable: count,
+      inFlight: count,
+      mergeable: count,
+      awaitingHuman: count,
+      blocked: count,
+      done: count,
+    }),
+    startable: wireBucket,
+    inFlight: wireBucket,
+    mergeable: wireBucket,
+    awaitingHuman: wireBucket,
+    blocked: wireBucket,
+    done: wireBucket,
+    run: wireRun,
+  })
+  .describe(
+    'The flight-rules `mission status` v1 JSON. Unknown fields are stripped.',
+  );
 
 /** One snapshot of a mission, as `flight-rules mission status` printed it, plus the session it was taken for. */
 export const missionStatus = new MessageDefinition({
   kind: 'mission.status',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.',
@@ -91,64 +123,11 @@ export const missionStatus = new MessageDefinition({
       .describe('The repository the mission ran in, as `owner/name`.'),
     scope: z
       .object({
-        kind: z.enum(missionScopeKinds),
-        id: ticketId,
+        kind: missionScopeKindSchema,
+        id: missionIdSchema,
       })
       .describe('What the snapshot was taken over.'),
-    status: z
-      .object({
-        v: z
-          .literal(1)
-          .describe(
-            'The flight-rules v1 JSON version. A reader ignores any other value.',
-          ),
-        scope: z.object({
-          kind: z.enum(missionScopeKinds),
-          id: ticketId,
-          title: z.string().min(1).max(500),
-        }),
-        epicInFlight: ticketId
-          .nullable()
-          .describe('The epic the mission works now, null when none is open.'),
-        complete: z.boolean().describe('True when every ticket is in `done`.'),
-        next: z
-          .array(z.enum(missionActions))
-          .max(missionActions.length)
-          .describe('The agent actions present, sorted.'),
-        counts: z.object({
-          startable: count,
-          inFlight: count,
-          mergeable: count,
-          awaitingHuman: count,
-          blocked: count,
-          done: count,
-        }),
-        startable: bucket,
-        inFlight: bucket,
-        mergeable: bucket,
-        awaitingHuman: bucket,
-        blocked: bucket,
-        done: bucket,
-        cycles: z
-          .array(z.array(ticketId).max(missionBucketLimit))
-          .max(50)
-          .describe('Each entry lists the ticket ids of one dependency cycle.'),
-        crossEpicEdges: z
-          .array(
-            z.object({
-              ticket: ticketId,
-              ticketEpic: ticketId,
-              blockedBy: ticketId,
-              blockerEpic: ticketId.nullable(),
-              justification: z.string().max(1000).nullable(),
-            }),
-          )
-          .max(missionBucketLimit),
-        warnings: z.array(z.string().max(500)).max(50),
-      })
-      .describe(
-        'The flight-rules `mission status` v1 JSON. Unknown fields are stripped.',
-      ),
+    status: wireStatus,
   }),
 });
 

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "epic",
+      "id": "41"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "epic",
+        "id": "41",
+        "title": "Sync queue"
+      },
+      "epicInFlight": null,
+      "complete": false,
+      "next": ["close"],
+      "counts": {
+        "startable": 0,
+        "inFlight": 1,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 0,
+        "done": 2
+      },
+      "startable": [],
+      "inFlight": [
+        {
+          "ticket": {
+            "id": "41",
+            "title": "Sync queue",
+            "status": "todo",
+            "epicId": "41"
+          },
+          "wave": 0,
+          "action": "close",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "epic-complete",
+              "detail": "every ticket of epic 41 is done; the epic is still open"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [],
+      "done": [
+        {
+          "ticket": {
+            "id": "1",
+            "title": "Ticket 1",
+            "status": "done",
+            "epicId": "41"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "ticket is done"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "2",
+            "title": "Ticket 2",
+            "status": "done",
+            "epicId": "41"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "ticket is done"
+            }
+          ],
+          "excludedBy": "subset"
+        }
+      ],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "warnings": [],
+      "run": {
+        "goAhead": {
+          "givenAt": "2026-12-10T00:00:00Z",
+          "trustedLogins": ["review-bot[bot]"],
+          "baseBranch": "main",
+          "subset": ["1"]
+        },
+        "settled": []
+      }
+    }
+  }
+}

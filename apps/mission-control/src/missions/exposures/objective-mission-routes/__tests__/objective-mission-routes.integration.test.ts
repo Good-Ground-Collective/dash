@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
+import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import {
   missionIds,
   MissionStatusFixtures,
@@ -163,5 +165,46 @@ describe('GET /objectives/:id/mission Jira matching', () => {
 
     expect(epic.body).toMatchObject({ mission: { repository: null } });
     expect(idea.body).toMatchObject({ mission: { repository: null } });
+  });
+});
+
+describe('GET /objectives/:id/mission after a report with new flight-rules values', () => {
+  it('answers the stored snapshot with its unknown action and 200-character qualified ids', async () => {
+    const report = MissionStatusFixtures.futureMessage();
+    await served.trackObjectives({ provider: 'github', epics: [widgetsEpic] });
+
+    const stored = await served.report({
+      reporterName: 'desk-bench',
+      authorization: await served.keyFor(bench),
+      body: MissionStatusFixtures.asPrinted(report),
+    });
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(stored).toEqual({ statusCode: 200, body: { outcome: 'stored' } });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      mission: { status: report.payload.status },
+    });
+    expect(response.body).toMatchObject({
+      mission: {
+        status: {
+          run: { goAhead: { trustedLogins: ['review-bot[bot]'] } },
+          startable: [{ excludedBy: null }],
+        },
+      },
+    });
+    const { mission } = z
+      .object({
+        mission: z.object({
+          status: z.object({
+            startable: z.tuple(
+              [z.object({ ticket: z.object({ id: z.string() }) })],
+              z.json(),
+            ),
+          }),
+        }),
+      })
+      .parse(response.body);
+    expect(mission.status.startable[0].ticket.id).toHaveLength(200);
   });
 });

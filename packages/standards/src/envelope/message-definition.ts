@@ -25,6 +25,7 @@ export class MessageDefinition<
     this.schema = envelopeSchema({
       kind: props.kind,
       major: version.slice(0, version.indexOf('.')),
+      version,
       payload: props.payload,
     });
   }

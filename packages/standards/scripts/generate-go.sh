@@ -48,6 +48,7 @@ for schema in "$root"/schemas/*.json; do
     exit 1
   }
   strictness=$(jq -c .rules <<<"$derived")
+  version=$(jq -er '.properties.schemaVersion.examples[0]' "$schema")
   [[ $strictness != *'`'* ]] || {
     echo "generate-go.sh: the strictness of $name contains a backquote" >&2
     exit 1
@@ -63,6 +64,9 @@ for schema in "$root"/schemas/*.json; do
 package standards
 
 import "sync"
+
+// ${type}Version is the \`<major>.<minor>\` version of this message kind that Dash writes.
+const ${type}Version = "$version"
 
 var strict$type = sync.OnceValues(func() (*strictness, error) {
 	return loadStrictness(\`$strictness\`)

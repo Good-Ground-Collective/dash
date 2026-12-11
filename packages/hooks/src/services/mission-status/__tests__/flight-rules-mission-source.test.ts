@@ -54,6 +54,21 @@ describe('FlightRulesMissionSource reading a status', () => {
     expect(snapshot.cycles).toEqual([['1', '2', '1']]);
   });
 
+  it('keeps an action Dash does not list, qualified ids, excludedBy and the run', async () => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.printsText(FakeFlightRules.printedFutureStatus());
+
+    const snapshot = await new FlightRulesMissionSource().read(request);
+
+    expect(snapshot).toEqual(FakeFlightRules.futureStatus());
+    expect(snapshot.next).toEqual(['abandon', 'start']);
+    expect(snapshot.inFlight[0]?.action).toBe('abandon');
+    expect(snapshot.blocked[0]?.ticket.id).toHaveLength(148);
+    expect(snapshot.run?.goAhead.trustedLogins).toEqual(['review-bot[bot]']);
+    expect(snapshot.run?.settled[0]?.action).toBe('abandon');
+    expect(snapshot.inFlight[0]?.excludedBy).toBeNull();
+  });
+
   it('reports a missing executable as not installed', async () => {
     fake = await FakeFlightRules.uninstalled(directory);
 

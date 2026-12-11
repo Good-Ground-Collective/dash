@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.status",
+  "id": "4e8a1c7d-2b6f-4d93-9a15-7c0e3f5b8d21",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "harness": "claude-code",
+    "repository": "example/widgets",
+    "scope": {
+      "kind": "initiative",
+      "id": "12"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "initiative",
+        "id": "12",
+        "title": "Launch"
+      },
+      "epicInFlight": "Other-Org/Flight-Rules#442",
+      "complete": false,
+      "next": ["start"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 0,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 3,
+        "done": 0
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "7",
+            "title": "Ticket 7",
+            "status": "todo",
+            "epicId": "Other-Org/Flight-Rules#442"
+          },
+          "wave": 0,
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "wave 0, no open blocker, epic is in flight"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "inFlight": [],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "9",
+            "title": "Ticket 9",
+            "status": "todo",
+            "epicId": "41"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "epic-not-in-flight",
+              "detail": "epic 41 is not the epic in flight (Other-Org/Flight-Rules#442)"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "Other-Org/Flight-Rules#7",
+            "title": "Ticket Other-Org/Flight-Rules#7",
+            "status": "todo",
+            "epicId": "Other-Org/Flight-Rules#442"
+          },
+          "wave": 0,
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "other-repository",
+              "detail": "ticket Other-Org/Flight-Rules#7 lives in another repository, so it cannot be started from this checkout"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "Other-Org/Flight-Rules#8",
+            "title": "Ticket Other-Org/Flight-Rules#8",
+            "status": "in-review",
+            "epicId": "Other-Org/Flight-Rules#442"
+          },
+          "wave": 1,
+          "action": "none",
+          "pr": {
+            "number": 77,
+            "url": "https://github.com/orchard/sync/pull/77",
+            "state": "open",
+            "isDraft": false,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "baseRefName": "main"
+          },
+          "reasons": [
+            {
+              "code": "other-repository",
+              "detail": "ticket Other-Org/Flight-Rules#8 lives in another repository, so this checkout cannot act on it"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "done": [],
+      "cycles": [],
+      "crossEpicEdges": [
+        {
+          "ticket": "9",
+          "ticketEpic": "41",
+          "blockedBy": "Other-Org/Flight-Rules#7",
+          "blockerEpic": "Other-Org/Flight-Rules#442",
+          "justification": null
+        }
+      ],
+      "warnings": [],
+      "run": null
+    }
+  }
+}

@@ -448,34 +448,63 @@ Rule the schema does not enforce, because wire schemas avoid refinements (see Ke
 
 `mission.status` (`missionStatus`) reports where an orchestrator's mission stands on the epic or initiative it runs over: one snapshot, as `flight-rules mission status <kind> <id>` printed it, plus the session, harness, repository and scope it was taken for. It is its own message, not a mailbox envelope; a forwarder posts it to Mission Control's `POST /api/agents/:reporterName/missions`.
 
-| Field        | Required | What it holds                                                                                             |
-| ------------ | -------- | --------------------------------------------------------------------------------------------------------- |
-| `sessionId`  | yes      | The harness session that took the snapshot. The v1 JSON carries no session id, so it travels beside it    |
-| `harness`    | yes      | The harness name, with the same rules as on `agent.heartbeat`                                             |
-| `repository` | no       | `owner/name`, 1 to 256 characters                                                                         |
-| `scope`      | yes      | `{ kind, id }`: `kind` is one of `missionScopeKinds` (`epic` or `initiative`), `id` is 1 to 64 characters |
-| `status`     | yes      | The `flight-rules mission status` v1 JSON, below                                                          |
+| Field        | Required | What it holds                                                                                              |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session that took the snapshot. The v1 JSON carries no session id, so it travels beside it     |
+| `harness`    | yes      | The harness name, with the same rules as on `agent.heartbeat`                                              |
+| `repository` | no       | `owner/name`, 1 to 256 characters                                                                          |
+| `scope`      | yes      | `{ kind, id }`: `kind` is one of `missionScopeKinds` (`epic` or `initiative`), `id` is 1 to 200 characters |
+| `status`     | yes      | The `flight-rules mission status` v1 JSON, below                                                           |
 
 The `status` shape mirrors `flight-rules mission status` v1 (flight-rules#352): `v` (the literal `1`), `scope` (`{ kind, id, title }`), `epicInFlight`, `complete`, `next`, `counts`, six buckets of mission items (`startable`, `inFlight`, `mergeable`, `awaitingHuman`, `blocked`, `done`), `cycles`, `crossEpicEdges` and `warnings`. Each mission item is `{ ticket: { id, title, status, epicId }, wave, action, pr, reasons }`, with `pr` null when no pull request matches.
 
-- `action` is one of `missionActions` and ticket `status` one of `missionTicketStatuses`. Both are closed enums. `reasons[].code` is an open string of 1 to 64 characters, because flight-rules documents its enum separately.
+- `action` and each `next` entry are open strings of 1 to 64 characters. `missionActions` lists the values flight-rules reports today, for words and filters, but a snapshot carrying another one is stored and shown, so the next action flight-rules adds does not drop the snapshot. A reader treats an action it does not list as not actionable: not agent work and not human work. Ticket `status` is one of `missionTicketStatuses`, a closed enum. `reasons[].code` is an open string of 1 to 64 characters. `missionReasonCodes` lists the codes flight-rules reports today, and the wire accepts others.
+- Ids (`ticket.id`, `ticket.epicId`, `epicInFlight`, `scope.id`, the entries of `cycles` and the ids in `crossEpicEdges`) are 1 to 200 characters. flight-rules writes a bare number for an issue in the repository it is configured for and `owner/repo#n` for an issue anywhere else, so a reader matches an epic by either form and shortens a qualified id for display only when it knows the repository it came from. The case of `owner` and `repo` may differ from the issue's URL.
+- A `close` item whose `ticket.id` equals its `epicId` is the epic itself, ready to close (reason `epic-complete`).
+- `excludedBy` on each item (`missionExclusions`: `settled` or `subset`, open on the wire) and the top-level `run` are part of the message, both optional and `run` nullable, so a snapshot from a flight-rules that predates them stays valid. `run` is `{ goAhead: { givenAt, trustedLogins, baseBranch, subset }, settled: [{ ticket, action, headSha, reason, settledAt, holds }] }`. The action of a settled item is open like any other. The `run` **travels**: the bench daemon and the hooks relay forward the go-ahead's trusted review logins and the free-text settle reasons to Mission Control, which stores them with the snapshot and serves them to the signed-in owner of the mission.
+- `mission.status` is at 1.1: widening `action`, `next` and the id length, and the optional `run` and `excludedBy`, only accept more input, so it is a minor bump, and the 1.0 definition was edited in place. A previously published reader strips `run` and `excludedBy`, and still reads a 1.1 message that uses neither. A 1.0 reader rejects a snapshot with an action it does not list, or an id over 64 characters, as a whole, so the standards package and the readers that parse it are released before flight-rules sends one.
 - A reader must ignore a snapshot whose `status.v` is not 1. The schema rejects it; a renamed or removed flight-rules field bumps `v`, while an added field is a minor change, so unknown fields are stripped, not rejected.
 - `epicInFlight` is also null when no epic has open tickets.
 
+### One definition for the reader and the writer
+
+The package holds the complete output of `flight-rules mission status`, in two forms built from the same pieces, in `src/messages/mission/`:
+
+- **Vocabulary** (`mission-vocabulary.ts`): `missionScopeKinds`, `missionActions`, `missionAgentActions`, `missionTicketStatuses`, `missionBuckets`, `missionPullStates`, `missionExclusions`, `missionMergeBlockerCodes`, `missionReasonCodes` and every limit (`missionBucketLimit`, `missionIdLimit`, `missionReasonLimit`, `missionDetailLimit`, `missionWarningLimit`, `missionWarningLength`, `missionCycleLimit`, `missionWaveLimit`, `missionTitleLimit`, `missionJustificationLength`, `missionTrustedLoginLimit`, `missionTrustedLoginLength`, `missionSubsetLimit`, `missionSettledLimit`, `missionSettleReasonLength`, `missionActionLimit`, `missionNextLimit`, `missionReasonCodeLength`).
+- **Reader**: `missionStatus`, the message above. It accepts an action or reason code it does not list, a pull request state of any kind, and a reason list that may be empty, so a flight-rules newer than the reader never makes it drop a snapshot. This is the only definition in `messageRegistry`, the JSON Schema and the generated Go.
+- **Writer**: `missionSnapshotSchema`, the exact output of `flight-rules mission status`, with `missionItemSchema`, `missionCrossEpicEdgeSchema`, `missionGoAheadSchema`, `missionSettledItemSchema`, `missionSettledViewSchema`, `missionRunViewSchema`, `missionActionSchema`, `missionReasonCodeSchema` and the types `MissionSnapshot`, `MissionItem`, `MissionCrossEpicEdge`, `MissionGoAhead`, `MissionSettledItem`, `MissionSettledView`, `MissionRunView`, `MissionAction` and `MissionReasonCode`. Every action, code, state and bound is a known one and every field is required, and the inferred types are literal unions. A writer validates what it prints against this schema without restating a list, a limit or a shape. It is never sent anywhere and is not in the registry.
+
+flight-rules pins a published version of this package and imports from the package root, for example `import { missionSnapshotSchema, missionActions, missionBucketLimit } from '@good-ground-collective/agentic-communication-standards'`. The exports need nothing from Dash and resolve from the published package. The only mission value flight-rules keeps is its own configuration default for tickets in flight at once.
+
+To add a reason code or an action:
+
+1. Add it to `mission-vocabulary.ts` here. The reader already accepts it, so Dash keeps working, and the web app's wording test fails until the Mission panel has words for it.
+2. Merge and release the standards package (a minor version; see [The package version](#the-package-version)).
+3. Only then bump the pin in flight-rules and let it write the new value.
+
+Widening a limit follows the same order. Narrowing one, or making a reader's field required, is a major change.
+
 Limits, so Mission Control can size the largest body with `JsonSizeBound`:
 
-| Field                    | Limit                        |
-| ------------------------ | ---------------------------- |
-| each of the six buckets  | 200 items                    |
-| `reasons` per item       | 8 entries                    |
-| `warnings`               | 50 entries                   |
-| `cycles`                 | 50 cycles of at most 200 ids |
-| `crossEpicEdges`         | 200 entries                  |
-| ticket and scope `title` | 500 characters               |
-| `reasons[].detail`       | 200 characters               |
-| `justification`          | 1,000 characters             |
-| `warnings[]`             | 500 characters               |
-| ids                      | 64 characters                |
+| Field                       | Limit                               |
+| --------------------------- | ----------------------------------- |
+| each of the six buckets     | 200 items                           |
+| `reasons` per item          | 8 entries                           |
+| `warnings`                  | 50 entries                          |
+| `cycles`                    | 50 cycles of at most 200 ids        |
+| `crossEpicEdges`            | 200 entries                         |
+| ticket and scope `title`    | 500 characters                      |
+| `reasons[].detail`          | 200 characters                      |
+| `justification`             | 1,000 characters                    |
+| `warnings[]`                | 500 characters                      |
+| ids                         | 200 characters                      |
+| `action`, `next[]`          | 64 characters                       |
+| `next`                      | 20 entries                          |
+| `run.goAhead.trustedLogins` | 50 logins of at most 100 characters |
+| `run.goAhead.subset`        | 200 ids                             |
+| `run.settled`               | 200 entries                         |
+| `run.settled[].reason`      | 500 characters                      |
+| `excludedBy`                | 32 characters                       |
 
 ## Adding a message
 
