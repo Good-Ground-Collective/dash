@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
-  NeedsYouItemNotDismissableError,
   NeedsYouItemNotFoundError,
   NeedsYouItemNotYoursError,
 } from '#src/agents/errors.ts';
@@ -17,7 +16,7 @@ const publishingNeedsYouDismissalPropsSchema = z.object({
 });
 
 export interface NeedsYouDismissal {
-  /** Clears a lost agent's item for good, the one the Agents page offers Dismiss on and Needs you does not count, for the person whose service account reported the session, and answers it resolved. Dismissing an item already resolved answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it resolves the item. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemNotDismissableError` for an item whose agent is waiting on an answer. */
+  /** Clears an agent item for the person whose service account reported the session, and answers it. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for good as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the owner's Needs you, on every device. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it clears the item. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item and `NeedsYouItemNotYoursError` for anyone but the owner. */
   dismiss(props: { id: string; userId: string }): Promise<AgentNeedsYouItem>;
 }
 
@@ -46,20 +45,37 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     if (principal?.ownerUserId !== props.userId) {
       throw new NeedsYouItemNotYoursError();
     }
-    if (item.kind !== 'stopped_responding') {
-      throw new NeedsYouItemNotDismissableError();
+    if (item.kind === 'needs_input') {
+      return this.dismissRequest({ item, userId: props.userId });
     }
 
     const [dismissed] = await this.items.dismissStopped({ id: item.id });
     if (dismissed === undefined) {
       return item;
     }
+    this.announce({ item: dismissed, userId: props.userId });
+    return dismissed;
+  }
 
+  private async dismissRequest(props: {
+    item: AgentNeedsYouItem;
+    userId: string;
+  }): Promise<AgentNeedsYouItem> {
+    const { item, userId } = props;
+    if (item.resolvedAt !== null) {
+      return item;
+    }
+    if (await this.items.dismissFor({ id: item.id, userId })) {
+      this.announce({ item, userId });
+    }
+    return item;
+  }
+
+  private announce(props: { item: AgentNeedsYouItem; userId: string }): void {
     this.liveEvents.publish({
       type: 'needs-you.resolved',
       audience: { kind: 'person', userId: props.userId },
-      data: z.json().parse(dismissed),
+      data: z.json().parse(props.item),
     });
-    return dismissed;
   }
 }

@@ -39,6 +39,8 @@ export class InMemoryNeedsYouItems
   readonly mentions = new InMemoryMentionItems({ items: this.items });
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
+  /** `userId:itemId` for each item a person cleared from their own Needs you. */
+  private readonly dismissed = new Set<string>();
   private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
@@ -203,6 +205,13 @@ export class InMemoryNeedsYouItems
     );
   }
 
+  async dismissFor(props: { id: string; userId: string }): Promise<boolean> {
+    const key = `${props.userId}:${props.id}`;
+    const fresh = !this.dismissed.has(key);
+    this.dismissed.add(key);
+    return fresh;
+  }
+
   async openMajorBreaks(props: {
     userId: string;
     connectionId: string;
@@ -255,6 +264,7 @@ export class InMemoryNeedsYouItems
       .filter(
         (item) =>
           item.resolvedAt === null &&
+          !this.dismissed.has(`${props.userId}:${item.id}`) &&
           (InMemoryNeedsYouItems.isAgentItem(item) ||
             this.breakSources.get(item.id)?.userId === props.userId ||
             this.mentions.isFor({ id: item.id, userId: props.userId })),

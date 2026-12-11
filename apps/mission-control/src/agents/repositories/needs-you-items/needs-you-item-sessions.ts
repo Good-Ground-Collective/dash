@@ -1,5 +1,6 @@
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 
+import { agentNeedsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
 import {
@@ -7,11 +8,32 @@ import {
   parentAgentId,
 } from '#src/agents/repositories/agent-sessions/agent-sessions-table.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
-import type { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
+import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 
 /** The session each agent item is about, which says where the agent runs. */
 export class NeedsYouItemSessions {
+  /** The agent item with this id, open or resolved, or `null` when there is none or it is not an agent item. */
+  static async agentItemById(props: {
+    executor: DatabaseExecutor;
+    id: string;
+  }): Promise<AgentNeedsYouItem | null> {
+    const rows = await props.executor
+      .select()
+      .from(needsYouItemTable)
+      .where(
+        and(
+          eq(needsYouItemTable.id, props.id),
+          inArray(needsYouItemTable.kind, agentNeedsYouKinds),
+        ),
+      );
+    const [item] = await NeedsYouItemSessions.itemsOf({
+      executor: props.executor,
+      rows,
+    });
+    return item ?? null;
+  }
+
   /** The agent rows as items, each with where its session runs, read from the session's own row or else a subagent's. */
   static async itemsOf(props: {
     executor: DatabaseExecutor;

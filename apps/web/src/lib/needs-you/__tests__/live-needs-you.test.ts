@@ -101,6 +101,15 @@ describe('LiveNeedsYou dismiss', () => {
     expect(feed.items.map((item) => item.id)).toEqual([first.id]);
   });
 
+  it('drops a request the agent waits on at once and lowers the list', async () => {
+    const { feed, dismissals } = Following.of({ initial: [first, lost] });
+
+    await feed.dismiss(first);
+
+    expect(dismissals.requested).toEqual([first.id]);
+    expect(feed.items.map((item) => item.id)).toEqual([lost.id]);
+  });
+
   it('keeps the item listed and rejects when Mission Control refuses', async () => {
     const { feed, dismissals } = Following.of({ initial: [first, lost] });
     dismissals.failure = new Error('Mission Control is down');

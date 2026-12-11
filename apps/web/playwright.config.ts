@@ -97,6 +97,7 @@ export default defineConfig({
         '**/time-zone.e2e.test.ts',
         '**/needs-you.e2e.test.ts',
         '**/needs-you-agreement.e2e.test.ts',
+        '**/needs-you-dismiss-request.e2e.test.ts',
         '**/question-{stack,answering,artifacts,closing}.e2e.test.ts',
         '**/question-studio*.e2e.test.ts',
         '**/agents.e2e.test.ts',

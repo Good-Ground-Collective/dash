@@ -57,7 +57,7 @@ export interface NeedsYouFeed {
     reportedBy: string;
     sessionId: string;
   }): AgentNeedsYouItem | null;
-  /** Dismisses a lost agent's item in Mission Control and drops it from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
+  /** Dismisses a lost agent's item, or clears a request the agent is waiting on (a permission prompt) from the person's Needs you without answering it, in Mission Control, and drops it from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismissMention(item: MentionNeedsYouItem): Promise<void>;

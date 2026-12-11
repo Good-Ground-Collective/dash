@@ -72,6 +72,67 @@ describe('Needs you dismissal', () => {
   });
 });
 
+describe('Needs you dismissal of a request the agent waits on', () => {
+  it('clears it for the owner, leaves it open for the agent, and answers nothing', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [item] = await served.openNeedsYou();
+
+    const response = await served.dismissNeedsYou({ id: item?.id ?? '' });
+
+    expect(response).toMatchObject({
+      statusCode: 200,
+      body: { id: item?.id, kind: 'needs_input', resolvedAt: null },
+    });
+    expect(await served.openNeedsYou()).toEqual([]);
+    expect(served.needsYouItems.items).toMatchObject([
+      { id: item?.id, resolvedAt: null },
+    ]);
+    expect(served.publishedNeedsYouTypes()).toEqual([
+      'needs-you.opened',
+      'needs-you.resolved',
+    ]);
+  });
+
+  it('keeps it cleared when a heartbeat repeats the same request', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [item] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: item?.id ?? '' });
+
+    await served.heartbeat({ seq: 2, status: 'question', question });
+
+    expect(await served.openNeedsYou()).toEqual([]);
+    expect(served.needsYouItems.items).toHaveLength(1);
+  });
+
+  it('lists a new request from the same session once the first has ended', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [first] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: first?.id ?? '' });
+    await served.heartbeat({ seq: 2, status: 'working' });
+
+    await served.heartbeat({ seq: 3, status: 'question', question });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { kind: 'needs_input', resolvedAt: null },
+    ]);
+    expect((await served.openNeedsYou())[0]?.id).not.toBe(first?.id);
+  });
+
+  it('answers a second dismissal as the item is, without a second event', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [item] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: item?.id ?? '' });
+
+    const again = await served.dismissNeedsYou({ id: item?.id ?? '' });
+
+    expect(again).toMatchObject({ statusCode: 200, body: { id: item?.id } });
+    expect(served.publishedNeedsYouTypes()).toEqual([
+      'needs-you.opened',
+      'needs-you.resolved',
+    ]);
+  });
+});
+
 describe('Needs you dismissal by someone else, or of another kind', () => {
   it('refuses a person who does not own the agent, and leaves the item open', async () => {
     await served.heartbeat({ seq: 1 });
@@ -101,19 +162,6 @@ describe('Needs you dismissal by someone else, or of another kind', () => {
       statusCode: 401,
       body: { code: 'SIGN_IN_REQUIRED' },
     });
-  });
-
-  it('refuses an agent that is waiting on an answer', async () => {
-    await served.heartbeat({ seq: 1, status: 'question', question });
-    const [item] = await served.openNeedsYou();
-
-    const response = await served.dismissNeedsYou({ id: item?.id ?? '' });
-
-    expect(response).toMatchObject({
-      statusCode: 409,
-      body: { code: 'NEEDS_YOU_ITEM_NOT_DISMISSABLE' },
-    });
-    expect(await served.openNeedsYou()).toHaveLength(1);
   });
 
   it('answers 404 for an item that does not exist', async () => {
