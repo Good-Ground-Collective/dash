@@ -202,20 +202,15 @@ class ExecForm {
   }
 }
 
-const registrationFiles = [
-  ['the npm package', Registrations.PACKAGE],
-  ['the Claude Code plugin', Registrations.PLUGIN],
+const [npmRegistration, pluginRegistration] = await Promise.all([
+  Registrations.read(Registrations.PACKAGE),
+  Registrations.read(Registrations.PLUGIN),
+]);
+
+const registrations = [
+  ['the npm package', npmRegistration],
+  ['the Claude Code plugin', pluginRegistration],
 ] as const;
-
-const registrations = await Promise.all(
-  registrationFiles.map(
-    async ([name, file]) => [name, await Registrations.read(file)] as const,
-  ),
-);
-
-const registrationsByName = new Map(registrations);
-const npmRegistration = registrationsByName.get('the npm package')!;
-const pluginRegistration = registrationsByName.get('the Claude Code plugin')!;
 
 const registeredInvocations = registrations.flatMap(([name, { invocations }]) =>
   invocations.map(
