@@ -180,44 +180,88 @@ func TestMacSaveFallsBackToTheDefaultSearchList(t *testing.T) {
 	}
 }
 
-// parseSecurityLine tokenizes a `security -i` line the way
-// SecurityTool/macOS/security_tool_main.c does: whitespace outside quotes
-// separates arguments, single or double quotes group until the matching
-// quote, and a backslash makes the next character literal everywhere.
+// parseSecurityLine tokenizes a `security -i` line the way the tool's
+// interactive parser does, which differs from a shell: only an argument's first
+// character can open a quoted run, a closing quote ends the argument at once,
+// a quote inside an unquoted argument is a literal character, and a backslash
+// makes the next character literal.
 func parseSecurityLine(line string) []string {
+	const (
+		skipping = iota
+		unquoted
+		quoted
+	)
 	var args []string
 	var current strings.Builder
-	var open rune
-	started, escaped := false, false
+	var opener rune
+	state, escaped := skipping, false
 
 	for _, r := range strings.TrimSuffix(line, "\n") {
 		switch {
 		case escaped:
 			current.WriteRune(r)
 			escaped = false
-		case r == '\\':
-			escaped, started = true, true
-		case open != 0 && r == open:
-			open = 0
-		case open != 0:
+		case r == '\\' && state != skipping:
+			escaped = true
+		case state == skipping && (r == ' ' || r == '\t'):
+		case state == skipping && r == '\\':
+			state, escaped = unquoted, true
+		case state == skipping && (r == '\'' || r == '"'):
+			state, opener = quoted, r
+		case state == skipping:
+			state = unquoted
 			current.WriteRune(r)
-		case r == '\'' || r == '"':
-			open, started = r, true
-		case r == ' ' || r == '\t':
-			if started {
-				args = append(args, current.String())
-				current.Reset()
-				started = false
-			}
+		case state == quoted && r == opener:
+			args = append(args, current.String())
+			current.Reset()
+			state = skipping
+		case state == unquoted && (r == ' ' || r == '\t'):
+			args = append(args, current.String())
+			current.Reset()
+			state = skipping
 		default:
 			current.WriteRune(r)
-			started = true
 		}
 	}
-	if started {
+	if state != skipping {
 		args = append(args, current.String())
 	}
 	return args
+}
+
+func TestParseSecurityLineFollowsTheSecurityToolsKnownOutputs(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+		want string
+	}{
+		{"closing quote ends the argument", `'ab'"cd"`, "ab"},
+		{"shell-style apostrophe escape splits", `'o'\''neil'`, "o"},
+		{"text after a closing quote is a new argument", `"ab"cd`, "ab"},
+		{"quotes inside an unquoted argument are literal", `ab"cd"`, `ab"cd"`},
+		{"backslash escapes a backslash in quotes", `'a\\b'`, `a\b`},
+		{"double quotes keep an apostrophe", `"o'neil" x`, "o'neil"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := parseSecurityLine(tt.line)
+
+			if len(got) == 0 || got[0] != tt.want {
+				t.Errorf("first argument of %s = %q, want %q", tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestShellStyleApostropheQuotingDoesNotParseAsOneArgument(t *testing.T) {
+	word := "/Users/o'neil/Library/Keychains/login.keychain-db"
+	shellQuoted := "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+
+	got := parseSecurityLine("add-generic-password " + shellQuoted)
+
+	if diff := cmp.Diff([]string{"add-generic-password", word}, got); diff == "" {
+		t.Errorf("shell-style quoting %s parsed back as the single argument %q", shellQuoted, word)
+	}
 }
 
 func TestQuoteRoundTripsThroughTheSecurityLineParser(t *testing.T) {
