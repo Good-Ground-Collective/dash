@@ -170,6 +170,10 @@ func decode(value string) (string, error) {
 	return value, nil
 }
 
+// quote wraps word in double quotes for the `security -i` line parser, which
+// is not a shell: a backslash makes the next character literal, so only the
+// backslash and the double quote need escaping.
 func quote(word string) string {
-	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(word)
+	return `"` + escaped + `"`
 }

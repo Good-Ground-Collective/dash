@@ -112,7 +112,7 @@ func TestMacSaveKeepsTheKeyOutOfArgv(t *testing.T) {
 	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte("secret-key"))
 	want := []securityCall{{
 		Args:  []string{"-i"},
-		Stdin: "add-generic-password -U -s 'dash-bench-daemon' -a 'bench-api-key' -w '" + encoded + "' '" + login + "'\n",
+		Stdin: "add-generic-password -U -s \"dash-bench-daemon\" -a \"bench-api-key\" -w \"" + encoded + "\" \"" + login + "\"\n",
 	}}
 	if diff := cmp.Diff(want, fake.calls); diff != "" {
 		t.Errorf("security calls mismatch (-want +got):\n%s", diff)
@@ -173,16 +173,98 @@ func TestMacSaveFallsBackToTheDefaultSearchList(t *testing.T) {
 	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte("secret-key"))
 	want := []securityCall{{
 		Args:  []string{"-i"},
-		Stdin: "add-generic-password -U -s 'dash-bench-daemon' -a 'bench-api-key' -w '" + encoded + "'\n",
+		Stdin: "add-generic-password -U -s \"dash-bench-daemon\" -a \"bench-api-key\" -w \"" + encoded + "\"\n",
 	}}
 	if diff := cmp.Diff(want, fake.calls); diff != "" {
 		t.Errorf("security calls mismatch (-want +got):\n%s", diff)
 	}
 }
 
-func TestQuoteEscapesSingleQuotes(t *testing.T) {
-	if got, want := quote("/Users/o'neil/login"), `'/Users/o'\''neil/login'`; got != want {
-		t.Errorf("quote() = %s, want %s", got, want)
+// parseSecurityLine tokenizes a `security -i` line the way
+// SecurityTool/macOS/security_tool_main.c does: whitespace outside quotes
+// separates arguments, single or double quotes group until the matching
+// quote, and a backslash makes the next character literal everywhere.
+func parseSecurityLine(line string) []string {
+	var args []string
+	var current strings.Builder
+	var open rune
+	started, escaped := false, false
+
+	for _, r := range strings.TrimSuffix(line, "\n") {
+		switch {
+		case escaped:
+			current.WriteRune(r)
+			escaped = false
+		case r == '\\':
+			escaped, started = true, true
+		case open != 0 && r == open:
+			open = 0
+		case open != 0:
+			current.WriteRune(r)
+		case r == '\'' || r == '"':
+			open, started = r, true
+		case r == ' ' || r == '\t':
+			if started {
+				args = append(args, current.String())
+				current.Reset()
+				started = false
+			}
+		default:
+			current.WriteRune(r)
+			started = true
+		}
+	}
+	if started {
+		args = append(args, current.String())
+	}
+	return args
+}
+
+func TestQuoteRoundTripsThroughTheSecurityLineParser(t *testing.T) {
+	words := []string{
+		"/Users/o'neil/Library/Keychains/login.keychain-db",
+		`/Users/say "hi"/login`,
+		`C:\back\slash\`,
+		`trailing\`,
+		`mix ' " \ and spaces`,
+		`\"`,
+		`\\"'`,
+		"plain",
+		"",
+	}
+	for _, word := range words {
+		t.Run(word, func(t *testing.T) {
+			line := "add-generic-password -a " + quote(word) + " -w " + quote(word)
+
+			got := parseSecurityLine(line + "\n")
+
+			want := []string{"add-generic-password", "-a", word, "-w", word}
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("parse of %s mismatch (-want +got):\n%s", line, diff)
+			}
+		})
+	}
+}
+
+func TestMacSaveSendsAPathWithAnApostropheAsOneArgument(t *testing.T) {
+	fake := &fakeSecurity{}
+	home := filepath.Join(t.TempDir(), `o'neil "x" \y`)
+	login := filepath.Join(home, "Library", "Keychains", loginKeychainName)
+	if err := os.MkdirAll(filepath.Dir(login), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(login, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := Keychain{goos: "darwin", mac: macKeychain{runner: fake, home: home}}
+
+	if err := k.SaveKey(t.Context(), "secret-key"); err != nil {
+		t.Fatalf("SaveKey() = %v, want nil", err)
+	}
+	encoded := base64Prefix + base64.StdEncoding.EncodeToString([]byte("secret-key"))
+	want := []string{"add-generic-password", "-U", "-s", Service, "-a", keyAccount, "-w", encoded, login}
+	if diff := cmp.Diff(want, parseSecurityLine(fake.calls[0].Stdin)); diff != "" {
+		t.Errorf("parsed security line mismatch (-want +got):\n%s", diff)
 	}
 }
 
