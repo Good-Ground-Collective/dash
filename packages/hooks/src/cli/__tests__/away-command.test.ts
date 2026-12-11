@@ -165,8 +165,11 @@ describe('dash-hooks away on|off', () => {
 });
 
 describe('dash-hooks away failures', () => {
-  it.each([{ args: [] }, { args: ['on'] }])(
-    'prints a one-line error, exits non-zero and leaves the cache alone when the key is refused for away $args',
+  it.each([
+    { command: 'away', args: [] },
+    { command: 'away on', args: ['on'] },
+  ])(
+    'prints a one-line error, exits non-zero and leaves the cache alone when the key is refused for $command',
     async ({ args }) => {
       ingest.mode = 'refuse';
 
