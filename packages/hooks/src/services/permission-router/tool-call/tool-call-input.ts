@@ -7,9 +7,7 @@ const textSchema = z.string().min(1).optional().catch(undefined);
 
 /**
  * The parts of a `PermissionRequest`, `PostToolUse` or `PostToolUseFailure` stdin that name one
- * tool call. The shared hook input keeps only some of `tool_input`; this keeps all of it, since
- * the person must see, and a later event must match, the whole input. `reason` is whatever the
- * harness said about why it asks, when it said anything.
+ * tool call. The shared hook input keeps only some of `tool_input`; this keeps the rest too.
  */
 export const toolCallInputSchema = jsonLineSchema
   .pipe(
@@ -17,9 +15,17 @@ export const toolCallInputSchema = jsonLineSchema
       session_id: z.string().min(1),
       agent_id: textSchema,
       tool_name: z.string().min(1),
-      tool_input: z.record(z.string(), z.json()).optional().catch(undefined),
+      tool_input: z
+        .record(z.string(), z.json())
+        .optional()
+        .catch(undefined)
+        .describe(
+          'The whole tool input, so the person sees all of it and a later `PostToolUse` can match it.',
+        ),
       cwd: z.string().min(1),
-      reason: textSchema,
+      reason: textSchema.describe(
+        'What the harness said about why it asks, when it said anything.',
+      ),
     }),
   )
   .transform((input) => {

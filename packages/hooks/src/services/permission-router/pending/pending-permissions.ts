@@ -20,8 +20,8 @@ export type PendingPermissionsProps = z.input<
 /**
  * The files, in the state directory, that tie a waiting permission hook to the tool call that
  * settles its prompt. `PermissionRequest` has no tool call ID, so a `PostToolUse` finds the ask by
- * its tool call's fingerprint, and acts only when exactly one live ask has it. Three kinds of file
- * sit in a session's folder: an ask the hook is waiting on, a `.ran` mark a `PostToolUse` puts
+ * its tool call's fingerprint, and acts only when exactly one live ask has it. Four kinds of file
+ * sit in a session's folder (a fifth, the credit, belongs to `NotificationAbsorption`): an ask the hook is waiting on, an `.absorbed` mark for the notification that yielded to it, a `.ran` mark a `PostToolUse` puts
  * there to tell the hook its tool ran, and a token the hook leaves when Dash allowed the call, so
  * the call's own `PostToolUse` is not taken for a terminal Yes to an identical ask. A file a
  * killed hook leaves is removed once its process is gone or it is old. A session's folder is
@@ -41,6 +41,7 @@ export class PendingPermissions {
     sessionId: string;
     questionId: string;
     fingerprint: string;
+    agentId?: string | undefined;
   }): Promise<void> {
     const directory = this.directory(props.sessionId);
     const target = path.join(
@@ -55,6 +56,7 @@ export class PendingPermissions {
       content: JSON.stringify({
         fingerprint: props.fingerprint,
         pid: process.pid,
+        agentId: props.agentId,
       }),
     });
     await PermissionAskSweep.sweep(directory);
@@ -65,7 +67,7 @@ export class PendingPermissions {
     await rename(temporary, target);
   }
 
-  /** Removes the ask and its `.ran` mark, once the hook is done with them. */
+  /** Removes the ask, its `.ran` mark and its `.absorbed` mark, once the hook is done with them. */
   async release(props: {
     sessionId: string;
     questionId: string;
@@ -75,11 +77,12 @@ export class PendingPermissions {
     await Promise.all([
       rm(`${base}${PendingFileNames.ASK_SUFFIX}`, { force: true }),
       rm(`${base}${PendingFileNames.RAN_SUFFIX}`, { force: true }),
+      rm(`${base}${PendingFileNames.ABSORBED_SUFFIX}`, { force: true }),
     ]);
     await PermissionAskSweep.removeIfEmpty(this.directory(props.sessionId));
   }
 
-  async hasRan(props: {
+  async hasRun(props: {
     sessionId: string;
     questionId: string;
   }): Promise<boolean> {
@@ -94,20 +97,20 @@ export class PendingPermissions {
     );
   }
 
-  /** Calls `onRan` once, at the first poll that finds the `.ran` mark. Stop it with `clearInterval`. */
-  watchRan(props: {
+  /** Calls `onRun` once, at the first poll that finds the `.ran` mark. Stop it with `clearInterval`. */
+  watchRun(props: {
     sessionId: string;
     questionId: string;
     intervalMs: number;
-    onRan: () => void;
+    onRun: () => void;
   }): NodeJS.Timeout {
     let reported = false;
 
     return setInterval(() => {
-      void this.hasRan(props).then((ran) => {
+      void this.hasRun(props).then((ran) => {
         if (ran && !reported) {
           reported = true;
-          props.onRan();
+          props.onRun();
         }
       });
     }, props.intervalMs);
@@ -128,17 +131,6 @@ export class PendingPermissions {
       ),
       content: '',
     });
-  }
-
-  /**
-   * Whether the session has an ask whose hook is alive and waiting. Only reads: it removes
-   * nothing, and a `.ran` mark or a token does not count. When the folder can't be read it
-   * says no.
-   */
-  async hasLiveAsk(sessionId: string): Promise<boolean> {
-    const { asks } = await PermissionAskSweep.scan(this.directory(sessionId));
-
-    return asks.length > 0;
   }
 
   /**
@@ -202,10 +194,10 @@ export class PendingPermissions {
   }
 
   private directory(sessionId: string): string {
-    return path.join(this.root(), encodeURIComponent(sessionId));
+    return PendingFolder.sessionDirectory(this.config, sessionId);
   }
 
   private root(): string {
-    return path.join(this.config.stateDirectory, 'permission-asks');
+    return PendingFolder.root(this.config);
   }
 }

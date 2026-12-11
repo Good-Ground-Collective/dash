@@ -2,7 +2,11 @@ import type { HooksConfig } from '#src/config/hooks-config.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
 import type { DashAskInvocation } from '#src/services/dash-ask-router/dash-ask-router.js';
 import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
-import { MailboxPermissionRouter } from '#src/services/permission-router/permission-router.js';
+import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import {
+  MailboxPermissionRouter,
+  type PermissionRouterProps,
+} from '#src/services/permission-router/permission-router.js';
 import { PermissionTerminalCloser } from '#src/services/permission-router/permission-terminal-closer.js';
 
 /**
@@ -10,7 +14,7 @@ import { PermissionTerminalCloser } from '#src/services/permission-router/permis
  * Each fails closed: an error leaves the terminal prompt as it is.
  */
 export class PermissionDispatch {
-  /** Whether this `PermissionRequest` goes to Dash. */
+  /** Whether this `PermissionRequest` goes to Dash. An error in the check is written to `hooks.log`, and the prompt stays in the terminal. */
   static async routes(props: {
     config: HooksConfig;
     relayConfig: RelayConfig | undefined;
@@ -20,20 +24,27 @@ export class PermissionDispatch {
       return await new MailboxPermissionRouter({
         config: props.config,
       }).routes({ ...props.invocation, relayConfig: props.relayConfig });
-    } catch {
+    } catch (cause) {
+      new FileHookLog({ logPath: props.config.logPath }).failure({
+        event: 'permission-request',
+        cause,
+        now: new Date(),
+      });
       return false;
     }
   }
 
   /**
    * Holds the hook until Dash decides, so the 5-second deadline is lifted for it, then prints the
-   * decision. Nothing is printed when the terminal prompt should decide.
+   * decision. Nothing is printed when the terminal prompt should decide, and then, unless a
+   * signal ended the hook or the tool ran, one question heartbeat says the session needs the person.
    */
   static async ask(props: {
     config: HooksConfig;
     invocation: DashAskInvocation;
     deadline: NodeJS.Timeout;
     startRelay: () => void;
+    timing?: Partial<Omit<PermissionRouterProps, 'config'>> | undefined;
   }): Promise<void> {
     clearTimeout(props.deadline);
 
@@ -41,6 +52,7 @@ export class PermissionDispatch {
     let output;
     try {
       output = await new MailboxPermissionRouter({
+        ...props.timing,
         config: props.config,
       }).ask({
         stdin: props.invocation.stdin,
@@ -49,6 +61,7 @@ export class PermissionDispatch {
           props.startRelay();
         },
         interrupt: interrupt.signal,
+        fallback: { startRelay: props.startRelay },
       });
     } finally {
       interrupt.stop();

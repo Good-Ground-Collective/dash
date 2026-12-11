@@ -18,15 +18,15 @@ import { PresenceFile } from '#src/services/presence-cache/presence-file.js';
 import {
   AnswerMapper,
   type DashAskOutput,
-} from '#src/services/dash-ask-router/answer-mapper.js';
+} from '#src/services/answer-mapper/answer-mapper.js';
 import {
   type AskedQuestions,
   askedQuestionsSchema,
 } from '#src/services/dash-ask-router/asked-questions-schema.js';
-import { AwayWatcher } from '#src/services/dash-ask-router/away-watcher.js';
-import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
-import { QuestionClosing } from '#src/services/dash-ask-router/question-closing.js';
-import { SessionRole } from '#src/services/dash-ask-router/session-role.js';
+import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
+import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
+import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
+import { SessionRole } from '#src/services/session-role/session-role.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const dashAskRouterPropsSchema = z.object({

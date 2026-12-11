@@ -3,7 +3,7 @@ import {
   type AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 
-import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
+import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 import { PermissionLabels } from '#src/services/permission-router/question/permission-labels.js';
 import type { ToolCallInput } from '#src/services/permission-router/tool-call/tool-call-input.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';

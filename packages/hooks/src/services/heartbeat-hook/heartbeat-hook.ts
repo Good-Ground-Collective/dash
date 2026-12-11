@@ -20,7 +20,7 @@ import {
   FileMissionScopeStore,
   type MissionScopeStore,
 } from '#src/services/mission-scope/mission-scope-store.js';
-import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
+import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { OutboxRetention } from '#src/services/outbox-retention/outbox-retention.js';
 import {
   FileSessionLedger,
@@ -57,7 +57,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
   private readonly ledger: SessionLedger;
   private readonly missions: MissionScopeStore;
   private readonly log: HookLog;
-  private readonly pending: PendingPermissions;
+  private readonly absorption: NotificationAbsorption;
 
   constructor(props: FileHeartbeatHookProps) {
     const { config } = fileHeartbeatHookPropsSchema.parse(props);
@@ -66,7 +66,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
     this.ledger = new FileSessionLedger({ config });
     this.missions = new FileMissionScopeStore({ config });
     this.log = new FileHookLog({ logPath: config.logPath });
-    this.pending = new PendingPermissions({ config });
+    this.absorption = new NotificationAbsorption({ config });
   }
 
   async handle(
@@ -96,6 +96,9 @@ export class FileHeartbeatHook implements HeartbeatHook {
       input,
       machine: this.config.machine,
     });
+    if (event === 'PermissionRequest' && invocation.harness === 'claude-code') {
+      await this.clearCredits(input.sessionId);
+    }
     const heartbeat =
       plan === undefined || (await this.yieldsToRoutedAsk(plan, input))
         ? undefined
@@ -110,9 +113,10 @@ export class FileHeartbeatHook implements HeartbeatHook {
   }
 
   /**
-   * Whether the plan stands down for a permission ask routed to Dash from this session. Reads
-   * the pending record only for a plan that can yield, so other events cost nothing. When the
-   * record can't be read the heartbeat is written: a missed prompt is worse than a second push.
+   * Whether the plan stands down for a permission ask routed to Dash from this session, which
+   * absorbs the notification. Reads the pending files only for a plan that can yield, so other
+   * events cost nothing. When they can't be read the heartbeat is written: a missed prompt is
+   * worse than a second push.
    */
   private async yieldsToRoutedAsk(
     plan: HeartbeatPlan,
@@ -123,9 +127,21 @@ export class FileHeartbeatHook implements HeartbeatHook {
     }
 
     try {
-      return await this.pending.hasLiveAsk(input.sessionId);
+      return await this.absorption.absorbs({
+        sessionId: input.sessionId,
+        agentId: input.agentId,
+      });
     } catch {
       return false;
+    }
+  }
+
+  /** A new permission request means the last prompt's notification, if it was still to come, no longer is. Never fails the hook. */
+  private async clearCredits(sessionId: string): Promise<void> {
+    try {
+      await this.absorption.clearCredits(sessionId);
+    } catch {
+      return;
     }
   }
 

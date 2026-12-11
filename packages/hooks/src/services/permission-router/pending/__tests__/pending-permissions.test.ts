@@ -44,10 +44,10 @@ describe('PendingPermissions claim', () => {
       await pending.claim({ sessionId: Folder.SESSION, fingerprint: 'fp-a' }),
     ).toBe('q-1');
     expect(
-      await pending.hasRan({ sessionId: Folder.SESSION, questionId: 'q-1' }),
+      await pending.hasRun({ sessionId: Folder.SESSION, questionId: 'q-1' }),
     ).toBe(true);
     expect(
-      await pending.hasRan({ sessionId: Folder.SESSION, questionId: 'q-2' }),
+      await pending.hasRun({ sessionId: Folder.SESSION, questionId: 'q-2' }),
     ).toBe(false);
   });
 
@@ -285,42 +285,5 @@ describe('PendingPermissions clearing out other sessions', () => {
       }),
     ).resolves.toBeUndefined();
     expect(await readdir(Folder.path(state))).toEqual(['q-1.ask']);
-  });
-});
-
-describe('PendingPermissions hasLiveAsk', () => {
-  it('is true for an ask whose hook is alive, and removes nothing', async () => {
-    await pending.register({
-      sessionId: Folder.SESSION,
-      questionId: 'q-1',
-      fingerprint: 'fp-a',
-    });
-
-    expect(await pending.hasLiveAsk(Folder.SESSION)).toBe(true);
-    expect(await readdir(Folder.path(state))).toEqual(['q-1.ask']);
-  });
-
-  it('is false for another session, a missing folder, a ran mark, a token and a record whose process has gone', async () => {
-    expect(await pending.hasLiveAsk(Folder.SESSION)).toBe(false);
-
-    await pending.register({
-      sessionId: Folder.SESSION,
-      questionId: 'q-1',
-      fingerprint: 'fp-a',
-    });
-    expect(await pending.hasLiveAsk('other')).toBe(false);
-
-    await pending.claim({ sessionId: Folder.SESSION, fingerprint: 'fp-a' });
-    await pending.allowedFromDash({
-      sessionId: Folder.SESSION,
-      fingerprint: 'fp-b',
-    });
-    await writeFile(
-      path.join(Folder.path(state), 'q-2.ask'),
-      JSON.stringify({ fingerprint: 'fp-c', pid: 2_147_483_000 }),
-    );
-
-    expect(await pending.hasLiveAsk(Folder.SESSION)).toBe(false);
-    expect(await readdir(Folder.path(state))).toContain('q-2.ask');
   });
 });

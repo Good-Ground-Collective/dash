@@ -13,13 +13,14 @@ import {
   type PermissionRouterProps,
 } from '#src/services/permission-router/permission-router.js';
 import type { PermissionInvocation } from '#src/services/permission-router/permission-invocation.js';
+import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
 
 /** What Dash writes back for a permission ask. */
 export interface DashDecision {
   decision?: AgentAnswer['payload']['decision'];
   answers?: AgentAnswer['payload']['answers'];
-  outcome?: 'answered' | 'cancelled';
+  outcome?: 'answered' | 'cancelled' | 'refused';
 }
 
 /** A scratch state with a checkout, and helpers to play Dash's side of a hook-routed Claude Code permission prompt. */
@@ -166,6 +167,55 @@ export class PermissionScenario extends AskScenario {
     });
   }
 
+  /** Runs the hook's whole hold for a permission prompt in this process, as `dash-hooks permission-request` does once the prompt is routed; `timing` shortens its waits. */
+  dispatchAsk(timing: Partial<PermissionRouterProps>): Promise<void> {
+    const deadline = setTimeout(() => undefined, 60_000);
+
+    deadline.unref();
+
+    return PermissionDispatch.ask({
+      config: this.state.config,
+      invocation: {
+        command: 'permission-request',
+        harness: 'claude-code',
+        stdin: this.permissionStdin(),
+      },
+      deadline,
+      startRelay: () => undefined,
+      timing: { pollIntervalMs: 20, withdrawMarginMs: 0, ...timing },
+    });
+  }
+
+  /** Dash's side of a failing ask: an answer file that is not an `agent.answer`. */
+  async garbleAnswer(questionId: string): Promise<void> {
+    const mailbox = await this.mailbox();
+    const temporary = path.join(mailbox.inboxDirectory, '.garbled.tmp');
+
+    await mkdir(mailbox.inboxDirectory, { recursive: true });
+    await writeFile(temporary, '{"not":"an answer"}');
+    await rename(temporary, mailbox.answerFile(questionId));
+  }
+
+  /** Waits for the withdrawal the hook wrote, and returns its file in the outbox, where the relay would find it. */
+  async waitForWithdrawal(): Promise<string> {
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const [answer] = (await this.outbox()).answers;
+      if (answer !== undefined) {
+        return (await this.mailbox()).outboxFile(answer.id);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    throw new Error('No withdrawal was written');
+  }
+
+  /** The text of each question heartbeat the session has written. */
+  async questionTexts(): Promise<(string | undefined)[]> {
+    return (await this.questionHeartbeats()).map(
+      ({ payload }) => payload.question?.text,
+    );
+  }
+
   /** The question heartbeats the session has written. */
   async questionHeartbeats() {
     return (await this.state.heartbeats(AskScenario.SESSION)).filter(
@@ -186,6 +236,15 @@ export class PermissionScenario extends AskScenario {
     };
   }
 
+  /** The tool's own `PostToolUse` closing the ask, as when the person answered Yes in the terminal. */
+  async closeAskAsToolRan(): Promise<void> {
+    await PermissionDispatch.closeWhenToolRan({
+      config: this.state.config,
+      invocation: this.toolRan(),
+      startRelay: () => undefined,
+    });
+  }
+
   /** Waits until the outbox holds `count` asks, and returns them. */
   async waitForQuestions(count: number) {
     for (let attempt = 0; attempt < 200; attempt += 1) {
@@ -198,6 +257,8 @@ export class PermissionScenario extends AskScenario {
 
     throw new Error('The asks were not written');
   }
+
+  static readonly FALLBACK_TEXT = 'Claude needs your permission to use Bash';
 
   static readonly TOUCH = { command: 'touch ~/probe', description: 'Probe' };
 }

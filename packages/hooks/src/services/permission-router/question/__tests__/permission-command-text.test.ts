@@ -87,15 +87,21 @@ describe('PermissionCommandText other tools', () => {
     });
   });
 
-  it('cuts other over-long input to the limit, ending in a visible marker', () => {
-    const result = PermissionCommandText.of({
-      toolName: 'Write',
-      toolInput: { content: 'x'.repeat(9000) },
-    });
+  it('does not show other over-long input, rather than cut it', () => {
+    expect(
+      PermissionCommandText.of({
+        toolName: 'Write',
+        toolInput: { content: 'x'.repeat(9000) },
+      }),
+    ).toEqual({ fits: false });
+  });
 
-    expect(result.fits && result.text).toHaveLength(8000);
-    expect(result.fits && result.text).toMatch(
-      /\[input cut: too long to show\]$/,
-    );
+  it('does not show an over-long main input either', () => {
+    expect(
+      PermissionCommandText.of({
+        toolName: 'Read',
+        toolInput: { file_path: `/${'x'.repeat(8000)}` },
+      }),
+    ).toEqual({ fits: false });
   });
 });

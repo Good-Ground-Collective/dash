@@ -1,7 +1,7 @@
 import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { describe, expect, it } from 'vitest';
 
-import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
+import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 
 describe('OrderedEnvelopeId', () => {
   it('makes a UUIDv7 that the standards schema accepts', () => {

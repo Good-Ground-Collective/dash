@@ -243,7 +243,7 @@ export class HeartbeatMapper {
     return toolName !== undefined && tools[context.harness].has(toolName);
   }
 
-  /** Claude Code's `permission_prompt` yields to a live routed ask, whose own card opens the Needs you item; the other needs-input notifications always report. */
+  /** Claude Code's `permission_prompt` yields to a routed ask that has not yielded to one yet, whose own card opens the Needs you item; the other needs-input notifications always report. */
   private static notification(
     context: HeartbeatContext,
   ): HeartbeatPlan | undefined {

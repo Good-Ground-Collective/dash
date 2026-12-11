@@ -103,19 +103,22 @@ describe('MailboxPermissionRouter routing a relay that cannot send', () => {
     ).toBe(false);
   });
 
-  it('does not route a Bash command too long for the wire, rather than cut it', async () => {
-    await scenario.setRole('orchestrator');
+  it.each([
+    ['a Bash command', 'Bash', { command: `echo ${'a'.repeat(8000)}` }],
+    ['the input of another tool', 'Write', { content: 'x'.repeat(9000) }],
+  ])(
+    'does not route %s too long for the wire, rather than cut it',
+    async (_label, toolName, toolInput) => {
+      const stdin = scenario.permissionStdin({ toolName, toolInput });
 
-    expect(
-      await scenario.permissionRouter().routes(
-        scenario.permissionInvocation({
-          stdin: scenario.permissionStdin({
-            toolInput: { command: `echo ${'a'.repeat(8000)}` },
-          }),
-        }),
-      ),
-    ).toBe(false);
-  });
+      await scenario.setRole('orchestrator');
+      expect(
+        await scenario
+          .permissionRouter()
+          .routes(scenario.permissionInvocation({ stdin })),
+      ).toBe(false);
+    },
+  );
 });
 
 describe('MailboxPermissionRouter ask', () => {

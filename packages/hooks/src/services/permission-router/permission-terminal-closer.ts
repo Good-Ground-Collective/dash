@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
-import { QuestionClosing } from '#src/services/dash-ask-router/question-closing.js';
+import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
 import {
   FileMailboxWriter,
   type MailboxWriter,

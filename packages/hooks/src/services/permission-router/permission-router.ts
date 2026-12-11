@@ -1,25 +1,25 @@
-import { rm } from 'node:fs/promises';
-
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
-import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
-import { AnswerMapper } from '#src/services/dash-ask-router/answer-mapper.js';
-import { AwayWatcher } from '#src/services/dash-ask-router/away-watcher.js';
-import type { ClosedQuestion } from '#src/services/dash-ask-router/closed-question.js';
-import { QuestionClosing } from '#src/services/dash-ask-router/question-closing.js';
-import { SessionRole } from '#src/services/dash-ask-router/session-role.js';
+import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
+import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
+import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
+import { SessionRole } from '#src/services/session-role/session-role.js';
 import {
   FileMailboxWriter,
   type MailboxWriter,
 } from '#src/services/mailbox-writer/mailbox-writer.js';
+import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
-import { PermissionAnswerMapper } from '#src/services/permission-router/decision/permission-answer-mapper.js';
 import { PermissionCommandText } from '#src/services/permission-router/question/permission-command-text.js';
 import type { PermissionInvocation } from '#src/services/permission-router/permission-invocation.js';
+import type { PermissionSettlement } from '#src/services/permission-router/permission-settlement.js';
+import { PermissionConclusion } from '#src/services/permission-router/decision/permission-conclusion.js';
+import { UndecidedPermission } from '#src/services/permission-router/undecided/undecided-permission.js';
+import type { PermissionFallback } from '#src/services/permission-router/undecided/permission-fallback.js';
 import { PermissionQuestion } from '#src/services/permission-router/question/permission-question.js';
 import type { PermissionRequestOutput } from '#src/services/permission-router/decision/permission-request-output.js';
 import { ToolCallFingerprint } from '#src/services/permission-router/tool-call/tool-call-fingerprint.js';
@@ -60,6 +60,13 @@ const permissionRouterPropsSchema = z.object({
     .describe(
       'How long before `timeoutMs` the hook withdraws its ask at the latest, so the withdrawal is written before Claude Code kills it.',
     ),
+  deliveryWaitMs: z
+    .int()
+    .nonnegative()
+    .default(30_000)
+    .describe(
+      'The longest the fallback heartbeat of a prompt that went back to the terminal waits for the withdrawal to be delivered. It is cut short so it ends before `timeoutMs`.',
+    ),
   writer: z
     .custom<MailboxWriter>()
     .default(() => new FileMailboxWriter())
@@ -79,12 +86,18 @@ export interface PermissionRouter {
    * went unanswered for 15 minutes, "I'm away" turned off, a signal ended the hook, the tool already
    * ran after an answer in the terminal, or the answer allowed nothing. The ask is withdrawn in
    * all of those but the one where the tool ran, which closes it as answered in the terminal.
+   *
+   * With a `fallback`, a prompt that goes back to the terminal undecided (all of those but a
+   * signal or the tool that ran, and an error too) writes one question heartbeat, after the
+   * withdrawal has been delivered or a bounded wait has passed, so Dash still shows the session
+   * as needing the person.
    */
   ask(
     invocation: Pick<PermissionInvocation, 'stdin'> & {
       now: Date;
       onQuestionWritten: () => Promise<void>;
       interrupt?: AbortSignal | undefined;
+      fallback?: PermissionFallback | undefined;
     },
   ): Promise<PermissionRequestOutput | undefined>;
 }
@@ -98,6 +111,8 @@ export class MailboxPermissionRouter implements PermissionRouter {
   private readonly closing: QuestionClosing;
   private readonly away: AwayWatcher;
   private readonly pending: PendingPermissions;
+  private readonly undecided: UndecidedPermission;
+  private readonly conclusion: PermissionConclusion;
 
   constructor(props: PermissionRouterProps) {
     const valid = permissionRouterPropsSchema.parse(props);
@@ -115,6 +130,20 @@ export class MailboxPermissionRouter implements PermissionRouter {
       intervalMs: valid.pollIntervalMs,
     });
     this.pending = new PendingPermissions({ config: valid.config });
+    this.conclusion = new PermissionConclusion({
+      pending: this.pending,
+      closing: this.closing,
+    });
+    this.undecided = new UndecidedPermission({
+      config: valid.config,
+      pending: this.pending,
+      absorption: new NotificationAbsorption({ config: valid.config }),
+      pollIntervalMs: valid.pollIntervalMs,
+      deliveryWaitMs: Math.min(
+        valid.deliveryWaitMs,
+        Math.max(0, valid.timeoutMs - this.holdMs - valid.withdrawMarginMs),
+      ),
+    });
   }
 
   async routes(invocation: PermissionInvocation): Promise<boolean> {
@@ -152,6 +181,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
       now: Date;
       onQuestionWritten: () => Promise<void>;
       interrupt?: AbortSignal | undefined;
+      fallback?: PermissionFallback | undefined;
     },
   ): Promise<PermissionRequestOutput | undefined> {
     const call = toolCallInputSchema.parse(invocation.stdin.trim());
@@ -160,39 +190,79 @@ export class MailboxPermissionRouter implements PermissionRouter {
       return undefined;
     }
 
-    const mailbox = this.mailbox(call.sessionId);
     const question = PermissionQuestion.build({
       call,
       command: shown.text,
       now: invocation.now,
       waitMs: this.holdMs,
     });
-    const fingerprint = ToolCallFingerprint.of(call);
-    const closed = {
-      mailbox,
+    const ask = {
+      mailbox: this.mailbox(call.sessionId),
       questionId: question.id,
       sessionId: call.sessionId,
     };
 
-    await this.pending.register({ ...closed, fingerprint });
+    return this.hold({ invocation, call, question, ask });
+  }
+
+  /** Registers, publishes and waits, and sees to it that the ask is withdrawn, reported if undecided, and released. */
+  private async hold(props: {
+    invocation: Pick<PermissionInvocation, 'stdin'> & {
+      onQuestionWritten: () => Promise<void>;
+      interrupt?: AbortSignal | undefined;
+      fallback?: PermissionFallback | undefined;
+    };
+    call: ToolCallInput;
+    question: AgentQuestion;
+    ask: ClosedQuestion;
+  }): Promise<PermissionRequestOutput | undefined> {
+    const { invocation, call, question, ask } = props;
+    const fingerprint = ToolCallFingerprint.of(call);
+    let withdrawal: string | undefined;
+    let written = false;
+    const report = async () =>
+      this.undecided.report({
+        stdin: invocation.stdin,
+        ask,
+        agentId: call.agentId,
+        withdrawal,
+        interrupt: invocation.interrupt,
+        fallback: invocation.fallback,
+      });
+
     try {
-      await this.writer.publish({ mailbox, envelope: question });
+      await this.pending.register({
+        ...ask,
+        fingerprint,
+        agentId: call.agentId,
+      });
+      await this.writer.publish({ mailbox: ask.mailbox, envelope: question });
+      written = true;
       await invocation.onQuestionWritten();
 
-      return await this.settle({
+      const settled = await this.settle({
         call,
         question,
         fingerprint,
         interrupt: invocation.interrupt,
-        watchAway: !(await SessionRole.isOrchestrator(mailbox)),
+        watchAway: !(await SessionRole.isOrchestrator(ask.mailbox)),
       });
+      withdrawal = settled.withdrawal;
+      if (settled.output === undefined) {
+        await report();
+      }
+
+      return settled.output;
     } catch (cause) {
-      await this.closing
-        .withdraw({ ...closed, reason: 'agent' })
-        .catch(() => undefined);
+      if (written) {
+        withdrawal = await this.closing
+          .withdraw({ ...ask, reason: 'agent' })
+          .catch(() => undefined);
+      }
+      await report();
       throw cause;
     } finally {
-      await this.pending.release(closed);
+      await this.pending.release(ask);
     }
   }
 
@@ -202,19 +272,19 @@ export class MailboxPermissionRouter implements PermissionRouter {
     fingerprint: string;
     interrupt: AbortSignal | undefined;
     watchAway: boolean;
-  }): Promise<PermissionRequestOutput | undefined> {
+  }): Promise<PermissionSettlement> {
     const { call, question } = props;
-    const closed = {
+    const ask = {
       mailbox: this.mailbox(call.sessionId),
       questionId: question.id,
       sessionId: call.sessionId,
     };
     const abort = new AbortController();
     const watchers = [
-      this.pending.watchRan({
-        ...closed,
+      this.pending.watchRun({
+        ...ask,
         intervalMs: this.pollIntervalMs,
-        onRan: () => {
+        onRun: () => {
           abort.abort();
         },
       }),
@@ -241,65 +311,11 @@ export class MailboxPermissionRouter implements PermissionRouter {
             : AbortSignal.any([abort.signal, props.interrupt]),
       });
 
-      return await this.conclude({ ...props, outcome, closed });
+      return await this.conclusion.conclude({ ...props, outcome, ask });
     } finally {
       for (const watcher of watchers) {
         clearInterval(watcher);
       }
-    }
-  }
-
-  private async conclude(props: {
-    fingerprint: string;
-    question: AgentQuestion;
-    interrupt: AbortSignal | undefined;
-    outcome: AnswerOutcome;
-    closed: ClosedQuestion;
-  }): Promise<PermissionRequestOutput | undefined> {
-    const { outcome, closed } = props;
-
-    if (await this.pending.hasRan(closed)) {
-      await this.discard(outcome);
-      return undefined;
-    }
-    if (outcome.status === 'refused') {
-      await rm(outcome.file, { force: true });
-      return undefined;
-    }
-    if (props.interrupt?.aborted === true || outcome.status !== 'answered') {
-      const awayOff =
-        props.interrupt?.aborted !== true && outcome.status === 'cancelled';
-      await this.closing.withdraw({
-        ...closed,
-        reason: awayOff ? 'away-off' : 'agent',
-      });
-      return undefined;
-    }
-
-    const answer = AnswerMapper.read(props.question.id, outcome);
-    await rm(outcome.file, { force: true });
-    const output =
-      answer.outcome === 'answered'
-        ? PermissionAnswerMapper.output(answer)
-        : undefined;
-    if (output === undefined) {
-      await this.closing.withdraw({ ...closed, reason: 'agent' });
-      return undefined;
-    }
-    if (output.hookSpecificOutput.decision.behavior === 'allow') {
-      await this.pending.allowedFromDash({
-        sessionId: closed.sessionId,
-        fingerprint: props.fingerprint,
-      });
-    }
-
-    return output;
-  }
-
-  /** An answer that arrived as the tool ran in the terminal is moot, so its file is removed. */
-  private async discard(outcome: AnswerOutcome): Promise<void> {
-    if ('file' in outcome) {
-      await rm(outcome.file, { force: true });
     }
   }
 

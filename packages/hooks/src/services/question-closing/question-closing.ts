@@ -1,9 +1,9 @@
 import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-import type { ClosedQuestion } from '#src/services/dash-ask-router/closed-question.js';
+import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
 import type { MailboxWriter } from '#src/services/mailbox-writer/mailbox-writer.js';
-import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
+import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 
 const questionClosingPropsSchema = z.object({
   writer: z
@@ -21,11 +21,11 @@ export class QuestionClosing {
     this.writer = questionClosingPropsSchema.parse(props).writer;
   }
 
-  /** The agent no longer needs an answer: the question is withdrawn, and the terminal prompt is the way on. */
+  /** The agent no longer needs an answer: the question is withdrawn, and the terminal prompt is the way on. Returns the outbox file the withdrawal was published as. */
   async withdraw(
     props: ClosedQuestion & { reason: 'away-off' | 'agent' },
-  ): Promise<void> {
-    await this.publish(props, {
+  ): Promise<string> {
+    return this.publish(props, {
       outcome: 'withdrawn',
       reason: props.reason,
     });
@@ -42,7 +42,7 @@ export class QuestionClosing {
       outcome: 'answered' | 'withdrawn';
       reason?: 'away-off' | 'agent';
     },
-  ): Promise<void> {
+  ): Promise<string> {
     const envelope = agentAnswer.schema.parse({
       schemaVersion: agentAnswer.version,
       kind: agentAnswer.kind,
@@ -57,6 +57,6 @@ export class QuestionClosing {
       },
     });
 
-    await this.writer.publish({ mailbox: question.mailbox, envelope });
+    return this.writer.publish({ mailbox: question.mailbox, envelope });
   }
 }
