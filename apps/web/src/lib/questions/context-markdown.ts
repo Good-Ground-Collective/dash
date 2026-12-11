@@ -6,7 +6,7 @@ import type {
 const bulletLine = /^\s*[-*+]\s+(.*)$/u;
 const numberedLine = /^\s*(\d{1,3})[.)]\s+(.*)$/u;
 const inlineToken =
-  /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*(\S(?:[\s\S]*?\S)?)\*\*|(?<![\w*])\*(?![\s*])([\s\S]*?\S)\*(?![\w*])|(?<![\w_])_(?![\s_])([\s\S]*?\S)_(?![\w_])|\[([^\]\n]+)\]\(([^)\s]+)\)/gu;
+  /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*(\S(?:[\s\S]*?\S)?)\*\*|(?<![\w*])\*(?![\s*])([\s\S]*?\S)\*(?![\w*])|(?<![\w_])_(?![\s_])([\s\S]*?\S)_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)\)/gu;
 
 /**
  * Reads the Markdown an agent wrote into the few things Dash shows: paragraphs, line breaks,
@@ -114,6 +114,10 @@ export class ContextMarkdown {
         children: ContextMarkdown.inline(star ?? underscore ?? ''),
       };
     }
-    return { kind: 'link', text: label ?? '', url: url ?? '' };
+    return {
+      kind: 'link',
+      text: (label ?? '').replaceAll('\n', ' '),
+      url: url ?? '',
+    };
   }
 }

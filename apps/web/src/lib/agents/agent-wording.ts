@@ -6,7 +6,7 @@ import type {
 import { QuestionWording } from '#lib/questions/question-wording.ts';
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type { knownHarnesses } from '@good-ground-collective/agentic-communication-standards';
-import { QuestionText } from '#lib/questions/question-text.ts';
+import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
 
 export type AgentTone = 'ok' | 'warn' | 'bad' | 'muted';
 
@@ -136,7 +136,7 @@ export class AgentWording {
 
   /** “Asks: Which layout?”, the first question the agent put. */
   static asking(ask: NeedsYouAsk): string {
-    return `Asks: ${QuestionText.summary(ask.questions[0]?.question ?? '')}`;
+    return `Asks: ${QuestionMarkdown.summary(ask.questions[0]?.question ?? '')}`;
   }
 
   /** “2 questions · asked 4m ago”. */

@@ -17,7 +17,7 @@ export interface QuestionParts {
  * is the first line of text when it is short. A longer one is all detail, as a whole paragraph
  * in a heading's weight is hard to read.
  */
-export class QuestionText {
+export class QuestionMarkdown {
   static read(source: string): QuestionParts {
     const blocks = ContextMarkdown.parse(source);
     const [first, ...rest] = blocks;
@@ -25,7 +25,7 @@ export class QuestionText {
 
     const end = first.children.findIndex(({ kind }) => kind === 'break');
     const lead = end === -1 ? first.children : first.children.slice(0, end);
-    if (QuestionText.plain(lead).length > leadLimit) {
+    if (QuestionMarkdown.plain(lead).length > leadLimit) {
       return { lead: null, body: blocks };
     }
 
@@ -43,14 +43,14 @@ export class QuestionText {
 
   /** The question on one line with no markup, for a heading or a label: the asking line, or everything when there is none. */
   static summary(source: string): string {
-    const { lead, body } = QuestionText.read(source);
-    if (lead !== null) return QuestionText.plain(lead);
+    const { lead, body } = QuestionMarkdown.read(source);
+    if (lead !== null) return QuestionMarkdown.plain(lead);
 
     return body
       .flatMap((block) =>
         block.kind === 'paragraph' ? [block.children] : block.items,
       )
-      .map((runs) => QuestionText.plain(runs))
+      .map((runs) => QuestionMarkdown.plain(runs))
       .join(' ');
   }
 
@@ -59,7 +59,7 @@ export class QuestionText {
       .map((run) => {
         if (run.kind === 'break') return ' ';
         return run.kind === 'emphasis' || run.kind === 'strong'
-          ? QuestionText.plain(run.children)
+          ? QuestionMarkdown.plain(run.children)
           : run.text;
       })
       .join('');

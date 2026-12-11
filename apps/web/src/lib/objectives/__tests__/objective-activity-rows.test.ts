@@ -115,6 +115,19 @@ describe('ObjectiveActivityRows.heading', () => {
 });
 
 describe('ObjectiveActivityRows.waiting', () => {
+  it('shows only the line that asks when a question carries detail', () => {
+    const { waiting } = SampleActivity.of();
+    const [row] = ObjectiveActivityRows.waiting({
+      artifacts: [],
+      waiting: waiting.map((question) => ({
+        ...question,
+        question: 'Call it x?\n\n- **Yes** works',
+      })),
+    });
+
+    expect(row?.question).toBe('Call it x?');
+  });
+
   it('carries the question, who asked it, its ticket and the card it opens', () => {
     expect(ObjectiveActivityRows.waiting(SampleActivity.of())).toEqual([
       {

@@ -4,6 +4,7 @@ import type {
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
 import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
+import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
 
 const dayMilliseconds = 24 * 60 * 60 * 1000;
 const weekdayFormat = new Intl.DateTimeFormat('en', {
@@ -27,7 +28,7 @@ export class NeedsYouWording {
     return item.question === null ? 'Needs input' : 'Question';
   }
 
-  /** The question as the agent sent it, or what happened to a session that stopped responding. */
+  /** The line of the agent's question that asks, or what happened to a session that stopped responding. */
   static headline(item: NeedsYouItem): string {
     if (item.kind === 'orphaned_objective') {
       return `No longer in your trackers: ${item.objective.title ?? 'an objective'}`;
@@ -44,7 +45,9 @@ export class NeedsYouWording {
     if (item.kind === 'stopped_responding') {
       return 'An agent stopped responding';
     }
-    return item.question?.text ?? 'An agent is waiting for you';
+    return item.question === null
+      ? 'An agent is waiting for you'
+      : QuestionMarkdown.summary(item.question.text);
   }
 
   /** The subagent that asked, or the session itself. */

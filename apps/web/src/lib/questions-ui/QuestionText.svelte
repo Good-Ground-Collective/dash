@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { QuestionText } from '#lib/questions/question-text.ts';
+  import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
   import ContextBlocks from '#lib/questions-ui/ContextBlocks.svelte';
   import ContextInline from '#lib/questions-ui/ContextInline.svelte';
 
@@ -15,7 +15,7 @@
     compact?: boolean;
   } = $props();
 
-  let text = $derived(QuestionText.read(source));
+  let text = $derived(QuestionMarkdown.read(source));
 </script>
 
 <div

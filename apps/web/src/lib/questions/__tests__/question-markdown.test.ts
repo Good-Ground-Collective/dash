@@ -1,11 +1,11 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import { QuestionText } from '#lib/questions/question-text.ts';
-import QuestionTextView from '#lib/questions-ui/QuestionText.svelte';
+import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
+import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
-describe('QuestionText', () => {
+describe('QuestionMarkdown', () => {
   it('leads with a short first paragraph and leaves the rest as body', () => {
-    const { lead, body } = QuestionText.read(
+    const { lead, body } = QuestionMarkdown.read(
       'Start the mission?\n\nThis covers:\n- building\n- merging',
     );
 
@@ -14,7 +14,9 @@ describe('QuestionText', () => {
   });
 
   it('ends the lead at a single line break', () => {
-    const { lead, body } = QuestionText.read('Start it?\nIt covers **all**.');
+    const { lead, body } = QuestionMarkdown.read(
+      'Start it?\nIt covers **all**.',
+    );
 
     expect(lead).toEqual([{ kind: 'text', text: 'Start it?' }]);
     expect(body).toEqual([
@@ -29,33 +31,33 @@ describe('QuestionText', () => {
     ]);
   });
 
-  it('has no lead when the first paragraph is over 200 characters', () => {
-    expect(QuestionText.read('a'.repeat(200)).lead).not.toBeNull();
-    expect(QuestionText.read('a'.repeat(201))).toMatchObject({
+  it('has no lead when the first line is over 200 characters', () => {
+    expect(QuestionMarkdown.read('a'.repeat(200)).lead).not.toBeNull();
+    expect(QuestionMarkdown.read('a'.repeat(201))).toMatchObject({
       lead: null,
       body: [{ kind: 'paragraph' }],
     });
   });
 
   it('has no lead when the question opens with a list', () => {
-    expect(QuestionText.read('- a\n- b').lead).toBeNull();
+    expect(QuestionMarkdown.read('- a\n- b').lead).toBeNull();
   });
 
   it('sums a question up on one line without markup', () => {
-    expect(QuestionText.summary('Start **it**, `now`?\n\n- more')).toBe(
+    expect(QuestionMarkdown.summary('Start **it**, `now`?\n\n- more')).toBe(
       'Start it, now?',
     );
-    expect(QuestionText.summary('- a\n- **b**')).toBe('a b');
+    expect(QuestionMarkdown.summary('- a\n- **b**')).toBe('a b');
   });
 
   it('reads a blank question as nothing', () => {
-    expect(QuestionText.read(' ')).toEqual({ lead: null, body: [] });
+    expect(QuestionMarkdown.read(' ')).toEqual({ lead: null, body: [] });
   });
 });
 
-describe('QuestionText view', () => {
+describe('QuestionMarkdown', () => {
   it('keeps markup an agent wrote literal and strikes a closed question', () => {
-    const { body } = render(QuestionTextView, {
+    const { body } = render(QuestionText, {
       props: { source: '<b>Go?</b>\n\n- <i>x</i>', struck: true },
     });
 

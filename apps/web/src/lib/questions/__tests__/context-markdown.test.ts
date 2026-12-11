@@ -86,7 +86,9 @@ describe('ContextMarkdown nesting', () => {
 
 describe('ContextMarkdown.inline', () => {
   it('reads markers that wrap over a line break', () => {
-    expect(ContextMarkdown.inline('**a\nb** `c\nd`')).toEqual([
+    expect(
+      ContextMarkdown.inline('**a\nb** `c\nd` [e\nf](https://x.test/g)'),
+    ).toEqual([
       {
         kind: 'strong',
         children: [
@@ -97,6 +99,8 @@ describe('ContextMarkdown.inline', () => {
       },
       { kind: 'text', text: ' ' },
       { kind: 'code', text: 'c d' },
+      { kind: 'text', text: ' ' },
+      { kind: 'link', text: 'e f', url: 'https://x.test/g' },
     ]);
   });
 
