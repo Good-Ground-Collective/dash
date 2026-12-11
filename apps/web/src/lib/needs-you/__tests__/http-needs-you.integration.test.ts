@@ -74,6 +74,45 @@ describe('HttpNeedsYou answer', () => {
   });
 });
 
+describe('HttpNeedsYou answer to a permission ask', () => {
+  it('posts the decision beside the empty answers', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json({ payload: { questionId } }),
+    });
+
+    await Answering.client(recording).answer({
+      itemId,
+      questionId,
+      answers: [],
+      decision: { behavior: 'deny', note: 'Use staging.' },
+    });
+
+    expect(recording.calls[0]?.init?.body).toBe(
+      JSON.stringify({
+        questionId,
+        answers: [],
+        decision: { behavior: 'deny', note: 'Use staging.' },
+      }),
+    );
+  });
+
+  it('leaves the decision out of the answer to a question', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json({ payload: { questionId } }),
+    });
+
+    await Answering.client(recording).answer({
+      itemId,
+      questionId,
+      answers: [{ selected: ['Table'] }],
+    });
+
+    expect(recording.calls[0]?.init?.body).toBe(
+      JSON.stringify({ questionId, answers: [{ selected: ['Table'] }] }),
+    );
+  });
+});
+
 describe('HttpNeedsYou answer refused', () => {
   it('rejects with how the question ended when Mission Control answers 409', async () => {
     const closed = {

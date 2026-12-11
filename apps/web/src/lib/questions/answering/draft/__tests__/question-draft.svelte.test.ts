@@ -181,3 +181,71 @@ describe('QuestionDraftSvelte sending', () => {
     expect(answering.pending).toBe(false);
   });
 });
+
+describe('QuestionDraftSvelte on a permission ask', () => {
+  const permission = Asking.permission({ expiresAt: new Date('2030-01-01') });
+
+  class Deciding {
+    static fresh(): QuestionDraftSvelte {
+      return new QuestionDraftSvelte({ ask: permission.ask });
+    }
+  }
+
+  it('is not complete, and has nothing to send, until the person chose', () => {
+    const deciding = Deciding.fresh();
+
+    expect(deciding.complete).toBe(false);
+    expect(deciding.decision).toBeNull();
+    expect(deciding.choice).toBeNull();
+    expect(deciding.answers()).toEqual([]);
+  });
+
+  it('sends allow with no note, whatever was typed before', () => {
+    const deciding = Deciding.fresh();
+    deciding.decide('deny');
+    deciding.typeNote('No.');
+
+    deciding.decide('allow');
+
+    expect(deciding.complete).toBe(true);
+    expect(deciding.decision).toEqual({ behavior: 'allow' });
+    expect(deciding.note).toBe('');
+  });
+
+  it('sends deny with the trimmed note, or without one when it is blank', () => {
+    const deciding = Deciding.fresh();
+    deciding.decide('deny');
+    expect(deciding.decision).toEqual({ behavior: 'deny' });
+
+    deciding.typeNote('  Use staging.  ');
+    expect(deciding.decision).toEqual({
+      behavior: 'deny',
+      note: 'Use staging.',
+    });
+
+    deciding.typeNote('   ');
+    expect(deciding.decision).toEqual({ behavior: 'deny' });
+  });
+
+  it('takes the choice back, and cuts a note at the limit', () => {
+    const deciding = Deciding.fresh();
+    deciding.decide('deny');
+    deciding.typeNote('x'.repeat(5000));
+    expect(deciding.note).toHaveLength(4000);
+
+    deciding.decide(null);
+
+    expect(deciding.choice).toBeNull();
+    expect(deciding.decision).toBeNull();
+  });
+
+  it('gives a question no decision, however it is asked', () => {
+    const asking = Drafts.fresh();
+
+    asking.decide('allow');
+
+    expect(asking.decision).toBeNull();
+    expect(asking.choice).toBeNull();
+    expect(asking.complete).toBe(false);
+  });
+});

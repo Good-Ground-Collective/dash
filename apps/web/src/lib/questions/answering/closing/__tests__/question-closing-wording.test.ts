@@ -88,3 +88,54 @@ describe('QuestionClosingWording moving on', () => {
     expect(QuestionClosingWording.CLOSE_STACK).toBe('Done');
   });
 });
+
+describe('QuestionClosingWording for a permission ask', () => {
+  const expiresAt = new Date('2026-12-11T12:15:00.000Z');
+
+  class Permission {
+    static line(closedAtOffsetMs: number) {
+      return QuestionClosingWording.of({
+        closed: { outcome: 'withdrawn', answeredIn: null },
+        reason: null,
+        agent: 'otter',
+        permission: {
+          expiresAt,
+          closedAt: new Date(expiresAt.getTime() + closedAtOffsetMs),
+        },
+      });
+    }
+  }
+
+  it('says Expired for a withdrawal after the ask ran out', () => {
+    expect(Permission.line(3000)).toEqual({
+      kind: 'expired',
+      line: 'Expired: otter went back to the terminal prompt. Nothing was allowed.',
+      tone: 'warn',
+      nobodyWaiting: true,
+    });
+  });
+
+  it('says the agent withdrew the request when it did so with time left', () => {
+    expect(Permission.line(-120_000)).toMatchObject({
+      kind: 'withdrawn',
+      line: 'otter withdrew this request.',
+    });
+  });
+
+  it('keeps "I’m away" off as the reason even past the expiry', () => {
+    expect(
+      QuestionClosingWording.of({
+        closed: { outcome: 'withdrawn', answeredIn: null },
+        reason: 'away-off',
+        agent: 'otter',
+        permission: { expiresAt, closedAt: new Date(expiresAt.getTime() + 1) },
+      }),
+    ).toMatchObject({ kind: 'away-off' });
+  });
+
+  it('words an expired card the same before and after Mission Control closes it', () => {
+    expect(QuestionClosingWording.expired('otter')).toEqual(
+      Permission.line(3000),
+    );
+  });
+});

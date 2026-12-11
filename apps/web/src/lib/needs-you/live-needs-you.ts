@@ -8,7 +8,10 @@ import type {
   NeedsYouReads,
 } from '#lib/needs-you/http-needs-you.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
-import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
+import type {
+  QuestionAnswerEntry,
+  QuestionDecision,
+} from '#lib/questions/answering/question-answer-contracts.ts';
 import type {
   AgentNeedsYouItem,
   MentionNeedsYouItem,
@@ -61,10 +64,11 @@ export interface NeedsYouFeed {
   dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismissMention(item: MentionNeedsYouItem): Promise<void>;
-  /** Sends the answers to the question, one entry per question in order, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
+  /** Sends the answers to the question, one entry per question in order, with the decision when it is a permission ask, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
   answer(props: {
     question: OpenQuestion;
     answers: readonly QuestionAnswerEntry[];
+    decision?: QuestionDecision | undefined;
   }): Promise<void>;
   /** Follows Mission Control's live events until the returned function is called. */
   start(): () => void;
@@ -153,12 +157,14 @@ export class LiveNeedsYou implements NeedsYouFeed {
   async answer(props: {
     question: OpenQuestion;
     answers: readonly QuestionAnswerEntry[];
+    decision?: QuestionDecision | undefined;
   }): Promise<void> {
     const { item, ask } = props.question;
     await this.answers.answer({
       itemId: item.id,
       questionId: ask.questionId,
       answers: props.answers,
+      decision: props.decision,
     });
     const change = {
       type: 'answered',

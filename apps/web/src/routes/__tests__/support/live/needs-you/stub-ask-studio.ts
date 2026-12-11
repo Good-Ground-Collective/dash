@@ -1,6 +1,6 @@
 import { StubAskArtifacts } from './stub-ask-artifacts.ts';
 import type { StubSession } from './needs-you-items.ts';
-import type { StubAskBody } from './stub-ask-items.ts';
+import type { StubAskBody } from './stub-ask-dating.ts';
 
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 const artifactId = 'd0000000-0000-4000-8000-000000000041';

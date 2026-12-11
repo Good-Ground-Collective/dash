@@ -62,6 +62,7 @@ describe('LiveQuestionClosings', () => {
     expect(closings.closing(questionId)).toEqual({
       state: { outcome: 'withdrawn', answeredIn: null },
       reason: 'away-off',
+      closedAt: expect.any(Date),
       leaving: false,
     });
   });

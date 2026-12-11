@@ -1,9 +1,11 @@
 import type { QuestionClosedState } from '#lib/questions/answering/question-answer-contracts.ts';
+import { PermissionExpiry } from '#lib/questions/permission/permission-expiry.ts';
 import { QuestionAnswerWording } from '#lib/questions/answering/draft/question-answer-wording.ts';
 
 /** How a question that stopped needing an answer is told on its card. */
 export interface QuestionClosingLine {
-  kind: 'terminal' | 'elsewhere' | 'withdrawn' | 'ended' | 'away-off';
+  kind:
+    'terminal' | 'elsewhere' | 'withdrawn' | 'ended' | 'away-off' | 'expired';
   line: string;
   tone: 'ok' | 'muted' | 'warn';
   /** Whether nobody is waiting on the question any more, so it reads as struck through. False when it was answered, and the answer stands. */
@@ -15,13 +17,24 @@ export class QuestionClosingWording {
   static readonly MOVE_ON = 'Move on';
   static readonly CLOSE_STACK = 'Done';
 
-  /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. */
+  /** The line for a permission ask that ran out, which it shows from `expiresAt` on even before Mission Control has closed it. */
+  static expired(agent: string): QuestionClosingLine {
+    return {
+      kind: 'expired',
+      line: `Expired: ${agent} went back to the terminal prompt. Nothing was allowed.`,
+      tone: 'warn',
+      nobodyWaiting: true,
+    };
+  }
+
+  /** `agent` is who asked, as the card names them. `reason` comes with `question.closed` only. `permission` is set for a permission ask, with when it closed, so a close after its `expiresAt` reads as Expired and not as the agent withdrawing it. */
   static of(props: {
     closed: QuestionClosedState;
     reason: 'away-off' | 'agent' | null;
     agent: string;
+    permission?: { expiresAt: Date; closedAt: Date } | undefined;
   }): QuestionClosingLine {
-    const { closed, agent } = props;
+    const { closed, agent, permission } = props;
 
     if (closed.outcome === 'cancelled') {
       return {
@@ -39,10 +52,17 @@ export class QuestionClosingWording {
         nobodyWaiting: true,
       };
     }
+    if (
+      closed.outcome === 'withdrawn' &&
+      permission !== undefined &&
+      PermissionExpiry.closedByExpiry(permission)
+    ) {
+      return QuestionClosingWording.expired(agent);
+    }
     if (closed.outcome === 'withdrawn') {
       return {
         kind: 'withdrawn',
-        line: `${agent} withdrew this question.`,
+        line: `${agent} withdrew this ${permission === undefined ? 'question' : 'request'}.`,
         tone: 'muted',
         nobodyWaiting: true,
       };

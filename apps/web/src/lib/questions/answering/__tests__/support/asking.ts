@@ -32,8 +32,8 @@ export class Asking {
 
   static card(
     props: {
-      itemId?: string;
-      questionId?: string;
+      itemId?: string | undefined;
+      questionId?: string | undefined;
       questions?: NeedsYouAsk['questions'];
     } = {},
   ): OpenQuestion {
@@ -46,5 +46,38 @@ export class Asking {
     const [ask] = item.asks;
     if (ask === undefined) throw new Error('The sample item asks a question');
     return { item, ask };
+  }
+
+  /** An open permission ask to run `command` in Bash, which expires at `expiresAt`. */
+  static permission(props: {
+    itemId?: string;
+    questionId?: string;
+    expiresAt: Date;
+    command?: string;
+  }): OpenQuestion {
+    const { item, ask } = Asking.card({
+      itemId: props.itemId,
+      questionId: props.questionId,
+      questions: [
+        {
+          question: 'Allow this tool run?',
+          header: 'Permission',
+          multiSelect: false,
+          options: [{ label: 'Allow once' }, { label: 'Deny' }],
+        },
+      ],
+    });
+    return {
+      item,
+      ask: {
+        ...ask,
+        permission: {
+          tool: 'Bash',
+          command: props.command ?? 'pnpm test',
+          cwd: '/work/dash',
+          expiresAt: props.expiresAt,
+        },
+      },
+    };
   }
 }

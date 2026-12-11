@@ -16,6 +16,7 @@ import {
 } from '#lib/needs-you/needs-you-contracts.ts';
 import {
   type QuestionAnswerEntry,
+  type QuestionDecision,
   questionAnswerAcceptedSchema,
   questionClosedResponseSchema,
 } from '#lib/questions/answering/question-answer-contracts.ts';
@@ -53,6 +54,8 @@ export interface NeedsYouAnswers {
     itemId: string;
     questionId: string;
     answers: readonly QuestionAnswerEntry[];
+    /** Required for a permission ask, and refused for any other question. */
+    decision?: QuestionDecision | undefined;
   }): Promise<void>;
 }
 
@@ -100,6 +103,7 @@ export class HttpNeedsYou
     itemId: string;
     questionId: string;
     answers: readonly QuestionAnswerEntry[];
+    decision?: QuestionDecision | undefined;
   }): Promise<void> {
     const path = `api/needs-you/${encodeURIComponent(props.itemId)}/answer`;
     const response = await this.fetcher(this.endpoint.url(path), {
@@ -112,6 +116,7 @@ export class HttpNeedsYou
       body: JSON.stringify({
         questionId: props.questionId,
         answers: props.answers,
+        decision: props.decision,
       }),
       signal: AbortSignal.timeout(this.timeoutMs),
     });

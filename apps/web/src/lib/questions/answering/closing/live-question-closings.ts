@@ -65,6 +65,7 @@ export class LiveQuestionClosings implements QuestionClosings {
     const entry: ClosedQuestion = {
       state: props.state,
       reason: props.reason ?? null,
+      closedAt: new Date(),
       leaving: false,
     };
     this.closed.set(props.questionId, entry);

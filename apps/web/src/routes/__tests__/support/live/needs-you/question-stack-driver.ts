@@ -14,6 +14,12 @@ const receivedSchema = z.object({
             other: z.string().optional(),
           }),
         ),
+        decision: z
+          .object({
+            behavior: z.enum(['allow', 'deny']),
+            note: z.string().optional(),
+          })
+          .optional(),
       }),
     }),
   ),
@@ -62,6 +68,29 @@ export class QuestionStackDriver {
 
   status(): ReturnType<Page['getByRole']> {
     return this.dialog().getByRole('status');
+  }
+
+  allowOnce(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', {
+      name: 'Allow once',
+      exact: true,
+    });
+  }
+
+  deny(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name: 'Deny', exact: true });
+  }
+
+  sendDenial(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('button', { name: 'Send denial' });
+  }
+
+  denialNote(): ReturnType<Page['getByRole']> {
+    return this.dialog().getByRole('textbox');
+  }
+
+  command(): ReturnType<Page['locator']> {
+    return this.dialog().locator('[data-part="permission-command"]');
   }
 
   async post(path: string): Promise<void> {

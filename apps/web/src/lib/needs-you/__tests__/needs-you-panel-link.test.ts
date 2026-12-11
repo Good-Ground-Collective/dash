@@ -40,4 +40,23 @@ describe('NeedsYouPanelLink', () => {
       ),
     );
   });
+
+  it('names the permission ask a push opens the stack on', () => {
+    const questionId = 'c0000000-0000-4000-8000-000000000031';
+
+    expect(
+      NeedsYouPanelLink.permissionAsk(
+        new URLSearchParams(`needsYou=open&permissionAsk=${questionId}`),
+      ),
+    ).toBe(questionId);
+  });
+
+  it.each(['', 'permissionAsk=', 'permissionAsk=not-an-id'])(
+    'names no permission ask for %j',
+    (query) => {
+      expect(
+        NeedsYouPanelLink.permissionAsk(new URLSearchParams(query)),
+      ).toBeNull();
+    },
+  );
 });

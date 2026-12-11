@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
-import type { QuestionAnswerEntry } from '#lib/questions/answering/question-answer-contracts.ts';
+import type {
+  QuestionAnswerEntry,
+  QuestionDecision,
+} from '#lib/questions/answering/question-answer-contracts.ts';
 import { QuestionAnswerWording } from '#lib/questions/answering/draft/question-answer-wording.ts';
+import { PermissionWording } from '#lib/questions/permission/permission-wording.ts';
 import type {
   QuestionDraft,
   QuestionSendState,
@@ -31,6 +35,8 @@ export class QuestionDraftSvelte implements QuestionDraft {
   private others = $state<OtherField[]>([]);
   private focused = $state<number | null>(null);
   private state = $state<QuestionSendState>('idle');
+  private chosen = $state<QuestionDecision['behavior'] | null>(null);
+  private noted = $state('');
 
   constructor(props: QuestionDraftSvelteProps) {
     this.ask = questionDraftSveltePropsSchema.parse(props).ask;
@@ -47,10 +53,30 @@ export class QuestionDraftSvelte implements QuestionDraft {
   }
 
   get complete(): boolean {
+    if (this.ask.permission !== undefined) return this.chosen !== null;
     return this.entries().every((entry) => entry !== null);
   }
 
+  get choice(): QuestionDecision['behavior'] | null {
+    return this.ask.permission === undefined ? null : this.chosen;
+  }
+
+  get note(): string {
+    return this.noted;
+  }
+
+  get decision(): QuestionDecision | null {
+    if (this.chosen === null || this.ask.permission === undefined) return null;
+    const note = this.noted.trim();
+    return this.chosen === 'deny' && note !== ''
+      ? { behavior: 'deny', note }
+      : { behavior: this.chosen };
+  }
+
   get summary(): string {
+    if (this.ask.permission !== undefined) {
+      return PermissionWording.summary(this.chosen);
+    }
     return QuestionAnswerWording.summary({
       ask: this.ask,
       entries: this.entries(),
@@ -125,7 +151,20 @@ export class QuestionDraftSvelte implements QuestionDraft {
     this.focused = block;
   }
 
+  decide(choice: QuestionDecision['behavior'] | null): void {
+    if (this.ask.permission === undefined) return;
+    this.chosen = choice;
+    if (choice !== 'deny') this.noted = '';
+  }
+
+  typeNote(text: string): void {
+    if (this.ask.permission !== undefined) {
+      this.noted = text.slice(0, PermissionWording.NOTE_LIMIT);
+    }
+  }
+
   answers(): QuestionAnswerEntry[] {
+    if (this.ask.permission !== undefined) return [];
     return this.ask.questions.map((_, block) => {
       const picked = this.picked(block);
       const text = this.typed(block);

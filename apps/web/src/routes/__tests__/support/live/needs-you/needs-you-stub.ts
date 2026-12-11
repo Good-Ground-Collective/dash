@@ -27,6 +27,11 @@ const scenarioSchema = z.enum([
   'studio-document',
   'studio-then-plain',
   'studio-then-mockups',
+  'permission',
+  'permission-expired',
+  'permission-expiring',
+  'permission-pair',
+  'question-then-permission',
 ]);
 
 const scenarioItems = {
@@ -49,6 +54,11 @@ const scenarioItems = {
   'studio-document': ['ask-studio-document'],
   'studio-then-plain': ['ask-studio', 'ask-layout'],
   'studio-then-mockups': ['ask-studio', 'ask-mockups'],
+  permission: ['ask-permission'],
+  'permission-expired': ['ask-permission-expired'],
+  'permission-expiring': ['ask-permission-expiring'],
+  'permission-pair': ['ask-permission', 'ask-permission-next'],
+  'question-then-permission': ['ask-layout', 'ask-permission'],
 } satisfies Record<z.infer<typeof scenarioSchema>, string[]>;
 
 /** The shared event stream the stub publishes on. */
