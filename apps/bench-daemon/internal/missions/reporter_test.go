@@ -318,8 +318,17 @@ func TestReporterSendsASnapshotWithAnActionThisVersionDoesNotList(t *testing.T) 
 	if diff := cmp.Diff([]string{"abandon", "wait", "pause"}, actions); diff != "" {
 		t.Errorf("in-flight actions (-want +got):\n%s", diff)
 	}
-	if status.Run == nil || len(status.Run.Settled) != 1 || status.Run.Settled[0].Action != "human" || status.AwaitingHuman[0].ExcludedBy == nil {
-		t.Errorf("run = %+v, want the stored run and excludedBy kept", status.Run)
+	if status.Run == nil {
+		t.Fatal("run = nil, want the stored run kept")
+	}
+	if len(status.Run.Settled) != 1 || status.Run.Settled[0].Action != "human" {
+		t.Errorf("settled = %+v, want one item with action human", status.Run.Settled)
+	}
+	if len(status.AwaitingHuman) == 0 {
+		t.Fatalf("awaitingHuman = %d items, want at least 1", len(status.AwaitingHuman))
+	}
+	if status.AwaitingHuman[0].ExcludedBy == nil {
+		t.Errorf("awaitingHuman[0].excludedBy = nil, want it kept")
 	}
 	if b.out.String() != "" {
 		t.Errorf("logged %q, want nothing for a clean report", b.out.String())
@@ -337,6 +346,12 @@ func TestReporterSendsASnapshotWithQualifiedIDsUpTo200Characters(t *testing.T) {
 	stop()
 
 	status := b.server.MissionReports()[0].Payload.Status
+	if len(status.Blocked) != 2 {
+		t.Fatalf("blocked = %d items, want 2", len(status.Blocked))
+	}
+	if len(status.CrossEpicEdges) != 2 {
+		t.Fatalf("crossEpicEdges = %d items, want 2", len(status.CrossEpicEdges))
+	}
 	long := status.Blocked[1].Ticket.ID
 	if !strings.HasSuffix(long, "#1234567") || len(long) <= 64 || len(long) > 200 {
 		t.Errorf("long ticket id = %q (%d characters), want a qualified id between 65 and 200 characters", long, len(long))

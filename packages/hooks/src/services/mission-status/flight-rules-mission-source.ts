@@ -10,13 +10,13 @@ import {
   MissionStatusUnreadableError,
 } from '#src/errors.js';
 
-const missionSnapshotSchema = jsonLineSchema.pipe(
+const printedStatusSchema = jsonLineSchema.pipe(
   // eslint-disable-next-line preflight/no-shape-in-symbol-names -- `shape` is Zod's accessor for an object schema's fields, not a name chosen here
   missionStatus.payload.shape.status,
 );
 
 /** The v1 JSON `flight-rules mission status` prints. */
-export type MissionSnapshot = z.output<typeof missionSnapshotSchema>;
+export type PrintedMissionStatus = z.output<typeof printedStatusSchema>;
 
 const flightRulesMissionSourcePropsSchema = z.object({
   timeoutMs: z.int().positive().default(30_000),
@@ -47,7 +47,7 @@ export interface MissionSource {
   read(
     request: MissionScopeRequest,
     signal?: AbortSignal,
-  ): Promise<MissionSnapshot>;
+  ): Promise<PrintedMissionStatus>;
 }
 
 /**
@@ -70,9 +70,9 @@ export class FlightRulesMissionSource implements MissionSource {
   async read(
     request: MissionScopeRequest,
     signal?: AbortSignal,
-  ): Promise<MissionSnapshot> {
+  ): Promise<PrintedMissionStatus> {
     const stdout = await this.stdoutOf(request, signal);
-    const parsed = missionSnapshotSchema.safeParse(stdout);
+    const parsed = printedStatusSchema.safeParse(stdout);
     if (!parsed.success) {
       throw new MissionStatusUnreadableError({
         ...request,

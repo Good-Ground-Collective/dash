@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { vi } from 'vitest';
 
-import type { MissionSnapshot } from '#src/services/mission-status/flight-rules-mission-source.js';
+import type { PrintedMissionStatus } from '#src/services/mission-status/flight-rules-mission-source.js';
 
 interface FakeFlightRulesBehavior {
   stdout: string;
@@ -23,7 +23,7 @@ export class FakeFlightRules {
     vi.stubEnv('PATH', directory);
   }
 
-  async prints(status: MissionSnapshot, exitCode = 0): Promise<void> {
+  async prints(status: PrintedMissionStatus, exitCode = 0): Promise<void> {
     await this.printsText(JSON.stringify(status), exitCode);
   }
 
@@ -65,7 +65,7 @@ export class FakeFlightRules {
   /** The v1 status of a finished epic. */
   static snapshot(
     changes: { kind?: 'epic' | 'initiative'; id?: string } = {},
-  ): MissionSnapshot {
+  ): PrintedMissionStatus {
     return {
       v: 1,
       scope: {
@@ -97,7 +97,7 @@ export class FakeFlightRules {
   }
 
   /** A status carrying what flight-rules sends beyond the first v1 shapes: an action nothing lists, qualified ids, a reviewer usage limit, `excludedBy` and a stored run. */
-  static futureStatus(): MissionSnapshot {
+  static futureStatus(): PrintedMissionStatus {
     const longId = `${'o'.repeat(39)}/${'r'.repeat(100)}#1234567`;
     const item = (
       id: string,
@@ -105,7 +105,7 @@ export class FakeFlightRules {
       action: string,
       code: string,
       detail: string,
-    ): MissionSnapshot['inFlight'][number] => ({
+    ): PrintedMissionStatus['inFlight'][number] => ({
       ticket: { id, title: `Ticket ${id}`, status: 'in-progress', epicId },
       wave: 1,
       action,
@@ -182,7 +182,7 @@ export class FakeFlightRules {
     return new FakeFlightRules(directory);
   }
 
-  private static storedRun(): NonNullable<MissionSnapshot['run']> {
+  private static storedRun(): NonNullable<PrintedMissionStatus['run']> {
     return {
       goAhead: {
         givenAt: '2026-12-10T09:30:00Z',

@@ -1,4 +1,5 @@
 const qualifiedPattern = /^([^/\s#]+)\/([^/\s#]+)#(\d+)$/u;
+const urlPattern = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/issues\/(\d+)$/u;
 
 /** An issue id flight-rules qualified with its repository. */
 export interface QualifiedIssue {
@@ -16,6 +17,16 @@ export class QualifiedIssueId {
   /** The parts of an `owner/repo#n` id, or null for a bare number, a Jira key or anything else. */
   static parse(id: string): QualifiedIssue | null {
     const parts = qualifiedPattern.exec(id);
+    if (parts === null) return null;
+    const [, owner = '', repository = '', number = ''] = parts;
+    return { owner, repository, number };
+  }
+
+  /** The repository and number of a GitHub issue URL, or null for any other URL. */
+  static fromUrl(url: string): QualifiedIssue | null {
+    const parts = urlPattern.exec(
+      url.replace(/[?#].*$/u, '').replace(/\/+$/u, ''),
+    );
     if (parts === null) return null;
     const [, owner = '', repository = '', number = ''] = parts;
     return { owner, repository, number };

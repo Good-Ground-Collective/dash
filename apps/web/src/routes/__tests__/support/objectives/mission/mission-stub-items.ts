@@ -80,6 +80,22 @@ export class MissionStubItems {
     };
   }
 
+  /** The ticket id of the `unlisted` item: `owner/repo#n` from another repository, 183 characters long. */
+  static longQualifiedId(): string {
+    return `other-org/${'long-repository-name-'.repeat(8)}#4821`;
+  }
+
+  /** An in-flight ticket from another repository whose action, `abandon`, Dash has no words for. */
+  static unlisted(): StubMissionItem {
+    return MissionStubItems.item({
+      id: MissionStubItems.longQualifiedId(),
+      title: 'Retire the old sync worker',
+      wave: 1,
+      status: 'in-progress',
+      action: 'abandon',
+    });
+  }
+
   static item(props: {
     id: string;
     epicId?: string;

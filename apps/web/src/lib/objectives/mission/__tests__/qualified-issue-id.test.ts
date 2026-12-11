@@ -31,3 +31,18 @@ describe('QualifiedIssueId.matchesUrl', () => {
     expect(QualifiedIssueId.matchesUrl(id, url)).toBe(expected);
   });
 });
+
+describe('QualifiedIssueId.fromUrl', () => {
+  it('reads the repository and number of a GitHub issue URL', () => {
+    expect(
+      QualifiedIssueId.fromUrl('https://github.com/acme/api/issues/11?x=1'),
+    ).toEqual({ owner: 'acme', repository: 'api', number: '11' });
+  });
+
+  it.each([
+    'https://example.atlassian.net/browse/DL-11',
+    'https://github.com/acme/api/pull/11',
+  ])('reads nothing from %j', (url) => {
+    expect(QualifiedIssueId.fromUrl(url)).toBeNull();
+  });
+});

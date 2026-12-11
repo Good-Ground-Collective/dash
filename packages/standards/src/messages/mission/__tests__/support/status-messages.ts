@@ -11,15 +11,6 @@ export type Payload = MissionStatus['payload'];
 export type Status = Payload['status'];
 export type Item = Status['startable'][number];
 
-export const buckets = [
-  'startable',
-  'inFlight',
-  'mergeable',
-  'awaitingHuman',
-  'blocked',
-  'done',
-] as const;
-
 /** Reads the shared fixtures and builds messages for the tests: a valid base with one part replaced. */
 export class StatusMessages {
   static rawFixture(name: string): z.infer<typeof z.json> {

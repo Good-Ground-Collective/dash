@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { MessageContract } from '#src/messages/__tests__/support/message-contract.js';
 import {
-  buckets,
   epic,
   item,
   items,
@@ -12,6 +11,7 @@ import {
   withPayload,
   withStatus,
 } from '#src/messages/mission/__tests__/support/status-messages.js';
+import { missionBuckets } from '#src/messages/mission/mission-vocabulary.js';
 import { textLimitCases } from '#src/messages/mission/__tests__/support/text-limit-cases.js';
 import { missionStatus } from '#src/messages/mission/mission-status.js';
 import {
@@ -200,7 +200,7 @@ describe('missionStatus enums', () => {
 });
 
 describe('missionStatus counts', () => {
-  it.each(buckets)('bounds the %s bucket at 200 items', (bucket) => {
+  it.each(missionBuckets)('bounds the %s bucket at 200 items', (bucket) => {
     expect(accepts(withStatus({ [bucket]: items(200) }))).toBe(true);
     expect(accepts(withStatus({ [bucket]: items(201) }))).toBe(false);
   });
