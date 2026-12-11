@@ -7,9 +7,10 @@ import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
-import type {
-  MissionScopeRequest,
-  MissionSource,
+import {
+  FlightRulesMissionSource,
+  type MissionScopeRequest,
+  type MissionSource,
 } from '#src/services/mission-status/flight-rules-mission-source.js';
 import { BestEffortMissionStatusRefresh } from '#src/services/mission-status/mission-status-refresh.js';
 import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
@@ -50,6 +51,51 @@ class SlowFirstSource implements MissionSource {
     this.gate.resolve();
   }
 }
+
+describe('mission status carrying ticket repositories and bases', () => {
+  it('reports what flight-rules printed, with every ticket repository and the go-ahead bases unchanged', async () => {
+    const fake = await FakeFlightRules.install(state.directory);
+    try {
+      await fake.printsText(FakeFlightRules.printedFutureStatus());
+      const store = new FileMissionScopeStore({ config: state.config });
+      await store.record({
+        sessionId: 'session-a',
+        harness: 'claude-code',
+        kind: 'epic',
+        id: '10',
+        cwd: state.directory,
+        repository: 'example-org/example-repo',
+        startedAt: '2026-12-05T10:00:00.000Z',
+      });
+      const refresh = new BestEffortMissionStatusRefresh({
+        scopes: store,
+        ledger: new FileSessionLedger({ config: state.config }),
+        source: new FlightRulesMissionSource(),
+        mailbox: new MissionControlMailbox({
+          config: state.relayConfig(ingest.url),
+        }),
+        log: { failure: vi.fn(), notice: vi.fn() },
+        intervalMs: 60_000,
+      });
+
+      await refresh.refreshIfDue();
+      await RealWait.until(
+        () => ingest.missionsRoute.reports.length === 1,
+        'the report',
+      );
+
+      const { status } = ingest.missionsRoute.reports[0]!.payload;
+      expect(status.inFlight[0]?.ticket.repository).toBe('example/gadgets');
+      expect(status.run?.goAhead.bases).toEqual({
+        'example/gadgets': 'release/1.x',
+        'example/widgets': 'main',
+      });
+      expect(status).toEqual(FakeFlightRules.futureStatus());
+    } finally {
+      await fake.restorePath();
+    }
+  });
+});
 
 describe('mission status per-mission interval', () => {
   it('never reads a mission twice within the interval, however long an earlier mission took', async () => {

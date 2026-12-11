@@ -24,7 +24,7 @@ const numberCharacters = 24;
  * every pattern- or format-only string fits that. Fields a schema drops aren't counted.
  */
 export class JsonSizeBound {
-  /** Throws `UnboundedJsonSchemaError` for an array without `maxItems` or an object open to any key. */
+  /** Throws `UnboundedJsonSchemaError` for an array without `maxItems`, or an object open to any key unless `maxProperties` and a key `maxLength` bound it. */
   static maxBytes(schema: z.ZodType): number {
     return JsonSizeBound.of(z.toJSONSchema(schema, { io: 'input' }));
   }
@@ -89,7 +89,7 @@ export class JsonSizeBound {
 
   private static ofObject(node: JsonSchemaObject): number {
     const open = node.additionalProperties ?? false;
-    if (open !== false || node.patternProperties !== undefined) {
+    if (open === true || node.patternProperties !== undefined) {
       throw new UnboundedJsonSchemaError({ reason: 'an object takes any key' });
     }
 
@@ -97,7 +97,33 @@ export class JsonSizeBound {
       ([key, value]) =>
         JsonSizeBound.encoded(key) + 1 + JsonSizeBound.of(value),
     );
-    return JsonSizeBound.bracketed(members);
+    if (open === false) {
+      return JsonSizeBound.bracketed(members);
+    }
+
+    return JsonSizeBound.bracketed([
+      ...members,
+      ...JsonSizeBound.recordEntries(node, open),
+    ]);
+  }
+
+  /** Every entry a record can hold, each with the longest key and the largest value; throws `UnboundedJsonSchemaError` unless `maxProperties` and a key `maxLength` bound it. */
+  private static recordEntries(
+    node: JsonSchemaObject,
+    values: JsonSchemaNode,
+  ): number[] {
+    const keyLength = z
+      .looseObject({ maxLength: z.int().optional() })
+      .safeParse(node.propertyNames).data?.maxLength;
+    if (node.maxProperties === undefined || keyLength === undefined) {
+      throw new UnboundedJsonSchemaError({
+        reason: 'a record has no maxProperties and key maxLength',
+      });
+    }
+
+    const entry =
+      2 + keyLength * bytesPerCharacter + 1 + JsonSizeBound.of(values);
+    return Array.from({ length: node.maxProperties }, () => entry);
   }
 
   /** Bytes for members inside brackets or braces, with a comma between each. */

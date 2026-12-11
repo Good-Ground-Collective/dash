@@ -24,6 +24,9 @@ type strictness struct {
 	Forbidden   []string               `json:"forbidden"`
 	NotTogether []string               `json:"notTogether"`
 	Items       *strictness            `json:"items"`
+	Keys        *strictness            `json:"keys"`
+	Values      *strictness            `json:"values"`
+	MaxProps    *int                   `json:"maxProperties"`
 	MinItems    *int                   `json:"minItems"`
 	MaxItems    *int                   `json:"maxItems"`
 	MinLength   *int                   `json:"minLength"`
@@ -96,6 +99,17 @@ func (s *strictness) compile(path string) error {
 			return err
 		}
 	}
+	for _, nested := range []struct {
+		rules *strictness
+		path  string
+	}{{s.Keys, path + "{name}"}, {s.Values, path + "{value}"}} {
+		if nested.rules == nil {
+			continue
+		}
+		if err := nested.rules.compile(nested.path); err != nil {
+			return err
+		}
+	}
 	if s.Items != nil {
 		return s.Items.compile(path + "[]")
 	}
@@ -146,10 +160,35 @@ func (s *strictness) check(path string, value any) error {
 				return err
 			}
 		}
+
+		return s.checkEntries(path, typed)
 	case []any:
 		return s.checkArray(path, typed)
 	case string:
 		return s.checkString(path, typed)
+	}
+
+	return nil
+}
+
+// checkEntries holds an object that is a record to its entry limit, its names to the key
+// rules and each value of a name no property lists to the value rules.
+func (s *strictness) checkEntries(path string, object map[string]any) error {
+	if s.MaxProps != nil && len(object) > *s.MaxProps {
+		return fmt.Errorf("field %s: must have <= %d properties", path, *s.MaxProps)
+	}
+	for _, name := range slices.Sorted(maps.Keys(object)) {
+		if s.Keys != nil {
+			if err := s.Keys.checkString(path+"{"+name+"}", name); err != nil {
+				return err
+			}
+		}
+		if _, listed := s.Properties[name]; listed || s.Values == nil {
+			continue
+		}
+		if err := s.Values.check(path+"."+name, object[name]); err != nil {
+			return err
+		}
 	}
 
 	return nil

@@ -143,3 +143,9 @@ export const missionSettledLimit = 200;
 
 /** The longest settle reason, in characters. */
 export const missionSettleReasonLength = 500;
+
+/** The longest repository a ticket or base names, as `owner/repo`, in characters. */
+export const missionRepositoryLength = 256;
+
+/** The most repositories a go-ahead names a base branch for. */
+export const missionBaseLimit = 50;

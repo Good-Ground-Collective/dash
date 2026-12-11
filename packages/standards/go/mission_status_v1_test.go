@@ -1,0 +1,105 @@
+package standards
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func readRepositoryBasesFixture(t *testing.T) map[string]any {
+	t.Helper()
+
+	var message map[string]any
+	data := readFile(t, "../fixtures/mission.status.v1/valid/flight-rules-repository-bases.json")
+	if err := json.Unmarshal(data, &message); err != nil {
+		t.Fatal(err)
+	}
+
+	return message
+}
+
+func goAheadOf(message map[string]any) map[string]any {
+	status := message["payload"].(map[string]any)["status"].(map[string]any)
+
+	return status["run"].(map[string]any)["goAhead"].(map[string]any)
+}
+
+func firstTicketOf(message map[string]any) map[string]any {
+	status := message["payload"].(map[string]any)["status"].(map[string]any)
+	first := status["startable"].([]any)[0].(map[string]any)
+
+	return first["ticket"].(map[string]any)
+}
+
+func TestMissionStatusVersionCarriesRepositoryAndBases(t *testing.T) {
+	if MissionStatusV1Version != "1.2" {
+		t.Fatalf("MissionStatusV1Version = %q, want %q", MissionStatusV1Version, "1.2")
+	}
+}
+
+func TestMissionStatusKeepsRepositoryAndBases(t *testing.T) {
+	message := readRepositoryBasesFixture(t)
+	firstTicketOf(message)["repository"] = "good-ground-collective/dash"
+	data, err := json.Marshal(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var decoded MissionStatusV1
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("rejected a valid message: %v", err)
+	}
+	encoded, err := json.Marshal(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got map[string]any
+	if err := json.Unmarshal(encoded, &got); err != nil {
+		t.Fatal(err)
+	}
+	if repository := firstTicketOf(got)["repository"]; repository != "good-ground-collective/dash" {
+		t.Errorf("repository = %v, want good-ground-collective/dash", repository)
+	}
+	if got, want := goAheadOf(got)["bases"], goAheadOf(message)["bases"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("bases = %v, want %v", got, want)
+	}
+}
+
+func TestMissionStatusRejectsRepositoryAndBasesOverTheirBounds(t *testing.T) {
+	longName := strings.Repeat("r", 257)
+	tooMany := map[string]any{}
+	for i := range 51 {
+		tooMany["o/r"+strings.Repeat("x", i)] = "main"
+	}
+
+	tests := []struct {
+		name   string
+		change func(message map[string]any)
+	}{
+		{"repository over 256 characters", func(m map[string]any) { firstTicketOf(m)["repository"] = longName }},
+		{"more bases than the limit", func(m map[string]any) { goAheadOf(m)["bases"] = tooMany }},
+		{"base key over 256 characters", func(m map[string]any) { goAheadOf(m)["bases"] = map[string]any{longName: "main"} }},
+		{"empty base key", func(m map[string]any) { goAheadOf(m)["bases"] = map[string]any{"": "main"} }},
+		{"base value over 256 characters", func(m map[string]any) { goAheadOf(m)["bases"] = map[string]any{"o/r": longName} }},
+		{"empty base value", func(m map[string]any) { goAheadOf(m)["bases"] = map[string]any{"o/r": ""} }},
+		{"null base value", func(m map[string]any) { goAheadOf(m)["bases"] = map[string]any{"o/r": nil} }},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			message := readRepositoryBasesFixture(t)
+			test.change(message)
+			data, err := json.Marshal(message)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var decoded MissionStatusV1
+			if err := json.Unmarshal(data, &decoded); err == nil {
+				t.Fatal("accepted a message over a bound")
+			}
+		})
+	}
+}

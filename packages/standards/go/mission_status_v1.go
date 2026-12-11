@@ -374,12 +374,20 @@ type MissionStatusV1PayloadStatusAwaitingHumanElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
+	// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+	// Absent from a flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusAwaitingHumanElemTicketRepository `json:"repository,omitempty,omitzero"`
+
 	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusAwaitingHumanElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 }
+
+// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+// Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusAwaitingHumanElemTicketRepository *string
 
 type MissionStatusV1PayloadStatusAwaitingHumanElemTicketStatus string
 
@@ -716,12 +724,20 @@ type MissionStatusV1PayloadStatusBlockedElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
+	// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+	// Absent from a flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusBlockedElemTicketRepository `json:"repository,omitempty,omitzero"`
+
 	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusBlockedElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 }
+
+// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+// Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusBlockedElemTicketRepository *string
 
 type MissionStatusV1PayloadStatusBlockedElemTicketStatus string
 
@@ -1222,12 +1238,20 @@ type MissionStatusV1PayloadStatusDoneElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
+	// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+	// Absent from a flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusDoneElemTicketRepository `json:"repository,omitempty,omitzero"`
+
 	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusDoneElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 }
+
+// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+// Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusDoneElemTicketRepository *string
 
 type MissionStatusV1PayloadStatusDoneElemTicketStatus string
 
@@ -1567,12 +1591,20 @@ type MissionStatusV1PayloadStatusInFlightElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
+	// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+	// Absent from a flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusInFlightElemTicketRepository `json:"repository,omitempty,omitzero"`
+
 	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusInFlightElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 }
+
+// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+// Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusInFlightElemTicketRepository *string
 
 type MissionStatusV1PayloadStatusInFlightElemTicketStatus string
 
@@ -1909,12 +1941,20 @@ type MissionStatusV1PayloadStatusMergeableElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
+	// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+	// Absent from a flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusMergeableElemTicketRepository `json:"repository,omitempty,omitzero"`
+
 	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusMergeableElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 }
+
+// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+// Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusMergeableElemTicketRepository *string
 
 type MissionStatusV1PayloadStatusMergeableElemTicketStatus string
 
@@ -2065,8 +2105,14 @@ type MissionStatusV1PayloadStatusRun_0 struct {
 }
 
 type MissionStatusV1PayloadStatusRun_0GoAhead struct {
-	// The branch every ticket branches from; null when none was given.
+	// The branch every repository branches from unless `bases` names its own; null
+	// when none was given.
 	BaseBranch MissionStatusV1PayloadStatusRun_0GoAheadBaseBranch `json:"baseBranch"`
+
+	// The branch to start from in each repository, keyed by lowercased `owner/repo`;
+	// a repository not listed uses `baseBranch`. Absent from a flight-rules that
+	// predates it.
+	Bases MissionStatusV1PayloadStatusRun_0GoAheadBases `json:"bases,omitempty,omitzero"`
 
 	// When `mission start` recorded the go-ahead, as an ISO 8601 UTC time.
 	GivenAt string `json:"givenAt"`
@@ -2078,8 +2124,14 @@ type MissionStatusV1PayloadStatusRun_0GoAhead struct {
 	TrustedLogins []string `json:"trustedLogins"`
 }
 
-// The branch every ticket branches from; null when none was given.
+// The branch every repository branches from unless `bases` names its own; null
+// when none was given.
 type MissionStatusV1PayloadStatusRun_0GoAheadBaseBranch *string
+
+// The branch to start from in each repository, keyed by lowercased `owner/repo`; a
+// repository not listed uses `baseBranch`. Absent from a flight-rules that
+// predates it.
+type MissionStatusV1PayloadStatusRun_0GoAheadBases map[string]string
 
 // The tickets the go-ahead covers; null means the whole scope.
 type MissionStatusV1PayloadStatusRun_0GoAheadSubset []string
@@ -2547,12 +2599,20 @@ type MissionStatusV1PayloadStatusStartableElemTicket struct {
 	// ID corresponds to the JSON schema field "id".
 	ID string `json:"id"`
 
+	// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+	// Absent from a flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusStartableElemTicketRepository `json:"repository,omitempty,omitzero"`
+
 	// Normalized across trackers.
 	Status MissionStatusV1PayloadStatusStartableElemTicketStatus `json:"status"`
 
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 }
+
+// Repository (owner/repo) the ticket belongs in; null when unset or malformed.
+// Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusStartableElemTicketRepository *string
 
 type MissionStatusV1PayloadStatusStartableElemTicketStatus string
 

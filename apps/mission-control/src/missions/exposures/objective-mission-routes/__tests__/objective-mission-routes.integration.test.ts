@@ -188,8 +188,15 @@ describe('GET /objectives/:id/mission after a report with new flight-rules value
     expect(response.body).toMatchObject({
       mission: {
         status: {
-          run: { goAhead: { trustedLogins: ['review-bot[bot]'] } },
-          startable: [{ excludedBy: null }],
+          run: {
+            goAhead: {
+              trustedLogins: ['review-bot[bot]'],
+              bases: MissionStatusFixtures.BASES,
+            },
+          },
+          startable: [
+            { excludedBy: null, ticket: { repository: 'example/widgets' } },
+          ],
         },
       },
     });

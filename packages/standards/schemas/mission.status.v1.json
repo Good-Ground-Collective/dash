@@ -138,6 +138,17 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "repository": {
+                        "anyOf": [
+                          {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          { "type": "null" }
+                        ],
+                        "description": "Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it."
+                      },
                       "status": {
                         "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
@@ -254,6 +265,17 @@
                         "maxLength": 200,
                         "minLength": 1,
                         "type": "string"
+                      },
+                      "repository": {
+                        "anyOf": [
+                          {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          { "type": "null" }
+                        ],
+                        "description": "Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it."
                       },
                       "status": {
                         "description": "Normalized across trackers.",
@@ -468,6 +490,17 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "repository": {
+                        "anyOf": [
+                          {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          { "type": "null" }
+                        ],
+                        "description": "Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it."
+                      },
                       "status": {
                         "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
@@ -592,6 +625,17 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "repository": {
+                        "anyOf": [
+                          {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          { "type": "null" }
+                        ],
+                        "description": "Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it."
+                      },
                       "status": {
                         "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
@@ -709,6 +753,17 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "repository": {
+                        "anyOf": [
+                          {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          { "type": "null" }
+                        ],
+                        "description": "Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it."
+                      },
                       "status": {
                         "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
@@ -762,7 +817,22 @@
                             },
                             { "type": "null" }
                           ],
-                          "description": "The branch every ticket branches from; null when none was given."
+                          "description": "The branch every repository branches from unless `bases` names its own; null when none was given."
+                        },
+                        "bases": {
+                          "additionalProperties": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "description": "The branch to start from in each repository, keyed by lowercased `owner/repo`; a repository not listed uses `baseBranch`. Absent from a flight-rules that predates it.",
+                          "maxProperties": 50,
+                          "propertyNames": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "type": "object"
                         },
                         "givenAt": {
                           "description": "When `mission start` recorded the go-ahead, as an ISO 8601 UTC time.",
@@ -965,6 +1035,17 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "repository": {
+                        "anyOf": [
+                          {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          { "type": "null" }
+                        ],
+                        "description": "Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it."
+                      },
                       "status": {
                         "description": "Normalized across trackers.",
                         "enum": ["todo", "in-progress", "in-review", "done"],
@@ -1024,7 +1105,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.1"],
+      "examples": ["1.2"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

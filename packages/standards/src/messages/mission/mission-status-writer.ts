@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   missionActions,
   missionAgentActions,
+  missionBaseLimit,
   missionBucketLimit,
   missionCycleLimit,
   missionDetailLimit,
@@ -12,6 +13,7 @@ import {
   missionPullStates,
   missionReasonCodes,
   missionReasonLimit,
+  missionRepositoryLength,
   missionScopeKinds,
   missionSettledLimit,
   missionSettleReasonLength,
@@ -56,6 +58,14 @@ export const missionTicketSchema = z.object({
   title: z.string().min(1).max(missionTitleLimit),
   status: z.enum(missionTicketStatuses).describe('Normalized across trackers.'),
   epicId: missionIdSchema,
+  repository: z
+    .string()
+    .max(missionRepositoryLength)
+    .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, 'expected "owner/repo"')
+    .nullable()
+    .describe(
+      'Repository (owner/repo) the ticket belongs in; null when unset or malformed.',
+    ),
 });
 
 /** One reason an item sits where it does. */
@@ -118,7 +128,17 @@ export const missionGoAheadSchema = z.object({
     .max(256)
     .nullable()
     .describe(
-      'The branch every ticket branches from; null when none was given.',
+      'The branch every repository branches from unless `bases` names its own; null when none was given.',
+    ),
+  bases: z
+    .record(z.string().min(1).max(256), z.string().min(1).max(256))
+    .refine((bases) => Object.keys(bases).length <= missionBaseLimit, {
+      error: `At most ${missionBaseLimit} repositories.`,
+    })
+    .meta({ maxProperties: missionBaseLimit })
+    .default({})
+    .describe(
+      'The branch to start from in each repository, keyed by lowercased `owner/repo`; a repository not listed uses `baseBranch`, or its default branch when that is null.',
     ),
   subset: z
     .array(missionIdSchema)
