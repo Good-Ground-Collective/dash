@@ -216,6 +216,64 @@ func TestStatusSaysAutomaticUpdatesAreOffWhenTheConfigFileTurnsThemOff(t *testin
 	}
 }
 
+func TestStatusSaysWhetherAnInstalledServiceUpdatesItself(t *testing.T) {
+	const installed = "The installed service checks for a newer release about every hour."
+	const notInstalled = "Only an installed service updates itself; run `bench-daemon update` to update this binary."
+	tests := []struct {
+		name     string
+		install  func(t *testing.T, b launchdBench)
+		want     string
+		unwanted string
+	}{
+		{
+			name:     "headless",
+			install:  func(t *testing.T, b launchdBench) { writeDaemon(t, b.launchDaemon) },
+			want:     installed,
+			unwanted: notInstalled,
+		},
+		{
+			name:     "agent",
+			install:  func(t *testing.T, b launchdBench) { writeUnit(t, b.launchAgent.UnitPath()) },
+			want:     installed,
+			unwanted: notInstalled,
+		},
+		{
+			name:     "another account's headless service",
+			install:  func(t *testing.T, b launchdBench) { writeDaemon(t, otherAccountsDaemon(b)) },
+			want:     notInstalled,
+			unwanted: "checks for a newer release about every hour",
+		},
+		{
+			name:     "nothing installed",
+			install:  func(t *testing.T, b launchdBench) {},
+			want:     notInstalled,
+			unwanted: "checks for a newer release about every hour",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			b := newLaunchdBench(t, false)
+			b.daemon.Updater = &selfupdate.Updater{Current: "0.1.0", StatePath: filepath.Join(t.TempDir(), "update-check.json")}
+			b.pair(t)
+			test.install(t, b)
+			b.services.Failures = nil
+			b.services.Outputs = map[string]string{"launchctl print": "{\n\tstate = running\n\tpid = 412\n}\n"}
+
+			if err := b.daemon.Status(t.Context()); err != nil {
+				t.Fatalf("Status() failed: %v", err)
+			}
+
+			got := b.out.String()
+			if !strings.Contains(got, test.want) {
+				t.Errorf("Status() output = %q, want %q", got, test.want)
+			}
+			if strings.Contains(got, test.unwanted) {
+				t.Errorf("Status() output = %q, want no %q", got, test.unwanted)
+			}
+		})
+	}
+}
+
 func TestUpdateCommandWorksOnAnUnpairedBench(t *testing.T) {
 	b, binary := newUpdatingBench(t, "0.1.0")
 	storeOptOut(t, b)

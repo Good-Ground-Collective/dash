@@ -124,11 +124,19 @@ func (d *Daemon) reportUpdates() {
 	switch {
 	case d.autoUpdateOff():
 		d.say("Automatic updates are off (autoUpdate is false in %s).", d.Settings.Path())
-	case d.Service != nil && d.Service.Installed():
+	case d.hasInstalledService():
 		d.say("The installed service checks for a newer release about every hour.")
 	default:
 		d.say("Only an installed service updates itself; run `bench-daemon update` to update this binary.")
 	}
+}
+
+// hasInstalledService says whether the bench has a service installed in either
+// mode, agent or headless; both run with service.ManagedVariable and update
+// themselves.
+func (d *Daemon) hasInstalledService() bool {
+	installer := d.installedService()
+	return installer != nil && installer.Installed()
 }
 
 func describeCheck(check selfupdate.Check) string {
