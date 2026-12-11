@@ -3,7 +3,7 @@
   import { ARTIFACT_ORIGIN } from '$app/env/public';
   import { ArtifactFrameUrl } from '#lib/artifacts/artifact-frame-url.ts';
   import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-anchor.ts';
-  import type { PinReport } from '#lib/artifacts/comment-picker.svelte.ts';
+  import type { PinReport } from '#lib/artifacts/frame-reports/frame-reports.svelte.ts';
   import {
     type ArtifactAnchor,
     type ArtifactEvent,

@@ -5,6 +5,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PostcssKitBuilder } from '#src/serving/services/kit-building/postcss-kit-builder.ts';
@@ -33,5 +34,5 @@ copyFileSync(
 cpSync(
   new URL('./serving/resources/', import.meta.url),
   new URL('../dist/serving/resources/', import.meta.url),
-  { recursive: true },
+  { recursive: true, filter: (source) => basename(source) !== '__tests__' },
 );

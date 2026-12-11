@@ -174,7 +174,8 @@
                       textAnchor,
                       box,
                     })}
-                  ontextcleared={() => passages.release(frame.variantKey)}
+                  ontextcleared={() =>
+                    passages.selectionClearedIn(frame.variantKey)}
                   ontextpinsresolved={(report) =>
                     passages.report({ variantKey: frame.variantKey, report })}
                   onescape={() => {

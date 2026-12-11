@@ -1,4 +1,8 @@
 import type { ArtifactAnchor } from '#lib/artifacts/artifact-messages.ts';
+import {
+  FrameReportsSvelte,
+  type PinReport,
+} from '#lib/artifacts/frame-reports/frame-reports.svelte.ts';
 import type { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
 
 /** The element a person picked in a frame, which variant's frame it is in, and the version that document showed, which the comment on it belongs to even if the frame has since reloaded. */
@@ -6,12 +10,6 @@ export interface PickedElement {
   variantKey: string;
   version: number;
   anchor: ArtifactAnchor;
-}
-
-/** What a frame says of the pins it was asked to draw. */
-export interface PinReport {
-  attached: readonly number[];
-  detached: readonly number[];
 }
 
 /** Where the person's attention goes when a pin or a thread is selected: the other one scrolls into view. `tick` makes selecting the same one twice count twice. */
@@ -25,7 +23,7 @@ export interface CommentFocus {
 export class CommentPickerSvelte {
   private on = $state(false);
   private picked = $state.raw<PickedElement | null>(null);
-  private reports = $state.raw<ReadonlyMap<string, PinReport>>(new Map());
+  private readonly frameReports = new FrameReportsSvelte();
   private focused = $state.raw<CommentFocus | null>(null);
   private ticks = 0;
 
@@ -46,9 +44,7 @@ export class CommentPickerSvelte {
 
   /** The numbers of the comments any frame says it could not find an element for. */
   get detached(): ReadonlySet<number> {
-    return new Set(
-      [...this.reports.values()].flatMap((report) => report.detached),
-    );
+    return this.frameReports.detached;
   }
 
   /** The pin or thread selected last, `null` before any. */
@@ -128,15 +124,12 @@ export class CommentPickerSvelte {
 
   /** Records what the frame of `variantKey` reported after it was sent its pins, replacing its earlier report. */
   report(props: { variantKey: string; report: PinReport }): void {
-    this.reports = new Map(this.reports).set(props.variantKey, props.report);
+    this.frameReports.report(props);
   }
 
   /** Forgets what the frame of `variantKey` reported, because it loaded another document or left the screen, and has not reported on what it shows now. */
   forget(variantKey: string): void {
-    if (!this.reports.has(variantKey)) return;
-    const next = new Map(this.reports);
-    next.delete(variantKey);
-    this.reports = next;
+    this.frameReports.forget(variantKey);
   }
 
   /** Scrolls the rail to the thread numbered `number`, as a click on its pin does. */

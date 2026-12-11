@@ -37,10 +37,10 @@ describe('PassageCommentSvelte selecting', () => {
     expect(passages.selection).toEqual(passage);
     expect(passages.active).toBe(true);
 
-    passages.release('other');
+    passages.selectionClearedIn('other');
     expect(passages.selection).toEqual(passage);
 
-    passages.release('reading');
+    passages.selectionClearedIn('reading');
     expect(passages.selection).toBeNull();
     expect(passages.active).toBe(false);
   });

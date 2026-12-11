@@ -4,12 +4,12 @@ import type { ArtifactTextAnchor } from '#lib/artifacts/passages/artifact-text-a
 
 type PassageComment = ArtifactComment & { textAnchor: ArtifactTextAnchor };
 
-/** The most passages the frame marks at once. */
+/** The most passages Dash asks the frame to mark at once, matching the frame's own cap of 100. */
 const maxPins = 100;
 
 /** Which comments Dash asks a document's frame to mark. */
 export class ArtifactTextPins {
-  /** Every open comment on `variantKey` of `artifactId` that is pinned to a passage, numbered as the rail numbers it. Comments from earlier versions are included: the frame says which of them still have their quote, with its context, in the version it shows, and Dash never guesses. */
+  /** The first `maxPins` open comments, in number order, on `variantKey` of `artifactId` that are pinned to a passage, numbered as the rail numbers it. Comments from earlier versions are included: the frame says which of them still have their quote, with its context, in the version it shows, and Dash never guesses. */
   static of(props: {
     comments: readonly ArtifactComment[];
     artifactId: string;
