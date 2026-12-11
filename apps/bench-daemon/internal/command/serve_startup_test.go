@@ -69,19 +69,19 @@ func TestServeStartsFromTheLastConfigWhileDashIsDown(t *testing.T) {
 
 	s.server.SetConfigOutage(true)
 	s.appendHeartbeats(t, "session-a", 1, 3)
-	s.out.Reset()
+	out := &syncBuffer{}
+	s.daemon.Out = out
 	s.start(t)
 
 	s.waitForHeartbeats(t, 3)
 	waitFor(t, "a config poll to be refused", func() bool { return s.server.ConfigRefusals() >= 2 })
-	before := len(s.server.ConfigRequests())
 	s.server.SetConfigOutage(false)
-	// The poller says it recovered before it asks again, so a second request
-	// after the outage means the first one's line has been written.
-	waitFor(t, "two config polls to reach Dash after the outage", func() bool { return len(s.server.ConfigRequests()) >= before+2 })
+	waitFor(t, "the poller to say config requests recovered", func() bool {
+		return strings.Contains(out.String(), "config requests are reaching Dash again")
+	})
 	s.stop()
 
-	output := s.out.String()
+	output := out.String()
 	if !strings.Contains(output, "starting from the last config") {
 		t.Errorf("output does not say it started from the last config:\n%s", output)
 	}

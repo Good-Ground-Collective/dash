@@ -93,7 +93,8 @@ func TestForwarderUploadsMissingContentBeforePostingTheEnvelopeThenDeletesBoth(t
 	envelope := r.write(t, "s1", "a-1.json", artifactEnvelope("a-1", artifactOne, 1, "s1", hash))
 	r.start(t, r.contentForwarder())
 
-	waitFor(t, "the envelope to be deleted", func() bool { return !fileExists(envelope) })
+	content := r.contentFile("s1", hash)
+	waitFor(t, "the envelope and its content file to be deleted", func() bool { return !fileExists(envelope) && !fileExists(content) })
 
 	want := []dashtest.ReceivedUpload{{SHA256: hash, MediaType: "text/markdown", Bytes: 4}}
 	if diff := cmp.Diff(want, r.server.ArtifactUploads()); diff != "" {
@@ -104,9 +105,6 @@ func TestForwarderUploadsMissingContentBeforePostingTheEnvelopeThenDeletesBoth(t
 	}
 	if got := r.server.MailboxConflicts(); got != 0 {
 		t.Errorf("Dash answered %d batches 409, want the content uploaded before the envelope", got)
-	}
-	if fileExists(r.contentFile("s1", hash)) {
-		t.Error("the content file is still there after its envelope was delivered")
 	}
 }
 
@@ -182,7 +180,8 @@ func TestForwarderAnswersContentDashRefusesInTheInboxAndDeletesTheEnvelope(t *te
 			envelope := r.write(t, "s1", "a-1.json", artifactEnvelope("a-1", artifactOne, 3, "s1", hash))
 			r.start(t, r.contentForwarder())
 
-			waitFor(t, "the envelope to be deleted", func() bool { return !fileExists(envelope) })
+			content := r.contentFile("s1", hash)
+			waitFor(t, "the envelope and its content file to be deleted", func() bool { return !fileExists(envelope) && !fileExists(content) })
 
 			status := r.status(t, "s1", artifactOne, 3)
 			if status.Payload.State != standards.ArtifactStatusV1PayloadStateRejected || status.Payload.SessionID != "s1" {
@@ -193,9 +192,6 @@ func TestForwarderAnswersContentDashRefusesInTheInboxAndDeletesTheEnvelope(t *te
 			}
 			if got := r.server.MailboxArtifacts(); len(got) != 0 {
 				t.Errorf("Dash stored %v, want the refused artifact never posted", got)
-			}
-			if fileExists(r.contentFile("s1", hash)) {
-				t.Error("the content file is still there after its envelope was rejected")
 			}
 		})
 	}

@@ -156,7 +156,7 @@ func TestEnvFileValuesAsFlightRulesSeesThem(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := newBench(t)
 			seenFile := filepath.Join(b.programs, "token.seen")
-			b.installFlightRules("printf '%s' \"$GITHUB_TOKEN\" > " + seenFile + "\ncat " + filepath.Join(b.programs, "status.json"))
+			b.installFlightRules("printf '%s' \"$GITHUB_TOKEN\" > " + seenFile + ".part\nmv " + seenFile + ".part " + seenFile + "\ncat " + filepath.Join(b.programs, "status.json"))
 			if err := os.WriteFile(filepath.Join(b.programs, "status.json"), []byte(epicStatus(t, "")), 0o644); err != nil {
 				t.Fatal(err)
 			}
