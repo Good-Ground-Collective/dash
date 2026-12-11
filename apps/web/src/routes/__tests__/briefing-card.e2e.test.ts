@@ -26,7 +26,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await briefing.scenario('ready');
 });
 
-test('the briefing card shows its opening, bulleted actions and closing', async () => {
+test('the briefing card shows a stored briefing that still has a closing, with its opening and bulleted actions', async () => {
   await page.goto('/');
 
   const region = briefing.region();
@@ -38,6 +38,26 @@ test('the briefing card shows its opening, bulleted actions and closing', async 
       name: 'Add passkey sign-in',
     }),
   ).toHaveAttribute('href', 'https://github.com/acme-labs/api/pull/42');
+});
+
+test('the briefing card leaves out the closing when a fresh briefing has none', async () => {
+  await briefing.scenario('ready');
+  await page.goto('/');
+  await briefing.listening();
+
+  await briefing.control('replace');
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  const region = briefing.region();
+  await expect(region).toContainText('Fresh read');
+  await expect(region.getByRole('list', { name: 'Actions' })).toBeVisible();
+  const content = region.locator('div.content');
+  await expect(content.locator('p.closing')).toHaveCount(0);
+  await expect(
+    content.locator(':scope > *').filter({ hasText: /^\s*$/u }),
+  ).toHaveCount(0);
 });
 
 test('on a phone the card has no sideways scroll and a full-size Regenerate', async () => {

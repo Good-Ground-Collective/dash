@@ -85,6 +85,23 @@ describe('BriefingView, a good briefing', () => {
   });
 });
 
+describe('BriefingView, a briefing with no closing', () => {
+  it('keeps an empty closing so the card draws no paragraph for it', () => {
+    const view = Sample.loaded({
+      latest: SampleBriefings.run({
+        sections: {
+          opening: [{ text: 'Work continues.', href: null }],
+          actions: [],
+          closing: [],
+        },
+      }),
+    });
+
+    expect(view.sections?.closing).toEqual([]);
+    expect(view.sections?.opening).toHaveLength(1);
+  });
+});
+
 describe('BriefingView, model text that looks like a link', () => {
   it('keeps a bare URL or markdown link as literal text with no href', () => {
     const text =
