@@ -3,6 +3,7 @@ import type {
   NeedsYouAskArtifact,
 } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+import { QuestionText } from '#lib/questions/question-text.ts';
 
 /** What a person is being asked to do with the artifact in the sheet. */
 export type ArtifactSheetMode = 'Review' | 'Choose' | 'Comment';
@@ -22,7 +23,7 @@ export class ArtifactSheetWording {
 
   /** “Sheet: Which layout should the Benches page use?”, which keeps the sheet apart from the Questions stack. */
   static title(ask: NeedsYouAsk): string {
-    return `Sheet: ${ask.questions[0]?.question ?? 'Artifact'}`;
+    return `Sheet: ${QuestionText.summary(ask.questions[0]?.question ?? 'Artifact')}`;
   }
 
   /** “Choose” when an option picks a variant; otherwise “Comment” when an artifact is a mockup to mark up (HTML or an image); otherwise “Review” for a flow or document to react to (Markdown or Mermaid). */

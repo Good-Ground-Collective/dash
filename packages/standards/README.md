@@ -231,7 +231,7 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 | `harness`   | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
 | `links`     | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
 | `artifacts` | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                  |
-| `context`   | yes      | Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it asks        |
+| `context`   | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets |
 | `questions` | yes      | One to four questions, below                                                                                           |
 | `blocking`  | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
 | `toolUseId` | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                              |
@@ -240,7 +240,7 @@ Each entry of `questions`:
 
 | Field         | Required | What it holds                                                                                                                                                                                                                                                                   |
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `question`    | yes      | The question, complete                                                                                                                                                                                                                                                          |
+| `question`    | yes      | The question, complete, in Markdown: a short question first, then any detail after a blank line                                                                                                                                                                                 |
 | `header`      | yes      | A short label shown as a chip                                                                                                                                                                                                                                                   |
 | `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                                                                                                                                                                                                           |
 | `options`     | yes      | Two to four `{ label, description?, preview?, variant? }`. `preview` is content to compare options by; `variant` is `{ artifactId, key }`, the artifact variant choosing the option picks. `key` is 1 to 32 characters of `A-Za-z0-9_-`, like `agent.artifact` `variants[].key` |

@@ -163,6 +163,16 @@ test('next and previous step through the cards and wrap', async () => {
   await expect(Stack.counter()).toHaveText('2 of 2');
 });
 
+test('a question shows its detail under the line that asks', async () => {
+  const question = Stack.dialog().locator('[data-part="question-text"]');
+
+  await expect(question.locator('p').first()).toHaveText(
+    'Call it .github/merge-policy.yml?',
+  );
+  await expect(question.locator('li')).toHaveText('Yes works');
+  await expect(question.locator('strong')).toHaveText('Yes');
+});
+
 test('raw HTML in the context stays literal and a link shows its text and address', async () => {
   const context = Stack.dialog().locator('[data-part="question-context"]');
 

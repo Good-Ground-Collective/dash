@@ -4,6 +4,7 @@
   import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
   import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
+  import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
   /** Dash's own answer controls under the live artifact: each question's options as buttons, with “Other…” for a free-text reply. An option that stands for a variant reads “Choose A”. The keys 1 to 4 pick for the question holding focus, as on the card, unless focus is in a text field. */
   let {
@@ -59,7 +60,7 @@
       onfocusout={(event) => QuestionDraftControls.leaveFocus({ event, draft })}
     >
       {#if ask.questions.length > 1}
-        <p class="prompt">{question.question}</p>
+        <QuestionText source={question.question} compact />
       {/if}
       <ul class="picks">
         {#each question.options as option, position (position)}
@@ -136,12 +137,6 @@
     flex-direction: column;
     gap: var(--space-2);
     min-width: 0;
-  }
-
-  .prompt {
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    overflow-wrap: anywhere;
   }
 
   .picks {

@@ -37,8 +37,9 @@ type AgentQuestionV1Payload struct {
 	// its own judgment.
 	Blocking bool `json:"blocking"`
 
-	// Markdown for someone who isn't in the session: one or two paragraphs on what
-	// the agent is doing and why it needs an answer.
+	// Markdown for someone who isn't in the session: what the agent is doing and why
+	// it needs an answer. Keep paragraphs to two or three sentences and put separate
+	// points in bullets.
 	Context string `json:"context"`
 
 	// The harness the agent runs in. An open enum: a known value such as
@@ -150,7 +151,9 @@ type AgentQuestionV1PayloadQuestionsElem struct {
 	// The answers offered. Free text is always available, so "Other" is not listed.
 	Options []AgentQuestionV1PayloadQuestionsElemOptionsElem `json:"options"`
 
-	// The question, complete. Unique within the message; consumers check this.
+	// The question, complete, in Markdown. Put a short question on the first line,
+	// and any detail after a blank line in short paragraphs or bullets. Unique within
+	// the message; consumers check this.
 	Question string `json:"question"`
 
 	// The agent's suggested answer. Must equal one of this question's option labels;

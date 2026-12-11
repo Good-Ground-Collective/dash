@@ -14,6 +14,8 @@
     <em><Self runs={run.children} /></em>
   {:else if run.kind === 'strong'}
     <strong><Self runs={run.children} /></strong>
+  {:else if run.kind === 'break'}
+    <br />
   {:else}
     {run.text}{' '}<span class="address">({run.url})</span>
   {/if}
