@@ -109,6 +109,17 @@ export const missionCrossEpicEdgeSchema = z.object({
   justification: z.string().max(missionJustificationLength).nullable(),
 });
 
+/** The branch to start from in each repository, bounded to `missionBaseLimit` entries. */
+export const missionBasesSchema = z
+  .record(
+    z.string().min(1).max(missionRepositoryLength),
+    z.string().min(1).max(256),
+  )
+  .refine((bases) => Object.keys(bases).length <= missionBaseLimit, {
+    error: `At most ${missionBaseLimit} repositories.`,
+  })
+  .meta({ maxProperties: missionBaseLimit });
+
 /** What `mission start` recorded when the person gave the go-ahead. */
 export const missionGoAheadSchema = z.object({
   givenAt: z
@@ -130,12 +141,7 @@ export const missionGoAheadSchema = z.object({
     .describe(
       'The branch every repository branches from unless `bases` names its own; null when none was given.',
     ),
-  bases: z
-    .record(z.string().min(1).max(256), z.string().min(1).max(256))
-    .refine((bases) => Object.keys(bases).length <= missionBaseLimit, {
-      error: `At most ${missionBaseLimit} repositories.`,
-    })
-    .meta({ maxProperties: missionBaseLimit })
+  bases: missionBasesSchema
     .default({})
     .describe(
       'The branch to start from in each repository, keyed by lowercased `owner/repo`; a repository not listed uses `baseBranch`, or its default branch when that is null.',

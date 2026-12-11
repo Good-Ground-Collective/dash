@@ -6,6 +6,7 @@ import {
   identifier,
 } from '#src/messages/agent/agent-identifiers.js';
 import {
+  missionBasesSchema,
   missionDetailSchema,
   missionGoAheadSchema,
   missionIdSchema,
@@ -19,7 +20,6 @@ import {
 } from '#src/messages/mission/mission-status-writer.js';
 import {
   missionActionLimit,
-  missionBaseLimit,
   missionBucketLimit,
   missionNextLimit,
   missionReasonCodeLength,
@@ -49,12 +49,7 @@ const wireTicket = missionTicketSchema.extend({
 });
 
 const wireGoAhead = missionGoAheadSchema.extend({
-  bases: z
-    .record(z.string().min(1).max(256), z.string().min(1).max(256))
-    .refine((bases) => Object.keys(bases).length <= missionBaseLimit, {
-      error: `At most ${missionBaseLimit} repositories.`,
-    })
-    .meta({ maxProperties: missionBaseLimit })
+  bases: missionBasesSchema
     .optional()
     .describe(
       'The branch to start from in each repository, keyed by lowercased `owner/repo`; a repository not listed uses `baseBranch`. Absent from a flight-rules that predates it.',

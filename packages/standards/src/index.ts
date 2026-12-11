@@ -78,6 +78,7 @@ export {
   type MissionSettledView,
   type MissionSnapshot,
   missionActionSchema,
+  missionBasesSchema,
   missionCrossEpicEdgeSchema,
   missionDetailSchema,
   missionGoAheadSchema,

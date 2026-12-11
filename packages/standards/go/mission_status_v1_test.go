@@ -32,9 +32,34 @@ func firstTicketOf(message map[string]any) map[string]any {
 	return first["ticket"].(map[string]any)
 }
 
-func TestMissionStatusVersionCarriesRepositoryAndBases(t *testing.T) {
-	if MissionStatusV1Version != "1.2" {
-		t.Fatalf("MissionStatusV1Version = %q, want %q", MissionStatusV1Version, "1.2")
+func TestMissionStatusReencodingOmitsNullRepositoryAndKeepsBases(t *testing.T) {
+	message := readRepositoryBasesFixture(t)
+	if repository, present := firstTicketOf(message)["repository"]; !present || repository != nil {
+		t.Fatalf("fixture repository = %v, want null", repository)
+	}
+	data, err := json.Marshal(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var decoded MissionStatusV1
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatalf("rejected the fixture: %v", err)
+	}
+	encoded, err := json.Marshal(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got map[string]any
+	if err := json.Unmarshal(encoded, &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := firstTicketOf(got)["repository"]; present {
+		t.Error("a null repository was re-encoded; want the key omitted")
+	}
+	if bases, ok := goAheadOf(got)["bases"].(map[string]any); !ok || len(bases) != 2 {
+		t.Errorf("bases = %v, want two entries", goAheadOf(got)["bases"])
 	}
 }
 
