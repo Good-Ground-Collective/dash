@@ -27,7 +27,7 @@ const liveQuestionAnnouncementsPropsSchema = z.object({
 });
 
 export interface QuestionAnnouncements {
-  /** Announces, once a question has committed, each lost-session item it resolved as `needs-you.resolved` and then the item that asks the person as `needs-you.opened`, with every open question as `asks`. The push bridge sends one push per item, so announcing an item again updates its card and is not pushed twice. Nothing is announced for a principal without an owner, and a failure to announce is logged, never thrown. */
+  /** Announces, once a question has committed, each lost-session item it resolved as `needs-you.resolved` and then the item that asks the person as `needs-you.opened`, with every open question as `asks`. The push bridge pushes an item once, so announcing it again updates its card without a second push, and pushes each permission ask once on its own. Nothing is announced for a principal without an owner, and a failure to announce is logged, never thrown. */
   opened(props: {
     principalId: string;
     item: AgentNeedsYouItem | null;

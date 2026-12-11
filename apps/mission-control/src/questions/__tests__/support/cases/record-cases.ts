@@ -15,6 +15,7 @@ import {
 export class RecordCases {
   static define(subject: AgentQuestionRepositorySubject): void {
     RecordCases.storesOpenQuestion(subject);
+    RecordCases.storesPermissionAskWhole(subject);
     RecordCases.answersStoredQuestionOnRepeat(subject);
     RecordCases.refusesOtherPrincipalsQuestion(subject);
     RecordCases.findsQuestionById(subject);
@@ -50,6 +51,31 @@ export class RecordCases {
           answeredAt: null,
           deliveredAt: null,
           closedAt: null,
+        });
+      },
+    );
+  }
+
+  private static storesPermissionAskWhole(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      'stores a permission ask with its command verbatim and its expiry',
+      subject,
+      async (repository) => {
+        const recording = AgentQuestionFixtures.recording({
+          permission: true,
+          needsYouItemId: await subject.needsYouItemId(),
+        });
+
+        await repository().record(recording);
+
+        const stored = await repository().find(recording.id);
+        expect(stored?.message).toEqual(recording.message);
+        expect(stored?.message.payload.permission).toMatchObject({
+          tool: 'Bash',
+          command: 'pnpm test\n  --filter web',
+          cwd: '/work/dash',
         });
       },
     );

@@ -76,6 +76,52 @@ describe('POST /api/agents/:reporterName/mailbox size limit', () => {
   });
 });
 
+describe('POST /api/agents/:reporterName/mailbox permission asks', () => {
+  it('stores a permission ask and puts it on the Needs you item with its command verbatim', async () => {
+    const ask = AgentQuestionFixtures.permissionMessage();
+
+    const response = await served.deliverAsBench([ask]);
+
+    expect(response.body).toEqual({
+      results: [{ outcome: 'created', questionId: ask.id }],
+    });
+    expect(await served.openNeedsYou()).toMatchObject([
+      {
+        asks: [
+          {
+            questionId: ask.id,
+            permission: {
+              tool: 'Bash',
+              command: 'pnpm test\n  --filter web',
+              cwd: '/work/dash',
+              reason: 'Not on the allow list.',
+            },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('refuses an ask without the two options and stores nothing', async () => {
+    const response = await served.deliverAsBench([
+      AgentQuestionFixtures.permissionMessage({
+        options: [{ label: 'Allow once' }, { label: 'Always allow' }],
+      }),
+    ]);
+
+    expect(response.body).toMatchObject({
+      results: [
+        {
+          outcome: 'invalid',
+          reason: 'malformed',
+          issues: [{ path: 'payload.questions' }],
+        },
+      ],
+    });
+    expect(served.questions.size()).toBe(0);
+  });
+});
+
 describe('POST /api/agents/:reporterName/mailbox reporters', () => {
   it('refuses an agent key delivering as another name', async () => {
     const response = await served.deliver({

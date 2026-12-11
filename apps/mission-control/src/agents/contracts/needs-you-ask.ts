@@ -72,7 +72,13 @@ export type NeedsYouAskArtifact = z.infer<typeof needsYouAskArtifactSchema>;
 
 /** An open question an agent asked, shown on the Needs you item that asks the person. */
 export const needsYouAskSchema = agentQuestion.payload
-  .pick({ context: true, links: true, questions: true, blocking: true })
+  .pick({
+    context: true,
+    links: true,
+    questions: true,
+    blocking: true,
+    permission: true,
+  })
   .extend({
     questionId: z
       .uuid()

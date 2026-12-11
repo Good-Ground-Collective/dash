@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.2",
+  "kind": "agent.answer",
+  "id": "0b8e5c1a-2d4f-4a6b-8c9d-3e5f7a9b1c2d",
+  "emittedAt": "2026-12-04T10:00:00Z",
+  "payload": {
+    "questionId": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f",
+    "sessionId": "session-1",
+    "outcome": "answered",
+    "answeredIn": "dash",
+    "answers": [
+      {
+        "question": "Allow Bash to run this command?",
+        "selected": ["Deny"],
+        "other": "Use the dev database instead."
+      }
+    ],
+    "decision": {
+      "behavior": "deny",
+      "note": "Use the dev database instead."
+    }
+  }
+}

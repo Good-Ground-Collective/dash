@@ -41,7 +41,7 @@ const optionLabel = z.string().min(1).max(200);
 /** What an agent writes to its mailbox outbox when it needs a person, in `AskUserQuestion` shape. */
 export const agentQuestion = new MessageDefinition({
   kind: 'agent.question',
-  version: '1.1',
+  version: '1.2',
   payload: z.object({
     sessionId: identifier.describe(
       "The harness session. A subagent carries its parent's session ID.",
@@ -159,6 +159,41 @@ export const agentQuestion = new MessageDefinition({
       .optional()
       .describe(
         'The ID of the harness tool call this question mirrors, when it mirrors one.',
+      ),
+    permission: z
+      .object({
+        tool: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe('The tool the agent wants to run, such as `Bash`.'),
+        command: z
+          .string()
+          .min(1)
+          .max(8000)
+          .describe(
+            'The command or tool input to approve, shown verbatim and never trimmed or reflowed.',
+          ),
+        cwd: z
+          .string()
+          .min(1)
+          .max(4096)
+          .describe('The working directory the tool would run in.'),
+        reason: z
+          .string()
+          .min(1)
+          .max(2000)
+          .optional()
+          .describe('Why the harness or hook is asking, when it said.'),
+        expiresAt: z.iso
+          .datetime()
+          .describe(
+            'When the ask stops being answerable, in UTC. Consumers check it is at most 16 minutes after the envelope `emittedAt`.',
+          ),
+      })
+      .optional()
+      .describe(
+        'Set when the question asks permission to run a tool. It carries exactly one question with the options "Allow once" and "Deny", which readers that do not know this block render as usual. Allow once is the only grant: nothing here creates standing access.',
       ),
   }),
 });

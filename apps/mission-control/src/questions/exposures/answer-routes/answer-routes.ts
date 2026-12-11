@@ -8,6 +8,7 @@ import { questionAnswerRequestSchema } from '#src/questions/contracts/question-a
 import {
   QuestionClosedError,
   questionClosedResponseSchema,
+  QuestionExpiredError,
   QuestionSignInRequiredError,
 } from '#src/questions/errors.ts';
 import type { AgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
@@ -21,7 +22,7 @@ const answerRoutesPropsSchema = z.object({
 /**
  * `POST /api/needs-you/:id/answer`, for a signed-in person: answers the question asked under a
  * Needs you item with the `agent.answer` Dash writes. The body is JSON from a Dash web origin only,
- * and a question that is no longer open answers 409 with how it ended.
+ * and a question that is no longer open, or a permission ask past its `expiresAt`, answers 409 with how it ended.
  */
 export class AnswerRoutes {
   private readonly answering: AgentQuestionAnswering;
@@ -39,7 +40,10 @@ export class AnswerRoutes {
       {
         config: RouteWrites.browser(),
         errorHandler: (error, _request, reply) => {
-          if (error instanceof QuestionClosedError) {
+          if (
+            error instanceof QuestionClosedError ||
+            error instanceof QuestionExpiredError
+          ) {
             return reply.code(409).send({
               statusCode: error.statusCode,
               code: error.code,

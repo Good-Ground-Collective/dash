@@ -42,6 +42,12 @@ export const needsYouOpenedDataSchema = z.object({
   asks: z
     .array(
       z.object({
+        questionId: z.string().nullish().catch(null),
+        permission: z
+          .object({ tool: z.string(), command: z.string() })
+          .nullish()
+          .catch(null)
+          .describe('Set when the question asks permission to run a tool'),
         artifacts: z
           .array(
             z.object({
@@ -67,7 +73,7 @@ export const needsYouOpenedDataSchema = z.object({
     .nullish()
     .catch(null)
     .describe(
-      'The open questions on the item, whose first artifact variant carries the thumbnail a notification shows',
+      'The open questions on the item, newest first. The newest one decides whether a permission ask is announced, and the first artifact variant carries the thumbnail a notification shows',
     ),
   mention: z
     .object({

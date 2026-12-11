@@ -18,12 +18,14 @@ class RecordedDeliveries implements Pick<PushDeliveryWorkflows, 'deliver'> {
     userId: string;
     notification: PushNotification;
     itemId: string | null;
+    questionId?: string;
   }[] = [];
 
   async deliver(props: {
     userId: string;
     notification: PushNotification;
     itemId: string | null;
+    questionId?: string;
   }): Promise<void> {
     this.requests.push(props);
   }
@@ -102,6 +104,113 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
         notification: expect.objectContaining({ body: 'dash · Deploy' }),
       },
     ]);
+  });
+});
+
+describe('LiveNeedsYouPushBridge for permission asks', () => {
+  it('queues a push for each permission ask on an item, keyed by the ask', () => {
+    const bridged = new Bridged();
+    const first = crypto.randomUUID();
+    const second = crypto.randomUUID();
+
+    for (const questionId of [first, second, first]) {
+      bridged.liveEvents.publish(
+        NeedsYouEvents.opened({
+          userId: adaId,
+          data: NeedsYouEvents.permissionAsk({
+            questionId,
+            item: { id: 'item-1' },
+          }),
+        }),
+      );
+    }
+
+    expect(
+      bridged.deliveries.requests.map(({ itemId, questionId }) => [
+        itemId,
+        questionId,
+      ]),
+    ).toEqual([
+      ['item-1', first],
+      ['item-1', second],
+      ['item-1', first],
+    ]);
+    expect(bridged.deliveries.requests[0]?.notification.title).toBe(
+      'Studio Mac wants to run Bash',
+    );
+  });
+});
+
+describe('LiveNeedsYouPushBridge for asks announced together', () => {
+  it('queues a push for each of two permission asks listed in one event, worded from its own command', () => {
+    const bridged = new Bridged();
+    const newer = crypto.randomUUID();
+    const older = crypto.randomUUID();
+    const data = NeedsYouEvents.asking({
+      item: { id: 'item-1' },
+      asks: [
+        NeedsYouEvents.permissionAskOf({ questionId: newer }),
+        NeedsYouEvents.permissionAskOf({
+          questionId: older,
+          tool: 'Edit',
+          command: 'sed -i s/a/b/ file',
+        }),
+      ],
+    });
+
+    bridged.liveEvents.publish(NeedsYouEvents.opened({ userId: adaId, data }));
+
+    expect(
+      bridged.deliveries.requests.map(({ questionId, notification }) => [
+        questionId,
+        notification.title,
+        notification.body,
+      ]),
+    ).toEqual([
+      [newer, 'Studio Mac wants to run Bash', 'pnpm test'],
+      [older, 'Studio Mac wants to run Edit', 'sed -i s/a/b/ file'],
+    ]);
+  });
+
+  it('queues the item push and a push for a permission ask listed behind a newer plain question', () => {
+    const bridged = new Bridged();
+    const plain = crypto.randomUUID();
+    const older = crypto.randomUUID();
+    const data = NeedsYouEvents.asking({
+      item: { id: 'item-1' },
+      asks: [
+        { questionId: plain },
+        NeedsYouEvents.permissionAskOf({ questionId: older }),
+      ],
+    });
+
+    bridged.liveEvents.publish(NeedsYouEvents.opened({ userId: adaId, data }));
+
+    expect(bridged.deliveries.requests).toHaveLength(2);
+    expect(bridged.deliveries.requests[0]).toMatchObject({
+      itemId: 'item-1',
+      notification: { title: 'Studio Mac' },
+    });
+    expect(bridged.deliveries.requests[0]).not.toHaveProperty('questionId');
+    expect(bridged.deliveries.requests[1]).toMatchObject({
+      questionId: older,
+      notification: { title: 'Studio Mac wants to run Bash' },
+    });
+  });
+});
+
+describe('LiveNeedsYouPushBridge for a plain question', () => {
+  it('keeps a plain question keyed by its item alone', () => {
+    const bridged = new Bridged();
+
+    bridged.liveEvents.publish(
+      NeedsYouEvents.opened({
+        userId: adaId,
+        data: NeedsYouEvents.needsInput({ id: 'item-1' }),
+      }),
+    );
+
+    expect(bridged.deliveries.requests[0]).not.toHaveProperty('questionId');
   });
 });
 

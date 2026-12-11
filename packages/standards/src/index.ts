@@ -4,6 +4,7 @@ export {
   type AgentAnswer,
   agentAnswer,
   agentAnswerOutcomes,
+  agentAnswerDecisions,
   agentAnswerPlaces,
   agentAnswerReasons,
 } from '#src/messages/agent/agent-answer.js';

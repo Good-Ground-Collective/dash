@@ -14,6 +14,46 @@ export class NeedsYouEvents {
     return z.json().parse(NeedsYouEvents.item(item));
   }
 
+  /** An open item whose newest ask is a permission ask to run `tool` with `command`, as a question announcement carries it. */
+  static permissionAsk(props: {
+    questionId?: string;
+    tool?: string;
+    command?: string;
+    item?: Partial<AgentNeedsYouItem> | undefined;
+  }): EventData {
+    return NeedsYouEvents.asking({
+      item: props.item,
+      asks: [NeedsYouEvents.permissionAskOf(props)],
+    });
+  }
+
+  /** One permission entry of an item's `asks`. */
+  static permissionAskOf(props: {
+    questionId?: string;
+    tool?: string;
+    command?: string;
+  }): EventData {
+    return {
+      questionId: props.questionId ?? crypto.randomUUID(),
+      permission: {
+        tool: props.tool ?? 'Bash',
+        command: props.command ?? 'pnpm test',
+        cwd: '/work/dash',
+        expiresAt: '2026-11-27T09:45:00Z',
+      },
+    };
+  }
+
+  /** An open item carrying `asks`, the open questions an announcement lists newest first. */
+  static asking(props: {
+    asks: EventData[];
+    item?: Partial<AgentNeedsYouItem> | undefined;
+  }): EventData {
+    return z
+      .json()
+      .parse({ ...NeedsYouEvents.item(props.item), asks: props.asks });
+  }
+
   /** The same item as the contract types it, for repositories that store it. */
   static item(item: Partial<AgentNeedsYouItem> = {}): AgentNeedsYouItem {
     return {

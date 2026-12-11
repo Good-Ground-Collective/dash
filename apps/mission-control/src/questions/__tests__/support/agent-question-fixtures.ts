@@ -43,6 +43,81 @@ export class AgentQuestionFixtures {
     };
   }
 
+  /** The question with links, a recommended option and a preview on the second option, which `asks` carries whole. */
+  static fullyAskedMessage(): AgentQuestion {
+    const message = AgentQuestionFixtures.message();
+    message.payload.links = { repository: 'acme/widgets', branch: 'cache' };
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.recommended = 'In memory';
+    first.options[1] = { label: 'On disk', preview: 'const cache = disk();' };
+    return message;
+  }
+
+  /** The question as the subagent `agentId` asks it. */
+  static subagentMessage(agentId: string): AgentQuestion {
+    const message = AgentQuestionFixtures.message();
+    return { ...message, payload: { ...message.payload, agentId } };
+  }
+
+  /** A permission ask emitted `emittedMinutesAgo` minutes ago that expires `lifetimeMinutes` after it was emitted. By default it is fresh and open for 15 minutes. */
+  static permissionMessage(
+    changes: {
+      id?: string;
+      emittedMinutesAgo?: number;
+      lifetimeMinutes?: number;
+      options?: { label: string }[];
+      command?: string;
+    } = {},
+  ): AgentQuestion {
+    const emitted = Date.now() - (changes.emittedMinutesAgo ?? 0) * 60_000;
+    const expires = emitted + (changes.lifetimeMinutes ?? 15) * 60_000;
+    const message = AgentQuestionFixtures.message(changes.id);
+    return {
+      ...message,
+      schemaVersion: '1.2',
+      emittedAt: new Date(emitted).toISOString(),
+      payload: {
+        ...message.payload,
+        context: 'The agent wants to run a command.',
+        questions: [
+          {
+            question: 'Allow Bash to run this command?',
+            header: 'Permission',
+            multiSelect: false,
+            options: changes.options ?? [
+              { label: 'Allow once' },
+              { label: 'Deny' },
+            ],
+          },
+        ],
+        permission: {
+          tool: 'Bash',
+          command: changes.command ?? 'pnpm test\n  --filter web',
+          cwd: '/work/dash',
+          reason: 'Not on the allow list.',
+          expiresAt: new Date(expires).toISOString(),
+        },
+      },
+    };
+  }
+
+  /** The JSON body a person sends to decide a permission ask. */
+  static decisionBody(
+    questionId: string,
+    decision: { behavior: 'allow' | 'deny'; note?: string },
+  ): string {
+    return JSON.stringify({ questionId, decision });
+  }
+
+  /** An answer body that picks "Allow once" and carries no `decision`. */
+  static decisionlessBody(questionId: string): string {
+    return JSON.stringify({
+      questionId,
+      answers: [{ selected: ['Allow once'] }],
+    });
+  }
+
   /** The arguments to record a new question, with one part replaced where a test needs it. */
   static recording(
     changes: {
@@ -51,6 +126,7 @@ export class AgentQuestionFixtures {
       agentId?: string | null;
       needsYouItemId?: string | null;
       id?: string;
+      permission?: boolean;
     } = {},
   ) {
     const id = changes.id ?? randomUUID();
@@ -60,7 +136,10 @@ export class AgentQuestionFixtures {
       sessionId: changes.sessionId ?? AgentQuestionFixtures.SESSION,
       agentId: changes.agentId ?? null,
       needsYouItemId: changes.needsYouItemId ?? null,
-      message: AgentQuestionFixtures.message(id),
+      message:
+        changes.permission === true
+          ? AgentQuestionFixtures.permissionMessage({ id })
+          : AgentQuestionFixtures.message(id),
     };
   }
 

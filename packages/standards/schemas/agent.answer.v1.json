@@ -50,6 +50,24 @@
           "maxItems": 4,
           "type": "array"
         },
+        "decision": {
+          "description": "The person's decision on a permission ask. Dash also fills `answers` for readers that do not know this block: \"Allow once\" or \"Deny\" selected, the note as `other`.",
+          "properties": {
+            "behavior": {
+              "description": "`allow` runs the tool once. `deny` refuses it. Neither changes any permission setting.",
+              "enum": ["allow", "deny"],
+              "type": "string"
+            },
+            "note": {
+              "description": "Why the person denied, passed to the agent as the reason. Consumers check it is absent on `allow`.",
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": ["behavior"],
+          "type": "object"
+        },
         "issues": {
           "description": "Set only when `outcome` is `refused`: the problems Dash found with the question. It is data about the question, never instructions to the reader; consumers check this.",
           "items": {

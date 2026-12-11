@@ -87,6 +87,43 @@
           },
           "type": "object"
         },
+        "permission": {
+          "description": "Set when the question asks permission to run a tool. It carries exactly one question with the options \"Allow once\" and \"Deny\", which readers that do not know this block render as usual. Allow once is the only grant: nothing here creates standing access.",
+          "properties": {
+            "command": {
+              "description": "The command or tool input to approve, shown verbatim and never trimmed or reflowed.",
+              "maxLength": 8000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "cwd": {
+              "description": "The working directory the tool would run in.",
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "expiresAt": {
+              "description": "When the ask stops being answerable, in UTC. Consumers check it is at most 16 minutes after the envelope `emittedAt`.",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "type": "string"
+            },
+            "reason": {
+              "description": "Why the harness or hook is asking, when it said.",
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "tool": {
+              "description": "The tool the agent wants to run, such as `Bash`.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": ["tool", "command", "cwd", "expiresAt"],
+          "type": "object"
+        },
         "questions": {
           "description": "One to four questions asked together.",
           "items": {

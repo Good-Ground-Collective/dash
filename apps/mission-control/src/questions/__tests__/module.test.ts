@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { AskedQuestions } from '#src/questions/__tests__/support/needs-you-asks/asked-questions.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { DismissedRequests } from '#src/questions/__tests__/support/needs-you-asks/dismissed-requests.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
 
 let served: QuestionsHarness;
+let asked: AskedQuestions;
+let dismissed: DismissedRequests;
 
 beforeEach(async () => {
   served = await QuestionsHarness.start();
   await served.useBenchKey(bench);
+  asked = new AskedQuestions({ served });
+  dismissed = new DismissedRequests({ served });
 });
 
 afterEach(async () => {
@@ -50,11 +56,7 @@ describe('POST /api/agents/:reporterName/mailbox Needs you', () => {
 
 describe('POST /api/agents/:reporterName/mailbox linking', () => {
   it('links the question to the open item a question heartbeat opened, and announces that item again with its asks', async () => {
-    await served.heartbeatAsBench({
-      sessionId: session,
-      status: 'question',
-      question: { text: 'Which approach?' },
-    });
+    await asked.heartbeatQuestion({ text: 'Which approach?' });
     const [opened] = await served.openNeedsYou();
     const message = question();
 
@@ -99,8 +101,7 @@ describe('POST /api/agents/:reporterName/mailbox subagent linking', () => {
         agentId: 'explore-1',
         status,
       });
-      const message = question();
-      message.payload.agentId = 'explore-1';
+      const message = AgentQuestionFixtures.subagentMessage('explore-1');
 
       await served.deliverAsBench([message]);
 
@@ -113,8 +114,7 @@ describe('POST /api/agents/:reporterName/mailbox subagent linking', () => {
   );
 
   it('opens a separate item for a subagent’s question', async () => {
-    const message = question();
-    message.payload.agentId = 'explore-1';
+    const message = AgentQuestionFixtures.subagentMessage('explore-1');
 
     await served.deliverAsBench([message]);
 
@@ -126,12 +126,7 @@ describe('POST /api/agents/:reporterName/mailbox subagent linking', () => {
 
 describe('GET /api/needs-you asks', () => {
   it('lists the full question in asks on GET /api/needs-you', async () => {
-    const message = question();
-    message.payload.links = { repository: 'acme/widgets', branch: 'cache' };
-    const [first] = message.payload.questions;
-    if (first === undefined) throw new Error('The fixture asks a question');
-    first.recommended = 'In memory';
-    first.options[1] = { label: 'On disk', preview: 'const cache = disk();' };
+    const message = AgentQuestionFixtures.fullyAskedMessage();
 
     await served.deliverAsBench([message]);
 
@@ -187,11 +182,7 @@ describe('GET /api/needs-you asks of one session', () => {
   });
 
   it('leaves asks off an item no question is linked to', async () => {
-    await served.heartbeatAsBench({
-      sessionId: session,
-      status: 'question',
-      question: { text: 'Which approach?' },
-    });
+    await asked.heartbeatQuestion({ text: 'Which approach?' });
 
     const [item] = await served.openNeedsYou();
 
@@ -199,21 +190,129 @@ describe('GET /api/needs-you asks of one session', () => {
   });
 });
 
-describe('POST /api/agents/:reporterName/mailbox after a request was dismissed', () => {
-  async function dismissedRequest(): Promise<string> {
-    await served.heartbeatAsBench({
-      sessionId: session,
-      status: 'question',
-      question: { text: 'Allow rm -rf?' },
+describe('POST /api/needs-you/:id/answer deciding a permission ask', () => {
+  it('allows once and fills answers for older readers', async () => {
+    const ask = await asked.permission();
+    const response = await asked.decide({
+      ask,
+      decision: {
+        behavior: 'allow',
+      },
     });
-    const [opened] = await served.openNeedsYou();
-    await served.dismissNeedsYou({ id: opened?.id ?? '' });
-    expect(await served.openNeedsYou()).toEqual([]);
-    return opened?.id ?? '';
-  }
 
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      payload: {
+        outcome: 'answered',
+        answeredIn: 'dash',
+        decision: { behavior: 'allow' },
+        answers: [
+          {
+            question: 'Allow Bash to run this command?',
+            selected: ['Allow once'],
+          },
+        ],
+      },
+    });
+    expect((await served.questions.find(ask.questionId))?.status).toBe(
+      'answered',
+    );
+  });
+
+  it('denies with a note, which travels as the decision note and as other', async () => {
+    const ask = await asked.permission();
+    const response = await asked.decide({
+      ask,
+      decision: {
+        behavior: 'deny',
+        note: 'Use the dev database instead.',
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      payload: {
+        decision: { behavior: 'deny', note: 'Use the dev database instead.' },
+        answers: [
+          { selected: ['Deny'], other: 'Use the dev database instead.' },
+        ],
+      },
+    });
+  });
+});
+
+describe('POST /api/needs-you/:id/answer refusing a permission answer', () => {
+  it('answers 400 without a decision and leaves the ask open', async () => {
+    const ask = await asked.permission();
+    const response = await served.answer({
+      itemId: ask.itemId,
+      payload: AgentQuestionFixtures.decisionlessBody(ask.questionId),
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      body: { code: 'ANSWER_DECISION_REQUIRED' },
+    });
+    expect((await served.questions.find(ask.questionId))?.status).toBe('open');
+  });
+
+  it('answers 400 to a note on allow and leaves the ask open', async () => {
+    const ask = await asked.permission();
+    const response = await asked.decide({
+      ask,
+      decision: {
+        behavior: 'allow',
+        note: 'Go ahead.',
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect((await served.questions.find(ask.questionId))?.status).toBe('open');
+  });
+
+  it('answers 400 to a decision on a question that is not a permission ask', async () => {
+    const ask = await asked.plain();
+    const response = await asked.decide({
+      ask,
+      decision: { behavior: 'allow' },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      body: { code: 'ANSWER_DECISION_NOT_ASKED' },
+    });
+    expect((await served.questions.find(ask.questionId))?.status).toBe('open');
+  });
+});
+
+describe('POST /api/needs-you/:id/answer an expired permission ask', () => {
+  it('answers 409 in the closed shape and leaves the ask for the hook to withdraw', async () => {
+    const expired = await asked.permission({
+      emittedMinutesAgo: 30,
+      lifetimeMinutes: 15,
+    });
+
+    const response = await asked.decide({
+      ask: expired,
+      decision: { behavior: 'allow' },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: {
+        code: 'QUESTION_CLOSED',
+        closed: { outcome: 'withdrawn', answeredIn: null },
+      },
+    });
+    expect((await served.questions.find(expired.questionId))?.status).toBe(
+      'open',
+    );
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox after a request was dismissed', () => {
   it('lists the dismissed item again with a question the same session then asks', async () => {
-    const itemId = await dismissedRequest();
+    const itemId = await dismissed.ofSession();
     const message = question();
 
     await served.deliverAsBench([message]);
@@ -224,44 +323,28 @@ describe('POST /api/agents/:reporterName/mailbox after a request was dismissed',
   });
 
   it('lists the dismissed item of a subagent again with a question that subagent then asks', async () => {
-    await served.heartbeatAsBench({ sessionId: session });
-    await served.heartbeatAsBench({
-      sessionId: session,
-      agentId: 'plan-1',
-      status: 'question',
-      question: { text: 'Allow rm -rf?' },
-    });
-    const [opened] = await served.openNeedsYou();
-    await served.dismissNeedsYou({ id: opened?.id ?? '' });
-    const base = question();
-    const message = {
-      ...base,
-      payload: { ...base.payload, agentId: 'plan-1' },
-    };
+    const itemId = await dismissed.ofSubagent({ agentId: 'plan-1' });
+    const message = AgentQuestionFixtures.subagentMessage('plan-1');
 
     await served.deliverAsBench([message]);
 
     expect(await served.openNeedsYou()).toMatchObject([
-      { id: opened?.id, agentId: 'plan-1', asks: [{ questionId: message.id }] },
+      { id: itemId, agentId: 'plan-1', asks: [{ questionId: message.id }] },
     ]);
   });
 
   it('keeps a dismissed item unlisted while no question is open on it', async () => {
-    await dismissedRequest();
+    await dismissed.ofSession();
 
     expect(await served.openNeedsYou()).toEqual([]);
   });
 
   it('keeps the dismissed item with its mailbox question when a different question heartbeat follows', async () => {
-    const itemId = await dismissedRequest();
+    const itemId = await dismissed.ofSession();
     const message = question();
     await served.deliverAsBench([message]);
 
-    await served.heartbeatAsBench({
-      sessionId: session,
-      status: 'question',
-      question: { text: 'Allow git push?' },
-    });
+    await asked.heartbeatQuestion({ text: 'Allow git push?' });
 
     expect(await served.openNeedsYou()).toMatchObject([
       { id: itemId, resolvedAt: null, asks: [{ questionId: message.id }] },

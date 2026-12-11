@@ -8,8 +8,10 @@ import type { ServicePrincipalRepository } from '#src/auth/repositories/service-
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
 import type { QuestionAnswerRequest } from '#src/questions/contracts/question-answer-request.ts';
+import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
 import {
   QuestionClosedError,
+  QuestionExpiredError,
   QuestionNotFoundError,
   QuestionNotYoursError,
 } from '#src/questions/errors.ts';
@@ -28,7 +30,7 @@ const publishingAgentQuestionAnsweringPropsSchema = z.object({
 });
 
 export interface AgentQuestionAnswering {
-  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner. Rejects with `QuestionNotFoundError` for an item that does not exist or does not ask that question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
+  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner. Rejects with `QuestionNotFoundError` for an item that does not exist or does not ask that question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
   answer(props: {
     itemId: string;
     userId: string;
@@ -80,6 +82,10 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     }
     if (question.status !== 'open') {
       throw new QuestionClosedError(question);
+    }
+
+    if (PermissionAsk.hasExpired(question.message, new Date())) {
+      throw new QuestionExpiredError();
     }
 
     const envelope = AgentAnswerEnvelopes.answeredInDash({

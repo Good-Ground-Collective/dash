@@ -6,6 +6,7 @@ import {
 import { z } from 'zod';
 
 import { agentHeartbeatIssueSchema } from '#src/agents/contracts/agent-heartbeat.ts';
+import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
 
 /**
  * The most envelopes the mailbox route accepts. Its body limit is computed from this, so raising
@@ -13,7 +14,7 @@ import { agentHeartbeatIssueSchema } from '#src/agents/contracts/agent-heartbeat
  */
 export const maxMailboxMessages = 100;
 
-/** An `agent.question` whose recommended label is, for every question, one of that question's options, whose artifacts are listed once each, and whose option variants name a listed artifact. */
+/** An `agent.question` whose recommended label is, for every question, one of that question's options, whose artifacts are listed once each, whose option variants name a listed artifact, and whose permission block, when it has one, sits on a single question offering exactly "Allow once" and "Deny" and expires at most 16 minutes after it was emitted. */
 export const mailboxQuestionSchema = agentQuestion.schema
   .refine(
     ({ payload }) =>
@@ -51,7 +52,22 @@ export const mailboxQuestionSchema = agentQuestion.schema
       path: ['payload', 'questions'],
       message: 'An option variant must name an artifact listed in `artifacts`.',
     },
-  );
+  )
+  .refine(
+    ({ payload }) =>
+      payload.permission === undefined ||
+      PermissionAsk.hasOnlyAllowAndDeny(payload),
+    {
+      path: ['payload', 'questions'],
+      message:
+        'A permission ask has exactly one question with the options “Allow once” and “Deny”.',
+    },
+  )
+  .refine((message) => PermissionAsk.expiresWithinLifetime(message), {
+    path: ['payload', 'permission', 'expiresAt'],
+    message:
+      'A permission ask expires at most 16 minutes after it was emitted.',
+  });
 
 export type MailboxQuestion = z.output<typeof mailboxQuestionSchema>;
 

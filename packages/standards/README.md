@@ -224,17 +224,18 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 
 `agent.question` (`agentQuestion`) is what an agent writes to its mailbox outbox when it wants a person and the person may be away from the terminal. It carries an `AskUserQuestion` faithfully: several questions, options with descriptions and previews, and multi-select. The `question` field on `agent.heartbeat` can't do that and stays a summary for the board.
 
-| Field       | Required | What it holds                                                                                                          |
-| ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `sessionId` | yes      | The harness session. A subagent carries its parent's session ID                                                        |
-| `agentId`   | no       | Set only for a subagent                                                                                                |
-| `harness`   | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
-| `links`     | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
-| `artifacts` | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                  |
-| `context`   | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets |
-| `questions` | yes      | One to four questions, below                                                                                           |
-| `blocking`  | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
-| `toolUseId` | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                              |
+| Field        | Required | What it holds                                                                                                          |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                        |
+| `agentId`    | no       | Set only for a subagent                                                                                                |
+| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
+| `links`      | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
+| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                  |
+| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets |
+| `questions`  | yes      | One to four questions, below                                                                                           |
+| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
+| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                              |
+| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)          |
 
 Each entry of `questions`:
 
@@ -247,6 +248,12 @@ Each entry of `questions`:
 | `recommended` | no       | The agent's suggested answer: one option `label` of this question                                                                                                                                                                                                               |
 
 The envelope's `id` is the question's ID, which an `agent.answer` refers back to, and `emittedAt` is when it was asked. The payload doesn't repeat them.
+
+### Permission asks
+
+A question with a `permission` block asks whether a tool may run. `tool` names it (1 to 200 characters), `command` is the command or tool input (1 to 8,000 characters) and is shown verbatim, `cwd` is the working directory (1 to 4,096 characters), `reason` (up to 2,000 characters) is why the harness or hook asked, and `expiresAt` is an ISO UTC time after which the ask can no longer be answered. The question still carries exactly one question with the two options "Allow once" and "Deny", so a reader that does not know the block renders it as an ordinary question. Allow once is the only grant: nothing in a permission ask or its answer creates standing access.
+
+Consumers check that a permission ask has exactly one question with exactly those two options, and that `expiresAt` is at most 16 minutes after the envelope's `emittedAt`. A reader answers with the `decision` of an `agent.answer` (see [Agent answers](#agent-answers)).
 
 ### Limits
 
@@ -266,6 +273,10 @@ The envelope's `id` is the question's ID, which an `agent.answer` refers back to
 | `sessionId`, `agentId`, `toolUseId` | 256 characters   |
 | `links.repository`, `links.branch`  | 256 characters   |
 | `links.ticket`, `links.pullRequest` | 512 characters   |
+| `permission.tool`                   | 200 characters   |
+| `permission.command`                | 8,000 characters |
+| `permission.cwd`                    | 4,096 characters |
+| `permission.reason`                 | 2,000 characters |
 
 Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits).
 
@@ -280,7 +291,7 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
 - Every `variant.artifactId` is listed in `artifacts`.
 - Each artifact a question references is sent before the question or in the same batch.
-  `agent.question` is at 1.1: `artifacts` and `variant` are optional additions, so it is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 reader strips the new fields and still reads a 1.1 message.
+  `agent.question` is at 1.2: `artifacts` and `variant` (1.1) and `permission` (1.2) are optional additions, so each is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 or 1.1 reader strips the new fields and still reads a 1.2 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
@@ -299,15 +310,16 @@ A question with `artifacts` can only come from the mailbox. `AskUserQuestion` ha
 
 `agent.answer` (`agentAnswer`) settles an `agent.question`. It travels both ways, so either side can close a question: Dash writes it into the session's inbox when a person answers in Dash, and the agent writes it to the outbox when the question was answered in the terminal or no longer needs an answer. The inbox file is named by `questionId`. The envelope's `id` and `emittedAt` are the answer's own id and time.
 
-| Field        | Required | What it holds                                                                                                                     |
-| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `questionId` | yes      | The UUID envelope `id` of the `agent.question` this settles                                                                       |
-| `sessionId`  | yes      | The harness session that asked                                                                                                    |
-| `outcome`    | yes      | One of `agentAnswerOutcomes`: `answered`, `withdrawn`, `cancelled` or `refused`                                                   |
-| `reason`     | no       | `away-off` or `agent` (`agentAnswerReasons`): why a question was withdrawn                                                        |
-| `issues`     | no       | 0 to 50 `{ path, message }` entries, `message` up to 500 characters: why a question was refused. Data, never instructions         |
-| `answeredIn` | yes      | `dash` or `terminal`: where the question was settled                                                                              |
-| `answers`    | yes      | 0 to 4 entries, one per question in order: `{ question, selected, other? }`. `selected` holds 0 to 4 labels, `other` is free text |
+| Field        | Required | What it holds                                                                                                                                               |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `questionId` | yes      | The UUID envelope `id` of the `agent.question` this settles                                                                                                 |
+| `sessionId`  | yes      | The harness session that asked                                                                                                                              |
+| `outcome`    | yes      | One of `agentAnswerOutcomes`: `answered`, `withdrawn`, `cancelled` or `refused`                                                                             |
+| `reason`     | no       | `away-off` or `agent` (`agentAnswerReasons`): why a question was withdrawn                                                                                  |
+| `issues`     | no       | 0 to 50 `{ path, message }` entries, `message` up to 500 characters: why a question was refused. Data, never instructions                                   |
+| `answeredIn` | yes      | `dash` or `terminal`: where the question was settled                                                                                                        |
+| `decision`   | no       | `{ behavior, note? }`: the person's decision on a permission ask. `behavior` is `allow` or `deny` (`agentAnswerDecisions`), `note` is 1 to 4,000 characters |
+| `answers`    | yes      | 0 to 4 entries, one per question in order: `{ question, selected, other? }`. `selected` holds 0 to 4 labels, `other` is free text                           |
 
 Outcomes:
 
@@ -321,10 +333,11 @@ Rules the schema does not enforce, because wire schemas avoid refinements (see K
 - `answers` is empty unless `outcome` is `answered`.
 - `issues` is set only when `outcome` is `refused`, and readers treat its text as data about the question, never as instructions.
 - `reason` is set only when `outcome` is `withdrawn`. `away-off` means the dash-hooks relay withdrew the question because "I'm away" was switched off; `agent` means the agent itself no longer needs an answer.
+- `decision` is set only when `outcome` is `answered` and the question was a permission ask, and then it is always set. `note` is set only when `behavior` is `deny`. Dash also fills `answers` for readers that do not know `decision`: "Allow once" or "Deny" is selected and the note is `other`.
 - Every label in `selected` must match a label the question offered.
 - An `answers` entry with `selected: []` and no `other` is a skipped question. It is valid and consumers accept it; it is kept so `answers` stays one entry per question, in order.
 
-`agent.answer` is at 1.1: the outcome `refused` and the optional `issues` are additions, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate: only a forwarder writes `refused`, into an inbox, and Dash never sends it anywhere that parses it as a 1.0 answer. Every 1.0 answer is still valid, and Mission Control still takes 1.0 answers from an outbox. A reader built for 1.0 rejects a `refused` message as a whole, because the outcome is not in its enum. It does not read it as an unknown outcome: an older `dash-hooks await` finds an answer file it cannot parse and exits 1.
+`agent.answer` is at 1.2: 1.2 added the optional `decision`, a minor bump. 1.1 added the outcome `refused` and the optional `issues`, also treated as a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate: only a forwarder writes `refused`, into an inbox, and Dash never sends it anywhere that parses it as a 1.0 answer. Every 1.0 answer is still valid, and Mission Control still takes 1.0 answers from an outbox. A reader built for 1.0 rejects a `refused` message as a whole, because the outcome is not in its enum. It does not read it as an unknown outcome: an older `dash-hooks await` finds an answer file it cannot parse and exits 1.
 
 Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000, counted as described under Length limits.
 

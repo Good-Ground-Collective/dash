@@ -103,6 +103,22 @@ export const needsYouAskSchema = z.object({
       'The accepted artifacts the question is about. Absent when it has none.',
     ),
   blocking: z.boolean(),
+  permission: z
+    .object({
+      tool: z.string(),
+      command: z
+        .string()
+        .describe('The command or tool input, to be shown verbatim.'),
+      cwd: z.string(),
+      reason: z.string().optional(),
+      expiresAt: timestampSchema.describe(
+        'When the ask stops being answerable.',
+      ),
+    })
+    .optional()
+    .describe(
+      'Set when the agent asks permission to run a tool. Answered with a decision, allow once or deny, never with a standing grant.',
+    ),
   questionId: z
     .uuid()
     .describe('The id of the `agent.question` message, which an answer names.'),
