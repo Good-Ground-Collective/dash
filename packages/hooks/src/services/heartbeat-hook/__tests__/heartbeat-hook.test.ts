@@ -42,7 +42,7 @@ describe('FileHeartbeatHook across a session', () => {
       'post-tool-use',
       'subagent-start',
       'subagent-stop',
-      'notification',
+      'permission-request',
       'stop',
       'session-end',
     ];
@@ -111,15 +111,15 @@ describe('FileHeartbeatHook questions', () => {
     });
   });
 
-  it('asks with the permission prompt text', async () => {
+  it('asks with the permission request description', async () => {
     const heartbeat = await state.run(
-      'notification',
-      Payloads.for('notification'),
+      'permission-request',
+      Payloads.for('permission-request'),
     );
 
     expect(heartbeat?.payload.status).toBe('question');
     expect(heartbeat?.payload.question).toEqual({
-      text: 'Claude needs your permission to use Bash',
+      text: 'May I create the probe file?',
     });
   });
 

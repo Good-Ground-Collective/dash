@@ -22,6 +22,8 @@ const hooksFileSchema = z.object({
             type: z.literal('command'),
             command: z.string(),
             args: z.array(z.string()),
+            timeout: z.number(),
+            async: z.boolean().optional(),
           }),
         ),
       }),
@@ -82,12 +84,7 @@ class DashHeartbeatsPlugin {
   }
 }
 
-/** Codex's own permission prompt event; Claude Code reports the same moment as a `Notification`. */
-const codexOnlyCommands = ['permission-request'];
-
-const claudeCodeCommands = Object.entries(hookCommands).filter(
-  ([command]) => !codexOnlyCommands.includes(command),
-);
+const claudeCodeCommands = Object.entries(hookCommands);
 
 class Registrations {
   static readonly CODEX = new URL(
@@ -126,6 +123,7 @@ class Registrations {
     command: string;
     entries: string[];
     invocations: { command: string; args: string[] }[];
+    handlers: Map<string, { timeout: number; async: boolean }>;
   }> {
     const { hooks } = hooksFileSchema.parse(
       JSON.parse(await readFile(file, 'utf8')),
@@ -151,6 +149,12 @@ class Registrations {
         )
         .sort(),
       invocations: handlers.map(({ handler }) => handler),
+      handlers: new Map(
+        handlers.map(({ handler }) => [
+          handler.args.join(' '),
+          { timeout: handler.timeout, async: handler.async === true },
+        ]),
+      ),
     };
   }
 }
@@ -242,6 +246,26 @@ describe('hook registration', () => {
     );
     expect(pluginRegistration.entries).toEqual(npmRegistration.entries);
   });
+});
+
+describe('Claude Code permission request registration', () => {
+  it.each(registrations)(
+    'gives PermissionRequest a 960-second timeout, 15 minutes of waiting and the withdraw margin, in %s',
+    (_name, { handlers }) => {
+      expect(handlers.get('permission-request')).toEqual({
+        timeout: 960,
+        async: false,
+      });
+    },
+  );
+
+  it.each(registrations)(
+    'runs PostToolUse and PostToolUseFailure in the background in %s, so a tool that ran closes its ask without slowing the agent',
+    (_name, { handlers }) => {
+      expect(handlers.get('post-tool-use')?.async).toBe(true);
+      expect(handlers.get('post-tool-use-failure')?.async).toBe(true);
+    },
+  );
 });
 
 describe('Codex hook registration', () => {

@@ -124,6 +124,9 @@ export class HeartbeatMapper {
   private static turnEnd(context: HeartbeatContext): HeartbeatPlan | undefined {
     const { event, input } = context;
 
+    if (event === 'PostToolUseFailure') {
+      return undefined;
+    }
     if (event === 'Stop') {
       const reported = input.backgroundTaskCount;
       const hasBackgroundTasks = (reported ?? 0) > 0;
@@ -247,15 +250,31 @@ export class HeartbeatMapper {
     if (!HeartbeatMapper.NEEDS_INPUT_NOTIFICATIONS.has(type)) {
       return undefined;
     }
+    if (context.harness === 'claude-code' && type === 'permission_prompt') {
+      return undefined;
+    }
 
     return HeartbeatMapper.question(context, {
       text: context.input.message || type,
     });
   }
 
-  /** Codex's counterpart of a Claude Code permission prompt: the harness's own explanation when it gives one, else the tool and its command. */
-  private static permissionRequest(context: HeartbeatContext): HeartbeatPlan {
+  /**
+   * A permission prompt, from the `PermissionRequest` event: the harness's own explanation when it
+   * gives one, else the tool and its command. Claude Code sends the `permission_prompt`
+   * notification for the same prompt a few seconds later, so only this event makes a heartbeat
+   * there, and a plain `AskUserQuestion` already has its own from `PreToolUse`.
+   */
+  private static permissionRequest(
+    context: HeartbeatContext,
+  ): HeartbeatPlan | undefined {
     const { toolName, toolCommand, toolDescription } = context.input;
+    if (
+      context.harness === 'claude-code' &&
+      HeartbeatMapper.isAskTool(context, HeartbeatMapper.ASK_TOOLS)
+    ) {
+      return undefined;
+    }
     const subject = [toolName ?? 'a tool', toolCommand]
       .filter((part) => part !== undefined && part !== '')
       .join(': ');

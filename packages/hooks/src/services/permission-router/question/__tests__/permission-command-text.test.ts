@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+
+import { PermissionCommandText } from '#src/services/permission-router/question/permission-command-text.js';
+
+describe('PermissionCommandText', () => {
+  it('shows a Bash command verbatim, with its spaces and line breaks', () => {
+    const command = 'git commit -m "a  b"\n  && echo done ';
+
+    expect(
+      PermissionCommandText.of({ toolName: 'Bash', toolInput: { command } }),
+    ).toEqual({
+      fits: true,
+      text: command,
+    });
+  });
+
+  it('does not show a Bash command longer than the wire allows, rather than cut it', () => {
+    expect(
+      PermissionCommandText.of({
+        toolName: 'Bash',
+        toolInput: { command: 'a'.repeat(8001) },
+      }),
+    ).toEqual({ fits: false });
+  });
+
+  it('shows a Bash command of exactly the limit', () => {
+    expect(
+      PermissionCommandText.of({
+        toolName: 'Bash',
+        toolInput: { command: 'a'.repeat(8000) },
+      }).fits,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['file_path', '/etc/hosts'],
+    ['url', 'https://example.com/a'],
+    ['pattern', 'TODO'],
+  ])('shows the %s alone when it is the whole input', (key, value) => {
+    expect(
+      PermissionCommandText.of({
+        toolName: 'Tool',
+        toolInput: { [key]: value },
+      }),
+    ).toEqual({ fits: true, text: value });
+  });
+});
+
+describe('PermissionCommandText other tools', () => {
+  it('shows all the input as JSON when there is more than one field, so nothing approved is hidden', () => {
+    const result = PermissionCommandText.of({
+      toolName: 'Write',
+      toolInput: { file_path: '/a', content: 'secret' },
+    });
+
+    expect(result).toMatchObject({ fits: true });
+    expect(result.fits && result.text).toContain('"content": "secret"');
+  });
+
+  it('shows an empty input as an empty object, never as nothing', () => {
+    expect(
+      PermissionCommandText.of({ toolName: 'Tool', toolInput: {} }),
+    ).toEqual({
+      fits: true,
+      text: '{}',
+    });
+  });
+
+  it('cuts other over-long input to the limit, ending in a visible marker', () => {
+    const result = PermissionCommandText.of({
+      toolName: 'Write',
+      toolInput: { content: 'x'.repeat(9000) },
+    });
+
+    expect(result.fits && result.text).toHaveLength(8000);
+    expect(result.fits && result.text).toMatch(
+      /\[input cut: too long to show\]$/,
+    );
+  });
+});

@@ -5,6 +5,7 @@ export const hookCommands = {
   'user-prompt-submit': 'UserPromptSubmit',
   'pre-tool-use': 'PreToolUse',
   'post-tool-use': 'PostToolUse',
+  'post-tool-use-failure': 'PostToolUseFailure',
   notification: 'Notification',
   'permission-request': 'PermissionRequest',
   stop: 'Stop',

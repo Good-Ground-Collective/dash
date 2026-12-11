@@ -1,13 +1,7 @@
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 
-import {
-  agentAnswer,
-  agentQuestion,
-} from '@good-ground-collective/agentic-communication-standards';
-import {
-  SessionMailbox,
-  sessionDescriptorSchema,
-} from '@good-ground-collective/agentic-communication-standards/mailbox';
+import { agentQuestion } from '@good-ground-collective/agentic-communication-standards';
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
@@ -29,7 +23,10 @@ import {
   type AskedQuestions,
   askedQuestionsSchema,
 } from '#src/services/dash-ask-router/asked-questions-schema.js';
+import { AwayWatcher } from '#src/services/dash-ask-router/away-watcher.js';
 import { OrderedEnvelopeId } from '#src/services/dash-ask-router/ordered-envelope-id.js';
+import { QuestionClosing } from '#src/services/dash-ask-router/question-closing.js';
+import { SessionRole } from '#src/services/dash-ask-router/session-role.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const dashAskRouterPropsSchema = z.object({
@@ -110,7 +107,8 @@ export class MailboxDashAskRouter implements DashAskRouter {
   private readonly pollIntervalMs: number;
   private readonly holdMs: number;
   private readonly writer: MailboxWriter;
-  private readonly presence: PresenceFile;
+  private readonly closing: QuestionClosing;
+  private readonly away: AwayWatcher;
 
   constructor(props: DashAskRouterProps) {
     const valid = dashAskRouterPropsSchema.parse(props);
@@ -119,7 +117,11 @@ export class MailboxDashAskRouter implements DashAskRouter {
     this.pollIntervalMs = valid.pollIntervalMs;
     this.holdMs = Math.max(1, valid.timeoutMs - valid.withdrawMarginMs);
     this.writer = valid.writer;
-    this.presence = new PresenceFile({ config: valid.config });
+    this.closing = new QuestionClosing({ writer: valid.writer });
+    this.away = new AwayWatcher({
+      presence: new PresenceFile({ config: valid.config }),
+      intervalMs: valid.pollIntervalMs,
+    });
   }
 
   async routes(invocation: DashAskInvocation): Promise<boolean> {
@@ -141,8 +143,8 @@ export class MailboxDashAskRouter implements DashAskRouter {
     }
 
     return (
-      (await this.isOrchestrator(this.mailbox(input.data.sessionId))) ||
-      (await this.isAway())
+      (await SessionRole.isOrchestrator(this.mailbox(input.data.sessionId))) ||
+      (await this.away.isAway())
     );
   }
 
@@ -178,7 +180,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
         questions: raw.tool_input.questions,
         now: invocation.now,
         interrupt: invocation.interrupt,
-        watchAway: !(await this.isOrchestrator(mailbox)),
+        watchAway: !(await SessionRole.isOrchestrator(mailbox)),
       });
     } catch (cause) {
       await this.withdraw({ mailbox, question, reason: 'agent' }).catch(
@@ -200,13 +202,9 @@ export class MailboxDashAskRouter implements DashAskRouter {
     const { mailbox, question } = props;
     const abort = new AbortController();
     const watcher = props.watchAway
-      ? setInterval(() => {
-          void this.isAway().then((away) => {
-            if (!away) {
-              abort.abort();
-            }
-          });
-        }, this.pollIntervalMs)
+      ? this.away.watch(() => {
+          abort.abort();
+        })
       : undefined;
 
     try {
@@ -271,24 +269,11 @@ export class MailboxDashAskRouter implements DashAskRouter {
     question: z.output<typeof agentQuestion.schema>;
     reason: 'away-off' | 'agent';
   }): Promise<void> {
-    const withdrawal = agentAnswer.schema.parse({
-      schemaVersion: agentAnswer.version,
-      kind: agentAnswer.kind,
-      id: OrderedEnvelopeId.after(props.question.id, Date.now()),
-      emittedAt: new Date().toISOString(),
-      payload: {
-        questionId: props.question.id,
-        sessionId: props.question.payload.sessionId,
-        outcome: 'withdrawn',
-        reason: props.reason,
-        answeredIn: 'terminal',
-        answers: [],
-      },
-    });
-
-    await this.writer.publish({
+    await this.closing.withdraw({
       mailbox: props.mailbox,
-      envelope: withdrawal,
+      questionId: props.question.id,
+      sessionId: props.question.payload.sessionId,
+      reason: props.reason,
     });
   }
 
@@ -297,23 +282,6 @@ export class MailboxDashAskRouter implements DashAskRouter {
       root: this.config.mailboxRoot,
       sessionId,
     });
-  }
-
-  /** A missing or unreadable `away.json` means not away. */
-  private async isAway(): Promise<boolean> {
-    return (await this.presence.read())?.away === true;
-  }
-
-  /** A missing or unreadable descriptor means a worker. */
-  private async isOrchestrator(mailbox: SessionMailbox): Promise<boolean> {
-    const text = await readFile(mailbox.sessionDescriptorFile, 'utf8').catch(
-      () => '',
-    );
-    const descriptor = jsonLineSchema
-      .pipe(sessionDescriptorSchema)
-      .safeParse(text);
-
-    return descriptor.success && descriptor.data.role === 'orchestrator';
   }
 
   private static payload(
