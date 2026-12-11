@@ -172,6 +172,28 @@ describe('LiveNeedsYouPushBridge for asks announced together', () => {
     ]);
   });
 
+  it('queues the item push and a push for a permission ask listed behind a newer plain question', () => {
+    const bridged = new Bridged();
+    const plain = crypto.randomUUID();
+    const older = crypto.randomUUID();
+    const data = NeedsYouEvents.asking({
+      item: { id: 'item-1' },
+      asks: [
+        { questionId: plain },
+        NeedsYouEvents.permissionAskOf({ questionId: older }),
+      ],
+    });
+
+    bridged.liveEvents.publish(NeedsYouEvents.opened({ userId: adaId, data }));
+
+    expect(bridged.deliveries.requests).toHaveLength(2);
+    expect(bridged.deliveries.requests[0]).not.toHaveProperty('questionId');
+    expect(bridged.deliveries.requests[1]).toMatchObject({
+      questionId: older,
+      notification: { title: 'Studio Mac wants to run Bash' },
+    });
+  });
+
   it('keeps a plain question keyed by its item alone', () => {
     const bridged = new Bridged();
 

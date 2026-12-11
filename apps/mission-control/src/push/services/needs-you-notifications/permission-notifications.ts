@@ -16,11 +16,8 @@ export class PermissionNotifications {
     };
   }
 
-  /** Every open permission ask an announcement lists, newest first, so that two asks stored before either was announced are each pushed. Empty unless the newest ask is a permission ask, so an item whose newest question is a plain one keeps its plain push. */
+  /** Every open permission ask an announcement lists, newest first, so that two asks stored before either was announced are each pushed. Permission asks are listed whether or not the newest ask is one, so a permission ask announced with a newer plain question is still found. */
   static asksOf(item: NeedsYouOpenedData): PermissionNotificationAsk[] {
-    if (PermissionNotifications.askOf(item) === null) {
-      return [];
-    }
     const asks: PermissionNotificationAsk[] = [];
     for (const ask of item.asks ?? []) {
       if (ask.questionId && ask.permission) {

@@ -94,21 +94,24 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
       itemId: opened?.id ?? null,
     };
 
-    if (asks.length === 0) {
-      await this.deliver({
-        type: event.type,
-        delivery: {
-          ...base,
-          notification: NeedsYouNotifications.from({
-            data: event.data,
-            webOrigin: this.webOrigin,
-          }),
-        },
-      });
-      return;
-    }
-    await Promise.all(
-      asks.map((ask) =>
+    const itemPush =
+      opened === undefined || PermissionNotifications.askOf(opened) === null;
+    await Promise.all([
+      ...(itemPush
+        ? [
+            this.deliver({
+              type: event.type,
+              delivery: {
+                ...base,
+                notification: NeedsYouNotifications.from({
+                  data: event.data,
+                  webOrigin: this.webOrigin,
+                }),
+              },
+            }),
+          ]
+        : []),
+      ...asks.map((ask) =>
         this.deliver({
           type: event.type,
           delivery: {
@@ -122,7 +125,7 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
           },
         }),
       ),
-    );
+    ]);
   }
 
   private async deliver(props: {
