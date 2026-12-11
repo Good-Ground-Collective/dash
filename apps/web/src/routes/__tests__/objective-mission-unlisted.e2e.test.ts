@@ -4,7 +4,6 @@ import {
   MissionPageDriver,
   missionEpicPath,
 } from './support/objectives/mission/mission-page-driver.ts';
-import { MissionStubItems } from './support/objectives/mission/mission-stub-items.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -43,5 +42,6 @@ test('an action Dash has no words for is listed under Other actions with its ref
   await expect(row).toContainText(/#4821/u);
   await expect(row).toContainText('Retire the old sync worker');
   await expect(row.locator('code')).toHaveText('abandon');
-  expect(MissionStubItems.longQualifiedId()).toHaveLength(183);
+  const reference = await row.locator('.text').innerText();
+  expect(reference.length).toBeGreaterThan(64);
 });

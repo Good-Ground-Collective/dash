@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import {
@@ -192,6 +193,18 @@ describe('GET /objectives/:id/mission after a report with new flight-rules value
         },
       },
     });
-    expect(report.payload.status.startable[0]?.ticket.id).toHaveLength(200);
+    const { mission } = z
+      .object({
+        mission: z.object({
+          status: z.object({
+            startable: z.tuple(
+              [z.object({ ticket: z.object({ id: z.string() }) })],
+              z.json(),
+            ),
+          }),
+        }),
+      })
+      .parse(response.body);
+    expect(mission.status.startable[0].ticket.id).toHaveLength(200);
   });
 });
