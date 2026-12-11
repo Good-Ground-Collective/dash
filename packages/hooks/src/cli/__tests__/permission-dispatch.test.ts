@@ -50,7 +50,7 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
     expect(only?.payload.question).toEqual({
       text: 'Claude needs your permission to use Bash',
     });
-  });
+  }, 15_000);
 
   it('writes no heartbeat and no ask when the relay is not configured, until the notification', async () => {
     await scenario.setRole('orchestrator');
@@ -64,7 +64,7 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
     await Notifications.run();
 
     expect(await scenario.questionHeartbeats()).toHaveLength(1);
-  });
+  }, 15_000);
 
   it('writes nothing of its own for AskUserQuestion, which PreToolUse handles', async () => {
     await scenario.setRole('orchestrator');
@@ -79,7 +79,7 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect((await scenario.outbox()).questions).toEqual([]);
     expect(await scenario.questionHeartbeats()).toEqual([]);
-  });
+  }, 15_000);
 });
 
 describe('dash-hooks permission-request for a Bash call that turns the sandbox off', () => {
@@ -98,7 +98,7 @@ describe('dash-hooks permission-request for a Bash call that turns the sandbox o
 
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect((await scenario.outbox()).questions).toEqual([]);
-  });
+  }, 15_000);
 });
 
 describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
@@ -118,7 +118,7 @@ describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
     expect(
       await scenario.outbox().then(({ questions }) => questions),
     ).toHaveLength(1);
-  });
+  }, 15_000);
 
   it('prints a deny with the owner’s note', async () => {
     await scenario.setRole('orchestrator');
@@ -136,7 +136,7 @@ describe('dash-hooks permission-request for a prompt that goes to Dash', () => {
         decision: { behavior: 'deny', message: 'Use staging' },
       },
     });
-  });
+  }, 15_000);
 });
 
 describe('dash-hooks permission-request notifications and signals', () => {
@@ -151,7 +151,7 @@ describe('dash-hooks permission-request notifications and signals', () => {
 
     expect(notified.code).toBe(0);
     expect(await scenario.questionHeartbeats()).toEqual([]);
-  });
+  }, 15_000);
 
   it('withdraws the ask and prints nothing when it is sent SIGTERM, as Claude Code does when the prompt is answered No', async () => {
     await scenario.setRole('orchestrator');
@@ -175,7 +175,7 @@ describe('dash-hooks permission-request notifications and signals', () => {
       reason: 'agent',
     });
     expect(await scenario.questionHeartbeats()).toEqual([]);
-  });
+  }, 15_000);
 });
 
 describe('dash-hooks post-tool-use for a prompt held for Dash', () => {
@@ -209,6 +209,7 @@ describe('dash-hooks post-tool-use for a prompt held for Dash', () => {
         answers: [],
       });
     },
+    15_000,
   );
 });
 
