@@ -100,3 +100,33 @@ func TestStatusOfAnAgentThatIsNotRunningKeepsTheInstallHint(t *testing.T) {
 		t.Errorf("Status() output = %q, want the plain `bench-daemon install` hint", got)
 	}
 }
+
+func TestStatusSaysAnInstalledServiceUpdatesItselfInEitherMode(t *testing.T) {
+	tests := []struct {
+		name    string
+		install func(t *testing.T, b launchdBench)
+	}{
+		{name: "headless", install: func(t *testing.T, b launchdBench) { writeDaemon(t, b.launchDaemon) }},
+		{name: "agent", install: func(t *testing.T, b launchdBench) { writeUnit(t, b.launchAgent.UnitPath()) }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			b := newLaunchdBench(t, false)
+			updating, _ := newUpdatingBench(t, "0.1.0")
+			b.daemon.Updater = updating.daemon.Updater
+			b.pair(t)
+			test.install(t, b)
+			b.services.Failures = nil
+			b.services.Outputs = map[string]string{"launchctl print": "{\n\tstate = running\n\tpid = 412\n}\n"}
+
+			if err := b.daemon.Status(t.Context()); err != nil {
+				t.Fatalf("Status() failed: %v", err)
+			}
+
+			want := "The installed service checks for a newer release about every hour."
+			if got := b.out.String(); !strings.Contains(got, want) {
+				t.Errorf("Status() output = %q, want %q", got, want)
+			}
+		})
+	}
+}
