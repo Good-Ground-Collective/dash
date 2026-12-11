@@ -96,3 +96,20 @@ describe('PermissionDispatch.ask for a routed prompt whose notification is still
     expect((await notify())?.payload.status).toBe('question');
   });
 });
+
+describe('dash-hooks permission-request on a bench whose daemon carries the mailbox', () => {
+  it('sends the ask and prints the decision with no relay configuration of its own', async () => {
+    await scenario.setRole('orchestrator');
+
+    const running = scenario.runPermissionProcess({ relayConfigured: false });
+    const id = await scenario.waitForQuestionId();
+    await scenario.decide(id, { decision: { behavior: 'allow' } });
+    const result = await running;
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe(
+      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
+    );
+    expect((await scenario.outbox()).questions).toHaveLength(1);
+  }, 15_000);
+});

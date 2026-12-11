@@ -64,7 +64,10 @@ describe('dash-hooks permission-request for a prompt that stays in the terminal'
     async () => {
       await scenario.setRole('orchestrator');
 
-      const result = await scenario.runPermissionProcess({ relayed: false });
+      const result = await scenario.runPermissionProcess({
+        relayConfigured: false,
+        benchDaemon: false,
+      });
 
       expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
       expect((await scenario.outbox()).questions).toEqual([]);
