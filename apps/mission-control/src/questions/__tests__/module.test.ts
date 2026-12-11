@@ -198,3 +198,73 @@ describe('GET /api/needs-you asks of one session', () => {
     expect(item).not.toHaveProperty('asks');
   });
 });
+
+describe('POST /api/agents/:reporterName/mailbox after a request was dismissed', () => {
+  async function dismissedRequest(): Promise<string> {
+    await served.heartbeatAsBench({
+      sessionId: session,
+      status: 'question',
+      question: { text: 'Allow rm -rf?' },
+    });
+    const [opened] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: opened?.id ?? '' });
+    expect(await served.openNeedsYou()).toEqual([]);
+    return opened?.id ?? '';
+  }
+
+  it('lists the dismissed item again with a question the same session then asks', async () => {
+    const itemId = await dismissedRequest();
+    const message = question();
+
+    await served.deliverAsBench([message]);
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { id: itemId, asks: [{ questionId: message.id }] },
+    ]);
+  });
+
+  it('lists the dismissed item of a subagent again with a question that subagent then asks', async () => {
+    await served.heartbeatAsBench({ sessionId: session });
+    await served.heartbeatAsBench({
+      sessionId: session,
+      agentId: 'plan-1',
+      status: 'question',
+      question: { text: 'Allow rm -rf?' },
+    });
+    const [opened] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: opened?.id ?? '' });
+    const base = question();
+    const message = {
+      ...base,
+      payload: { ...base.payload, agentId: 'plan-1' },
+    };
+
+    await served.deliverAsBench([message]);
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { id: opened?.id, agentId: 'plan-1', asks: [{ questionId: message.id }] },
+    ]);
+  });
+
+  it('keeps a dismissed item unlisted while no question is open on it', async () => {
+    await dismissedRequest();
+
+    expect(await served.openNeedsYou()).toEqual([]);
+  });
+
+  it('keeps the dismissed item with its mailbox question when a different question heartbeat follows', async () => {
+    const itemId = await dismissedRequest();
+    const message = question();
+    await served.deliverAsBench([message]);
+
+    await served.heartbeatAsBench({
+      sessionId: session,
+      status: 'question',
+      question: { text: 'Allow git push?' },
+    });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { id: itemId, resolvedAt: null, asks: [{ questionId: message.id }] },
+    ]);
+  });
+});

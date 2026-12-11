@@ -2,6 +2,7 @@ import {
   and,
   desc,
   eq,
+  exists,
   inArray,
   isNull,
   notExists,
@@ -17,13 +18,14 @@ import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/n
 import { needsYouItemDismissalTable } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissal-table.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 /** The most open items of one group a person is answered. */
 const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break and mention items, and none that `userId` dismissed. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question, a major break or a mention out of the list. */
+  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break and mention items, and none that `userId` dismissed unless an open mailbox question is linked to it. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question, a major break or a mention out of the list. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
@@ -86,16 +88,29 @@ export class NeedsYouItemListing {
             inArray(needsYouItemTable.kind, agentNeedsYouKinds),
             eq(needsYouItemTable.ownerUserId, props.userId),
           ),
-          notExists(
-            props.executor
-              .select({ itemId: needsYouItemDismissalTable.itemId })
-              .from(needsYouItemDismissalTable)
-              .where(
-                and(
-                  eq(needsYouItemDismissalTable.itemId, needsYouItemTable.id),
-                  eq(needsYouItemDismissalTable.userId, props.userId),
+          or(
+            notExists(
+              props.executor
+                .select({ itemId: needsYouItemDismissalTable.itemId })
+                .from(needsYouItemDismissalTable)
+                .where(
+                  and(
+                    eq(needsYouItemDismissalTable.itemId, needsYouItemTable.id),
+                    eq(needsYouItemDismissalTable.userId, props.userId),
+                  ),
                 ),
-              ),
+            ),
+            exists(
+              props.executor
+                .select({ id: agentQuestionTable.id })
+                .from(agentQuestionTable)
+                .where(
+                  and(
+                    eq(agentQuestionTable.needsYouItemId, needsYouItemTable.id),
+                    eq(agentQuestionTable.status, 'open'),
+                  ),
+                ),
+            ),
           ),
         ),
       )

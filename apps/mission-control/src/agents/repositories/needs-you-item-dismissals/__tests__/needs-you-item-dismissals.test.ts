@@ -8,6 +8,14 @@ import {
   it,
 } from 'vitest';
 
+import { randomUUID } from 'node:crypto';
+
+import { eq } from 'drizzle-orm';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import {
   adaId,
@@ -32,6 +40,18 @@ beforeAll(async () => {
 beforeEach(async () => {
   await store?.reset();
   await store?.database.orm.delete(needsYouItemTable);
+  await store?.database.orm
+    .delete(userTable)
+    .where(eq(userTable.id, reportedBy));
+  await store?.database.orm
+    .insert(userTable)
+    .values({ id: reportedBy, name: 'Agent', email: 'agent@example.com' });
+  await store?.database.orm.insert(serviceProfileTable).values({
+    principalId: reportedBy,
+    ownerUserId: adaId,
+    agentName: 'agent-f1',
+    description: 'The agent',
+  });
 });
 
 afterAll(async () => {
@@ -61,4 +81,106 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
       { id: row?.id, resolvedAt: null },
     ]);
   });
+
+  it('lists a dismissed request to its owner while an open mailbox question is linked to it, and not once that question closed', async () => {
+    const { database, needsYou } = GithubRecordsDatabase.required(store);
+    const [row] = await database.orm
+      .insert(needsYouItemTable)
+      .values({ kind: 'needs_input', reportedBy, sessionId: 'asking' })
+      .returning();
+    const questionId = randomUUID();
+    await database.orm.insert(agentQuestionTable).values({
+      id: questionId,
+      reportedBy,
+      sessionId: 'asking',
+      needsYouItemId: row?.id ?? null,
+      message: AgentQuestionFixtures.message(questionId),
+    });
+    await needsYou.dismissFor({ id: row?.id ?? '', userId: adaId });
+
+    expect(await needsYou.listOpen({ userId: adaId })).toMatchObject([
+      { id: row?.id, asks: [{ questionId }] },
+    ]);
+
+    await database.orm
+      .update(agentQuestionTable)
+      .set({ status: 'withdrawn', closedAt: new Date() })
+      .where(eq(agentQuestionTable.id, questionId));
+
+    expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
+  });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'Needs you dismissed requests superseded',
+  () => {
+    const asked = { text: 'Allow rm -rf?', options: [{ label: 'Yes' }] };
+    const target = { reportedBy, sessionId: 'asking', agentId: null };
+
+    async function dismissedItem(): Promise<string> {
+      const { database, needsYou } = GithubRecordsDatabase.required(store);
+      const [row] = await database.orm
+        .insert(needsYouItemTable)
+        .values({
+          kind: 'needs_input',
+          reportedBy,
+          sessionId: 'asking',
+          question: asked,
+        })
+        .returning();
+      await needsYou.dismissFor({ id: row?.id ?? '', userId: adaId });
+      return row?.id ?? '';
+    }
+
+    it('resolves the dismissed request as answered when a different question follows, so a new one can open', async () => {
+      const { needsYou } = GithubRecordsDatabase.required(store);
+      const id = await dismissedItem();
+
+      const resolved = await needsYou.resolveDismissed({
+        ...target,
+        question: { text: 'Allow git push?' },
+        userId: adaId,
+      });
+      const opened = await needsYou.open({
+        ...target,
+        question: { text: 'Allow git push?' },
+        kind: 'needs_input',
+      });
+
+      expect(resolved).toMatchObject([{ id }]);
+      expect(opened).toMatchObject({ question: { text: 'Allow git push?' } });
+    });
+
+    it('leaves the request dismissed when the same question repeats, whatever order its keys come in', async () => {
+      const { needsYou } = GithubRecordsDatabase.required(store);
+      await dismissedItem();
+
+      const resolved = await needsYou.resolveDismissed({
+        ...target,
+        question: { options: [{ label: 'Yes' }], text: asked.text },
+        userId: adaId,
+      });
+
+      expect(resolved).toEqual([]);
+      expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
+    });
+
+    it('leaves a request that is not dismissed by this person, or that an open question holds, open', async () => {
+      const { needsYou } = GithubRecordsDatabase.required(store);
+      const id = await dismissedItem();
+      const different = { ...target, question: { text: 'Allow git push?' } };
+
+      const byAnother = await needsYou.resolveDismissed({
+        ...different,
+        userId: graceId,
+      });
+      const spared = await needsYou.resolveDismissed({
+        ...different,
+        userId: adaId,
+        sparing: [id],
+      });
+
+      expect([byAnother, spared]).toEqual([[], []]);
+    });
+  },
+);

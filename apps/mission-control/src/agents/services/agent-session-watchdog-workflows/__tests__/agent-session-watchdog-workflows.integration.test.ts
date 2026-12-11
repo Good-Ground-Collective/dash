@@ -119,6 +119,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
       findAgentItem: (props) => real.findAgentItem(props),
       dismissStopped: (props) => real.dismissStopped(props),
       dismissFor: (props) => real.dismissFor(props),
+      resolveDismissed: (props) => real.resolveDismissed(props),
       replaceMajorBreaks: (props) => real.replaceMajorBreaks(props),
       listOpen: (props) => real.listOpen(props),
       openMajorBreaks: (props) => real.openMajorBreaks(props),

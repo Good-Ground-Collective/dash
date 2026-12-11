@@ -1,0 +1,70 @@
+import {
+  WatchdogScenario,
+  reportedBy,
+} from '#src/agents/__tests__/support/watchdog-scenario.ts';
+import { ReporterOwners } from '#src/agents/__tests__/support/reporter-owners.ts';
+import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+
+/** A watchdog scenario with the triage that reads its heartbeats, as a heartbeat route would. */
+export class ReasonRig {
+  readonly scenario: WatchdogScenario;
+  readonly triage: RulesNeedsYouTriage;
+
+  private constructor(props: {
+    scenario: WatchdogScenario;
+    triage: RulesNeedsYouTriage;
+  }) {
+    this.scenario = props.scenario;
+    this.triage = props.triage;
+  }
+
+  async hear(
+    payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
+  ): Promise<void> {
+    await this.scenario.hear(payload);
+    const states = await this.scenario.records.listUpdatedSince({
+      since: new Date(0),
+    });
+    const state = states.find(
+      ({ agentId }) => agentId === (payload.agentId ?? null),
+    );
+    if (state === undefined) throw new Error('Missing session');
+    await this.triage.triage({ state, transaction: null });
+  }
+
+  /** Triages what the heartbeat moved forward and announces it. */
+  async announceHeard(
+    payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
+  ): Promise<void> {
+    await this.scenario.hear(payload);
+    const states = await this.scenario.records.listUpdatedSince({
+      since: new Date(0),
+    });
+    const state = states.find(
+      ({ agentId }) => agentId === (payload.agentId ?? null),
+    );
+    if (state === undefined) throw new Error('Missing session');
+    await this.triage.announce(
+      await this.triage.triage({ state, transaction: null }),
+    );
+  }
+
+  reasons(): string[] {
+    return [...this.scenario.needsYouItems.resolvedReasons.values()];
+  }
+
+  static async open(): Promise<ReasonRig> {
+    const owners = await ReporterOwners.of([reportedBy]);
+    const scenario = new WatchdogScenario({ principals: owners });
+    return new ReasonRig({
+      scenario,
+      triage: new RulesNeedsYouTriage({
+        repository: scenario.needsYouItems,
+        liveEvents: new InProcessLiveEvents(),
+        principals: owners,
+        questions: scenario.sessionQuestions,
+      }),
+    });
+  }
+}

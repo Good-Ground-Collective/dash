@@ -1,5 +1,24 @@
+import { isDeepStrictEqual } from 'node:util';
+
+import { and, eq, exists, isNull } from 'drizzle-orm';
+
+import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
+import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { needsYouItemDismissalTable } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissal-table.ts';
+import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
+import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+
+/** Which request of a session or subagent a heartbeat asking `question` may supersede, as dismissed by `userId`, leaving the items in `sparing` alone, on `transaction` when given. */
+export interface DismissedRequestScope {
+  reportedBy: string;
+  sessionId: string;
+  agentId: string | null;
+  question: AgentHeartbeatQuestion | null;
+  userId: string;
+  sparing?: readonly string[] | undefined;
+  transaction?: DatabaseExecutor | undefined;
+}
 
 /** Clearing an item from one person's Needs you. */
 export class NeedsYouItemDismissals {
@@ -15,5 +34,60 @@ export class NeedsYouItemDismissals {
       .onConflictDoNothing()
       .returning({ itemId: needsYouItemDismissalTable.itemId });
     return rows.length > 0;
+  }
+
+  /** Resolves as `answered` the open request of the session or subagent that `userId` dismissed, when it asked something other than `question` and is not among the ids in `sparing`, and answers it. The row is locked `FOR UPDATE` first, so a mailbox question being linked to it waits and then finds it resolved. */
+  static async supersede(
+    props: DismissedRequestScope & { executor: DatabaseExecutor },
+  ): Promise<AgentNeedsYouItem[]> {
+    const { executor } = props;
+    const [row] = await executor
+      .select({
+        id: needsYouItemTable.id,
+        question: needsYouItemTable.question,
+      })
+      .from(needsYouItemTable)
+      .where(
+        and(
+          NeedsYouItemResolving.oneOf(props),
+          eq(needsYouItemTable.kind, 'needs_input'),
+          isNull(needsYouItemTable.resolvedAt),
+          exists(
+            executor
+              .select({ itemId: needsYouItemDismissalTable.itemId })
+              .from(needsYouItemDismissalTable)
+              .where(
+                and(
+                  eq(needsYouItemDismissalTable.itemId, needsYouItemTable.id),
+                  eq(needsYouItemDismissalTable.userId, props.userId),
+                ),
+              ),
+          ),
+        ),
+      )
+      .for('update');
+    if (row === undefined) {
+      return [];
+    }
+    if (NeedsYouItemDismissals.sameQuestion(row.question, props.question)) {
+      return [];
+    }
+
+    return NeedsYouItemResolving.open({
+      executor,
+      scope: eq(needsYouItemTable.id, row.id),
+      reason: 'answered',
+    });
+  }
+
+  /** Whether two heartbeat questions say the same thing, as stored JSON reads back. */
+  static sameQuestion(
+    stored: AgentHeartbeatQuestion | null,
+    heard: AgentHeartbeatQuestion | null,
+  ): boolean {
+    return isDeepStrictEqual(
+      stored,
+      heard === null ? null : JSON.parse(JSON.stringify(heard)),
+    );
   }
 }

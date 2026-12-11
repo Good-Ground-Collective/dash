@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import type { and } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -23,7 +23,10 @@ import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/ne
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
-import { NeedsYouItemDismissals } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
+import {
+  type DismissedRequestScope,
+  NeedsYouItemDismissals,
+} from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
 import {
   needsYouItemTable,
   openAgentItem,
@@ -102,11 +105,13 @@ export interface NeedsYouItemRepository {
     userId: string;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<boolean>;
+  /** Resolves as `answered` the open request of one session or subagent that `userId` dismissed, when it asked something other than `question` and is not among the ids in `sparing`, and answers it, or nothing when there is no such item. A request the person dismissed holds the session's open slot, so the agent's next, different request could not open until this closes it; the same question repeated leaves it dismissed. The caller takes `lockParent` first. Runs on `transaction` when given. */
+  resolveDismissed(props: DismissedRequestScope): Promise<AgentNeedsYouItem[]>;
   /** Makes the person's open `major_break` items for the connection match one read: opens an item for each `broken` workflow that has none open, leaves one that has as it is, and resolves each open item `isOver` says is over, or whose workflow has no failing run since `idleBefore` (an item's last failing run is kept, and a read that shows a newer one advances it). Runs on `transaction` when given, else in one of its own. */
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement>;
-  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own major break items. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
+  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own major break items, leaving out the agent items `userId` dismissed unless an open mailbox question is linked to them. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
   /** The person's open major break items for the connection, newest first. */
   openMajorBreaks(props: {
@@ -239,9 +244,9 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     );
   }
 
-  async findAgentItem(props: {
-    id: string;
-  }): Promise<AgentNeedsYouItem | null> {
+  async findAgentItem(
+    props: Parameters<NeedsYouItemRepository['findAgentItem']>[0],
+  ): Promise<AgentNeedsYouItem | null> {
     return NeedsYouItemSessions.agentItemById({
       executor: this.database.orm,
       id: props.id,
@@ -252,10 +257,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     props: Parameters<NeedsYouItemRepository['dismissStopped']>[0],
   ): Promise<AgentNeedsYouItem[]> {
     return this.resolveWhere(
-      and(
-        eq(needsYouItemTable.id, props.id),
-        eq(needsYouItemTable.kind, 'stopped_responding'),
-      ),
+      NeedsYouItemResolving.stoppedItem(props),
       'dismissed',
       props.transaction,
     );
@@ -270,6 +272,15 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     });
   }
 
+  async resolveDismissed(
+    props: Parameters<NeedsYouItemRepository['resolveDismissed']>[0],
+  ): Promise<AgentNeedsYouItem[]> {
+    return NeedsYouItemDismissals.supersede({
+      ...props,
+      executor: props.transaction ?? this.database.orm,
+    });
+  }
+
   async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
     return NeedsYouItemListing.openFor({
       executor: this.database.orm,
@@ -278,29 +289,27 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     });
   }
 
-  async openMajorBreaks(props: {
-    userId: string;
-    connectionId: string;
-  }): Promise<MajorBreakNeedsYouItem[]> {
+  async openMajorBreaks(
+    props: Parameters<NeedsYouItemRepository['openMajorBreaks']>[0],
+  ): Promise<MajorBreakNeedsYouItem[]> {
     return NeedsYouItemMajorBreaks.openFor({
       executor: this.database.orm,
       ...props,
     });
   }
 
-  async agentQuestionsSince(props: {
-    since: Date;
-  }): Promise<AgentQuestionRecord[]> {
+  async agentQuestionsSince(
+    props: Parameters<NeedsYouItemRepository['agentQuestionsSince']>[0],
+  ): Promise<AgentQuestionRecord[]> {
     return NeedsYouItemDiagnostics.questionsSince({
       executor: this.database.orm,
       since: props.since,
     });
   }
 
-  async retiredSince(props: {
-    userId: string;
-    since: Date;
-  }): Promise<RetiredItemCounts> {
+  async retiredSince(
+    props: Parameters<NeedsYouItemRepository['retiredSince']>[0],
+  ): Promise<RetiredItemCounts> {
     return NeedsYouItemDiagnostics.retiredSince({
       executor: this.database.orm,
       ...props,

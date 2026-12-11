@@ -117,7 +117,50 @@ describe('Needs you dismissal of a request the agent waits on', () => {
     ]);
     expect((await served.openNeedsYou())[0]?.id).not.toBe(first?.id);
   });
+});
 
+describe('Needs you dismissal followed by a different request', () => {
+  it('lists a different request that follows with no heartbeat between', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [first] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: first?.id ?? '' });
+
+    await served.heartbeat({
+      seq: 2,
+      status: 'question',
+      question: { text: 'Which cache?' },
+    });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { question: { text: 'Which cache?' }, resolvedAt: null },
+    ]);
+  });
+
+  it('lists a different request of a subagent beside its dismissed one', async () => {
+    await served.heartbeat({ seq: 1 });
+    await served.heartbeat({
+      seq: 2,
+      agentId: 'plan-1',
+      status: 'question',
+      question,
+    });
+    const [first] = await served.openNeedsYou();
+    await served.dismissNeedsYou({ id: first?.id ?? '' });
+
+    await served.heartbeat({
+      seq: 3,
+      agentId: 'plan-1',
+      status: 'question',
+      question: { text: 'Which cache?' },
+    });
+
+    expect(await served.openNeedsYou()).toMatchObject([
+      { agentId: 'plan-1', question: { text: 'Which cache?' } },
+    ]);
+  });
+});
+
+describe('Needs you dismissal repeated', () => {
   it('answers a second dismissal as the item is, without a second event', async () => {
     await served.heartbeat({ seq: 1, status: 'question', question });
     const [item] = await served.openNeedsYou();

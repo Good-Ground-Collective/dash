@@ -198,6 +198,19 @@ export class QuestionsHarness {
       );
   }
 
+  /** Posts the dismissal of item `id` as the signed-in owner. */
+  async dismissNeedsYou(props: { id: string }): Promise<MailboxResponse> {
+    const response = await this.app.inject({
+      method: 'POST',
+      url: `/api/needs-you/${props.id}/dismiss`,
+      headers: { origin: harnessWebOrigin, cookie: this.cookie },
+    });
+    return {
+      statusCode: response.statusCode,
+      body: responseBodySchema.parse(response.json()),
+    };
+  }
+
   /** Asks a question through the mailbox with the bench key, and answers its id and the id of the item that asks it. */
   async ask(): Promise<{ id: string; itemId: string }> {
     const message = AgentQuestionFixtures.message();

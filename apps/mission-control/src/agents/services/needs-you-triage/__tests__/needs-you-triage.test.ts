@@ -11,6 +11,7 @@ import {
   heardAt,
   reportedBy,
 } from '#src/agents/__tests__/support/watchdog-scenario.ts';
+import { ReasonRig } from '#src/agents/services/needs-you-triage/__tests__/support/reason-rig.ts';
 import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs-you-triage.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
@@ -67,68 +68,6 @@ describe('Needs you owner lookup', () => {
     ]);
   });
 });
-
-class ReasonRig {
-  readonly scenario: WatchdogScenario;
-  readonly triage: RulesNeedsYouTriage;
-
-  private constructor(props: {
-    scenario: WatchdogScenario;
-    triage: RulesNeedsYouTriage;
-  }) {
-    this.scenario = props.scenario;
-    this.triage = props.triage;
-  }
-
-  async hear(
-    payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
-  ): Promise<void> {
-    await this.scenario.hear(payload);
-    const states = await this.scenario.records.listUpdatedSince({
-      since: new Date(0),
-    });
-    const state = states.find(
-      ({ agentId }) => agentId === (payload.agentId ?? null),
-    );
-    if (state === undefined) throw new Error('Missing session');
-    await this.triage.triage({ state, transaction: null });
-  }
-
-  /** Triages what the heartbeat moved forward and announces it. */
-  async announceHeard(
-    payload: NonNullable<Parameters<WatchdogScenario['hear']>[0]>,
-  ): Promise<void> {
-    await this.scenario.hear(payload);
-    const states = await this.scenario.records.listUpdatedSince({
-      since: new Date(0),
-    });
-    const state = states.find(
-      ({ agentId }) => agentId === (payload.agentId ?? null),
-    );
-    if (state === undefined) throw new Error('Missing session');
-    await this.triage.announce(
-      await this.triage.triage({ state, transaction: null }),
-    );
-  }
-
-  reasons(): string[] {
-    return [...this.scenario.needsYouItems.resolvedReasons.values()];
-  }
-
-  static async open(): Promise<ReasonRig> {
-    const owners = await ReporterOwners.of([reportedBy]);
-    const scenario = new WatchdogScenario({ principals: owners });
-    return new ReasonRig({
-      scenario,
-      triage: new RulesNeedsYouTriage({
-        repository: scenario.needsYouItems,
-        liveEvents: new InProcessLiveEvents(),
-        principals: owners,
-        questions: scenario.sessionQuestions,
-      }),
-    });
-  }
-}
 
 describe('Needs you triage resolved reasons', () => {
   it('says answered when the agent leaves needs-input', async () => {
@@ -321,5 +260,71 @@ describe('Needs you triage session questions', () => {
     await rig.scenario.sweepAfter(31);
 
     expect(rig.scenario.sessionQuestions.announced).toEqual([]);
+  });
+});
+
+describe('Needs you triage after a request was dismissed', () => {
+  async function dismissedRequest(rig: ReasonRig, text: string) {
+    await rig.hear({ seq: 1, status: 'question', question: { text } });
+    const [item] = rig.scenario.needsYouItems.items;
+    await rig.scenario.needsYouItems.dismissFor({
+      id: item?.id ?? '',
+      userId: reporterOwnerId,
+    });
+    return item?.id ?? '';
+  }
+
+  it('lists a different question that follows with no heartbeat between, and announces it', async () => {
+    const rig = await ReasonRig.open();
+    const first = await dismissedRequest(rig, 'Allow rm -rf?');
+
+    await rig.announceHeard({
+      seq: 2,
+      status: 'question',
+      question: { text: 'Allow git push?' },
+    });
+
+    const listed = await rig.scenario.needsYouItems.listOpen({
+      userId: reporterOwnerId,
+    });
+    expect(listed).toMatchObject([
+      { question: { text: 'Allow git push?' }, resolvedAt: null },
+    ]);
+    expect(listed[0]?.id).not.toBe(first);
+    expect(rig.reasons()).toEqual(['answered']);
+  });
+
+  it('keeps the request dismissed and opens nothing when a heartbeat repeats the same question', async () => {
+    const rig = await ReasonRig.open();
+    await dismissedRequest(rig, 'Allow rm -rf?');
+
+    await rig.announceHeard({
+      seq: 2,
+      status: 'question',
+      question: { text: 'Allow rm -rf?' },
+    });
+
+    expect(
+      await rig.scenario.needsYouItems.listOpen({ userId: reporterOwnerId }),
+    ).toEqual([]);
+    expect(rig.scenario.needsYouItems.items).toHaveLength(1);
+    expect(rig.reasons()).toEqual([]);
+  });
+
+  it('does not close a dismissed request that still has an open mailbox question', async () => {
+    const rig = await ReasonRig.open();
+    const first = await dismissedRequest(rig, 'Allow rm -rf?');
+    rig.scenario.sessionQuestions.askedItems.add(first);
+
+    await rig.announceHeard({
+      seq: 2,
+      status: 'question',
+      question: { text: 'Allow git push?' },
+    });
+
+    expect(rig.scenario.needsYouItems.items).toMatchObject([
+      { id: first, resolvedAt: null },
+    ]);
+    expect(rig.reasons()).toEqual([]);
   });
 });

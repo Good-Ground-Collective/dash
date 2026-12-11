@@ -1,3 +1,5 @@
+import type { DismissedRequestScope } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissals.ts';
+import { InMemoryItemDismissals } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-dismissals.ts';
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type {
   AgentNeedsYouItem,
@@ -39,8 +41,7 @@ export class InMemoryNeedsYouItems
   readonly mentions = new InMemoryMentionItems({ items: this.items });
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
-  /** `userId:itemId` for each item a person cleared from their own Needs you. */
-  private readonly dismissed = new Set<string>();
+  private readonly dismissals = new InMemoryItemDismissals();
   private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
@@ -206,32 +207,32 @@ export class InMemoryNeedsYouItems
   }
 
   async dismissFor(props: { id: string; userId: string }): Promise<boolean> {
-    const key = `${props.userId}:${props.id}`;
-    const fresh = !this.dismissed.has(key);
-    this.dismissed.add(key);
-    return fresh;
+    return this.dismissals.add(props);
+  }
+
+  async resolveDismissed(
+    props: DismissedRequestScope,
+  ): Promise<AgentNeedsYouItem[]> {
+    return this.resolveWhere(
+      (item) => this.dismissals.supersedes(props, item),
+      'answered',
+    );
   }
 
   async openMajorBreaks(props: {
     userId: string;
     connectionId: string;
   }): Promise<MajorBreakNeedsYouItem[]> {
-    return this.items
-      .flatMap((item) => (item.kind === 'major_break' ? [item] : []))
-      .filter((item) => {
-        const source = this.breakSources.get(item.id);
-        return (
-          item.resolvedAt === null &&
-          source?.userId === props.userId &&
-          source.connectionId === props.connectionId
-        );
-      })
-      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+    return InMemoryMajorBreaks.openFor({
+      items: this.items,
+      sources: this.breakSources,
+      ...props,
+    });
   }
 
-  async agentQuestionsSince(props: {
-    since: Date;
-  }): Promise<AgentQuestionRecord[]> {
+  async agentQuestionsSince(
+    props: Parameters<NeedsYouItemRepository['agentQuestionsSince']>[0],
+  ): Promise<AgentQuestionRecord[]> {
     return this.items
       .flatMap((item) => (item.kind === 'needs_input' ? [item] : []))
       .filter(
@@ -246,10 +247,9 @@ export class InMemoryNeedsYouItems
       }));
   }
 
-  async retiredSince(props: {
-    userId: string;
-    since: Date;
-  }): Promise<RetiredItemCounts> {
+  async retiredSince(
+    props: Parameters<NeedsYouItemRepository['retiredSince']>[0],
+  ): Promise<RetiredItemCounts> {
     const lostAgents = this.items.filter(
       (item) =>
         item.kind === 'stopped_responding' &&
@@ -260,11 +260,17 @@ export class InMemoryNeedsYouItems
 
   /** The 100 newest open items that are not lost agents plus the 100 newest lost agents, newest first together, as the Drizzle listing limits them. */
   async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
+    const asked = await this.dismissals.stillAsked({
+      userId: props.userId,
+      items: this.items,
+      asks: this.asks,
+    });
     const visible = this.items
       .filter(
         (item) =>
           item.resolvedAt === null &&
-          !this.dismissed.has(`${props.userId}:${item.id}`) &&
+          (!this.dismissals.has({ id: item.id, userId: props.userId }) ||
+            asked.has(item.id)) &&
           (InMemoryNeedsYouItems.isAgentItem(item) ||
             this.breakSources.get(item.id)?.userId === props.userId ||
             this.mentions.isFor({ id: item.id, userId: props.userId })),

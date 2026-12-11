@@ -10,6 +10,26 @@ import type { BrokenWorkflow } from '#src/github-feed/contracts/major-break.ts';
 
 /** The `major_break` items of `InMemoryNeedsYouItems`, held open once per connection, repository and workflow as the Drizzle repository holds them. */
 export class InMemoryMajorBreaks {
+  /** The open major break items `userId` was shown for the connection, newest first. */
+  static openFor(props: {
+    items: readonly NeedsYouItem[];
+    sources: ReadonlyMap<string, { userId: string; connectionId: string }>;
+    userId: string;
+    connectionId: string;
+  }): MajorBreakNeedsYouItem[] {
+    return props.items
+      .flatMap((item) => (item.kind === 'major_break' ? [item] : []))
+      .filter((item) => {
+        const source = props.sources.get(item.id);
+        return (
+          item.resolvedAt === null &&
+          source?.userId === props.userId &&
+          source.connectionId === props.connectionId
+        );
+      })
+      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+  }
+
   /** `sources` says whom and which connection each item was raised for. */
   static replace(
     props: MajorBreakRead & {

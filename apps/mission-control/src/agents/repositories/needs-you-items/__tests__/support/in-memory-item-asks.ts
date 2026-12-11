@@ -14,6 +14,17 @@ export interface ItemAskLookup {
 
 /** The open questions an in-memory item asks, joined as the Drizzle listing joins them. */
 export class InMemoryItemAsks {
+  /** Whether an open question is linked to the item in `lookup`. */
+  static async hasOpen(
+    lookup: ItemAskLookup | undefined,
+    itemId: string,
+  ): Promise<boolean> {
+    if (lookup === undefined) {
+      return false;
+    }
+    return (await lookup.questions.listOpenForNeedsYouItem(itemId)).length > 0;
+  }
+
   /** The item carrying every open question linked to it in `lookup`, or as it is when none is open or there is no lookup. */
   static async attach(
     lookup: ItemAskLookup | undefined,
