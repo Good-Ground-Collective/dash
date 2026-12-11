@@ -46,6 +46,13 @@ export class NeedsYouItemResolving {
     );
   }
 
+  static stoppedItem(props: { id: string }): ReturnType<typeof and> {
+    return and(
+      eq(needsYouItemTable.id, props.id),
+      eq(needsYouItemTable.kind, 'stopped_responding'),
+    );
+  }
+
   static agentItem(props: { id: string }): ReturnType<typeof and> {
     return and(
       eq(needsYouItemTable.id, props.id),
