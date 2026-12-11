@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { and, eq, exists, isNull } from 'drizzle-orm';
+import { and, eq, exists, isNull, notExists } from 'drizzle-orm';
 
 import type { AgentHeartbeatQuestion } from '#src/agents/contracts/agent-heartbeat.ts';
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
@@ -8,15 +8,15 @@ import { needsYouItemDismissalTable } from '#src/agents/repositories/needs-you-i
 import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
+import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
-/** Which request of a session or subagent a heartbeat asking `question` may supersede, as dismissed by `userId`, leaving the items in `sparing` alone, on `transaction` when given. */
+/** Which request of a session or subagent a heartbeat asking `question` may supersede, as dismissed by `userId`, on `transaction` when given. */
 export interface DismissedRequestScope {
   reportedBy: string;
   sessionId: string;
   agentId: string | null;
   question: AgentHeartbeatQuestion | null;
   userId: string;
-  sparing?: readonly string[] | undefined;
   transaction?: DatabaseExecutor | undefined;
 }
 
@@ -36,7 +36,7 @@ export class NeedsYouItemDismissals {
     return rows.length > 0;
   }
 
-  /** Resolves as `answered` the open request of the session or subagent that `userId` dismissed, when it asked something other than `question` and is not among the ids in `sparing`, and answers it. The row is locked `FOR UPDATE` first, so a mailbox question being linked to it waits and then finds it resolved. */
+  /** Resolves as `answered` the open request of the session or subagent that `userId` dismissed, when it asked something other than `question` and has no open mailbox question linked to it, and answers it. The row is locked `FOR UPDATE` first, so a mailbox question being linked to it waits and then finds it resolved. */
   static async supersede(
     props: DismissedRequestScope & { executor: DatabaseExecutor },
   ): Promise<AgentNeedsYouItem[]> {
@@ -60,6 +60,17 @@ export class NeedsYouItemDismissals {
                 and(
                   eq(needsYouItemDismissalTable.itemId, needsYouItemTable.id),
                   eq(needsYouItemDismissalTable.userId, props.userId),
+                ),
+              ),
+          ),
+          notExists(
+            executor
+              .select({ id: agentQuestionTable.id })
+              .from(agentQuestionTable)
+              .where(
+                and(
+                  eq(agentQuestionTable.needsYouItemId, needsYouItemTable.id),
+                  eq(agentQuestionTable.status, 'open'),
                 ),
               ),
           ),

@@ -1,4 +1,4 @@
-import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
   type DismissedRequestScope,
   NeedsYouItemDismissals,
@@ -12,6 +12,11 @@ import {
 export class InMemoryItemDismissals {
   private readonly keys = new Set<string>();
 
+  /** How many clearings are recorded. */
+  get count(): number {
+    return this.keys.size;
+  }
+
   /** Records that `userId` cleared the item, and answers whether that is new. */
   add(props: { id: string; userId: string }): boolean {
     const key = `${props.userId}:${props.id}`;
@@ -24,16 +29,29 @@ export class InMemoryItemDismissals {
     return this.keys.has(`${props.userId}:${props.id}`);
   }
 
-  /** Whether `item` is the open request `scope` says a different question supersedes. */
-  supersedes(scope: DismissedRequestScope, item: AgentNeedsYouItem): boolean {
-    return (
-      item.kind === 'needs_input' &&
-      item.reportedBy === scope.reportedBy &&
-      item.sessionId === scope.sessionId &&
-      item.agentId === scope.agentId &&
-      !(scope.sparing ?? []).includes(item.id) &&
-      this.has({ id: item.id, userId: scope.userId }) &&
-      !NeedsYouItemDismissals.sameQuestion(item.question, scope.question)
+  /** The ids of the open requests among `items` that `scope` says a different question supersedes, leaving those an open mailbox question in `asks` holds. */
+  async supersedable(
+    scope: DismissedRequestScope,
+    items: readonly NeedsYouItem[],
+    asks: ItemAskLookup | undefined,
+  ): Promise<Set<string>> {
+    const asked = await InMemoryItemAsks.openAmong(
+      asks,
+      items.map(({ id }) => id),
+    );
+    return new Set(
+      items
+        .filter(
+          (item) =>
+            item.kind === 'needs_input' &&
+            item.reportedBy === scope.reportedBy &&
+            item.sessionId === scope.sessionId &&
+            item.agentId === scope.agentId &&
+            !asked.has(item.id) &&
+            this.has({ id: item.id, userId: scope.userId }) &&
+            !NeedsYouItemDismissals.sameQuestion(item.question, scope.question),
+        )
+        .map(({ id }) => id),
     );
   }
 

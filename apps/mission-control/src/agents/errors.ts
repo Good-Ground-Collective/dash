@@ -55,6 +55,19 @@ export class NeedsYouItemNotYoursError extends Error {
   }
 }
 
+/** Fastify answers with `statusCode` and `code`. */
+export class NeedsYouItemAskedError extends Error {
+  override name = 'NeedsYouItemAskedError';
+  readonly statusCode = 409;
+  readonly code = 'NEEDS_YOU_ITEM_ASKED';
+
+  constructor() {
+    super(
+      'The agent has a question open on this item, so it cannot be dismissed.',
+    );
+  }
+}
+
 /** The insert neither stored the heartbeat nor found the one already stored under its `(sessionId, seq)`. */
 export class AgentHeartbeatNotRecordedError extends Error {
   override name = 'AgentHeartbeatNotRecordedError';

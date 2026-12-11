@@ -4,6 +4,7 @@ import {
   bench,
   sessionId,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
 
 let served: AgentsHarness;
@@ -116,6 +117,31 @@ describe('Needs you dismissal of a request the agent waits on', () => {
       { kind: 'needs_input', resolvedAt: null },
     ]);
     expect((await served.openNeedsYou())[0]?.id).not.toBe(first?.id);
+  });
+});
+
+describe('Needs you dismissal of a request with an open mailbox question', () => {
+  it('refuses it, records nothing, publishes nothing, and keeps it listed', async () => {
+    await served.heartbeat({ seq: 1, status: 'question', question });
+    const [item] = await served.openNeedsYou();
+    if (item?.kind !== 'needs_input') throw new Error('Missing request');
+    await served.questions.record(
+      AgentQuestionFixtures.recording({
+        principalId: item.reportedBy,
+        sessionId,
+        needsYouItemId: item.id,
+      }),
+    );
+
+    const response = await served.dismissNeedsYou({ id: item?.id ?? '' });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NEEDS_YOU_ITEM_ASKED' },
+    });
+    expect(await served.openNeedsYou()).toMatchObject([{ id: item?.id }]);
+    expect(served.needsYouItems.dismissals.count).toBe(0);
+    expect(served.publishedNeedsYouTypes()).toEqual(['needs-you.opened']);
   });
 });
 

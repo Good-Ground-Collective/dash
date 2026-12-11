@@ -111,6 +111,37 @@ describe.skipIf(databaseUrl === null)('Needs you items dismissed', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)('Needs you item open questions', () => {
+  it('says whether a mailbox question is open and linked to the item', async () => {
+    const { database, needsYou } = GithubRecordsDatabase.required(store);
+    const [row] = await database.orm
+      .insert(needsYouItemTable)
+      .values({ kind: 'needs_input', reportedBy, sessionId: 'asking' })
+      .returning();
+    const id = row?.id ?? '';
+    const questionId = randomUUID();
+    const before = await needsYou.hasOpenQuestion({ id });
+    await database.orm.insert(agentQuestionTable).values({
+      id: questionId,
+      reportedBy,
+      sessionId: 'asking',
+      needsYouItemId: id,
+      message: AgentQuestionFixtures.message(questionId),
+    });
+    const open = await needsYou.hasOpenQuestion({ id });
+    await database.orm
+      .update(agentQuestionTable)
+      .set({ status: 'withdrawn', closedAt: new Date() })
+      .where(eq(agentQuestionTable.id, questionId));
+
+    expect([before, open, await needsYou.hasOpenQuestion({ id })]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+});
+
 describe.skipIf(databaseUrl === null)(
   'Needs you dismissed requests superseded',
   () => {
@@ -164,23 +195,50 @@ describe.skipIf(databaseUrl === null)(
       expect(resolved).toEqual([]);
       expect(await needsYou.listOpen({ userId: adaId })).toEqual([]);
     });
+  },
+);
 
+describe.skipIf(databaseUrl === null)(
+  'Needs you dismissed requests held by a question',
+  () => {
     it('leaves a request that is not dismissed by this person, or that an open question holds, open', async () => {
-      const { needsYou } = GithubRecordsDatabase.required(store);
-      const id = await dismissedItem();
-      const different = { ...target, question: { text: 'Allow git push?' } };
+      const { database, needsYou } = GithubRecordsDatabase.required(store);
+      const [row] = await database.orm
+        .insert(needsYouItemTable)
+        .values({
+          kind: 'needs_input',
+          reportedBy,
+          sessionId: 'asking',
+          question: { text: 'Allow rm -rf?' },
+        })
+        .returning();
+      const id = row?.id ?? '';
+      await needsYou.dismissFor({ id, userId: adaId });
+      const questionId = randomUUID();
+      await database.orm.insert(agentQuestionTable).values({
+        id: questionId,
+        reportedBy,
+        sessionId: 'asking',
+        needsYouItemId: id,
+        message: AgentQuestionFixtures.message(questionId),
+      });
+      const different = {
+        reportedBy,
+        sessionId: 'asking',
+        agentId: null,
+        question: { text: 'Allow git push?' },
+      };
 
       const byAnother = await needsYou.resolveDismissed({
         ...different,
         userId: graceId,
       });
-      const spared = await needsYou.resolveDismissed({
+      const held = await needsYou.resolveDismissed({
         ...different,
         userId: adaId,
-        sparing: [id],
       });
 
-      expect([byAnother, spared]).toEqual([[], []]);
+      expect([byAnother, held]).toEqual([[], []]);
     });
   },
 );

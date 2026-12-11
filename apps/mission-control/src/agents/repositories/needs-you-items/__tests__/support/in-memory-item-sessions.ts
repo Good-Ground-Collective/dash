@@ -1,8 +1,28 @@
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import { endingStatuses } from '#src/agents/definitions/agent-ending-status/agent-ending-status.ts';
 import type { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 
 /** Reads how an item's session looks now from in-memory agent records, as the Drizzle repository joins it. */
 export class InMemoryItemSessions {
+  /** Whether the session's own row, or the named subagent's, has ended. */
+  static hasEnded(props: {
+    records: InMemoryAgentRecords | undefined;
+    reportedBy: string;
+    sessionId: string;
+    agentId?: string | null | undefined;
+  }): boolean {
+    const { agentId, records } = props;
+    const statuses = [
+      records?.parentStatus(props) ?? null,
+      agentId === undefined || agentId === null
+        ? null
+        : (records?.subagentStatus({ ...props, agentId }) ?? null),
+    ];
+    return statuses.some(
+      (status) => status !== null && endingStatuses.includes(status),
+    );
+  }
+
   static summaryOf(props: {
     records: InMemoryAgentRecords | undefined;
     reportedBy: string;

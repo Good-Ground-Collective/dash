@@ -14,7 +14,7 @@ import {
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
 import { DbosWatchdogFixture } from '#src/agents/__tests__/support/dbos-watchdog-fixture.ts';
-import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
+import { OpenFailingNeedsYouItems } from '#src/agents/services/agent-session-watchdog-workflows/__tests__/support/open-failing-needs-you-items.ts';
 import {
   agentSessionWatchdogScheduleName,
   retiredExampleScheduleName,
@@ -109,23 +109,7 @@ describe.skipIf(databaseUrl === null)('Agent session watchdog failure', () => {
   it('rolls a lost mark back when opening the stopped_responding item fails, and marks it on the next sweep', async () => {
     await fixture.hear({ sessionId: 'quiet', seq: 1 });
     const real = fixture.records.needsYou;
-    const failing: NeedsYouItemRepository = {
-      open: () => Promise.reject(new Error('open failed')),
-      lockParent: (props) => real.lockParent(props),
-      resolveOne: (props) => real.resolveOne(props),
-      resolveItem: (props) => real.resolveItem(props),
-      resolveSession: (props) => real.resolveSession(props),
-      resolveStopped: (props) => real.resolveStopped(props),
-      findAgentItem: (props) => real.findAgentItem(props),
-      dismissStopped: (props) => real.dismissStopped(props),
-      dismissFor: (props) => real.dismissFor(props),
-      resolveDismissed: (props) => real.resolveDismissed(props),
-      replaceMajorBreaks: (props) => real.replaceMajorBreaks(props),
-      listOpen: (props) => real.listOpen(props),
-      openMajorBreaks: (props) => real.openMajorBreaks(props),
-      agentQuestionsSince: (props) => real.agentQuestionsSince(props),
-      retiredSince: (props) => real.retiredSince(props),
-    };
+    const failing = new OpenFailingNeedsYouItems(real);
 
     const thrown = await fixture.sweepWith({ needsYou: failing, minutes: 31 });
 

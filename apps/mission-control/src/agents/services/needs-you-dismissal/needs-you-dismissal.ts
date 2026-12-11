@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import {
+  NeedsYouItemAskedError,
   NeedsYouItemNotFoundError,
   NeedsYouItemNotYoursError,
 } from '#src/agents/errors.ts';
@@ -16,7 +17,7 @@ const publishingNeedsYouDismissalPropsSchema = z.object({
 });
 
 export interface NeedsYouDismissal {
-  /** Clears an agent item for the person whose service account reported the session, and answers it. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for good as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the owner's Needs you, on every device. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it clears the item. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item and `NeedsYouItemNotYoursError` for anyone but the owner. */
+  /** Clears an agent item for the person whose service account reported the session, and answers it. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for good as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the owner's Needs you, on every device, unless a mailbox question is open on it, which stays listed. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it clears the item, which for a dismissed request carries `resolvedAt` `null` and means it left the owner's Needs you. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemAskedError` for a request with an open mailbox question. */
   dismiss(props: { id: string; userId: string }): Promise<AgentNeedsYouItem>;
 }
 
@@ -64,6 +65,9 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     const { item, userId } = props;
     if (item.resolvedAt !== null) {
       return item;
+    }
+    if (await this.items.hasOpenQuestion({ id: item.id })) {
+      throw new NeedsYouItemAskedError();
     }
     if (await this.items.dismissFor({ id: item.id, userId })) {
       this.announce({ item, userId });

@@ -249,11 +249,6 @@ export class RulesNeedsYouTriage implements NeedsYouTriage {
       agentId: state.agentId,
       question: props.question,
       userId,
-      sparing: await this.questions.askedItemIds({
-        principalId: state.reportedBy,
-        sessionId: state.sessionId,
-        transaction: transaction ?? null,
-      }),
       transaction,
     });
   }

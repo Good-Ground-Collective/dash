@@ -25,6 +25,20 @@ export class InMemoryItemAsks {
     return (await lookup.questions.listOpenForNeedsYouItem(itemId)).length > 0;
   }
 
+  /** The ids among `ids` that have an open question linked in `lookup`. */
+  static async openAmong(
+    lookup: ItemAskLookup | undefined,
+    ids: readonly string[],
+  ): Promise<Set<string>> {
+    const asking = await Promise.all(
+      ids.map(async (id) => ({
+        id,
+        asked: await InMemoryItemAsks.hasOpen(lookup, id),
+      })),
+    );
+    return new Set(asking.filter(({ asked }) => asked).map(({ id }) => id));
+  }
+
   /** The item carrying every open question linked to it in `lookup`, or as it is when none is open or there is no lookup. */
   static async attach(
     lookup: ItemAskLookup | undefined,

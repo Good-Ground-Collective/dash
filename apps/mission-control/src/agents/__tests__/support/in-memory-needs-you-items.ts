@@ -41,7 +41,7 @@ export class InMemoryNeedsYouItems
   readonly mentions = new InMemoryMentionItems({ items: this.items });
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
-  private readonly dismissals = new InMemoryItemDismissals();
+  readonly dismissals = new InMemoryItemDismissals();
   private readonly breakSources = new Map<
     string,
     { userId: string; connectionId: string }
@@ -70,16 +70,7 @@ export class InMemoryNeedsYouItems
     sessionId: string;
     agentId?: string | null | undefined;
   }): Promise<boolean> {
-    const { agentId } = props;
-    const statuses = [
-      this.records?.parentStatus(props) ?? null,
-      agentId === undefined || agentId === null
-        ? null
-        : (this.records?.subagentStatus({ ...props, agentId }) ?? null),
-    ];
-    return statuses.some(
-      (status) => status !== null && endingStatuses.includes(status),
-    );
+    return InMemoryItemSessions.hasEnded({ records: this.records, ...props });
   }
 
   async open(props: {
@@ -206,6 +197,10 @@ export class InMemoryNeedsYouItems
     );
   }
 
+  async hasOpenQuestion(props: { id: string }): Promise<boolean> {
+    return InMemoryItemAsks.hasOpen(this.asks, props.id);
+  }
+
   async dismissFor(props: { id: string; userId: string }): Promise<boolean> {
     return this.dismissals.add(props);
   }
@@ -213,10 +208,12 @@ export class InMemoryNeedsYouItems
   async resolveDismissed(
     props: DismissedRequestScope,
   ): Promise<AgentNeedsYouItem[]> {
-    return this.resolveWhere(
-      (item) => this.dismissals.supersedes(props, item),
-      'answered',
+    const ids = await this.dismissals.supersedable(
+      props,
+      this.items,
+      this.asks,
     );
+    return this.resolveWhere((item) => ids.has(item.id), 'answered');
   }
 
   async openMajorBreaks(props: {
