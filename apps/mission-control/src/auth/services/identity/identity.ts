@@ -54,6 +54,14 @@ export const identitySettingsSchema = z.object({
     .describe(
       'Marks cookies `Secure` and `__Host-` prefixed, which keeps them host-only and unsettable by any other host.',
     ),
+  rateLimitMax: z
+    .number()
+    .int()
+    .positive()
+    .default(100)
+    .describe(
+      "How many requests one address may make to one endpoint within Better Auth's rate-limit window before it is refused with 429. Tests lower it so they reach the limit in a few requests.",
+    ),
 });
 
 export type IdentitySettings = z.input<typeof identitySettingsSchema>;
@@ -177,6 +185,7 @@ export class BetterAuthIdentity implements Identity {
       },
       rateLimit: {
         enabled: true,
+        max: settings.rateLimitMax,
         customRules: Object.fromEntries(
           globallyThrottledPaths.map((path) => [path, false]),
         ),
