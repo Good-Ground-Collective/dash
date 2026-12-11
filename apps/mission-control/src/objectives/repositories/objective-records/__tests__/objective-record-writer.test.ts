@@ -65,6 +65,7 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordWriter', () => {
       ),
       placements: expect.arrayContaining(records.placements),
       activity: expect.arrayContaining(records.activity),
+      details: [],
     });
     expect(owned?.lastSyncedAt).toBe(later.toISOString());
   });

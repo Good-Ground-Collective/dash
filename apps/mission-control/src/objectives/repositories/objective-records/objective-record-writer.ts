@@ -2,9 +2,11 @@ import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
 import { JiraSiteCheckRecorder } from '#src/objectives/repositories/objective-records/jira-site-check-recorder.ts';
+import { ObjectiveDetailRows } from '#src/objectives/repositories/objective-records/objective-detail-rows.ts';
 import { ObjectiveOrphanRecorder } from '#src/objectives/repositories/objective-records/objective-orphan-recorder.ts';
 import {
   objectiveActivityTable,
+  objectiveDetailTable,
   objectiveEpicTable,
   objectiveInitiativeTable,
   objectivePlacementTable,
@@ -23,6 +25,7 @@ const prunedTables = [
   objectivePlacementTable,
   objectiveTicketTable,
   objectiveActivityTable,
+  objectiveDetailTable,
 ] as const;
 
 const keptAttempt = sql.raw(
@@ -264,6 +267,12 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
           ...stamped(activity),
           occurredAt: new Date(activity.occurredAt),
         })),
+      },
+      {
+        table: objectiveDetailTable,
+        rows: records.details.map((detail) =>
+          ObjectiveDetailRows.stored({ detail, ...stamp }),
+        ),
       },
     ] as const;
     for (const { table, rows } of writes) {

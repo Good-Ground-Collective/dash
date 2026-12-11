@@ -31,6 +31,8 @@ export class JiraTrackerRecords {
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue: idea }),
       level: 'initiative',
+      description: null,
+      engineer: null,
       lastActivityAt: JiraTrackerRecords.latest([
         idea.fields.updated,
         ...props.epics.map(({ lastActivityAt }) => lastActivityAt),
@@ -47,6 +49,8 @@ export class JiraTrackerRecords {
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue: props.epic }),
       level: 'epic',
+      description: null,
+      engineer: null,
       lastActivityAt: JiraTrackerRecords.latest([
         props.epic.fields.updated,
         ...props.tickets.map(({ lastActivityAt }) => lastActivityAt),

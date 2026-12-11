@@ -603,6 +603,13 @@
       "when": 1796964175364,
       "tag": "0086_needs_you_item_dismissal",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797030757943,
+      "tag": "0087_objective_detail",
+      "breakpoints": true
     }
   ]
 }

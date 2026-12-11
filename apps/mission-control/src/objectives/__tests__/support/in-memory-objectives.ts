@@ -1,4 +1,5 @@
 import type {
+  DetailRecord,
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
@@ -94,6 +95,24 @@ export class InMemoryObjectiveRecords
     });
   }
 
+  async detailFor(props: {
+    connectedBy: string;
+    nodeId: string;
+  }): Promise<DetailRecord | null> {
+    for (const target of this.targets) {
+      const found =
+        target.connectedBy === props.connectedBy
+          ? this.syncs
+              .get(target.connectionId)
+              ?.records.details.find(({ nodeId }) => nodeId === props.nodeId)
+          : undefined;
+      if (found !== undefined) {
+        return found;
+      }
+    }
+    return null;
+  }
+
   async replace(props: {
     connectionId: string;
     records: ObjectiveRecords;
@@ -148,6 +167,7 @@ export class InMemoryObjectiveRecords
       placements: [],
       tickets: [],
       activity: [],
+      details: [],
     };
   }
 }

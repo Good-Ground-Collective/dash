@@ -23,6 +23,10 @@ import {
   objectiveActivitySchema,
 } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import {
+  type ObjectiveDetail,
+  objectiveDetailSchema,
+} from '#lib/api/objective-detail/objective-detail-contracts.ts';
+import {
   type MissionStopRequested,
   missionStopRequestedSchema,
   type ObjectiveMissionReport,
@@ -53,6 +57,8 @@ export interface ObjectivesClient {
   mission(props: { id: string }): Promise<ObjectiveMissionReport | null>;
   /** What the person's agents published for an objective's tickets and wait on them for. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   activity(props: { id: string }): Promise<ObjectiveActivity>;
+  /** The description and Engineer of an objective. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
+  detail(props: { id: string }): Promise<ObjectiveDetail>;
   /** Asks Mission Control to queue a stop for the mission's session. Rejects with code `MISSION_NOT_FOUND` (404) when no mission has reported, `MISSION_COMPLETE` (409) once every ticket is done. */
   stopMission(props: { id: string }): Promise<MissionStopRequested>;
   /** The filter the person last chose on /objectives, empty for a person who never chose. */
@@ -68,7 +74,7 @@ export interface ObjectivesClient {
   }): Promise<OrphanResolved>;
 }
 
-/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `GET /objectives/:id/activity`, `/objectives/settings` and the orphan routes with credentials, from the web server. */
+/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `GET /objectives/:id/activity`, `GET /objectives/:id/detail`, `/objectives/settings` and the orphan routes with credentials, from the web server. */
 export class HttpObjectives implements ObjectivesClient {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -139,6 +145,20 @@ export class HttpObjectives implements ObjectivesClient {
       path,
       response,
       schema: objectiveActivitySchema,
+    });
+  }
+
+  async detail(props: { id: string }): Promise<ObjectiveDetail> {
+    const path = `objectives/${encodeURIComponent(props.id)}/detail`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: objectiveDetailSchema,
     });
   }
 

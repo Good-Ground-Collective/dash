@@ -130,3 +130,22 @@ export const objectiveActivityTable = pgTable(
     }),
   ],
 );
+
+/** The description and Engineer of an initiative or epic, apart from the tracked tables so reading the objectives never loads them. The Engineer columns are all null when the tracker names none. */
+export const objectiveDetailTable = pgTable(
+  'objective_detail',
+  {
+    connectionId: ObjectiveColumns.connectionId(),
+    nodeId: text('node_id').notNull(),
+    level: text('level', { enum: ['initiative', 'epic'] }).notNull(),
+    description: text('description'),
+    engineerName: text('engineer_name'),
+    engineerAvatarUrl: text('engineer_avatar_url'),
+    engineerSource: text('engineer_source', {
+      enum: ['jira-epic', 'jira-idea', 'github-assignee'],
+    }),
+    engineerInherited: boolean('engineer_inherited'),
+    syncedAt: ObjectiveColumns.syncedAt(),
+  },
+  (table) => [primaryKey({ columns: [table.connectionId, table.nodeId] })],
+);

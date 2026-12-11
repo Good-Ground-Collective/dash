@@ -26,6 +26,8 @@ describe('JiraTaskTracker followed ideas', () => {
         externalId: '10001',
         url: 'https://example.atlassian.net/browse/IDEA-1',
         level: 'initiative',
+        description: null,
+        engineer: null,
         title: 'Faster onboarding',
         state: 'open',
         statusName: 'In Progress',

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -11,6 +11,7 @@ import {
   it,
 } from 'vitest';
 
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
@@ -19,6 +20,7 @@ import {
   personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
+  objectiveDetailTable,
   objectiveEpicTable,
   objectiveInitiativeTable,
   objectiveSyncTable,
@@ -154,5 +156,33 @@ describe.skipIf(databaseUrl === null)('0050_objective_status_stages', () => {
         { title: 'Shut', statusName: 'Done', stage: 'done' },
       ]);
     }
+  });
+});
+
+describe.skipIf(databaseUrl === null)('objective_detail', () => {
+  it('goes with its connection, and leaves another connection’s rows', async () => {
+    const database = ObjectiveRecordsDatabase.required(store);
+    await database.addPersonalConnection();
+    const { orm } = database.database;
+    const row = {
+      level: 'epic',
+      description: 'Text',
+      engineerName: 'Grace',
+      engineerAvatarUrl: null,
+      engineerSource: 'github-assignee',
+      engineerInherited: false,
+      syncedAt: fixedNow,
+    } as const;
+    await orm.insert(objectiveDetailTable).values([
+      { ...row, connectionId: ownedId, nodeId: 'E1' },
+      { ...row, connectionId: personalId, nodeId: 'E1' },
+    ]);
+
+    await orm.delete(connectionTable).where(eq(connectionTable.id, personalId));
+
+    const remaining = await orm
+      .select({ connectionId: objectiveDetailTable.connectionId })
+      .from(objectiveDetailTable);
+    expect(remaining).toEqual([{ connectionId: ownedId }]);
   });
 });

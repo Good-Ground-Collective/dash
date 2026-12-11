@@ -5,17 +5,20 @@ import { connectionTable } from '#src/connections/repositories/connections/conne
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
 import { connectionProjectsTokenTable } from '#src/connections/repositories/projects-tokens/projects-tokens-table.ts';
 import type {
+  DetailRecord,
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
 import {
   objectiveActivityTable,
+  objectiveDetailTable,
   objectiveEpicTable,
   objectiveInitiativeTable,
   objectivePlacementTable,
   objectiveSyncTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
+import { ObjectiveDetailRows } from '#src/objectives/repositories/objective-records/objective-detail-rows.ts';
 import { ObjectiveRecordRows } from '#src/objectives/repositories/objective-records/objective-record-rows.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -66,8 +69,13 @@ export interface ObjectiveRecordReader {
     connectedBy?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]>;
-  /** Every readable connection `connectedBy` made that has been read for objectives, with its stored records. */
+  /** Every readable connection `connectedBy` made that has been read for objectives, with its stored records. The records carry no `details`; `detailFor` reads one objective's. */
   recordsFor(props: { connectedBy: string }): Promise<ConnectionObjectives[]>;
+  /** The description and Engineer stored for the initiative or epic `nodeId`, if a readable connection `connectedBy` made has it. Null otherwise. */
+  detailFor(props: {
+    connectedBy: string;
+    nodeId: string;
+  }): Promise<DetailRecord | null>;
 }
 
 export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
@@ -173,9 +181,33 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
           placements: of(rows.placements).map(ObjectiveRecordRows.placement),
           tickets: of(rows.tickets).map(ObjectiveRecordRows.ticket),
           activity: of(rows.activity).map(ObjectiveRecordRows.activity),
+          details: [],
         },
       };
     });
+  }
+
+  async detailFor(props: {
+    connectedBy: string;
+    nodeId: string;
+  }): Promise<DetailRecord | null> {
+    const [row] = await this.database.orm
+      .select({ detail: objectiveDetailTable })
+      .from(objectiveDetailTable)
+      .innerJoin(
+        connectionTable,
+        eq(connectionTable.id, objectiveDetailTable.connectionId),
+      )
+      .where(
+        and(
+          eq(connectionTable.connectedBy, props.connectedBy),
+          readableConnection,
+          eq(objectiveDetailTable.nodeId, props.nodeId),
+        ),
+      )
+      .orderBy(asc(connectionTable.accountLogin))
+      .limit(1);
+    return row === undefined ? null : ObjectiveDetailRows.record(row.detail);
   }
 
   private async rowsWithin(ids: readonly string[]) {

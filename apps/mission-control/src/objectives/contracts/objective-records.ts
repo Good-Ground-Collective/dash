@@ -1,4 +1,5 @@
 import {
+  objectiveEngineerSchema,
   prioritySchema,
   ticketActivityKindSchema,
   workItemStageSchema,
@@ -54,6 +55,18 @@ export const activityRecordSchema = z.object({
   url: z.url(),
 });
 
+/** The description and engineer of one initiative or epic, kept apart from the rows every objective read loads. */
+export const detailRecordSchema = z.object({
+  nodeId: nodeIdSchema,
+  level: z.enum(['initiative', 'epic']),
+  description: z
+    .string()
+    .max(20000)
+    .nullable()
+    .describe('Markdown, or null when the tracker has none.'),
+  engineer: objectiveEngineerSchema.nullable(),
+});
+
 /** Everything one read of a connection's tracker found, in the shape of its tables. A later read replaces it whole. */
 export const objectiveRecordsSchema = z.object({
   initiatives: z.array(initiativeRecordSchema),
@@ -61,6 +74,7 @@ export const objectiveRecordsSchema = z.object({
   placements: z.array(placementRecordSchema),
   tickets: z.array(ticketRecordSchema),
   activity: z.array(activityRecordSchema),
+  details: z.array(detailRecordSchema),
 });
 
 /** An owned connection as the reconcile reads it, through its provider's task tracker. */
@@ -79,5 +93,6 @@ export type InitiativeRecord = z.infer<typeof initiativeRecordSchema>;
 export type EpicRecord = z.infer<typeof epicRecordSchema>;
 export type PlacementRecord = z.infer<typeof placementRecordSchema>;
 export type TicketRecord = z.infer<typeof ticketRecordSchema>;
+export type DetailRecord = z.infer<typeof detailRecordSchema>;
 export type ActivityRecord = z.infer<typeof activityRecordSchema>;
 export type ObjectiveRecords = z.infer<typeof objectiveRecordsSchema>;

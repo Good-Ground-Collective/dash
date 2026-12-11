@@ -79,6 +79,7 @@ export class ObjectiveActivityWorld {
         ticket('T91', 'E9', ObjectiveActivityWorld.DOCS_TICKET_URL),
       ],
       activity: [],
+      details: [],
     };
   }
 

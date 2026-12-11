@@ -158,6 +158,52 @@ describe('HttpObjectives activity', () => {
   });
 });
 
+describe('HttpObjectives detail', () => {
+  it('reads an objective’s description and Engineer from its own path', async () => {
+    const recording = new RecordingFetch({
+      response: () =>
+        Response.json({
+          description: '## Goal\n\nShip it.',
+          engineer: {
+            name: 'Ada',
+            avatarUrl: 'https://avatars.example.test/ada.png',
+            source: 'jira-idea',
+            inherited: true,
+          },
+        }),
+    });
+    const client = new HttpObjectives({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+    const detail = await client.detail({ id: 'PVT 1' });
+
+    expect(recording.calls[0]?.url).toBe(
+      'https://api.example.test/objectives/PVT%201/detail',
+    );
+    expect(detail.engineer?.inherited).toBe(true);
+    expect(detail.description).toBe('## Goal\n\nShip it.');
+  });
+
+  it('rejects with the code Mission Control answered for an unknown objective', async () => {
+    const client = new HttpObjectives({
+      baseUrl: 'https://api.example.test',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json(
+            { code: 'OBJECTIVE_NOT_FOUND', message: 'No objective' },
+            { status: 404 },
+          ),
+      }).fetch,
+    });
+
+    await expect(client.detail({ id: 'nope' })).rejects.toMatchObject({
+      code: 'OBJECTIVE_NOT_FOUND',
+    });
+  });
+});
+
 describe('HttpObjectives activity of later kinds', () => {
   it('still parses an artifact of a kind it was not written for, as a non-document', async () => {
     const client = new HttpObjectives({
