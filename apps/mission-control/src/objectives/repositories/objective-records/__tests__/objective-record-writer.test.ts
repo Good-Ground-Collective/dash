@@ -59,13 +59,12 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordWriter', () => {
 
     const owned = await stored.records.owned();
     expect(owned?.records).toEqual({
-      ...records,
+      ...InMemoryObjectiveRecords.withoutDetails(records),
       initiatives: records.initiatives.toSorted((left, right) =>
         left.nodeId.localeCompare(right.nodeId),
       ),
       placements: expect.arrayContaining(records.placements),
       activity: expect.arrayContaining(records.activity),
-      details: [],
     });
     expect(owned?.lastSyncedAt).toBe(later.toISOString());
   });

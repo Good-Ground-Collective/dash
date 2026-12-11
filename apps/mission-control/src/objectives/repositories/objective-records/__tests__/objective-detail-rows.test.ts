@@ -112,6 +112,6 @@ describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
         nodeId: 'PVT_launch',
       }),
     ).toBeNull();
-    expect((await stored.records.owned())?.records.details).toEqual([]);
+    expect(await stored.records.owned()).not.toHaveProperty('records.details');
   });
 });

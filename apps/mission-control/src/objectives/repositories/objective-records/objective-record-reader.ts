@@ -46,6 +46,9 @@ const readableConnection = or(
   ),
 );
 
+/** What `recordsFor` returns of an objective's records: everything but the descriptions and Engineers, which `detailFor` reads one objective at a time. */
+export type StoredObjectiveRecords = Omit<ObjectiveRecords, 'details'>;
+
 /** A connection a person made whose tracker Dash has tried to read, how that went, and what the last good read found. */
 export interface ConnectionObjectives {
   connectionId: string;
@@ -57,7 +60,7 @@ export interface ConnectionObjectives {
   lastError: string | null;
   truncated: boolean | null;
   droppedKeys: string[];
-  records: ObjectiveRecords;
+  records: StoredObjectiveRecords;
 }
 
 export interface ObjectiveRecordReader {
@@ -181,7 +184,6 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
           placements: of(rows.placements).map(ObjectiveRecordRows.placement),
           tickets: of(rows.tickets).map(ObjectiveRecordRows.ticket),
           activity: of(rows.activity).map(ObjectiveRecordRows.activity),
-          details: [],
         },
       };
     });

@@ -11,6 +11,7 @@ import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/ob
 import type {
   ConnectionObjectives,
   ObjectiveRecordReader,
+  StoredObjectiveRecords,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type {
   ObjectiveRecordWriter,
@@ -89,7 +90,7 @@ export class InMemoryObjectiveRecords
               lastError: sync.lastError,
               truncated: sync.truncated,
               droppedKeys: sync.droppedKeys,
-              records: sync.records,
+              records: InMemoryObjectiveRecords.withoutDetails(sync.records),
             },
           ];
     });
@@ -158,6 +159,11 @@ export class InMemoryObjectiveRecords
       rateLimitedUntil: props.rateLimitedUntil ?? null,
       records: stored?.records ?? InMemoryObjectiveRecords.empty(),
     });
+  }
+
+  static withoutDetails(records: ObjectiveRecords): StoredObjectiveRecords {
+    const { details: _details, ...stored } = records;
+    return stored;
   }
 
   static empty(): ObjectiveRecords {
