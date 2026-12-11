@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
   import type { AgentActivity } from '#lib/agents/agent-session-contracts.ts';
   import { AgentWording } from '#lib/agents/agent-wording.ts';
   import { SessionSummary } from '#lib/summaries/session-summary.ts';
@@ -31,7 +32,7 @@
   {#if activity.question !== null}
     <p class="question">
       <span class="label">Asking</span>
-      {activity.question.text}
+      {QuestionMarkdown.summary(activity.question.text)}
     </p>
     {#if options.length > 0}
       <ul class="options" aria-label="Options">

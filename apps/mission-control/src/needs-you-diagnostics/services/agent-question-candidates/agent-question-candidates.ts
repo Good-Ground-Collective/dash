@@ -1,6 +1,7 @@
 import type { NeedsYouResolvedReason } from '#src/agents/definitions/needs-you-resolved-reason/needs-you-resolved-reason.ts';
 import type { AgentQuestionRecord } from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
 import type { AgentQuestionCandidate } from '#src/needs-you-diagnostics/contracts/needs-you-diagnostics.ts';
+import { AskingLine } from '#src/platform/services/asking-line/asking-line.ts';
 
 const closedBecause = {
   answered: 'the agent left needs-input, so it was answered or moved on',
@@ -16,7 +17,8 @@ export class AgentQuestionCandidates {
     return records.map(({ item, resolvedReason }) => ({
       source: 'agent_question',
       id: item.id,
-      subject: item.question?.text.trim() || 'An agent asked for input',
+      subject:
+        AskingLine.of(item.question?.text ?? '') || 'An agent asked for input',
       url: null,
       decidedAt: item.openedAt,
       outcome: 'raised',

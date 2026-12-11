@@ -4,6 +4,7 @@ import type {
   ObjectiveActivityWaiting,
 } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import { ArtifactsWording } from '#lib/artifacts/artifacts-wording.ts';
+import { QuestionMarkdown } from '#lib/questions/question-markdown.ts';
 
 /** One artifact in an objective's Artifacts section. */
 export interface ObjectiveArtifactRow {
@@ -102,7 +103,7 @@ export class ObjectiveActivityRows {
     return {
       questionId: waiting.questionId,
       needsYouItemId: waiting.needsYouItemId,
-      question: waiting.question,
+      question: QuestionMarkdown.summary(waiting.question),
       agent: waiting.agent,
       ticketLabel: waiting.ticket.label,
       ticketUrl: waiting.ticket.url,

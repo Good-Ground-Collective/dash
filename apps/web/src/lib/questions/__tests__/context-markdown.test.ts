@@ -13,11 +13,15 @@ class Rendered {
 }
 
 describe('ContextMarkdown', () => {
-  it('reads paragraphs split by a blank line', () => {
+  it('reads paragraphs split by a blank line, keeping single line breaks', () => {
     expect(ContextMarkdown.parse('One line\nstill one.\n\nTwo.')).toEqual([
       {
         kind: 'paragraph',
-        children: [{ kind: 'text', text: 'One line still one.' }],
+        children: [
+          { kind: 'text', text: 'One line' },
+          { kind: 'break' },
+          { kind: 'text', text: 'still one.' },
+        ],
       },
       { kind: 'paragraph', children: [{ kind: 'text', text: 'Two.' }] },
     ]);
@@ -40,6 +44,64 @@ describe('ContextMarkdown', () => {
         [{ kind: 'text', text: 'second wrapped' }],
       ],
     });
+  });
+
+  it('reads a numbered list and where it starts', () => {
+    expect(ContextMarkdown.parse('Steps:\n1. first\n2) second')).toEqual([
+      { kind: 'paragraph', children: [{ kind: 'text', text: 'Steps:' }] },
+      {
+        kind: 'numbered-list',
+        start: 1,
+        items: [
+          [{ kind: 'text', text: 'first' }],
+          [{ kind: 'text', text: 'second' }],
+        ],
+      },
+    ]);
+    expect(ContextMarkdown.parse('3. third')[0]).toMatchObject({ start: 3 });
+  });
+
+  it('keeps a number that only opens a wrapped line inside its paragraph', () => {
+    const blocks = ContextMarkdown.parse(
+      'It merges after PR\n12. That is all.',
+    );
+
+    expect(blocks.map(({ kind }) => kind)).toEqual(['paragraph']);
+  });
+});
+
+describe('ContextMarkdown nesting', () => {
+  it('keeps nested bullets as items of their own', () => {
+    const [list] = ContextMarkdown.parse('- outer\n    - inner');
+
+    expect(list).toEqual({
+      kind: 'list',
+      items: [
+        [{ kind: 'text', text: 'outer' }],
+        [{ kind: 'text', text: 'inner' }],
+      ],
+    });
+  });
+});
+
+describe('ContextMarkdown.inline', () => {
+  it('reads markers that wrap over a line break', () => {
+    expect(
+      ContextMarkdown.inline('**a\nb** `c\nd` [e\nf](https://x.test/g)'),
+    ).toEqual([
+      {
+        kind: 'strong',
+        children: [
+          { kind: 'text', text: 'a' },
+          { kind: 'break' },
+          { kind: 'text', text: 'b' },
+        ],
+      },
+      { kind: 'text', text: ' ' },
+      { kind: 'code', text: 'c d' },
+      { kind: 'text', text: ' ' },
+      { kind: 'link', text: 'e f', url: 'https://x.test/g' },
+    ]);
   });
 
   it('reads emphasis, strong text, inline code and a link', () => {
@@ -77,6 +139,14 @@ describe('ContextBody', () => {
     expect(html).toContain('>Tool</code>');
     expect(html).toContain('<em>');
     expect(html.match(/<li>/gu)).toHaveLength(2);
+  });
+
+  it('renders line breaks and numbered lists', () => {
+    const html = Rendered.html('One\ntwo\n\n2. b\n3. c');
+
+    expect(html).toContain('<br/>');
+    expect(html).toMatch(/<ol[^>]*start="2"/u);
+    expect(html.match(/<li/gu)).toHaveLength(2);
   });
 
   it('shows a link as its text and its address, never as a link', () => {

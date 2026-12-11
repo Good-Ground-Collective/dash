@@ -7,6 +7,7 @@
   import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
+  import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
   /** One question of an ask: its options to pick from, "Other…" for free text, and the preview of the option picked. An option that stands for a variant of one of the ask's artifacts shows the variant's key. */
   let {
@@ -63,9 +64,9 @@
 >
   <p class="heading">
     <span class="chip" data-part="question-chip">{question.header}</span>
-    <span class="text" data-struck={struck}>{question.question}</span>
     {#if hint !== null}<span class="hint">{hint}</span>{/if}
   </p>
+  <QuestionText source={question.question} {struck} />
   <div class="answers" data-preview={preview !== null}>
     <ul class="options" data-multi={question.multiSelect} data-quick={quick}>
       {#each question.options as option, optionIndex (optionIndex)}
@@ -161,17 +162,6 @@
     font-weight: var(--font-weight-semibold);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-  }
-
-  .text {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    overflow-wrap: anywhere;
-  }
-
-  .text[data-struck='true'] {
-    color: var(--ink-muted);
-    text-decoration: line-through;
   }
 
   .hint {

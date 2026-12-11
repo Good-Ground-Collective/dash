@@ -4,6 +4,7 @@
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
+  import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
   /** Who asked and what: the agent with its repository and ticket chips, the mode badge, the question, and the agent's context. On a desktop screen the context is cut to two lines with More; on a phone it is out of the way until Show context asks for it. */
   let {
@@ -53,7 +54,7 @@
     <span class="mode" data-part="sheet-mode" data-mode={mode.toLowerCase()}>
       {mode}
     </span>
-    <p class="question">{heading}</p>
+    <QuestionText source={heading} />
     {#if !phone || contextOpen}
       <div
         class="context"
@@ -130,13 +131,6 @@
     border-style: dashed;
     border-color: var(--ink-muted);
     background: transparent;
-  }
-
-  .question {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    line-height: var(--line-height-tight);
-    overflow-wrap: anywhere;
   }
 
   .context {

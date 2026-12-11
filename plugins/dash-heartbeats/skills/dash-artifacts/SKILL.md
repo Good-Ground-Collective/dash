@@ -106,7 +106,8 @@ Write an `agent.question` at schema version `1.1` to your outbox, after the arti
 - `artifacts`: one to four `{ "artifactId": "<printed artifactId>" }`.
 - Each option may carry `"variant": { "artifactId": "<printed artifactId>", "key": "<variant key>" }`. The `artifactId` must be listed in `artifacts`, and choosing the option picks that variant.
 - Rules: `question` texts are unique, option `label`s are unique within a question, never list "Other" (Dash always offers free text), `recommended` equals one option label, two to four options and one to four questions, `header` at most 30 characters.
-- `context` is Markdown for a person who is not in your session: one or two paragraphs on what you are doing and why you need an answer.
+- `question` is Markdown. Put one short question on the first line. Put any detail after a blank line, as short paragraphs or up to five bullets.
+- `context` is Markdown for a person who is not in your session: what you are doing and why you need an answer. Keep each paragraph to two or three sentences, and put separate points in bullets. Both fields show paragraphs, line breaks, lists, bold, italics and inline code; headings, tables and images show as plain text.
 - Set `harness` to `claude-code` and `sessionId` to `$CLAUDE_CODE_SESSION_ID`.
 
 Write it atomically, where `$id` is a lowercase UUID (`uuidgen | tr A-Z a-z`):

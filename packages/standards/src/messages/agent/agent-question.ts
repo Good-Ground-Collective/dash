@@ -76,7 +76,7 @@ export const agentQuestion = new MessageDefinition({
       .min(1)
       .max(4000)
       .describe(
-        "Markdown for someone who isn't in the session: one or two paragraphs on what the agent is doing and why it needs an answer.",
+        "Markdown for someone who isn't in the session: what the agent is doing and why it needs an answer. Keep paragraphs to two or three sentences and put separate points in bullets.",
       ),
     questions: z
       .array(
@@ -86,7 +86,7 @@ export const agentQuestion = new MessageDefinition({
             .min(1)
             .max(2000)
             .describe(
-              'The question, complete. Unique within the message; consumers check this.',
+              'The question, complete, in Markdown. Put a short question on the first line, and any detail after a blank line in short paragraphs or bullets. Unique within the message; consumers check this.',
             ),
           header: z
             .string()
