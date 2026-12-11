@@ -130,3 +130,21 @@ func TestStatusSaysAnInstalledServiceUpdatesItselfInEitherMode(t *testing.T) {
 		})
 	}
 }
+
+func TestStatusSaysOnlyAnInstalledServiceUpdatesItselfWhenNothingIsInstalled(t *testing.T) {
+	b := newLaunchdBench(t, false)
+	updating, _ := newUpdatingBench(t, "0.1.0")
+	b.daemon.Updater = updating.daemon.Updater
+	b.pair(t)
+
+	_ = b.daemon.Status(t.Context())
+
+	got := b.out.String()
+	want := "Only an installed service updates itself; run `bench-daemon update` to update this binary."
+	if !strings.Contains(got, want) {
+		t.Errorf("Status() output = %q, want %q", got, want)
+	}
+	if unwanted := "checks for a newer release about every hour"; strings.Contains(got, unwanted) {
+		t.Errorf("Status() output = %q, want no %q", got, unwanted)
+	}
+}
