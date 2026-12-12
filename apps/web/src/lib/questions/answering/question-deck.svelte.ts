@@ -92,6 +92,7 @@ export class QuestionDeckSvelte {
         this.drafts.delete(questionId);
       }
     }
+
     const listed = new Set(live.map((card) => card.ask.questionId));
     for (const questionId of this.movedOn) {
       if (!listed.has(questionId)) this.movedOn.delete(questionId);
