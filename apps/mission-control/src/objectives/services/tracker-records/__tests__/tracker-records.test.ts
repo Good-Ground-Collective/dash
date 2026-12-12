@@ -61,3 +61,44 @@ describe('TrackerRecords', () => {
     ).toHaveLength(3);
   });
 });
+
+describe('TrackerRecords details', () => {
+  it('keeps each initiative’s and epic’s description and engineer apart from its tracked fields', () => {
+    const records = TrackerRecords.from(ObjectivesFixtures.snapshot());
+
+    expect(records.details).toHaveLength(7);
+    expect(
+      records.details.find(({ nodeId }) => nodeId === 'PVT_launch'),
+    ).toEqual({
+      nodeId: 'PVT_launch',
+      level: 'initiative',
+      description: '## Launch\n\nShip the new billing flow.',
+      engineer: null,
+    });
+    expect(records.details.find(({ nodeId }) => nodeId === 'E1')).toEqual({
+      nodeId: 'E1',
+      level: 'epic',
+      description: null,
+      engineer: {
+        name: 'Grace Hopper',
+        avatarUrl: 'https://avatars.example.test/grace.png',
+        source: 'jira-idea',
+        inherited: true,
+      },
+    });
+  });
+
+  it('leaves out the detail of an epic it drops', () => {
+    const snapshot = ObjectivesFixtures.snapshot();
+    const records = TrackerRecords.from({
+      ...snapshot,
+      epics: snapshot.epics.map((epic) =>
+        epic.externalId === 'E1'
+          ? { ...epic, initiativeIds: ['PVT_gone'] }
+          : epic,
+      ),
+    });
+
+    expect(records.details.map(({ nodeId }) => nodeId)).not.toContain('E1');
+  });
+});

@@ -6,6 +6,7 @@ import {
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
+import { objectiveDetailSchema } from '#src/objectives/contracts/objective-detail.ts';
 import {
   type Objectives,
   objectivesSchema,
@@ -51,6 +52,13 @@ class Served {
         'content-type': 'application/json',
       },
       payload: JSON.stringify(payload),
+    });
+  }
+
+  static async detail(harness: ObjectivesHarness, id: string, userId = adaId) {
+    return (await harness.start()).inject({
+      url: `/objectives/${id}/detail`,
+      headers: ObjectivesHarness.cookie(userId),
     });
   }
 
@@ -262,6 +270,67 @@ describe('PATCH /objectives/:id/overlay validation', () => {
     const response = await Served.patch(await Served.synced(), 'PVT_other', {
       parked: true,
     });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
+  });
+});
+
+describe('GET /objectives/:id/detail', () => {
+  it('needs a signed-in person', async () => {
+    const harness = await Served.synced();
+
+    const response = await (
+      await harness.start()
+    ).inject({ url: '/objectives/PVT_launch/detail' });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('gives an initiative’s description and no engineer where the tracker names none', async () => {
+    const response = await Served.detail(await Served.synced(), 'PVT_launch');
+
+    expect(response.statusCode).toBe(200);
+    expect(objectiveDetailSchema.parse(response.json())).toEqual({
+      description: '## Launch\n\nShip the new billing flow.',
+      engineer: null,
+    });
+  });
+
+  it('gives an epic’s engineer with where it came from', async () => {
+    const response = await Served.detail(await Served.synced(), 'E1');
+
+    expect(objectiveDetailSchema.parse(response.json())).toEqual({
+      description: null,
+      engineer: {
+        name: 'Grace Hopper',
+        avatarUrl: 'https://avatars.example.test/grace.png',
+        source: 'jira-idea',
+        inherited: true,
+      },
+    });
+  });
+
+  it('does not put descriptions or engineers on the list of objectives', async () => {
+    const objectives = await Served.objectives(await Served.synced());
+
+    expect(JSON.stringify(objectives)).not.toContain('Ship the new billing');
+    expect(JSON.stringify(objectives)).not.toContain('Grace Hopper');
+  });
+
+  it('answers 404 for an objective another person’s connections hold', async () => {
+    const response = await Served.detail(
+      await Served.synced(),
+      'PVT_launch',
+      graceId,
+    );
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
+  });
+
+  it('answers 404 for an id no connection holds', async () => {
+    const response = await Served.detail(await Served.synced(), 'PVT_other');
 
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });

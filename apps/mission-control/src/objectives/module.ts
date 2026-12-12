@@ -43,6 +43,7 @@ import {
   TrackedObjectiveReconcile,
 } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
+import { StoredObjectiveDetail } from '#src/objectives/services/objective-detail/objective-detail.ts';
 import { TrackedObjectiveActivity } from '#src/objectives/services/objective-activity/objective-activity.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
@@ -86,7 +87,7 @@ const objectivesModulePropsSchema = z.object({
 /**
  * Objectives: initiatives, epics and tickets read from each GitHub installation and each followed Jira site
  * through its provider's tracker, a reconcile that keeps them fresh, Dash's overlay beside
- * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a person gives their trackers' statuses.
+ * them, a read after each webhook that reports a changed ticket, and `GET /objectives` with `PATCH /objectives/:id/overlay` and `GET /objectives/:id/activity`, `GET /objectives/:id/detail`, the resolve route for orphaned overlays, and `GET`/`PUT /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE /objectives/status-stages` for the stages a person gives their trackers' statuses.
  */
 export class ObjectivesModule
   implements
@@ -219,6 +220,7 @@ export class ObjectivesModule
         questions: props.agentQuestions,
         thumbnailOrigin: props.thumbnailOrigin,
       }),
+      detail: new StoredObjectiveDetail({ reader: props.reader }),
       identity: props.identity,
     });
   }

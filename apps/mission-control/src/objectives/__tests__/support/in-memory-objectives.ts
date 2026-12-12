@@ -1,4 +1,5 @@
 import type {
+  DetailRecord,
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
@@ -10,6 +11,7 @@ import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/ob
 import type {
   ConnectionObjectives,
   ObjectiveRecordReader,
+  StoredObjectiveRecords,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type {
   ObjectiveRecordWriter,
@@ -88,10 +90,28 @@ export class InMemoryObjectiveRecords
               lastError: sync.lastError,
               truncated: sync.truncated,
               droppedKeys: sync.droppedKeys,
-              records: sync.records,
+              records: InMemoryObjectiveRecords.withoutDetails(sync.records),
             },
           ];
     });
+  }
+
+  async detailFor(props: {
+    connectedBy: string;
+    nodeId: string;
+  }): Promise<DetailRecord | null> {
+    for (const target of this.targets) {
+      const found =
+        target.connectedBy === props.connectedBy
+          ? this.syncs
+              .get(target.connectionId)
+              ?.records.details.find(({ nodeId }) => nodeId === props.nodeId)
+          : undefined;
+      if (found !== undefined) {
+        return found;
+      }
+    }
+    return null;
   }
 
   async replace(props: {
@@ -141,6 +161,11 @@ export class InMemoryObjectiveRecords
     });
   }
 
+  static withoutDetails(records: ObjectiveRecords): StoredObjectiveRecords {
+    const { details: _details, ...stored } = records;
+    return stored;
+  }
+
   static empty(): ObjectiveRecords {
     return {
       initiatives: [],
@@ -148,6 +173,7 @@ export class InMemoryObjectiveRecords
       placements: [],
       tickets: [],
       activity: [],
+      details: [],
     };
   }
 }

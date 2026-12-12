@@ -32,7 +32,71 @@ describe('workItemSchema', () => {
       workItemSchema.parse({ ...base, level: 'ticket', epicId: 'I_epic' }),
     ).toMatchObject({ level: 'ticket', epicId: 'I_epic', position: 0 });
   });
+});
 
+describe('workItemSchema objective detail', () => {
+  it('defaults description and engineer to null for a provider that sets neither', () => {
+    expect(
+      workItemSchema.parse({
+        ...base,
+        level: 'epic',
+        initiativeIds: [],
+      }),
+    ).toMatchObject({ description: null, engineer: null });
+  });
+
+  it('parses an engineer and refuses a description past 20,000 characters', () => {
+    const engineer = {
+      name: 'Grace',
+      avatarUrl: null,
+      source: 'jira-epic',
+      inherited: false,
+    };
+    expect(
+      workItemSchema.parse({ ...base, level: 'initiative', engineer }),
+    ).toMatchObject({ engineer });
+    expect(
+      workItemSchema.safeParse({
+        ...base,
+        level: 'initiative',
+        description: 'x'.repeat(20_001),
+      }).success,
+    ).toBe(false);
+    expect(
+      workItemSchema.safeParse({
+        ...base,
+        level: 'initiative',
+        engineer: { ...engineer, source: 'linear' },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('workItemSchema engineer avatar', () => {
+  const engineer = {
+    name: 'Grace',
+    avatarUrl: null,
+    source: 'jira-epic',
+    inherited: false,
+  };
+  const parses = (avatarUrl: string | null): boolean =>
+    workItemSchema.safeParse({
+      ...base,
+      level: 'initiative',
+      engineer: { ...engineer, avatarUrl },
+    }).success;
+
+  it('accepts an https avatar URL or null', () => {
+    expect(parses('https://avatars.example.com/grace.png')).toBe(true);
+    expect(parses(null)).toBe(true);
+  });
+
+  it('refuses an avatar URL that is not http(s)', () => {
+    expect(parses('javascript:alert(1)')).toBe(false);
+  });
+});
+
+describe('workItemSchema validation', () => {
   it('accepts a missing priority and due date as null', () => {
     const item = workItemSchema.parse({
       ...base,

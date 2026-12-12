@@ -1,6 +1,12 @@
-import type { Ticket, TrackerSnapshot } from '@dash/integrations-core';
+import type {
+  Epic,
+  Initiative,
+  Ticket,
+  TrackerSnapshot,
+} from '@dash/integrations-core';
 
 import type {
+  DetailRecord,
   ObjectiveRecords,
   TicketRecord,
 } from '#src/objectives/contracts/objective-records.ts';
@@ -62,6 +68,28 @@ export class TrackerRecords {
           ...activity,
           ticketNodeId: ticketId,
         })),
+      details: TrackerRecords.details({
+        initiatives: snapshot.initiatives,
+        epics,
+      }),
+    };
+  }
+
+  private static details(props: {
+    initiatives: readonly Initiative[];
+    epics: readonly Epic[];
+  }): DetailRecord[] {
+    return [...props.initiatives, ...props.epics].map((objective) =>
+      TrackerRecords.detail(objective),
+    );
+  }
+
+  private static detail(objective: Initiative | Epic): DetailRecord {
+    return {
+      nodeId: objective.externalId,
+      level: objective.level,
+      description: objective.description,
+      engineer: objective.engineer,
     };
   }
 

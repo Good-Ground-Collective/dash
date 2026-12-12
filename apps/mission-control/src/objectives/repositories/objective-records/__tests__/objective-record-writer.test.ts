@@ -59,7 +59,7 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveRecordWriter', () => {
 
     const owned = await stored.records.owned();
     expect(owned?.records).toEqual({
-      ...records,
+      ...InMemoryObjectiveRecords.withoutDetails(records),
       initiatives: records.initiatives.toSorted((left, right) =>
         left.nodeId.localeCompare(right.nodeId),
       ),

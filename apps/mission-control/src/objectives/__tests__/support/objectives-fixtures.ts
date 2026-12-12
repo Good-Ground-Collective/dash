@@ -65,6 +65,8 @@ export class ObjectivesFixtures {
       provider: 'github',
       url: `https://github.com/orgs/acme/projects/${props.externalId}`,
       level: 'initiative',
+      description: null,
+      engineer: null,
       state: 'open',
       ...ObjectivesFixtures.status(props.state),
       priority: null,
@@ -79,6 +81,8 @@ export class ObjectivesFixtures {
       provider: 'github',
       url: `https://github.com/acme/app/issues/${props.externalId}`,
       level: 'epic',
+      description: null,
+      engineer: null,
       title: `Epic ${props.externalId}`,
       state: 'open',
       ...ObjectivesFixtures.status(props.state),
@@ -109,7 +113,7 @@ export class ObjectivesFixtures {
   }
 
   static snapshot(): TrackerSnapshot {
-    const { initiative, epic, ticket } = ObjectivesFixtures;
+    const { initiative, ticket } = ObjectivesFixtures;
     return {
       initiatives: [
         initiative({ externalId: 'PVT_billing', title: 'Billing' }),
@@ -117,6 +121,7 @@ export class ObjectivesFixtures {
           externalId: 'PVT_launch',
           title: 'Launch',
           dueDate: '2026-12-31',
+          description: '## Launch\n\nShip the new billing flow.',
         }),
         initiative({ externalId: 'PVT_docs', title: 'Docs' }),
         initiative({
@@ -125,16 +130,7 @@ export class ObjectivesFixtures {
           state: 'closed',
         }),
       ],
-      epics: [
-        epic({ externalId: 'E1', priority: 'P2', dueDate: '2027-01-15' }),
-        epic({
-          externalId: 'E2',
-          priority: 'P1',
-          dueDate: '2026-12-01',
-          lastActivityAt: '2026-11-01T09:00:00.000Z',
-        }),
-        epic({ externalId: 'E3', priority: 'P1' }),
-      ],
+      epics: ObjectivesFixtures.epics(),
       tickets: [
         ticket({
           externalId: 'T1',
@@ -160,6 +156,30 @@ export class ObjectivesFixtures {
       activity: ObjectivesFixtures.activity(),
       truncated: false,
     };
+  }
+
+  private static epics(): Epic[] {
+    const { epic } = ObjectivesFixtures;
+    return [
+      epic({
+        externalId: 'E1',
+        priority: 'P2',
+        dueDate: '2027-01-15',
+        engineer: {
+          name: 'Grace Hopper',
+          avatarUrl: 'https://avatars.example.test/grace.png',
+          source: 'jira-idea',
+          inherited: true,
+        },
+      }),
+      epic({
+        externalId: 'E2',
+        priority: 'P1',
+        dueDate: '2026-12-01',
+        lastActivityAt: '2026-11-01T09:00:00.000Z',
+      }),
+      epic({ externalId: 'E3', priority: 'P1' }),
+    ];
   }
 
   /** A closed work item is Done and anything else is To do, unless a test names its own stage. */

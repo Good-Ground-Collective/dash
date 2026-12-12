@@ -36,6 +36,8 @@ export class GithubTrackerRecords {
       externalId: project.id,
       url: project.url,
       level: 'initiative',
+      description: null,
+      engineer: null,
       title: project.title,
       state: project.closed ? 'closed' : 'open',
       ...GithubTrackerRecords.statusOf({
@@ -64,6 +66,8 @@ export class GithubTrackerRecords {
       externalId: issue.id,
       url: issue.url,
       level: 'epic',
+      description: null,
+      engineer: null,
       title: issue.title,
       state: issue.state,
       ...GithubTrackerRecords.statusOf({

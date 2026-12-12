@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { webUrlSchema } from '#src/contracts/activity-feed-records.ts';
 import { externalRecordSchema } from '#src/contracts/external-record.ts';
 
 export const workItemStateSchema = z.enum(['open', 'closed']);
@@ -32,18 +33,56 @@ const trackedItemSchema = externalRecordSchema.extend({
     .describe('The most recent change to the item or its comments.'),
 });
 
-export const initiativeSchema = trackedItemSchema.extend({
-  level: z.literal('initiative'),
-});
-
-export const epicSchema = trackedItemSchema.extend({
-  level: z.literal('epic'),
-  initiativeIds: z
-    .array(z.string().min(1))
+export const objectiveEngineerSchema = z.object({
+  name: z.string().min(1).describe('The engineer’s display name.'),
+  avatarUrl: webUrlSchema
+    .nullable()
+    .describe('Null when the tracker has no avatar.'),
+  source: z
+    .enum(['jira-epic', 'jira-idea', 'github-assignee'])
     .describe(
-      'External IDs of the initiatives the epic sits in. A tracker may place one epic in several.',
+      'Where the tracker found the engineer: the Jira epic’s own Engineer field, the Jira idea’s, or a GitHub assignee.',
+    ),
+  inherited: z
+    .boolean()
+    .describe(
+      'True only when a Jira epic took its idea’s Engineer because its own was empty.',
     ),
 });
+
+const objectiveDetailFields = {
+  description: z
+    .string()
+    .max(20000)
+    .nullable()
+    .default(null)
+    .describe(
+      'The objective’s description as Markdown, truncated to 20,000 characters by the provider. Null when the tracker has none.',
+    ),
+  engineer: objectiveEngineerSchema
+    .nullable()
+    .default(null)
+    .describe(
+      'The person building the objective. Null when the tracker names none, as for a GitHub Project, which has no assignee field.',
+    ),
+};
+
+export const initiativeSchema = trackedItemSchema
+  .extend(objectiveDetailFields)
+  .extend({
+    level: z.literal('initiative'),
+  });
+
+export const epicSchema = trackedItemSchema
+  .extend(objectiveDetailFields)
+  .extend({
+    level: z.literal('epic'),
+    initiativeIds: z
+      .array(z.string().min(1))
+      .describe(
+        'External IDs of the initiatives the epic sits in. A tracker may place one epic in several.',
+      ),
+  });
 
 export const ticketSchema = trackedItemSchema.extend({
   level: z.literal('ticket'),
@@ -76,6 +115,7 @@ export const workItemSchema = z.discriminatedUnion('level', [
 export type WorkItemState = z.infer<typeof workItemStateSchema>;
 export type WorkItemStage = z.infer<typeof workItemStageSchema>;
 export type Priority = z.infer<typeof prioritySchema>;
+export type ObjectiveEngineer = z.infer<typeof objectiveEngineerSchema>;
 export type Initiative = z.infer<typeof initiativeSchema>;
 export type Epic = z.infer<typeof epicSchema>;
 export type Ticket = z.infer<typeof ticketSchema>;
