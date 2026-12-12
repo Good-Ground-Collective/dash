@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
+import {
+  jiraIssueIdSchema,
+  jiraIssueLinkSchema,
+  jiraUserFieldsSchema,
+} from '#src/contracts/jira-issue-fields.ts';
+import { adfNodeSchema } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
 import { jiraIssueKeySchema } from '#src/contracts/jira-search-queries.ts';
-
-const jiraIssueIdSchema = z
-  .string()
-  .regex(/^\d+$/u, 'Expected a numeric Jira issue id')
-  .describe('Stable across renames and moves, unlike the key.');
 
 export const jiraIssueSchema = z.object({
   id: jiraIssueIdSchema,
@@ -32,6 +33,11 @@ export const jiraIssueSchema = z.object({
         .object({ id: jiraIssueIdSchema, key: jiraIssueKeySchema })
         .nullish(),
       duedate: z.iso.date().nullable().default(null),
+      description: adfNodeSchema.nullish(),
+      issuelinks: z
+        .array(jiraIssueLinkSchema)
+        .nullish()
+        .describe('Only sent when asked for, on idea and epic searches.'),
       updated: z.coerce
         .date()
         .transform((moment) => moment.toISOString())
@@ -39,11 +45,40 @@ export const jiraIssueSchema = z.object({
           'Jira writes offsets like +0000, so the moment is rewritten as UTC.',
         ),
     })
-    .transform(({ issuetype, duedate, ...fields }) => ({
-      ...fields,
-      issueType: issuetype,
-      dueDate: duedate,
-    })),
+    .loose()
+    .transform(
+      ({
+        summary,
+        issuetype,
+        status,
+        assignee,
+        priority,
+        parent,
+        duedate,
+        description,
+        issuelinks,
+        updated,
+        ...unread
+      }) => ({
+        summary,
+        issueType: issuetype,
+        status,
+        assignee,
+        priority,
+        parent,
+        dueDate: duedate,
+        description: description ?? null,
+        issueLinks: issuelinks ?? [],
+        updated,
+        userFields: jiraUserFieldsSchema.parse(
+          Object.fromEntries(
+            Object.entries(unread).filter(([key]) =>
+              key.startsWith('customfield_'),
+            ),
+          ),
+        ),
+      }),
+    ),
 });
 
 export const jiraSearchPageSchema = z.object({

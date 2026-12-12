@@ -2,6 +2,7 @@ import {
   type Epic,
   type ExternalRecord,
   type Initiative,
+  type ObjectiveEngineer,
   type Priority,
   stageMapping,
   type Ticket,
@@ -9,6 +10,7 @@ import {
   type WorkItemState,
 } from '@dash/integrations-core';
 
+import { JiraMarkdown } from '#src/contracts/jira-rich-text/jira-markdown.ts';
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 
 interface SharedFields extends ExternalRecord {
@@ -25,14 +27,15 @@ export class JiraTrackerRecords {
   static initiative(props: {
     site: string;
     idea: JiraIssue;
+    engineer: ObjectiveEngineer | null;
     epics: readonly Epic[];
   }): Initiative {
     const { idea } = props;
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue: idea }),
       level: 'initiative',
-      description: null,
-      engineer: null,
+      description: JiraMarkdown.fromDocument(idea.fields.description),
+      engineer: props.engineer,
       lastActivityAt: JiraTrackerRecords.latest([
         idea.fields.updated,
         ...props.epics.map(({ lastActivityAt }) => lastActivityAt),
@@ -43,14 +46,15 @@ export class JiraTrackerRecords {
   static epic(props: {
     site: string;
     epic: JiraIssue;
+    engineer: ObjectiveEngineer | null;
     initiativeIds: readonly string[];
     tickets: readonly Ticket[];
   }): Epic {
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue: props.epic }),
       level: 'epic',
-      description: null,
-      engineer: null,
+      description: JiraMarkdown.fromDocument(props.epic.fields.description),
+      engineer: props.engineer,
       lastActivityAt: JiraTrackerRecords.latest([
         props.epic.fields.updated,
         ...props.tickets.map(({ lastActivityAt }) => lastActivityAt),

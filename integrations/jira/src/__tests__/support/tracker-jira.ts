@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 import { FakeJira } from '#src/__tests__/support/fake-jira.ts';
-import type { FakeJiraIssue } from '#src/__tests__/support/fake-jira-contracts.ts';
+import type {
+  FakeJiraField,
+  FakeJiraIssue,
+} from '#src/__tests__/support/fake-jira-contracts.ts';
+import { HttpJiraFieldLookup } from '#src/services/jira-field-lookup/jira-field-lookup.ts';
 import { HttpJiraSearch } from '#src/services/jira-search/jira-search.ts';
 import { JiraTaskTracker } from '#src/services/jira-task-tracker/jira-task-tracker.ts';
 
@@ -86,6 +90,17 @@ export const roadmap: readonly FakeJiraIssue[] = [
   },
 ];
 
+export const engineerFields: FakeJiraField[] = [
+  { id: 'customfield_1', name: 'Engineer', custom: true },
+  { id: 'customfield_2', name: 'Assigned Engineer', custom: true },
+];
+
+export const adaUser = {
+  accountId: 'a',
+  displayName: 'Ada Example',
+  avatarUrls: { '48x48': 'https://avatar.atlassian.test/ada/48' },
+};
+
 const trackerJiraPropsSchema = z.object({
   jira: z.instanceof(FakeJira),
 });
@@ -117,12 +132,24 @@ export class TrackerJira {
     });
   }
 
+  fieldLookup(): HttpJiraFieldLookup {
+    return new HttpJiraFieldLookup({
+      site: jiraTestSite,
+      email: 'reader@example.com',
+      token: 'synthetic-token',
+      fetch: this.jira.fetch(),
+    });
+  }
+
   async stop(): Promise<void> {
     await this.jira.stop();
   }
 
-  static async start(issues: readonly FakeJiraIssue[]): Promise<TrackerJira> {
-    const jira = new FakeJira({ issues: [...issues] });
+  static async start(
+    issues: readonly FakeJiraIssue[],
+    fields: readonly FakeJiraField[] = [],
+  ): Promise<TrackerJira> {
+    const jira = new FakeJira({ issues: [...issues], fields: [...fields] });
     await jira.start();
     return new TrackerJira({ jira });
   }
