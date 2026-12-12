@@ -94,6 +94,20 @@ export const benchHarnessMatrixSchema = z.object({
         .describe('The most recent update asked for, or `null` for none.'),
     }),
   ),
+  actions: z
+    .array(
+      z.object({
+        id: benchHarnessIdSchema.describe(
+          'The id of an update action: `bench-daemon` or `claude-plugins`.',
+        ),
+        latestCommand: benchCommandRecordSchema
+          .nullable()
+          .describe('The most recent run asked for, or `null` for none.'),
+      }),
+    )
+    .describe(
+      'Each update action that is not a harness, whether or not it was ever asked for, so a page can show how the last run went.',
+    ),
 });
 
 export type BenchHarnessMatrix = z.infer<typeof benchHarnessMatrixSchema>;

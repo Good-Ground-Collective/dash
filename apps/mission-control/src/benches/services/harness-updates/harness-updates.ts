@@ -96,6 +96,11 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
             null,
         };
       }),
+      actions: [...benchUpdateActions].map((id) => ({
+        id,
+        latestCommand:
+          commands.find((command) => command.harnessId === id) ?? null,
+      })),
     };
   }
 

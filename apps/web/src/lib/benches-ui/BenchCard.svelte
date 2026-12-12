@@ -3,9 +3,19 @@
   import type { BenchOverview } from '#lib/benches/bench-overview.ts';
   import BenchPresencePill from '#lib/benches-ui/BenchPresencePill.svelte';
   import GaugeBar from '#lib/benches-ui/GaugeBar.svelte';
+  import ToolingMarkPill from '#lib/benches-ui/ToolingMarkPill.svelte';
   import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 
-  let { overview, now }: { overview: BenchOverview; now: Date } = $props();
+  let {
+    overview,
+    now,
+    behind = false,
+  }: {
+    overview: BenchOverview;
+    now: Date;
+    /** Whether the bench's daemon or a plugin is behind its latest release. */
+    behind?: boolean;
+  } = $props();
 
   const view = $derived(new BenchOverviewView({ overview, now }));
   const state = $derived(overview.state);
@@ -23,7 +33,10 @@
       <span class="dot" aria-hidden="true"></span>
       <a href={`/benches/${encodeURIComponent(state.benchId)}`}>{state.name}</a>
     </h2>
-    <BenchPresencePill kind={view.presence} />
+    <span class="marks">
+      {#if behind}<ToolingMarkPill mark="behind" />{/if}
+      <BenchPresencePill kind={view.presence} />
+    </span>
   </header>
 
   <p class="muted">
@@ -118,6 +131,13 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--space-3);
+  }
+
+  .marks {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   h2 {

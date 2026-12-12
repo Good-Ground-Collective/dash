@@ -86,7 +86,13 @@
   {:else}
     <ul class="cards" aria-label="Benches">
       {#each benches as overview (overview.state.benchId)}
-        <li><BenchCard {overview} {now} /></li>
+        <li>
+          <BenchCard
+            {overview}
+            {now}
+            behind={data.tooling[overview.state.benchId]?.behind === true}
+          />
+        </li>
       {/each}
     </ul>
 

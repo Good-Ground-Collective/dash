@@ -35,6 +35,20 @@ const harnessMatrix = {
       latestCommand: null,
     },
   ],
+  actions: [{ id: 'bench-daemon', latestCommand: null }],
+};
+
+const tooling = {
+  benchId: 'mac',
+  behind: true,
+  daemon: {
+    id: 'bench-daemon',
+    installedVersion: '0.3.0',
+    latestVersion: '0.4.0',
+    behind: true,
+  },
+  plugins: [],
+  dashHooksVersion: '1.2.0',
 };
 
 class Visit {
@@ -68,6 +82,12 @@ class Visit {
         }
         if (pathname === '/api/benches/mac/harness-updates') {
           return Response.json(harnessMatrix);
+        }
+        if (pathname === '/api/benches/mac/tooling') {
+          return Response.json(tooling);
+        }
+        if (pathname.endsWith('/tooling')) {
+          return new Response('nope', { status: 500 });
         }
         if (pathname.endsWith('/harness-updates')) {
           return new Response('nope', { status: 500 });
@@ -127,6 +147,7 @@ describe('MissionControlBenchesLoader', () => {
     await expect(loader.page(event)).resolves.toEqual({
       benches: { status: 'failed' },
       harnessUpdates: {},
+      tooling: {},
     });
   });
 
@@ -208,5 +229,25 @@ describe('MissionControlBenchesLoader harnesses', () => {
     expect(
       missing.requested.some((path) => path.endsWith('/harness-updates')),
     ).toBe(false);
+  });
+});
+
+describe('MissionControlBenchesLoader tooling', () => {
+  it('reads each bench’s versions, and leaves out a bench whose versions it can not read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.page(Visit.of({ viewer: ada }));
+
+    expect(data.tooling).toEqual({ mac: tooling });
+  });
+
+  it('reads the versions of only the bench it shows, and has none when Mission Control did not send them', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const shown = await loader.bench(Visit.of({ viewer: ada, id: 'mac' }));
+    const unread = await loader.bench(Visit.of({ viewer: ada, id: 'linux' }));
+
+    expect(shown.tooling).toEqual(tooling);
+    expect(unread.tooling).toBeNull();
   });
 });

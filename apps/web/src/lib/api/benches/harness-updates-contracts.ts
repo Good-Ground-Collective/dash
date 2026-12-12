@@ -41,6 +41,17 @@ export const benchHarnessMatrixSchema = z.object({
       latestCommand: benchCommandRecordSchema.nullable(),
     }),
   ),
+  actions: z
+    .array(
+      z.object({
+        id: z.string(),
+        latestCommand: benchCommandRecordSchema.nullable(),
+      }),
+    )
+    .default([])
+    .describe(
+      'The update actions that are not a harness, `bench-daemon` and `claude-plugins`, each with the run last asked for, or `null` for none.',
+    ),
 });
 
 export type BenchCommandStatus = z.infer<typeof benchCommandStatusSchema>;

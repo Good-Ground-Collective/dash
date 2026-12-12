@@ -5,15 +5,18 @@
   import { HttpBenches } from '#lib/api/benches/http-benches.ts';
   import { BenchFormat } from '#lib/benches/bench-format.ts';
   import { BenchOverviewView } from '#lib/benches/bench-overview-view.ts';
+  import { BenchToolingView } from '#lib/benches/tooling/bench-tooling-view.ts';
   import { BenchHarnessView } from '#lib/benches/harnesses/bench-harness-view.ts';
   import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
   import { LiveBenches } from '#lib/benches/live-benches.ts';
   import BenchChartsSection from '#lib/benches-ui/BenchChartsSection.svelte';
   import BenchPresencePill from '#lib/benches-ui/BenchPresencePill.svelte';
   import BenchProcessList from '#lib/benches-ui/BenchProcessList.svelte';
+  import BenchToolingPanel from '#lib/benches-ui/BenchToolingPanel.svelte';
   import BenchSettingsPanel from '#lib/benches-ui/BenchSettingsPanel.svelte';
   import GaugeBar from '#lib/benches-ui/GaugeBar.svelte';
   import HarnessMatrixTable from '#lib/benches-ui/HarnessMatrixTable.svelte';
+  import HarnessUpdateNotGranted from '#lib/benches-ui/HarnessUpdateNotGranted.svelte';
   import HarnessUpdateControl from '#lib/benches-ui/HarnessUpdateControl.svelte';
   import HarnessUpdateRefresh from '#lib/benches-ui/HarnessUpdateRefresh.svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -51,6 +54,11 @@
       benches: bench === null ? [] : [bench],
       latestVersions: updates.latestVersions,
     }),
+  );
+  const toolingVersions = $derived(
+    data.tooling === null
+      ? ''
+      : new BenchToolingView({ tooling: data.tooling }).installedVersions,
   );
   const diskTotalBytes = $derived(
     overview?.latest?.disks.reduce((sum, disk) => sum + disk.totalBytes, 0) ??
@@ -165,6 +173,26 @@
       />
     </HomeSection>
 
+    {#if updates.canUpdate(bench.benchId) === false}
+      <HarnessUpdateNotGranted />
+    {/if}
+
+    <HomeSection id="tooling-title" title="Daemon and plugins">
+      {#snippet aside()}Installed on this bench, and the latest{/snippet}
+      <BenchToolingPanel
+        benchId={bench.benchId}
+        benchName={bench.name}
+        tooling={data.tooling}
+        {updates}
+        message={updateMessage === null
+          ? null
+          : {
+              harnessId: form?.harnessUpdate?.harnessId ?? null,
+              text: updateMessage,
+            }}
+      />
+    </HomeSection>
+
     <HomeSection id="harnesses-title" title="Harness versions">
       {#snippet aside()}Installed on this bench{/snippet}
       <HarnessMatrixTable {matrix} label={`Harness versions on ${bench.name}`}>
@@ -183,20 +211,13 @@
           />
         {/snippet}
       </HarnessMatrixTable>
-      {#if updates.canUpdate(bench.benchId) === false}
-        <p class="empty">
-          This bench wasn’t paired with permission to update harnesses, so Dash
-          only shows their versions. Pair it again and approve updates to change
-          that.
-        </p>
-      {/if}
       {#if updateMessage !== null && form?.harnessUpdate?.benchId === null}
         <p class="auth-error" role="alert">{updateMessage}</p>
       {/if}
     </HomeSection>
     <HarnessUpdateRefresh
       unfinished={updates.hasUnfinishedUpdate}
-      installedVersions={matrix.installedVersions}
+      installedVersions={`${matrix.installedVersions} ${toolingVersions} ${bench.info?.daemonVersion ?? ''}`}
     />
 
     {#if data.settings !== null}
