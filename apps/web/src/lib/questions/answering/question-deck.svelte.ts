@@ -66,7 +66,7 @@ export class QuestionDeckSvelte {
     if (this.pinned === questionId) return;
     const released = this.pinned;
     this.pinned = questionId;
-    if (released !== null) this.moveOn(released);
+    if (released !== null) this.letGoIfDone(released);
     if (this.lastLive !== null) this.observe(this.lastLive);
   }
 
@@ -92,6 +92,10 @@ export class QuestionDeckSvelte {
         this.drafts.delete(questionId);
       }
     }
+    const listed = new Set([...live, ...next].map((c) => c.ask.questionId));
+    for (const questionId of this.movedOn) {
+      if (!listed.has(questionId)) this.movedOn.delete(questionId);
+    }
 
     const unchanged =
       next.length === previous.length &&
@@ -99,7 +103,8 @@ export class QuestionDeckSvelte {
     if (!unchanged) this.shown = next;
   }
 
-  private moveOn(questionId: string): void {
+  /** Lets a released card leave only when it no longer needs an answer. */
+  private letGoIfDone(questionId: string): void {
     const open =
       this.lastLive?.some((card) => card.ask.questionId === questionId) ===
         true && this.closings.closing(questionId) === null;

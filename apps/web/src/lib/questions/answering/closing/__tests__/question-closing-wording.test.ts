@@ -1,5 +1,9 @@
+import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { QuestionClosedState } from '#lib/questions/answering/question-answer-contracts.ts';
+import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
+import { Asking } from '#lib/questions/answering/__tests__/support/asking.ts';
+import { QuestionDraftSvelte } from '#lib/questions/answering/draft/question-draft.svelte.ts';
 import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
 
 class Closing {
@@ -84,9 +88,36 @@ describe('QuestionClosingWording answered elsewhere', () => {
 });
 
 describe('QuestionClosingWording moving on', () => {
-  it('names the button for moving on, and for closing the stack on the last card', () => {
-    expect(QuestionClosingWording.MOVE_ON).toBe('Move on');
-    expect(QuestionClosingWording.CLOSE_STACK).toBe('Done');
+  class Bar {
+    static button(lastCard: boolean): string {
+      const card = Asking.card({
+        itemId: 'aaaaaaaa-0000-4000-8000-000000000001',
+        questionId: 'c0000000-0000-4000-8000-000000000001',
+      });
+      const { body } = render(QuestionAnswerBar, {
+        props: {
+          agent: 'otter',
+          draft: new QuestionDraftSvelte({ ask: card.ask }),
+          closing: Closing.line({
+            outcome: 'answered',
+            answeredIn: 'terminal',
+          }),
+          onSend: () => {},
+          onLater: () => {},
+          onMoveOn: () => {},
+          lastCard,
+        },
+      });
+      const match = />\s*([^<]*?)\s*<\/button>/.exec(
+        body.slice(body.indexOf('data-part="question-move-on"')),
+      );
+      return match?.[1] ?? '';
+    }
+  }
+
+  it('names the rendered button for moving on, and for closing the stack on the last card', () => {
+    expect(Bar.button(false)).toBe('Move on');
+    expect(Bar.button(true)).toBe('Done');
   });
 });
 

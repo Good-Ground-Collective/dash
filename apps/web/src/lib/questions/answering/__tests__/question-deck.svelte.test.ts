@@ -226,6 +226,22 @@ describe('QuestionDeckSvelte pinned card', () => {
   });
 });
 
+describe('QuestionDeckSvelte released card memory', () => {
+  it('forgets a released card once it is gone from the list, so it shows again if it comes back closed', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+    Deck.closeInTerminal(first);
+    deck.observe([second]);
+    deck.pin(second.ask.questionId);
+    expect(Deck.ids(deck)).toEqual(['2']);
+
+    deck.observe([first, second]);
+
+    expect(Deck.ids(deck)).toEqual(['1', '2']);
+  });
+});
+
 describe('QuestionDeckSvelte pinned card release', () => {
   it('lets a closed card leave at once when the pin moves to another card', () => {
     const { deck } = Deck.started();
