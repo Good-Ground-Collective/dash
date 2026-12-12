@@ -98,6 +98,24 @@ describe('JiraMarkdown.fromDocument edge cases', () => {
     expect(markdown).toBe('Quoted\n\n@Ada');
   });
 
+  it('keeps edge whitespace outside strong and em delimiters', () => {
+    expect(
+      JiraMarkdown.fromDocument(
+        Adf.doc(
+          Adf.paragraph(
+            Adf.text('Note: ', { type: 'strong' }),
+            Adf.text('read this'),
+          ),
+        ),
+      ),
+    ).toBe('**Note:** read this');
+    expect(
+      JiraMarkdown.fromDocument(
+        Adf.doc(Adf.paragraph(Adf.text(' x ', { type: 'em' }), Adf.text('y'))),
+      ),
+    ).toBe('*x* y');
+  });
+
   it('is null when there is no description or no text', () => {
     expect(JiraMarkdown.fromDocument(null)).toBeNull();
     expect(JiraMarkdown.fromDocument(Adf.doc(Adf.paragraph()))).toBeNull();

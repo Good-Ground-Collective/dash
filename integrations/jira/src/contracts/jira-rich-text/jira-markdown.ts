@@ -83,11 +83,15 @@ export class JiraMarkdown {
   }
 
   private static marked(node: AdfNode): string {
-    let text = node.text ?? '';
+    const raw = node.text ?? '';
     const marks = node.marks ?? [];
-    if (text.trim() === '') {
-      return text;
+    let text = raw.trim();
+    if (text === '') {
+      return raw;
     }
+    const start = raw.indexOf(text);
+    const before = raw.slice(0, start);
+    const after = raw.slice(start + text.length);
     if (marks.some(({ type }) => type === 'code')) {
       text = `\`${text}\``;
     }
@@ -98,7 +102,8 @@ export class JiraMarkdown {
       text = `**${text}**`;
     }
     const href = marks.find(({ type }) => type === 'link')?.attrs?.href;
-    return href === undefined ? text : `[${text}](${href})`;
+    const marked = href === undefined ? text : `[${text}](${href})`;
+    return `${before}${marked}${after}`;
   }
 
   private static nonEmpty(blocks: readonly string[]): string[] {
