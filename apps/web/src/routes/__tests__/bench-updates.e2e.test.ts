@@ -109,7 +109,9 @@ test('the bench page shows each tool installed and latest, marks the ones behind
   );
   const heartbeats = Tooling.tool('dash-heartbeats@dash');
   await expect(heartbeats).toContainText('Installed 1.0.0');
-  await expect(heartbeats).toContainText('Latest');
+  await expect(heartbeats.locator('span[data-mark="current"]')).toHaveText(
+    'Latest',
+  );
   await expect(heartbeats).not.toContainText('Behind');
   const hooks = Tooling.tool('dash-hooks');
   await expect(hooks).toContainText('Installed 1.2.0');

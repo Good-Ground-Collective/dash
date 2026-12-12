@@ -1,6 +1,7 @@
 <p class="notice">
-  This bench wasn’t paired with permission to update harnesses, so Dash only
-  shows their versions. Pair it again and approve updates to change that.
+  This bench wasn’t paired with permission to update, so Dash only shows its
+  daemon, plugin and harness versions. Pair it again and approve updates to
+  change that.
 </p>
 
 <style>
