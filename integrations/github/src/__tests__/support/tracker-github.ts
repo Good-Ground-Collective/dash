@@ -40,6 +40,25 @@ export class TrackerGithub {
     });
   }
 
+  /** One open Project, `PVT_1`, with the given readme and short description and no epics. */
+  static withProjectTexts(props: {
+    readme: string;
+    shortDescription: string;
+  }): FakeGithubGraphql {
+    return TrackerGithub.servingTickets({
+      github: new FakeGithubGraphql()
+        .on({
+          operation: 'DashProjects',
+          reply: () => projects({ nodes: [project({ number: 1, ...props })] }),
+        })
+        .on({
+          operation: 'DashProjectEpics',
+          reply: () => epics({ nodes: [] }),
+        }),
+      items: () => [],
+    });
+  }
+
   /**
    * One epic with one ticket, answered the way GitHub answers `assignees(first: N)`: the ticket
    * lists at most as many of `assignees` as the details query asked for, none when it doesn't ask.

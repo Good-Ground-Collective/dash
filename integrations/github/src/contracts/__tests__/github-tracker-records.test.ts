@@ -195,6 +195,21 @@ describe('GithubTrackerRecords initiative descriptions', () => {
   });
 });
 
+describe('GithubTrackerRecords blank readmes', () => {
+  it('falls back to the short description when the readme is only whitespace', async () => {
+    const snapshot = await TrackerGithub.withProjectTexts({
+      readme: '   ',
+      shortDescription: 'The short one',
+    })
+      .tracker()
+      .read(query);
+
+    expect(snapshot.initiatives.map(({ description }) => description)).toEqual([
+      'The short one',
+    ]);
+  });
+});
+
 describe('GithubTrackerRecords epic descriptions and engineers', () => {
   it('uses the first assignee, falling back to the login without a name and to no avatar for a bad URL', async () => {
     const snapshot = await TrackerGithub.organisation().tracker().read(query);

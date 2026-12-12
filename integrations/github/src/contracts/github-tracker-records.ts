@@ -232,11 +232,10 @@ export class GithubTrackerRecords {
   /** The first text that is not blank, cut to the description limit; null when every text is missing or blank. */
   private static description(texts: readonly (string | null)[]): string | null {
     const text = texts.find(
-      (candidate) => candidate?.trim() !== '' && candidate !== null,
+      (candidate): candidate is string =>
+        candidate !== null && candidate.trim() !== '',
     );
-    return text === undefined || text === null
-      ? null
-      : GithubTrackerRecords.truncated(text);
+    return text === undefined ? null : GithubTrackerRecords.truncated(text);
   }
 
   /** Cut to the description limit without leaving half of a surrogate pair at the end. */
