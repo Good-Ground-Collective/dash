@@ -1,0 +1,93 @@
+interface StubProfile {
+  description: string | null;
+  engineer: {
+    name: string;
+    avatarUrl: string | null;
+    source: 'jira-epic' | 'jira-idea' | 'github-assignee';
+    inherited: boolean;
+  } | null;
+}
+
+const launchDescription = `Launch the public site with **passkey sign-in** and a docs refresh.
+
+- Passkeys replace passwords for new accounts
+- Recovery codes are hashed at rest
+- Sign-in attempts are rate-limited
+
+Raw markup stays literal: <script>alert('launch')</script> and <b>bold</b>.
+
+[Not a link](javascript:alert(1))
+
+The rollout is staged. First the staff, then the private beta waitlist, then everyone, with a day between stages to watch error rates and support volume before the next group is let in.
+
+Success means the sign-in drop-off falls below the old password flow and nobody is locked out of their account without a way back in.`;
+
+const nothingStored: StubProfile = { description: null, engineer: null };
+
+const profiles = new Map<string, StubProfile>([
+  [
+    'PVT_launch',
+    {
+      description: launchDescription,
+      engineer: {
+        name: 'Grace Hopper',
+        avatarUrl: null,
+        source: 'github-assignee',
+        inherited: false,
+      },
+    },
+  ],
+  [
+    'E_passkeys',
+    {
+      description: 'Passkey sign-in for every new account.',
+      engineer: {
+        name: 'Ada Lovelace',
+        avatarUrl: null,
+        source: 'github-assignee',
+        inherited: false,
+      },
+    },
+  ],
+  [
+    '10001',
+    {
+      description: 'Cut the time from sign-up to a first working project.',
+      engineer: {
+        name: 'Katherine Johnson',
+        avatarUrl: null,
+        source: 'jira-idea',
+        inherited: false,
+      },
+    },
+  ],
+  [
+    '10011',
+    {
+      description: null,
+      engineer: {
+        name: 'Katherine Johnson',
+        avatarUrl: null,
+        source: 'jira-idea',
+        inherited: true,
+      },
+    },
+  ],
+]);
+
+/** What `GET /objectives/:id/detail` answers for each stub objective: the Public launch description is long and holds raw markup, the Jira epic Guided setup shows an engineer taken from its idea, and any other objective has neither. */
+export class ObjectivesDetailItems {
+  static of(id: string): StubProfile {
+    return profiles.get(id) ?? nothingStored;
+  }
+
+  /** The stub's answer when `url` reads one objective's detail, `null` for any other. */
+  static answer(url: URL): { status: number; body: object } | null {
+    const match = /^\/objectives\/(?<id>[^/]+)\/detail$/u.exec(url.pathname);
+    if (match?.groups?.['id'] === undefined) return null;
+    return {
+      status: 200,
+      body: ObjectivesDetailItems.of(decodeURIComponent(match.groups['id'])),
+    };
+  }
+}

@@ -3,6 +3,7 @@
   import type { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
   import Chip from '#lib/objectives-ui/Chip.svelte';
   import DashFieldLabel from '#lib/objectives-ui/DashFieldLabel.svelte';
+  import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
 
   let { detail, titleId }: { detail: ObjectiveDetail; titleId: string } =
     $props();
@@ -27,6 +28,21 @@
     {/if}
     <span class="source" data-part="objective-source">
       {detail.source.label}
+    </span>
+    <span class="engineer" data-part="objective-engineer">
+      {#if detail.engineer === null}
+        No engineer
+      {:else}
+        <PersonAvatar
+          name={detail.engineer.name}
+          avatarUrl={detail.engineer.avatarUrl}
+          decorative
+        />
+        {detail.engineer.name}
+        {#if detail.engineer.fromIdea}
+          <span class="inherited">from the idea</span>
+        {/if}
+      {/if}
     </span>
     <a class="open" href={detail.href} target="_blank" rel="noreferrer">
       {detail.source.linkOut}<span class="visually-hidden">
@@ -69,6 +85,18 @@
   }
 
   .source {
+    color: var(--ink-muted);
+  }
+
+  .engineer {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .inherited {
     color: var(--ink-muted);
   }
 

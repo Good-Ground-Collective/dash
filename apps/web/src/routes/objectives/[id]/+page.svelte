@@ -9,6 +9,7 @@
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
+  import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
@@ -39,6 +40,7 @@
       ? new ObjectiveDetail({
           objective: data.detail.objective,
           activity: data.activity,
+          profile: data.profile,
         })
       : null,
   );
@@ -69,6 +71,9 @@
   {:else}
     <ObjectiveDetailHeader {detail} titleId="objective-title" />
     <ObjectiveProgressBar progress={detail.progress} />
+    {#if detail.description !== null}
+      <ObjectiveDescription source={detail.description} />
+    {/if}
     <div class="columns">
       <ObjectiveWork {detail} />
       <div class="side">
