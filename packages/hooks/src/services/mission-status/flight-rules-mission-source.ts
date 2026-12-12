@@ -1,7 +1,11 @@
 import { type ExecFileException, execFile } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 
-import { missionStatus } from '@good-ground-collective/agentic-communication-standards';
+import {
+  type MissionLocalPathRedactor,
+  missionLocalPathRedactor,
+  missionStatus,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { jsonLineSchema } from '#src/contracts/json-line.js';
@@ -51,14 +55,19 @@ export interface MissionSource {
 }
 
 /**
- * A `MissionSource` that runs `flight-rules mission status <kind> <id>` in the mission's directory,
- * without a shell. A non-zero exit still counts when stdout is the v1 JSON, because flight-rules
- * prints the status and then exits non-zero when it finds a dependency cycle. An older
- * flight-rules without the verb prints no JSON and so leaves no snapshot.
+ * A `MissionSource` that runs `flight-rules mission status <kind> <id>` in the mission's
+ * directory, without a shell, and replaces every local path in its free text (reason
+ * details, repository warnings, warnings, settle reasons and cross-epic justifications),
+ * because candidate clone paths must not leave the machine. A non-zero exit still counts
+ * when stdout is the v1 JSON, because flight-rules prints the status and then exits
+ * non-zero when it finds a dependency cycle. An older flight-rules without the verb prints
+ * no JSON and so leaves no snapshot.
  */
 export class FlightRulesMissionSource implements MissionSource {
   private readonly timeoutMs: number;
   private readonly maxOutputBytes: number;
+  private readonly pathRedactor: MissionLocalPathRedactor =
+    missionLocalPathRedactor;
 
   constructor(props: FlightRulesMissionSourceProps = {}) {
     const valid = flightRulesMissionSourcePropsSchema.parse(props);
@@ -81,7 +90,7 @@ export class FlightRulesMissionSource implements MissionSource {
       });
     }
 
-    return parsed.data;
+    return this.pathRedactor.redactStatus(parsed.data);
   }
 
   private async stdoutOf(

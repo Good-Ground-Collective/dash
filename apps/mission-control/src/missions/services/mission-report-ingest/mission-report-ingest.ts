@@ -1,4 +1,8 @@
-import type { MissionStatus } from '@good-ground-collective/agentic-communication-standards';
+import {
+  type MissionLocalPathRedactor,
+  missionLocalPathRedactor,
+  type MissionStatus,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
@@ -32,11 +36,21 @@ export interface MissionReportIngest {
   }): Promise<MissionReportResult>;
 }
 
-/** Stores mission reports and, once a newer one has committed, announces `mission.updated` to the key's owner. A failed announcement is logged and never fails the report. */
+/**
+ * Stores mission reports and, once a newer one has committed, announces `mission.updated`
+ * to the key's owner. A failed announcement is logged and never fails the report.
+ *
+ * Every local path in the free text of a report is replaced before it is stored: reason
+ * details, repository warnings, warnings, settle reasons and cross-epic justifications.
+ * A relay that predates the redaction may still send them. `MissionStatusRows` redacts
+ * again on read, so a row stored before this change reads back clean too.
+ */
 export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly updates: MissionUpdates;
+  private readonly pathRedactor: MissionLocalPathRedactor =
+    missionLocalPathRedactor;
 
   constructor(props: z.input<typeof publishingMissionReportIngestPropsSchema>) {
     const parsed = publishingMissionReportIngestPropsSchema.parse(props);
@@ -51,7 +65,7 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
     report: MissionReport;
   }): Promise<MissionReportResult> {
     AgentReporterGuard.check(props);
-    const message = PublishingMissionReportIngest.supported(props.report);
+    const message = this.supported(props.report);
 
     const principal = await this.principals.find({
       id: props.caller.principalId,
@@ -80,7 +94,7 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
     return { outcome: 'stored' };
   }
 
-  private static supported(report: MissionReport): MissionStatus {
+  private supported(report: MissionReport): MissionStatus {
     const { payload } = report;
     if (!PublishingMissionReportIngest.isVersionOne(payload)) {
       throw new MissionStatusVersionUnsupportedError({
@@ -94,7 +108,13 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
         snapshot: `${status.scope.kind} ${status.scope.id}`,
       });
     }
-    return { ...report, payload };
+    return {
+      ...report,
+      payload: {
+        ...payload,
+        status: this.pathRedactor.redactStatus(status),
+      },
+    };
   }
 
   /** The schema reads a payload whose `status.v` is 1 only as a full v1 snapshot. */

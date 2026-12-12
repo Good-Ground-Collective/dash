@@ -12,6 +12,7 @@ import {
   missionIdSchema,
   missionItemSchema,
   missionPullSchema,
+  missionRepositorySchema,
   missionRunViewSchema,
   missionScopeKindSchema,
   missionSettledViewSchema,
@@ -24,7 +25,9 @@ import {
   missionNextLimit,
   missionReasonCodeLength,
   missionReasonLimit,
+  missionRepositoryFieldLength,
   missionRepositoryLength,
+  missionRepositoryLimit,
   missionSettledLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
 
@@ -56,8 +59,40 @@ const wireGoAhead = missionGoAheadSchema.extend({
     ),
 });
 
-const wireItem = missionItemSchema.extend({
+const wireRepository = z
+  .string()
+  .min(1)
+  .max(missionRepositoryLength)
+  .nullable()
+  .optional()
+  .describe(
+    'The repository the ticket was resolved to; null when unresolved. Absent from a flight-rules that predates it.',
+  );
+
+const wireRepositoryEntry = missionRepositorySchema
+  .omit({ clonePath: true })
+  .extend({
+    repository: z.string().min(1).max(missionRepositoryLength),
+    signals: z
+      .string()
+      .min(1)
+      .max(missionRepositoryFieldLength)
+      .describe(
+        'Open on the wire: a value outside `missionRepositorySignals` shows as itself.',
+      ),
+    policyMode: z
+      .string()
+      .min(1)
+      .max(missionRepositoryFieldLength)
+      .nullable()
+      .describe(
+        'Open on the wire: a value outside `missionPolicyModes` shows as itself.',
+      ),
+  });
+
+const wireItem = missionItemSchema.omit({ clonePath: true }).extend({
   ticket: wireTicket,
+  repository: wireRepository,
   action: missionAction,
   pr: missionPullSchema
     .extend({ state: z.string().min(1).max(32) })
@@ -125,6 +160,13 @@ const wireStatus = missionSnapshotSchema
     awaitingHuman: wireBucket,
     blocked: wireBucket,
     done: wireBucket,
+    repositories: z
+      .array(wireRepositoryEntry)
+      .max(missionRepositoryLimit)
+      .optional()
+      .describe(
+        'One entry per repository the open tickets resolved to, sorted by name. Absent from a flight-rules that predates it. The clone path flight-rules also prints is dropped: it is a local path.',
+      ),
     run: wireRun,
   })
   .describe(
@@ -134,7 +176,7 @@ const wireStatus = missionSnapshotSchema
 /** One snapshot of a mission, as `flight-rules mission status` printed it, plus the session it was taken for. */
 export const missionStatus = new MessageDefinition({
   kind: 'mission.status',
-  version: '1.2',
+  version: '1.3',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.',

@@ -116,6 +116,9 @@ const reasonLabels = {
   'closed-with-stale-status': 'Closed, status label out of date',
   'epic-complete': 'Every ticket done, epic still open',
   'wip-limit': 'Held back by the ticket limit',
+  'repository-unset': 'No repository set for the ticket',
+  'repository-no-clone': 'No local clone of the repository',
+  'repository-ambiguous-clone': 'More than one local clone of the repository',
 } satisfies Record<MissionReasonCode, string>;
 
 const reasonWords = new Map<string, string>(Object.entries(reasonLabels));

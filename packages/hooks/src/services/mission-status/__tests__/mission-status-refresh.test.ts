@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AmbiguousCloneStatus } from '#src/__tests__/support/fake-flight-rules/ambiguous-clone-status.js';
 import { FakeFlightRules } from '#src/__tests__/support/fake-flight-rules/fake-flight-rules.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { FakeTimers } from '#src/__tests__/support/fake-timers.js';
@@ -91,6 +92,50 @@ describe('mission status carrying ticket repositories and bases', () => {
         'example/widgets': 'main',
       });
       expect(status).toEqual(FakeFlightRules.futureStatus());
+    } finally {
+      await fake.restorePath();
+    }
+  });
+});
+
+describe('mission status carrying per-repository status', () => {
+  it('reports the repositories without any clone path or local path', async () => {
+    const fake = await FakeFlightRules.install(state.directory);
+    try {
+      await fake.printsText(AmbiguousCloneStatus.printed());
+      const store = new FileMissionScopeStore({ config: state.config });
+      await store.record({
+        sessionId: 'session-a',
+        harness: 'claude-code',
+        kind: 'epic',
+        id: '888',
+        cwd: state.directory,
+        repository: 'example/dash',
+        startedAt: '2026-12-05T10:00:00.000Z',
+      });
+      const refresh = new BestEffortMissionStatusRefresh({
+        scopes: store,
+        ledger: new FileSessionLedger({ config: state.config }),
+        source: new FlightRulesMissionSource(),
+        mailbox: new MissionControlMailbox({
+          config: state.relayConfig(ingest.url),
+        }),
+        log: { failure: vi.fn(), notice: vi.fn() },
+        intervalMs: 60_000,
+      });
+
+      await refresh.refreshIfDue();
+      await RealWait.until(
+        () => ingest.missionsRoute.reports.length === 1,
+        'the report',
+      );
+
+      const { status } = ingest.missionsRoute.reports[0]!.payload;
+      const sent = JSON.stringify(status);
+      expect(sent).not.toContain('clonePath');
+      expect(sent).not.toContain('/Users/example');
+      expect(status.awaitingHuman[0]?.repository).toBe('example/dash');
+      expect(status.repositories?.[0]?.signals).toBe('unread');
     } finally {
       await fake.restorePath();
     }
