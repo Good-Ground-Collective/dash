@@ -75,7 +75,7 @@
       {:else}
         <time datetime={item.openedAt.toISOString()}>{waiting}</time>
       {/if}
-      <span aria-hidden="true">·</span>
+      <span class="link-separator" aria-hidden="true">·</span>
       <a
         class="session-link"
         href={NeedsYouLink.href(item)}
@@ -172,6 +172,16 @@
     position: absolute;
     inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
     inset-inline: 0;
+  }
+
+  @media (width < 40rem) {
+    .link-separator {
+      display: none;
+    }
+
+    .session-link {
+      margin-inline-start: auto;
+    }
   }
 
   .due[data-late='true'] {

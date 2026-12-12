@@ -334,7 +334,7 @@
 
     .end {
       grid-column: 2 / -1;
-      justify-content: space-between;
+      justify-content: flex-end;
     }
 
     .where:empty {

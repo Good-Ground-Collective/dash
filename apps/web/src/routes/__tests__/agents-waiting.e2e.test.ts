@@ -1,5 +1,7 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
+import { TapTargets } from './support/layout/tap-targets.ts';
+import { ScreenShot } from './support/visual/screen-shot.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -22,6 +24,10 @@ class Sessions {
 
   static answer(name: string): ReturnType<Page['locator']> {
     return Sessions.session(name).getByRole('button', { name: /^Answer/u });
+  }
+
+  static bubble(): ReturnType<Page['getByRole']> {
+    return page.getByRole('button', { name: /^Needs you, \d+ waiting$/u });
   }
 
   static dialog(): ReturnType<Page['getByRole']> {
@@ -49,6 +55,23 @@ class Sessions {
     await page.request.post(
       `${missionControl}/api/needs-you/__stub/open?item=${item}`,
     );
+  }
+
+  static async expectHomeLinksClearOfBubble(props: {
+    name: string;
+    testInfo: TestInfo;
+  }): Promise<void> {
+    await page.goto('/');
+    const rows = page
+      .getByRole('region', { name: 'Needs you', exact: true })
+      .locator('li.item');
+    await expect(rows.first()).toBeVisible();
+    for (const link of await rows.locator('a.session-link').all()) {
+      await TapTargets.expectClearOfFloating(link, Sessions.bubble());
+    }
+    await ScreenShot.attach({ page, ...props });
+    await page.goto('/agents');
+    await briefing.listening();
   }
 
   static async overflow(): Promise<number> {
@@ -169,7 +192,7 @@ for (const theme of ['disciplined', 'characters'] as const) {
       { name: 'desktop', width: 1280, height: 800 },
       { name: 'phone', width: 390, height: 844 },
     ] as const) {
-      test(`${theme} ${mode} ${viewport.name}: the waiting row uses the warn colour and a full-size Answer button`, async () => {
+      test(`${theme} ${mode} ${viewport.name}: the waiting row uses the warn colour and a full-size Answer button`, async ({}, testInfo) => {
         await page.request.post(
           `${missionControl}/api/auth/appearance/update`,
           {
@@ -188,6 +211,22 @@ for (const theme of ['disciplined', 'characters'] as const) {
         expect(paint.pill).toBe(paint.warn);
         expect(paint.buttonHeight).toBeGreaterThanOrEqual(paint.touchTarget);
         expect(await Sessions.overflow()).toBeLessThanOrEqual(0);
+
+        if (viewport.name === 'phone') {
+          await TapTargets.expectClearOfFloating(
+            Sessions.answer('otter'),
+            Sessions.bubble(),
+          );
+          await ScreenShot.attach({
+            page,
+            name: `agents-${theme}-${mode}-phone`,
+            testInfo,
+          });
+          await Sessions.expectHomeLinksClearOfBubble({
+            name: `home-${theme}-${mode}-phone`,
+            testInfo,
+          });
+        }
       });
     }
   }
