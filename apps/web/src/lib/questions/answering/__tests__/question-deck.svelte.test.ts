@@ -227,11 +227,28 @@ describe('QuestionDeckSvelte pinned card', () => {
 });
 
 describe('QuestionDeckSvelte released card memory', () => {
-  it('forgets a released card once it is gone from the list, so it shows again if it comes back closed', () => {
+  it('keeps a moved-on card hidden if its question comes back closed, within its closing seconds or after', () => {
     const { deck } = Deck.started();
     deck.observe([first, second]);
     deck.pin(first.ask.questionId);
     Deck.closeInTerminal(first);
+    deck.observe([second]);
+    deck.pin(second.ask.questionId);
+    expect(Deck.ids(deck)).toEqual(['2']);
+
+    deck.observe([first, second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+
+    vi.advanceTimersByTime(4000);
+    deck.observe([second]);
+    deck.observe([first, second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
+
+  it('forgets a released card once it is unlisted with no closing, so it shows again if it comes back', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
     deck.observe([second]);
     deck.pin(second.ask.questionId);
     expect(Deck.ids(deck)).toEqual(['2']);

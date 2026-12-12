@@ -21,7 +21,8 @@ export type QuestionDeckSvelteProps = z.input<
  * The cards in the question stack and the draft answer behind each. The card on show while the stack is open never
  * changes on its own: a question that closes, leaves the list or arrives does not move, remove or swap it, so the keys
  * and Send always act on the question the person is looking at. A closed card keeps its closing line and stays until
- * the person moves on, and then leaves at once; a card the person sent from this tab is the exception, and goes as
+ * the person moves on, and then leaves at once and stays hidden, even if its question comes back closed, until the
+ * question is unlisted with its closing line gone or leaving; a card the person sent from this tab is the exception, and goes as
  * soon as its answer is in. Cards that are not on show stay while their closing line has its few seconds, a card
  * whose send is on its way or waiting on Retry never leaves, and one that left the list without this tab sending its
  * answer waits a moment for the `question.closed` that says why, as Mission Control resolves the item first and
@@ -95,7 +96,12 @@ export class QuestionDeckSvelte {
 
     const listed = new Set(live.map((card) => card.ask.questionId));
     for (const questionId of this.movedOn) {
-      if (!listed.has(questionId)) this.movedOn.delete(questionId);
+      if (
+        !listed.has(questionId) &&
+        this.closings.closing(questionId)?.leaving !== false
+      ) {
+        this.movedOn.delete(questionId);
+      }
     }
 
     const unchanged =
