@@ -26,6 +26,7 @@ const tooling: BenchTooling = {
     },
   ],
   dashHooksVersion: '1.2.0',
+  outdatedSessions: [],
 };
 
 describe('BenchToolingView rows', () => {
@@ -75,5 +76,60 @@ describe('BenchToolingView installedVersions', () => {
     expect(new BenchToolingView({ tooling: newer }).installedVersions).toBe(
       before,
     );
+  });
+});
+
+describe('BenchToolingView outdatedSessions', () => {
+  const session = {
+    reportedBy: '00000000-0000-4000-8000-0000000000b1',
+    sessionId: 'old',
+    reporterName: 'seth-laptop',
+    harness: 'claude-code',
+    status: 'complete',
+    repository: null,
+    directory: '/work/widgets',
+    runningVersion: '1.0.0',
+    updatedAt: '2026-12-12T10:00:00.000Z',
+  };
+  const installed = {
+    ...tooling,
+    plugins: [
+      {
+        id: 'dash-heartbeats@dash',
+        installedVersion: '1.2.0',
+        latestVersion: '1.2.0',
+        behind: false,
+      },
+    ],
+  };
+
+  it('names where each session works, preferring its repository, with the version it runs against the one installed', () => {
+    const view = new BenchToolingView({
+      tooling: {
+        ...installed,
+        outdatedSessions: [
+          session,
+          { ...session, sessionId: 'git', repository: 'acme/widgets' },
+        ],
+      },
+    });
+
+    expect(
+      view.outdatedSessions.map(
+        ({ key, workingIn, runningVersion, installedVersion }) => [
+          key,
+          workingIn,
+          runningVersion,
+          installedVersion,
+        ],
+      ),
+    ).toEqual([
+      [`${session.reportedBy}/old`, '/work/widgets', '1.0.0', '1.2.0'],
+      [`${session.reportedBy}/git`, 'acme/widgets', '1.0.0', '1.2.0'],
+    ]);
+  });
+
+  it('has no sessions to list when Mission Control found none', () => {
+    expect(new BenchToolingView({ tooling }).outdatedSessions).toEqual([]);
   });
 });

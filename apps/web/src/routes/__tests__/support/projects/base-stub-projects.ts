@@ -62,6 +62,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'agent-usage', port: 4353 },
   { name: 'benches', port: 4354 },
   { name: 'bench-updates', port: 4355 },
+  { name: 'bench-outdated-sessions', port: 4349 },
   { name: 'pull-view', port: 4384 },
   { name: 'pull-view-markdown', port: 4390 },
   { name: 'pull-view-panels', port: 4392 },

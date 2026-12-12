@@ -2,6 +2,7 @@ import type { InferInsertModel, InferSelectModel } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AgentHeartbeatRecord } from '#src/agents/contracts/agent-heartbeat.ts';
+import type { AgentSessionPlugin } from '#src/agents/contracts/agent-session-plugin.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import { storedCharacterHueSchema } from '#src/auth/definitions/character-hues/character-hues.ts';
 import {
@@ -37,9 +38,29 @@ export class AgentSessionRows {
       workspace: payload.workspace ?? null,
       machine: payload.machine ?? null,
       agent: payload.agent ?? null,
+      plugin: payload.plugin ?? null,
       highestSeq: payload.seq,
       reportedAt: new Date(record.message.emittedAt),
     };
+  }
+
+  /** The row's plugin report, or nothing for a row that has not reported a plugin. */
+  static pluginReport(row: AgentSessionRow): AgentSessionPlugin[] {
+    if (row.plugin === null) {
+      return [];
+    }
+    return [
+      {
+        reportedBy: row.reportedBy,
+        sessionId: row.sessionId,
+        reporterName: row.reporterName,
+        harness: row.harness,
+        status: row.status,
+        workspace: row.workspace,
+        plugin: row.plugin,
+        updatedAt: row.updatedAt.toISOString(),
+      },
+    ];
   }
 
   static state(row: AgentSessionRow): AgentSessionState {

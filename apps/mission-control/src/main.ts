@@ -166,6 +166,7 @@ const benches = new BenchesModule({
   liveEvents,
   ...DrizzleBenchRepositories.on(database),
   principals: servicePrincipals,
+  sessionRepository: agentSessions,
 });
 const briefings = new DrizzleBriefingRepository({ database });
 const briefing = new BriefingModule({

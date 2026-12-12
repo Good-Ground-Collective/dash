@@ -10,6 +10,7 @@
   import { HarnessMatrix } from '#lib/benches/harnesses/harness-matrix.ts';
   import { LiveBenches } from '#lib/benches/live-benches.ts';
   import BenchChartsSection from '#lib/benches-ui/BenchChartsSection.svelte';
+  import BenchOutdatedSessions from '#lib/benches-ui/BenchOutdatedSessions.svelte';
   import BenchPresencePill from '#lib/benches-ui/BenchPresencePill.svelte';
   import BenchProcessList from '#lib/benches-ui/BenchProcessList.svelte';
   import BenchToolingPanel from '#lib/benches-ui/BenchToolingPanel.svelte';
@@ -54,6 +55,11 @@
       benches: bench === null ? [] : [bench],
       latestVersions: updates.latestVersions,
     }),
+  );
+  const outdatedSessions = $derived(
+    data.tooling === null
+      ? []
+      : new BenchToolingView({ tooling: data.tooling }).outdatedSessions,
   );
   const toolingVersions = $derived(
     data.tooling === null
@@ -192,6 +198,20 @@
             }}
       />
     </HomeSection>
+
+    {#if outdatedSessions.length > 0}
+      <HomeSection
+        id="outdated-sessions-title"
+        title="Sessions on older plugins"
+      >
+        {#snippet aside()}Updating a plugin reaches new sessions only{/snippet}
+        <BenchOutdatedSessions
+          benchName={bench.name}
+          sessions={outdatedSessions}
+          {now}
+        />
+      </HomeSection>
+    {/if}
 
     <HomeSection id="harnesses-title" title="Harness versions">
       {#snippet aside()}Installed on this bench{/snippet}

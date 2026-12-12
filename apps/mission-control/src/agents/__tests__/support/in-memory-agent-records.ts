@@ -2,11 +2,13 @@ import type {
   AgentHeartbeatRecord,
   StoredAgentHeartbeat,
 } from '#src/agents/contracts/agent-heartbeat.ts';
+import type { AgentSessionPlugin } from '#src/agents/contracts/agent-session-plugin.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type {
   AgentHeartbeatRepository,
   RecordedAgentHeartbeat,
 } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
+import { InMemorySessionPlugins } from '#src/agents/__tests__/support/session-plugins/in-memory-session-plugins.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type {
   AgentSessionRepository,
@@ -27,7 +29,8 @@ export class InMemoryAgentRecords
   private readonly reporters = new Map<string, string>();
   private readonly states = new Map<string, AgentSessionState>();
 
-  private readonly participants: InMemoryRollbackParticipant[] = [];
+  private readonly plugins = new InMemorySessionPlugins();
+  private readonly participants: InMemoryRollbackParticipant[] = [this.plugins];
 
   /** Has `participant` restored when `record` fails. */
   enlist(participant: InMemoryRollbackParticipant): void {
@@ -140,6 +143,13 @@ export class InMemoryAgentRecords
     );
   }
 
+  async listPluginsOnBench(props: {
+    benchId: string;
+    since: Date;
+  }): Promise<AgentSessionPlugin[]> {
+    return this.plugins.onBench({ ...props, states: this.states });
+  }
+
   async markSilent(props: {
     working: SilenceCutoffs;
     waiting: SilenceCutoffs;
@@ -242,6 +252,7 @@ export class InMemoryAgentRecords
       reportedBy: record.reportedBy,
       hue: record.hue,
       heartbeat,
+      plugin: payload.plugin,
     });
     if (session !== null) {
       await whenAdvanced?.({ state: session, transaction: null });
@@ -253,6 +264,7 @@ export class InMemoryAgentRecords
     reportedBy: string;
     hue: AgentSessionState['hue'];
     heartbeat: StoredAgentHeartbeat;
+    plugin: AgentSessionPlugin['plugin'] | undefined;
   }): AgentSessionState | null {
     const { reportedBy, hue, heartbeat } = props;
     const key = `${reportedBy}/${heartbeat.sessionId}/${heartbeat.agentId ?? ''}`;
@@ -292,6 +304,7 @@ export class InMemoryAgentRecords
       updatedAt: heartbeat.receivedAt,
     };
     this.states.set(key, state);
+    this.plugins.remember(key, props.plugin);
     return state;
   }
 }

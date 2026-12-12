@@ -157,6 +157,7 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
           workspace: sql`coalesce(excluded.workspace, ${agentSessionTable.workspace})`,
           machine: sql`coalesce(excluded.machine, ${agentSessionTable.machine})`,
           agent: sql`coalesce(excluded.agent, ${agentSessionTable.agent})`,
+          plugin: sql`coalesce(excluded.plugin, ${agentSessionTable.plugin})`,
           highestSeq: sql`excluded.highest_seq`,
           reportedAt: sql`excluded.reported_at`,
           updatedAt: sql`now()`,

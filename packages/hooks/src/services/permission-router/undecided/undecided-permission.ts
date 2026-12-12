@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
+import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
@@ -117,6 +118,7 @@ export class UndecidedPermission {
         message: `Claude needs your permission to use ${input.toolName ?? 'a tool'}`,
       },
       machine: this.config.machine,
+      plugin: PluginVersionReader.describe(this.config.pluginRoot),
     });
     if (plan !== undefined) {
       await new FileSessionLedger({ config: this.config }).record(

@@ -1,4 +1,5 @@
 import type { InjectOptions } from 'fastify';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { z } from 'zod';
 
 import {
@@ -286,6 +287,7 @@ export class HarnessUpdatesHarness {
           latestVersions: new FixedLatestReleaseVersions(latest),
           toolingVersions: new FixedLatestReleaseVersions(toolingLatest),
           principals: accounts.repository,
+          sessionRepository: new InMemoryAgentRecords(),
         }),
       ],
     }).build();

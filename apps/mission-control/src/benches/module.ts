@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
@@ -54,6 +55,11 @@ const benchesModulePropsSchema = z.object({
       'The latest bench daemon and plugin versions. Defaults to the cached published releases; tests may pass fixed versions.',
     ),
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  sessionRepository: z
+    .custom<Pick<AgentSessionRepository, 'listPluginsOnBench'>>()
+    .describe(
+      'Where the bench page reads the plugin version each session reports.',
+    ),
 });
 
 /**
@@ -75,7 +81,8 @@ const benchesModulePropsSchema = z.object({
  * updating it runs.
  *
  * The owner also reads `/api/benches/:benchId/tooling`: the bench daemon and each tracked Claude Code
- * plugin against their latest published versions, as the bench last reported them in `bench.info`.
+ * plugin against their latest published versions, as the bench last reported them in `bench.info`,
+ * and the open sessions whose hooks report an older dash-heartbeats than the bench has installed.
  */
 export class BenchesModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -167,6 +174,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
       views: new OwnedBenchToolingViews({
         principals: props.principals,
         states: props.stateRepository,
+        sessions: props.sessionRepository,
         versions: props.toolingVersions,
       }),
     });

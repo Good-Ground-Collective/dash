@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
@@ -21,6 +23,7 @@ const studioMac: ServicePrincipal = {
 };
 
 let records: InMemoryBenchRecords;
+let sessions: InMemoryAgentRecords;
 
 class Reports {
   static async info(props: {
@@ -39,12 +42,14 @@ class Reports {
     return new OwnedBenchToolingViews({
       principals: { listOwnedBy: async () => [studioMac] },
       states: records,
+      sessions,
       versions: { latest: async () => latest },
     }).view({ ownerUserId, benchId: 'studio-mac' });
   }
 }
 
 beforeEach(() => {
+  sessions = new InMemoryAgentRecords();
   records = new InMemoryBenchRecords();
   records.addBench({
     principalId: studioMac.id,
@@ -95,6 +100,7 @@ describe('OwnedBenchToolingViews', () => {
         },
       ],
       dashHooksVersion: '1.4.2',
+      outdatedSessions: [],
     });
   });
 
@@ -172,8 +178,126 @@ describe('OwnedBenchToolingViews of what is unknown', () => {
       new OwnedBenchToolingViews({
         principals: { listOwnedBy: async () => [studioMac] },
         states: records,
+        sessions,
         versions: { latest: async () => ({}) },
       }).view({ ownerUserId, benchId: 'someone-elses' }),
     ).rejects.toBeInstanceOf(BenchNotFoundError);
+  });
+});
+
+class Sessions {
+  static async report(props: {
+    sessionId: string;
+    version?: string;
+    benchId?: string;
+    pluginId?: string;
+    workspace?: { repository?: string; directory?: string };
+  }): Promise<void> {
+    await sessions.record({
+      reporterName: 'studio-mac',
+      benchId: props.benchId ?? 'studio-mac',
+      reportedBy: studioMac.id,
+      hue: 'blue',
+      message: AgentHeartbeatFixtures.message({
+        sessionId: props.sessionId,
+        workspace: props.workspace,
+        plugin:
+          props.version === undefined
+            ? undefined
+            : {
+                id: props.pluginId ?? 'dash-heartbeats@dash',
+                version: props.version,
+              },
+      }),
+    });
+  }
+}
+
+describe('OwnedBenchToolingViews of sessions on an older plugin', () => {
+  const latest = { 'dash-heartbeats@dash': '1.21.0' };
+
+  beforeEach(async () => {
+    await Reports.info({
+      daemonVersion: '0.3.0',
+      plugins: [{ id: 'dash-heartbeats@dash', version: '1.21.0' }],
+    });
+  });
+
+  it('lists the sessions whose version is older than the bench installed, and no others', async () => {
+    await Sessions.report({
+      sessionId: 'old',
+      version: '1.20.0',
+      workspace: { repository: 'acme/widgets', directory: '/work/widgets' },
+    });
+    await Sessions.report({ sessionId: 'current', version: '1.21.0' });
+    await Sessions.report({ sessionId: 'newer', version: '1.22.0' });
+
+    const { outdatedSessions } = await Reports.view(latest);
+
+    expect(outdatedSessions).toMatchObject([
+      {
+        sessionId: 'old',
+        reporterName: 'studio-mac',
+        repository: 'acme/widgets',
+        directory: '/work/widgets',
+        runningVersion: '1.20.0',
+      },
+    ]);
+  });
+});
+
+describe('OwnedBenchToolingViews of sessions that cannot be compared', () => {
+  const latest = { 'dash-heartbeats@dash': '1.21.0' };
+
+  beforeEach(async () => {
+    await Reports.info({
+      daemonVersion: '0.3.0',
+      plugins: [{ id: 'dash-heartbeats@dash', version: '1.21.0' }],
+    });
+  });
+
+  it('never lists a session that reports no version, a version that is not one, or another plugin', async () => {
+    await Sessions.report({ sessionId: 'silent' });
+    await Sessions.report({ sessionId: 'odd', version: 'unknown' });
+    await Sessions.report({
+      sessionId: 'other-plugin',
+      version: '0.1.0',
+      pluginId: 'flight-rules@flight-rules',
+    });
+
+    expect((await Reports.view(latest)).outdatedSessions).toEqual([]);
+  });
+
+  it('never lists a session of another bench', async () => {
+    await Sessions.report({
+      sessionId: 'elsewhere',
+      version: '1.0.0',
+      benchId: 'other-mac',
+    });
+
+    expect((await Reports.view(latest)).outdatedSessions).toEqual([]);
+  });
+
+  it('lists nothing when the bench has not reported what it installed', async () => {
+    records = new InMemoryBenchRecords();
+    records.addBench({
+      principalId: studioMac.id,
+      benchId: 'studio-mac',
+      name: studioMac.name,
+    });
+    await Reports.info({ daemonVersion: '0.3.0' });
+    await Sessions.report({ sessionId: 'old', version: '1.0.0' });
+
+    expect((await Reports.view(latest)).outdatedSessions).toEqual([]);
+  });
+
+  it('lists nothing when the bench installed a version that is not one', async () => {
+    await Reports.info({
+      daemonVersion: '0.3.0',
+      plugins: [{ id: 'dash-heartbeats@dash', version: 'unknown' }],
+    });
+    await Sessions.report({ sessionId: 'old', version: '1.0.0' });
+
+    expect((await Reports.view(latest)).outdatedSessions).toEqual([]);
   });
 });

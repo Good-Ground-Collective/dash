@@ -72,6 +72,25 @@
           "minLength": 1,
           "type": "string"
         },
+        "plugin": {
+          "description": "The plugin whose hook sent this heartbeat, with the version the session loaded. Absent when the hook could not tell.",
+          "properties": {
+            "id": {
+              "description": "The plugin and its marketplace, such as `dash-heartbeats@dash`.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "version": {
+              "description": "The version of the plugin the session is running.",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": ["id", "version"],
+          "type": "object"
+        },
         "question": {
           "description": "What the agent is asking. Set when `status` is `question`.",
           "properties": {
@@ -175,7 +194,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.0"],
+      "examples": ["1.1"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

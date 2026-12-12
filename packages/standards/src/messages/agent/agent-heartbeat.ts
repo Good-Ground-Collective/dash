@@ -23,7 +23,7 @@ export { knownHarnesses };
 /** What an agent is doing right now, sent by a harness hook on every state change. */
 export const agentHeartbeat = new MessageDefinition({
   kind: 'agent.heartbeat',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     sessionId: identifier.describe(
       "The harness session. A subagent carries its parent's session ID.",
@@ -145,6 +145,25 @@ export const agentHeartbeat = new MessageDefinition({
       .optional()
       .describe(
         'The task this session serves. A task can span several sessions.',
+      ),
+    plugin: z
+      .object({
+        id: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe(
+            'The plugin and its marketplace, such as `dash-heartbeats@dash`.',
+          ),
+        version: z
+          .string()
+          .min(1)
+          .max(100)
+          .describe('The version of the plugin the session is running.'),
+      })
+      .optional()
+      .describe(
+        'The plugin whose hook sent this heartbeat, with the version the session loaded. Absent when the hook could not tell.',
       ),
   }),
 });

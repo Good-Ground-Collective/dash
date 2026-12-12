@@ -3,6 +3,9 @@ import type { HarnessPublication as ReleasePublication } from '#src/benches/defi
 /** The id the bench daemon goes by in a bench's tooling view. */
 export const benchDaemonToolId = 'bench-daemon';
 
+/** The plugin whose hooks report each session's running version, as `claude plugin list` and `agent.heartbeat` name it. */
+export const dashHeartbeatsPluginId = 'dash-heartbeats@dash';
+
 /**
  * The bench daemon and the Claude Code plugins Dash tracks on a bench, by id, and where each one's
  * latest version is published. The daemon's tag prefix is the one its own self-update follows, so
@@ -31,7 +34,7 @@ export const benchToolingReleases = new Map<string, ReleasePublication>([
     },
   ],
   [
-    'dash-heartbeats@dash',
+    dashHeartbeatsPluginId,
     {
       kind: 'github-file',
       repository: 'Good-Ground-Collective/dash',

@@ -34,12 +34,13 @@ export class ScratchState {
   readonly directory: string;
   readonly config: HooksConfig;
 
-  constructor() {
+  constructor(pluginRoot?: string) {
     this.directory = mkdtempSync(path.join(tmpdir(), 'dash-hooks-'));
     this.config = new HooksConfig({
       stateDirectory: this.directory,
       mailboxRoot: path.join(this.directory, 'mailbox'),
       machine: 'test-machine',
+      pluginRoot,
     });
   }
 
