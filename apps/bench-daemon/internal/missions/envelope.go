@@ -9,19 +9,19 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
-// envelope builds the mission.status message for a snapshot read from stdout.
-// The snapshot is decoded into the generated struct, which drops fields the
-// standards do not know and enforces the rest of the schema, and the finished
-// message is decoded again as Mission Control reads it, so nothing is sent that
-// would be refused. Local paths in its free text are replaced first, because the
-// candidate clone paths flight-rules prints must not leave the machine. A snapshot taken over another scope than the record's is
+// envelope builds the mission.status message for a snapshot read from stdout. The
+// snapshot is decoded into the generated struct, which drops fields the standards do not
+// know and enforces the rest of the schema, and the finished message is decoded again as
+// Mission Control reads it, so nothing is sent that would be refused. Local paths in its
+// free text are replaced first, because the candidate clone paths flight-rules prints
+// must not leave the machine. A snapshot taken over another scope than the record's is
 // refused too, as Mission Control refuses it.
 func envelope(record Record, stdout []byte, now time.Time) (standards.MissionStatusV1, error) {
 	var status standards.MissionStatusV1PayloadStatus
 	if err := json.Unmarshal(stdout, &status); err != nil {
 		return standards.MissionStatusV1{}, fmt.Errorf("not a version 1 mission status: %w", err)
 	}
-	status.RedactLocalPaths()
+	standards.RedactStatusLocalPaths(&status)
 	if string(status.Scope.Kind) != record.Kind || status.Scope.ID != record.ID {
 		return standards.MissionStatusV1{}, fmt.Errorf("status is for %s %s, not %s %s", status.Scope.Kind, status.Scope.ID, record.Kind, record.ID)
 	}

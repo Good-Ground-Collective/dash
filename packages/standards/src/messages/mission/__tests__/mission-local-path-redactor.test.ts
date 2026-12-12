@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { StatusMessages } from '#src/messages/mission/__tests__/support/status-messages.js';
-import { MissionLocalPaths } from '#src/messages/mission/mission-local-paths.js';
+import { MissionLocalPathRedactor } from '#src/messages/mission/mission-local-path-redactor.js';
 
 const cases = z
   .array(
@@ -19,15 +19,15 @@ const cases = z
     ),
   );
 
-const redactor = new MissionLocalPaths();
+const redactor = new MissionLocalPathRedactor();
 
-describe('MissionLocalPaths text', () => {
+describe('MissionLocalPathRedactor text', () => {
   it.each(cases)('redacts $name', ({ input, expected }) => {
     expect(redactor.redactText(input)).toBe(expected);
   });
 });
 
-describe('MissionLocalPaths status', () => {
+describe('MissionLocalPathRedactor status', () => {
   const ambiguous = StatusMessages.fixture('flight-rules-ambiguous-clone');
 
   it('leaves no local path in the ambiguous clone capture', () => {
@@ -54,6 +54,53 @@ describe('MissionLocalPaths status', () => {
     expect(redacted.scope).toEqual(status.scope);
     expect(redacted.counts).toEqual(status.counts);
   });
+});
+
+describe('MissionLocalPathRedactor settle reasons and justifications', () => {
+  it('redacts a path in a settle reason and in a cross-epic justification', () => {
+    const settled = StatusMessages.fixture('flight-rules-initiative-settled');
+    const { run, ...rest } = settled.payload.status;
+    const status = {
+      ...rest,
+      run: {
+        ...run!,
+        settled: run!.settled.map((entry) => ({
+          ...entry,
+          reason: 'gave up on /Users/a/Client Work/api',
+        })),
+      },
+      crossEpicEdges: [
+        {
+          ticket: '9',
+          ticketEpic: '41',
+          blockedBy: '7',
+          blockerEpic: '42',
+          justification: 'shares ~/Developer/api',
+        },
+        {
+          ticket: '10',
+          ticketEpic: '41',
+          blockedBy: '8',
+          blockerEpic: '42',
+          justification: null,
+        },
+      ],
+    };
+    const redacted = redactor.redactStatus(status);
+
+    expect(redacted.run?.settled.map((entry) => entry.reason)).toEqual(
+      status.run.settled.map(() => 'gave up on [local path]'),
+    );
+    expect(redacted.crossEpicEdges.map((edge) => edge.justification)).toEqual([
+      'shares [local path]',
+      null,
+    ]);
+    expect(redactor.redactStatus({ ...rest, run: null }).run).toBeNull();
+  });
+});
+
+describe('MissionLocalPathRedactor copies', () => {
+  const ambiguous = StatusMessages.fixture('flight-rules-ambiguous-clone');
 
   it('does not change the status it was given, and adds no repositories to one without', () => {
     const before = JSON.stringify(ambiguous.payload.status);

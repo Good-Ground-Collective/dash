@@ -156,6 +156,9 @@ export const missionBaseLimit = 50;
 /** The most repositories a status lists. */
 export const missionRepositoryLimit = 100;
 
+/** The longest repository name in a status's repositories list, as flight-rules bounds it. */
+export const missionRepositoryEntryLength = 200;
+
 /** The longest local clone path, in characters. */
 export const missionClonePathLength = 4096;
 

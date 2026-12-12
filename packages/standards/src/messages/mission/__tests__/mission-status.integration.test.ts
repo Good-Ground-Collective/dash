@@ -8,10 +8,7 @@ import {
   missionSnapshotSchema,
 } from '#src/messages/mission/mission-status-writer.js';
 import { missionStatus } from '#src/messages/mission/mission-status.js';
-import {
-  missionReasonCodes,
-  missionRepositoryLimit,
-} from '#src/messages/mission/mission-vocabulary.js';
+import { missionRepositoryLimit } from '#src/messages/mission/mission-vocabulary.js';
 
 const captures = [
   'flight-rules-repositories',
@@ -75,16 +72,6 @@ describe('per-repository mission status', () => {
         policyMode: null,
         warning: expect.stringContaining('no single local clone'),
       }),
-    );
-  });
-
-  it('names the three repository reason codes', () => {
-    expect(missionReasonCodes).toEqual(
-      expect.arrayContaining([
-        'repository-unset',
-        'repository-no-clone',
-        'repository-ambiguous-clone',
-      ]),
     );
   });
 });

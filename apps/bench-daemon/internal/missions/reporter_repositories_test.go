@@ -35,7 +35,7 @@ func TestReporterSendsRepositoriesWithoutClonePathsOrLocalPaths(t *testing.T) {
 			}
 			sent, err := json.Marshal(b.server.MissionReports()[0])
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("encode the report: %v", err)
 			}
 			for _, forbidden := range []string{"clonePath", "/private/tmp", "/Users/"} {
 				if strings.Contains(string(sent), forbidden) {
@@ -60,6 +60,15 @@ func TestReporterRedactsTheCandidateClonePathsOfAnAmbiguousClone(t *testing.T) {
 	stop()
 
 	status := b.server.MissionReports()[0].Payload.Status
+	if len(status.AwaitingHuman) == 0 {
+		t.Fatalf("awaitingHuman = %d items, want at least 1", len(status.AwaitingHuman))
+	}
+	if len(status.AwaitingHuman[0].Reasons) == 0 {
+		t.Fatalf("awaitingHuman[0] has no reasons")
+	}
+	if len(status.Repositories) != 1 {
+		t.Fatalf("repositories = %d entries, want 1", len(status.Repositories))
+	}
 	want := "Good-Ground-Collective/dash has no single local clone: [local path], [local path]"
 	if got := status.AwaitingHuman[0].Reasons[0].Detail; got != want {
 		t.Errorf("reason detail = %q, want %q", got, want)

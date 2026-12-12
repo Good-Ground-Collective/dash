@@ -13,7 +13,7 @@ func TestRedactLocalPathsMatchesTheSharedCases(t *testing.T) {
 		Expected string `json:"expected"`
 	}
 	if err := json.Unmarshal(readFile(t, "../fixtures/local-paths/cases.json"), &cases); err != nil {
-		t.Fatal(err)
+		t.Fatalf("decode the shared cases: %v", err)
 	}
 	if len(cases) == 0 {
 		t.Fatal("no cases")
@@ -28,19 +28,19 @@ func TestRedactLocalPathsMatchesTheSharedCases(t *testing.T) {
 	}
 }
 
-func TestMissionStatusRedactLocalPathsCleansTheAmbiguousCapture(t *testing.T) {
+func TestRedactStatusLocalPathsCleansTheAmbiguousCapture(t *testing.T) {
 	var message MissionStatusV1
 	data := readFile(t, "../fixtures/mission.status.v1/valid/flight-rules-ambiguous-clone.json")
 	if err := json.Unmarshal(data, &message); err != nil {
-		t.Fatal(err)
+		t.Fatalf("decode the ambiguous clone capture: %v", err)
 	}
 	message.Payload.Status.Warnings = []string{"could not look for a clone: open /Users/a/x"}
 
-	message.Payload.Status.RedactLocalPaths()
+	RedactStatusLocalPaths(&message.Payload.Status)
 
 	encoded, err := json.Marshal(message)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("encode the redacted message: %v", err)
 	}
 	if strings.Contains(string(encoded), "/private/tmp") || strings.Contains(string(encoded), "/Users/a") {
 		t.Errorf("a local path survived: %s", encoded)
@@ -51,5 +51,35 @@ func TestMissionStatusRedactLocalPathsCleansTheAmbiguousCapture(t *testing.T) {
 	}
 	if got := *message.Payload.Status.Repositories[0].Warning; got != want {
 		t.Errorf("warning = %q, want %q", got, want)
+	}
+}
+
+func TestRedactStatusLocalPathsCleansSettleReasonsAndJustifications(t *testing.T) {
+	var message MissionStatusV1
+	data := readFile(t, "../fixtures/mission.status.v1/valid/flight-rules-initiative-settled.json")
+	if err := json.Unmarshal(data, &message); err != nil {
+		t.Fatalf("decode the settled capture: %v", err)
+	}
+	status := &message.Payload.Status
+	if status.Run == nil || len(status.Run.Settled) == 0 {
+		t.Fatal("the capture has no settled items")
+	}
+	status.Run.Settled[0].Reason = "gave up on /Users/a/Client Work/api"
+	justification := "shares ~/Developer/api"
+	status.CrossEpicEdges = []MissionStatusV1PayloadStatusCrossEpicEdgesElem{
+		{Justification: &justification},
+		{},
+	}
+
+	RedactStatusLocalPaths(status)
+
+	if got := status.Run.Settled[0].Reason; got != "gave up on [local path]" {
+		t.Errorf("settle reason = %q, want a redacted path", got)
+	}
+	if got := *status.CrossEpicEdges[0].Justification; got != "shares [local path]" {
+		t.Errorf("justification = %q, want a redacted path", got)
+	}
+	if status.CrossEpicEdges[1].Justification != nil {
+		t.Errorf("a null justification became %q", *status.CrossEpicEdges[1].Justification)
 	}
 }

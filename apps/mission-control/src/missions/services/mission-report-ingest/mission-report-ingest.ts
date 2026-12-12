@@ -1,5 +1,5 @@
 import {
-  MissionLocalPaths,
+  MissionLocalPathRedactor,
   type MissionStatus,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
@@ -35,12 +35,19 @@ export interface MissionReportIngest {
   }): Promise<MissionReportResult>;
 }
 
-/** Stores mission reports, with every local path in their free text replaced, because a relay that predates the redaction may still send them, and,  once a newer one has committed, announces `mission.updated` to the key's owner. A failed announcement is logged and never fails the report. */
+/**
+ * Stores mission reports and, once a newer one has committed, announces `mission.updated`
+ * to the key's owner. A failed announcement is logged and never fails the report.
+ *
+ * Every local path in the free text of a report is replaced before it is stored: reason
+ * details, repository warnings, warnings, settle reasons and cross-epic justifications.
+ * A relay that predates the redaction may still send them.
+ */
 export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly updates: MissionUpdates;
-  private readonly localPaths = new MissionLocalPaths();
+  private readonly pathRedactor = new MissionLocalPathRedactor();
 
   constructor(props: z.input<typeof publishingMissionReportIngestPropsSchema>) {
     const parsed = publishingMissionReportIngestPropsSchema.parse(props);
@@ -102,7 +109,7 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
       ...report,
       payload: {
         ...payload,
-        status: this.localPaths.redactStatus(status),
+        status: this.pathRedactor.redactStatus(status),
       },
     };
   }

@@ -88,5 +88,45 @@
     "name": "text with nothing to redact",
     "input": "",
     "expected": ""
+  },
+  {
+    "name": "a clone path with a space in a folder name, and the one after it",
+    "input": "acme/api has no single local clone: /Users/a/Client Work/api, /Users/a/b/api",
+    "expected": "acme/api has no single local clone: [local path], [local path]"
+  },
+  {
+    "name": "a Windows path with a space",
+    "input": "C:\\Users\\Jane Doe\\Developer\\api",
+    "expected": "[local path]"
+  },
+  {
+    "name": "a path followed by words and a slashed name",
+    "input": "(/x/web is a clone of github.com/someone/web, not acme/web)",
+    "expected": "([local path] is a clone of github.com/someone/web, not acme/web)"
+  },
+  {
+    "name": "a path followed by plain words",
+    "input": "open /Users/a/x for reading",
+    "expected": "open [local path] for reading"
+  },
+  {
+    "name": "a path followed by a url",
+    "input": "/Users/a/x https://github.com/acme/api/pull/3",
+    "expected": "[local path] https://github.com/acme/api/pull/3"
+  },
+  {
+    "name": "a path followed by a sentence",
+    "input": "/Users/a/x is not a main checkout with an origin remote",
+    "expected": "[local path] is not a main checkout with an origin remote"
+  },
+  {
+    "name": "a path after a tab",
+    "input": "clone:\t/Users/a/x",
+    "expected": "clone:\t[local path]"
+  },
+  {
+    "name": "a path after a no-break space",
+    "input": "clone:\u00a0/Users/a/x",
+    "expected": "clone:\u00a0[local path]"
   }
 ]

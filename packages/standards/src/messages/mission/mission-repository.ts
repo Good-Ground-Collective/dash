@@ -3,13 +3,14 @@ import { z } from 'zod';
 import {
   missionClonePathLength,
   missionPolicyModes,
+  missionRepositoryEntryLength,
   missionRepositorySignals,
   missionWarningLength,
 } from '#src/messages/mission/mission-vocabulary.js';
 
 /** Where one repository's pull requests and merge policy were read from. */
 export const missionRepositorySchema = z.object({
-  repository: z.string().min(1).max(200),
+  repository: z.string().min(1).max(missionRepositoryEntryLength),
   clonePath: z
     .string()
     .max(missionClonePathLength)
