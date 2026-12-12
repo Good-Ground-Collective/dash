@@ -15,6 +15,10 @@ const matrix = {
       latestCommand: null,
     },
   ],
+  actions: [
+    { id: 'bench-daemon', latestCommand: null },
+    { id: 'claude-plugins', latestCommand: null },
+  ],
 };
 
 class RecordingFetch {
@@ -100,5 +104,16 @@ describe('HttpHarnessUpdates', () => {
       status: 403,
       code: 'BENCH_HARNESS_UPDATE_NOT_GRANTED',
     });
+  });
+});
+
+describe('HttpHarnessUpdates actions', () => {
+  it('reads a matrix from a Mission Control that sends no actions as having none', async () => {
+    const { actions: _sent, ...older } = matrix;
+    const recording = new RecordingFetch(() => Response.json(older));
+
+    const read = await recording.client().matrix({ benchId: 'studio-mac' });
+
+    expect(read.actions).toEqual([]);
   });
 });

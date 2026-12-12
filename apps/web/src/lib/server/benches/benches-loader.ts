@@ -1,6 +1,7 @@
 import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { BenchState } from '#lib/api/benches/bench-state-contracts.ts';
+import type { BenchTooling } from '#lib/api/benches/bench-tooling-contracts.ts';
 import type { BenchSettings } from '#lib/api/benches/bench-settings-contracts.ts';
 import type { BenchHarnessMatrix } from '#lib/api/benches/harness-updates-contracts.ts';
 import { type BenchReads, HttpBenches } from '#lib/api/benches/http-benches.ts';
@@ -18,6 +19,10 @@ import {
 } from '#lib/server/auth-page-loader.ts';
 import { MissionControlBenchSettingsLoader } from '#lib/server/benches/bench-settings-loader.ts';
 import {
+  type BenchToolingReader,
+  MissionControlBenchToolingReader,
+} from '#lib/server/benches/bench-tooling-reader.ts';
+import {
   type HarnessUpdatesReader,
   MissionControlHarnessUpdatesReader,
 } from '#lib/server/benches/harness-updates-reader.ts';
@@ -34,6 +39,8 @@ export interface BenchesPageData {
   benches: BenchOverviewsState;
   /** Each bench's harnesses with their latest versions and updates, by bench id. A bench Mission Control didn't send them for has none. */
   harnessUpdates: Record<string, BenchHarnessMatrix>;
+  /** Each bench's daemon and plugin versions against the latest, by bench id. A bench Mission Control didn't send them for has none. */
+  tooling: Record<string, BenchTooling>;
 }
 
 export type BenchPageEvent = AuthPageLoadEvent &
@@ -43,6 +50,8 @@ export interface BenchPageData {
   benchId: string;
   benches: BenchOverviewsState;
   harnessUpdates: Record<string, BenchHarnessMatrix>;
+  /** The bench's daemon and plugin versions against the latest. `null` when Mission Control didn't send them. */
+  tooling: BenchTooling | null;
   /** What the bench watches. `null` when Mission Control didn't send it. */
   settings: BenchSettings | null;
 }
@@ -60,10 +69,14 @@ export interface BenchesLoader {
 export class MissionControlBenchesLoader implements BenchesLoader {
   private readonly apiBaseUrl: string;
   private readonly harnessUpdates: HarnessUpdatesReader;
+  private readonly tooling: BenchToolingReader;
 
   constructor(props: BenchesLoaderProps) {
     this.apiBaseUrl = benchesLoaderPropsSchema.parse(props).apiBaseUrl;
     this.harnessUpdates = new MissionControlHarnessUpdatesReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
+    this.tooling = new MissionControlBenchToolingReader({
       apiBaseUrl: this.apiBaseUrl,
     });
   }
@@ -73,16 +86,18 @@ export class MissionControlBenchesLoader implements BenchesLoader {
   ): Promise<BenchesPageData> => {
     await this.signedIn(event);
     const benches = await this.overviews(event);
-    return {
-      benches,
-      harnessUpdates: await this.harnessUpdates.read({
-        fetch: event.fetch,
-        benchIds:
-          benches.status === 'loaded'
-            ? benches.benches.map(({ state }) => state.benchId)
-            : [],
-      }),
+    const read = {
+      fetch: event.fetch,
+      benchIds:
+        benches.status === 'loaded'
+          ? benches.benches.map(({ state }) => state.benchId)
+          : [],
     };
+    const [harnessUpdates, tooling] = await Promise.all([
+      this.harnessUpdates.read(read),
+      this.tooling.read(read),
+    ]);
+    return { benches, harnessUpdates, tooling };
   };
 
   readonly read = (event: AuthPageLoadEvent): Promise<BenchOverviewsState> =>
@@ -120,16 +135,20 @@ export class MissionControlBenchesLoader implements BenchesLoader {
       };
     }
 
+    const read = { fetch: event.fetch, benchIds: [benchId] };
+    const [harnessUpdates, tooling] =
+      benches.status === 'loaded'
+        ? await Promise.all([
+            this.harnessUpdates.read(read),
+            this.tooling.read(read),
+          ])
+        : [{}, {}];
+
     return {
       benchId,
       benches,
-      harnessUpdates:
-        benches.status === 'loaded'
-          ? await this.harnessUpdates.read({
-              fetch: event.fetch,
-              benchIds: [benchId],
-            })
-          : {},
+      harnessUpdates,
+      tooling: tooling[benchId] ?? null,
       settings:
         settings.status === 'loaded'
           ? (settings.benches.find((bench) => bench.benchId === benchId) ??

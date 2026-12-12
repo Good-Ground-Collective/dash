@@ -7,9 +7,10 @@ import { PushStub } from '#support/push/push-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 
 const completeUpdatePath = '/api/benches/__stub/complete-update';
+const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions) and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
+/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`. */
 export class ApiStubs {
   private readonly push = new PushStub();
   private readonly benches = new BenchesStub();
@@ -65,8 +66,7 @@ export class ApiStubs {
     }
 
     const method = props.request.method ?? 'GET';
-    if (method === 'POST' && pathname === completeUpdatePath) {
-      this.benchReports.applyHarnessVersions(this.benches.completeUpdates());
+    if (method === 'POST' && this.finishUpdates(pathname)) {
       StubRequest.respond({
         response: props.response,
         answer: { status: 204, body: null },
@@ -90,5 +90,17 @@ export class ApiStubs {
       });
     StubRequest.respond({ response: props.response, answer });
     return true;
+  }
+
+  private finishUpdates(pathname: string): boolean {
+    if (pathname === completeUpdatePath) {
+      this.benchReports.applyHarnessVersions(this.benches.completeUpdates());
+      return true;
+    }
+    if (pathname === failUpdatePath) {
+      this.benches.failUpdates();
+      return true;
+    }
+    return false;
   }
 }

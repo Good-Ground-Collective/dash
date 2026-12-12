@@ -19,6 +19,9 @@ export interface HarnessUpdateStatus {
   unfinished: boolean;
 }
 
+/** The ids of the updates that are not a harness. They are asked for by the same request, and they run without waiting for an agent to finish. */
+export type BenchUpdateActionId = 'bench-daemon' | 'claude-plugins';
+
 /** What the harness version matrix offers beside one harness on one bench. */
 export interface HarnessUpdateControl {
   /** Whether to offer the Update button: the bench may be updated, Dash can update this harness, Mission Control doesn't find it current and neither does the live version, and no update of it is unfinished. */
@@ -63,11 +66,35 @@ export class BenchHarnessView {
 
   /** Whether any update is still pending or running, so the page should look again soon. */
   get hasUnfinishedUpdate(): boolean {
-    return Object.values(this.matrices).some((matrix) =>
-      matrix.harnesses.some((harness) =>
-        this.unfinished(harness.latestCommand),
-      ),
+    return Object.values(this.matrices).some(
+      (matrix) =>
+        matrix.harnesses.some((harness) =>
+          this.unfinished(harness.latestCommand),
+        ) ||
+        matrix.actions.some((action) => this.unfinished(action.latestCommand)),
     );
+  }
+
+  /** What the bench page offers for an update action such as the daemon's: the button unless the bench may not be updated or a run is unfinished, and how the last run went. `null` when Mission Control didn't send the bench's updates. */
+  action(props: {
+    benchId: string;
+    actionId: BenchUpdateActionId;
+  }): HarnessUpdateControl | null {
+    const matrix = this.matrices[props.benchId];
+    if (matrix === undefined) return null;
+
+    const command =
+      matrix.actions.find(({ id }) => id === props.actionId)?.latestCommand ??
+      null;
+    return {
+      canRequest: matrix.canUpdate && !this.unfinished(command),
+      update:
+        command === null
+          ? null
+          : this.isAbandoned(command)
+            ? BenchHarnessView.unanswered()
+            : BenchHarnessView.status({ command, waitsForAgents: false }),
+    };
   }
 
   /** Whether Dash offers updates for this bench. A bench paired without the permission shows versions only. `null` when Mission Control didn't send the bench's harnesses. */
@@ -100,7 +127,7 @@ export class BenchHarnessView {
           ? null
           : abandoned
             ? BenchHarnessView.unanswered()
-            : BenchHarnessView.status(command),
+            : BenchHarnessView.status({ command, waitsForAgents: true }),
     };
   }
 
@@ -128,7 +155,11 @@ export class BenchHarnessView {
     };
   }
 
-  private static status(command: BenchCommandRecord): HarnessUpdateStatus {
+  private static status(props: {
+    command: BenchCommandRecord;
+    waitsForAgents: boolean;
+  }): HarnessUpdateStatus {
+    const { command } = props;
     switch (command.status) {
       case 'pending':
         return {
@@ -138,7 +169,9 @@ export class BenchHarnessView {
         };
       case 'running':
         return {
-          label: 'Updating, once agents using it finish',
+          label: props.waitsForAgents
+            ? 'Updating, once agents using it finish'
+            : 'Updating',
           detail: null,
           unfinished: true,
         };

@@ -201,6 +201,20 @@ describe('POST /api/benches/:benchId/harness-updates actions', () => {
       harnesses: [{ id: 'claude-code' }, { id: 'aider' }],
     });
   });
+
+  it('lists each action with the update last asked for, or none', async () => {
+    await served.pairStudioMac({ harnessUpdate: true, harnesses });
+    await served.requestUpdate('bench-daemon');
+
+    const matrix = await served.harnessMatrix();
+
+    expect(matrix.body).toMatchObject({
+      actions: [
+        { id: 'bench-daemon', latestCommand: { status: 'pending' } },
+        { id: 'claude-plugins', latestCommand: null },
+      ],
+    });
+  });
 });
 
 describe('POST /api/benches/:benchId/harness-updates refusals', () => {

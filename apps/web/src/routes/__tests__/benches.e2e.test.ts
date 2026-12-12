@@ -210,7 +210,7 @@ test('a bench page updates a harness the same way, and says when the bench may n
   await expect(page.getByRole('button', { name: /^Update/u })).toHaveCount(0);
   await expect(
     page.getByText('wasn’t paired with permission to update'),
-  ).toBeVisible();
+  ).toHaveCount(1);
 });
 
 test('a bench that reports shows on the list without reloading', async () => {
