@@ -24,7 +24,7 @@ describe('GithubTaskTracker initiatives', () => {
         externalId: 'PVT_1',
         url: 'https://github.com/orgs/acme/projects/1',
         level: 'initiative',
-        description: null,
+        description: 'The readme',
         engineer: null,
         title: 'Initiative 1',
         state: 'open',
@@ -36,6 +36,7 @@ describe('GithubTaskTracker initiatives', () => {
       },
       expect.objectContaining({
         externalId: 'PVT_2',
+        description: 'Only short',
         state: 'closed',
         dueDate: null,
       }),
@@ -187,8 +188,13 @@ describe('GithubTaskTracker epic fields', () => {
       externalId: 'I_10',
       url: 'https://github.com/acme/app/issues/10',
       level: 'epic',
-      description: null,
-      engineer: null,
+      description: 'Epic body',
+      engineer: {
+        name: 'Ada Lovelace',
+        avatarUrl: 'https://avatars.githubusercontent.com/u/1?s=48',
+        source: 'github-assignee',
+        inherited: false,
+      },
       title: 'Issue 10',
       state: 'open',
       statusName: 'Open',
@@ -312,4 +318,21 @@ describe('GithubTaskTracker caps', () => {
     });
     expect(github.callsTo('DashProjectEpics')).toEqual([]);
   });
+});
+
+describe('GithubTaskTracker epic merge across Projects', () => {
+  it.each([false, true])(
+    'keeps an epic’s body and assignee when a later Project lists it without them (reversed %s)',
+    async (reversed) => {
+      const snapshot = await TrackerGithub.organisation({ reversed })
+        .tracker()
+        .read(query);
+
+      const epic = snapshot.epics.find(
+        ({ externalId }) => externalId === 'I_20',
+      );
+      expect(epic?.engineer).toMatchObject({ name: 'grace' });
+      expect(epic?.description).toHaveLength(20000);
+    },
+  );
 });

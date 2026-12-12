@@ -7,7 +7,8 @@ const statusField = `status: fieldValueByName(name: "Status") {
             ... on ProjectV2ItemFieldSingleSelectValue { name }
           }`;
 
-const epicFields = `${ticketScalars} labels(first: 20) { nodes { name } }`;
+const epicFields = `${ticketScalars} body labels(first: 20) { nodes { name } }
+      assignees(first: 5) { nodes { login name avatarUrl(size: 48) } }`;
 
 const projectsDocument = `
 query DashProjects($login: String!, $first: Int!) {
@@ -16,7 +17,7 @@ query DashProjects($login: String!, $first: Int!) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
       nodes {
-        id number title url closed updatedAt
+        id number title url closed updatedAt shortDescription readme
         statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
       }
     }
@@ -30,7 +31,7 @@ query DashUserProjects($login: String!, $first: Int!) {
     projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
       pageInfo { hasNextPage }
       nodes {
-        id number title url closed updatedAt
+        id number title url closed updatedAt shortDescription readme
         statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
       }
     }
@@ -42,7 +43,7 @@ query DashProjectsById($ids: [ID!]!) {
   ${githubRateLimitFields}
   nodes(ids: $ids) {
     ... on ProjectV2 {
-      id number title url closed updatedAt
+      id number title url closed updatedAt shortDescription readme
       statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
     }
   }

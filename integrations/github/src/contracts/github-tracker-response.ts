@@ -1,6 +1,7 @@
 import type { Priority } from '@dash/integrations-core';
 import { z } from 'zod';
 
+import { githubEpicAssigneesSchema } from '#src/contracts/github-epic-assignees.ts';
 import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
 const priorityPattern = /^\s*P(?<rank>[123])\b/iu;
@@ -127,6 +128,12 @@ const epicContentSchema = z
     issueSchema.extend({
       __typename: z.literal('Issue'),
       labels: labelsSchema.nullable().transform((labels) => labels ?? noLabels),
+      body: z
+        .string()
+        .nullish()
+        .transform((body) => body ?? null)
+        .describe('The issue body as Markdown. Null when GitHub sends none.'),
+      assignees: githubEpicAssigneesSchema,
       subIssues: z.object({
         totalCount: z.int().nonnegative(),
         nodes: z.array(githubTicketNodeSchema),
@@ -200,6 +207,14 @@ const projectSchema = z
     url: z.url(),
     closed: z.boolean(),
     updatedAt: timestampSchema,
+    shortDescription: z
+      .string()
+      .nullish()
+      .transform((text) => text ?? null),
+    readme: z
+      .string()
+      .nullish()
+      .transform((text) => text ?? null),
     statusUpdates: z.object({
       nodes: z.array(z.object({ targetDate: z.iso.date().nullable() })),
     }),

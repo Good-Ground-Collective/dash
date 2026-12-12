@@ -1,6 +1,7 @@
 import {
   type Epic,
   type Initiative,
+  objectiveDescriptionMaxLength,
   stageMapping,
   type Ticket,
   type TicketActivity,
@@ -36,7 +37,10 @@ export class GithubTrackerRecords {
       externalId: project.id,
       url: project.url,
       level: 'initiative',
-      description: null,
+      description: GithubTrackerRecords.description([
+        project.readme,
+        project.shortDescription,
+      ]),
       engineer: null,
       title: project.title,
       state: project.closed ? 'closed' : 'open',
@@ -66,8 +70,8 @@ export class GithubTrackerRecords {
       externalId: issue.id,
       url: issue.url,
       level: 'epic',
-      description: null,
-      engineer: null,
+      description: GithubTrackerRecords.description([issue.body]),
+      engineer: GithubTrackerRecords.engineerOf(issue),
       title: issue.title,
       state: issue.state,
       ...GithubTrackerRecords.statusOf({
@@ -208,6 +212,39 @@ export class GithubTrackerRecords {
       });
     }
     return activity;
+  }
+
+  /** The first assignee, named by display name or else login. */
+  private static engineerOf(issue: GithubEpicIssue): Epic['engineer'] {
+    const [assignee] = issue.assignees;
+    if (assignee === undefined) {
+      return null;
+    }
+    const name = assignee.name?.trim();
+    return {
+      name: name === undefined || name === '' ? assignee.login : name,
+      avatarUrl: assignee.avatarUrl,
+      source: 'github-assignee',
+      inherited: false,
+    };
+  }
+
+  /** The first text that is not blank, cut to the description limit; null when every text is missing or blank. */
+  private static description(texts: readonly (string | null)[]): string | null {
+    const text = texts.find(
+      (candidate): candidate is string =>
+        candidate !== null && candidate.trim() !== '',
+    );
+    return text === undefined ? null : GithubTrackerRecords.truncated(text);
+  }
+
+  /** Cut to the description limit without leaving half of a surrogate pair at the end. */
+  private static truncated(text: string): string {
+    const cut = text.slice(0, objectiveDescriptionMaxLength);
+    const last = cut.charCodeAt(cut.length - 1);
+    return cut.length < text.length && last >= 0xd800 && last <= 0xdbff
+      ? cut.slice(0, -1)
+      : cut;
   }
 
   private static latest(timestamps: readonly string[]): string {
