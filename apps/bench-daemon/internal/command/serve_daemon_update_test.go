@@ -30,7 +30,11 @@ func firstResult(t *testing.T, server *dashtest.Server) commandResult {
 	t.Helper()
 
 	var result commandResult
-	if err := json.Unmarshal(server.CommandResults()[0], &result); err != nil {
+	results := server.CommandResults()
+	if len(results) == 0 {
+		t.Fatalf("no command result reported, want one")
+	}
+	if err := json.Unmarshal(results[0], &result); err != nil {
 		t.Fatalf("result is not JSON: %v", err)
 	}
 	return result

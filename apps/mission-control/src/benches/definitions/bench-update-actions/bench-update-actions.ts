@@ -5,7 +5,7 @@
  * daemon's compiled table decides what each runs, and their results never enter a bench's harness
  * list.
  */
-export const benchUpdateActions = new Set<string>([
+export const benchUpdateActions: ReadonlySet<string> = new Set([
   'bench-daemon',
   'claude-plugins',
 ]);

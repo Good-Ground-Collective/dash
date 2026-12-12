@@ -149,6 +149,7 @@ func TestRestartsOnlyOnceDashHasTakenTheResultOfADaemonUpdate(t *testing.T) {
 	b := newBench(t)
 	daemon := &fakeDaemon{service: true, update: harnessupdate.DaemonUpdate{Version: "0.3.0", Replaced: true}}
 	link := newFakeLink(dash.CommandBatch{Commands: []dash.Command{command("c1", "bench-daemon")}})
+	link.taken = func() { daemon.events = append(daemon.events, "reported") }
 	link.reportErrs = []error{errors.New("Dash is down")}
 
 	results := runFor(t, b.actionUpdater(link, daemon), link, 1)
@@ -156,7 +157,7 @@ func TestRestartsOnlyOnceDashHasTakenTheResultOfADaemonUpdate(t *testing.T) {
 	if len(results) != 1 || results[0].Payload.CommandID != "c1" {
 		t.Fatalf("results = %+v, want the kept result for c1 delivered once Dash is back", results)
 	}
-	if diff := cmp.Diff([]string{"update", "restart"}, daemon.events); diff != "" {
+	if diff := cmp.Diff([]string{"update", "reported", "restart"}, daemon.events); diff != "" {
 		t.Errorf("order of events (-want +got):\n%s", diff)
 	}
 	if daemon.updates != 1 {
