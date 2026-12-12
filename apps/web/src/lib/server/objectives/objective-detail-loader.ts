@@ -5,6 +5,7 @@ import type {
   InitiativeObjective,
 } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
@@ -56,6 +57,8 @@ export interface ObjectiveDetailPageData {
   mission: ObjectiveMissionReport | null;
   /** What the person's agents published and wait on for the objective's tickets. Empty when the read failed. */
   activity: ObjectiveActivity;
+  /** The engineer and description Mission Control stored for the objective. `null` when the read failed, so the page can tell an unknown engineer from none. */
+  profile: ObjectiveProfile | null;
 }
 
 const noActivity: ObjectiveActivity = { artifacts: [], waiting: [] };
@@ -92,13 +95,14 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const [read, mission, activity] = await Promise.all([
+    const [read, mission, activity, profile] = await Promise.all([
       this.reads.everyObjective(event),
       this.mission(event, id),
       this.activity(event, id),
+      this.profile(event, id),
     ]);
     if (read.status === 'failed') {
-      return { detail: { status: 'failed' }, mission: null, activity };
+      return { detail: { status: 'failed' }, mission: null, activity, profile };
     }
 
     const objective = ObjectiveDetail.find({
@@ -110,8 +114,26 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       detail: { status: 'loaded', objective },
       mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
       activity,
+      profile,
     };
   };
+
+  private async profile(
+    event: ObjectiveDetailPageEvent,
+    id: string,
+  ): Promise<ObjectiveProfile | null> {
+    try {
+      return await new HttpObjectives({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+      }).detail({ id });
+    } catch (error) {
+      console.warn(
+        `Mission Control did not send the detail of ${id}: ${String(error)}`,
+      );
+      return null;
+    }
+  }
 
   private async activity(
     event: ObjectiveDetailPageEvent,

@@ -31,6 +31,7 @@ class DetailVisit {
       answer?: () => Response;
       mission?: () => Response;
       activity?: () => Response;
+      profile?: () => Response;
     },
   ) {}
 
@@ -46,6 +47,12 @@ class DetailVisit {
           return (
             this.props.activity ??
             (() => Response.json({ artifacts: [], waiting: [] }))
+          )();
+        }
+        if (url.pathname.endsWith('/detail')) {
+          return (
+            this.props.profile ??
+            (() => Response.json({ description: null, engineer: null }))
           )();
         }
         if (url.pathname.endsWith('/mission')) {
@@ -112,6 +119,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
       detail: { status: 'failed' },
       mission: null,
       activity: { artifacts: [], waiting: [] },
+      profile: { description: null, engineer: null },
     });
   });
 
@@ -235,6 +243,44 @@ describe('MissionControlObjectiveDetailLoader activity', () => {
 
     expect(data.detail.status).toBe('loaded');
     expect(data.activity).toEqual({ artifacts: [], waiting: [] });
+    expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader profile', () => {
+  const engineer = {
+    name: 'Grace Hopper',
+    avatarUrl: null,
+    source: 'jira-epic',
+    inherited: false,
+  };
+
+  it('reads the stored engineer and description alongside the objectives', async () => {
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      profile: () => Response.json({ description: '# Why', engineer }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.profile).toEqual({ description: '# Why', engineer });
+    expect(visit.queries).toContain('/objectives/E_1/detail');
+  });
+
+  it('marks the profile unread when the detail read fails, without failing the page', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        profile: () => new Response('down', { status: 503 }),
+      }).event,
+    );
+
+    expect(data.detail.status).toBe('loaded');
+    expect(data.profile).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
   });
 });

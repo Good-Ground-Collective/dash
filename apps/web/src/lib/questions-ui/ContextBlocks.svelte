@@ -2,11 +2,11 @@
   import type { ContextBlock } from '#lib/questions/context-markdown-types.ts';
   import ContextInline from '#lib/questions-ui/ContextInline.svelte';
 
-  /** An agent's paragraphs and lists, spaced apart. */
+  /** An agent's paragraphs and lists, spaced apart. The `context-blocks` data-part marks the block list; the objective profile e2e driver measures its children, so keep that hook. */
   let { blocks }: { blocks: readonly ContextBlock[] } = $props();
 </script>
 
-<div class="blocks">
+<div class="blocks" data-part="context-blocks">
   {#each blocks as block, index (index)}
     {#if block.kind === 'paragraph'}
       <p><ContextInline runs={block.children} /></p>

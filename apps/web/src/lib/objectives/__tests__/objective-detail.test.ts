@@ -268,3 +268,50 @@ describe('ObjectiveDetail.find', () => {
     expect(ObjectiveDetail.find({ initiatives, id: 'nope' })).toBeNull();
   });
 });
+
+const engineer = {
+  name: 'Grace Hopper',
+  avatarUrl: 'https://avatars.example.test/grace.png',
+  source: 'jira-epic',
+  inherited: false,
+} as const;
+
+describe('ObjectiveDetail profile', () => {
+  const objective = SampleObjectives.epic();
+
+  it('carries the stored engineer and description to the page', () => {
+    const detail = new ObjectiveDetail({
+      objective,
+      profile: { description: 'Why', engineer },
+    });
+
+    expect(detail.engineer?.name).toBe('Grace Hopper');
+    expect(detail.description).toBe('Why');
+  });
+
+  it('treats an omitted profile as unread, showing neither engineer nor description', () => {
+    const detail = new ObjectiveDetail({ objective });
+
+    expect(detail.profileRead).toBe(false);
+    expect(detail.engineer).toBeNull();
+    expect(detail.description).toBeNull();
+  });
+
+  it('treats a failed detail read as unread, showing neither engineer nor description', () => {
+    const detail = new ObjectiveDetail({ objective, profile: null });
+
+    expect(detail.profileRead).toBe(false);
+    expect(detail.engineer).toBeNull();
+    expect(detail.description).toBeNull();
+  });
+
+  it('treats a read with no engineer as read, so the header says No engineer', () => {
+    const detail = new ObjectiveDetail({
+      objective,
+      profile: { description: null, engineer: null },
+    });
+
+    expect(detail.profileRead).toBe(true);
+    expect(detail.engineer).toBeNull();
+  });
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type {
   EpicObjective,
@@ -12,6 +13,10 @@ import {
   ObjectiveActivityRows,
   type ObjectiveWaitingRow,
 } from '#lib/objectives/objective-activity-rows.ts';
+import {
+  type ObjectiveEngineerView,
+  ObjectiveProfileView,
+} from '#lib/objectives/profile/objective-profile-view.ts';
 import {
   type ObjectiveField,
   ObjectiveRows,
@@ -96,6 +101,13 @@ export const objectiveDetailPropsSchema = z.object({
     .describe(
       'What the person’s agents published for the objective’s tickets and wait on them for.',
     ),
+  profile: z
+    .custom<ObjectiveProfile>()
+    .nullable()
+    .default(null)
+    .describe(
+      'The engineer and description Mission Control stored; omitted or `null` when the read failed or was not made, so the engineer and description are unread.',
+    ),
 });
 
 export type ObjectiveDetailProps = z.input<typeof objectiveDetailPropsSchema>;
@@ -116,9 +128,16 @@ export class ObjectiveDetail {
   readonly artifactsHeading: ObjectiveArtifactsHeading;
   /** The questions that wait on the person for this objective's tickets, newest first. */
   readonly waiting: ObjectiveWaitingRow[];
+  /** False when Mission Control's detail read failed, so the engineer and description are unknown rather than empty. */
+  readonly profileRead: boolean;
+  /** `null` when the tracker names no engineer, or the profile was not read. */
+  readonly engineer: ObjectiveEngineerView | null;
+  /** Markdown, or `null` when the tracker has none or only blank text. */
+  readonly description: string | null;
 
   constructor(props: ObjectiveDetailProps) {
-    const { objective, activity } = objectiveDetailPropsSchema.parse(props);
+    const { objective, activity, profile } =
+      objectiveDetailPropsSchema.parse(props);
     const row = ObjectiveRows.of(objective);
     const lists = ObjectiveDetail.ticketLists(objective);
 
@@ -137,6 +156,11 @@ export class ObjectiveDetail {
     this.artifacts = ObjectiveActivityRows.artifacts(activity);
     this.artifactsHeading = ObjectiveActivityRows.heading(activity);
     this.waiting = ObjectiveActivityRows.waiting(activity);
+    this.profileRead = profile !== null;
+    this.engineer =
+      profile === null ? null : ObjectiveProfileView.engineer(profile);
+    this.description =
+      profile === null ? null : ObjectiveProfileView.description(profile);
   }
 
   /** The objective with this tracker node id: an initiative, else the first epic that has it, since an epic can sit under several initiatives. */

@@ -2,17 +2,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { StubRequest } from '#support/stub-request.ts';
 import { ObjectivesFilterStub } from './objectives-filter-stub.ts';
-import {
-  acmeConnectionId,
-  ObjectivesItems,
-  type StubObjective,
-  type StubOverlay,
-} from './objectives-items.ts';
+import { acmeConnectionId, ObjectivesItems } from './objectives-items.ts';
 import { ObjectivesAgentWorkStub } from './activity/objectives-agent-work-stub.ts';
 import { ObjectivesOrphansStub } from './objectives-orphans-stub.ts';
-import type { TaskRestager } from '#support/objectives/stub-objective-types.ts';
+import type {
+  StubObjective,
+  StubOverlay,
+  TaskRestager,
+} from '#support/objectives/stub-objective-types.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
+import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
 import { ScenarioObjectivesItems } from './scenario-objectives-items.ts';
 
@@ -54,10 +54,9 @@ interface StubJson {
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
- * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
+ * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`, `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
  * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
- * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if
- * someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
+ * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
  * out, `ObjectivesAgentWorkStub` serves its mission over the passkeys epic and its artifacts and waiting questions over
  * the Public launch initiative, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
@@ -180,6 +179,7 @@ export class ObjectivesStub {
 
   private hook(props: { url: URL; signedIn: boolean }): StubJson | null {
     return (
+      ObjectivesDetailItems.answer(props.url) ??
       this.orphans.hook(props.url) ??
       this.statusStages.hook(props.url) ??
       this.agentWork.answer({ ...props, publish: this.publish })

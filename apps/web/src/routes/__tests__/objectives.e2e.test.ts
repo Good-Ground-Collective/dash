@@ -301,7 +301,7 @@ test('rings, pills and the actions button line up whatever the count or due date
   await page.goto('/');
 
   const docs = Objectives.epics('Docs refresh').getByRole('listitem');
-  await expect(docs).toHaveCount(3);
+  await expect(docs).toHaveCount(7);
   const ringNamed = (name: string) =>
     docs.filter({ has: page.getByRole('button', { name, exact: true }) });
   for (const name of [
