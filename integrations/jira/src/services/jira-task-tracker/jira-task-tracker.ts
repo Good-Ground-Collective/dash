@@ -29,6 +29,7 @@ import { JiraKeySearch } from '#src/services/jira-task-tracker/jira-key-search.t
 import {
   HttpJiraSearch,
   type JiraSearch,
+  type JiraSearchResult,
 } from '#src/services/jira-search/jira-search.ts';
 
 const keyBatchSize = 50;
@@ -66,7 +67,6 @@ export class JiraTaskTracker implements TaskTracker {
   private readonly followedKeys: readonly string[];
   private readonly jira: JiraSearch;
   private readonly fieldLookup: JiraFieldLookup;
-  private readonly keySearch: JiraKeySearch;
 
   constructor(props: z.input<typeof jiraTaskTrackerPropsSchema>) {
     const valid = jiraTaskTrackerPropsSchema.parse(props);
@@ -74,7 +74,6 @@ export class JiraTaskTracker implements TaskTracker {
     this.followedKeys = valid.followedKeys;
     this.jira = new HttpJiraSearch(valid);
     this.fieldLookup = new HttpJiraFieldLookup(valid);
-    this.keySearch = new JiraKeySearch({ jira: this.jira });
   }
 
   /** The followed keys the most recent successful read skipped. Replaced whole when a read completes, so it is never a partial list. */
@@ -99,7 +98,8 @@ export class JiraTaskTracker implements TaskTracker {
     const fieldIds = await this.fieldLookup.engineerFields();
     const searchFields = JiraObjectiveSearchFields.of(fieldIds);
 
-    const followed = await this.keySearch.search({
+    const followed = await JiraKeySearch.search({
+      jira: this.jira,
       keys: this.followedKeys,
       fields: searchFields,
       dropped,
@@ -125,8 +125,7 @@ export class JiraTaskTracker implements TaskTracker {
       ideaIdsByEpic: gathered.ideaIdsByEpic,
       ideas,
       fieldIds,
-      readIdeas: (keys) =>
-        this.keySearch.search({ keys, fields: searchFields, dropped: [] }),
+      readIdeas: (keys) => this.readUnfollowedIdeas({ keys, searchFields }),
     });
     gathered.truncated ||= truncated;
     const epics = this.epics({ gathered, tickets, engineers });
@@ -140,6 +139,18 @@ export class JiraTaskTracker implements TaskTracker {
       truncated: gathered.truncated,
       droppedKeys: dropped,
     };
+  }
+
+  private readUnfollowedIdeas(props: {
+    keys: readonly string[];
+    searchFields: readonly string[];
+  }): Promise<JiraSearchResult> {
+    return JiraKeySearch.search({
+      jira: this.jira,
+      keys: props.keys,
+      fields: props.searchFields,
+      dropped: [],
+    });
   }
 
   private async readIdeaEpics(props: {

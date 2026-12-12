@@ -122,6 +122,28 @@ describe('JiraMarkdown.fromDocument code blocks', () => {
   });
 });
 
+describe('JiraMarkdown.fromDocument backticks in code', () => {
+  it('fences inline code and code block lines with more backticks than the text holds', () => {
+    const inline = JiraMarkdown.fromDocument(
+      Adf.doc(Adf.paragraph(Adf.text('a`b', { type: 'code' }))),
+    );
+    const block = JiraMarkdown.fromDocument(
+      Adf.doc({ type: 'codeBlock', content: [Adf.text('x``y')] }),
+    );
+
+    expect(inline).toBe('``a`b``');
+    expect(block).toBe('```x``y```');
+  });
+
+  it('pads code that starts or ends with a backtick', () => {
+    const markdown = JiraMarkdown.fromDocument(
+      Adf.doc(Adf.paragraph(Adf.text('`a`', { type: 'code' }))),
+    );
+
+    expect(markdown).toBe('`` `a` ``');
+  });
+});
+
 describe('JiraMarkdown.fromDocument edge cases', () => {
   it('reads the text of nodes it has no rule for', () => {
     const markdown = JiraMarkdown.fromDocument(

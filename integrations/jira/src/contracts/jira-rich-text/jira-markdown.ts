@@ -1,3 +1,4 @@
+import { JiraCodeSpan } from '#src/contracts/jira-rich-text/jira-code-span.ts';
 import { JiraMarkdownLimit } from '#src/contracts/jira-rich-text/jira-markdown-limit.ts';
 import type { AdfNode } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
 
@@ -57,7 +58,7 @@ export class JiraMarkdown {
     const lines = JiraMarkdown.inline(node)
       .split('\n')
       .filter((line) => line.trim() !== '')
-      .map((line) => `\`${line}\``);
+      .map((line) => JiraCodeSpan.of(line));
     return lines.length === 0 ? [] : [lines.join('\n')];
   }
 
@@ -111,7 +112,7 @@ export class JiraMarkdown {
     marks: ReadonlySet<string>;
   }): string {
     const { text, marks } = props;
-    const coded = marks.has('code') ? `\`${text}\`` : text;
+    const coded = marks.has('code') ? JiraCodeSpan.of(text) : text;
     if (marks.has('strong') && marks.has('em')) {
       return `**_${coded}_**`;
     }

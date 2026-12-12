@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 import { JiraSearchQueries } from '#src/contracts/jira-search-queries.ts';
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 import { JiraRequestFailedError } from '#src/errors.ts';
@@ -11,20 +9,11 @@ import { JiraMissingKeys } from '#src/services/jira-task-tracker/jira-missing-ke
 
 const keyBatchSize = 50;
 
-const jiraKeySearchPropsSchema = z.object({
-  jira: z.custom<JiraSearch>().describe('Runs each batch as one JQL search.'),
-});
-
 /** Reads issues by key in batches, skipping the keys Jira says do not exist. */
 export class JiraKeySearch {
-  private readonly jira: JiraSearch;
-
-  constructor(props: z.input<typeof jiraKeySearchPropsSchema>) {
-    this.jira = jiraKeySearchPropsSchema.parse(props).jira;
-  }
-
   /** Keys Jira refuses are appended to `dropped`. Each issue is returned once. */
-  async search(props: {
+  static async search(props: {
+    jira: JiraSearch;
     keys: readonly string[];
     fields: readonly string[];
     dropped: string[];
@@ -33,7 +22,7 @@ export class JiraKeySearch {
     let truncated = false;
 
     for (let from = 0; from < props.keys.length; from += keyBatchSize) {
-      const found = await this.searchBatch({
+      const found = await JiraKeySearch.searchBatch({
         ...props,
         keys: props.keys.slice(from, from + keyBatchSize),
       });
@@ -45,17 +34,18 @@ export class JiraKeySearch {
     return { issues: [...issues.values()], truncated };
   }
 
-  private async searchBatch(props: {
+  private static async searchBatch(props: {
+    jira: JiraSearch;
     keys: readonly string[];
     fields: readonly string[];
     dropped: string[];
   }): Promise<JiraSearchResult> {
-    const { keys, fields, dropped } = props;
+    const { jira, keys, fields, dropped } = props;
     if (keys.length === 0) {
       return { issues: [], truncated: false };
     }
     try {
-      return await this.jira.search(JiraSearchQueries.byKeys(keys), {
+      return await jira.search(JiraSearchQueries.byKeys(keys), {
         extraFields: fields,
       });
     } catch (error) {
@@ -67,7 +57,8 @@ export class JiraKeySearch {
         throw error;
       }
       dropped.push(...missing);
-      return this.searchBatch({
+      return JiraKeySearch.searchBatch({
+        jira,
         keys: keys.filter((key) => !missing.includes(key)),
         fields,
         dropped,
