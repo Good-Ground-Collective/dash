@@ -240,6 +240,20 @@ describe('QuestionDeckSvelte released card memory', () => {
 
     expect(Deck.ids(deck)).toEqual(['1', '2']);
   });
+
+  it('keeps a released closed card hidden while it is still in the live list', () => {
+    const { deck } = Deck.started();
+    deck.observe([first, second]);
+    deck.pin(first.ask.questionId);
+    Deck.closeInTerminal(first);
+    deck.pin(second.ask.questionId);
+
+    deck.observe([first, second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+
+    deck.observe([first, second]);
+    expect(Deck.ids(deck)).toEqual(['2']);
+  });
 });
 
 describe('QuestionDeckSvelte pinned card release', () => {
