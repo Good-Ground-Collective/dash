@@ -1,5 +1,5 @@
-import { ZodError } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ZodError } from 'zod';
 
 import {
   lookupTimeoutMilliseconds,

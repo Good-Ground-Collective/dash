@@ -5,11 +5,11 @@ import type {
   BenchTool,
   BenchTooling,
 } from '#src/benches/contracts/bench-tooling.ts';
-import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
 import {
   benchDaemonToolId,
   benchToolingReleases,
 } from '#src/benches/definitions/bench-tooling-releases/bench-tooling-releases.ts';
+import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { HarnessLatestVersions as LatestReleaseVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';

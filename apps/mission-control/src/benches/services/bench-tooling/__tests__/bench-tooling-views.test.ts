@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
-import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
+import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { OwnedBenchToolingViews } from '#src/benches/services/bench-tooling/bench-tooling-views.ts';
 
