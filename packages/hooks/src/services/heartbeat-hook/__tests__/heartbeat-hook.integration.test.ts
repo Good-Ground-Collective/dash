@@ -276,3 +276,31 @@ describe('FileHeartbeatHook permission prompt notification when the ask has ende
     expect((await Prompts.notify())?.payload.status).toBe('question');
   });
 });
+
+describe('FileHeartbeatHook plugin version', () => {
+  it('reports the plugin version of the folder the hook runs from', async () => {
+    await state.remove();
+    state = new ScratchState({
+      pluginRoot: '/home/me/.claude/plugins/cache/dash/dash-heartbeats/1.20.0',
+    });
+
+    const heartbeat = await state.run(
+      'user-prompt-submit',
+      Payloads.for('user-prompt-submit'),
+    );
+
+    expect(heartbeat?.payload.plugin).toEqual({
+      id: 'dash-heartbeats@dash',
+      version: '1.20.0',
+    });
+  });
+
+  it('leaves the plugin out when the folder cannot be read', async () => {
+    const heartbeat = await state.run(
+      'user-prompt-submit',
+      Payloads.for('user-prompt-submit'),
+    );
+
+    expect(heartbeat?.payload.plugin).toBeUndefined();
+  });
+});

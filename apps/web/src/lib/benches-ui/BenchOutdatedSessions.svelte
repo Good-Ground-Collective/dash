@@ -14,8 +14,8 @@
 </script>
 
 <p class="lead">
-  These sessions started before the latest dash-heartbeats update and still run
-  the old hooks. Dash never reloads or restarts a session.
+  These sessions started before dash-heartbeats was last updated on this bench
+  and still run the old hooks. Dash never reloads or restarts a session.
 </p>
 <ul
   class="sessions"

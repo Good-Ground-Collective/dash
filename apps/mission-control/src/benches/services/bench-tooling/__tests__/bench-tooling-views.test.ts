@@ -241,6 +241,7 @@ describe('OwnedBenchToolingViews of sessions on an older plugin', () => {
         repository: 'acme/widgets',
         directory: '/work/widgets',
         runningVersion: '1.20.0',
+        installedVersion: '1.21.0',
       },
     ]);
   });

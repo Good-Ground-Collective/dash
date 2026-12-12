@@ -43,6 +43,9 @@ const outdatedSessionSchema = z.object({
   runningVersion: z
     .string()
     .describe('The dash-heartbeats version the session loaded.'),
+  installedVersion: z
+    .string()
+    .describe('The dash-heartbeats version installed on the bench.'),
   updatedAt: z.iso
     .datetime({ offset: true })
     .describe('When Mission Control last heard from the session.'),

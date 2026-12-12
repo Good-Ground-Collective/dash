@@ -92,6 +92,7 @@ export class BenchToolingStub {
         repository: 'acme/widgets',
         directory: '/Users/seth/work/widgets',
         runningVersion: '0.9.0',
+        installedVersion: '1.0.0',
         updatedAt: heardMinutesAgo(5),
       },
       {
@@ -101,6 +102,7 @@ export class BenchToolingStub {
         repository: null,
         directory: '/Users/seth/scratch',
         runningVersion: '0.8.2',
+        installedVersion: '1.0.0',
         updatedAt: heardMinutesAgo(90),
       },
     ];

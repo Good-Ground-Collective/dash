@@ -64,16 +64,12 @@ export class BenchToolingView {
 
   /** The sessions Mission Control found on an older dash-heartbeats than this bench installed, most recently heard from first. */
   get outdatedSessions(): OutdatedSessionRow[] {
-    const installed =
-      this.tooling.plugins.find(({ id }) => id === 'dash-heartbeats@dash')
-        ?.installedVersion ?? '';
-
     return this.tooling.outdatedSessions.map((session) => ({
       key: `${session.reportedBy}/${session.sessionId}`,
       name: session.reporterName,
       workingIn: session.repository ?? session.directory,
       runningVersion: session.runningVersion,
-      installedVersion: installed,
+      installedVersion: session.installedVersion,
       heardAt: new Date(session.updatedAt),
     }));
   }

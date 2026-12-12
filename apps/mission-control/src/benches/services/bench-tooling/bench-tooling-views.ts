@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { currentSessionWindowMilliseconds } from '#src/agents/definitions/session-window/session-window.ts';
 import type { AgentSessionPlugin } from '#src/agents/contracts/agent-session-plugin.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -30,9 +31,6 @@ const ownedBenchToolingPropsSchema = z.object({
       'The latest daemon and plugin versions, keyed by the ids in the bench tooling releases.',
     ),
 });
-
-/** How long a session can be silent and still count as open: the window Dash's sessions list uses. */
-const sessionWindowMilliseconds = 24 * 60 * 60 * 1000;
 
 export interface BenchToolingViews {
   /** The bench's daemon and tracked plugins against their latest versions. Rejects with `BenchNotFoundError` for an unknown bench and for one the person doesn't own. */
@@ -70,7 +68,7 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
       this.versions.latest(),
       this.sessions.listPluginsOnBench({
         benchId: props.benchId,
-        since: new Date(Date.now() - sessionWindowMilliseconds),
+        since: new Date(Date.now() - currentSessionWindowMilliseconds),
       }),
     ]);
     const info = state?.info ?? null;
@@ -134,6 +132,7 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
         repository: session.workspace?.repository ?? null,
         directory: session.workspace?.directory ?? null,
         runningVersion: session.plugin.version,
+        installedVersion: installed,
         updatedAt: session.updatedAt,
       }));
   }

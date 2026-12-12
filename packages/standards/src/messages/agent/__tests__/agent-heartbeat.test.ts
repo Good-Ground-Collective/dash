@@ -61,17 +61,17 @@ describe('agentHeartbeat', () => {
     expect(agentHeartbeat.schema.parse(message)).toEqual(message);
   });
 
-  it('parses a heartbeat that reports the plugin version the session runs', () => {
+  it('refuses a heartbeat whose plugin version is longer than a version can be', () => {
     const message = {
       ...heartbeat,
       schemaVersion: '1.1',
       payload: {
         ...heartbeat.payload,
-        plugin: { id: 'dash-heartbeats@dash', version: '1.20.0' },
+        plugin: { id: 'dash-heartbeats@dash', version: '1'.repeat(101) },
       },
     };
 
-    expect(agentHeartbeat.schema.parse(message)).toEqual(message);
+    expect(agentHeartbeat.schema.safeParse(message).success).toBe(false);
   });
 
   it('strips a usage field the schema does not define', () => {

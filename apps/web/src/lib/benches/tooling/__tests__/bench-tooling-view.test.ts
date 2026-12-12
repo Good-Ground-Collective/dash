@@ -89,6 +89,7 @@ describe('BenchToolingView outdatedSessions', () => {
     repository: null,
     directory: '/work/widgets',
     runningVersion: '1.0.0',
+    installedVersion: '1.2.0',
     updatedAt: '2026-12-12T10:00:00.000Z',
   };
   const installed = {
