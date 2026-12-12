@@ -5,7 +5,7 @@ import type {
   InitiativeObjective,
 } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import type { ObjectiveDetail as ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
+import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';

@@ -8,14 +8,50 @@
 
   let body: HTMLDivElement | undefined = $state();
   let tall = $state(false);
+  let clampHeight: string | undefined = $state();
   let expanded = $state(false);
+
+  /** The height of the first `collapsedLines` lines of text, counting the gaps ContextBody puts between blocks so they do not eat into the lines shown. */
+  function heightOfCollapsedLines(
+    host: HTMLElement,
+  ): { height: number; lineHeight: number } | undefined {
+    const blocks = host.querySelector('[data-part="question-context"] > *');
+    const lineHeight = Number.parseFloat(getComputedStyle(host).lineHeight);
+    if (blocks === null || Number.isNaN(lineHeight)) {
+      return undefined;
+    }
+    const gap = Number.parseFloat(getComputedStyle(blocks).rowGap) || 0;
+    let remaining = collapsedLines;
+    let height = 0;
+    for (const block of blocks.children) {
+      const lines = Math.max(
+        1,
+        Math.round(block.getBoundingClientRect().height / lineHeight),
+      );
+      if (lines >= remaining) {
+        return { height: height + remaining * lineHeight, lineHeight };
+      }
+      height += lines * lineHeight + gap;
+      remaining -= lines;
+    }
+    return { height: height - gap, lineHeight };
+  }
 
   function measure(): void {
     if (body === undefined) {
       return;
     }
-    const lineHeight = Number.parseFloat(getComputedStyle(body).lineHeight);
-    tall = body.scrollHeight > collapsedLines * lineHeight + 1;
+    if (expanded) {
+      return;
+    }
+    const collapsed = heightOfCollapsedLines(body);
+    if (collapsed === undefined) {
+      clampHeight = undefined;
+      tall = body.scrollHeight > body.clientHeight + 1;
+      return;
+    }
+    clampHeight = `${collapsed.height}px`;
+    tall = body.scrollHeight > collapsed.height + collapsed.lineHeight / 2;
   }
 
   $effect(() => {
@@ -43,7 +79,14 @@
   aria-label="Description"
   data-part="objective-description"
 >
-  <div class="body" class:clamped={tall && !expanded} bind:this={body}>
+  <div
+    class="body"
+    class:clamped={!expanded}
+    class:faded={tall && !expanded}
+    style:--collapsed-lines={collapsedLines}
+    style:--clamp-height={clampHeight}
+    bind:this={body}
+  >
     <ContextBody {source} plain />
   </div>
   {#if tall}
@@ -74,11 +117,11 @@
   }
 
   .body.clamped {
-    max-height: calc(6 * 1lh);
+    max-height: var(--clamp-height, calc(var(--collapsed-lines) * 1lh));
     overflow: hidden;
   }
 
-  .body.clamped::after {
+  .body.faded::after {
     content: '';
     position: absolute;
     inset: auto 0 0;

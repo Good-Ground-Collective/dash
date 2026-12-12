@@ -24,3 +24,5 @@ export const objectiveDetailSchema = z.object({
 
 export type ObjectiveEngineer = z.infer<typeof objectiveEngineerSchema>;
 export type ObjectiveDetail = z.infer<typeof objectiveDetailSchema>;
+/** What the page shows of an objective's `GET /objectives/:id/detail` record: its engineer and description. */
+export type ObjectiveProfile = ObjectiveDetail;

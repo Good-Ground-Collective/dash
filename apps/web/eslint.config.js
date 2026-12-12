@@ -4,7 +4,7 @@ export default [
   { ignores: ['build/**'] },
   ...config,
   {
-    files: ['**/*.e2e.test.ts'],
+    files: ['**/*.e2e.test.ts', 'src/lib/*-ui/__tests__/*.test.ts'],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

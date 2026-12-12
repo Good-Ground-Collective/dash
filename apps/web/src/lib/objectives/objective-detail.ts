@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ObjectiveDetail as ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
+import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type {
   EpicObjective,
@@ -104,9 +104,9 @@ export const objectiveDetailPropsSchema = z.object({
   profile: z
     .custom<ObjectiveProfile>()
     .nullable()
-    .default({ description: null, engineer: null })
+    .default(null)
     .describe(
-      'The engineer and description Mission Control stored; `null` when the read failed.',
+      'The engineer and description Mission Control stored; omitted or `null` when the read failed or was not made, so the engineer and description are unread.',
     ),
 });
 

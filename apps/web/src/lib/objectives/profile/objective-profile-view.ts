@@ -1,4 +1,4 @@
-import type { ObjectiveDetail as ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
+import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 
 /** Who builds the objective, as its header shows them. */
 export interface ObjectiveEngineerView {

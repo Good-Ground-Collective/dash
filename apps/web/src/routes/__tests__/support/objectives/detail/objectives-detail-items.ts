@@ -1,12 +1,4 @@
-interface StubProfile {
-  description: string | null;
-  engineer: {
-    name: string;
-    avatarUrl: string | null;
-    source: 'jira-epic' | 'jira-idea' | 'github-assignee';
-    inherited: boolean;
-  } | null;
-}
+import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 
 const launchDescription = `Launch the public site with **passkey sign-in** and a docs refresh.
 
@@ -22,9 +14,9 @@ The rollout is staged. First the staff, then the private beta waitlist, then eve
 
 Success means the sign-in drop-off falls below the old password flow and nobody is locked out of their account without a way back in.`;
 
-const nothingStored: StubProfile = { description: null, engineer: null };
+const nothingStored: ObjectiveProfile = { description: null, engineer: null };
 
-const profiles = new Map<string, StubProfile>([
+const profiles = new Map<string, ObjectiveProfile>([
   [
     'PVT_launch',
     {
@@ -75,9 +67,11 @@ const profiles = new Map<string, StubProfile>([
   ],
 ]);
 
-/** What `GET /objectives/:id/detail` answers for each stub objective: the Public launch description is long and holds raw markup, the Jira epic Guided setup shows an engineer taken from its idea, and any other objective has neither. */
+const unreadable = new Set(['E_billing']);
+
+/** What `GET /objectives/:id/detail` answers for each stub objective: the Public launch description is long and holds raw markup, the Jira epic Guided setup shows an engineer taken from its idea, and the Billing page epic's detail read always fails, and any other objective has neither. */
 export class ObjectivesDetailItems {
-  static of(id: string): StubProfile {
+  static of(id: string): ObjectiveProfile {
     return profiles.get(id) ?? nothingStored;
   }
 
@@ -85,9 +79,10 @@ export class ObjectivesDetailItems {
   static answer(url: URL): { status: number; body: object } | null {
     const match = /^\/objectives\/(?<id>[^/]+)\/detail$/u.exec(url.pathname);
     if (match?.groups?.['id'] === undefined) return null;
-    return {
-      status: 200,
-      body: ObjectivesDetailItems.of(decodeURIComponent(match.groups['id'])),
-    };
+    const id = decodeURIComponent(match.groups['id']);
+    if (unreadable.has(id)) {
+      return { status: 503, body: { code: 'UNAVAILABLE' } };
+    }
+    return { status: 200, body: ObjectivesDetailItems.of(id) };
   }
 }

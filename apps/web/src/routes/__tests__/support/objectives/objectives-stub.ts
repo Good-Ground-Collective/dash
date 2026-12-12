@@ -3,10 +3,13 @@ import { z } from 'zod';
 import { StubRequest } from '#support/stub-request.ts';
 import { ObjectivesFilterStub } from './objectives-filter-stub.ts';
 import { acmeConnectionId, ObjectivesItems } from './objectives-items.ts';
-import type { StubObjective, StubOverlay } from './stub-objective-types.ts';
 import { ObjectivesAgentWorkStub } from './activity/objectives-agent-work-stub.ts';
 import { ObjectivesOrphansStub } from './objectives-orphans-stub.ts';
-import type { TaskRestager } from '#support/objectives/stub-objective-types.ts';
+import type {
+  StubObjective,
+  StubOverlay,
+  TaskRestager,
+} from '#support/objectives/stub-objective-types.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
 import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';

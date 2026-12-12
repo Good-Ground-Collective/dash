@@ -65,6 +65,20 @@ test('a Jira epic that took its idea’s engineer says so in muted text', async 
   await objectives.scenario('populated');
 });
 
+test('an objective whose detail read fails still shows its header and source, with no engineer row or description', async () => {
+  await page.goto('/objectives/E_billing');
+
+  await expect(
+    page.getByRole('heading', { name: 'Billing page' }),
+  ).toBeVisible();
+  await expect(page.locator('[data-part="objective-source"]')).toBeVisible();
+  await expect(page.locator('[data-part="objective-engineer"]')).toHaveCount(0);
+  await expect(page.getByText('No engineer')).toHaveCount(0);
+  await expect(page.locator('[data-part="objective-description"]')).toHaveCount(
+    0,
+  );
+});
+
 test('a short description shows whole with no toggle', async () => {
   await page.goto('/objectives/E_passkeys');
 
@@ -89,6 +103,7 @@ test('a long description sits below the progress bar, collapsed to about six lin
   );
 
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await objectives.expectSixLinesShown(description);
   await toggle.click();
   const expanded = await description.boundingBox();
   expect(expanded?.height ?? 0).toBeGreaterThan(collapsed?.height ?? 0);
@@ -99,6 +114,17 @@ test('a long description sits below the progress bar, collapsed to about six lin
   await expect(
     description.getByRole('button', { name: 'Show more' }),
   ).toBeVisible();
+});
+
+test('at 390 px the collapsed description still shows about six lines', async () => {
+  await page.setViewportSize(phone);
+  await page.goto('/objectives/PVT_launch');
+
+  const description = page.locator('[data-part="objective-description"]');
+  await expect(
+    description.getByRole('button', { name: 'Show more' }),
+  ).toBeVisible();
+  await objectives.expectSixLinesShown(description);
 });
 
 test('raw HTML and script URLs in the description stay literal text', async () => {

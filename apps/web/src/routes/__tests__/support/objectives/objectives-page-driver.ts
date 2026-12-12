@@ -13,6 +13,29 @@ export class ObjectivesPageDriver {
     return this.props.page;
   }
 
+  /** Asserts the collapsed description body shows six lines of text, give or take one, once the gaps between its blocks are set aside. */
+  async expectSixLinesShown(description: Locator): Promise<void> {
+    const measured = await description
+      .locator(':scope > div')
+      .evaluate((body) => {
+        const bottom = body.getBoundingClientRect().bottom;
+        const blocks = body.querySelector('[data-part="question-context"] > *');
+        const shown = [...(blocks?.children ?? [])].filter(
+          (block) => block.getBoundingClientRect().top < bottom - 1,
+        );
+        const gap =
+          Number.parseFloat(getComputedStyle(blocks ?? body).rowGap) || 0;
+        return {
+          textHeight:
+            body.getBoundingClientRect().height - gap * (shown.length - 1),
+          lineHeight: Number.parseFloat(getComputedStyle(body).lineHeight),
+        };
+      });
+    expect(
+      Math.abs(measured.textHeight - 6 * measured.lineHeight),
+    ).toBeLessThanOrEqual(measured.lineHeight);
+  }
+
   async scenario(name: string): Promise<void> {
     await this.page.request.post(
       `${this.props.missionControl}/objectives/__stub/scenario?name=${name}`,
