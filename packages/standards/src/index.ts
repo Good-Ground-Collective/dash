@@ -63,7 +63,11 @@ export {
   benchProcesses,
 } from '#src/messages/bench-processes.js';
 export { type ExamplePing, examplePing } from '#src/messages/example.js';
-export { MissionLocalPathRedactor } from '#src/messages/mission/mission-local-path-redactor.js';
+export {
+  type MissionLocalPathRedactor,
+  missionLocalPathRedactor,
+  PatternMissionLocalPathRedactor,
+} from '#src/messages/mission/mission-local-path-redactor.js';
 export {
   type MissionStatus,
   missionStatus,

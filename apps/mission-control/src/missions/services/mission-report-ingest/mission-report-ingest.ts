@@ -1,5 +1,6 @@
 import {
-  MissionLocalPathRedactor,
+  type MissionLocalPathRedactor,
+  missionLocalPathRedactor,
   type MissionStatus,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
@@ -47,7 +48,8 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly updates: MissionUpdates;
-  private readonly pathRedactor = new MissionLocalPathRedactor();
+  private readonly pathRedactor: MissionLocalPathRedactor =
+    missionLocalPathRedactor;
 
   constructor(props: z.input<typeof publishingMissionReportIngestPropsSchema>) {
     const parsed = publishingMissionReportIngestPropsSchema.parse(props);

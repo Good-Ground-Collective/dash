@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { StatusMessages } from '#src/messages/mission/__tests__/support/status-messages.js';
-import { MissionLocalPathRedactor } from '#src/messages/mission/mission-local-path-redactor.js';
+import { PatternMissionLocalPathRedactor } from '#src/messages/mission/mission-local-path-redactor.js';
 
 const cases = z
   .array(
@@ -19,15 +19,15 @@ const cases = z
     ),
   );
 
-const redactor = new MissionLocalPathRedactor();
+const redactor = new PatternMissionLocalPathRedactor();
 
-describe('MissionLocalPathRedactor text', () => {
+describe('PatternMissionLocalPathRedactor text', () => {
   it.each(cases)('redacts $name', ({ input, expected }) => {
     expect(redactor.redactText(input)).toBe(expected);
   });
 });
 
-describe('MissionLocalPathRedactor status', () => {
+describe('PatternMissionLocalPathRedactor status', () => {
   const ambiguous = StatusMessages.fixture('flight-rules-ambiguous-clone');
 
   it('leaves no local path in the ambiguous clone capture', () => {
@@ -56,7 +56,7 @@ describe('MissionLocalPathRedactor status', () => {
   });
 });
 
-describe('MissionLocalPathRedactor settle reasons and justifications', () => {
+describe('PatternMissionLocalPathRedactor settle reasons and justifications', () => {
   it('redacts a path in a settle reason and in a cross-epic justification', () => {
     const settled = StatusMessages.fixture('flight-rules-initiative-settled');
     const { run, ...rest } = settled.payload.status;
@@ -99,7 +99,7 @@ describe('MissionLocalPathRedactor settle reasons and justifications', () => {
   });
 });
 
-describe('MissionLocalPathRedactor copies', () => {
+describe('PatternMissionLocalPathRedactor copies', () => {
   const ambiguous = StatusMessages.fixture('flight-rules-ambiguous-clone');
 
   it('does not change the status it was given, and adds no repositories to one without', () => {

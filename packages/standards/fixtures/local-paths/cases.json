@@ -128,5 +128,40 @@
     "name": "a path after a no-break space",
     "input": "clone:\u00a0/Users/a/x",
     "expected": "clone:\u00a0[local path]"
+  },
+  {
+    "name": "a path after a url with a space",
+    "input": "see https://github.com/acme/api/pull/3 /Users/a/x",
+    "expected": "see https://github.com/acme/api/pull/3 [local path]"
+  },
+  {
+    "name": "a protocol-relative url followed by a path",
+    "input": "//example.com/foo /a/b",
+    "expected": "//example.com/foo [local path]"
+  },
+  {
+    "name": "a continuation across several spaces",
+    "input": "/Users/a/x  y/z",
+    "expected": "[local path]"
+  },
+  {
+    "name": "a path after an equals sign",
+    "input": "path=/Users/a/x done",
+    "expected": "path=[local path] done"
+  },
+  {
+    "name": "a file url with three slashes",
+    "input": "open file:///Users/a/x now",
+    "expected": "open file:[local path] now"
+  },
+  {
+    "name": "a slash in a url query",
+    "input": "https://x.com/a?q=/b c",
+    "expected": "https://x.com/a?q=/b c"
+  },
+  {
+    "name": "a double equals sign",
+    "input": "a==b",
+    "expected": "a==b"
   }
 ]

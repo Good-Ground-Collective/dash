@@ -8,38 +8,46 @@ import (
 // LocalPathPlaceholder replaces every local path RedactLocalPaths finds.
 const LocalPathPlaceholder = "[local path]"
 
-// localPath finds a token that starts with `/`, `~/` or a Windows drive after the start
-// of the text, whitespace (space, tab, newline, vertical tab, form feed, carriage return
-// or a no-break space), `(`, `,`, `:`, `'` or `"`. It runs to the next whitespace, `,`,
-// `)`, `'`, `"` or the end, and it may continue across a single literal space into a next
-// word that contains `/` or `\` and has no `:`, `,`, `)` or quote before it, so that
-// `/Users/a/Client Work/api` is one path. The limit: a name with several spaces, such as
-// `My Client Work/api`, still leaks `Client Work/api`.
+// localPath finds a URL or a path after the start of the text, whitespace (space, tab,
+// newline, vertical tab, form feed, carriage return or a no-break space), `(`, `,`, `:`,
+// `'`, `"` or `=`. A URL alternative is tried first: `//` and a character that is not
+// `/`, whitespace, `,`, `)` or a quote, up to the next whitespace, `,`, `)` or quote. It
+// stays as it is and never takes the space continuation. Otherwise a token that starts
+// with `/`, `~/` or a Windows drive is a path. It runs to the next whitespace, `,`, `)`,
+// `'`, `"` or the end, and it may continue across one or more literal spaces (not tabs or
+// newlines) into a next word that contains `/` or `\` and has no `:`, `,`, `)` or quote
+// before it, so `/Users/a/Client Work/api` is one path. RedactLocalPaths decides by which
+// group matched. `///` is not a URL, so `file:///Users/a/x` loses its path.
+//
+// The known limits: a name with several spaces, such as `My Client Work/api`, still leaks
+// `Client Work/api`; a slashed word after a path, such as `/Users/a/x acme/repo more`
+// giving `[local path] more`, is swallowed, which over-redacts and leaks nothing; and
+// `file://host/path`, with a host, stays as a URL.
 var localPath = regexp.MustCompile(
-	`(^|[ \t\n\v\f\r\x{00a0}(,:'"])` +
+	`(^|[ \t\n\v\f\r\x{00a0}(,:'"=])(?:` +
+		`(//[^/ \t\n\v\f\r\x{00a0},)'"][^ \t\n\v\f\r\x{00a0},)'"]*)|` +
 		`((?:/|~/|[A-Za-z]:\\)[^ \t\n\v\f\r\x{00a0},)'"]*` +
-		`(?: [^ \t\n\v\f\r\x{00a0},)'":/\\]*[/\\][^ \t\n\v\f\r\x{00a0},)'"]*)*)`,
+		`(?: +[^ \t\n\v\f\r\x{00a0},)'":/\\]*[/\\][^ \t\n\v\f\r\x{00a0},)'"]*)*))`,
 )
 
 // RedactLocalPaths returns text with every absolute local path replaced by
 // LocalPathPlaceholder. flight-rules writes the candidate clone paths of a repository
 // with several clones into a reason detail and a repository warning, and the paths of a
-// person's machine do not belong on a server. A token starting with `//` is a URL and
-// stays. The TypeScript twin in mission-local-path-redactor.ts follows the same rule,
-// and both read fixtures/local-paths/cases.json.
+// person's machine do not belong on a server. A URL stays; the rule is on localPath. The
+// TypeScript twin, PatternMissionLocalPathRedactor in mission-local-path-redactor.ts,
+// follows the same rule, and both read fixtures/local-paths/cases.json.
 func RedactLocalPaths(text string) string {
 	var redacted strings.Builder
 	last := 0
 
 	for _, match := range localPath.FindAllStringSubmatchIndex(text, -1) {
-		path := text[match[4]:match[5]]
-		if strings.HasPrefix(path, "//") {
+		if match[4] != -1 {
 			continue
 		}
 
-		redacted.WriteString(text[last:match[4]])
+		redacted.WriteString(text[last:match[6]])
 		redacted.WriteString(LocalPathPlaceholder)
-		last = match[5]
+		last = match[7]
 	}
 	redacted.WriteString(text[last:])
 

@@ -4,7 +4,7 @@ type Status = MissionStatus['payload']['status'];
 type Item = Status['startable'][number];
 
 const pathAfterBoundary =
-  /(^|[ \t\n\v\f\r\u00a0(,:'"])((?:\/|~\/|[A-Za-z]:\\)[^ \t\n\v\f\r\u00a0,)'"]*(?: [^ \t\n\v\f\r\u00a0,)'":/\\]*[/\\][^ \t\n\v\f\r\u00a0,)'"]*)*)/g;
+  /(^|[ \t\n\v\f\r (,:'\"=])(?:(\/\/[^/ \t\n\v\f\r ,)'\"][^ \t\n\v\f\r ,)'\"]*)|((?:\/|~\/|[A-Za-z]:\\)[^ \t\n\v\f\r ,)'\"]*(?: +[^ \t\n\v\f\r ,)'\":/\\]*[/\\][^ \t\n\v\f\r ,)'\"]*)*))/g;
 
 const buckets = [
   'startable',
@@ -21,30 +21,44 @@ const buckets = [
  * repository warning, a locator error in a top-level warning can name a path too, and a
  * settle reason or a cross-epic justification is free text a person typed.
  *
- * A path is a token that starts with `/`, `~/` or a Windows drive after the start of the
- * text, whitespace (space, tab, newline, vertical tab, form feed, carriage return or a
- * no-break space), `(`, `,`, `:`, `'` or `"`. It runs to the next whitespace, `,`, `)`,
- * `'`, `"` or the end, and it may continue across a single literal space into a next word
- * that contains `/` or `\` and has no `:`, `,`, `)` or quote before it, so that
- * `/Users/a/Client Work/api` is one path. The limit: a name with several spaces, such as
- * `My Client Work/api`, still leaks `Client Work/api`. A token starting with `//` is a
- * URL and stays. The Go twin in `mission_local_paths.go` follows the same rule, and both
- * read the cases in `fixtures/local-paths/cases.json`.
+ * After the start of the text, whitespace (space, tab, newline, vertical tab, form feed,
+ * carriage return or a no-break space), `(`, `,`, `:`, `'`, `"` or `=`, a URL alternative
+ * is tried first: `//` and a character that is not `/`, whitespace, `,`, `)` or a quote,
+ * up to the next whitespace, `,`, `)` or quote. It stays as it is and never takes the
+ * space continuation. Otherwise a token that starts with `/`, `~/` or a Windows drive is a
+ * path. It runs to the next whitespace, `,`, `)`, `'`, `"` or the end, and it may continue
+ * across one or more literal spaces (not tabs or newlines) into a next word that contains
+ * `/` or `\` and has no `:`, `,`, `)` or quote before it, so `/Users/a/Client Work/api`
+ * is one path. The path alternative is replaced, decided by which group matched. `///` is
+ * not a URL, so `file:///Users/a/x` loses its path.
+ *
+ * The known limits: a name with several spaces, such as `My Client Work/api`, still leaks
+ * `Client Work/api`; a slashed word after a path, such as `/Users/a/x acme/repo more`
+ * giving `[local path] more`, is swallowed, which over-redacts and leaks nothing; and
+ * `file://host/path`, with a host, stays as a URL. The Go twin in `mission_local_paths.go`
+ * follows the same rule, and both read `fixtures/local-paths/cases.json`.
  */
-export class MissionLocalPathRedactor {
+export interface MissionLocalPathRedactor {
   /** The text with every local path replaced by `[local path]`. */
-  redactText(text: string): string {
-    return text.replace(
-      pathAfterBoundary,
-      (match: string, boundary: string, path: string) =>
-        path.startsWith('//') ? match : `${boundary}[local path]`,
-    );
-  }
+  redactText(text: string): string;
 
   /**
    * A copy of the status with every local path replaced in reason details, repository
    * warnings, top-level warnings, settle reasons and cross-epic justifications.
    */
+  redactStatus(status: Status): Status;
+}
+
+/** A `MissionLocalPathRedactor` that finds paths with one regular expression. */
+export class PatternMissionLocalPathRedactor implements MissionLocalPathRedactor {
+  redactText(text: string): string {
+    return text.replace(
+      pathAfterBoundary,
+      (match: string, boundary: string, url: string | undefined) =>
+        url === undefined ? `${boundary}[local path]` : match,
+    );
+  }
+
   redactStatus(status: Status): Status {
     const redacted = { ...status };
 
@@ -93,3 +107,6 @@ export class MissionLocalPathRedactor {
     };
   }
 }
+
+export const missionLocalPathRedactor: MissionLocalPathRedactor =
+  new PatternMissionLocalPathRedactor();
