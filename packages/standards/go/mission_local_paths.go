@@ -13,8 +13,9 @@ const LocalPathPlaceholder = "[local path]"
 // `,`, `:`, `;`, `'`, `"`, a backtick or `=`. A URL alternative is tried first: `//` and a
 // character that is not `/`, whitespace, `,`, `)`, `]`, `>`, a backtick or a quote, up to
 // the next whitespace, `,`, `)`, `]`, `>`, backtick or quote. It stays as it is and never
-// takes the space continuation. Otherwise a token that starts with `/`, `~/` or a Windows
-// drive is a path. It runs to the next whitespace, `,`, `)`, `]`, `>`, `'`, `"`, backtick
+// takes the space continuation. Otherwise a token that starts with `/` (one or more, then
+// a name and a second `/`, so a rooted path needs two segments), `~/` or a Windows drive
+// is a path. It runs to the next whitespace, `,`, `)`, `]`, `>`, `'`, `"`, backtick
 // or the end, and it may continue across one or more literal spaces (not tabs or newlines)
 // into a next word that contains `/` or `\` and has no `:`, `,`, `)`, `]`, `>`, backtick
 // or quote before it, so `/Users/a/Client Work/api` is one path. RedactLocalPaths decides
@@ -22,12 +23,13 @@ const LocalPathPlaceholder = "[local path]"
 //
 // The known limits: a name with several spaces, such as `My Client Work/api`, still leaks
 // `Client Work/api`; a slashed word after a path, such as `/Users/a/x acme/repo more`
-// giving `[local path] more`, is swallowed, which over-redacts and leaks nothing; and
-// `file://host/path`, with a host, stays as a URL.
+// giving `[local path] more`, is swallowed, which over-redacts and leaks nothing;
+// `file://host/path`, with a host, stays as a URL; and a single-segment absolute path such
+// as `/tmp` is not redacted.
 var localPath = regexp.MustCompile(
 	`(^|[ \t\n\v\f\r\x{00a0}(,:'"=` + "`" + `\[<;])(?:` +
 		`(//[^/ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>][^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*)|` +
-		`((?:/|~/|[A-Za-z]:\\)[^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*` +
+		`((?:/+[^/ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]+/|~/|[A-Za-z]:\\)[^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*` +
 		`(?: +[^ \t\n\v\f\r\x{00a0},)'":` + "`" + `\]>/\\]*[/\\][^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*)*))`,
 )
 

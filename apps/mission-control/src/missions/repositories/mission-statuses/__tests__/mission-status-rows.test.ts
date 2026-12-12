@@ -60,11 +60,7 @@ describe('MissionStatusRows', () => {
       repositories: _repositories,
       run: _run,
       ...status
-    } = {
-      ...message.payload.status,
-      repositories: undefined,
-      run: undefined,
-    };
+    } = message.payload.status;
     const record = MissionStatusRows.record(
       RowBuilder.row({
         ...message,

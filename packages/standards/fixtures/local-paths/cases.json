@@ -188,5 +188,20 @@
     "name": "a path after a semicolon",
     "input": "a;/Users/a/x",
     "expected": "a;[local path]"
+  },
+  {
+    "name": "a slash with spaces around it is not a path",
+    "input": "tests / lint failing",
+    "expected": "tests / lint failing"
+  },
+  {
+    "name": "a slash command in prose is not a path",
+    "input": "ran /code-review twice",
+    "expected": "ran /code-review twice"
+  },
+  {
+    "name": "a single-segment absolute path is not redacted",
+    "input": "/tmp alone",
+    "expected": "/tmp alone"
   }
 ]
