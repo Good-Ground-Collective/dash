@@ -1,6 +1,7 @@
 package machine
 
 import (
+	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -8,6 +9,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/shirou/gopsutil/v4/disk"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 func TestTotalsGatherInstancesUnderEachWatchedName(t *testing.T) {
@@ -211,5 +215,37 @@ func TestWatcherFindsATestProcessByItsName(t *testing.T) {
 	}
 	if missing := got.Processes[1]; missing.Running || missing.Instances != 0 {
 		t.Errorf("entry for a name nothing runs = %+v, want not running", missing)
+	}
+}
+
+type fixedTooling struct{ tooling harness.Tooling }
+
+func (f fixedTooling) Read(context.Context) harness.Tooling { return f.tooling }
+
+func TestHostReportsThePluginVersionsItIsGiven(t *testing.T) {
+	plugins := []standards.BenchInfoV1PayloadPluginsElem{{ID: "dash-heartbeats@dash", Version: "1.21.0"}}
+	host := Host{Tooling: fixedTooling{harness.Tooling{Plugins: plugins, DashHooksVersion: "1.4.2"}}}
+
+	info, err := host.Info(t.Context())
+	if err != nil {
+		t.Fatalf("Info() failed: %v", err)
+	}
+
+	if diff := cmp.Diff(plugins, info.Plugins); diff != "" {
+		t.Errorf("Info() plugins (-want +got):\n%s", diff)
+	}
+	if info.DashHooksVersion == nil || *info.DashHooksVersion != "1.4.2" {
+		t.Errorf("Info() dash-hooks version = %v, want 1.4.2", info.DashHooksVersion)
+	}
+}
+
+func TestHostLeavesPluginFieldsOutWhenNothingWasRead(t *testing.T) {
+	info, err := Host{Tooling: fixedTooling{}}.Info(t.Context())
+	if err != nil {
+		t.Fatalf("Info() failed: %v", err)
+	}
+
+	if info.Plugins != nil || info.DashHooksVersion != nil {
+		t.Errorf("Info() plugins = %v, dash-hooks version = %v, want both absent", info.Plugins, info.DashHooksVersion)
 	}
 }

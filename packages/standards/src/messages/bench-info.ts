@@ -5,7 +5,7 @@ import { MessageDefinition } from '#src/envelope/message-definition.js';
 /** What a bench is, sent by its daemon when it starts. */
 export const benchInfo = new MessageDefinition({
   kind: 'bench.info',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     hostname: z.string().min(1).max(256).describe("The bench's hostname."),
     os: z
@@ -42,6 +42,36 @@ export const benchInfo = new MessageDefinition({
       .min(1)
       .max(100)
       .describe('The version of the daemon that sent this.'),
+    plugins: z
+      .array(
+        z.object({
+          id: z
+            .string()
+            .min(1)
+            .max(200)
+            .describe(
+              'The plugin and its marketplace, such as `flight-rules@flight-rules`.',
+            ),
+          version: z
+            .string()
+            .min(1)
+            .max(100)
+            .describe('The installed version of the plugin.'),
+        }),
+      )
+      .max(20)
+      .optional()
+      .describe(
+        'The Claude Code plugins Dash tracks that are installed on the bench. Absent when the bench could not read them.',
+      ),
+    dashHooksVersion: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe(
+        'The version of the `dash-hooks` package the dash-heartbeats plugin runs. Absent when none is installed or it could not be read.',
+      ),
   }),
 });
 

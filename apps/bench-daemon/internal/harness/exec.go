@@ -14,6 +14,7 @@ import (
 
 const (
 	maxOutputBytes     = 4096
+	maxListingBytes    = 1 << 20
 	killedProgramGrace = 2 * time.Second
 )
 
@@ -89,6 +90,27 @@ func (r ExecRunner) Run(ctx context.Context, program string, args ...string) (st
 	return printed.buffer.String(), nil
 }
 
+// Output runs program with args and returns what it printed on standard
+// output alone, up to a megabyte, for a program whose output is data to parse
+// rather than a line to show.
+func (r ExecRunner) Output(ctx context.Context, program string, args ...string) ([]byte, error) {
+	path, err := lookup(program, r.searchDirs())
+	if err != nil {
+		return nil, err
+	}
+
+	command := exec.CommandContext(ctx, path, args...)
+	command.Env = r.Environ()
+
+	printed := limitedBuffer{limit: maxListingBytes}
+	command.Stdout = &printed
+	command.WaitDelay = killedProgramGrace
+	if err := command.Run(); err != nil {
+		return nil, fmt.Errorf("run %s: %w", program, err)
+	}
+	return printed.buffer.Bytes(), nil
+}
+
 // Environ is the environment a program runs in: the daemon's own, with PATH
 // widened to every directory the runner searches.
 func (r ExecRunner) Environ() []string {
@@ -114,14 +136,20 @@ func lookup(program string, dirs []string) (string, error) {
 	return "", fmt.Errorf("%s: %w", program, ErrNotInstalled)
 }
 
-// limitedBuffer keeps the first maxOutputBytes written to it and discards the
-// rest, so a program that prints without end cannot fill memory.
+// limitedBuffer keeps the first limit bytes written to it (maxOutputBytes when
+// zero) and discards the rest, so a program that prints without end cannot
+// fill memory.
 type limitedBuffer struct {
 	buffer bytes.Buffer
+	limit  int
 }
 
 func (l *limitedBuffer) Write(p []byte) (int, error) {
-	if room := maxOutputBytes - l.buffer.Len(); room > 0 {
+	limit := l.limit
+	if limit == 0 {
+		limit = maxOutputBytes
+	}
+	if room := limit - l.buffer.Len(); room > 0 {
 		l.buffer.Write(p[:min(room, len(p))])
 	}
 	return len(p), nil

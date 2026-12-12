@@ -1,0 +1,38 @@
+import type { HarnessPublication } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+
+/** The id the bench daemon goes by in a bench's tooling view. */
+export const benchDaemonToolId = 'bench-daemon';
+
+/**
+ * The bench daemon and the Claude Code plugins Dash tracks on a bench, by id, and where each one's
+ * latest version is published. The daemon's tag prefix is the one its own self-update follows, so
+ * Dash and the daemon agree on what latest means; the dash repository also publishes web releases
+ * that are not the daemon's. A plugin's version is the one in its `plugin.json` on the default branch.
+ * Plugin ids are the ones `claude plugin list` prints and the daemon reports in `bench.info`.
+ */
+export const benchToolingReleases = new Map<string, HarnessPublication>([
+  [
+    benchDaemonToolId,
+    {
+      kind: 'github-tagged',
+      repository: 'Good-Ground-Collective/dash',
+      tagPrefix: 'bench-daemon-v',
+    },
+  ],
+  [
+    'flight-rules@flight-rules',
+    {
+      kind: 'github-file',
+      repository: 'Good-Ground-Collective/flight-rules',
+      path: 'dist/claude/.claude-plugin/plugin.json',
+    },
+  ],
+  [
+    'dash-heartbeats@dash',
+    {
+      kind: 'github-file',
+      repository: 'Good-Ground-Collective/dash',
+      path: 'plugins/dash-heartbeats/.claude-plugin/plugin.json',
+    },
+  ],
+]);

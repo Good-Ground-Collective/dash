@@ -6,6 +6,7 @@ import type { ServicePrincipalRepository } from '#src/auth/repositories/service-
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { BenchCommandsRoutes } from '#src/benches/exposures/bench-commands/bench-commands-routes.ts';
 import { BenchConfigRoutes } from '#src/benches/exposures/bench-config/bench-config-routes.ts';
+import { BenchToolingRoutes } from '#src/benches/exposures/bench-tooling/bench-tooling-routes.ts';
 import { BenchHarnessUpdatesRoutes } from '#src/benches/exposures/bench-harness-updates/bench-harness-updates-routes.ts';
 import { BenchReportsRoutes } from '#src/benches/exposures/bench-reports/bench-reports-routes.ts';
 import { BenchSettingsRoutes } from '#src/benches/exposures/bench-settings/bench-settings-routes.ts';
@@ -15,6 +16,7 @@ import type { BenchConfigRepository } from '#src/benches/repositories/bench-conf
 import type { BenchMetricRollupRepository } from '#src/benches/repositories/bench-metric-rollups/bench-metric-rollup-repository.ts';
 import type { BenchMetricSampleRepository } from '#src/benches/repositories/bench-metric-samples/bench-metric-sample-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import { OwnedBenchToolingViews } from '#src/benches/services/bench-tooling/bench-tooling-views.ts';
 import { CallerCheckedBenchCommands } from '#src/benches/services/bench-commands/bench-commands.ts';
 import { StoredBenchConfigPulls } from '#src/benches/services/bench-config-pulls/bench-config-pulls.ts';
 import { RollupBoundaryBenchMetricHistory } from '#src/benches/services/bench-metric-history/bench-metric-history.ts';
@@ -26,6 +28,7 @@ import {
 } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 import { OwnedHarnessUpdates } from '#src/benches/services/harness-updates/harness-updates.ts';
 import { RepositoryOwnedBenchSettings } from '#src/benches/services/owned-bench-settings/owned-bench-settings.ts';
+import { benchToolingReleases } from '#src/benches/definitions/bench-tooling-releases/bench-tooling-releases.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
@@ -42,6 +45,14 @@ const benchesModulePropsSchema = z.object({
   latestVersions: z
     .custom<HarnessLatestVersions>()
     .default(() => new CachedHarnessLatestVersions()),
+  toolingVersions: z
+    .custom<HarnessLatestVersions>()
+    .default(
+      () => new CachedHarnessLatestVersions({ releases: benchToolingReleases }),
+    )
+    .describe(
+      'The latest bench daemon and plugin versions, in place of asking GitHub.',
+    ),
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
 });
 
@@ -62,6 +73,9 @@ const benchesModulePropsSchema = z.object({
  * release, and the daemon fetches the pending updates from `/api/benches/:benchId/commands` with
  * its key and reports how each went. Dash only ever names a harness: the daemon decides what
  * updating it runs.
+ *
+ * The owner also reads `/api/benches/:benchId/tooling`: the bench daemon and each tracked Claude Code
+ * plugin against their latest published versions, as the bench last reported them in `bench.info`.
  */
 export class BenchesModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -110,15 +124,8 @@ export class BenchesModule implements HttpModule, WorkflowModule {
         liveEvents: props.liveEvents,
       }),
     });
-    const harnessUpdateRoutes = new BenchHarnessUpdatesRoutes({
-      identity: props.identity,
-      updates: new OwnedHarnessUpdates({
-        principals: props.principals,
-        states: props.stateRepository,
-        commands: props.commandRepository,
-        versions: props.latestVersions,
-      }),
-    });
+    const harnessUpdateRoutes = BenchesModule.harnessUpdateRoutes(props);
+    const toolingRoutes = BenchesModule.toolingRoutes(props);
     this.plugin = async (app) => {
       reportRoutes.register(app);
       benchRoutes.register(app);
@@ -126,6 +133,7 @@ export class BenchesModule implements HttpModule, WorkflowModule {
       settingsRoutes.register(app);
       commandRoutes.register(app);
       harnessUpdateRoutes.register(app);
+      toolingRoutes.register(app);
     };
   }
 
@@ -135,5 +143,32 @@ export class BenchesModule implements HttpModule, WorkflowModule {
 
   registerWorkflows(): void {
     this.retention.registerWorkflows();
+  }
+
+  private static harnessUpdateRoutes(
+    props: z.output<typeof benchesModulePropsSchema>,
+  ): BenchHarnessUpdatesRoutes {
+    return new BenchHarnessUpdatesRoutes({
+      identity: props.identity,
+      updates: new OwnedHarnessUpdates({
+        principals: props.principals,
+        states: props.stateRepository,
+        commands: props.commandRepository,
+        versions: props.latestVersions,
+      }),
+    });
+  }
+
+  private static toolingRoutes(
+    props: z.output<typeof benchesModulePropsSchema>,
+  ): BenchToolingRoutes {
+    return new BenchToolingRoutes({
+      identity: props.identity,
+      views: new OwnedBenchToolingViews({
+        principals: props.principals,
+        states: props.stateRepository,
+        versions: props.toolingVersions,
+      }),
+    });
   }
 }

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { benchHarnessReleases } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+import {
+  benchHarnessReleases,
+  type HarnessPublication,
+} from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
 import type { HarnessReleaseLookup } from '#src/benches/services/harness-latest-versions/harness-release-lookup.ts';
 import { PublishedHarnessReleaseLookup } from '#src/benches/services/harness-latest-versions/published-harness-release-lookup.ts';
 
@@ -8,12 +11,18 @@ const cachedHarnessLatestVersionsPropsSchema = z.object({
   lookup: z
     .custom<HarnessReleaseLookup>()
     .default(() => new PublishedHarnessReleaseLookup()),
+  releases: z
+    .custom<ReadonlyMap<string, HarnessPublication>>()
+    .default(() => benchHarnessReleases)
+    .describe(
+      'What to look up, by id, and where each is published. Defaults to the harnesses Dash can update.',
+    ),
   freshMilliseconds: z.number().default(60 * 60 * 1000),
   unansweredMilliseconds: z.number().default(60 * 1000),
 });
 
 export interface HarnessLatestVersions {
-  /** The latest release of each harness Dash tracks, by harness id. A harness whose publisher did not answer is left out. */
+  /** The latest release of each one tracked, by id. One whose publisher did not answer is left out. */
   latest(): Promise<Record<string, string>>;
 }
 
@@ -22,9 +31,10 @@ interface CachedRelease {
   expiresAt: number;
 }
 
-/** Looks each harness's latest release up when it is first wanted and keeps the answer for an hour, so showing the benches page costs the publishers nothing most of the time. A publisher that did not answer is asked again after a minute. */
+/** Looks each tracked release's latest release up when it is first wanted and keeps the answer for an hour, so showing the benches page costs the publishers nothing most of the time. A publisher that did not answer is asked again after a minute. */
 export class CachedHarnessLatestVersions implements HarnessLatestVersions {
   private readonly lookup: HarnessReleaseLookup;
+  private readonly releases: ReadonlyMap<string, HarnessPublication>;
   private readonly freshMilliseconds: number;
   private readonly unansweredMilliseconds: number;
   private readonly cache = new Map<string, CachedRelease>();
@@ -32,13 +42,14 @@ export class CachedHarnessLatestVersions implements HarnessLatestVersions {
   constructor(props?: z.input<typeof cachedHarnessLatestVersionsPropsSchema>) {
     const parsed = cachedHarnessLatestVersionsPropsSchema.parse(props ?? {});
     this.lookup = parsed.lookup;
+    this.releases = parsed.releases;
     this.freshMilliseconds = parsed.freshMilliseconds;
     this.unansweredMilliseconds = parsed.unansweredMilliseconds;
   }
 
   async latest(): Promise<Record<string, string>> {
     const entries = await Promise.all(
-      [...benchHarnessReleases.keys()].map(
+      [...this.releases.keys()].map(
         async (harnessId) =>
           [harnessId, await this.release(harnessId)] as const,
       ),
@@ -56,7 +67,7 @@ export class CachedHarnessLatestVersions implements HarnessLatestVersions {
       return cached.version;
     }
 
-    const publication = benchHarnessReleases.get(harnessId);
+    const publication = this.releases.get(harnessId);
     const version =
       publication === undefined ? null : await this.lookup.latest(publication);
     this.cache.set(harnessId, {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HarnessPublication } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+import { benchToolingReleases } from '#src/benches/definitions/bench-tooling-releases/bench-tooling-releases.ts';
 import { CachedHarnessLatestVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 import type { HarnessReleaseLookup } from '#src/benches/services/harness-latest-versions/harness-release-lookup.ts';
 
@@ -57,5 +58,24 @@ describe('CachedHarnessLatestVersions', () => {
     expect(unanswered).toEqual({});
     expect(recovered['claude-code']).toBe('3.1.0');
     expect(lookup.asked.length).toBe(asked * 2);
+  });
+});
+
+describe('CachedHarnessLatestVersions of the bench tooling', () => {
+  it('answers the daemon and each tracked plugin, cached like the harnesses', async () => {
+    const tooling = new CachedHarnessLatestVersions({
+      lookup,
+      releases: benchToolingReleases,
+    });
+
+    const first = await tooling.latest();
+    await tooling.latest();
+
+    expect(first).toEqual({
+      'bench-daemon': '3.0.0',
+      'flight-rules@flight-rules': '3.0.0',
+      'dash-heartbeats@dash': '3.0.0',
+    });
+    expect(lookup.asked).toHaveLength(3);
   });
 });

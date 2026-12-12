@@ -14,6 +14,7 @@ import (
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/mem"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -29,6 +30,14 @@ const (
 type Host struct {
 	// DaemonVersion is the version of the running daemon, reported with the description.
 	DaemonVersion string
+
+	// Tooling reads the bench's plugin versions. Nil leaves them out of the description.
+	Tooling ToolingReader
+}
+
+// ToolingReader reads the plugin versions installed on the bench.
+type ToolingReader interface {
+	Read(ctx context.Context) harness.Tooling
 }
 
 // Info reads the bench's hostname, operating system, processor and memory.
@@ -45,14 +54,23 @@ func (h Host) Info(ctx context.Context) (standards.BenchInfoV1Payload, error) {
 		return standards.BenchInfoV1Payload{}, fmt.Errorf("read the memory size: %w", err)
 	}
 
-	return standards.BenchInfoV1Payload{
+	info := standards.BenchInfoV1Payload{
 		Hostname:         fit(described.Hostname, maxHostname),
 		Os:               standards.BenchInfoV1PayloadOs{Name: runtime.GOOS, Version: fit(described.PlatformVersion, maxOSVersion)},
 		Architecture:     runtime.GOARCH,
 		Cpu:              processor(ctx),
 		MemoryTotalBytes: int(memory.Total),
 		DaemonVersion:    fit(h.DaemonVersion, maxDaemonText),
-	}, nil
+	}
+
+	if h.Tooling != nil {
+		tooling := h.Tooling.Read(ctx)
+		info.Plugins = tooling.Plugins
+		if tooling.DashHooksVersion != "" {
+			info.DashHooksVersion = &tooling.DashHooksVersion
+		}
+	}
+	return info, nil
 }
 
 func processor(ctx context.Context) standards.BenchInfoV1PayloadCpu {

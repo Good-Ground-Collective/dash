@@ -1,0 +1,128 @@
+package harness
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"time"
+
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+const (
+	maxPluginID      = 200
+	hooksPackagePath = "node_modules/@good-ground-collective/dash-hooks/package.json"
+	pluginDataFolder = "dash-heartbeats-dash"
+	listTimeout      = 20 * time.Second
+)
+
+var trackedPlugins = []string{"flight-rules@flight-rules", "dash-heartbeats@dash"}
+
+// Tooling is what Dash tracks on a bench besides the daemon and the harnesses:
+// the versions of its Claude Code plugins and of the dash-hooks package the
+// dash-heartbeats plugin runs.
+type Tooling struct {
+	// Plugins are the tracked plugins that are installed, in the order Dash tracks them.
+	// Nil when the plugin list could not be read.
+	Plugins []standards.BenchInfoV1PayloadPluginsElem
+
+	// DashHooksVersion is empty when no dash-hooks install is active or it could not be read.
+	DashHooksVersion string
+}
+
+// PluginReader reads the installed plugin versions through the supported
+// `claude plugin list --json` command, never from Claude Code's own files.
+type PluginReader struct {
+	// Runner runs the claude program.
+	Runner ExecRunner
+
+	// DataDir is the dash-heartbeats plugin's data directory, where its
+	// dash-hooks installs live.
+	DataDir string
+
+	// Timeout bounds the claude command. Zero means twenty seconds.
+	Timeout time.Duration
+}
+
+// ResolvePluginDataDir is the dash-heartbeats plugin's data directory: the one
+// Claude Code gives its hooks in CLAUDE_PLUGIN_DATA, or else the place Claude
+// Code keeps it under its configuration directory.
+func ResolvePluginDataDir(getenv func(string) string, home string) string {
+	if dir := getenv("CLAUDE_PLUGIN_DATA"); dir != "" {
+		return dir
+	}
+	config := getenv("CLAUDE_CONFIG_DIR")
+	if config == "" {
+		config = filepath.Join(home, ".claude")
+	}
+	return filepath.Join(config, "plugins", "data", pluginDataFolder)
+}
+
+// Read answers the tracked plugins that are installed and the active dash-hooks
+// version. A missing claude program or a failed command leaves the plugins out
+// instead of failing, so the rest of the bench's description still goes out.
+func (p PluginReader) Read(ctx context.Context) Tooling {
+	return Tooling{Plugins: p.installedPlugins(ctx), DashHooksVersion: p.dashHooksVersion()}
+}
+
+type listedPlugin struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+}
+
+func (p PluginReader) installedPlugins(ctx context.Context) []standards.BenchInfoV1PayloadPluginsElem {
+	timeout := p.Timeout
+	if timeout == 0 {
+		timeout = listTimeout
+	}
+	running, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	printed, err := p.Runner.Output(running, "claude", "plugin", "list", "--json")
+	if err != nil {
+		return nil
+	}
+
+	var listed []listedPlugin
+	if err := json.Unmarshal(printed, &listed); err != nil {
+		return nil
+	}
+
+	found := []standards.BenchInfoV1PayloadPluginsElem{}
+	for _, id := range trackedPlugins {
+		for _, plugin := range listed {
+			if plugin.ID == id && readable(plugin.Version) {
+				found = append(found, standards.BenchInfoV1PayloadPluginsElem{ID: id, Version: plugin.Version})
+				break
+			}
+		}
+	}
+	return found
+}
+
+func (p PluginReader) dashHooksVersion() string {
+	if p.DataDir == "" {
+		return ""
+	}
+
+	install := p.DataDir
+	if _, err := os.Stat(filepath.Join(p.DataDir, "current", "node_modules")); err == nil {
+		install = filepath.Join(p.DataDir, "current")
+	}
+
+	content, err := os.ReadFile(filepath.Join(install, filepath.FromSlash(hooksPackagePath)))
+	if err != nil {
+		return ""
+	}
+
+	var manifest listedPlugin
+	if err := json.Unmarshal(content, &manifest); err != nil || !readable(manifest.Version) {
+		return ""
+	}
+	return manifest.Version
+}
+
+func readable(version string) bool {
+	return version != "" && len(version) <= maxVersion
+}

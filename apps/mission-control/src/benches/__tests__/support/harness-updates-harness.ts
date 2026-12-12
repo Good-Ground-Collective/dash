@@ -14,6 +14,7 @@ import { InMemoryBenchCommands } from '#src/benches/__tests__/support/in-memory-
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import type { BenchCommandResultMessage } from '#src/benches/contracts/bench-command.ts';
+import type { BenchInfoPayload } from '#src/benches/contracts/bench-state.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import type { HarnessLatestVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -31,6 +32,11 @@ const harnessUpdatesHarnessPropsSchema = z.object({
     .custom<Record<string, string>>()
     .describe(
       'The latest releases, kept by reference so tests can change them.',
+    ),
+  toolingLatest: z
+    .custom<Record<string, string>>()
+    .describe(
+      'The latest daemon and plugin versions, kept by reference so tests can change them.',
     ),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
@@ -60,6 +66,7 @@ export class HarnessUpdatesHarness {
   readonly records: InMemoryBenchRecords;
   readonly commands: InMemoryBenchCommands;
   readonly latest: Record<string, string>;
+  readonly toolingLatest: Record<string, string>;
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
 
@@ -69,6 +76,7 @@ export class HarnessUpdatesHarness {
     this.records = parsed.records;
     this.commands = parsed.commands;
     this.latest = parsed.latest;
+    this.toolingLatest = parsed.toolingLatest;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
   }
@@ -161,6 +169,29 @@ export class HarnessUpdatesHarness {
     });
   }
 
+  /** The owner's view of `studio-mac`'s daemon and plugin versions. */
+  async tooling(): Promise<HarnessUpdatesResponse> {
+    return this.send({ method: 'GET', url: '/api/benches/studio-mac/tooling' });
+  }
+
+  /** What `studio-mac`'s daemon posts to describe itself, with `payload` laid over the usual description. */
+  async reportInfo(props: {
+    authorization: string;
+    payload: Partial<BenchInfoPayload>;
+  }): Promise<HarnessUpdatesResponse> {
+    const info = BenchFixtures.info();
+    return this.send({
+      method: 'POST',
+      url: '/api/benches/studio-mac/info',
+      headers: { authorization: props.authorization },
+      body: {
+        ...info,
+        schemaVersion: '1.1',
+        payload: { ...info.payload, ...props.payload },
+      },
+    });
+  }
+
   async reportHarnesses(props: {
     authorization: string;
     harnesses: { id: string; version: string }[];
@@ -232,6 +263,7 @@ export class HarnessUpdatesHarness {
     const records = new InMemoryBenchRecords();
     const commands = new InMemoryBenchCommands();
     const latest: Record<string, string> = {};
+    const toolingLatest: Record<string, string> = {};
 
     const app = await new HttpServer({
       config: {
@@ -252,6 +284,7 @@ export class HarnessUpdatesHarness {
           configRepository: new InMemoryBenchConfigs(),
           commandRepository: commands,
           latestVersions: new FixedHarnessLatestVersions(latest),
+          toolingVersions: new FixedHarnessLatestVersions(toolingLatest),
           principals: accounts.repository,
         }),
       ],
@@ -261,6 +294,7 @@ export class HarnessUpdatesHarness {
       records,
       commands,
       latest,
+      toolingLatest,
       app,
       cookie: await accounts.signIn(),
     });
