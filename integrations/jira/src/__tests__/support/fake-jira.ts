@@ -23,6 +23,8 @@ const stockStatusNames = {
 /** A local HTTP server that answers `POST /rest/api/3/search/jql` for the three JQL shapes Dash sends, paging by `nextPageToken`. Every issue gets a unique id, and a key-in search naming an unknown key is answered with Jira's 400. */
 export class FakeJira {
   readonly requests: FakeJiraRequest[] = [];
+  /** How many times `GET /rest/api/3/field` was asked. */
+  fieldRequests = 0;
   reply: FakeJiraReply | undefined;
   /** Answers a search by its JQL, taking precedence over `reply` when it returns a reply. */
   replyTo: ((jql: string) => FakeJiraReply | undefined) | undefined;
@@ -31,11 +33,20 @@ export class FakeJira {
   /** Holds back the answer to the first request this long, in milliseconds. */
   firstRequestDelayMs = 0;
   private readonly issues: FakeJiraIssue[];
+  private readonly fields: z.output<typeof fakeJiraPropsSchema>['fields'];
   private readonly server: Server;
 
   constructor(props: z.input<typeof fakeJiraPropsSchema>) {
-    this.issues = [...fakeJiraPropsSchema.parse(props).issues];
+    const valid = fakeJiraPropsSchema.parse(props);
+    this.issues = [...valid.issues];
+    this.fields = valid.fields;
     this.server = createServer((request, response) => {
+      if (request.method === 'GET' && request.url === '/rest/api/3/field') {
+        this.fieldRequests += 1;
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(this.fields));
+        return;
+      }
       const chunks: Buffer[] = [];
       request.on('data', (chunk: Buffer) => chunks.push(chunk));
       request.on('end', () => {
@@ -116,7 +127,9 @@ export class FakeJira {
     const end = start + Math.min(body.maxResults, 100);
     const last = end >= matches.length;
     return {
-      issues: matches.slice(start, end).map((issue) => this.wire(issue)),
+      issues: matches
+        .slice(start, end)
+        .map((issue) => this.wire({ issue, asked: body.fields })),
       isLast: last,
       nextPageToken: last ? undefined : String(end),
     };
@@ -149,11 +162,30 @@ export class FakeJira {
     return this.issues.filter(({ key }) => idea?.implementedBy?.includes(key));
   }
 
+  private linksOf(issue: FakeJiraIssue) {
+    return (issue.links ?? []).flatMap(({ type, key }) => {
+      const linked = this.issues.find((candidate) => candidate.key === key);
+      return linked === undefined
+        ? []
+        : [
+            {
+              type: { name: type },
+              inwardIssue: {
+                id: this.idOf(linked),
+                key,
+                fields: { issuetype: { name: linked.issueType } },
+              },
+            },
+          ];
+    });
+  }
+
   private idOf(issue: FakeJiraIssue): string {
     return issue.id ?? String(50_000 + this.issues.indexOf(issue));
   }
 
-  private wire(issue: FakeJiraIssue) {
+  private wire(props: { issue: FakeJiraIssue; asked: readonly string[] }) {
+    const { issue, asked } = props;
     const parent = this.issues.find(({ key }) => key === issue.parent);
     return {
       id: this.idOf(issue),
@@ -176,6 +208,17 @@ export class FakeJira {
           parent === undefined
             ? null
             : { id: this.idOf(parent), key: parent.key },
+        description: asked.includes('description')
+          ? (issue.description ?? null)
+          : undefined,
+        issuelinks: asked.includes('issuelinks')
+          ? this.linksOf(issue)
+          : undefined,
+        ...Object.fromEntries(
+          Object.entries(issue.customFields ?? {}).filter(([id]) =>
+            asked.includes(id),
+          ),
+        ),
       },
     };
   }

@@ -1,11 +1,45 @@
 import { z } from 'zod';
 
+import { adfNodeSchema } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
 import { jiraIssueKeySchema } from '#src/contracts/jira-search-queries.ts';
 
 const jiraIssueIdSchema = z
   .string()
   .regex(/^\d+$/u, 'Expected a numeric Jira issue id')
   .describe('Stable across renames and moves, unlike the key.');
+
+const jiraUserSchema = z.object({
+  displayName: z.string().min(1),
+  avatarUrls: z
+    .object({ '48x48': z.url({ protocol: /^https?$/u }).optional() })
+    .partial()
+    .optional(),
+});
+
+const userFieldValueSchema = z
+  .union([jiraUserSchema, z.array(jiraUserSchema)])
+  .nullish()
+  .describe(
+    'A classic user picker sends one user. Jira Product Discovery people fields send an array.',
+  );
+
+const customFieldsSchema = z
+  .record(z.string(), userFieldValueSchema.catch(null))
+  .describe(
+    'Custom field keys are dynamic, so every field is read as a user value and the ones that are not users read as empty.',
+  );
+
+const linkedIssueSchema = z.object({
+  id: jiraIssueIdSchema,
+  key: jiraIssueKeySchema,
+  fields: z.object({ issuetype: z.object({ name: z.string() }) }),
+});
+
+const issueLinkSchema = z.object({
+  type: z.object({ name: z.string() }),
+  inwardIssue: linkedIssueSchema.optional(),
+  outwardIssue: linkedIssueSchema.optional(),
+});
 
 export const jiraIssueSchema = z.object({
   id: jiraIssueIdSchema,
@@ -32,6 +66,11 @@ export const jiraIssueSchema = z.object({
         .object({ id: jiraIssueIdSchema, key: jiraIssueKeySchema })
         .nullish(),
       duedate: z.iso.date().nullable().default(null),
+      description: adfNodeSchema.nullish(),
+      issuelinks: z
+        .array(issueLinkSchema)
+        .nullish()
+        .describe('Only sent when asked for, on idea and epic searches.'),
       updated: z.coerce
         .date()
         .transform((moment) => moment.toISOString())
@@ -39,11 +78,17 @@ export const jiraIssueSchema = z.object({
           'Jira writes offsets like +0000, so the moment is rewritten as UTC.',
         ),
     })
-    .transform(({ issuetype, duedate, ...fields }) => ({
-      ...fields,
-      issueType: issuetype,
-      dueDate: duedate,
-    })),
+    .loose()
+    .transform(
+      ({ issuetype, duedate, description, issuelinks, ...fields }) => ({
+        ...fields,
+        issueType: issuetype,
+        dueDate: duedate,
+        description: description ?? null,
+        issueLinks: issuelinks ?? [],
+        customFields: customFieldsSchema.parse(fields),
+      }),
+    ),
 });
 
 export const jiraSearchPageSchema = z.object({

@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+import { adfNodeSchema } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
+
+export const fakeJiraUserSchema = z.object({
+  accountId: z.string(),
+  displayName: z.string(),
+  avatarUrls: z.object({ '48x48': z.string() }).optional(),
+});
+
 export const fakeJiraIssueSchema = z.object({
   id: z
     .string()
@@ -21,6 +29,20 @@ export const fakeJiraIssueSchema = z.object({
   updated: z.string().optional(),
   parent: z.string().optional().describe('The key of the parent epic.'),
   implementedBy: z.array(z.string()).optional(),
+  description: adfNodeSchema.optional(),
+  customFields: z
+    .record(
+      z.string(),
+      z.union([fakeJiraUserSchema, z.array(fakeJiraUserSchema)]),
+    )
+    .optional()
+    .describe(
+      'Custom field values by field id. An empty array is an empty people field.',
+    ),
+  links: z
+    .array(z.object({ type: z.string(), key: z.string() }))
+    .optional()
+    .describe('Issue links this issue shows, each to the issue with that key.'),
 });
 
 /** A synthetic Jira issue, as the fake serves it. */
@@ -35,8 +57,20 @@ export const fakeJiraReplySchema = z.object({
 /** An answer the fake sends instead of its search results. */
 export type FakeJiraReply = z.input<typeof fakeJiraReplySchema>;
 
+export const fakeJiraFieldSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  custom: z.boolean(),
+});
+
+export type FakeJiraField = z.input<typeof fakeJiraFieldSchema>;
+
 export const fakeJiraPropsSchema = z.object({
   issues: z.array(fakeJiraIssueSchema),
+  fields: z
+    .array(fakeJiraFieldSchema)
+    .default([])
+    .describe('What `GET /rest/api/3/field` lists.'),
 });
 
 export const fakeJiraSearchBodySchema = z.object({

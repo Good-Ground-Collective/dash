@@ -1,6 +1,7 @@
 import type {
   Epic,
   Initiative,
+  ObjectiveEngineer,
   TaskTracker,
   Ticket,
   TrackerSnapshot,
@@ -9,12 +10,18 @@ import { z } from 'zod';
 
 import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
 import {
+  type JiraEngineerFieldIds,
+  JiraEngineers,
+} from '#src/contracts/jira-engineers.ts';
+import {
   jiraIssueKeySchema,
   JiraSearchQueries,
 } from '#src/contracts/jira-search-queries.ts';
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 import { JiraTrackerRecords } from '#src/contracts/jira-tracker-records.ts';
 import { JiraRequestFailedError } from '#src/errors.ts';
+import { JiraFieldLookup } from '#src/services/jira-field-lookup/jira-field-lookup.ts';
+import { JiraEpicEngineers } from '#src/services/jira-task-tracker/jira-epic-engineers.ts';
 import { JiraMissingKeys } from '#src/services/jira-task-tracker/jira-missing-keys.ts';
 import {
   HttpJiraSearch,
@@ -56,12 +63,15 @@ export class JiraTaskTracker implements TaskTracker {
   private readonly site: string;
   private readonly followedKeys: readonly string[];
   private readonly jira: JiraSearch;
+  private readonly fieldLookup: JiraFieldLookup;
+  private extraFields: readonly string[] = [];
 
   constructor(props: z.input<typeof jiraTaskTrackerPropsSchema>) {
     const valid = jiraTaskTrackerPropsSchema.parse(props);
     this.site = valid.site;
     this.followedKeys = valid.followedKeys;
     this.jira = new HttpJiraSearch(valid);
+    this.fieldLookup = new JiraFieldLookup(valid);
   }
 
   /** The followed keys the most recent successful read skipped. Replaced whole when a read completes, so it is never a partial list. */
@@ -83,6 +93,9 @@ export class JiraTaskTracker implements TaskTracker {
       };
     }
 
+    const fieldIds = await this.fieldLookup.engineerFields();
+    this.extraFields = JiraEngineers.requestedFields(fieldIds);
+
     const followed = await this.searchFollowed(dropped);
     const ideas = followed.issues.filter(JiraTaskTracker.isIdea);
     const gathered: EpicGathering = {
@@ -100,11 +113,18 @@ export class JiraTaskTracker implements TaskTracker {
       site: this.site,
       children: await this.readChildren(gathered),
     });
-    const epics = this.epics({ gathered, tickets });
+    const engineers = await JiraEpicEngineers.resolve({
+      epics: [...gathered.epics.values()],
+      ideaIdsByEpic: gathered.ideaIdsByEpic,
+      ideas,
+      fieldIds,
+      readIdeas: (keys) => this.readIdeas({ keys, gathered }),
+    });
+    const epics = this.epics({ gathered, tickets, engineers });
 
     this.lastDroppedKeys = dropped;
     return {
-      initiatives: this.initiatives({ ideas, epics }),
+      initiatives: this.initiatives({ ideas, epics, fieldIds }),
       epics,
       tickets,
       activity: [],
@@ -139,7 +159,9 @@ export class JiraTaskTracker implements TaskTracker {
       return { issues: [], truncated: false };
     }
     try {
-      return await this.jira.search(JiraSearchQueries.byKeys(keys));
+      return await this.jira.search(JiraSearchQueries.byKeys(keys), {
+        extraFields: this.extraFields,
+      });
     } catch (error) {
       const missing =
         error instanceof JiraRequestFailedError && error.status === 400
@@ -164,6 +186,7 @@ export class JiraTaskTracker implements TaskTracker {
     for (const idea of props.ideas) {
       const linked = await this.jira.search(
         JiraSearchQueries.implementedBy(idea.key),
+        { extraFields: this.extraFields },
       );
       gathered.truncated ||= linked.truncated;
 
@@ -175,6 +198,22 @@ export class JiraTaskTracker implements TaskTracker {
         ]);
       }
     }
+  }
+
+  private async readIdeas(props: {
+    keys: readonly string[];
+    gathered: EpicGathering;
+  }): Promise<JiraIssue[]> {
+    const ideas: JiraIssue[] = [];
+    for (let from = 0; from < props.keys.length; from += keyBatchSize) {
+      const found = await this.searchKeys({
+        keys: props.keys.slice(from, from + keyBatchSize),
+        dropped: [],
+      });
+      props.gathered.truncated ||= found.truncated;
+      ideas.push(...found.issues);
+    }
+    return ideas;
   }
 
   private async readChildren(
@@ -202,11 +241,13 @@ export class JiraTaskTracker implements TaskTracker {
   private epics(props: {
     gathered: EpicGathering;
     tickets: readonly Ticket[];
+    engineers: ReadonlyMap<string, ObjectiveEngineer | null>;
   }): Epic[] {
     return [...props.gathered.epics.values()].map((epic) =>
       JiraTrackerRecords.epic({
         site: this.site,
         epic,
+        engineer: props.engineers.get(epic.id) ?? null,
         initiativeIds: props.gathered.ideaIdsByEpic.get(epic.id) ?? [],
         tickets: props.tickets.filter(({ epicId }) => epicId === epic.id),
       }),
@@ -216,11 +257,17 @@ export class JiraTaskTracker implements TaskTracker {
   private initiatives(props: {
     ideas: readonly JiraIssue[];
     epics: readonly Epic[];
+    fieldIds: JiraEngineerFieldIds;
   }): Initiative[] {
     return props.ideas.map((idea) =>
       JiraTrackerRecords.initiative({
         site: this.site,
         idea,
+        engineer: JiraEngineers.read({
+          issue: idea,
+          fieldId: props.fieldIds.idea,
+          source: 'jira-idea',
+        }),
         epics: props.epics.filter(({ initiativeIds }) =>
           initiativeIds.includes(idea.id),
         ),

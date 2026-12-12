@@ -1,20 +1,16 @@
-import { TrackerRateLimitedError } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { jiraConnectionPropsSchema } from '#src/contracts/jira-connection.ts';
-import { JiraRetryAfter } from '#src/definitions/jira-retry-after/jira-retry-after.ts';
 import { jiraSearchFields } from '#src/contracts/jira-search-queries.ts';
 import {
-  jiraErrorBodySchema,
   type JiraIssue,
   jiraSearchPageSchema,
 } from '#src/contracts/jira-search-response.ts';
 import {
-  JiraAccessRefusedError,
-  JiraRequestFailedError,
   JiraResponseUnreadableError,
   JiraUnreachableError,
 } from '#src/errors.ts';
+import { JiraResponseCheck } from '#src/services/jira-search/jira-response-check.ts';
 
 const httpJiraSearchPropsSchema = jiraConnectionPropsSchema.extend({
   pageSize: z
@@ -50,7 +46,10 @@ export interface JiraSearch {
   /** `limit` asks for no more than that many issues, from a single page, and marks the result truncated when more matched. */
   search(
     jql: string,
-    options?: { limit?: number | undefined },
+    options?: {
+      limit?: number | undefined;
+      extraFields?: readonly string[] | undefined;
+    },
   ): Promise<JiraSearchResult>;
 }
 
@@ -73,17 +72,21 @@ export class HttpJiraSearch implements JiraSearch {
 
   async search(
     jql: string,
-    options: { limit?: number | undefined } = {},
+    options: {
+      limit?: number | undefined;
+      extraFields?: readonly string[] | undefined;
+    } = {},
   ): Promise<JiraSearchResult> {
+    const extraFields = options.extraFields ?? [];
     if (options.limit !== undefined) {
-      return this.searchOnePage({ jql, limit: options.limit });
+      return this.searchOnePage({ jql, limit: options.limit, extraFields });
     }
 
     const issues: JiraIssue[] = [];
     let nextPageToken: string | undefined;
 
     for (let page = 0; page < this.maxPages; page += 1) {
-      const answer = await this.fetchPage({ jql, nextPageToken });
+      const answer = await this.fetchPage({ jql, nextPageToken, extraFields });
       issues.push(...answer.issues);
 
       if (
@@ -101,11 +104,13 @@ export class HttpJiraSearch implements JiraSearch {
   private async searchOnePage(props: {
     jql: string;
     limit: number;
+    extraFields: readonly string[];
   }): Promise<JiraSearchResult> {
     const limit = Math.min(props.limit, this.pageSize);
     const answer = await this.fetchPage({
       jql: props.jql,
       nextPageToken: undefined,
+      extraFields: props.extraFields,
       maxResults: limit,
     });
     const hasMore =
@@ -121,11 +126,12 @@ export class HttpJiraSearch implements JiraSearch {
   private async fetchPage(props: {
     jql: string;
     nextPageToken: string | undefined;
+    extraFields: readonly string[];
     maxResults?: number;
   }) {
     const body: JiraSearchBody = {
       jql: props.jql,
-      fields: jiraSearchFields,
+      fields: [...jiraSearchFields, ...props.extraFields],
       maxResults: props.maxResults ?? this.pageSize,
     };
     if (props.nextPageToken !== undefined) {
@@ -134,26 +140,7 @@ export class HttpJiraSearch implements JiraSearch {
 
     const response = await this.send(body);
 
-    if (response.status === 401 || response.status === 403) {
-      throw new JiraAccessRefusedError({
-        status: response.status,
-        site: this.site,
-      });
-    }
-    if (response.status === 429) {
-      throw new TrackerRateLimitedError({
-        provider: 'jira',
-        resetAt: JiraRetryAfter.resetAt(response.headers.get('retry-after')),
-      });
-    }
-    if (!response.ok) {
-      throw new JiraRequestFailedError({
-        status: response.status,
-        site: this.site,
-        messages: jiraErrorBodySchema.parse(await response.text())
-          .errorMessages,
-      });
-    }
+    await JiraResponseCheck.ensureOk({ response, site: this.site });
     try {
       return jiraSearchPageSchema.parse(await response.json());
     } catch (cause) {

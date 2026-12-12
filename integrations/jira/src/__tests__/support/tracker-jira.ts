@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { FakeJira } from '#src/__tests__/support/fake-jira.ts';
-import type { FakeJiraIssue } from '#src/__tests__/support/fake-jira-contracts.ts';
+import type {
+  FakeJiraField,
+  FakeJiraIssue,
+} from '#src/__tests__/support/fake-jira-contracts.ts';
 import { HttpJiraSearch } from '#src/services/jira-search/jira-search.ts';
 import { JiraTaskTracker } from '#src/services/jira-task-tracker/jira-task-tracker.ts';
 
@@ -121,8 +124,11 @@ export class TrackerJira {
     await this.jira.stop();
   }
 
-  static async start(issues: readonly FakeJiraIssue[]): Promise<TrackerJira> {
-    const jira = new FakeJira({ issues: [...issues] });
+  static async start(
+    issues: readonly FakeJiraIssue[],
+    fields: readonly FakeJiraField[] = [],
+  ): Promise<TrackerJira> {
+    const jira = new FakeJira({ issues: [...issues], fields: [...fields] });
     await jira.start();
     return new TrackerJira({ jira });
   }

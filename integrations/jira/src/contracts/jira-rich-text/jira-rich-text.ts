@@ -5,7 +5,17 @@ import { z } from 'zod';
 export interface AdfNode {
   type?: string | undefined;
   text?: string | undefined;
-  attrs?: { id?: string | undefined; text?: string | undefined } | undefined;
+  attrs?:
+    | {
+        id?: string | undefined;
+        text?: string | undefined;
+        href?: string | undefined;
+        level?: number | undefined;
+      }
+    | undefined;
+  marks?:
+    | { type: string; attrs?: { href?: string | undefined } | undefined }[]
+    | undefined;
   content?: AdfNode[] | undefined;
 }
 
@@ -13,8 +23,21 @@ export const adfNodeSchema: z.ZodType<AdfNode> = z.object({
   type: z.string().optional(),
   text: z.string().optional(),
   attrs: z
-    .object({ id: z.string().optional(), text: z.string().optional() })
+    .object({
+      id: z.string().optional(),
+      text: z.string().optional(),
+      href: z.string().optional(),
+      level: z.number().optional(),
+    })
     .loose()
+    .optional(),
+  marks: z
+    .array(
+      z.object({
+        type: z.string(),
+        attrs: z.object({ href: z.string().optional() }).loose().optional(),
+      }),
+    )
     .optional(),
   get content() {
     return z.array(adfNodeSchema).optional();

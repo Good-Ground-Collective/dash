@@ -143,6 +143,8 @@ describe('JiraTaskTracker request shape', () => {
       'duedate',
       'parent',
       'updated',
+      'description',
+      'issuelinks',
     ]);
   });
 
