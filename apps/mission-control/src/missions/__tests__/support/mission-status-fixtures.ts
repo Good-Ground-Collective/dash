@@ -18,6 +18,11 @@ export const missionIds = {
 export class MissionStatusFixtures {
   static readonly SESSION = '3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b';
 
+  static readonly BASES = {
+    'example/widgets': 'main',
+    'example/gadgets': 'release/1.x',
+  } as const;
+
   /** A snapshot for `example/widgets` epic 662, emitted at `emittedAt`, unless `changes` name another repository, scope or time. */
   static message(
     changes: {
@@ -95,7 +100,7 @@ export class MissionStatusFixtures {
     return report;
   }
 
-  /** What flight-rules prints for `report`: its status with the `excludedBy` on each item and a stored `run`. */
+  /** What flight-rules prints for `report`: its status with the `excludedBy` and `ticket.repository` on each item and a stored `run` that names a base for two repositories. */
   static asPrinted(report: MissionStatus) {
     const { status } = report.payload;
 
@@ -107,6 +112,7 @@ export class MissionStatusFixtures {
           ...status,
           startable: status.startable.map((item) => ({
             ...item,
+            ticket: { ...item.ticket, repository: 'example/widgets' },
             excludedBy: null,
           })),
           run: {
@@ -114,6 +120,7 @@ export class MissionStatusFixtures {
               givenAt: '2026-12-10T09:30:00Z',
               trustedLogins: ['review-bot[bot]'],
               baseBranch: 'main',
+              bases: MissionStatusFixtures.BASES,
               subset: null,
             },
             settled: [],

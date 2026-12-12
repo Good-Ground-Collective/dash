@@ -1,7 +1,8 @@
 def understood: [
   "$schema", "description", "examples", "default", "format", "const", "enum", "type",
   "properties", "required", "items", "minItems", "maxItems", "minLength", "maxLength",
-  "minimum", "maximum", "pattern", "propertyNames", "not"
+  "minimum", "maximum", "pattern", "propertyNames", "not", "additionalProperties",
+  "maxProperties"
 ];
 
 # The schema a nullable `anyOf: [schema, null]` wraps, or the schema itself.
@@ -37,8 +38,15 @@ def rules($path):
            and (.propertyNames.not.enum | type) == "array"
            and (.propertyNames.not.enum | all(type == "string"))
          then {forbidden: .propertyNames.not.enum}
-         else error("\($path): only propertyNames of the form {not: {enum: [names]}} is understood")
+         elif ((.propertyNames | keys) - ["type", "minLength", "maxLength", "pattern"] | length) == 0
+           and .propertyNames.type == "string"
+         then {keys: (.propertyNames | rules("\($path){name}"))}
+         else error("\($path): only propertyNames of the form {not: {enum: [names]}} or string bounds is understood")
          end
+       else {} end)
+    + (if (.additionalProperties | type) == "object" then
+         {values: (.additionalProperties | rules("\($path){value}"))}
+       elif has("additionalProperties") then error("\($path): additionalProperties must be one schema")
        else {} end)
     + (if has("not") then
          if (.not | keys) == ["properties", "required"] and (.not.required | type) == "array"
@@ -49,7 +57,7 @@ def rules($path):
          else error("\($path): only not of the form {required: [names], properties: {name: {}}} is understood")
          end
        else {} end)
-    + ({minItems, maxItems, minLength, maxLength, pattern} | with_entries(select(.value != null)))
+    + ({minItems, maxItems, maxProperties, minLength, maxLength, pattern} | with_entries(select(.value != null)))
   end;
 
 # go-jsonschema names a nested struct after its parent and its property, each word of the

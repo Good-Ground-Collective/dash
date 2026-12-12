@@ -6,7 +6,9 @@ import {
   identifier,
 } from '#src/messages/agent/agent-identifiers.js';
 import {
+  missionBasesSchema,
   missionDetailSchema,
+  missionGoAheadSchema,
   missionIdSchema,
   missionItemSchema,
   missionPullSchema,
@@ -14,6 +16,7 @@ import {
   missionScopeKindSchema,
   missionSettledViewSchema,
   missionSnapshotSchema,
+  missionTicketSchema,
 } from '#src/messages/mission/mission-status-writer.js';
 import {
   missionActionLimit,
@@ -21,6 +24,7 @@ import {
   missionNextLimit,
   missionReasonCodeLength,
   missionReasonLimit,
+  missionRepositoryLength,
   missionSettledLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
 
@@ -32,7 +36,28 @@ const missionAction = z
     'Open on the wire: a value outside `missionActions` is read as not actionable.',
   );
 
+const wireTicket = missionTicketSchema.extend({
+  repository: z
+    .string()
+    .min(1)
+    .max(missionRepositoryLength)
+    .nullable()
+    .optional()
+    .describe(
+      'Repository (owner/repo) the ticket belongs in; null when unset or malformed. Absent from a flight-rules that predates it.',
+    ),
+});
+
+const wireGoAhead = missionGoAheadSchema.extend({
+  bases: missionBasesSchema
+    .optional()
+    .describe(
+      'The branch to start from in each repository, keyed by lowercased `owner/repo`; a repository not listed uses `baseBranch`. Absent from a flight-rules that predates it.',
+    ),
+});
+
 const wireItem = missionItemSchema.extend({
+  ticket: wireTicket,
   action: missionAction,
   pr: missionPullSchema
     .extend({ state: z.string().min(1).max(32) })
@@ -69,6 +94,7 @@ const count = z.number().int().min(0).max(100000);
 
 const wireRun = missionRunViewSchema
   .extend({
+    goAhead: wireGoAhead,
     settled: z
       .array(missionSettledViewSchema.extend({ action: missionAction }))
       .max(missionSettledLimit),
@@ -108,7 +134,7 @@ const wireStatus = missionSnapshotSchema
 /** One snapshot of a mission, as `flight-rules mission status` printed it, plus the session it was taken for. */
 export const missionStatus = new MessageDefinition({
   kind: 'mission.status',
-  version: '1.1',
+  version: '1.2',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.',

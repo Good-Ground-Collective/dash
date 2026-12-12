@@ -7,10 +7,16 @@ import type {
   MissionReasonCode,
 } from '#src/messages/mission/mission-status-writer.js';
 import {
+  missionGoAheadSchema,
   missionRunViewSchema,
   missionSnapshotSchema,
+  missionTicketSchema,
 } from '#src/messages/mission/mission-status-writer.js';
 import { missionStatus } from '#src/messages/mission/mission-status.js';
+import {
+  missionBaseLimit,
+  missionRepositoryLength,
+} from '#src/messages/mission/mission-vocabulary.js';
 import type {
   missionActions,
   missionReasonCodes,
@@ -23,6 +29,15 @@ const flightRulesOutputs = [
   'unknown-action',
 ] as const;
 
+const buckets = [
+  'startable',
+  'inFlight',
+  'mergeable',
+  'awaitingHuman',
+  'blocked',
+  'done',
+] as const;
+
 /** What flight-rules printed, read from the fixtures that hold its real output. */
 class Printed {
   static status(name: string) {
@@ -32,9 +47,36 @@ class Printed {
       })
       .parse(StatusMessages.rawFixture(name)).payload.status;
   }
+
+  /** An older fixture as a flight-rules that prints `ticket.repository` would print it: null on every item. */
+  static withRepositories(name: string) {
+    const status = Printed.status(name);
+    const itemsOf = (bucket: string) =>
+      z
+        .array(z.object({ ticket: z.record(z.string(), z.unknown()) }).loose())
+        .parse(status[bucket]);
+
+    return {
+      ...status,
+      ...Object.fromEntries(
+        buckets.map((bucket) => [
+          bucket,
+          itemsOf(bucket).map((item) => ({
+            ...item,
+            ticket: { ...item.ticket, repository: null },
+          })),
+        ]),
+      ),
+    };
+  }
 }
 
-const printed = Printed.status;
+const printed = Printed.withRepositories;
+
+const repositoryBases = StatusMessages.rawFixture(
+  'flight-rules-repository-bases',
+);
+const repositoryBasesStatus = Printed.status('flight-rules-repository-bases');
 
 describe('missionSnapshotSchema', () => {
   it.each(flightRulesOutputs.slice(0, 3))(
@@ -98,5 +140,131 @@ describe('missionStatus reading what the writer schema writes', () => {
     const raw = StatusMessages.rawFixture(name);
 
     expect(missionStatus.schema.parse(raw)).toEqual(raw);
+  });
+});
+
+describe('ticket repository', () => {
+  const slug = 'good-ground-collective/dash';
+
+  const startableTicket = () =>
+    missionSnapshotSchema.parse(repositoryBasesStatus).startable[0]!.ticket;
+
+  it('reads current flight-rules output in the writer and the reader, keeping a null repository and two bases', () => {
+    const snapshot = missionSnapshotSchema.parse(repositoryBasesStatus);
+    const message = missionStatus.schema.parse(repositoryBases);
+
+    expect(snapshot.startable[0]?.ticket.repository).toBeNull();
+    expect(Object.keys(snapshot.run?.goAhead.bases ?? {})).toHaveLength(2);
+    expect(message.payload.status.startable[0]?.ticket.repository).toBeNull();
+    expect(message.payload.status.run?.goAhead.bases).toEqual(
+      snapshot.run?.goAhead.bases,
+    );
+    expect(message).toEqual(repositoryBases);
+  });
+
+  it('keeps a repository an item names, in the writer and the reader', () => {
+    const snapshot = missionSnapshotSchema.parse(repositoryBasesStatus);
+    const [first, ...rest] = snapshot.startable;
+    const named = {
+      ...snapshot,
+      startable: [
+        { ...first!, ticket: { ...first!.ticket, repository: slug } },
+        ...rest,
+      ],
+    };
+    const message = missionStatus.schema.parse(repositoryBases);
+
+    expect(
+      missionSnapshotSchema.parse(named).startable[0]?.ticket.repository,
+    ).toBe(slug);
+    expect(
+      missionStatus.schema.parse({
+        ...message,
+        payload: { ...message.payload, status: named },
+      }).payload.status.startable[0]?.ticket.repository,
+    ).toBe(slug);
+  });
+
+  it('requires the repository in the writer and takes null or an owner/repo slug', () => {
+    const { repository: _repository, ...without } = startableTicket();
+
+    expect(missionTicketSchema.safeParse(without).success).toBe(false);
+    expect(
+      missionTicketSchema.safeParse({ ...without, repository: slug }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    'widget',
+    'acme/',
+    '/widget',
+    'acme/widget/extra',
+    'a b/c',
+    `o/${'r'.repeat(missionRepositoryLength - 1)}`,
+  ])('refuses the repository %s in the writer', (repository) => {
+    expect(
+      missionTicketSchema.safeParse({ ...startableTicket(), repository })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('go-ahead bases', () => {
+  it('defaults the bases to none in the writer, for a run stored before bases existed', () => {
+    const { bases: _bases, ...stored } = missionGoAheadSchema.parse(
+      missionSnapshotSchema.parse(repositoryBasesStatus).run?.goAhead,
+    );
+
+    expect(missionGoAheadSchema.parse(stored).bases).toEqual({});
+  });
+
+  it.each([
+    ['an entry past the limit', missionBaseLimit + 1, 'o/r', 'main'],
+    ['an empty key', 1, '', 'main'],
+    ['a key over 256 characters', 1, `o/${'r'.repeat(255)}`, 'main'],
+    ['an empty branch', 1, 'o/r', ''],
+    ['a branch over 256 characters', 1, 'o/r', 'b'.repeat(257)],
+  ])('refuses bases with %s in the writer', (_name, count, key, branch) => {
+    const bases = Object.fromEntries(
+      Array.from({ length: count }, (_, index) => [
+        count > 1 ? `${key}${index}` : key,
+        branch,
+      ]),
+    );
+    const goAhead = missionSnapshotSchema.parse(repositoryBasesStatus).run!
+      .goAhead;
+
+    expect(missionGoAheadSchema.safeParse({ ...goAhead, bases }).success).toBe(
+      false,
+    );
+  });
+
+  it('holds exactly the limit of bases', () => {
+    const bases = Object.fromEntries(
+      Array.from({ length: missionBaseLimit }, (_, index) => [
+        `o/r${index}`,
+        'main',
+      ]),
+    );
+    const goAhead = missionSnapshotSchema.parse(repositoryBasesStatus).run!
+      .goAhead;
+
+    expect(missionGoAheadSchema.safeParse({ ...goAhead, bases }).success).toBe(
+      true,
+    );
+  });
+});
+
+describe('an older flight-rules', () => {
+  it('reads an item and a go-ahead of an older flight-rules without either field', () => {
+    const older = StatusMessages.fixture('flight-rules-initiative-settled');
+    const { goAhead } = older.payload.status.run!;
+
+    expect(missionStatus.schema.parse(older)).toEqual(older);
+    expect(goAhead).not.toHaveProperty('bases');
+    expect(
+      older.payload.status.startable[0]?.ticket ??
+        older.payload.status.done[0]?.ticket,
+    ).not.toHaveProperty('repository');
   });
 });

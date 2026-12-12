@@ -54,7 +54,7 @@ describe('FlightRulesMissionSource reading a status', () => {
     expect(snapshot.cycles).toEqual([['1', '2', '1']]);
   });
 
-  it('keeps an action Dash does not list, qualified ids, excludedBy and the run', async () => {
+  it('keeps an action Dash does not list, qualified ids, excludedBy, ticket repositories, the run and its bases', async () => {
     fake = await FakeFlightRules.install(directory);
     await fake.printsText(FakeFlightRules.printedFutureStatus());
 
@@ -67,6 +67,11 @@ describe('FlightRulesMissionSource reading a status', () => {
     expect(snapshot.run?.goAhead.trustedLogins).toEqual(['review-bot[bot]']);
     expect(snapshot.run?.settled[0]?.action).toBe('abandon');
     expect(snapshot.inFlight[0]?.excludedBy).toBeNull();
+    expect(snapshot.inFlight[0]?.ticket.repository).toBe('example/gadgets');
+    expect(snapshot.run?.goAhead.bases).toEqual({
+      'example/gadgets': 'release/1.x',
+      'example/widgets': 'main',
+    });
   });
 
   it('reports a missing executable as not installed', async () => {

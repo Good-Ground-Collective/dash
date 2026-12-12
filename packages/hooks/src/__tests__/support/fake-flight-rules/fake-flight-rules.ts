@@ -96,7 +96,7 @@ export class FakeFlightRules {
     };
   }
 
-  /** A status carrying what flight-rules sends beyond the first v1 shapes: an action nothing lists, qualified ids, a reviewer usage limit, `excludedBy` and a stored run. */
+  /** A status carrying what flight-rules sends beyond the first v1 shapes: an action nothing lists, qualified ids, a reviewer usage limit, `excludedBy`, `ticket.repository` and a stored run with a base branch for two repositories. */
   static futureStatus(): PrintedMissionStatus {
     const longId = `${'o'.repeat(39)}/${'r'.repeat(100)}#1234567`;
     const item = (
@@ -106,7 +106,13 @@ export class FakeFlightRules {
       code: string,
       detail: string,
     ): PrintedMissionStatus['inFlight'][number] => ({
-      ticket: { id, title: `Ticket ${id}`, status: 'in-progress', epicId },
+      ticket: {
+        id,
+        title: `Ticket ${id}`,
+        status: 'in-progress',
+        epicId,
+        repository: 'example/gadgets',
+      },
       wave: 1,
       action,
       pr: null,
@@ -188,6 +194,7 @@ export class FakeFlightRules {
         givenAt: '2026-12-10T09:30:00Z',
         trustedLogins: ['review-bot[bot]'],
         baseBranch: 'main',
+        bases: { 'example/gadgets': 'release/1.x', 'example/widgets': 'main' },
         subset: null,
       },
       settled: [
