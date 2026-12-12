@@ -10,7 +10,6 @@ import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { type HookInput, hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
-import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import type { HeartbeatPlan } from '#src/services/heartbeat-mapper/heartbeat-plan.js';
 import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
 import {
@@ -23,6 +22,7 @@ import {
 } from '#src/services/mission-scope/mission-scope-store.js';
 import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { OutboxRetention } from '#src/services/outbox-retention/outbox-retention.js';
+import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import {
   FileSessionLedger,
   type SessionLedger,

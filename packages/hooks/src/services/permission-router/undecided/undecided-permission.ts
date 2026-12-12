@@ -6,12 +6,12 @@ import { z } from 'zod';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
-import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import { HeartbeatMapper } from '#src/services/heartbeat-mapper/heartbeat-mapper.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
 import type { PermissionFallback } from '#src/services/permission-router/undecided/permission-fallback.js';
+import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
 import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
 
