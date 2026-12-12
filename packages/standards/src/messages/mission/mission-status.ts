@@ -25,6 +25,7 @@ import {
   missionNextLimit,
   missionReasonCodeLength,
   missionReasonLimit,
+  missionRepositoryFieldLength,
   missionRepositoryLength,
   missionRepositoryLimit,
   missionSettledLimit,
@@ -75,14 +76,14 @@ const wireRepositoryEntry = missionRepositorySchema
     signals: z
       .string()
       .min(1)
-      .max(32)
+      .max(missionRepositoryFieldLength)
       .describe(
         'Open on the wire: a value outside `missionRepositorySignals` shows as itself.',
       ),
     policyMode: z
       .string()
       .min(1)
-      .max(32)
+      .max(missionRepositoryFieldLength)
       .nullable()
       .describe(
         'Open on the wire: a value outside `missionPolicyModes` shows as itself.',

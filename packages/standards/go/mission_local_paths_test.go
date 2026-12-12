@@ -45,6 +45,19 @@ func TestRedactStatusLocalPathsCleansTheAmbiguousCapture(t *testing.T) {
 	if strings.Contains(string(encoded), "/private/tmp") || strings.Contains(string(encoded), "/Users/a") {
 		t.Errorf("a local path survived: %s", encoded)
 	}
+	status := message.Payload.Status
+	if len(status.AwaitingHuman) == 0 {
+		t.Fatalf("awaiting human is empty")
+	}
+	if len(status.AwaitingHuman[0].Reasons) == 0 {
+		t.Fatalf("the first awaiting human item has no reasons")
+	}
+	if len(status.Repositories) == 0 {
+		t.Fatalf("repositories is empty")
+	}
+	if status.Repositories[0].Warning == nil {
+		t.Fatalf("the first repository has no warning")
+	}
 	want := "Good-Ground-Collective/dash has no single local clone: [local path], [local path]"
 	if got := message.Payload.Status.AwaitingHuman[0].Reasons[0].Detail; got != want {
 		t.Errorf("detail = %q, want %q", got, want)

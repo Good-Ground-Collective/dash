@@ -22,6 +22,15 @@ export class StatusMessages {
     return z.json().parse(JSON.parse(readFileSync(url, 'utf8')));
   }
 
+  /** The status exactly as flight-rules printed it, before any reader parses it. */
+  static rawStatus(name: string) {
+    return z
+      .object({
+        payload: z.object({ status: z.record(z.string(), z.unknown()) }),
+      })
+      .parse(StatusMessages.rawFixture(name)).payload.status;
+  }
+
   static fixture(name: string): MissionStatus {
     return missionStatus.schema.parse(StatusMessages.rawFixture(name));
   }

@@ -9,25 +9,26 @@ import (
 const LocalPathPlaceholder = "[local path]"
 
 // localPath finds a URL or a path after the start of the text, whitespace (space, tab,
-// newline, vertical tab, form feed, carriage return or a no-break space), `(`, `,`, `:`,
-// `'`, `"` or `=`. A URL alternative is tried first: `//` and a character that is not
-// `/`, whitespace, `,`, `)` or a quote, up to the next whitespace, `,`, `)` or quote. It
-// stays as it is and never takes the space continuation. Otherwise a token that starts
-// with `/`, `~/` or a Windows drive is a path. It runs to the next whitespace, `,`, `)`,
-// `'`, `"` or the end, and it may continue across one or more literal spaces (not tabs or
-// newlines) into a next word that contains `/` or `\` and has no `:`, `,`, `)` or quote
-// before it, so `/Users/a/Client Work/api` is one path. RedactLocalPaths decides by which
-// group matched. `///` is not a URL, so `file:///Users/a/x` loses its path.
+// newline, vertical tab, form feed, carriage return or a no-break space), `(`, `[`, `<`,
+// `,`, `:`, `;`, `'`, `"`, a backtick or `=`. A URL alternative is tried first: `//` and a
+// character that is not `/`, whitespace, `,`, `)`, `]`, `>`, a backtick or a quote, up to
+// the next whitespace, `,`, `)`, `]`, `>`, backtick or quote. It stays as it is and never
+// takes the space continuation. Otherwise a token that starts with `/`, `~/` or a Windows
+// drive is a path. It runs to the next whitespace, `,`, `)`, `]`, `>`, `'`, `"`, backtick
+// or the end, and it may continue across one or more literal spaces (not tabs or newlines)
+// into a next word that contains `/` or `\` and has no `:`, `,`, `)`, `]`, `>`, backtick
+// or quote before it, so `/Users/a/Client Work/api` is one path. RedactLocalPaths decides
+// by which group matched. `///` is not a URL, so `file:///Users/a/x` loses its path.
 //
 // The known limits: a name with several spaces, such as `My Client Work/api`, still leaks
 // `Client Work/api`; a slashed word after a path, such as `/Users/a/x acme/repo more`
 // giving `[local path] more`, is swallowed, which over-redacts and leaks nothing; and
 // `file://host/path`, with a host, stays as a URL.
 var localPath = regexp.MustCompile(
-	`(^|[ \t\n\v\f\r\x{00a0}(,:'"=])(?:` +
-		`(//[^/ \t\n\v\f\r\x{00a0},)'"][^ \t\n\v\f\r\x{00a0},)'"]*)|` +
-		`((?:/|~/|[A-Za-z]:\\)[^ \t\n\v\f\r\x{00a0},)'"]*` +
-		`(?: +[^ \t\n\v\f\r\x{00a0},)'":/\\]*[/\\][^ \t\n\v\f\r\x{00a0},)'"]*)*))`,
+	`(^|[ \t\n\v\f\r\x{00a0}(,:'"=` + "`" + `\[<;])(?:` +
+		`(//[^/ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>][^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*)|` +
+		`((?:/|~/|[A-Za-z]:\\)[^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*` +
+		`(?: +[^ \t\n\v\f\r\x{00a0},)'":` + "`" + `\]>/\\]*[/\\][^ \t\n\v\f\r\x{00a0},)'"` + "`" + `\]>]*)*))`,
 )
 
 // RedactLocalPaths returns text with every absolute local path replaced by

@@ -40,17 +40,9 @@ const buckets = [
 
 /** What flight-rules printed, read from the fixtures that hold its real output. */
 class Printed {
-  static status(name: string) {
-    return z
-      .object({
-        payload: z.object({ status: z.record(z.string(), z.unknown()) }),
-      })
-      .parse(StatusMessages.rawFixture(name)).payload.status;
-  }
-
   /** An older fixture as a flight-rules that prints per-repository status would print it: null repository fields on every item, and no repositories. */
   static withRepositories(name: string) {
-    const status = Printed.status(name);
+    const status = StatusMessages.rawStatus(name);
     const itemsOf = (bucket: string) =>
       z
         .array(z.object({ ticket: z.record(z.string(), z.unknown()) }).loose())

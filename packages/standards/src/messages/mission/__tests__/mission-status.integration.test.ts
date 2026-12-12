@@ -15,23 +15,12 @@ const captures = [
   'flight-rules-ambiguous-clone',
 ] as const;
 
-/** The status flight-rules printed, read from the fixture that holds its real output. */
-class Printed {
-  static status(name: string) {
-    return z
-      .object({
-        payload: z.object({ status: z.record(z.string(), z.unknown()) }),
-      })
-      .parse(StatusMessages.rawFixture(name)).payload.status;
-  }
-}
-
 describe('per-repository mission status', () => {
   it.each(captures)(
     'reads the %s capture in the writer and the reader',
     (name) => {
       expect(
-        missionSnapshotSchema.safeParse(Printed.status(name)).success,
+        missionSnapshotSchema.safeParse(StatusMessages.rawStatus(name)).success,
       ).toBe(true);
       expect(
         missionStatus.schema.safeParse(StatusMessages.rawFixture(name)).success,
@@ -118,7 +107,7 @@ describe('an older flight-rules without per-repository status', () => {
 });
 
 describe('the writer for per-repository status', () => {
-  const printed = Printed.status('flight-rules-repositories');
+  const printed = StatusMessages.rawStatus('flight-rules-repositories');
   const item = z
     .array(z.record(z.string(), z.unknown()))
     .parse(printed.startable)[0]!;

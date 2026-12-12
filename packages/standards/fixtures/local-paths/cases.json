@@ -163,5 +163,30 @@
     "name": "a double equals sign",
     "input": "a==b",
     "expected": "a==b"
+  },
+  {
+    "name": "a path in backticks",
+    "input": "gave up on `/Users/a/x` today",
+    "expected": "gave up on `[local path]` today"
+  },
+  {
+    "name": "a url in backticks",
+    "input": "see `https://github.com/acme/api/pull/3`",
+    "expected": "see `https://github.com/acme/api/pull/3`"
+  },
+  {
+    "name": "a path in square brackets",
+    "input": "[/Users/a/x]",
+    "expected": "[[local path]]"
+  },
+  {
+    "name": "a windows path in angle brackets",
+    "input": "<C:\\Users\\a\\x>",
+    "expected": "<[local path]>"
+  },
+  {
+    "name": "a path after a semicolon",
+    "input": "a;/Users/a/x",
+    "expected": "a;[local path]"
   }
 ]

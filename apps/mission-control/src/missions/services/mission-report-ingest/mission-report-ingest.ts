@@ -42,7 +42,8 @@ export interface MissionReportIngest {
  *
  * Every local path in the free text of a report is replaced before it is stored: reason
  * details, repository warnings, warnings, settle reasons and cross-epic justifications.
- * A relay that predates the redaction may still send them.
+ * A relay that predates the redaction may still send them. `MissionStatusRows` redacts
+ * again on read, so a row stored before this change reads back clean too.
  */
 export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert'>;

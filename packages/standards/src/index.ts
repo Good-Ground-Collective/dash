@@ -121,6 +121,7 @@ export {
   missionReasonCodeLength,
   missionReasonCodes,
   missionReasonLimit,
+  missionRepositoryFieldLength,
   missionRepositoryLength,
   missionRepositoryEntryLength,
   missionRepositoryLimit,
