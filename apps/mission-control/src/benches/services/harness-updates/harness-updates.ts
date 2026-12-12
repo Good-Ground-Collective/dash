@@ -8,6 +8,7 @@ import type {
 } from '#src/benches/contracts/bench-command.ts';
 import { benchCommandAbandonedAfterMilliseconds } from '#src/benches/definitions/bench-command-statuses/bench-command-statuses.ts';
 import { benchHarnessReleases } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+import { benchUpdateActions } from '#src/benches/definitions/bench-update-actions/bench-update-actions.ts';
 import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
 import {
   BenchHarnessNotUpdatableError,
@@ -37,7 +38,7 @@ export interface HarnessUpdates {
     ownerUserId: string;
     benchId: string;
   }): Promise<BenchHarnessMatrix>;
-  /** Records an update of one harness for the bench's daemon to fetch and answers it. Rejects with `BenchNotFoundError` as `matrix` does, with `BenchHarnessUpdateNotGrantedError` when the bench was not paired with the harness update permission, and with `BenchHarnessNotUpdatableError` for a harness the bench did not report or Dash does not track. */
+  /** Records an update of one harness for the bench's daemon to fetch and answers it. Rejects with `BenchNotFoundError` as `matrix` does, with `BenchHarnessUpdateNotGrantedError` when the bench was not paired with the harness update permission, and with `BenchHarnessNotUpdatableError` for a harness the bench did not report or Dash does not track. The `bench-daemon` and `claude-plugins` actions need no reported harness. */
   request(props: {
     ownerUserId: string;
     benchId: string;
@@ -108,11 +109,7 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
       throw new BenchHarnessUpdateNotGrantedError({ named: props.benchId });
     }
 
-    const installed = await this.installedHarnesses(props.benchId);
-    if (
-      !benchHarnessReleases.has(props.harnessId) ||
-      !installed.some((harness) => harness.id === props.harnessId)
-    ) {
+    if (!(await this.canRequest(props))) {
       throw new BenchHarnessNotUpdatableError({
         harnessId: props.harnessId,
         named: props.benchId,
@@ -129,6 +126,20 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
         requestedAt.getTime() - benchCommandAbandonedAfterMilliseconds,
       ),
     });
+  }
+
+  private async canRequest(props: {
+    benchId: string;
+    harnessId: string;
+  }): Promise<boolean> {
+    if (benchUpdateActions.has(props.harnessId)) {
+      return true;
+    }
+    const installed = await this.installedHarnesses(props.benchId);
+    return (
+      benchHarnessReleases.has(props.harnessId) &&
+      installed.some((harness) => harness.id === props.harnessId)
+    );
   }
 
   private async installedHarnesses(

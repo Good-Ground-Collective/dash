@@ -155,6 +155,43 @@ describe('POST /api/benches/:benchId/commands/results', () => {
   });
 });
 
+describe('POST /api/benches/:benchId/commands/results for actions', () => {
+  it.each(['bench-daemon', 'claude-plugins'])(
+    'ends a %s update without writing its version into the harness list',
+    async (action) => {
+      const authorization = await served.pairForUpdates();
+      const commandId = await served.requestUpdate(action);
+
+      const response = await served.postResult({
+        authorization,
+        message: HarnessUpdatesHarness.result({
+          commandId,
+          harnessId: action,
+          payload: { versionAfter: '0.3.0' },
+        }),
+      });
+      const benches = await served.send({ method: 'GET', url: '/api/benches' });
+
+      expect(response).toMatchObject({
+        statusCode: 200,
+        body: { commandId, status: 'succeeded', versionAfter: '0.3.0' },
+      });
+      expect(benches.body).toMatchObject({
+        benches: [
+          {
+            harnesses: {
+              harnesses: [
+                { id: 'claude-code', version: '2.1.0' },
+                { id: 'codex', version: '0.40.0' },
+              ],
+            },
+          },
+        ],
+      });
+    },
+  );
+});
+
 describe('POST /api/benches/:benchId/commands/results failures', () => {
   it('records a failed update with its output and strips NUL characters from it', async () => {
     const authorization = await served.pairForUpdates();

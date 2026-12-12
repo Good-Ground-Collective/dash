@@ -79,7 +79,21 @@ type Updater struct {
 	// finds an agent using the harness working and waits.
 	OnWait func(harnessID string)
 
-	unreported *standards.BenchCommandResultV2
+	// Home is the bench user's home directory, where the claude-plugins action
+	// links ~/.local/bin/flight-rules.
+	Home string
+
+	// Daemon is the bench daemon's own update, which the bench-daemon action
+	// runs. Nil means this daemon cannot update itself.
+	Daemon DaemonUpdates
+
+	// Restart stops the daemon so its service manager starts the new binary. The
+	// Updater calls it only after Dash has taken the result of a bench-daemon
+	// update that replaced the binary. Nil means nothing is restarted.
+	Restart func()
+
+	unreported     *standards.BenchCommandResultV2
+	restartPending bool
 }
 
 // Run asks Dash for updates until ctx ends. It never stops for trouble with
@@ -132,6 +146,9 @@ func (u *Updater) cycle(ctx context.Context) error {
 			return err
 		}
 		u.unreported = nil
+		if u.restartIfPending() {
+			return nil
+		}
 	}
 
 	batch, err := u.Link.FetchCommands(ctx)
@@ -152,8 +169,26 @@ func (u *Updater) cycle(ctx context.Context) error {
 			u.unreported = &result
 			return err
 		}
+		if u.restartIfPending() {
+			return nil
+		}
 	}
 	return nil
+}
+
+// restartIfPending restarts the daemon when a bench-daemon update replaced its
+// binary and Dash has now taken the result, and says whether it did.
+func (u *Updater) restartIfPending() bool {
+	if !u.restartPending {
+		return false
+	}
+	u.restartPending = false
+	if u.Restart == nil {
+		return false
+	}
+	u.say("restarting to run the updated bench daemon")
+	u.Restart()
+	return true
 }
 
 // deliver sends one result. A result Dash refuses as invalid, such as for an
@@ -168,11 +203,19 @@ func (u *Updater) deliver(ctx context.Context, result standards.BenchCommandResu
 }
 
 // handle answers one update from Dash with its result. It runs a command only
-// when the harness is in the allowlist, the request holds nothing but the
+// when the id is a compiled action or the harness is in the allowlist, the request holds nothing but the
 // harness's id, and the harness was installed in a way the allowlist can update.
 func (u *Updater) handle(ctx context.Context, command dash.Command) standards.BenchCommandResultV2 {
 	if command.CarriesCommandLine {
 		return u.result(command, failed("Refused: the request carried a command line, which Dash never sends. Nothing ran."))
+	}
+
+	if IsAction(command.HarnessID) {
+		end := u.runAction(ctx, command.HarnessID)
+		if ctx.Err() != nil {
+			return standards.BenchCommandResultV2{}
+		}
+		return u.result(command, end)
 	}
 
 	entry, listed := Find(command.HarnessID)

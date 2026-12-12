@@ -27,6 +27,12 @@ type ran struct {
 // runCommand runs the command directly, never through a shell, with no input,
 // in the environment the daemon runs in, and gives it until timeout.
 func runCommand(ctx context.Context, runner harness.ExecRunner, command Command, timeout time.Duration) ran {
+	return runKeeping(ctx, runner, command, timeout, keptOutputBytes)
+}
+
+// runKeeping is runCommand keeping the last keep bytes of the output, for a
+// command whose whole output is read rather than shown.
+func runKeeping(ctx context.Context, runner harness.ExecRunner, command Command, timeout time.Duration, keep int) ran {
 	path, err := runner.Locate(command.Program)
 	if err != nil {
 		return ran{Problem: fmt.Sprintf("Could not run %s: %v", command.Program, err)}
@@ -35,7 +41,7 @@ func runCommand(ctx context.Context, runner harness.ExecRunner, command Command,
 	running, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	var printed tailBuffer
+	printed := tailBuffer{limit: keep}
 	process := exec.CommandContext(running, path, command.Args...)
 	process.Env = runner.Environ()
 	process.Stdout = &printed
@@ -60,15 +66,16 @@ func runCommand(ctx context.Context, runner harness.ExecRunner, command Command,
 	}
 }
 
-// tailBuffer keeps the last keptOutputBytes written to it, since the end of a
+// tailBuffer keeps the last limit bytes written to it, since the end of a
 // command's output says how it went.
 type tailBuffer struct {
-	kept []byte
+	limit int
+	kept  []byte
 }
 
 func (b *tailBuffer) Write(p []byte) (int, error) {
 	b.kept = append(b.kept, p...)
-	if extra := len(b.kept) - keptOutputBytes; extra > 0 {
+	if extra := len(b.kept) - b.limit; extra > 0 {
 		b.kept = b.kept[extra:]
 	}
 	return len(p), nil

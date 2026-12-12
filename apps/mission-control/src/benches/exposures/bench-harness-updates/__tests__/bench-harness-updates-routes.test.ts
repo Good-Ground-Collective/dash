@@ -147,6 +147,62 @@ describe('POST /api/benches/:benchId/harness-updates', () => {
   });
 });
 
+describe('POST /api/benches/:benchId/harness-updates actions', () => {
+  it.each(['bench-daemon', 'claude-plugins'])(
+    'records a pending %s update for a bench paired with the permission',
+    async (action) => {
+      await served.pairStudioMac({ harnessUpdate: true, harnesses });
+
+      const response = await served.send({
+        method: 'POST',
+        url: '/api/benches/studio-mac/harness-updates',
+        body: { harnessId: action },
+      });
+
+      expect(response).toMatchObject({
+        statusCode: 201,
+        body: { harnessId: action, status: 'pending' },
+      });
+    },
+  );
+
+  it('keeps one unfinished update for each action id', async () => {
+    await served.pairStudioMac({ harnessUpdate: true, harnesses });
+
+    const daemon = await served.requestUpdate('bench-daemon');
+    const daemonAgain = await served.requestUpdate('bench-daemon');
+    const plugins = await served.requestUpdate('claude-plugins');
+
+    expect(daemonAgain).toBe(daemon);
+    expect(plugins).not.toBe(daemon);
+    expect(served.commands.stored).toHaveLength(2);
+  });
+
+  it('refuses an action for a bench that was not paired with the permission, and records nothing', async () => {
+    await served.pairStudioMac({ harnessUpdate: false, harnesses });
+
+    const response = await served.send({
+      method: 'POST',
+      url: '/api/benches/studio-mac/harness-updates',
+      body: { harnessId: 'claude-plugins' },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(served.commands.stored).toEqual([]);
+  });
+
+  it('does not list an action among the bench’s harnesses', async () => {
+    await served.pairStudioMac({ harnessUpdate: true, harnesses });
+    await served.requestUpdate('bench-daemon');
+
+    const matrix = await served.harnessMatrix();
+
+    expect(matrix.body).toMatchObject({
+      harnesses: [{ id: 'claude-code' }, { id: 'aider' }],
+    });
+  });
+});
+
 describe('POST /api/benches/:benchId/harness-updates refusals', () => {
   it('refuses a bench that was not paired with the permission, and records nothing', async () => {
     await served.pairStudioMac({ harnessUpdate: false, harnesses });

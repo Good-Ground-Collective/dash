@@ -176,11 +176,13 @@
         />
         <span>
           <span class="harness-label">
-            Let Dash run harness updates on this bench
+            Let Dash update harnesses, the bench daemon and Claude Code plugins
+            on this bench
           </span>
           <span class="hint">
-            Dash may run an update command from the bench’s fixed list. Leave
-            this off unless you want that.
+            Dash may run an update from the bench’s fixed list: a harness’s own
+            update, the bench daemon’s update and restart, and the Claude Code
+            plugin updates. Leave this off unless you want that.
           </span>
         </span>
       </label>
@@ -234,7 +236,8 @@
       Approved as bench <code>{current.benchId}</code>. The bench picks up its
       key by itself.
       {#if current.harnessUpdate}
-        Dash may run harness updates on it.
+        Dash may update its harnesses, the bench daemon and its Claude Code
+        plugins.
       {/if}
     </p>
     <button class="auth-button quiet" type="button" onclick={startOver}>
