@@ -51,7 +51,7 @@ export type BenchCommandRecord = z.infer<typeof benchCommandRecordSchema>;
 
 export const requestHarnessUpdateSchema = z.object({
   harnessId: benchHarnessIdSchema.describe(
-    'The harness to update, as `bench.harnesses` names it. The bench decides what updating it runs.',
+    'The harness to update, as `bench.harnesses` names it, or the id of an update action (`bench-daemon` or `claude-plugins`). The bench decides what updating it runs.',
   ),
 });
 

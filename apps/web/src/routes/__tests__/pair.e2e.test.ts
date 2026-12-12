@@ -74,7 +74,9 @@ class PairPage {
   }
 
   static harnessUpdates(): Locator {
-    return page.getByLabel('Let Dash run harness updates on this bench');
+    return page.getByLabel(
+      'Let Dash update harnesses, the bench daemon and Claude Code plugins on this bench',
+    );
   }
 
   static async approveAs(benchId: string): Promise<void> {

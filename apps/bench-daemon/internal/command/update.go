@@ -22,13 +22,19 @@ func (d *Daemon) autoUpdateOff() bool {
 	return err != nil || (stored != nil && !*stored)
 }
 
+// runsAsService says whether a service manager started this `run`, which will
+// start it again after it exits, whatever the config file says about updates.
+func (d *Daemon) runsAsService() bool {
+	return d.Updater != nil && d.Getenv != nil && d.Getenv(service.ManagedVariable) == "1"
+}
+
 // updatesItself says whether a running `run` replaces its own binary: only
 // one that a service manager started, because the service definition sets
 // service.ManagedVariable, only when the config file does not turn updates off,
 // and only for a release build, since a development build has no version to
 // compare.
 func (d *Daemon) updatesItself() bool {
-	if d.Updater == nil || d.Getenv == nil || d.Getenv(service.ManagedVariable) != "1" || d.autoUpdateOff() {
+	if !d.runsAsService() || d.autoUpdateOff() {
 		return false
 	}
 	_, release := selfupdate.ParseVersion(d.Updater.Current)
@@ -41,7 +47,7 @@ func (d *Daemon) updatesItself() bool {
 // metrics backlog are saved, and `run` exits cleanly for the service manager to
 // start the new version.
 func (d *Daemon) serveWithUpdates(ctx context.Context) error {
-	if !d.updatesItself() {
+	if !d.runsAsService() {
 		return d.Serve(ctx)
 	}
 
@@ -53,13 +59,17 @@ func (d *Daemon) serveWithUpdates(ctx context.Context) error {
 	updater.Out = out
 	served := *d
 	served.Out = out
+	served.Updater = &updater
+	served.restart = stop
 
 	var watching sync.WaitGroup
-	watching.Go(func() {
-		if updater.Watch(running) {
-			stop()
-		}
-	})
+	if d.updatesItself() {
+		watching.Go(func() {
+			if updater.Watch(running) {
+				stop()
+			}
+		})
+	}
 
 	err := served.Serve(running)
 	stop()
