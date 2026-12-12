@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -333,5 +334,13 @@ describe('PublishedHarnessReleaseLookup of a plugin manifest', () => {
     await expect(
       new PublishedHarnessReleaseLookup().latest(flightRules),
     ).resolves.toBeNull();
+  });
+});
+
+describe('PublishedHarnessReleaseLookup construction', () => {
+  it.each([0, -1, 1.5])('rejects a timeout of %s', (timeoutMilliseconds) => {
+    expect(
+      () => new PublishedHarnessReleaseLookup({ timeoutMilliseconds }),
+    ).toThrow(ZodError);
   });
 });

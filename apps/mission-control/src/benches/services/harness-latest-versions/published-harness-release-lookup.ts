@@ -27,6 +27,17 @@ const githubReleaseListSchema = z.array(
 );
 const publishedFileSchema = z.object({ version: z.string() });
 
+const publishedHarnessReleaseLookupPropsSchema = z.object({
+  timeoutMilliseconds: z
+    .number()
+    .int()
+    .positive()
+    .default(lookupTimeoutMilliseconds)
+    .describe(
+      'How long one lookup may take in total, a multi-page tag-prefix lookup included.',
+    ),
+});
+
 /** How many pages of a repository's releases are read looking for a tag prefix, newest first. */
 const maxReleasePages = 5;
 const nextPagePattern = /<(?<url>[^>]+)>\s*;\s*rel="next"/u;
@@ -35,9 +46,11 @@ const nextPagePattern = /<(?<url>[^>]+)>\s*;\s*rel="next"/u;
 export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
   private readonly timeoutMilliseconds: number;
 
-  constructor(props: { timeoutMilliseconds?: number } = {}) {
-    this.timeoutMilliseconds =
-      props.timeoutMilliseconds ?? lookupTimeoutMilliseconds;
+  constructor(
+    props?: z.input<typeof publishedHarnessReleaseLookupPropsSchema>,
+  ) {
+    const parsed = publishedHarnessReleaseLookupPropsSchema.parse(props ?? {});
+    this.timeoutMilliseconds = parsed.timeoutMilliseconds;
   }
 
   async latest(publication: HarnessPublication): Promise<string | null> {
