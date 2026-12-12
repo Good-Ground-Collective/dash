@@ -152,6 +152,11 @@ type MissionStatusV1PayloadStatus struct {
 	// The agent actions present, sorted.
 	Next []string `json:"next"`
 
+	// One entry per repository the open tickets resolved to, sorted by name. Absent
+	// from a flight-rules that predates it. The clone path flight-rules also prints
+	// is dropped: it is a local path.
+	Repositories []MissionStatusV1PayloadStatusRepositoriesElem `json:"repositories,omitempty,omitzero"`
+
 	// The stored go-ahead, including the trusted review logins, and the settled items
 	// with their free-text reasons. Absent from a flight-rules that predates it.
 	Run *MissionStatusV1PayloadStatusRun `json:"run,omitempty,omitzero"`
@@ -181,6 +186,10 @@ type MissionStatusV1PayloadStatusAwaitingHumanElem struct {
 
 	// Reasons corresponds to the JSON schema field "reasons".
 	Reasons []MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem `json:"reasons"`
+
+	// The repository the ticket was resolved to; null when unresolved. Absent from a
+	// flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusAwaitingHumanElemRepository `json:"repository,omitempty,omitzero"`
 
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusAwaitingHumanElemTicket `json:"ticket"`
@@ -367,6 +376,10 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemReasonsElem) UnmarshalJSON
 	return nil
 }
 
+// The repository the ticket was resolved to; null when unresolved. Absent from a
+// flight-rules that predates it.
+type MissionStatusV1PayloadStatusAwaitingHumanElemRepository *string
+
 type MissionStatusV1PayloadStatusAwaitingHumanElemTicket struct {
 	// EpicID corresponds to the JSON schema field "epicId".
 	EpicID string `json:"epicId"`
@@ -531,6 +544,10 @@ type MissionStatusV1PayloadStatusBlockedElem struct {
 
 	// Reasons corresponds to the JSON schema field "reasons".
 	Reasons []MissionStatusV1PayloadStatusBlockedElemReasonsElem `json:"reasons"`
+
+	// The repository the ticket was resolved to; null when unresolved. Absent from a
+	// flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusBlockedElemRepository `json:"repository,omitempty,omitzero"`
 
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusBlockedElemTicket `json:"ticket"`
@@ -716,6 +733,10 @@ func (j *MissionStatusV1PayloadStatusBlockedElemReasonsElem) UnmarshalJSON(value
 	*j = MissionStatusV1PayloadStatusBlockedElemReasonsElem(plain)
 	return nil
 }
+
+// The repository the ticket was resolved to; null when unresolved. Absent from a
+// flight-rules that predates it.
+type MissionStatusV1PayloadStatusBlockedElemRepository *string
 
 type MissionStatusV1PayloadStatusBlockedElemTicket struct {
 	// EpicID corresponds to the JSON schema field "epicId".
@@ -1046,6 +1067,10 @@ type MissionStatusV1PayloadStatusDoneElem struct {
 	// Reasons corresponds to the JSON schema field "reasons".
 	Reasons []MissionStatusV1PayloadStatusDoneElemReasonsElem `json:"reasons"`
 
+	// The repository the ticket was resolved to; null when unresolved. Absent from a
+	// flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusDoneElemRepository `json:"repository,omitempty,omitzero"`
+
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusDoneElemTicket `json:"ticket"`
 
@@ -1231,6 +1256,10 @@ func (j *MissionStatusV1PayloadStatusDoneElemReasonsElem) UnmarshalJSON(value []
 	return nil
 }
 
+// The repository the ticket was resolved to; null when unresolved. Absent from a
+// flight-rules that predates it.
+type MissionStatusV1PayloadStatusDoneElemRepository *string
+
 type MissionStatusV1PayloadStatusDoneElemTicket struct {
 	// EpicID corresponds to the JSON schema field "epicId".
 	EpicID string `json:"epicId"`
@@ -1398,6 +1427,10 @@ type MissionStatusV1PayloadStatusInFlightElem struct {
 
 	// Reasons corresponds to the JSON schema field "reasons".
 	Reasons []MissionStatusV1PayloadStatusInFlightElemReasonsElem `json:"reasons"`
+
+	// The repository the ticket was resolved to; null when unresolved. Absent from a
+	// flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusInFlightElemRepository `json:"repository,omitempty,omitzero"`
 
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusInFlightElemTicket `json:"ticket"`
@@ -1584,6 +1617,10 @@ func (j *MissionStatusV1PayloadStatusInFlightElemReasonsElem) UnmarshalJSON(valu
 	return nil
 }
 
+// The repository the ticket was resolved to; null when unresolved. Absent from a
+// flight-rules that predates it.
+type MissionStatusV1PayloadStatusInFlightElemRepository *string
+
 type MissionStatusV1PayloadStatusInFlightElemTicket struct {
 	// EpicID corresponds to the JSON schema field "epicId".
 	EpicID string `json:"epicId"`
@@ -1748,6 +1785,10 @@ type MissionStatusV1PayloadStatusMergeableElem struct {
 
 	// Reasons corresponds to the JSON schema field "reasons".
 	Reasons []MissionStatusV1PayloadStatusMergeableElemReasonsElem `json:"reasons"`
+
+	// The repository the ticket was resolved to; null when unresolved. Absent from a
+	// flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusMergeableElemRepository `json:"repository,omitempty,omitzero"`
 
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusMergeableElemTicket `json:"ticket"`
@@ -1934,6 +1975,10 @@ func (j *MissionStatusV1PayloadStatusMergeableElemReasonsElem) UnmarshalJSON(val
 	return nil
 }
 
+// The repository the ticket was resolved to; null when unresolved. Absent from a
+// flight-rules that predates it.
+type MissionStatusV1PayloadStatusMergeableElemRepository *string
+
 type MissionStatusV1PayloadStatusMergeableElemTicket struct {
 	// EpicID corresponds to the JSON schema field "epicId".
 	EpicID string `json:"epicId"`
@@ -2083,6 +2128,68 @@ func (j *MissionStatusV1PayloadStatusMergeableElem) UnmarshalJSON(value []byte) 
 		return fmt.Errorf("field %s: must be >= %v", "wave", 0)
 	}
 	*j = MissionStatusV1PayloadStatusMergeableElem(plain)
+	return nil
+}
+
+type MissionStatusV1PayloadStatusRepositoriesElem struct {
+	// Open on the wire: a value outside `missionPolicyModes` shows as itself.
+	PolicyMode MissionStatusV1PayloadStatusRepositoriesElemPolicyMode `json:"policyMode"`
+
+	// Repository corresponds to the JSON schema field "repository".
+	Repository string `json:"repository"`
+
+	// Open on the wire: a value outside `missionRepositorySignals` shows as itself.
+	Signals string `json:"signals"`
+
+	// Why the pull request or policy read degraded; null when it did not.
+	Warning MissionStatusV1PayloadStatusRepositoriesElemWarning `json:"warning"`
+}
+
+// Open on the wire: a value outside `missionPolicyModes` shows as itself.
+type MissionStatusV1PayloadStatusRepositoriesElemPolicyMode *string
+
+// Why the pull request or policy read degraded; null when it did not.
+type MissionStatusV1PayloadStatusRepositoriesElemWarning *string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *MissionStatusV1PayloadStatusRepositoriesElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusRepositoriesElem, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["policyMode"]; raw != nil && !ok {
+		return fmt.Errorf("field policyMode in MissionStatusV1PayloadStatusRepositoriesElem: required")
+	}
+	if _, ok := raw["repository"]; raw != nil && !ok {
+		return fmt.Errorf("field repository in MissionStatusV1PayloadStatusRepositoriesElem: required")
+	}
+	if _, ok := raw["signals"]; raw != nil && !ok {
+		return fmt.Errorf("field signals in MissionStatusV1PayloadStatusRepositoriesElem: required")
+	}
+	if _, ok := raw["warning"]; raw != nil && !ok {
+		return fmt.Errorf("field warning in MissionStatusV1PayloadStatusRepositoriesElem: required")
+	}
+	type Plain MissionStatusV1PayloadStatusRepositoriesElem
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Repository)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "repository", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Repository)) > 256 {
+		return fmt.Errorf("field %s length: must be <= %d", "repository", 256)
+	}
+	if utf8.RuneCountInString(string(plain.Signals)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "signals", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Signals)) > 32 {
+		return fmt.Errorf("field %s length: must be <= %d", "signals", 32)
+	}
+	*j = MissionStatusV1PayloadStatusRepositoriesElem(plain)
 	return nil
 }
 
@@ -2407,6 +2514,10 @@ type MissionStatusV1PayloadStatusStartableElem struct {
 	// Reasons corresponds to the JSON schema field "reasons".
 	Reasons []MissionStatusV1PayloadStatusStartableElemReasonsElem `json:"reasons"`
 
+	// The repository the ticket was resolved to; null when unresolved. Absent from a
+	// flight-rules that predates it.
+	Repository MissionStatusV1PayloadStatusStartableElemRepository `json:"repository,omitempty,omitzero"`
+
 	// Ticket corresponds to the JSON schema field "ticket".
 	Ticket MissionStatusV1PayloadStatusStartableElemTicket `json:"ticket"`
 
@@ -2591,6 +2702,10 @@ func (j *MissionStatusV1PayloadStatusStartableElemReasonsElem) UnmarshalJSON(val
 	*j = MissionStatusV1PayloadStatusStartableElemReasonsElem(plain)
 	return nil
 }
+
+// The repository the ticket was resolved to; null when unresolved. Absent from a
+// flight-rules that predates it.
+type MissionStatusV1PayloadStatusStartableElemRepository *string
 
 type MissionStatusV1PayloadStatusStartableElemTicket struct {
 	// EpicID corresponds to the JSON schema field "epicId".
@@ -2826,6 +2941,9 @@ func (j *MissionStatusV1PayloadStatus) UnmarshalJSON(value []byte) error {
 	}
 	if len(plain.Next) > 20 {
 		return fmt.Errorf("field %s length: must be <= %d", "next", 20)
+	}
+	if len(plain.Repositories) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "repositories", 100)
 	}
 	if len(plain.Startable) > 200 {
 		return fmt.Errorf("field %s length: must be <= %d", "startable", 200)

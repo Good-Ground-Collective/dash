@@ -63,6 +63,7 @@ export {
   benchProcesses,
 } from '#src/messages/bench-processes.js';
 export { type ExamplePing, examplePing } from '#src/messages/example.js';
+export { MissionLocalPaths } from '#src/messages/mission/mission-local-paths.js';
 export {
   type MissionStatus,
   missionStatus,
@@ -73,6 +74,7 @@ export {
   type MissionGoAhead,
   type MissionItem,
   type MissionReasonCode,
+  type MissionRepository,
   type MissionRunView,
   type MissionSettledItem,
   type MissionSettledView,
@@ -87,6 +89,7 @@ export {
   missionPullSchema,
   missionReasonCodeSchema,
   missionReasonSchema,
+  missionRepositorySchema,
   missionRunViewSchema,
   missionScopeKindSchema,
   missionSettledItemSchema,
@@ -101,6 +104,7 @@ export {
   missionBaseLimit,
   missionBucketLimit,
   missionBuckets,
+  missionClonePathLength,
   missionCycleLimit,
   missionDetailLimit,
   missionExclusions,
@@ -108,11 +112,14 @@ export {
   missionJustificationLength,
   missionMergeBlockerCodes,
   missionNextLimit,
+  missionPolicyModes,
   missionPullStates,
   missionReasonCodeLength,
   missionReasonCodes,
   missionReasonLimit,
   missionRepositoryLength,
+  missionRepositoryLimit,
+  missionRepositorySignals,
   missionScopeKinds,
   missionSettledLimit,
   missionSettleReasonLength,

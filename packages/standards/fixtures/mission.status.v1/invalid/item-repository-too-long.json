@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "1.3",
+  "kind": "mission.status",
+  "id": "6f1d2c3b-4a5e-4f60-8b7c-9d0e1f2a3b4c",
+  "emittedAt": "2026-12-12T04:45:00Z",
+  "payload": {
+    "sessionId": "7c2e4a10-9b3d-4e5f-a6c7-1d2e3f4a5b6c",
+    "harness": "claude-code",
+    "repository": "Good-Ground-Collective/dash",
+    "scope": {
+      "kind": "epic",
+      "id": "888"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "epic",
+        "id": "888",
+        "title": "Review tooling fixes"
+      },
+      "epicInFlight": "888",
+      "complete": false,
+      "next": ["start"],
+      "counts": {
+        "startable": 2,
+        "inFlight": 0,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 1,
+        "done": 0
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "34",
+            "title": "no-planning-identifiers flags UTF-16 and similar terms as ticket keys",
+            "status": "todo",
+            "epicId": "888",
+            "repository": null
+          },
+          "wave": 0,
+          "repository": "o/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "clonePath": "/private/tmp/claude-501/s/821261107775/scratchpad/955/home1/Developer/dash",
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "wave 0, no open blocker, epic is in flight"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "447",
+            "title": "Keep verified evidence and note, not fail, unverifiable prior-finding evidence",
+            "status": "todo",
+            "epicId": "888",
+            "repository": null
+          },
+          "wave": 0,
+          "repository": "Good-Ground-Collective/dash",
+          "clonePath": "/private/tmp/claude-501/s/821261107775/scratchpad/955/home1/Developer/dash",
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "wave 0, no open blocker, epic is in flight"
+            }
+          ],
+          "excludedBy": "settled"
+        }
+      ],
+      "inFlight": [],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "134",
+            "title": "INCOMPLETE when a resolved finding's evidence can't be re-validated",
+            "status": "todo",
+            "epicId": "888",
+            "repository": null
+          },
+          "wave": 1,
+          "repository": "Good-Ground-Collective/dash",
+          "clonePath": "/private/tmp/claude-501/s/821261107775/scratchpad/955/home1/Developer/dash",
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "waiting-on-blocker",
+              "detail": "waiting on open ticket(s): 447"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "done": [],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "repositories": [
+        {
+          "repository": "Good-Ground-Collective/dash",
+          "clonePath": "/private/tmp/claude-501/s/821261107775/scratchpad/955/home1/Developer/dash",
+          "signals": "available",
+          "policyMode": "when-ready",
+          "warning": null
+        }
+      ],
+      "warnings": [],
+      "run": {
+        "goAhead": {
+          "givenAt": "2026-12-12T04:41:15Z",
+          "trustedLogins": ["ggc-flight-rules-review"],
+          "baseBranch": "main",
+          "bases": {
+            "good-ground-collective/flight-rules": "release/3.x"
+          },
+          "subset": null
+        },
+        "settled": [
+          {
+            "ticket": "447",
+            "action": "start",
+            "headSha": null,
+            "reason": "Fixture capture for dash#955: settled to show a stored settled item",
+            "settledAt": "2026-12-12T04:41:17Z",
+            "holds": true
+          }
+        ]
+      }
+    }
+  }
+}

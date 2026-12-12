@@ -215,3 +215,52 @@ describe('GET /objectives/:id/mission after a report with new flight-rules value
     expect(mission.status.startable[0].ticket.id).toHaveLength(200);
   });
 });
+
+describe('GET /objectives/:id/mission after a report from a repository with two clones', () => {
+  it('answers the repositories with no clone path and no local path', async () => {
+    await served.trackObjectives({ provider: 'github', epics: [widgetsEpic] });
+
+    const stored = await served.report({
+      reporterName: 'desk-bench',
+      authorization: await served.keyFor(bench),
+      body: MissionStatusFixtures.asPrintedWithAmbiguousClone(
+        MissionStatusFixtures.message(),
+      ),
+    });
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(stored).toEqual({ statusCode: 200, body: { outcome: 'stored' } });
+    expect(JSON.stringify(response.body)).not.toContain('clonePath');
+    expect(JSON.stringify(response.body)).not.toContain('/Users/example');
+    expect(response.body).toMatchObject({
+      mission: {
+        status: {
+          startable: [
+            {
+              repository: 'example/widgets',
+              reasons: [
+                {
+                  code: 'repository-ambiguous-clone',
+                  detail:
+                    'example/widgets has no single local clone: [local path], [local path]',
+                },
+              ],
+            },
+          ],
+          repositories: [
+            {
+              repository: 'example/widgets',
+              signals: 'unread',
+              policyMode: null,
+              warning:
+                'example/widgets has no single local clone: [local path], [local path]',
+            },
+          ],
+          warnings: [
+            'could not look for a clone of example/api: open [local path]',
+          ],
+        },
+      },
+    });
+  });
+});

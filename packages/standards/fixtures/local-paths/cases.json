@@ -1,0 +1,92 @@
+[
+  {
+    "name": "a path after a colon and a space, and the comma-separated one after it",
+    "input": "Good-Ground-Collective/dash has no single local clone: /Users/a/Developer/a/dash, /Users/a/Developer/b/dash",
+    "expected": "Good-Ground-Collective/dash has no single local clone: [local path], [local path]"
+  },
+  {
+    "name": "a path cut off by the detail limit",
+    "input": "acme/api has no single local clone: /Users/a/Developer/a/api, /Users/a/Develo…",
+    "expected": "acme/api has no single local clone: [local path], [local path]"
+  },
+  {
+    "name": "a path at the start of the text",
+    "input": "/var/tmp/clone failed to open",
+    "expected": "[local path] failed to open"
+  },
+  {
+    "name": "a path in parentheses",
+    "input": "could not read (/Users/a/clone/.git) twice",
+    "expected": "could not read ([local path]) twice"
+  },
+  {
+    "name": "a path straight after a colon",
+    "input": "could not look for a clone of acme/api:/Users/a/clone",
+    "expected": "could not look for a clone of acme/api:[local path]"
+  },
+  {
+    "name": "a home-relative path",
+    "input": "clone at ~/Developer/api is shallow",
+    "expected": "clone at [local path] is shallow"
+  },
+  {
+    "name": "a Windows path",
+    "input": "clone at C:\\Users\\a\\api, and D:\\work\\api",
+    "expected": "clone at [local path], and [local path]"
+  },
+  {
+    "name": "a locator error naming a path",
+    "input": "could not look for a clone of acme/api: ENOENT: no such file or directory, open /Users/a/missing",
+    "expected": "could not look for a clone of acme/api: ENOENT: no such file or directory, open [local path]"
+  },
+  {
+    "name": "a path in single quotes in a filesystem error",
+    "input": "ENOENT: no such file or directory, scandir '/Users/x/Developer'",
+    "expected": "ENOENT: no such file or directory, scandir '[local path]'"
+  },
+  {
+    "name": "a path in double quotes",
+    "input": "cannot open \"/Users/x/Developer/api\" for reading",
+    "expected": "cannot open \"[local path]\" for reading"
+  },
+  {
+    "name": "a quoted url",
+    "input": "see 'https://github.com/acme/api/pull/3' for details",
+    "expected": "see 'https://github.com/acme/api/pull/3' for details"
+  },
+  {
+    "name": "a url",
+    "input": "see https://github.com/acme/api/pull/3 for the pull request",
+    "expected": "see https://github.com/acme/api/pull/3 for the pull request"
+  },
+  {
+    "name": "a url right after a colon",
+    "input": "pull request:https://github.com/acme/api/pull/3",
+    "expected": "pull request:https://github.com/acme/api/pull/3"
+  },
+  {
+    "name": "an owner and repository",
+    "input": "acme/api is not cloned here",
+    "expected": "acme/api is not cloned here"
+  },
+  {
+    "name": "a remote ref",
+    "input": "behind refs/remotes/origin/main by 2",
+    "expected": "behind refs/remotes/origin/main by 2"
+  },
+  {
+    "name": "a policy file path inside the repository",
+    "input": "read .github/agent-merge-policy.json failed",
+    "expected": "read .github/agent-merge-policy.json failed"
+  },
+  {
+    "name": "a ticket reference",
+    "input": "blocked by #123 and acme/api#4",
+    "expected": "blocked by #123 and acme/api#4"
+  },
+  {
+    "name": "text with nothing to redact",
+    "input": "",
+    "expected": ""
+  }
+]

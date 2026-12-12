@@ -23,6 +23,9 @@ export class MissionStatusFixtures {
     'example/gadgets': 'release/1.x',
   } as const;
 
+  static readonly CANDIDATE_CLONES =
+    '/Users/example/Developer/a/widgets, /Users/example/Developer/b/widgets';
+
   /** A snapshot for `example/widgets` epic 662, emitted at `emittedAt`, unless `changes` name another repository, scope or time. */
   static message(
     changes: {
@@ -125,6 +128,40 @@ export class MissionStatusFixtures {
             },
             settled: [],
           },
+        },
+      },
+    };
+  }
+
+  /** What flight-rules 3.47 prints for `report` when its repository has two local clones: the candidate paths in the reason detail, the repository warning and a top-level warning, and a `clonePath` on the item and the repository entry. */
+  static asPrintedWithAmbiguousClone(report: MissionStatus) {
+    const { status } = report.payload;
+    const detail = `example/widgets has no single local clone: ${MissionStatusFixtures.CANDIDATE_CLONES}`;
+
+    return {
+      ...report,
+      payload: {
+        ...report.payload,
+        status: {
+          ...status,
+          startable: status.startable.map((item) => ({
+            ...item,
+            repository: 'example/widgets',
+            clonePath: '/Users/example/Developer/c/widgets',
+            reasons: [{ code: 'repository-ambiguous-clone', detail }],
+          })),
+          repositories: [
+            {
+              repository: 'example/widgets',
+              clonePath: '/Users/example/Developer/c/widgets',
+              signals: 'unread',
+              policyMode: null,
+              warning: detail,
+            },
+          ],
+          warnings: [
+            'could not look for a clone of example/api: open /Users/example/gone',
+          ],
         },
       },
     };
