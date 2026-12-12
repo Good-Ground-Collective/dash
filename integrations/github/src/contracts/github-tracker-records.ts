@@ -15,6 +15,8 @@ import type {
   GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
 
+const descriptionLimit = 20000;
+
 /** A ticket's labels, assignees, latest comment and closing pull requests, from the details query. */
 export type GithubTicketDetailFields = Omit<GithubTicketDetail, 'id'>;
 
@@ -36,7 +38,11 @@ export class GithubTrackerRecords {
       externalId: project.id,
       url: project.url,
       level: 'initiative',
-      description: null,
+      description: GithubTrackerRecords.truncated(
+        [project.readme, project.shortDescription].find(
+          (text) => text !== null && text.trim() !== '',
+        ) ?? null,
+      ),
       engineer: null,
       title: project.title,
       state: project.closed ? 'closed' : 'open',
@@ -66,8 +72,8 @@ export class GithubTrackerRecords {
       externalId: issue.id,
       url: issue.url,
       level: 'epic',
-      description: null,
-      engineer: null,
+      description: GithubTrackerRecords.truncated(issue.body),
+      engineer: GithubTrackerRecords.engineerOf(issue),
       title: issue.title,
       state: issue.state,
       ...GithubTrackerRecords.statusOf({
@@ -208,6 +214,25 @@ export class GithubTrackerRecords {
       });
     }
     return activity;
+  }
+
+  /** The first assignee, named by display name or else login. */
+  private static engineerOf(issue: GithubEpicIssue): Epic['engineer'] {
+    const [assignee] = issue.assignees;
+    if (assignee === undefined) {
+      return null;
+    }
+    const name = assignee.name?.trim();
+    return {
+      name: name === undefined || name === '' ? assignee.login : name,
+      avatarUrl: assignee.avatarUrl,
+      source: 'github-assignee',
+      inherited: false,
+    };
+  }
+
+  private static truncated(text: string | null): string | null {
+    return text === null ? null : text.slice(0, descriptionLimit);
   }
 
   private static latest(timestamps: readonly string[]): string {

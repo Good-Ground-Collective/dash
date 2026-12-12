@@ -20,6 +20,8 @@ const {
   projectIssues,
 } = TrackerNodes;
 
+const avatar = 'https://avatars.githubusercontent.com/u/1?s=48';
+
 /** Fake GitHubs for the task tracker: organisations with Projects, epics and sub-issues. */
 export class TrackerGithub {
   /** One open Project, `PVT_1`, holding `items`. */
@@ -119,8 +121,13 @@ export class TrackerGithub {
    */
   static organisation(props: { reversed?: boolean } = {}): FakeGithubGraphql {
     const nodes = [
-      project({ number: 1, targetDate: '2026-12-31' }),
-      project({ number: 2, closed: true }),
+      project({
+        number: 1,
+        targetDate: '2026-12-31',
+        readme: 'The readme',
+        shortDescription: 'The short description',
+      }),
+      project({ number: 2, closed: true, shortDescription: 'Only short' }),
     ];
     return TrackerGithub.servingTickets({
       github: new FakeGithubGraphql()
@@ -198,6 +205,8 @@ export class TrackerGithub {
       epicIssue({
         number: 10,
         labels: ['epic', 'P1'],
+        body: 'Personal body',
+        assignees: [{ login: 'ada', name: 'Ada Lovelace', avatarUrl: avatar }],
         tickets: [
           ticket({ number: 12, labels: ['P1'] }),
           ticket({ number: 11, state: 'CLOSED' }),
@@ -224,6 +233,11 @@ export class TrackerGithub {
         priority: 'P2 - Soon',
         targetDate: '2026-12-15',
         labels: ['epic', 'P1'],
+        body: 'Epic body',
+        assignees: [
+          { login: 'ada', name: 'Ada Lovelace', avatarUrl: avatar },
+          { login: 'grace' },
+        ],
         tickets: [
           ticket({ number: 12, labels: ['P1'] }),
           ticket({ number: 11, state: 'CLOSED' }),
@@ -233,6 +247,8 @@ export class TrackerGithub {
         number: 20,
         targetDate: '2027-01-31',
         labels: ['Epic', 'p3'],
+        body: 'x'.repeat(20001),
+        assignees: [{ login: 'grace', name: '', avatarUrl: 'not a url' }],
       }),
       epicItem({ number: 30, labels: ['bug'] }),
       { priority: null, targetDate: null, content: null },

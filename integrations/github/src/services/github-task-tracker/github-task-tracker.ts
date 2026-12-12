@@ -302,6 +302,8 @@ export class GithubTaskTracker implements TaskTracker {
         ? epic
         : {
             ...known,
+            description: known.description ?? epic.description,
+            engineer: known.engineer ?? epic.engineer,
             priority: keepsPriority
               ? (known.priority ?? epic.priority)
               : epic.priority,

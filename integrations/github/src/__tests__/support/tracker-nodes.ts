@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { EpicIssueProps } from '#src/__tests__/support/epic-nodes/epic-issue-props.ts';
 import { TrackerStatusNodes } from '#src/__tests__/support/tracker-status-nodes.ts';
 import type {
   GithubBody,
@@ -14,6 +15,8 @@ export class TrackerNodes {
     number: number;
     closed?: boolean;
     targetDate?: string | null;
+    readme?: string | null;
+    shortDescription?: string | null;
   }): GithubBody {
     return {
       id: `PVT_${props.number}`,
@@ -22,6 +25,8 @@ export class TrackerNodes {
       url: `https://github.com/orgs/acme/projects/${props.number}`,
       closed: props.closed ?? false,
       updatedAt,
+      readme: props.readme ?? null,
+      shortDescription: props.shortDescription ?? null,
       statusUpdates: {
         nodes:
           props.targetDate === undefined || props.targetDate === null
@@ -113,17 +118,13 @@ export class TrackerNodes {
   }
 
   /** A Project item for an epic issue, with its Priority and Target date when set. */
-  static epicItem(props: {
-    number: number;
-    priority?: string | null;
-    status?: string | null;
-    targetDate?: string | null;
-    labels?: string[];
-    state?: 'OPEN' | 'CLOSED';
-    stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
-    tickets?: GithubJson[];
-    ticketCount?: number;
-  }): GithubBody {
+  static epicItem(
+    props: EpicIssueProps & {
+      priority?: string | null;
+      status?: string | null;
+      targetDate?: string | null;
+    },
+  ): GithubBody {
     return {
       status: TrackerStatusNodes.field(props.status),
       priority:
@@ -139,14 +140,7 @@ export class TrackerNodes {
   }
 
   /** An issue with its sub-issues, as GitHub answers for an item's content or a `nodes(ids:)` lookup. */
-  static epicIssue(props: {
-    number: number;
-    labels?: string[];
-    state?: 'OPEN' | 'CLOSED';
-    stateReason?: 'COMPLETED' | 'NOT_PLANNED' | 'DUPLICATE';
-    tickets?: GithubJson[];
-    ticketCount?: number;
-  }): GithubBody {
+  static epicIssue(props: EpicIssueProps): GithubBody {
     const tickets = props.tickets ?? [];
     return {
       __typename: 'Issue',
@@ -158,6 +152,10 @@ export class TrackerNodes {
       stateReason:
         props.state === 'CLOSED' ? (props.stateReason ?? 'COMPLETED') : null,
       closedAt: props.state === 'CLOSED' ? '2026-11-22T10:00:00Z' : null,
+      body: props.body ?? null,
+      assignees: {
+        nodes: (props.assignees ?? []).map((assignee) => ({ ...assignee })),
+      },
       subIssues: {
         totalCount: props.ticketCount ?? tickets.length,
         nodes: tickets,
