@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	maxPluginID      = 200
 	hooksPackagePath = "node_modules/@good-ground-collective/dash-hooks/package.json"
 	pluginDataFolder = "dash-heartbeats-dash"
 	listTimeout      = 20 * time.Second

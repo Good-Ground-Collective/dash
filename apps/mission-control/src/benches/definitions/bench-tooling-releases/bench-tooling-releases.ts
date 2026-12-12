@@ -9,6 +9,9 @@ export const benchDaemonToolId = 'bench-daemon';
  * Dash and the daemon agree on what latest means; the dash repository also publishes web releases
  * that are not the daemon's. A plugin's version is the one in its `plugin.json` on the default branch.
  * Plugin ids are the ones `claude plugin list` prints and the daemon reports in `bench.info`.
+ * A newly tracked plugin id must also be added to the daemon's `trackedPlugins` in
+ * `apps/bench-daemon/internal/harness/plugins.go` and shipped in a daemon release first; until then,
+ * benches show it with an unknown installed version.
  */
 export const benchToolingReleases = new Map<string, ReleasePublication>([
   [
