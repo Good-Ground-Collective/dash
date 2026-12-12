@@ -12,13 +12,13 @@ import {
 } from '#src/benches/definitions/bench-tooling-releases/bench-tooling-releases.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
-import type { HarnessLatestVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
+import type { HarnessLatestVersions as LatestReleaseVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 
 const ownedBenchToolingPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   versions: z
-    .custom<HarnessLatestVersions>()
+    .custom<LatestReleaseVersions>()
     .describe(
       'The latest daemon and plugin versions, keyed by the ids in the bench tooling releases.',
     ),
@@ -33,7 +33,7 @@ export interface BenchToolingViews {
 export class OwnedBenchToolingViews implements BenchToolingViews {
   private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;
-  private readonly versions: HarnessLatestVersions;
+  private readonly versions: LatestReleaseVersions;
 
   constructor(props: z.input<typeof ownedBenchToolingPropsSchema>) {
     const parsed = ownedBenchToolingPropsSchema.parse(props);

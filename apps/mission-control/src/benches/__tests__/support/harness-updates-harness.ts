@@ -16,7 +16,7 @@ import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-b
 import type { BenchCommandResultMessage } from '#src/benches/contracts/bench-command.ts';
 import type { BenchInfoPayload } from '#src/benches/contracts/bench-state.ts';
 import { BenchesModule } from '#src/benches/module.ts';
-import type { HarnessLatestVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
+import type { HarnessLatestVersions as LatestReleaseVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -48,7 +48,7 @@ export interface HarnessUpdatesResponse {
 }
 
 /** Latest releases that tests set, in place of asking npm and GitHub. */
-class FixedHarnessLatestVersions implements HarnessLatestVersions {
+class FixedLatestReleaseVersions implements LatestReleaseVersions {
   private readonly versions: Record<string, string>;
 
   constructor(versions: Record<string, string>) {
@@ -283,8 +283,8 @@ export class HarnessUpdatesHarness {
           liveEvents: new InProcessLiveEvents(),
           configRepository: new InMemoryBenchConfigs(),
           commandRepository: commands,
-          latestVersions: new FixedHarnessLatestVersions(latest),
-          toolingVersions: new FixedHarnessLatestVersions(toolingLatest),
+          latestVersions: new FixedLatestReleaseVersions(latest),
+          toolingVersions: new FixedLatestReleaseVersions(toolingLatest),
           principals: accounts.repository,
         }),
       ],

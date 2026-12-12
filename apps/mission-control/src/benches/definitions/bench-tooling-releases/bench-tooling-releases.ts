@@ -1,4 +1,4 @@
-import type { HarnessPublication } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
+import type { HarnessPublication as ReleasePublication } from '#src/benches/definitions/bench-harness-releases/bench-harness-releases.ts';
 
 /** The id the bench daemon goes by in a bench's tooling view. */
 export const benchDaemonToolId = 'bench-daemon';
@@ -10,7 +10,7 @@ export const benchDaemonToolId = 'bench-daemon';
  * that are not the daemon's. A plugin's version is the one in its `plugin.json` on the default branch.
  * Plugin ids are the ones `claude plugin list` prints and the daemon reports in `bench.info`.
  */
-export const benchToolingReleases = new Map<string, HarnessPublication>([
+export const benchToolingReleases = new Map<string, ReleasePublication>([
   [
     benchDaemonToolId,
     {

@@ -52,6 +52,36 @@ class StubbedFetch {
     );
   }
 
+  /** Answers each request with the next page only after `delayMilliseconds`, unless its signal aborts first. */
+  static slowPages(props: {
+    pages: { body: unknown; link?: string }[];
+    delayMilliseconds: number;
+  }): void {
+    const remaining = [...props.pages];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((resolve, reject) => {
+            const page = remaining.shift();
+            const timer = setTimeout(() => {
+              resolve({
+                ok: true,
+                json: async () => page?.body,
+                headers: new Headers(
+                  page?.link === undefined ? {} : { link: page.link },
+                ),
+              });
+            }, props.delayMilliseconds);
+            init.signal.addEventListener('abort', () => {
+              clearTimeout(timer);
+              reject(init.signal.reason);
+            });
+          }),
+      ),
+    );
+  }
+
   static failing(): void {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
   }
@@ -223,6 +253,31 @@ describe('PublishedHarnessReleaseLookup by tag prefix, past what does not count'
     expect(stub.mock.calls[1]?.[0]).toBe(
       'https://api.github.com/repositories/1/releases?page=2',
     );
+  });
+});
+
+describe('PublishedHarnessReleaseLookup of a slow multi-page release list', () => {
+  it('gives up on the whole multi-page lookup within one budget, answering null', async () => {
+    StubbedFetch.slowPages({
+      delayMilliseconds: 120,
+      pages: [
+        {
+          body: [Release.tag('v2.0.0')],
+          link: '<https://api.github.com/repositories/1/releases?page=2>; rel="next"',
+        },
+        {
+          body: [Release.tag('v1.0.0')],
+          link: '<https://api.github.com/repositories/1/releases?page=3>; rel="next"',
+        },
+        { body: [Release.tag('bench-daemon-v0.3.0')] },
+      ],
+    });
+
+    await expect(
+      new PublishedHarnessReleaseLookup({ timeoutMilliseconds: 200 }).latest(
+        daemon,
+      ),
+    ).resolves.toBeNull();
   });
 
   it('answers null when no release carries the prefix', async () => {

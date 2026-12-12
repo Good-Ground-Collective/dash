@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -43,6 +44,9 @@ type PluginReader struct {
 
 	// Timeout bounds the claude command. Zero means twenty seconds.
 	Timeout time.Duration
+
+	mu       sync.Mutex
+	lastRead []standards.BenchInfoV1PayloadPluginsElem
 }
 
 // ResolvePluginDataDir is the dash-heartbeats plugin's data directory: the one
@@ -62,8 +66,22 @@ func ResolvePluginDataDir(getenv func(string) string, home string) string {
 // Read answers the tracked plugins that are installed and the active dash-hooks
 // version. A missing claude program or a failed command leaves the plugins out
 // instead of failing, so the rest of the bench's description still goes out.
-func (p PluginReader) Read(ctx context.Context) Tooling {
-	return Tooling{Plugins: p.installedPlugins(ctx), DashHooksVersion: p.dashHooksVersion()}
+// After a failed command the plugins last read successfully are answered
+// again, so a passing failure does not look like a change; they are left out
+// only when no read has ever succeeded. Use a PluginReader by pointer.
+func (p *PluginReader) Read(ctx context.Context) Tooling {
+	return Tooling{Plugins: p.currentPlugins(ctx), DashHooksVersion: p.dashHooksVersion()}
+}
+
+func (p *PluginReader) currentPlugins(ctx context.Context) []standards.BenchInfoV1PayloadPluginsElem {
+	plugins, ok := p.installedPlugins(ctx)
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if ok {
+		p.lastRead = plugins
+	}
+	return p.lastRead
 }
 
 type listedPlugin struct {
@@ -71,7 +89,7 @@ type listedPlugin struct {
 	Version string `json:"version"`
 }
 
-func (p PluginReader) installedPlugins(ctx context.Context) []standards.BenchInfoV1PayloadPluginsElem {
+func (p *PluginReader) installedPlugins(ctx context.Context) ([]standards.BenchInfoV1PayloadPluginsElem, bool) {
 	timeout := p.Timeout
 	if timeout == 0 {
 		timeout = listTimeout
@@ -81,12 +99,12 @@ func (p PluginReader) installedPlugins(ctx context.Context) []standards.BenchInf
 
 	printed, err := p.Runner.Output(running, "claude", "plugin", "list", "--json")
 	if err != nil {
-		return nil
+		return nil, false
 	}
 
 	var listed []listedPlugin
 	if err := json.Unmarshal(printed, &listed); err != nil {
-		return nil
+		return nil, false
 	}
 
 	found := []standards.BenchInfoV1PayloadPluginsElem{}
@@ -98,10 +116,10 @@ func (p PluginReader) installedPlugins(ctx context.Context) []standards.BenchInf
 			}
 		}
 	}
-	return found
+	return found, true
 }
 
-func (p PluginReader) dashHooksVersion() string {
+func (p *PluginReader) dashHooksVersion() string {
 	if p.DataDir == "" {
 		return ""
 	}

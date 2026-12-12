@@ -86,7 +86,7 @@ func run(ctx context.Context) error {
 		HeadlessService: headless,
 		HeadlessKeys:    keys,
 
-		Host:            machine.Host{DaemonVersion: version, Tooling: harness.PluginReader{Runner: harnessRunner, DataDir: harness.ResolvePluginDataDir(os.Getenv, home)}},
+		Host:            machine.Host{DaemonVersion: version, Tooling: &harness.PluginReader{Runner: harnessRunner, DataDir: harness.ResolvePluginDataDir(os.Getenv, home)}},
 		Meter:           &machine.Meter{},
 		Watcher:         &machine.Watcher{},
 		Finder:          harness.Finder{Runner: harnessRunner},

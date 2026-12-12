@@ -17,12 +17,12 @@ const pluginListing = `[
   {"id":"flight-rules@flight-rules","version":"3.39.0"}
 ]`
 
-func readerPrinting(t *testing.T, listing string) harness.PluginReader {
+func readerPrinting(t *testing.T, listing string) *harness.PluginReader {
 	t.Helper()
 
 	dir := t.TempDir()
 	writeProgram(t, dir, "claude", "[ \"$1 $2 $3\" = \"plugin list --json\" ] && printf '%s\\n' '"+listing+"'")
-	return harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{dir}}}
+	return &harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{dir}}}
 }
 
 func writeHooksInstall(t *testing.T, install, version string) {
@@ -68,14 +68,14 @@ func TestPluginReaderReadsAListingLargerThanAVersionLine(t *testing.T) {
 func TestPluginReaderLeavesPluginsOutWhenClaudeCannotAnswer(t *testing.T) {
 	tests := []struct {
 		name   string
-		reader harness.PluginReader
+		reader *harness.PluginReader
 	}{
-		{"claude is not installed", harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{t.TempDir()}}}},
+		{"claude is not installed", &harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{t.TempDir()}}}},
 		{"the listing is not JSON", readerPrinting(t, "not json")},
-		{"the command fails", func() harness.PluginReader {
+		{"the command fails", func() *harness.PluginReader {
 			dir := t.TempDir()
 			writeProgram(t, dir, "claude", "exit 3")
-			return harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{dir}}}
+			return &harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{dir}}}
 		}()},
 	}
 
@@ -148,5 +148,21 @@ func TestResolvePluginDataDirPrefersTheDirectoryClaudeCodeGaveTheHooks(t *testin
 				t.Errorf("ResolvePluginDataDir() = %q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+func TestPluginReaderKeepsThePluginsItLastReadWhenClaudeThenFails(t *testing.T) {
+	dir := t.TempDir()
+	writeProgram(t, dir, "claude", "[ \"$1 $2 $3\" = \"plugin list --json\" ] && printf '%s\\n' '"+pluginListing+"'")
+	reader := &harness.PluginReader{Runner: harness.ExecRunner{Dirs: []string{dir}}}
+	first := reader.Read(t.Context()).Plugins
+	if len(first) != 2 {
+		t.Fatalf("first Read() plugins = %v, want two", first)
+	}
+
+	writeProgram(t, dir, "claude", "exit 3")
+
+	if diff := cmp.Diff(first, reader.Read(t.Context()).Plugins); diff != "" {
+		t.Errorf("Read() plugins after a failure (-want +got):\n%s", diff)
 	}
 }

@@ -13,11 +13,17 @@ const githubLatestReleaseSchema = z
   .transform(({ tag_name: tagName }) => ({ tagName }));
 
 const githubReleaseListSchema = z.array(
-  z.object({
-    tag_name: z.string(),
-    draft: z.boolean(),
-    prerelease: z.boolean(),
-  }),
+  z
+    .object({
+      tag_name: z.string(),
+      draft: z.boolean(),
+      prerelease: z.boolean(),
+    })
+    .transform(({ tag_name: tagName, draft, prerelease }) => ({
+      tagName,
+      draft,
+      prerelease,
+    })),
 );
 const publishedFileSchema = z.object({ version: z.string() });
 
@@ -27,6 +33,13 @@ const nextPagePattern = /<(?<url>[^>]+)>\s*;\s*rel="next"/u;
 
 /** Asks the npm registry for a package's `latest` version, GitHub for a repository's latest release, its newest release under a tag prefix, or a version file on its default branch, with no credentials. */
 export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
+  private readonly timeoutMilliseconds: number;
+
+  constructor(props: { timeoutMilliseconds?: number } = {}) {
+    this.timeoutMilliseconds =
+      props.timeoutMilliseconds ?? lookupTimeoutMilliseconds;
+  }
+
   async latest(publication: HarnessPublication): Promise<string | null> {
     try {
       const version = await this.published(publication);
@@ -74,8 +87,9 @@ export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
   }): Promise<string | null> {
     let url: string | null =
       `https://api.github.com/repos/${props.repository}/releases?per_page=100`;
+    const deadline = AbortSignal.timeout(this.timeoutMilliseconds);
     for (let page = 0; page < maxReleasePages && url !== null; page += 1) {
-      const response = await this.fetchJson(url);
+      const response = await this.fetchJson({ url, signal: deadline });
       const releases = githubReleaseListSchema.safeParse(
         response === null ? null : await response.json(),
       );
@@ -89,11 +103,11 @@ export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
             (release) =>
               !release.draft &&
               !release.prerelease &&
-              release.tag_name.startsWith(props.tagPrefix),
+              release.tagName.startsWith(props.tagPrefix),
           )
           .map((release) =>
             HarnessVersions.versionIn(
-              release.tag_name.slice(props.tagPrefix.length),
+              release.tagName.slice(props.tagPrefix.length),
             ),
           ),
       );
@@ -138,7 +152,7 @@ export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
     url: string;
     schema: z.ZodType<Answer>;
   }): Promise<Answer | null> {
-    const response = await this.fetchJson(props.url);
+    const response = await this.fetchJson({ url: props.url });
     if (response === null) {
       return null;
     }
@@ -147,13 +161,17 @@ export class PublishedHarnessReleaseLookup implements HarnessReleaseLookup {
     return parsed.success ? parsed.data : null;
   }
 
-  private async fetchJson(url: string): Promise<Response | null> {
-    const response = await fetch(url, {
+  /** Without a `signal`, the request gets its own budget; a multi-page lookup passes one signal so all its pages share a single budget. */
+  private async fetchJson(props: {
+    url: string;
+    signal?: AbortSignal;
+  }): Promise<Response | null> {
+    const response = await fetch(props.url, {
       headers: {
         accept: 'application/json',
         'user-agent': 'dash-mission-control',
       },
-      signal: AbortSignal.timeout(lookupTimeoutMilliseconds),
+      signal: props.signal ?? AbortSignal.timeout(this.timeoutMilliseconds),
     });
     return response.ok ? response : null;
   }

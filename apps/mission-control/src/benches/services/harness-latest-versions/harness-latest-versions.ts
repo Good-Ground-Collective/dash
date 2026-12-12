@@ -31,7 +31,7 @@ interface CachedRelease {
   expiresAt: number;
 }
 
-/** Looks each tracked release's latest release up when it is first wanted and keeps the answer for an hour, so showing the benches page costs the publishers nothing most of the time. A publisher that did not answer is asked again after a minute. */
+/** Looks up the latest version of each release it tracks the first time it is wanted and keeps the answer for an hour, so showing the benches page costs the publishers nothing most of the time. A publisher that did not answer is asked again after a minute. */
 export class CachedHarnessLatestVersions implements HarnessLatestVersions {
   private readonly lookup: HarnessReleaseLookup;
   private readonly releases: ReadonlyMap<string, HarnessPublication>;
