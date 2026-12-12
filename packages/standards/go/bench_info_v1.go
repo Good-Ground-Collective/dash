@@ -35,6 +35,10 @@ type BenchInfoV1Payload struct {
 	// The version of the daemon that sent this.
 	DaemonVersion string `json:"daemonVersion"`
 
+	// The version of the `dash-hooks` package the dash-heartbeats plugin runs. Absent
+	// when none is installed or it could not be read.
+	DashHooksVersion *string `json:"dashHooksVersion,omitempty,omitzero"`
+
 	// The bench's hostname.
 	Hostname string `json:"hostname"`
 
@@ -43,6 +47,10 @@ type BenchInfoV1Payload struct {
 
 	// The operating system the bench runs.
 	Os BenchInfoV1PayloadOs `json:"os"`
+
+	// The Claude Code plugins Dash tracks that are installed on the bench. Absent
+	// when the bench could not read them.
+	Plugins []BenchInfoV1PayloadPluginsElem `json:"plugins,omitempty,omitzero"`
 }
 
 // The processor.
@@ -135,6 +143,50 @@ func (j *BenchInfoV1PayloadOs) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
+type BenchInfoV1PayloadPluginsElem struct {
+	// The plugin and its marketplace, such as `flight-rules@flight-rules`.
+	ID string `json:"id"`
+
+	// The installed version of the plugin.
+	Version string `json:"version"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadPluginsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadPluginsElem, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["id"]; raw != nil && !ok {
+		return fmt.Errorf("field id in BenchInfoV1PayloadPluginsElem: required")
+	}
+	if _, ok := raw["version"]; raw != nil && !ok {
+		return fmt.Errorf("field version in BenchInfoV1PayloadPluginsElem: required")
+	}
+	type Plain BenchInfoV1PayloadPluginsElem
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.ID)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
+	}
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "version", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
+	}
+	*j = BenchInfoV1PayloadPluginsElem(plain)
+	return nil
+}
+
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *BenchInfoV1Payload) UnmarshalJSON(value []byte) error {
 	if err := checkStrict(strictBenchInfoV1Payload, value); err != nil {
@@ -179,6 +231,12 @@ func (j *BenchInfoV1Payload) UnmarshalJSON(value []byte) error {
 	if utf8.RuneCountInString(string(plain.DaemonVersion)) > 100 {
 		return fmt.Errorf("field %s length: must be <= %d", "daemonVersion", 100)
 	}
+	if plain.DashHooksVersion != nil && utf8.RuneCountInString(string(*plain.DashHooksVersion)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "dashHooksVersion", 1)
+	}
+	if plain.DashHooksVersion != nil && utf8.RuneCountInString(string(*plain.DashHooksVersion)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "dashHooksVersion", 100)
+	}
 	if utf8.RuneCountInString(string(plain.Hostname)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "hostname", 1)
 	}
@@ -190,6 +248,9 @@ func (j *BenchInfoV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if 0 > plain.MemoryTotalBytes {
 		return fmt.Errorf("field %s: must be >= %v", "memoryTotalBytes", 0)
+	}
+	if len(plain.Plugins) > 20 {
+		return fmt.Errorf("field %s length: must be <= %d", "plugins", 20)
 	}
 	*j = BenchInfoV1Payload(plain)
 	return nil

@@ -37,8 +37,23 @@ func TestSamplerDescribesTheBenchAtStartAndWhenItChanges(t *testing.T) {
 	if got := b.dash.infos[1].Payload.Hostname; got != "studio-2" {
 		t.Errorf("second description's hostname = %q, want studio-2", got)
 	}
-	if first := b.dash.infos[0]; first.Kind != "bench.info" || first.SchemaVersion != "1.0" || first.ID == "" || first.ID == b.dash.infos[1].ID {
-		t.Errorf("descriptions' envelopes = %+v and %+v, want kind bench.info, version 1.0 and distinct ids", first, b.dash.infos[1])
+	if first := b.dash.infos[0]; first.Kind != "bench.info" || first.SchemaVersion != "1.1" || first.ID == "" || first.ID == b.dash.infos[1].ID {
+		t.Errorf("descriptions' envelopes = %+v and %+v, want kind bench.info, version 1.1 and distinct ids", first, b.dash.infos[1])
+	}
+}
+
+func TestSamplerDescribesTheBenchAgainWhenAPluginVersionChanges(t *testing.T) {
+	b := newBench(t, fast(), watching)
+	b.start(t)
+	eventually(t, "the first description", func() bool { infos, _, _, _ := b.dash.counts(); return infos == 1 })
+
+	b.host.setPlugins([]standards.BenchInfoV1PayloadPluginsElem{{ID: "flight-rules@flight-rules", Version: "3.40.0"}})
+
+	eventually(t, "the changed description", func() bool { infos, _, _, _ := b.dash.counts(); return infos == 2 })
+	b.stop()
+	want := []standards.BenchInfoV1PayloadPluginsElem{{ID: "flight-rules@flight-rules", Version: "3.40.0"}}
+	if diff := cmp.Diff(want, b.dash.infos[1].Payload.Plugins); diff != "" {
+		t.Errorf("second description's plugins (-want +got):\n%s", diff)
 	}
 }
 

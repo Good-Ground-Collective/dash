@@ -47,6 +47,12 @@
           "minLength": 1,
           "type": "string"
         },
+        "dashHooksVersion": {
+          "description": "The version of the `dash-hooks` package the dash-heartbeats plugin runs. Absent when none is installed or it could not be read.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
         "hostname": {
           "description": "The bench's hostname.",
           "maxLength": 256,
@@ -77,6 +83,29 @@
           },
           "required": ["name", "version"],
           "type": "object"
+        },
+        "plugins": {
+          "description": "The Claude Code plugins Dash tracks that are installed on the bench. Absent when the bench could not read them.",
+          "items": {
+            "properties": {
+              "id": {
+                "description": "The plugin and its marketplace, such as `flight-rules@flight-rules`.",
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "version": {
+                "description": "The installed version of the plugin.",
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["id", "version"],
+            "type": "object"
+          },
+          "maxItems": 20,
+          "type": "array"
         }
       },
       "required": [
@@ -91,7 +120,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.0"],
+      "examples": ["1.1"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

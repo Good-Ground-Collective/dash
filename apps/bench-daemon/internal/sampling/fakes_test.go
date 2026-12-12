@@ -30,6 +30,12 @@ func (f *fakeHost) Info(context.Context) (standards.BenchInfoV1Payload, error) {
 	return f.info, f.err
 }
 
+func (f *fakeHost) setPlugins(plugins []standards.BenchInfoV1PayloadPluginsElem) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.info.Plugins = plugins
+}
+
 func (f *fakeHost) failWith(err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

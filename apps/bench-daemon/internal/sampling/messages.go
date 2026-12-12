@@ -9,7 +9,7 @@ const schemaVersion = "1.0"
 
 func (s *Sampler) infoMessage(payload standards.BenchInfoV1Payload) standards.BenchInfoV1 {
 	return standards.BenchInfoV1{
-		ID: messageid.New(), Kind: "bench.info", SchemaVersion: schemaVersion,
+		ID: messageid.New(), Kind: "bench.info", SchemaVersion: standards.BenchInfoV1Version,
 		EmittedAt: s.now().UTC(), Payload: payload,
 	}
 }

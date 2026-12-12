@@ -3,9 +3,23 @@ import { z } from 'zod';
 const harnessPublicationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('npm'), packageName: z.string().min(1) }),
   z.object({ kind: z.literal('github'), repository: z.string().min(1) }),
+  z.object({
+    kind: z.literal('github-tagged'),
+    repository: z.string().min(1),
+    tagPrefix: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal('github-file'),
+    repository: z.string().min(1),
+    path: z.string().min(1),
+  }),
 ]);
 
-/** Where a harness publishes its releases: an npm package, or the GitHub releases of a repository. */
+/**
+ * Where a release is published: an npm package, the latest GitHub release of a repository, the
+ * newest GitHub release whose tag starts with a prefix (for a repository that publishes several
+ * products), or the `version` in a JSON file on a repository's default branch.
+ */
 export type HarnessPublication = z.infer<typeof harnessPublicationSchema>;
 
 /**
