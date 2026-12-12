@@ -319,3 +319,20 @@ describe('GithubTaskTracker caps', () => {
     expect(github.callsTo('DashProjectEpics')).toEqual([]);
   });
 });
+
+describe('GithubTaskTracker epic merge across Projects', () => {
+  it.each([false, true])(
+    'keeps an epic’s body and assignee when a later Project lists it without them (reversed %s)',
+    async (reversed) => {
+      const snapshot = await TrackerGithub.organisation({ reversed })
+        .tracker()
+        .read(query);
+
+      const epic = snapshot.epics.find(
+        ({ externalId }) => externalId === 'I_20',
+      );
+      expect(epic?.engineer).toMatchObject({ name: 'grace' });
+      expect(epic?.description).toHaveLength(20000);
+    },
+  );
+});

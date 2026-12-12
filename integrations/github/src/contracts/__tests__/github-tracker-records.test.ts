@@ -9,6 +9,12 @@ const query: TrackerQuery = {
   account: { login: 'acme', kind: 'organization' },
 };
 
+const personalQuery: TrackerQuery = {
+  installationId: '42',
+  account: { login: 'ada', kind: 'user' },
+  projectsToken: 'ghp_fake_projects_token',
+};
+
 const github = TrackerGithub.withEpics([
   TrackerNodes.epicItem({
     number: 10,
@@ -171,4 +177,97 @@ describe('GithubTrackerRecords closed issue stages', () => {
       ['Done', 'done'],
     ]);
   });
+});
+
+describe('GithubTrackerRecords initiative descriptions', () => {
+  it('prefers a Project’s readme, then its short description, and gives it no engineer', async () => {
+    const snapshot = await TrackerGithub.organisation().tracker().read(query);
+
+    expect(
+      snapshot.initiatives.map(({ description, engineer }) => ({
+        description,
+        engineer,
+      })),
+    ).toEqual([
+      { description: 'The readme', engineer: null },
+      { description: 'Only short', engineer: null },
+    ]);
+  });
+});
+
+describe('GithubTrackerRecords epic descriptions and engineers', () => {
+  it('uses the first assignee, falling back to the login without a name and to no avatar for a bad URL', async () => {
+    const snapshot = await TrackerGithub.organisation().tracker().read(query);
+
+    expect(
+      snapshot.epics.find(({ externalId }) => externalId === 'I_20'),
+    ).toMatchObject({
+      engineer: {
+        name: 'grace',
+        avatarUrl: null,
+        source: 'github-assignee',
+        inherited: false,
+      },
+    });
+  });
+
+  it('has no engineer for an epic without assignees', async () => {
+    const snapshot = await TrackerGithub.withEpics([
+      TrackerNodes.epicItem({ number: 5 }),
+    ])
+      .tracker()
+      .read(query);
+
+    expect(snapshot.epics[0]).toMatchObject({
+      description: null,
+      engineer: null,
+    });
+  });
+
+  it('truncates a description at 20,000 characters', async () => {
+    const snapshot = await TrackerGithub.organisation().tracker().read(query);
+
+    const epic = snapshot.epics.find(({ externalId }) => externalId === 'I_20');
+    expect(epic?.description).toBe('x'.repeat(20000));
+  });
+
+  it('drops a surrogate pair that the limit would cut in half', async () => {
+    const snapshot = await TrackerGithub.withEpics([
+      TrackerNodes.epicItem({ number: 5, body: `${'x'.repeat(19999)}😀` }),
+    ])
+      .tracker()
+      .read(query);
+
+    expect(snapshot.epics[0]?.description).toBe('x'.repeat(19999));
+  });
+});
+
+describe('GithubTrackerRecords personal-token epics', () => {
+  it('reads the body and assignee on the personal-token path', async () => {
+    const snapshot = await TrackerGithub.personal()
+      .tracker()
+      .read(personalQuery);
+
+    expect(snapshot.epics[0]).toMatchObject({
+      description: 'Personal body',
+      engineer: { name: 'Ada Lovelace', source: 'github-assignee' },
+    });
+  });
+
+  it.each(['', '  \n\t '])(
+    'reads a blank issue body (%j) as no description on both paths',
+    async (body) => {
+      const projects = await TrackerGithub.withEpics([
+        TrackerNodes.epicItem({ number: 5, body }),
+      ])
+        .tracker()
+        .read(query);
+      const personal = await TrackerGithub.personal({ body })
+        .tracker()
+        .read(personalQuery);
+
+      expect(projects.epics[0]?.description).toBeNull();
+      expect(personal.epics[0]?.description).toBeNull();
+    },
+  );
 });

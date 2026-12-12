@@ -104,11 +104,12 @@ export class TrackerGithub {
    * issue labelled `bug`. The installation answers the issue lookup with epic 10 and its two
    * tickets, epic 20, the `bug` issue and null for epic 40, which the App can't see.
    */
-  static personal(): FakeGithubGraphql {
+  static personal(props: { body?: string } = {}): FakeGithubGraphql {
+    const body = props.body ?? 'Personal body';
     return TrackerGithub.servingTickets({
-      github: TrackerGithub.personalProjects(),
+      github: TrackerGithub.personalProjects(body),
       items: () =>
-        TrackerGithub.personalIssues().map((content) => ({ content })),
+        TrackerGithub.personalIssues(body).map((content) => ({ content })),
     });
   }
 
@@ -170,7 +171,7 @@ export class TrackerGithub {
     });
   }
 
-  private static personalProjects(): FakeGithubGraphql {
+  private static personalProjects(body: string): FakeGithubGraphql {
     return new FakeGithubGraphql()
       .on({
         operation: 'DashUserProjects',
@@ -196,16 +197,17 @@ export class TrackerGithub {
       })
       .on({
         operation: 'DashProjectIssues',
-        reply: () => projectIssues({ nodes: TrackerGithub.personalIssues() }),
+        reply: () =>
+          projectIssues({ nodes: TrackerGithub.personalIssues(body) }),
       });
   }
 
-  private static personalIssues(): (GithubJson | null)[] {
+  private static personalIssues(body: string): (GithubJson | null)[] {
     return [
       epicIssue({
         number: 10,
         labels: ['epic', 'P1'],
-        body: 'Personal body',
+        body,
         assignees: [{ login: 'ada', name: 'Ada Lovelace', avatarUrl: avatar }],
         tickets: [
           ticket({ number: 12, labels: ['P1'] }),

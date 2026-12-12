@@ -1,5 +1,7 @@
+import type { TrackerQuery } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
+import { TrackerGithub } from '#src/__tests__/support/tracker-github.ts';
 import { GithubQueryCost } from '#src/__tests__/support/github-query-cost.ts';
 import {
   githubTrackerQueries,
@@ -67,6 +69,45 @@ describe('githubTrackerQueries cost', () => {
   it('asks for the rate limit with every query', () => {
     for (const document of Object.values(githubTrackerQueries)) {
       expect(document).toContain('rateLimit { cost remaining resetAt }');
+    }
+  });
+});
+
+describe('githubTrackerQueries objective details', () => {
+  it('asks for the body and first assignees of an epic, and the readme and short description of a Project, on both paths', async () => {
+    const query: TrackerQuery = {
+      installationId: '42',
+      account: { login: 'acme', kind: 'organization' },
+    };
+    const personalQuery: TrackerQuery = {
+      installationId: '42',
+      account: { login: 'ada', kind: 'user' },
+      projectsToken: 'ghp_fake_projects_token',
+    };
+    const organisation = TrackerGithub.organisation();
+    const personal = TrackerGithub.personal();
+
+    await organisation.tracker().read(query);
+    await personal.tracker().read(personalQuery);
+
+    const sent = (github: typeof organisation, operation: string): string => {
+      expect(github.callsTo(operation)).not.toEqual([]);
+      return github.documents.get(operation) ?? '';
+    };
+    for (const text of [
+      sent(organisation, 'DashProjectEpics'),
+      sent(personal, 'DashProjectIssues'),
+    ]) {
+      expect(text).toContain(
+        'assignees(first: 5) { nodes { login name avatarUrl(size: 48) } }',
+      );
+      expect(text).toMatch(/\bbody\b/u);
+    }
+    for (const text of [
+      sent(organisation, 'DashProjects'),
+      sent(personal, 'DashUserProjects'),
+    ]) {
+      expect(text).toContain('shortDescription readme');
     }
   });
 });

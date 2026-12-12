@@ -50,10 +50,13 @@ export const objectiveEngineerSchema = z.object({
     ),
 });
 
+/** The most characters an objective's description keeps; providers truncate to it. */
+export const objectiveDescriptionMaxLength = 20000;
+
 const objectiveDetailFields = {
   description: z
     .string()
-    .max(20000)
+    .max(objectiveDescriptionMaxLength)
     .nullable()
     .default(null)
     .describe(

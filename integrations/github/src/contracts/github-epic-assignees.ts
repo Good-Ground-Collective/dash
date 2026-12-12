@@ -12,7 +12,7 @@ export const githubEpicAssigneesSchema = z
           .nullable()
           .catch(null)
           .describe(
-            'Null when GitHub sends none, so a bad URL never fails a read.',
+            'Null when GitHub sends no avatar or an invalid URL, so a bad avatar never fails a read.',
           ),
       }),
     ),

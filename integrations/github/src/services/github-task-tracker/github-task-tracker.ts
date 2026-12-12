@@ -285,7 +285,7 @@ export class GithubTaskTracker implements TaskTracker {
     return found;
   }
 
-  /** Keeps the earliest Target date and the first Priority field read, and lets a Priority field replace a label fallback from an earlier Project. */
+  /** Keeps the earliest Target date and the first Priority field read, lets a Priority field replace a label fallback from an earlier Project, and keeps the first non-null description and engineer any Project's read supplied. */
   private static merge(props: {
     read: ReadEpics;
     epic: Epic;

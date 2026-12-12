@@ -1,6 +1,7 @@
 import {
   type Epic,
   type Initiative,
+  objectiveDescriptionMaxLength,
   stageMapping,
   type Ticket,
   type TicketActivity,
@@ -14,8 +15,6 @@ import type {
   GithubTicketDetail,
   GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
-
-const descriptionLimit = 20000;
 
 /** A ticket's labels, assignees, latest comment and closing pull requests, from the details query. */
 export type GithubTicketDetailFields = Omit<GithubTicketDetail, 'id'>;
@@ -38,11 +37,10 @@ export class GithubTrackerRecords {
       externalId: project.id,
       url: project.url,
       level: 'initiative',
-      description: GithubTrackerRecords.truncated(
-        [project.readme, project.shortDescription].find(
-          (text) => text !== null && text.trim() !== '',
-        ) ?? null,
-      ),
+      description: GithubTrackerRecords.description([
+        project.readme,
+        project.shortDescription,
+      ]),
       engineer: null,
       title: project.title,
       state: project.closed ? 'closed' : 'open',
@@ -72,7 +70,7 @@ export class GithubTrackerRecords {
       externalId: issue.id,
       url: issue.url,
       level: 'epic',
-      description: GithubTrackerRecords.truncated(issue.body),
+      description: GithubTrackerRecords.description([issue.body]),
       engineer: GithubTrackerRecords.engineerOf(issue),
       title: issue.title,
       state: issue.state,
@@ -231,8 +229,23 @@ export class GithubTrackerRecords {
     };
   }
 
-  private static truncated(text: string | null): string | null {
-    return text === null ? null : text.slice(0, descriptionLimit);
+  /** The first text that is not blank, cut to the description limit; null when every text is missing or blank. */
+  private static description(texts: readonly (string | null)[]): string | null {
+    const text = texts.find(
+      (candidate) => candidate?.trim() !== '' && candidate !== null,
+    );
+    return text === undefined || text === null
+      ? null
+      : GithubTrackerRecords.truncated(text);
+  }
+
+  /** Cut to the description limit without leaving half of a surrogate pair at the end. */
+  private static truncated(text: string): string {
+    const cut = text.slice(0, objectiveDescriptionMaxLength);
+    const last = cut.charCodeAt(cut.length - 1);
+    return cut.length < text.length && last >= 0xd800 && last <= 0xdbff
+      ? cut.slice(0, -1)
+      : cut;
   }
 
   private static latest(timestamps: readonly string[]): string {
