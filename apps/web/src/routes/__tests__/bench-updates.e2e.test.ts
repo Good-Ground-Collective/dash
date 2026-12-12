@@ -81,6 +81,7 @@ class Tooling {
   }
 
   static async confirm(props: {
+    action: 'bench-daemon' | 'claude-plugins';
     button: string;
     dialog: string;
     confirm: string;
@@ -89,11 +90,7 @@ class Tooling {
     const dialog = page.getByRole('alertdialog', { name: props.dialog });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: props.confirm }).click();
-    return Tooling.section().locator(
-      props.button.includes('daemon')
-        ? '[data-action="bench-daemon"]'
-        : '[data-action="claude-plugins"]',
-    );
+    return Tooling.section().locator(`[data-action="${props.action}"]`);
   }
 }
 
@@ -147,6 +144,7 @@ test('updating the daemon asks first, says it will restart, then shows progress 
   await expect(Tooling.section().getByRole('status')).toHaveCount(0);
 
   const action = await Tooling.confirm({
+    action: 'bench-daemon',
     button: 'Update the bench daemon now',
     dialog: 'Update the bench daemon on Studio Mac?',
     confirm: 'Update and restart',
@@ -167,6 +165,7 @@ test('a failed plugin update shows the failing step’s output', async () => {
   await Tooling.open('studio-mac');
 
   const action = await Tooling.confirm({
+    action: 'claude-plugins',
     button: 'Update Claude Code plugins',
     dialog: 'Update the Claude Code plugins on Studio Mac?',
     confirm: 'Update plugins',
@@ -180,6 +179,33 @@ test('a failed plugin update shows the failing step’s output', async () => {
   );
 });
 
+test('a refused daemon update says so in the daemon’s row and nowhere else', async () => {
+  await page.request.post(`${missionControl}/api/benches/__stub/refuse`);
+  await Tooling.open('studio-mac');
+
+  const action = await Tooling.confirm({
+    action: 'bench-daemon',
+    button: 'Update the bench daemon now',
+    dialog: 'Update the bench daemon on Studio Mac?',
+    confirm: 'Update and restart',
+  });
+
+  await expect(action.getByRole('alert')).toContainText(
+    'Mission Control didn’t take that',
+  );
+  await expect(
+    Tooling.section()
+      .locator('[data-action="claude-plugins"]')
+      .getByRole('alert'),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('table', { name: 'Harness versions on Studio Mac' })
+      .getByRole('alert'),
+  ).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(1);
+});
+
 test('a bench that was not paired to update has the notice in place of the buttons', async () => {
   await Tooling.open('linux-box');
 
@@ -190,4 +216,21 @@ test('a bench that was not paired to update has the notice in place of the butto
   await expect(
     page.getByText('wasn’t paired with permission to update'),
   ).toHaveCount(1);
+});
+
+test('a bench whose update matrix Mission Control did not send explains it instead of showing disabled buttons', async () => {
+  await page.request.post(
+    `${missionControl}/api/benches/__stub/withhold-updates`,
+  );
+  await Tooling.open('studio-mac');
+
+  await expect(Tooling.tool('bench-daemon')).toContainText('Installed 0.3.0');
+  await expect(
+    Tooling.section().getByText(
+      'didn’t send whether Studio Mac can be updated',
+    ),
+  ).toBeVisible();
+  await expect(
+    Tooling.section().getByRole('button', { name: /^Update/u }),
+  ).toHaveCount(0);
 });

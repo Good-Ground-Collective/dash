@@ -44,16 +44,19 @@ const overridesSchema = z.object({
  * update records a pending one, which stays pending until `POST /api/benches/__stub/complete-update`
  * finishes every pending update and installs the latest version.
  * `POST /api/benches/__stub/refuse` makes changes, and update requests, answer 503 until the next reset.
+ * `POST /api/benches/__stub/withhold-updates` makes reads of a bench's harness updates answer 503 until the next reset.
  */
 export class BenchesStub {
   private benches = StubBenches.seed();
   private refusing = false;
+  private withholdingUpdates = false;
   private updates = new Map<string, StubUpdate>();
   private readonly tooling = new BenchToolingStub();
 
   reset(): void {
     this.benches = StubBenches.seed();
     this.refusing = false;
+    this.withholdingUpdates = false;
     this.updates = new Map();
     this.tooling.reset();
   }
@@ -106,6 +109,10 @@ export class BenchesStub {
   }): BenchesStubAnswer {
     if (props.pathname === '/api/benches/__stub/refuse') {
       this.refusing = true;
+      return { status: 204, body: null };
+    }
+    if (props.pathname === '/api/benches/__stub/withhold-updates') {
+      this.withholdingUpdates = true;
       return { status: 204, body: null };
     }
     if (!props.signedIn) {
@@ -209,6 +216,10 @@ export class BenchesStub {
         status: 201,
         body: this.requested(props.benchId, parsed.data.harnessId),
       };
+    }
+
+    if (this.withholdingUpdates) {
+      return { status: 503, body: { code: 'UNAVAILABLE' } };
     }
 
     return {

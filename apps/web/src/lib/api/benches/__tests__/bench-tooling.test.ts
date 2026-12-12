@@ -19,8 +19,8 @@ class RecordingFetch {
   readonly calls: { url: string; init: RequestInit | undefined }[] = [];
   private readonly respond: () => Response;
 
-  constructor(respond: () => Response) {
-    this.respond = respond;
+  constructor(props: { respond: () => Response }) {
+    this.respond = props.respond;
   }
 
   readonly fetch: typeof fetch = async (input, init) => {
@@ -38,7 +38,9 @@ class RecordingFetch {
 
 describe('HttpBenchTooling', () => {
   it('reads a bench’s daemon and plugin versions with credentials', async () => {
-    const recording = new RecordingFetch(() => Response.json(tooling));
+    const recording = new RecordingFetch({
+      respond: () => Response.json(tooling),
+    });
 
     const read = await recording.client().read({ benchId: 'studio mac' });
 
@@ -53,9 +55,10 @@ describe('HttpBenchTooling', () => {
   });
 
   it('rejects with Mission Control’s code for a bench that isn’t the person’s', async () => {
-    const recording = new RecordingFetch(() =>
-      Response.json({ code: 'BENCH_NOT_FOUND' }, { status: 404 }),
-    );
+    const recording = new RecordingFetch({
+      respond: () =>
+        Response.json({ code: 'BENCH_NOT_FOUND' }, { status: 404 }),
+    });
 
     await expect(
       recording.client().read({ benchId: 'studio-mac' }),

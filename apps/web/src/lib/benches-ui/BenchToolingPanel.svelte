@@ -24,6 +24,7 @@
   const rows = $derived(
     tooling === null ? [] : new BenchToolingView({ tooling }).rows,
   );
+  const canUpdate = $derived(updates.canUpdate(benchId));
   const actionMessage = (actionId: string): string | null =>
     message?.harnessId === actionId ? message.text : null;
 </script>
@@ -55,7 +56,12 @@
   </ul>
 {/if}
 
-{#if updates.canUpdate(benchId) !== false}
+{#if canUpdate === null}
+  <p class="empty">
+    Mission Control didn’t send whether {benchName} can be updated. Reload to try
+    again.
+  </p>
+{:else if canUpdate}
   <div class="actions">
     <BenchUpdateAction
       {benchId}
