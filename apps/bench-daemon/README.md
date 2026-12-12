@@ -748,6 +748,26 @@ line, arguments, a path or an environment.
   kept and sent before anything else runs.
 - **Where the latest version comes from.** Mission Control looks it up from npm
   or GitHub releases and keeps it for an hour. The daemon does not look it up.
+- **Two more actions.** The table also holds two compiled actions that Dash asks
+  for by id, in the same `harnessId` field, under the same permission and with
+  the same refusals. Neither waits for agents.
+  - `bench-daemon` runs the signed self-update now, with the same verification
+    as the hourly check and even when `autoUpdate` is false. It reports
+    `updated` with the version, then exits so the service manager starts the new
+    binary; a daemon already current reports `updated` at its version without
+    exiting. Run outside a service (not started with
+    `BENCH_DAEMON_SERVICE=1`, or a development build) it fails with that reason
+    and changes nothing, since exiting would stop it for good. If Dash is
+    unreachable the daemon keeps the result and restarts once Dash has taken it.
+  - `claude-plugins` runs `claude plugin marketplace update flight-rules`,
+    `claude plugin marketplace update dash`,
+    `claude plugin update flight-rules@flight-rules` and
+    `claude plugin update dash-heartbeats@dash`, each directly, then points
+    `~/.local/bin/flight-rules` at the newest installed
+    `bin/flight-rules.mjs` from `claude plugin list --json`, by making a
+    temporary link and renaming it over the old one. A failing step ends the
+    update and the result names it with the end of its output. Sessions already
+    running keep their old plugin copy until they reload or restart.
 
 ## Layout
 

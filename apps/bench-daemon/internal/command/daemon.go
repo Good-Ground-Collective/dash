@@ -155,6 +155,8 @@ type Daemon struct {
 	// this daemon updates no harnesses.
 	HarnessUpdater *harnessupdate.Updater
 
+	restart func()
+
 	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
 	// means a real timer.
 	WaitBetweenPolls pairing.WaitFunc

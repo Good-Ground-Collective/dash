@@ -9,6 +9,7 @@ import type {
   BenchCommandResultMessage,
 } from '#src/benches/contracts/bench-command.ts';
 import type { BenchHarnessesPayload } from '#src/benches/contracts/bench-state.ts';
+import { benchUpdateActions } from '#src/benches/definitions/bench-update-actions/bench-update-actions.ts';
 import { BenchCommandNotFoundError } from '#src/benches/errors.ts';
 import type { BenchCommandRepository } from '#src/benches/repositories/bench-commands/bench-command-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
@@ -33,7 +34,7 @@ export interface BenchCommands {
     caller: AgentCaller;
     benchId: string;
   }): Promise<BenchCommandMessage[]>;
-  /** Ends the update the result answers. A result with a `versionAfter` also sets that harness's version in the bench's state. Rejects with `BenchCommandNotFoundError` when the bench has no unfinished update with that id for that harness. */
+  /** Ends the update the result answers. A result with a `versionAfter` also sets that harness's version in the bench's state, unless it answers a `bench-daemon` or `claude-plugins` action. Rejects with `BenchCommandNotFoundError` when the bench has no unfinished update with that id for that harness. */
   recordResult(props: {
     caller: AgentCaller;
     benchId: string;
@@ -99,7 +100,10 @@ export class CallerCheckedBenchCommands implements BenchCommands {
       });
     }
 
-    if (payload.versionAfter !== undefined) {
+    if (
+      payload.versionAfter !== undefined &&
+      !benchUpdateActions.has(payload.harnessId)
+    ) {
       await this.storeVersion({
         caller: props.caller,
         benchId: props.benchId,

@@ -9,7 +9,7 @@ import type {
 const scopeLabels = {
   'heartbeat:write': 'Heartbeats',
   'telemetry:write': 'Telemetry',
-  'bench:harness-update': 'Harness updates',
+  'bench:harness-update': 'Harness, daemon and plugin updates',
   'artifact:serve': 'Artifact serving',
   'artifact:render': 'Artifact rendering',
 } as const satisfies Record<ApiKeyScope, string>;
@@ -17,7 +17,8 @@ const scopeLabels = {
 const scopeDescriptions = {
   'heartbeat:write': 'Report that an agent is alive.',
   'telemetry:write': 'Send usage and activity.',
-  'bench:harness-update': 'Run harness updates on the bench.',
+  'bench:harness-update':
+    'Run harness, bench daemon and Claude Code plugin updates on the bench.',
   'artifact:serve': 'Let the artifact origin ask which artifacts it may show.',
   'artifact:render':
     'Let the renderer take render jobs and report what it drew.',
