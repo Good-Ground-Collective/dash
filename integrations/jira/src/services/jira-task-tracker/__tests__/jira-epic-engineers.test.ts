@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { Roadmaps } from '#src/__tests__/support/roadmaps.ts';
 import {
   adaUser,
   engineerFields,
-  Roadmaps,
   TrackerJira,
 } from '#src/__tests__/support/tracker-jira.ts';
 
