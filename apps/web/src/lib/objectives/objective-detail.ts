@@ -103,8 +103,11 @@ export const objectiveDetailPropsSchema = z.object({
     ),
   profile: z
     .custom<ObjectiveProfile>()
+    .nullable()
     .default({ description: null, engineer: null })
-    .describe('The engineer and description Mission Control stored.'),
+    .describe(
+      'The engineer and description Mission Control stored; `null` when the read failed.',
+    ),
 });
 
 export type ObjectiveDetailProps = z.input<typeof objectiveDetailPropsSchema>;
@@ -125,7 +128,9 @@ export class ObjectiveDetail {
   readonly artifactsHeading: ObjectiveArtifactsHeading;
   /** The questions that wait on the person for this objective's tickets, newest first. */
   readonly waiting: ObjectiveWaitingRow[];
-  /** `null` when the tracker names no engineer. */
+  /** False when Mission Control's detail read failed, so the engineer and description are unknown rather than empty. */
+  readonly profileRead: boolean;
+  /** `null` when the tracker names no engineer, or the profile was not read. */
   readonly engineer: ObjectiveEngineerView | null;
   /** Markdown, or `null` when the tracker has none or only blank text. */
   readonly description: string | null;
@@ -151,8 +156,11 @@ export class ObjectiveDetail {
     this.artifacts = ObjectiveActivityRows.artifacts(activity);
     this.artifactsHeading = ObjectiveActivityRows.heading(activity);
     this.waiting = ObjectiveActivityRows.waiting(activity);
-    this.engineer = ObjectiveProfileView.engineer(profile);
-    this.description = ObjectiveProfileView.description(profile);
+    this.profileRead = profile !== null;
+    this.engineer =
+      profile === null ? null : ObjectiveProfileView.engineer(profile);
+    this.description =
+      profile === null ? null : ObjectiveProfileView.description(profile);
   }
 
   /** The objective with this tracker node id: an initiative, else the first epic that has it, since an epic can sit under several initiatives. */

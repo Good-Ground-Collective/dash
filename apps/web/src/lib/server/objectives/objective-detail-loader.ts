@@ -57,13 +57,11 @@ export interface ObjectiveDetailPageData {
   mission: ObjectiveMissionReport | null;
   /** What the person's agents published and wait on for the objective's tickets. Empty when the read failed. */
   activity: ObjectiveActivity;
-  /** The engineer and description Mission Control stored for the objective. Both empty when the read failed. */
-  profile: ObjectiveProfile;
+  /** The engineer and description Mission Control stored for the objective. `null` when the read failed, so the page can tell an unknown engineer from none. */
+  profile: ObjectiveProfile | null;
 }
 
 const noActivity: ObjectiveActivity = { artifacts: [], waiting: [] };
-
-const noProfile: ObjectiveProfile = { description: null, engineer: null };
 
 /** Finds one objective for its page among the objectives Mission Control already sends. A failed read never fails the page. */
 export interface ObjectiveDetailLoader {
@@ -123,7 +121,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
   private async profile(
     event: ObjectiveDetailPageEvent,
     id: string,
-  ): Promise<ObjectiveProfile> {
+  ): Promise<ObjectiveProfile | null> {
     try {
       return await new HttpObjectives({
         baseUrl: this.apiBaseUrl,
@@ -133,7 +131,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       console.warn(
         `Mission Control did not send the detail of ${id}: ${String(error)}`,
       );
-      return noProfile;
+      return null;
     }
   }
 

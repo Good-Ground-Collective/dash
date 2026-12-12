@@ -29,21 +29,23 @@
     <span class="source" data-part="objective-source">
       {detail.source.label}
     </span>
-    <span class="engineer" data-part="objective-engineer">
-      {#if detail.engineer === null}
-        No engineer
-      {:else}
-        <PersonAvatar
-          name={detail.engineer.name}
-          avatarUrl={detail.engineer.avatarUrl}
-          decorative
-        />
-        {detail.engineer.name}
-        {#if detail.engineer.fromIdea}
-          <span class="inherited">from the idea</span>
+    {#if detail.profileRead}
+      <span class="engineer" data-part="objective-engineer">
+        {#if detail.engineer === null}
+          No engineer
+        {:else}
+          <PersonAvatar
+            name={detail.engineer.name}
+            avatarUrl={detail.engineer.avatarUrl}
+            decorative
+          />
+          {detail.engineer.name}
+          {#if detail.engineer.fromIdea}
+            <span class="inherited">from the idea</span>
+          {/if}
         {/if}
-      {/if}
-    </span>
+      </span>
+    {/if}
     <a class="open" href={detail.href} target="_blank" rel="noreferrer">
       {detail.source.linkOut}<span class="visually-hidden">
         (opens in a new tab)

@@ -268,7 +268,7 @@ describe('MissionControlObjectiveDetailLoader profile', () => {
     expect(visit.queries).toContain('/objectives/E_1/detail');
   });
 
-  it('shows no engineer or description when the detail read fails, without failing the page', async () => {
+  it('marks the profile unread when the detail read fails, without failing the page', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const data = await loader.load(
@@ -280,7 +280,7 @@ describe('MissionControlObjectiveDetailLoader profile', () => {
     );
 
     expect(data.detail.status).toBe('loaded');
-    expect(data.profile).toEqual({ description: null, engineer: null });
+    expect(data.profile).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
   });
 });
