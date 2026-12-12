@@ -46,7 +46,7 @@ func (u *Updater) updatePlugins(ctx context.Context) ending {
 		}
 		if finished.ExitStatus == nil || *finished.ExitStatus != 0 {
 			stopped := outcome(finished, "")
-			stopped.tail = fmt.Sprintf("Failed at step %q.\n%s", step.Program+" "+strings.Join(step.Args, " "), stopped.tail)
+			stopped.tail = failedAt(step.Program+" "+strings.Join(step.Args, " "), stopped.tail)
 			return stopped
 		}
 		printed = append(printed, finished.Output)
@@ -54,11 +54,11 @@ func (u *Updater) updatePlugins(ctx context.Context) ending {
 
 	plugin, err := u.newestFlightRules(ctx)
 	if err != nil {
-		return failed(fmt.Sprintf("Failed at step %q: %v", "claude plugin list --json", err))
+		return failed(failedAt("claude plugin list --json", err.Error()))
 	}
 	linked, err := u.linkFlightRules(plugin)
 	if err != nil {
-		return failed(fmt.Sprintf("Failed at step %q: %v", "re-point flight-rules", err))
+		return failed(failedAt("re-point flight-rules", err.Error()))
 	}
 
 	printed = append(printed, "Linked "+linked)
@@ -69,6 +69,12 @@ func (u *Updater) updatePlugins(ctx context.Context) ending {
 		tail:    strings.Join(printed, "\n"),
 		version: plugin.Version,
 	}
+}
+
+// failedAt puts the failing step after the output, because Tail keeps the end
+// of long output and would cut off a step named before it.
+func failedAt(step, output string) string {
+	return fmt.Sprintf("%s\nFailed at step %q.", output, step)
 }
 
 func (u *Updater) newestFlightRules(ctx context.Context) (installedPlugin, error) {

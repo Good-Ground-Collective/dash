@@ -238,6 +238,40 @@ func TestNamesTheFailingPluginStepAndKeepsTheLinkUntouched(t *testing.T) {
 	}
 }
 
+func TestKeepsTheFailingStepInTheTailWhenOutputIsLong(t *testing.T) {
+	const flood = `head -c 6000 /dev/zero | tr '\0' x; echo; echo END-OF-OUTPUT`
+	cases := map[string]struct{ script, step string }{
+		"plugin step": {
+			script: `if [ "$*" = "plugin update flight-rules@flight-rules" ]; then ` + flood + `; exit 1; fi`,
+			step:   "claude plugin update flight-rules@flight-rules",
+		},
+		"plugin list": {
+			script: `if [ "$*" = "plugin list --json" ]; then ` + flood + `; exit 1; fi`,
+			step:   "claude plugin list --json",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			b.write(filepath.Join(b.bin, "claude"), tc.script)
+			link := newFakeLink(dash.CommandBatch{Commands: []dash.Command{command("c1", "claude-plugins")}})
+
+			results := runFor(t, b.actionUpdater(link, &fakeDaemon{}), link, 1)
+
+			got := results[0].Payload
+			if got.Outcome != standards.BenchCommandResultV2PayloadOutcomeFailed {
+				t.Errorf("outcome = %s, want failed", got.Outcome)
+			}
+			if !strings.Contains(got.OutputTail, tc.step) || !strings.Contains(got.OutputTail, "END-OF-OUTPUT") {
+				t.Errorf("outputTail does not hold both %q and the end of the output: %.200q", tc.step, got.OutputTail)
+			}
+			if got.OutputTail != harnessupdate.Tail(got.OutputTail) {
+				t.Errorf("outputTail was not trimmed to the tail limit")
+			}
+		})
+	}
+}
+
 func TestLeavesARegularFileAtTheFlightRulesLinkAlone(t *testing.T) {
 	b := newBench(t)
 	b.claudePlugins(b.pluginCache("3.47.0"), "")

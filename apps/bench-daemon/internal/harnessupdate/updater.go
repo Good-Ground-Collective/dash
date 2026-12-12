@@ -203,8 +203,9 @@ func (u *Updater) deliver(ctx context.Context, result standards.BenchCommandResu
 }
 
 // handle answers one update from Dash with its result. It runs a command only
-// when the id is a compiled action or the harness is in the allowlist, the request holds nothing but the
-// harness's id, and the harness was installed in a way the allowlist can update.
+// when the id is a compiled action or the harness is in the allowlist, the
+// request holds nothing but the harness's id, and the harness was installed in
+// a way the allowlist can update.
 func (u *Updater) handle(ctx context.Context, command dash.Command) standards.BenchCommandResultV2 {
 	if command.CarriesCommandLine {
 		return u.result(command, failed("Refused: the request carried a command line, which Dash never sends. Nothing ran."))
