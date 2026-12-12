@@ -1,7 +1,6 @@
 import type { TrackerQuery } from '@dash/integrations-core';
 import { describe, expect, it } from 'vitest';
 
-import { githubTrackerQueries } from '#src/contracts/github-tracker-queries.ts';
 import { TrackerGithub } from '#src/__tests__/support/tracker-github.ts';
 import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 
@@ -24,14 +23,13 @@ describe('GithubTaskTracker epic descriptions and engineers', () => {
     await organisation.tracker().read(query);
     await personal.tracker().read(personalQuery);
 
-    const epicQueries = [
-      ...organisation.callsTo('DashProjectEpics'),
-      ...personal.callsTo('DashProjectIssues'),
-    ];
-    expect(epicQueries).not.toEqual([]);
+    const sent = (github: typeof organisation, operation: string): string => {
+      expect(github.callsTo(operation)).not.toEqual([]);
+      return github.documents.get(operation) ?? '';
+    };
     for (const text of [
-      githubTrackerQueries.epics,
-      githubTrackerQueries.projectIssues,
+      sent(organisation, 'DashProjectEpics'),
+      sent(personal, 'DashProjectIssues'),
     ]) {
       expect(text).toContain(
         'assignees(first: 5) { nodes { login name avatarUrl(size: 48) } }',
@@ -39,9 +37,8 @@ describe('GithubTaskTracker epic descriptions and engineers', () => {
       expect(text).toMatch(/\bbody\b/u);
     }
     for (const text of [
-      githubTrackerQueries.projects,
-      githubTrackerQueries.userProjects,
-      githubTrackerQueries.projectsById,
+      sent(organisation, 'DashProjects'),
+      sent(personal, 'DashUserProjects'),
     ]) {
       expect(text).toContain('shortDescription readme');
     }
