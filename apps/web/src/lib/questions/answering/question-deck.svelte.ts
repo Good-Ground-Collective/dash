@@ -22,12 +22,12 @@ export type QuestionDeckSvelteProps = z.input<
  * changes on its own: a question that closes, leaves the list or arrives does not move, remove or swap it, so the keys
  * and Send always act on the question the person is looking at. A closed card keeps its closing line and stays until
  * the person moves on, and then leaves at once and stays hidden, even if its question comes back closed, until the
- * question is unlisted with its closing line gone or leaving; a card the person sent from this tab is the exception, and goes as
- * soon as its answer is in. Cards that are not on show stay while their closing line has its few seconds, a card
- * whose send is on its way or waiting on Retry never leaves, and one that left the list without this tab sending its
- * answer waits a moment for the `question.closed` that says why, as Mission Control resolves the item first and
- * closes the question after. Closing the stack releases the card on show. Call `observe` with the open questions
- * inside an effect that runs before rendering, and read `cards` inside a reactive scope.
+ * question is unlisted with no closing line, or one that is leaving; a card the person sent from this tab is the
+ * exception, and goes as soon as its answer is in. Cards that are not on show stay while their closing line has its
+ * few seconds, a card whose send is on its way or waiting on Retry never leaves, and one that left the list without
+ * this tab sending its answer waits a moment for the `question.closed` that says why, as Mission Control resolves the
+ * item first and closes the question after. Closing the stack releases the card on show. Call `observe` with the open
+ * questions inside an effect that runs before rendering, and read `cards` inside a reactive scope.
  */
 export class QuestionDeckSvelte {
   private readonly closings: QuestionClosings;
