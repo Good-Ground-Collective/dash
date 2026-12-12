@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { stubNow } from './support/benches/bench-tooling-stub.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 import { desktop, phone } from './support/layout/tap-targets.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
@@ -29,6 +30,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
     testInfo.project.metadata,
   ).missionControlUrl;
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  await context.clock.setFixedTime(stubNow);
   page = await context.newPage();
   briefing = new BriefingDriver({ page, missionControl });
 });

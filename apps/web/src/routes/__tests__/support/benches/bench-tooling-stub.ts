@@ -13,6 +13,9 @@ interface StubTooling {
 /** The update actions the stub finishes, by the id Dash asks for them with. */
 export type StubUpdateAction = 'bench-daemon' | 'claude-plugins';
 
+/** The instant the stub's sessions were heard relative to; a test that shows how long ago pins its browser clock to it. */
+export const stubNow = '2026-06-01T12:00:00.000Z';
+
 /**
  * What each stub bench reports installing for its daemon and plugins, against what is
  * published, for `GET /api/benches/:benchId/tooling`. `studio-mac` has an older daemon and an
@@ -75,7 +78,7 @@ export class BenchToolingStub {
     if (benchId !== 'studio-mac') return [];
 
     const heardMinutesAgo = (minutes: number): string =>
-      new Date(Date.now() - minutes * 60_000).toISOString();
+      new Date(Date.parse(stubNow) - minutes * 60_000).toISOString();
     const session = {
       reportedBy: '00000000-0000-4000-8000-0000000000b1',
       harness: 'claude-code',
