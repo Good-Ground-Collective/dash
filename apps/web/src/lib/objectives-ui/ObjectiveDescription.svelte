@@ -15,14 +15,17 @@
   function heightOfCollapsedLines(
     host: HTMLElement,
   ): { height: number; lineHeight: number } | undefined {
-    const blocks = host.querySelector('[data-part="question-context"] > *');
+    const blocks = host.querySelector('[data-part="context-blocks"]');
     const lineHeight = Number.parseFloat(getComputedStyle(host).lineHeight);
+
     if (blocks === null || Number.isNaN(lineHeight)) {
       return undefined;
     }
+
     const gap = Number.parseFloat(getComputedStyle(blocks).rowGap) || 0;
     let remaining = collapsedLines;
     let height = 0;
+
     for (const block of blocks.children) {
       const lines = Math.max(
         1,
@@ -34,6 +37,7 @@
       height += lines * lineHeight + gap;
       remaining -= lines;
     }
+
     return { height: height - gap, lineHeight };
   }
 
@@ -41,15 +45,19 @@
     if (body === undefined) {
       return;
     }
+
     if (expanded) {
       return;
     }
+
     const collapsed = heightOfCollapsedLines(body);
+
     if (collapsed === undefined) {
       clampHeight = undefined;
       tall = body.scrollHeight > body.clientHeight + 1;
       return;
     }
+
     clampHeight = `${collapsed.height}px`;
     tall = body.scrollHeight > collapsed.height + collapsed.lineHeight / 2;
   }

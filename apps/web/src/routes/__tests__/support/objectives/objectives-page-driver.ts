@@ -19,7 +19,7 @@ export class ObjectivesPageDriver {
       .locator(':scope > div')
       .evaluate((body) => {
         const bottom = body.getBoundingClientRect().bottom;
-        const blocks = body.querySelector('[data-part="question-context"] > *');
+        const blocks = body.querySelector('[data-part="context-blocks"]');
         const shown = [...(blocks?.children ?? [])].filter(
           (block) => block.getBoundingClientRect().top < bottom - 1,
         );
