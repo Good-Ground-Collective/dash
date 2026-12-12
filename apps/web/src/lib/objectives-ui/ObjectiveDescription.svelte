@@ -27,14 +27,12 @@
     let height = 0;
 
     for (const block of blocks.children) {
-      const lines = Math.max(
-        1,
-        Math.round(block.getBoundingClientRect().height / lineHeight),
-      );
+      const blockHeight = block.getBoundingClientRect().height;
+      const lines = Math.max(1, Math.round(blockHeight / lineHeight));
       if (lines >= remaining) {
         return { height: height + remaining * lineHeight, lineHeight };
       }
-      height += lines * lineHeight + gap;
+      height += blockHeight + gap;
       remaining -= lines;
     }
 
@@ -58,8 +56,8 @@
       return;
     }
 
-    clampHeight = `${collapsed.height}px`;
-    tall = body.scrollHeight > collapsed.height + collapsed.lineHeight / 2;
+    tall = body.scrollHeight > collapsed.height + 1;
+    clampHeight = tall ? `${collapsed.height}px` : 'none';
   }
 
   $effect(() => {

@@ -14,6 +14,12 @@ The rollout is staged. First the staff, then the private beta waitlist, then eve
 
 Success means the sign-in drop-off falls below the old password flow and nobody is locked out of their account without a way back in.`;
 
+const listedDescription = `Let teammates join a project by invitation.
+
+- Owners send invites by email
+- Invites expire after seven days
+- Accepting an invite adds the person to the project`;
+
 const nothingStored: ObjectiveProfile = { description: null, engineer: null };
 
 const profiles = new Map<string, ObjectiveProfile>([
@@ -41,6 +47,7 @@ const profiles = new Map<string, ObjectiveProfile>([
       },
     },
   ],
+  ['E_invites', { description: listedDescription, engineer: null }],
   [
     '10001',
     {
@@ -69,7 +76,7 @@ const profiles = new Map<string, ObjectiveProfile>([
 
 const unreadable = new Set(['E_billing']);
 
-/** What `GET /objectives/:id/detail` answers for each stub objective: the Public launch description is long and holds raw markup, the Jira epic Guided setup shows an engineer taken from its idea, and the Billing page epic's detail read always fails, and any other objective has neither. */
+/** What `GET /objectives/:id/detail` answers for each stub objective: the Public launch description is long and holds raw markup, the Invites epic has one sentence and a three-item list that fit the six lines only once block gaps are counted, the Jira epic Guided setup shows an engineer taken from its idea, and the Billing page epic's detail read always fails, and any other objective has neither. */
 export class ObjectivesDetailItems {
   static of(id: string): ObjectiveProfile {
     return profiles.get(id) ?? nothingStored;

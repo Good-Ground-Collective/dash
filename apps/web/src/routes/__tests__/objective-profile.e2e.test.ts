@@ -89,6 +89,26 @@ test('a short description shows whole with no toggle', async () => {
   await expect(description.getByRole('button')).toHaveCount(0);
 });
 
+for (const [label, size] of [
+  ['desktop', { width: 1280, height: 800 }],
+  ['390 px', phone],
+] as const) {
+  test(`at ${label} a sentence with a short list fits whole with no toggle and no clipping`, async () => {
+    await page.setViewportSize(size);
+    await page.goto('/objectives/E_invites');
+
+    const description = page.locator('[data-part="objective-description"]');
+    await expect(description).toContainText('Accepting an invite');
+    await expect(description.getByRole('button')).toHaveCount(0);
+    const body = description.locator('.body');
+    const [scroll, client] = await body.evaluate((el) => [
+      el.scrollHeight,
+      el.clientHeight,
+    ]);
+    expect(scroll).toBeLessThanOrEqual((client ?? 0) + 1);
+  });
+}
+
 test('a long description sits below the progress bar, collapsed to about six lines until Show more', async () => {
   await page.goto('/objectives/PVT_launch');
 
