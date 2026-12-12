@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+import { missionRepositorySchema } from '#src/messages/mission/mission-repository.js';
 import {
   missionActions,
   missionAgentActions,
   missionBaseLimit,
   missionBucketLimit,
+  missionClonePathLength,
   missionCycleLimit,
   missionDetailLimit,
   missionExclusions,
@@ -14,6 +16,7 @@ import {
   missionReasonCodes,
   missionReasonLimit,
   missionRepositoryLength,
+  missionRepositoryLimit,
   missionScopeKinds,
   missionSettledLimit,
   missionSettleReasonLength,
@@ -26,6 +29,11 @@ import {
   missionWarningLimit,
   missionWaveLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
+
+export {
+  type MissionRepository,
+  missionRepositorySchema,
+} from '#src/messages/mission/mission-repository.js';
 
 /** An action flight-rules reports today. */
 export const missionActionSchema = z.enum(missionActions);
@@ -84,6 +92,20 @@ export const missionItemSchema = z.object({
     .max(missionWaveLimit)
     .describe(
       'Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.',
+    ),
+  repository: z
+    .string()
+    .max(missionRepositoryLength)
+    .nullable()
+    .describe(
+      'The repository the ticket was resolved to: its own `repository`, else config `repo` when no ticket in the mission names a different one. Null when unresolved.',
+    ),
+  clonePath: z
+    .string()
+    .max(missionClonePathLength)
+    .nullable()
+    .describe(
+      'The local clone that repository is read from; null when there is none or more than one.',
     ),
   action: missionActionSchema,
   pr: missionPullSchema
@@ -235,6 +257,12 @@ export const missionSnapshotSchema = z.object({
       'One sorted id list per strongly connected component of the blocked-by graph among open tickets, ordered by first id.',
     ),
   crossEpicEdges: z.array(missionCrossEpicEdgeSchema).max(missionBucketLimit),
+  repositories: z
+    .array(missionRepositorySchema)
+    .max(missionRepositoryLimit)
+    .describe(
+      'One entry per repository the open tickets resolved to, sorted by name, with where its pull requests and merge policy were read from.',
+    ),
   warnings: z
     .array(z.string().max(missionWarningLength))
     .max(missionWarningLimit),

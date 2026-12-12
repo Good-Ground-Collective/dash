@@ -38,6 +38,9 @@ const mailboxFixturesDirectory = "mailbox"
 // bodiesFixturesDirectory holds fixtures for body formats, which are documents and have no Go types.
 const bodiesFixturesDirectory = "bodies"
 
+// localPathsFixturesDirectory holds the text cases mission_local_paths_test.go reads, not messages.
+const localPathsFixturesDirectory = "local-paths"
+
 func decode[T any](data []byte) (any, error) {
 	var message T
 	err := json.Unmarshal(data, &message)
@@ -73,7 +76,7 @@ func TestFixtures(t *testing.T) {
 
 	for _, directory := range directories {
 		name := directory.Name()
-		if name == mailboxFixturesDirectory || name == bodiesFixturesDirectory {
+		if name == mailboxFixturesDirectory || name == bodiesFixturesDirectory || name == localPathsFixturesDirectory {
 			continue
 		}
 		decoder, ok := decoders()[name]

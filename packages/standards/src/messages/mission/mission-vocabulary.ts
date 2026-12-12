@@ -88,6 +88,9 @@ export const missionReasonCodes = [
   'closed-with-stale-status',
   'epic-complete',
   'other-repository',
+  'repository-unset',
+  'repository-no-clone',
+  'repository-ambiguous-clone',
 ] as const;
 
 /** The most items one bucket carries; the classifier drops the rest and warns. */
@@ -147,5 +150,28 @@ export const missionSettleReasonLength = 500;
 /** The longest repository a ticket or base names, as `owner/repo`, in characters. */
 export const missionRepositoryLength = 256;
 
+/** The longest repository signals or policy mode the reader accepts. */
+export const missionRepositoryFieldLength = 32;
+
 /** The most repositories a go-ahead names a base branch for. */
 export const missionBaseLimit = 50;
+
+/** The most repositories a status lists. */
+export const missionRepositoryLimit = 100;
+
+/** The longest repository name in a status's repositories list, as flight-rules bounds it. */
+export const missionRepositoryEntryLength = 200;
+
+/** The longest local clone path, in characters. */
+export const missionClonePathLength = 4096;
+
+/** Where a repository's pull requests and merge policy were read from, and whether that worked. */
+export const missionRepositorySignals = [
+  'available',
+  'unconfigured',
+  'failed',
+  'unread',
+] as const;
+
+/** The merge policy modes a repository's policy file sets. */
+export const missionPolicyModes = ['never', 'when-ready'] as const;

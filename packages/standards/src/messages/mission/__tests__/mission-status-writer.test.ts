@@ -40,17 +40,9 @@ const buckets = [
 
 /** What flight-rules printed, read from the fixtures that hold its real output. */
 class Printed {
-  static status(name: string) {
-    return z
-      .object({
-        payload: z.object({ status: z.record(z.string(), z.unknown()) }),
-      })
-      .parse(StatusMessages.rawFixture(name)).payload.status;
-  }
-
-  /** An older fixture as a flight-rules that prints `ticket.repository` would print it: null on every item. */
+  /** An older fixture as a flight-rules that prints per-repository status would print it: null repository fields on every item, and no repositories. */
   static withRepositories(name: string) {
-    const status = Printed.status(name);
+    const status = StatusMessages.rawStatus(name);
     const itemsOf = (bucket: string) =>
       z
         .array(z.object({ ticket: z.record(z.string(), z.unknown()) }).loose())
@@ -58,11 +50,14 @@ class Printed {
 
     return {
       ...status,
+      repositories: [],
       ...Object.fromEntries(
         buckets.map((bucket) => [
           bucket,
           itemsOf(bucket).map((item) => ({
             ...item,
+            repository: null,
+            clonePath: null,
             ticket: { ...item.ticket, repository: null },
           })),
         ]),
@@ -76,7 +71,7 @@ const printed = Printed.withRepositories;
 const repositoryBases = StatusMessages.rawFixture(
   'flight-rules-repository-bases',
 );
-const repositoryBasesStatus = Printed.status('flight-rules-repository-bases');
+const repositoryBasesStatus = printed('flight-rules-repository-bases');
 
 describe('missionSnapshotSchema', () => {
   it.each(flightRulesOutputs.slice(0, 3))(

@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { AmbiguousCloneStatus } from '#src/__tests__/support/fake-flight-rules/ambiguous-clone-status.js';
 import { FakeFlightRules } from '#src/__tests__/support/fake-flight-rules/fake-flight-rules.js';
 import {
   FlightRulesNotInstalledError,
@@ -91,6 +92,34 @@ describe('FlightRulesMissionSource reading a status', () => {
         cwd: path.join(directory, 'gone'),
       }),
     ).rejects.toBeInstanceOf(MissionStatusUnreadableError);
+  });
+});
+
+describe('FlightRulesMissionSource reading per-repository status', () => {
+  it('keeps the repositories of a status, drops every clone path and redacts the local paths in its text', async () => {
+    fake = await FakeFlightRules.install(directory);
+    await fake.printsText(AmbiguousCloneStatus.printed());
+
+    const snapshot = await new FlightRulesMissionSource().read(request);
+
+    expect(JSON.stringify(snapshot)).not.toContain('clonePath');
+    expect(JSON.stringify(snapshot)).not.toContain('/Users/example');
+    expect(snapshot.awaitingHuman[0]?.repository).toBe('example/dash');
+    expect(snapshot.awaitingHuman[0]?.reasons[0]?.detail).toBe(
+      'example/dash has no single local clone: [local path], [local path]',
+    );
+    expect(snapshot.repositories).toEqual([
+      {
+        repository: 'example/dash',
+        signals: 'unread',
+        policyMode: null,
+        warning:
+          'example/dash has no single local clone: [local path], [local path]',
+      },
+    ]);
+    expect(snapshot.warnings).toEqual([
+      'could not look for a clone of example/api: open [local path]',
+    ]);
   });
 });
 
