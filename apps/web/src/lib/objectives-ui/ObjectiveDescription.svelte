@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DescriptionClamp } from '#lib/objectives/description/description-clamp.ts';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
 
   const collapsedLines = 6;
@@ -11,73 +12,21 @@
   let clampHeight: string | undefined = $state();
   let expanded = $state(false);
 
-  /** How many lines a block holds. A list counts each bullet as at least one line, so the gaps between bullets do not shift the count. */
-  function linesIn(block: Element, lineHeight: number): number {
-    const count = (item: Element): number =>
-      Math.max(1, Math.round(item.getBoundingClientRect().height / lineHeight));
-    if (block.tagName === 'UL' || block.tagName === 'OL') {
-      return [...block.children].reduce((sum, item) => sum + count(item), 0);
-    }
-    return count(block);
-  }
-
-  /** The height of the first `collapsedLines` lines of text, counting the gaps ContextBody puts between blocks so they do not eat into the lines shown. A block that exactly fills the lines left shows whole, and a longer list is cut after a whole bullet. */
-  function heightOfCollapsedLines(
-    host: HTMLElement,
-  ): { height: number; lineHeight: number } | undefined {
-    const blocks = host.querySelector('[data-part="context-blocks"]');
-    const lineHeight = Number.parseFloat(getComputedStyle(host).lineHeight);
-
-    if (blocks === null || Number.isNaN(lineHeight)) {
-      return undefined;
-    }
-
-    const gap = Number.parseFloat(getComputedStyle(blocks).rowGap) || 0;
-    let remaining = collapsedLines;
-    let height = 0;
-
-    for (const block of blocks.children) {
-      const box = block.getBoundingClientRect();
-      const lines = linesIn(block, lineHeight);
-      if (lines === remaining) {
-        return { height: height + box.height, lineHeight };
-      }
-      if (lines > remaining) {
-        const cutAfter = ['UL', 'OL'].includes(block.tagName)
-          ? block.children[remaining - 1]
-          : undefined;
-        const shown =
-          cutAfter === undefined
-            ? remaining * lineHeight
-            : cutAfter.getBoundingClientRect().bottom - box.top;
-        return { height: height + shown, lineHeight };
-      }
-      height += box.height + gap;
-      remaining -= lines;
-    }
-
-    return { height: height - gap, lineHeight };
-  }
-
   function measure(): void {
-    if (body === undefined) {
+    if (body === undefined || expanded) {
       return;
     }
 
-    if (expanded) {
-      return;
-    }
+    const reading = DescriptionClamp.read({ body, maxLines: collapsedLines });
 
-    const collapsed = heightOfCollapsedLines(body);
-
-    if (collapsed === undefined) {
+    if (reading.kind === 'unmeasured') {
       clampHeight = undefined;
       tall = body.scrollHeight > body.clientHeight + 1;
       return;
     }
 
-    tall = body.scrollHeight > collapsed.height + 1;
-    clampHeight = tall ? `${collapsed.height}px` : 'none';
+    tall = reading.kind === 'overflows';
+    clampHeight = reading.kind === 'overflows' ? `${reading.height}px` : 'none';
   }
 
   $effect(() => {

@@ -136,6 +136,22 @@ for (const [label, size] of [
     ).toBeVisible();
     await objectives.expectSixLinesShown(description);
   });
+
+  for (const [id, what] of [
+    ['E_bullets', 'a sentence and five bullets that each wrap'],
+    ['E_wrapped', 'a long wrapped paragraph with inline spans and a list'],
+  ] as const) {
+    test(`at ${label} ${what} clamp to six lines with Show more`, async () => {
+      await page.setViewportSize(size);
+      await page.goto(`/objectives/${id}`);
+
+      const description = page.locator('[data-part="objective-description"]');
+      await expect(
+        description.getByRole('button', { name: 'Show more' }),
+      ).toBeVisible();
+      await objectives.expectSixLinesShown(description);
+    });
+  }
 }
 
 test('a long description sits below the progress bar, collapsed to about six lines until Show more', async () => {

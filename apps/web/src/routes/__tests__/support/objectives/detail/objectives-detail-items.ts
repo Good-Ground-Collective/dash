@@ -37,6 +37,20 @@ const sevenLineDescription = `Ship the invite flow.
 - Revoke an invite
 - Audit every invite`;
 
+const wrappedBullets = `Every bullet below wraps.
+
+- Owners send an invitation by email, and the message names the project, the person who sent it and the role the invited person will hold once they accept it, so nobody has to ask what they are being invited to.
+- An invitation expires seven days after it was sent, and an owner can send a fresh one at any time without first having to cancel the one that went stale, so a missed email never blocks anyone.
+- Accepting an invitation adds the person to the project with the role that was chosen, and the owners are told so the same day by a short notice in their feed, with a link to the new member.
+- A person who is not yet signed up is taken through sign-up first and then lands on the project, so the invitation link never has to be sent a second time and nothing is lost along the way.
+- Revoking an invitation removes it from the list and makes its link stop working at once, whether or not the invited person has already opened the email, and the owner sees it vanish from the project page.`;
+
+const wrappedParagraph = `Teammates join a project by invitation, and the whole flow is meant to feel like \`one step\` for the person invited and **no extra work** for the owner who sends it, even when the project is large and the people involved sit in different time zones and different companies. Nobody should have to chase an answer, so every state change, from the first email to the final acceptance, is written to the activity feed where the whole team can read it, and a person who was invited by mistake can say so in one click and leave without any trace on the project. The same holds for the person who invited them, who sees the invitation settle one way or the other without having to ask anyone, and for an administrator who audits the whole project months later and wants to know who was let in, by whom, and when.
+
+- Owners can send, resend and revoke an invitation from the project page, and every action is recorded in the activity feed
+- Invitations expire after seven days
+- Accepting one adds the person to the project`;
+
 const nothingStored: ObjectiveProfile = { description: null, engineer: null };
 
 const profiles = new Map<string, ObjectiveProfile>([
@@ -67,6 +81,8 @@ const profiles = new Map<string, ObjectiveProfile>([
   ['E_invites', { description: listedDescription, engineer: null }],
   ['E_exact', { description: sixLineDescription, engineer: null }],
   ['E_longlist', { description: sevenLineDescription, engineer: null }],
+  ['E_bullets', { description: wrappedBullets, engineer: null }],
+  ['E_wrapped', { description: wrappedParagraph, engineer: null }],
   [
     '10001',
     {

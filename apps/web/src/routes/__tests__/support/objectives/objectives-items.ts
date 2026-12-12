@@ -1,4 +1,5 @@
 import { DescriptionLengthItems } from '#support/objectives/detail/description-length-items.ts';
+import { StubObjectiveBase } from '#support/objectives/stub-base/stub-objective-base.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import type {
   StubObjective,
@@ -10,16 +11,21 @@ import type {
 export const acmeConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0001';
 export const jiraConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0002';
 
-export type { StubObjective, StubOverlay } from './stub-objective-types.ts';
+export type {
+  StubObjective,
+  StubOverlay,
+  StubTask,
+} from './stub-objective-types.ts';
 
-const repo = 'https://github.com/acme-labs/api';
+const repo = StubObjectiveBase.REPO;
+const maxTasksPerEpic = 25;
 
 /** The populated tracker for `ObjectivesStub`: two active initiatives, a parked epic and a closed initiative. */
 export class ObjectivesItems {
   static initiatives(): StubObjective[] {
     return [
       {
-        ...ObjectivesItems.base('PVT_launch', 'Public launch', null),
+        ...StubObjectiveBase.of('PVT_launch', 'Public launch', null),
         url: 'https://github.com/orgs/acme-labs/projects/1',
         priority: 'P1',
         dueDate: '2026-12-18',
@@ -29,14 +35,14 @@ export class ObjectivesItems {
         epics: ObjectivesItems.launchEpics(),
       },
       {
-        ...ObjectivesItems.base('PVT_docs', 'Docs refresh', null),
+        ...StubObjectiveBase.of('PVT_docs', 'Docs refresh', null),
         url: 'https://github.com/orgs/acme-labs/projects/2',
         progress: { done: 100, total: 120 },
         hints: ['no_recent_activity'],
         epics: ObjectivesItems.docsEpics(),
       },
       {
-        ...ObjectivesItems.base('PVT_beta', 'Private beta', null),
+        ...StubObjectiveBase.of('PVT_beta', 'Private beta', null),
         url: 'https://github.com/orgs/acme-labs/projects/3',
         closed: true,
         priority: 'P2',
@@ -111,7 +117,7 @@ export class ObjectivesItems {
           (left, right) =>
             Number(left.state === 'closed') - Number(right.state === 'closed'),
         )
-        .slice(0, 25),
+        .slice(0, maxTasksPerEpic),
       total: tasks.length,
       urls: tasks.map(({ url }) => url),
     };
@@ -134,7 +140,7 @@ export class ObjectivesItems {
   private static docsEpics(): StubObjective[] {
     return [
       {
-        ...ObjectivesItems.base('E_guides', 'Rewrite the guides', 20),
+        ...StubObjectiveBase.of('E_guides', 'Rewrite the guides', 20),
         progress: null,
         hints: ['no_recent_activity'],
         firstTaskIssue: 130,
@@ -145,7 +151,7 @@ export class ObjectivesItems {
         ]),
       },
       {
-        ...ObjectivesItems.base('E_reference', 'Refresh API reference', 21),
+        ...StubObjectiveBase.of('E_reference', 'Refresh API reference', 21),
         dueDate: ObjectivesItems.nextYearDay(),
         progress: { done: 12, total: 12 },
         firstTaskIssue: 140,
@@ -155,7 +161,7 @@ export class ObjectivesItems {
         ]),
       },
       {
-        ...ObjectivesItems.base('E_changelog', 'Publish the changelog', 22),
+        ...StubObjectiveBase.of('E_changelog', 'Publish the changelog', 22),
         progress: { done: 3, total: 5 },
         firstTaskIssue: 150,
         tasks: ObjectivesItems.tasksNamed([
@@ -164,13 +170,14 @@ export class ObjectivesItems {
           'Publish to the docs site',
         ]),
       },
+      ...DescriptionLengthItems.epics(),
     ];
   }
 
   private static betaEpics(): StubObjective[] {
     return [
       {
-        ...ObjectivesItems.base('E_invites', 'Invite flow', 30),
+        ...StubObjectiveBase.of('E_invites', 'Invite flow', 30),
         closed: true,
         progress: { done: 4, total: 4 },
         hints: ['all_tickets_closed'],
@@ -185,7 +192,6 @@ export class ObjectivesItems {
           true,
         ),
       },
-      ...DescriptionLengthItems.epics(),
     ];
   }
 
@@ -199,7 +205,7 @@ export class ObjectivesItems {
   private static activeLaunchEpics(): StubObjective[] {
     return [
       {
-        ...ObjectivesItems.base('E_passkeys', 'Sign-in with passkeys', 10),
+        ...StubObjectiveBase.of('E_passkeys', 'Sign-in with passkeys', 10),
         priority: 'P1',
         dueDate: '2026-12-04',
         progress: { done: 4, review: 1, doing: 1, total: 6 },
@@ -221,7 +227,7 @@ export class ObjectivesItems {
         ],
       },
       {
-        ...ObjectivesItems.base('E_billing', 'Billing page', 11),
+        ...StubObjectiveBase.of('E_billing', 'Billing page', 11),
         dueDate: '2027-01-08',
         dueAfterInitiative: true,
         progress: { done: 0, total: 3 },
@@ -246,7 +252,7 @@ export class ObjectivesItems {
         next: 'Pick a payment provider',
       },
       {
-        ...ObjectivesItems.base('E_status', 'Status page', 12),
+        ...StubObjectiveBase.of('E_status', 'Status page', 12),
         progress: null,
         firstTaskIssue: 200,
         tasks: Array.from({ length: 27 }, (_, index) => ({
@@ -260,19 +266,19 @@ export class ObjectivesItems {
   private static finishedLaunchEpics(): StubObjective[] {
     return [
       {
-        ...ObjectivesItems.base('E_retire', 'Retire the legacy login', 13),
+        ...StubObjectiveBase.of('E_retire', 'Retire the legacy login', 13),
         closed: true,
         priority: 'P2',
         progress: { done: 5, total: 5 },
         tasks: ObjectivesItems.tasksNamed(['Remove the old form'], true),
       },
       {
-        ...ObjectivesItems.base('E_partners', 'Partner portal', 14),
+        ...StubObjectiveBase.of('E_partners', 'Partner portal', 14),
         priority: 'P3',
         progress: { done: 66, review: 12, total: 89 },
       },
       {
-        ...ObjectivesItems.base(
+        ...StubObjectiveBase.of(
           'E_standards',
           'Onboarding Checklist: Welcome Reminder Emails',
           15,
@@ -281,25 +287,6 @@ export class ObjectivesItems {
         progress: { done: 66, review: 12, total: 79 },
       },
     ];
-  }
-
-  private static base(
-    id: string,
-    title: string,
-    issue: number | null,
-  ): StubObjective {
-    return {
-      id,
-      title,
-      url: issue === null ? repo : `${repo}/issues/${issue}`,
-      closed: false,
-      priority: null,
-      dueDate: null,
-      progress: null,
-      update: null,
-      next: null,
-      hints: [],
-    };
   }
 
   private static update(actor: string, ticket: string, minutes: number) {
