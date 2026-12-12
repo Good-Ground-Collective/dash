@@ -109,6 +109,35 @@ for (const [label, size] of [
   });
 }
 
+for (const [label, size] of [
+  ['desktop', { width: 1280, height: 800 }],
+  ['390 px', phone],
+] as const) {
+  test(`at ${label} a sentence and a five-bullet list that make exactly six lines show whole with no toggle`, async () => {
+    await page.setViewportSize(size);
+    await page.goto('/objectives/E_exact');
+
+    const description = page.locator('[data-part="objective-description"]');
+    await expect(description).toContainText('Revoke an invite');
+    await expect(description.getByRole('button')).toHaveCount(0);
+    const [scroll, client] = await description
+      .locator('.body')
+      .evaluate((el) => [el.scrollHeight, el.clientHeight]);
+    expect(scroll).toBeLessThanOrEqual((client ?? 0) + 1);
+  });
+
+  test(`at ${label} a sentence and a six-bullet list clamp to about six lines with Show more`, async () => {
+    await page.setViewportSize(size);
+    await page.goto('/objectives/E_longlist');
+
+    const description = page.locator('[data-part="objective-description"]');
+    await expect(
+      description.getByRole('button', { name: 'Show more' }),
+    ).toBeVisible();
+    await objectives.expectSixLinesShown(description);
+  });
+}
+
 test('a long description sits below the progress bar, collapsed to about six lines until Show more', async () => {
   await page.goto('/objectives/PVT_launch');
 

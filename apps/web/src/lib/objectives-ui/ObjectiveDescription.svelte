@@ -11,7 +11,17 @@
   let clampHeight: string | undefined = $state();
   let expanded = $state(false);
 
-  /** The height of the first `collapsedLines` lines of text, counting the gaps ContextBody puts between blocks so they do not eat into the lines shown. */
+  /** How many lines a block holds. A list counts each bullet as at least one line, so the gaps between bullets do not shift the count. */
+  function linesIn(block: Element, lineHeight: number): number {
+    const count = (item: Element): number =>
+      Math.max(1, Math.round(item.getBoundingClientRect().height / lineHeight));
+    if (block.tagName === 'UL' || block.tagName === 'OL') {
+      return [...block.children].reduce((sum, item) => sum + count(item), 0);
+    }
+    return count(block);
+  }
+
+  /** The height of the first `collapsedLines` lines of text, counting the gaps ContextBody puts between blocks so they do not eat into the lines shown. A block that exactly fills the lines left shows whole, and a longer list is cut after a whole bullet. */
   function heightOfCollapsedLines(
     host: HTMLElement,
   ): { height: number; lineHeight: number } | undefined {
@@ -27,12 +37,22 @@
     let height = 0;
 
     for (const block of blocks.children) {
-      const blockHeight = block.getBoundingClientRect().height;
-      const lines = Math.max(1, Math.round(blockHeight / lineHeight));
-      if (lines >= remaining) {
-        return { height: height + remaining * lineHeight, lineHeight };
+      const box = block.getBoundingClientRect();
+      const lines = linesIn(block, lineHeight);
+      if (lines === remaining) {
+        return { height: height + box.height, lineHeight };
       }
-      height += blockHeight + gap;
+      if (lines > remaining) {
+        const cutAfter = ['UL', 'OL'].includes(block.tagName)
+          ? block.children[remaining - 1]
+          : undefined;
+        const shown =
+          cutAfter === undefined
+            ? remaining * lineHeight
+            : cutAfter.getBoundingClientRect().bottom - box.top;
+        return { height: height + shown, lineHeight };
+      }
+      height += box.height + gap;
       remaining -= lines;
     }
 

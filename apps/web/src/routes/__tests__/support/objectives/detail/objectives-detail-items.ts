@@ -20,6 +20,23 @@ const listedDescription = `Let teammates join a project by invitation.
 - Invites expire after seven days
 - Accepting an invite adds the person to the project`;
 
+const sixLineDescription = `Ship the invite flow.
+
+- Send the email
+- Accept the invite
+- Expire old invites
+- Resend an invite
+- Revoke an invite`;
+
+const sevenLineDescription = `Ship the invite flow.
+
+- Send the email
+- Accept the invite
+- Expire old invites
+- Resend an invite
+- Revoke an invite
+- Audit every invite`;
+
 const nothingStored: ObjectiveProfile = { description: null, engineer: null };
 
 const profiles = new Map<string, ObjectiveProfile>([
@@ -48,6 +65,8 @@ const profiles = new Map<string, ObjectiveProfile>([
     },
   ],
   ['E_invites', { description: listedDescription, engineer: null }],
+  ['E_exact', { description: sixLineDescription, engineer: null }],
+  ['E_longlist', { description: sevenLineDescription, engineer: null }],
   [
     '10001',
     {

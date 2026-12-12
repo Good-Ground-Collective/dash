@@ -1,3 +1,4 @@
+import { DescriptionLengthItems } from '#support/objectives/detail/description-length-items.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import type {
   StubObjective,
@@ -9,15 +10,9 @@ import type {
 export const acmeConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0001';
 export const jiraConnectionId = '0b7d6a1e-1111-4c1a-9a51-2f1f6a3c0002';
 
-export type {
-  StubObjective,
-  StubOverlay,
-  StubTask,
-} from './stub-objective-types.ts';
+export type { StubObjective, StubOverlay } from './stub-objective-types.ts';
 
 const repo = 'https://github.com/acme-labs/api';
-
-const maxTasksPerEpic = 25;
 
 /** The populated tracker for `ObjectivesStub`: two active initiatives, a parked epic and a closed initiative. */
 export class ObjectivesItems {
@@ -116,7 +111,7 @@ export class ObjectivesItems {
           (left, right) =>
             Number(left.state === 'closed') - Number(right.state === 'closed'),
         )
-        .slice(0, maxTasksPerEpic),
+        .slice(0, 25),
       total: tasks.length,
       urls: tasks.map(({ url }) => url),
     };
@@ -190,6 +185,7 @@ export class ObjectivesItems {
           true,
         ),
       },
+      ...DescriptionLengthItems.epics(),
     ];
   }
 
