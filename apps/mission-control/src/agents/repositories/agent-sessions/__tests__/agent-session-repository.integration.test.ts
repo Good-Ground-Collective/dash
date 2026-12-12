@@ -1,0 +1,131 @@
+import { sql } from 'drizzle-orm';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+} from 'vitest';
+
+import { AgentRecordsDatabase } from '#src/agents/__tests__/support/agent-records-database.ts';
+import { SweepCutoffs } from '#src/agents/__tests__/fixtures/sweep-cutoffs.ts';
+
+const databaseUrl = inject('databaseUrl');
+const plugin = { id: 'dash-heartbeats@dash', version: '1.20.0' };
+let store: AgentRecordsDatabase | undefined;
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await AgentRecordsDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_test_agent_session_plugins',
+    });
+  }
+});
+
+beforeEach(async () => {
+  await store?.reset();
+});
+
+afterAll(async () => {
+  await store?.close();
+});
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository plugin versions',
+  () => {
+    it('stores the plugin version a session reports and lists it for the bench', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 'old', seq: 1, plugin }),
+      );
+
+      const listed = await database.sessions.listPluginsOnBench({
+        benchId: 'studio-mac',
+        since: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      });
+
+      expect(listed).toMatchObject([{ sessionId: 'old', plugin }]);
+    });
+
+    it('keeps the last reported version when a later heartbeat leaves it out, and takes a newer one', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      const versionOf = async () =>
+        (
+          await database.sessions.listPluginsOnBench({
+            benchId: 'studio-mac',
+            since: new Date(Date.now() - 24 * 60 * 60 * 1000),
+          })
+        )[0]?.plugin.version;
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 's', seq: 1, plugin }),
+      );
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 's', seq: 2 }),
+      );
+      expect(await versionOf()).toBe('1.20.0');
+
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({
+          sessionId: 's',
+          seq: 3,
+          plugin: { ...plugin, version: '1.21.0' },
+        }),
+      );
+
+      expect(await versionOf()).toBe('1.21.0');
+    });
+
+    it('leaves out sessions that never reported a version, other benches and subagents', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      const record = (
+        payload: Parameters<typeof AgentRecordsDatabase.record>[0],
+        benchId = 'studio-mac',
+      ) =>
+        database.heartbeats.record(
+          AgentRecordsDatabase.record(payload, { benchId }),
+        );
+      await record({ sessionId: 'kept', seq: 1, plugin });
+      await record({ sessionId: 'unreported', seq: 1 });
+      await record({ sessionId: 'elsewhere', seq: 1, plugin }, 'other-mac');
+      await record({ sessionId: 'only-child', seq: 1, agentId: 'a', plugin });
+
+      const listed = await database.sessions.listPluginsOnBench({
+        benchId: 'studio-mac',
+        since: new Date(0),
+      });
+
+      expect(listed.map(({ sessionId }) => sessionId)).toEqual(['kept']);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionRepository open plugin sessions',
+  () => {
+    it('leaves out lost sessions and ones quiet since before the window, and lists a revived one', async () => {
+      const database = AgentRecordsDatabase.required(store);
+      for (const sessionId of ['lost', 'quiet', 'revived']) {
+        await database.heartbeats.record(
+          AgentRecordsDatabase.record({ sessionId, seq: 1, plugin }),
+        );
+      }
+      await database.sessions.markSilent(SweepCutoffs.everythingSilent());
+      await database.database.orm.execute(
+        sql`update agent_session set updated_at = now() - interval '2 days' where session_id = 'quiet'`,
+      );
+      await database.heartbeats.record(
+        AgentRecordsDatabase.record({ sessionId: 'revived', seq: 2 }),
+      );
+
+      const listed = await database.sessions.listPluginsOnBench({
+        benchId: 'studio-mac',
+        since: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      });
+
+      expect(listed.map(({ sessionId }) => sessionId)).toEqual(['revived']);
+    });
+  },
+);

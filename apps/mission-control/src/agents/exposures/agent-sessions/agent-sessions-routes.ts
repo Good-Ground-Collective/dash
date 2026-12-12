@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { agentSessionsSchema } from '#src/agents/contracts/agent-session.ts';
+import { currentSessionWindowMilliseconds } from '#src/agents/definitions/session-window/session-window.ts';
 import { AgentSessionsSignInRequiredError } from '#src/agents/errors.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { AgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
@@ -14,8 +15,6 @@ const agentSessionsRoutesPropsSchema = z.object({
   usage: z.custom<AgentSessionUsageRepository>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
-
-const currentWindowMilliseconds = 24 * 60 * 60 * 1000;
 
 /** `GET /api/agents/sessions`, for a signed-in person: sessions where anything reported in the last 24 hours, with their subagents rolled up under them and the usage OTLP reported for each. */
 export class AgentSessionsRoutes {
@@ -40,7 +39,7 @@ export class AgentSessionsRoutes {
         }
 
         const states = await this.sessions.listUpdatedSince({
-          since: new Date(Date.now() - currentWindowMilliseconds),
+          since: new Date(Date.now() - currentSessionWindowMilliseconds),
         });
         const sessions = AgentSessionRollup.sessions(states);
         const totals = await this.usage.totalsFor({ sessions });

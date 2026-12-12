@@ -43,6 +43,10 @@ type AgentHeartbeatV1Payload struct {
 	// The hostname the agent runs on.
 	Machine *string `json:"machine,omitempty,omitzero"`
 
+	// The plugin whose hook sent this heartbeat, with the version the session loaded.
+	// Absent when the hook could not tell.
+	Plugin *AgentHeartbeatV1PayloadPlugin `json:"plugin,omitempty,omitzero"`
+
 	// What the agent is asking. Set when `status` is `question`.
 	Question *AgentHeartbeatV1PayloadQuestion `json:"question,omitempty,omitzero"`
 
@@ -143,6 +147,52 @@ func (j *AgentHeartbeatV1PayloadError) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "message", 2000)
 	}
 	*j = AgentHeartbeatV1PayloadError(plain)
+	return nil
+}
+
+// The plugin whose hook sent this heartbeat, with the version the session loaded.
+// Absent when the hook could not tell.
+type AgentHeartbeatV1PayloadPlugin struct {
+	// The plugin and its marketplace, such as `dash-heartbeats@dash`.
+	ID string `json:"id"`
+
+	// The version of the plugin the session is running.
+	Version string `json:"version"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentHeartbeatV1PayloadPlugin) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentHeartbeatV1PayloadPlugin, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["id"]; raw != nil && !ok {
+		return fmt.Errorf("field id in AgentHeartbeatV1PayloadPlugin: required")
+	}
+	if _, ok := raw["version"]; raw != nil && !ok {
+		return fmt.Errorf("field version in AgentHeartbeatV1PayloadPlugin: required")
+	}
+	type Plain AgentHeartbeatV1PayloadPlugin
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.ID)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
+	}
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "version", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
+	}
+	*j = AgentHeartbeatV1PayloadPlugin(plain)
 	return nil
 }
 

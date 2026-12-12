@@ -13,6 +13,7 @@ import {
 import type {
   AgentHeartbeatAgent,
   AgentHeartbeatError,
+  AgentHeartbeatPlugin,
   AgentHeartbeatQuestion,
   AgentHeartbeatWorkspace,
 } from '#src/agents/contracts/agent-heartbeat.ts';
@@ -21,7 +22,7 @@ import { agentLivenesses } from '#src/agents/definitions/agent-liveness/agent-li
 /** The `agent_id` of a session's own row. Subagents carry their own id; an empty string keeps the parent inside the primary key, where `null` could not be. */
 export const parentAgentId = '';
 
-/** The current state of each session and each subagent under it, as of the highest `seq` it has reported. Keyed by the principal that reported it, so another key sending the same `sessionId` gets a row of its own. `reported_by` has no foreign key: like `agent_heartbeat`, state stays when the account is revoked. `short_summary` is the one-line summary written for the exact text kept in `short_summary_source`, and only counts while `summary` still equals that text. */
+/** The current state of each session and each subagent under it, as of the highest `seq` it has reported. Keyed by the principal that reported it, so another key sending the same `sessionId` gets a row of its own. `reported_by` has no foreign key: like `agent_heartbeat`, state stays when the account is revoked. `short_summary` is the one-line summary written for the exact text kept in `short_summary_source`, and only counts while `summary` still equals that text. `plugin` is the plugin version the session's hooks last reported running, kept when a later heartbeat leaves it out. */
 export const agentSessionTable = pgTable(
   'agent_session',
   {
@@ -48,6 +49,7 @@ export const agentSessionTable = pgTable(
     workspace: jsonb('workspace').$type<AgentHeartbeatWorkspace>(),
     machine: text('machine'),
     agent: jsonb('agent').$type<AgentHeartbeatAgent>(),
+    plugin: jsonb('plugin').$type<AgentHeartbeatPlugin>(),
     highestSeq: bigint('highest_seq', { mode: 'number' }).notNull(),
     startedAt: timestamp('started_at', { withTimezone: true })
       .notNull()

@@ -49,6 +49,7 @@ const tooling = {
   },
   plugins: [],
   dashHooksVersion: '1.2.0',
+  outdatedSessions: [],
 };
 
 class Visit {

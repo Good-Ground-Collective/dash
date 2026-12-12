@@ -22,6 +22,7 @@ import {
 } from '#src/services/mission-scope/mission-scope-store.js';
 import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { OutboxRetention } from '#src/services/outbox-retention/outbox-retention.js';
+import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import {
   FileSessionLedger,
   type SessionLedger,
@@ -95,6 +96,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
       harness: invocation.harness,
       input,
       machine: this.config.machine,
+      plugin: PluginVersionReader.describe(this.config.pluginRoot),
     });
     if (event === 'PermissionRequest' && invocation.harness === 'claude-code') {
       await this.clearCredits(input.sessionId);

@@ -19,6 +19,12 @@ const environmentSchema = z
       .optional()
       .catch(undefined)
       .describe('The XDG base directory for state; ignored unless absolute.'),
+    CLAUDE_PLUGIN_ROOT: absolutePathSchema
+      .optional()
+      .catch(undefined)
+      .describe(
+        'The folder Claude Code runs the dash-heartbeats plugin from; ignored unless absolute.',
+      ),
     DASH_OUTBOX_RETENTION_DAYS: z.coerce
       .number()
       .int()
@@ -32,6 +38,7 @@ const environmentSchema = z
     xdgStateHome: env.XDG_STATE_HOME,
     agenticStateDirectory: env.AGENTIC_STATE_DIR,
     outboxRetentionDays: env.DASH_OUTBOX_RETENTION_DAYS,
+    pluginRoot: env.CLAUDE_PLUGIN_ROOT,
   }));
 
 const hooksConfigPropsSchema = z.object({
@@ -63,6 +70,13 @@ const hooksConfigPropsSchema = z.object({
       'The least time between two `working` liveness heartbeats from tool calls in one session.',
     ),
   machine: z.string().min(1).max(256).optional(),
+  pluginRoot: z
+    .string()
+    .startsWith('/')
+    .optional()
+    .describe(
+      'The folder the plugin runs from, which names the plugin version heartbeats report.',
+    ),
 });
 
 export type HooksConfigProps = z.input<typeof hooksConfigPropsSchema>;
@@ -75,6 +89,7 @@ export class HooksConfig {
   readonly sessionRetentionDays: number;
   readonly livenessIntervalMs: number;
   readonly machine: string | undefined;
+  readonly pluginRoot: string | undefined;
 
   constructor(props: HooksConfigProps) {
     const valid = hooksConfigPropsSchema.parse(props);
@@ -85,6 +100,7 @@ export class HooksConfig {
     this.sessionRetentionDays = valid.sessionRetentionDays;
     this.livenessIntervalMs = valid.livenessIntervalMs;
     this.machine = valid.machine;
+    this.pluginRoot = valid.pluginRoot;
   }
 
   /** One JSONL file per session, appended to by the hooks and read by the relay. */
@@ -200,6 +216,7 @@ export class HooksConfig {
       ),
       outboxRetentionDays: env.outboxRetentionDays,
       machine: hostname().slice(0, 256) || undefined,
+      pluginRoot: env.pluginRoot,
     });
   }
 }

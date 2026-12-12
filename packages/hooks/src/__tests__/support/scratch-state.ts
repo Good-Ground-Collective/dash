@@ -8,6 +8,7 @@ import {
   agentHeartbeat,
 } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
+import { z } from 'zod';
 
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import {
@@ -29,17 +30,26 @@ import {
   sessionStateSchema,
 } from '#src/services/session-ledger/session-state.js';
 
+const scratchStatePropsSchema = z.object({
+  pluginRoot: z
+    .string()
+    .optional()
+    .describe('The folder the plugin runs from, passed to HooksConfig.'),
+});
+
 /** A throwaway state directory with helpers to run hooks against it and read back the outbox. */
 export class ScratchState {
   readonly directory: string;
   readonly config: HooksConfig;
 
-  constructor() {
+  constructor(props: z.input<typeof scratchStatePropsSchema> = {}) {
+    const { pluginRoot } = scratchStatePropsSchema.parse(props);
     this.directory = mkdtempSync(path.join(tmpdir(), 'dash-hooks-'));
     this.config = new HooksConfig({
       stateDirectory: this.directory,
       mailboxRoot: path.join(this.directory, 'mailbox'),
       machine: 'test-machine',
+      pluginRoot,
     });
   }
 

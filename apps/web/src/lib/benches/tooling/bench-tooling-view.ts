@@ -17,6 +17,17 @@ export interface BenchToolingRow {
   mark: BenchToolingMark;
 }
 
+/** One session on an older dash-heartbeats than its bench has installed. */
+export interface OutdatedSessionRow {
+  key: string;
+  name: string;
+  /** The repository, else the directory, it is working in. `null` when it reported neither. */
+  workingIn: string | null;
+  runningVersion: string;
+  installedVersion: string;
+  heardAt: Date;
+}
+
 const viewPropsSchema = z.object({
   tooling: z
     .custom<BenchTooling>()
@@ -49,6 +60,18 @@ export class BenchToolingView {
         mark: 'information',
       },
     ];
+  }
+
+  /** The sessions Mission Control found on an older dash-heartbeats than this bench installed, most recently heard from first. */
+  get outdatedSessions(): OutdatedSessionRow[] {
+    return this.tooling.outdatedSessions.map((session) => ({
+      key: `${session.reportedBy}/${session.sessionId}`,
+      name: session.reporterName,
+      workingIn: session.repository ?? session.directory,
+      runningVersion: session.runningVersion,
+      installedVersion: session.installedVersion,
+      heardAt: new Date(session.updatedAt),
+    }));
   }
 
   /** A line that changes when the bench reports a different version of its daemon or a plugin, and not otherwise. */

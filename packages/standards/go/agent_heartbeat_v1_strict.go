@@ -5,10 +5,10 @@ package standards
 import "sync"
 
 // AgentHeartbeatV1Version is the `<major>.<minor>` version of this message kind that Dash writes.
-const AgentHeartbeatV1Version = "1.0"
+const AgentHeartbeatV1Version = "1.1"
 
 var strictAgentHeartbeatV1 = sync.OnceValues(func() (*strictness, error) {
-	return loadStrictness(`{"properties":{"emittedAt":{"pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"id":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{},"payload":{"properties":{"agent":{"properties":{"model":{"minLength":1,"maxLength":100},"type":{"minLength":1,"maxLength":100}}},"agentId":{"minLength":1,"maxLength":256},"error":{"properties":{"kind":{"minLength":1,"maxLength":100},"message":{"minLength":1,"maxLength":2000}}},"harness":{"maxLength":64,"pattern":"^[a-z][a-z0-9]*([.-][a-z0-9]+)*$"},"machine":{"minLength":1,"maxLength":256},"question":{"properties":{"options":{"items":{"properties":{"description":{"minLength":1,"maxLength":500},"label":{"minLength":1,"maxLength":200}}},"maxItems":10},"text":{"minLength":1,"maxLength":2000}}},"seq":{},"sessionId":{"minLength":1,"maxLength":256},"status":{},"summary":{"minLength":1,"maxLength":500},"taskId":{"minLength":1,"maxLength":256},"workspace":{"properties":{"branch":{"minLength":1,"maxLength":256},"directory":{"minLength":1,"maxLength":1024},"repository":{"minLength":1,"maxLength":256}}}}},"schemaVersion":{"pattern":"^1\\.(0|[1-9]\\d*)$"}}}`)
+	return loadStrictness(`{"properties":{"emittedAt":{"pattern":"^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"},"id":{"pattern":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"},"kind":{},"payload":{"properties":{"agent":{"properties":{"model":{"minLength":1,"maxLength":100},"type":{"minLength":1,"maxLength":100}}},"agentId":{"minLength":1,"maxLength":256},"error":{"properties":{"kind":{"minLength":1,"maxLength":100},"message":{"minLength":1,"maxLength":2000}}},"harness":{"maxLength":64,"pattern":"^[a-z][a-z0-9]*([.-][a-z0-9]+)*$"},"machine":{"minLength":1,"maxLength":256},"plugin":{"properties":{"id":{"minLength":1,"maxLength":200},"version":{"minLength":1,"maxLength":100}}},"question":{"properties":{"options":{"items":{"properties":{"description":{"minLength":1,"maxLength":500},"label":{"minLength":1,"maxLength":200}}},"maxItems":10},"text":{"minLength":1,"maxLength":2000}}},"seq":{},"sessionId":{"minLength":1,"maxLength":256},"status":{},"summary":{"minLength":1,"maxLength":500},"taskId":{"minLength":1,"maxLength":256},"workspace":{"properties":{"branch":{"minLength":1,"maxLength":256},"directory":{"minLength":1,"maxLength":1024},"repository":{"minLength":1,"maxLength":256}}}}},"schemaVersion":{"pattern":"^1\\.(0|[1-9]\\d*)$"}}}`)
 })
 
 var strictAgentHeartbeatV1Payload = strictnessAt(strictAgentHeartbeatV1, "payload")
@@ -16,6 +16,8 @@ var strictAgentHeartbeatV1Payload = strictnessAt(strictAgentHeartbeatV1, "payloa
 var strictAgentHeartbeatV1PayloadAgent = strictnessAt(strictAgentHeartbeatV1, "payload", "agent")
 
 var strictAgentHeartbeatV1PayloadError = strictnessAt(strictAgentHeartbeatV1, "payload", "error")
+
+var strictAgentHeartbeatV1PayloadPlugin = strictnessAt(strictAgentHeartbeatV1, "payload", "plugin")
 
 var strictAgentHeartbeatV1PayloadQuestion = strictnessAt(strictAgentHeartbeatV1, "payload", "question")
 

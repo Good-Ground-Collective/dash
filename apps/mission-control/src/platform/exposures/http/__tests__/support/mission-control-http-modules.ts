@@ -199,6 +199,7 @@ export class MissionControlHttpModules {
     liveEvents: this.liveEvents,
     ...DrizzleBenchRepositories.on(this.database),
     principals: this.servicePrincipals,
+    sessionRepository: this.agentSessions,
   });
   private readonly briefings = new DrizzleBriefingRepository({
     database: this.database,
@@ -259,7 +260,7 @@ export class MissionControlHttpModules {
 
   /** The modules in the order `main.ts` lists them. */
   modules(): readonly HttpModule[] {
-    const { database, auth, liveEvents } = this;
+    const { database, auth, liveEvents, servicePrincipals } = this;
     const artifacts = ArtifactsModule.on({
       database,
       settings: this.config.artifactStorage,
@@ -302,12 +303,7 @@ export class MissionControlHttpModules {
       this.mentions,
       NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
       this.reviewPicks,
-      PresenceModule.on({
-        database: this.database,
-        liveEvents: this.liveEvents,
-        auth: this.auth,
-        servicePrincipals: this.servicePrincipals,
-      }),
+      PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
       questions,
       renderer,
       MissionsModule.on({ database, auth, liveEvents }),

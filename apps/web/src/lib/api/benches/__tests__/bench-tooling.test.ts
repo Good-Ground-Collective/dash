@@ -13,6 +13,7 @@ const tooling = {
   },
   plugins: [],
   dashHooksVersion: null,
+  outdatedSessions: [],
 };
 
 class RecordingFetch {

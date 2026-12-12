@@ -120,6 +120,7 @@ export default defineConfig({
         '**/agent-usage.e2e.test.ts',
         '**/benches.e2e.test.ts',
         '**/bench-updates.e2e.test.ts',
+        '**/bench-outdated-sessions.e2e.test.ts',
         '**/pull-view.e2e.test.ts',
         '**/pull-view-markdown.e2e.test.ts',
         '**/pull-view-panels.e2e.test.ts',

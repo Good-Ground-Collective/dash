@@ -67,6 +67,14 @@ export const agentHeartbeatAgentSchema = z
 
 export type AgentHeartbeatAgent = z.infer<typeof agentHeartbeatAgentSchema>;
 
+export const agentHeartbeatPluginSchema = z
+  .object({ id: z.string(), version: z.string() })
+  .describe(
+    'The plugin whose hook reported, with the version the session loaded, as it sent them.',
+  );
+
+export type AgentHeartbeatPlugin = z.infer<typeof agentHeartbeatPluginSchema>;
+
 export const agentHeartbeatStatusSchema = z.enum(agentHeartbeatStatuses);
 
 export const agentHeartbeatIssueSchema = z.object({

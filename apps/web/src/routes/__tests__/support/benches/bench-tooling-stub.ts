@@ -13,6 +13,9 @@ interface StubTooling {
 /** The update actions the stub finishes, by the id Dash asks for them with. */
 export type StubUpdateAction = 'bench-daemon' | 'claude-plugins';
 
+/** The instant the stub's sessions were heard relative to; a test that shows how long ago pins its browser clock to it. */
+export const stubNow = '2026-06-01T12:00:00.000Z';
+
 /**
  * What each stub bench reports installing for its daemon and plugins, against what is
  * published, for `GET /api/benches/:benchId/tooling`. `studio-mac` has an older daemon and an
@@ -61,12 +64,48 @@ export class BenchToolingStub {
       daemon,
       plugins,
       dashHooksVersion: tooling.dashHooksVersion,
+      outdatedSessions: BenchToolingStub.outdatedSessions(benchId),
     };
   }
 
   /** Whether `id` is an update action rather than a harness. */
   static isAction(id: string): id is StubUpdateAction {
     return id === 'bench-daemon' || id === 'claude-plugins';
+  }
+
+  /** `studio-mac` has two sessions started before its dash-heartbeats was updated to 1.0.0; no other bench has any. */
+  private static outdatedSessions(benchId: string): object[] {
+    if (benchId !== 'studio-mac') return [];
+
+    const heardMinutesAgo = (minutes: number): string =>
+      new Date(Date.parse(stubNow) - minutes * 60_000).toISOString();
+    const session = {
+      reportedBy: '00000000-0000-4000-8000-0000000000b1',
+      harness: 'claude-code',
+      status: 'complete',
+    };
+    return [
+      {
+        ...session,
+        sessionId: 'old-widgets',
+        reporterName: 'seth-laptop',
+        repository: 'acme/widgets',
+        directory: '/Users/seth/work/widgets',
+        runningVersion: '0.9.0',
+        installedVersion: '1.0.0',
+        updatedAt: heardMinutesAgo(5),
+      },
+      {
+        ...session,
+        sessionId: 'old-scratch',
+        reporterName: 'seth-laptop',
+        repository: null,
+        directory: '/Users/seth/scratch',
+        runningVersion: '0.8.2',
+        installedVersion: '1.0.0',
+        updatedAt: heardMinutesAgo(90),
+      },
+    ];
   }
 
   private static seed(): Map<string, StubTooling> {

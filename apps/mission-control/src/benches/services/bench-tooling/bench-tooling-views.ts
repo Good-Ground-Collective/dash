@@ -1,13 +1,18 @@
 import { z } from 'zod';
 
+import { currentSessionWindowMilliseconds } from '#src/agents/definitions/session-window/session-window.ts';
+import type { AgentSessionPlugin } from '#src/agents/contracts/agent-session-plugin.ts';
+import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type {
   BenchTool,
   BenchTooling,
+  OutdatedSession,
 } from '#src/benches/contracts/bench-tooling.ts';
 import {
   benchDaemonToolId,
   benchToolingReleases,
+  dashHeartbeatsPluginId,
 } from '#src/benches/definitions/bench-tooling-releases/bench-tooling-releases.ts';
 import { HarnessVersions } from '#src/benches/definitions/harness-versions/harness-versions.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
@@ -17,6 +22,9 @@ import type { HarnessLatestVersions as LatestReleaseVersions } from '#src/benche
 const ownedBenchToolingPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
+  sessions: z
+    .custom<Pick<AgentSessionRepository, 'listPluginsOnBench'>>()
+    .describe('Where the plugin version each session reports is read from.'),
   versions: z
     .custom<LatestReleaseVersions>()
     .describe(
@@ -33,12 +41,14 @@ export interface BenchToolingViews {
 export class OwnedBenchToolingViews implements BenchToolingViews {
   private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;
+  private readonly sessions: Pick<AgentSessionRepository, 'listPluginsOnBench'>;
   private readonly versions: LatestReleaseVersions;
 
   constructor(props: z.input<typeof ownedBenchToolingPropsSchema>) {
     const parsed = ownedBenchToolingPropsSchema.parse(props);
     this.principals = parsed.principals;
     this.states = parsed.states;
+    this.sessions = parsed.sessions;
     this.versions = parsed.versions;
   }
 
@@ -53,9 +63,13 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }
 
-    const [state, latest] = await Promise.all([
+    const [state, latest, sessions] = await Promise.all([
       this.states.find({ benchId: props.benchId }),
       this.versions.latest(),
+      this.sessions.listPluginsOnBench({
+        benchId: props.benchId,
+        since: new Date(Date.now() - currentSessionWindowMilliseconds),
+      }),
     ]);
     const info = state?.info ?? null;
     const reported = new Map(
@@ -83,7 +97,44 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
       daemon,
       plugins,
       dashHooksVersion: info?.dashHooksVersion ?? null,
+      outdatedSessions: OwnedBenchToolingViews.outdated({
+        sessions,
+        installed: reported.get(dashHeartbeatsPluginId) ?? null,
+      }),
     };
+  }
+
+  /** The sessions running a dash-heartbeats older than the bench's. With no installed version to compare against, or a version that is not one, nothing is listed. */
+  private static outdated(props: {
+    sessions: AgentSessionPlugin[];
+    installed: string | null;
+  }): OutdatedSession[] {
+    const { installed } = props;
+    if (installed === null) {
+      return [];
+    }
+
+    return props.sessions
+      .filter(
+        ({ plugin }) =>
+          plugin.id === dashHeartbeatsPluginId &&
+          HarnessVersions.isBehind({
+            installed: plugin.version,
+            latest: installed,
+          }) === true,
+      )
+      .map((session) => ({
+        reportedBy: session.reportedBy,
+        sessionId: session.sessionId,
+        reporterName: session.reporterName,
+        harness: session.harness,
+        status: session.status,
+        repository: session.workspace?.repository ?? null,
+        directory: session.workspace?.directory ?? null,
+        runningVersion: session.plugin.version,
+        installedVersion: installed,
+        updatedAt: session.updatedAt,
+      }));
   }
 
   private static tool(props: {

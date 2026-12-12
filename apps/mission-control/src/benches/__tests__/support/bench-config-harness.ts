@@ -1,4 +1,5 @@
 import type { LightMyRequestResponse } from 'fastify';
+import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { z } from 'zod';
 
 import {
@@ -171,6 +172,7 @@ export class BenchConfigHarness {
           configRepository: configs,
           commandRepository: new InMemoryBenchCommands(),
           principals: accounts.repository,
+          sessionRepository: new InMemoryAgentRecords(),
         }),
       ],
     }).build();

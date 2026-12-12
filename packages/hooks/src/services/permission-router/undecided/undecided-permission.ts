@@ -11,6 +11,7 @@ import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
 import type { PermissionFallback } from '#src/services/permission-router/undecided/permission-fallback.js';
+import { PluginVersionReader } from '#src/services/plugin-version-reader/plugin-version-reader.js';
 import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
 import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
 
@@ -117,6 +118,7 @@ export class UndecidedPermission {
         message: `Claude needs your permission to use ${input.toolName ?? 'a tool'}`,
       },
       machine: this.config.machine,
+      plugin: PluginVersionReader.describe(this.config.pluginRoot),
     });
     if (plan !== undefined) {
       await new FileSessionLedger({ config: this.config }).record(
