@@ -7,9 +7,18 @@ export type ContextInline =
   | { kind: 'link'; text: string; url: string }
   | { kind: 'break' };
 
-/** A paragraph, a bullet list or a numbered list of an agent's text. */
+/** One item of a task list: its box, ticked or not, and its text. */
+export interface ContextTask {
+  checked: boolean;
+  children: readonly ContextInline[];
+}
+
+/** A paragraph, heading, bullet, numbered or task list, or fenced code block of an agent's text. */
 export type ContextBlock =
   | { kind: 'paragraph'; children: readonly ContextInline[] }
+  | { kind: 'heading'; level: number; children: readonly ContextInline[] }
+  | { kind: 'code-block'; text: string }
+  | { kind: 'task-list'; items: readonly ContextTask[] }
   | { kind: 'list'; items: readonly (readonly ContextInline[])[] }
   | {
       kind: 'numbered-list';

@@ -46,12 +46,24 @@ export class QuestionMarkdown {
     const { lead, body } = QuestionMarkdown.read(source);
     if (lead !== null) return QuestionMarkdown.plain(lead);
 
-    return body
-      .flatMap((block) =>
-        block.kind === 'paragraph' ? [block.children] : block.items,
-      )
-      .map((runs) => QuestionMarkdown.plain(runs))
-      .join(' ');
+    return body.flatMap((block) => QuestionMarkdown.texts(block)).join(' ');
+  }
+
+  /** A block's text, one entry per paragraph, heading, item or code block. */
+  private static texts(block: ContextBlock): string[] {
+    switch (block.kind) {
+      case 'paragraph':
+      case 'heading':
+        return [QuestionMarkdown.plain(block.children)];
+      case 'code-block':
+        return [block.text];
+      case 'task-list':
+        return block.items.map(({ children }) =>
+          QuestionMarkdown.plain(children),
+        );
+      default:
+        return block.items.map((runs) => QuestionMarkdown.plain(runs));
+    }
   }
 
   private static plain(runs: readonly ContextInline[]): string {
