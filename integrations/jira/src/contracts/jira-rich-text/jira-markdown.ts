@@ -1,3 +1,4 @@
+import { JiraMarkdownLimit } from '#src/contracts/jira-rich-text/jira-markdown-limit.ts';
 import type { AdfNode } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
 
 const maxDescriptionLength = 20_000;
@@ -6,7 +7,7 @@ const maxDescriptionLength = 20_000;
  * Converts a Jira document to the Markdown subset the question card renders: paragraphs,
  * `-` bullets, `*em*`, `**strong**`, inline `code` and `[text](url)`. A heading becomes a
  * strong paragraph, an ordered list item a `1. ` line, a code block one inline-code line per
- * source line, and any other node contributes its text. The result is cut at 20,000 characters.
+ * source line, and any other node contributes its text. The result is cut at 20,000 characters, at a block or line boundary where one fits, and never inside a delimiter, link or surrogate pair.
  */
 export class JiraMarkdown {
   /** Null when the document holds no text. */
@@ -14,8 +15,11 @@ export class JiraMarkdown {
     if (document === null || document === undefined) {
       return null;
     }
-    const text = JiraMarkdown.blocks(document).join('\n\n').trim();
-    return text === '' ? null : text.slice(0, maxDescriptionLength).trimEnd();
+    const text = JiraMarkdownLimit.cut({
+      blocks: JiraMarkdown.blocks(document),
+      limit: maxDescriptionLength,
+    }).trim();
+    return text === '' ? null : text;
   }
 
   private static blocks(node: AdfNode): string[] {
@@ -84,26 +88,44 @@ export class JiraMarkdown {
 
   private static marked(node: AdfNode): string {
     const raw = node.text ?? '';
-    const marks = node.marks ?? [];
-    let text = raw.trim();
-    if (text === '') {
+    const trimmed = raw.trim();
+    if (trimmed === '') {
       return raw;
     }
-    const start = raw.indexOf(text);
+    const start = raw.indexOf(trimmed);
     const before = raw.slice(0, start);
-    const after = raw.slice(start + text.length);
-    if (marks.some(({ type }) => type === 'code')) {
-      text = `\`${text}\``;
-    }
-    if (marks.some(({ type }) => type === 'em')) {
-      text = `*${text}*`;
-    }
-    if (marks.some(({ type }) => type === 'strong')) {
-      text = `**${text}**`;
-    }
-    const href = marks.find(({ type }) => type === 'link')?.attrs?.href;
-    const marked = href === undefined ? text : `[${text}](${href})`;
+    const after = raw.slice(start + trimmed.length);
+
+    const marks = new Set((node.marks ?? []).map(({ type }) => type));
+    const href = node.marks?.find(({ type }) => type === 'link')?.attrs?.href;
+
+    const marked =
+      href === undefined
+        ? JiraMarkdown.delimited({ text: trimmed, marks })
+        : `[${trimmed}](${JiraMarkdown.safeHref(href)})`;
     return `${before}${marked}${after}`;
+  }
+
+  private static delimited(props: {
+    text: string;
+    marks: ReadonlySet<string>;
+  }): string {
+    const { text, marks } = props;
+    const coded = marks.has('code') ? `\`${text}\`` : text;
+    if (marks.has('strong') && marks.has('em')) {
+      return `**_${coded}_**`;
+    }
+    if (marks.has('strong')) {
+      return `**${coded}**`;
+    }
+    return marks.has('em') ? `*${coded}*` : coded;
+  }
+
+  private static safeHref(href: string): string {
+    return href
+      .replace(/\s/gu, (space) => encodeURIComponent(space))
+      .replaceAll('(', '%28')
+      .replaceAll(')', '%29');
   }
 
   private static nonEmpty(blocks: readonly string[]): string[] {

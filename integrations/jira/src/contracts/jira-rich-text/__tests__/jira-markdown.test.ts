@@ -67,7 +67,49 @@ describe('JiraMarkdown.fromDocument', () => {
 
     expect(markdown).toBe('**Goals**\n\n- one\n- two\n\n1. first\n1. second');
   });
+});
 
+describe('JiraMarkdown.fromDocument marks and links', () => {
+  it('writes strong and em together as strong around em, and a link without inner marks', () => {
+    expect(
+      JiraMarkdown.fromDocument(
+        Adf.doc(
+          Adf.paragraph(Adf.text('x', { type: 'strong' }, { type: 'em' })),
+        ),
+      ),
+    ).toBe('**_x_**');
+    expect(
+      JiraMarkdown.fromDocument(
+        Adf.doc(
+          Adf.paragraph(
+            Adf.text(
+              'x',
+              { type: 'strong' },
+              { type: 'link', attrs: { href: 'https://x.test/a' } },
+            ),
+          ),
+        ),
+      ),
+    ).toBe('[x](https://x.test/a)');
+  });
+
+  it('percent-encodes whitespace and parentheses in a link address', () => {
+    expect(
+      JiraMarkdown.fromDocument(
+        Adf.doc(
+          Adf.paragraph(
+            Adf.text('x', {
+              type: 'link',
+              attrs: { href: 'https://x.test/a b/(c)' },
+            }),
+          ),
+        ),
+      ),
+    ).toBe('[x](https://x.test/a%20b/%28c%29)');
+  });
+});
+
+describe('JiraMarkdown.fromDocument code blocks', () => {
   it('writes a code block as one inline-code line per source line', () => {
     const markdown = JiraMarkdown.fromDocument(
       Adf.doc({
@@ -120,12 +162,55 @@ describe('JiraMarkdown.fromDocument edge cases', () => {
     expect(JiraMarkdown.fromDocument(null)).toBeNull();
     expect(JiraMarkdown.fromDocument(Adf.doc(Adf.paragraph()))).toBeNull();
   });
+});
 
+describe('JiraMarkdown.fromDocument truncation', () => {
   it('truncates at 20,000 characters', () => {
     const markdown = JiraMarkdown.fromDocument(
       Adf.doc(Adf.paragraph(Adf.text('a'.repeat(25_000)))),
     );
 
     expect(markdown).toHaveLength(20_000);
+  });
+
+  it('leaves a description under the limit unchanged', () => {
+    expect(
+      JiraMarkdown.fromDocument(
+        Adf.doc(Adf.paragraph(Adf.text('a'.repeat(19_990)))),
+      ),
+    ).toHaveLength(19_990);
+  });
+
+  it('never cuts inside a strong run', () => {
+    const markdown = JiraMarkdown.fromDocument(
+      Adf.doc(
+        Adf.paragraph(
+          Adf.text('a'.repeat(19_990)),
+          Adf.text('b'.repeat(50), { type: 'strong' }),
+        ),
+      ),
+    );
+
+    expect(markdown).toBe('a'.repeat(19_990));
+  });
+
+  it('never leaves a lone surrogate at the limit', () => {
+    const markdown = JiraMarkdown.fromDocument(
+      Adf.doc(Adf.paragraph(Adf.text(`${'a'.repeat(19_999)}😀`))),
+    );
+
+    expect(markdown?.length).toBeLessThanOrEqual(20_000);
+    expect(markdown?.isWellFormed()).toBe(true);
+  });
+
+  it('stops a list at the last whole line that fits', () => {
+    const markdown = JiraMarkdown.fromDocument(
+      Adf.doc(
+        Adf.paragraph(Adf.text('a'.repeat(19_990))),
+        Adf.list('bulletList', 'one', 'two'),
+      ),
+    );
+
+    expect(markdown).toBe(`${'a'.repeat(19_990)}\n\n- one`);
   });
 });

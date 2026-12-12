@@ -26,6 +26,8 @@ export class FakeJira {
   /** How many times `GET /rest/api/3/field` was asked. */
   fieldRequests = 0;
   reply: FakeJiraReply | undefined;
+  /** Answers `GET /rest/api/3/field` instead of the field list. */
+  fieldReply: FakeJiraReply | undefined;
   /** Answers a search by its JQL, taking precedence over `reply` when it returns a reply. */
   replyTo: ((jql: string) => FakeJiraReply | undefined) | undefined;
   /** Which of Jira's wording for an unknown key the 400 uses. */
@@ -43,6 +45,11 @@ export class FakeJira {
     this.server = createServer((request, response) => {
       if (request.method === 'GET' && request.url === '/rest/api/3/field') {
         this.fieldRequests += 1;
+        if (this.fieldReply !== undefined) {
+          response.writeHead(this.fieldReply.status, this.fieldReply.headers);
+          response.end(this.fieldReply.body ?? '{}');
+          return;
+        }
         response.writeHead(200, { 'content-type': 'application/json' });
         response.end(JSON.stringify(this.fields));
         return;

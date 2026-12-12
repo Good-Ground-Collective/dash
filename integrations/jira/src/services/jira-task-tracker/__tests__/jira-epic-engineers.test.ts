@@ -135,7 +135,7 @@ describe('JiraEpicEngineers inheritance', () => {
   });
 });
 
-describe('JiraEpicEngineers fields', () => {
+describe('JiraEpicEngineers engineer values', () => {
   it('has no engineer for an empty field', async () => {
     jira = await TrackerJira.start(
       Roadmaps.with({ idea: { customFields: { customfield_1: [] } } }),
@@ -148,64 +148,28 @@ describe('JiraEpicEngineers fields', () => {
     expect(snapshot.epics[0]?.engineer).toBeNull();
   });
 
-  it.each([
-    [
-      'two fields share the name',
-      [
-        { id: 'customfield_1', name: 'Engineer', custom: true },
-        { id: 'customfield_3', name: 'Engineer', custom: true },
-      ],
-    ],
-    ['no field has the name', []],
-    [
-      'the field is not custom',
-      [{ id: 'customfield_1', name: 'Engineer', custom: false }],
-    ],
-  ])('reads without an engineer when %s', async (_, listed) => {
+  it('reads the engineer without an avatar when the avatar address is not a URL', async () => {
     jira = await TrackerJira.start(
-      Roadmaps.with({ idea: { customFields: { customfield_1: ada } } }),
-      listed,
+      Roadmaps.with({
+        idea: {
+          customFields: {
+            customfield_1: {
+              ...ada,
+              avatarUrls: { '48x48': 'not a url' },
+            },
+          },
+        },
+      }),
+      fields,
     );
 
     const snapshot = await jira.tracker(['IDEA-1']).read();
 
-    expect(snapshot.initiatives[0]?.engineer).toBeNull();
-    expect(snapshot.epics).toHaveLength(2);
-  });
-
-  it('matches field names case-insensitively and looks them up once per read', async () => {
-    jira = await TrackerJira.start(
-      Roadmaps.with({ idea: { customFields: { customfield_1: ada } } }),
-      [{ id: 'customfield_1', name: 'engineer', custom: true }],
-    );
-
-    const snapshot = await jira.tracker(['IDEA-1']).read();
-
-    expect(snapshot.initiatives[0]?.engineer?.name).toBe('Ada Example');
-    expect(jira.jira.fieldRequests).toBe(1);
-  });
-});
-
-describe('JiraEpicEngineers search fields', () => {
-  it('keeps the slim field list on ticket searches', async () => {
-    jira = await TrackerJira.start(roadmap, fields);
-
-    await jira.tracker(['IDEA-1']).read();
-
-    const asked = jira.jira.requests.map(({ body }) => body.fields);
-    expect(asked[0]).toEqual(
-      expect.arrayContaining(['description', 'customfield_1', 'customfield_2']),
-    );
-    expect(asked[1]).toEqual(asked[0]);
-    expect(asked[2]).toEqual([
-      'summary',
-      'issuetype',
-      'status',
-      'assignee',
-      'priority',
-      'duedate',
-      'parent',
-      'updated',
-    ]);
+    expect(snapshot.initiatives[0]?.engineer).toEqual({
+      name: 'Ada Example',
+      avatarUrl: null,
+      source: 'jira-idea',
+      inherited: false,
+    });
   });
 });

@@ -10,7 +10,7 @@ import {
   JiraResponseUnreadableError,
   JiraUnreachableError,
 } from '#src/errors.ts';
-import { JiraResponseCheck } from '#src/services/jira-search/jira-response-check.ts';
+import { JiraResponseFailure } from '#src/services/jira-response/jira-response-failure.ts';
 
 const httpJiraSearchPropsSchema = jiraConnectionPropsSchema.extend({
   pageSize: z
@@ -140,7 +140,14 @@ export class HttpJiraSearch implements JiraSearch {
 
     const response = await this.send(body);
 
-    await JiraResponseCheck.ensureOk({ response, site: this.site });
+    const failure = await JiraResponseFailure.failureOf({
+      response,
+      site: this.site,
+    });
+    if (failure !== null) {
+      throw failure;
+    }
+
     try {
       return jiraSearchPageSchema.parse(await response.json());
     } catch (cause) {

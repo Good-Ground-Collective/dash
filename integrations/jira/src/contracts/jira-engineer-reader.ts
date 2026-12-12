@@ -1,4 +1,5 @@
 import type { ObjectiveEngineer } from '@dash/integrations-core';
+
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 
 const ideaIssueType = 'idea';
@@ -10,17 +11,8 @@ export interface JiraEngineerFieldIds {
   epic: string | undefined;
 }
 
-/** Reads the engineer of an idea or an epic from a custom field, and the extra fields a search asks for to get it. */
-export class JiraEngineers {
-  /** The fields idea and epic searches ask for beyond the slim list. */
-  static requestedFields(ids: JiraEngineerFieldIds): string[] {
-    return [
-      'description',
-      'issuelinks',
-      ...[ids.idea, ids.epic].filter((id) => id !== undefined),
-    ];
-  }
-
+/** Reads the engineer of an idea or an epic from a custom field. */
+export class JiraEngineerReader {
   /** Null when the field is unknown, empty or not a user. */
   static read(props: {
     issue: JiraIssue;
@@ -30,14 +22,14 @@ export class JiraEngineers {
     if (props.fieldId === undefined) {
       return null;
     }
-    const value = props.issue.fields.customFields[props.fieldId];
+    const value = props.issue.fields.userFields[props.fieldId];
     const user = Array.isArray(value) ? value[0] : value;
     if (user === undefined || user === null) {
       return null;
     }
     return {
       name: user.displayName,
-      avatarUrl: user.avatarUrls?.['48x48'] ?? null,
+      avatarUrl: user.avatarUrl,
       source: props.source,
       inherited: false,
     };
@@ -48,10 +40,10 @@ export class JiraEngineers {
     return epic.fields.issueLinks
       .filter(({ type }) => type.name === polarisLinkType)
       .flatMap(({ inwardIssue, outwardIssue }) => [inwardIssue, outwardIssue])
+      .filter((linked) => linked !== undefined)
       .filter(
-        (linked) =>
-          linked?.fields.issuetype.name.toLowerCase() === ideaIssueType,
+        ({ fields }) => fields.issueType.name.toLowerCase() === ideaIssueType,
       )
-      .map((linked) => linked?.key ?? '');
+      .map(({ key }) => key);
   }
 }

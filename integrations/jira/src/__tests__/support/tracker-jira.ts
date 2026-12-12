@@ -5,6 +5,7 @@ import type {
   FakeJiraField,
   FakeJiraIssue,
 } from '#src/__tests__/support/fake-jira-contracts.ts';
+import { HttpJiraFieldLookup } from '#src/services/jira-field-lookup/jira-field-lookup.ts';
 import { HttpJiraSearch } from '#src/services/jira-search/jira-search.ts';
 import { JiraTaskTracker } from '#src/services/jira-task-tracker/jira-task-tracker.ts';
 
@@ -113,6 +114,15 @@ export class TrackerJira {
 
   search(): HttpJiraSearch {
     return new HttpJiraSearch({
+      site: jiraTestSite,
+      email: 'reader@example.com',
+      token: 'synthetic-token',
+      fetch: this.jira.fetch(),
+    });
+  }
+
+  fieldLookup(): HttpJiraFieldLookup {
+    return new HttpJiraFieldLookup({
       site: jiraTestSite,
       email: 'reader@example.com',
       token: 'synthetic-token',
