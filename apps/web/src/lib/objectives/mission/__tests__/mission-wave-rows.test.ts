@@ -51,3 +51,26 @@ describe('ObjectiveMission wave tickets', () => {
     ]);
   });
 });
+
+describe('ObjectiveMission wave tickets that are done', () => {
+  it('reads a done ticket in the Now wave as Done while an unfinished one keeps the wave Now', () => {
+    const report = SampleMissions.running({
+      startable: [],
+      mergeable: [],
+      awaitingHuman: [],
+      blocked: [],
+      inFlight: [
+        SampleMissions.item({ id: '1', wave: 1, status: 'in-progress' }),
+      ],
+      done: [SampleMissions.item({ id: '2', wave: 1, status: 'done' })],
+    });
+    const now = new ObjectiveMission({ report }).waves.find(
+      ({ standing }) => standing === 'now',
+    );
+
+    expect(now?.tickets.map(({ id, label }) => [id, label])).toEqual([
+      ['1', 'Building'],
+      ['2', 'Done'],
+    ]);
+  });
+});

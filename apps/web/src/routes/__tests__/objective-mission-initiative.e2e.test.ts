@@ -40,6 +40,7 @@ test('Waiting on you is the first section and says why each ticket waits', async
   ).toHaveText([
     'Approve the merge',
     'Review bot usage limit, resets 07:00 UTC',
+    'Approve the merge',
   ]);
 
   const above = await callout.boundingBox();

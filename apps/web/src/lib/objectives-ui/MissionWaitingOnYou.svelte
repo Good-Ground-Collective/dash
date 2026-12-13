@@ -31,7 +31,7 @@
               {ticket.title}
               {#if ticket.reasons.length > 0}
                 <ul class="reasons" aria-label="Why {ticket.reference} waits">
-                  {#each ticket.reasons as reason (reason)}
+                  {#each ticket.reasons as reason, index (index)}
                     <li>{reason}</li>
                   {/each}
                 </ul>
