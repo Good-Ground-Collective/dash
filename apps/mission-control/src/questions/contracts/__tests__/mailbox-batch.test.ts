@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
-import {
-  agentArtifact,
-  agentQuestion,
-} from '@good-ground-collective/agentic-communication-standards';
-
-import { JsonSizeBound } from '#src/platform/services/json-size-bound/json-size-bound.ts';
-import {
-  maxMailboxEnvelopeBytes,
-  mailboxQuestionSchema,
-} from '#src/questions/contracts/mailbox-batch.ts';
+import { mailboxQuestionSchema } from '#src/questions/contracts/mailbox-batch.ts';
 
 const permission = AgentQuestionFixtures.permissionMessage;
 
@@ -120,18 +111,5 @@ describe('mailboxQuestionSchema refusing a permission ask with the wrong questio
     const plain = AgentQuestionFixtures.message();
 
     expect(mailboxQuestionSchema.safeParse(plain).success).toBe(true);
-  });
-});
-
-describe('maxMailboxEnvelopeBytes', () => {
-  it('is the larger schema bound rounded up to the next 64 KiB', () => {
-    const bound = Math.max(
-      JsonSizeBound.maxBytes(agentQuestion.schema),
-      JsonSizeBound.maxBytes(agentArtifact.schema),
-    );
-
-    expect(maxMailboxEnvelopeBytes % (64 * 1024)).toBe(0);
-    expect(maxMailboxEnvelopeBytes).toBeGreaterThanOrEqual(bound);
-    expect(maxMailboxEnvelopeBytes - bound).toBeLessThan(64 * 1024);
   });
 });

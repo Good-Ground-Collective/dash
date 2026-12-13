@@ -12,9 +12,9 @@ import {
   mailboxBatchSchema,
   mailboxMissingSchema,
   mailboxResultsSchema,
-  maxMailboxEnvelopeBytes,
   maxMailboxMessages,
 } from '#src/questions/contracts/mailbox-batch.ts';
+import { maxMailboxEnvelopeBytes } from '#src/questions/definitions/mailbox-envelope-size/mailbox-envelope-size.ts';
 import { MailboxContentMissingError } from '#src/questions/errors.ts';
 import type { AgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import type { AgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
@@ -26,13 +26,13 @@ const mailboxRoutesPropsSchema = z.object({
   handoff: z.custom<AgentAnswerHandoff>(),
 });
 
-/** Room for the batch's own wrapper and for envelopes of kinds this route turns away, which carry whatever size their senders chose. */
+/** Room for the batch's own wrapper and for whitespace or escapes a sender's JSON carries beyond the compact form each envelope is measured in. */
 const batchHeadroomBytes = 1024 * 1024;
 
 /**
- * A full batch of envelopes at the per-envelope cap, plus headroom, so a valid
- * batch answers per-envelope results instead of a 413 from Fastify's 1 MiB default. A request body over
- * it is refused with a 413, which the mailbox senders answer by sending one envelope at a time.
+ * A full batch of envelopes at the per-envelope cap, plus headroom, so a valid batch answers
+ * per-envelope results instead of a 413 from Fastify's 1 MiB default. A request body over it is
+ * refused with a 413, which the mailbox senders answer by sending one envelope at a time.
  */
 export const mailboxBatchBodyLimitBytes =
   maxMailboxMessages * maxMailboxEnvelopeBytes + batchHeadroomBytes;

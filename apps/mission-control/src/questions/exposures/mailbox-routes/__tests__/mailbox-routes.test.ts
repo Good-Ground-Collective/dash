@@ -7,7 +7,7 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
-import { maxMailboxEnvelopeBytes } from '#src/questions/contracts/mailbox-batch.ts';
+import { maxMailboxEnvelopeBytes } from '#src/questions/definitions/mailbox-envelope-size/mailbox-envelope-size.ts';
 import { mailboxBatchBodyLimitBytes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
 import { AnswerHandoffRequests } from '#src/questions/__tests__/support/answer-handoff-requests.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
