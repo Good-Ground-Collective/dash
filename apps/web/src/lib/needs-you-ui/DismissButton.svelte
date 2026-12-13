@@ -40,6 +40,12 @@
     margin-top: var(--space-1);
   }
 
+  @media (width < 40rem) {
+    .dismiss {
+      justify-self: end;
+    }
+  }
+
   .dismiss {
     min-height: var(--touch-target);
     padding: 0 var(--space-3);

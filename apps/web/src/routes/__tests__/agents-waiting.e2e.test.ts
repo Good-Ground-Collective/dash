@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { TapTargets } from './support/layout/tap-targets.ts';
+import { ScreenShot } from './support/visual/screen-shot.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -9,6 +11,60 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let missionControl = '';
 let briefing: BriefingDriver;
+
+/** The phone viewport in a given theme and mode. */
+class Phone {
+  static async use(props: {
+    theme: 'disciplined' | 'characters';
+    mode: 'light' | 'dark';
+  }): Promise<void> {
+    await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+      data: props,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+}
+
+/**
+ * Home's Needs you rows, whose session links and Dismiss buttons must stay
+ * clear of the bubble at phone width. Opening them swaps the stub's Needs you
+ * scenario for the one with several rows, so `close` puts the `asks` scenario
+ * back for the tests that follow.
+ */
+class HomeRows {
+  static async open(props: {
+    theme: 'disciplined' | 'characters';
+    mode: 'light' | 'dark';
+  }): Promise<void> {
+    await Phone.use(props);
+    await page.request.post(
+      `${missionControl}/api/needs-you/__stub/scenario?name=several`,
+    );
+    await page.goto('/');
+    await expect(HomeRows.rows().first()).toBeVisible();
+  }
+
+  static async close(): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/needs-you/__stub/scenario?name=asks`,
+    );
+  }
+
+  static rows(): ReturnType<Page['locator']> {
+    return page
+      .getByRole('region', { name: 'Needs you', exact: true })
+      .locator('li.item');
+  }
+
+  static async expectClear(
+    control: ReturnType<Page['locator']>,
+  ): Promise<void> {
+    await expect(control).not.toHaveCount(0);
+    for (const each of await control.all()) {
+      await TapTargets.expectClearOfFloating(each, Sessions.bubble());
+    }
+  }
+}
 
 /** The Agents page's sessions, and the two that wait on an answer once the stub opens its `asks` items. */
 class Sessions {
@@ -22,6 +78,10 @@ class Sessions {
 
   static answer(name: string): ReturnType<Page['locator']> {
     return Sessions.session(name).getByRole('button', { name: /^Answer/u });
+  }
+
+  static bubble(): ReturnType<Page['getByRole']> {
+    return page.getByRole('button', { name: /^Needs you, \d+ waiting$/u });
   }
 
   static dialog(): ReturnType<Page['getByRole']> {
@@ -101,6 +161,10 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
 });
 
+test.afterEach(async () => {
+  await HomeRows.close();
+});
+
 test('a session waiting on a question is marked with the question and an Answer button', async () => {
   await Sessions.begin();
 
@@ -169,7 +233,7 @@ for (const theme of ['disciplined', 'characters'] as const) {
       { name: 'desktop', width: 1280, height: 800 },
       { name: 'phone', width: 390, height: 844 },
     ] as const) {
-      test(`${theme} ${mode} ${viewport.name}: the waiting row uses the warn colour and a full-size Answer button`, async () => {
+      test(`${theme} ${mode} ${viewport.name}: the waiting row uses the warn colour and a full-size Answer button`, async ({}, testInfo) => {
         await page.request.post(
           `${missionControl}/api/auth/appearance/update`,
           {
@@ -188,7 +252,45 @@ for (const theme of ['disciplined', 'characters'] as const) {
         expect(paint.pill).toBe(paint.warn);
         expect(paint.buttonHeight).toBeGreaterThanOrEqual(paint.touchTarget);
         expect(await Sessions.overflow()).toBeLessThanOrEqual(0);
+
+        if (viewport.name === 'phone') {
+          await ScreenShot.attach({
+            page,
+            name: `agents-${theme}-${mode}-phone`,
+            testInfo,
+          });
+        }
       });
     }
+
+    test(`${theme} ${mode} phone: the Needs you bubble covers no Answer button`, async () => {
+      await Phone.use({ theme, mode });
+      await Sessions.begin();
+      await expect(Sessions.answer('otter')).toBeVisible();
+
+      await TapTargets.expectClearOfFloating(
+        Sessions.answer('otter'),
+        Sessions.bubble(),
+      );
+    });
+
+    test(`${theme} ${mode} phone: the Needs you bubble covers no session link on Home`, async ({}, testInfo) => {
+      await HomeRows.open({ theme, mode });
+
+      await HomeRows.expectClear(HomeRows.rows().locator('a.session-link'));
+      await ScreenShot.attach({
+        page,
+        name: `home-${theme}-${mode}-phone`,
+        testInfo,
+      });
+    });
+
+    test(`${theme} ${mode} phone: the Needs you bubble covers no Dismiss button on Home`, async () => {
+      await HomeRows.open({ theme, mode });
+
+      await HomeRows.expectClear(
+        HomeRows.rows().getByRole('button', { name: 'Dismiss' }),
+      );
+    });
   }
 }
