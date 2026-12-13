@@ -87,6 +87,20 @@
     cursor: pointer;
   }
 
+  summary.line::before {
+    content: '';
+    flex: none;
+    width: var(--space-2);
+    height: var(--space-2);
+    border-right: calc(var(--border-hairline) * 2) solid var(--ink-muted);
+    border-bottom: calc(var(--border-hairline) * 2) solid var(--ink-muted);
+    transform: rotate(-45deg);
+  }
+
+  details[open] > summary.line::before {
+    transform: rotate(45deg);
+  }
+
   .opened {
     display: flex;
     flex-wrap: wrap;

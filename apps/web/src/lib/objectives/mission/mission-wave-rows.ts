@@ -76,7 +76,7 @@ export class MissionWaveRows {
     if (bucket === 'awaitingHuman') return 'yours';
     if (bucket === 'startable') return 'ready';
     return bucket === 'mergeable' || item.ticket.status === 'in-review'
-      ? 'in-review'
+      ? 'inReview'
       : 'building';
   }
 }

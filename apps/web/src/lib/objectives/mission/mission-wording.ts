@@ -130,7 +130,7 @@ const waitingReasonLabels = new Map<string, string>([
 
 const ticketStateLabels = {
   building: 'Building',
-  'in-review': 'In review',
+  inReview: 'In review',
   waiting: 'Waiting on a dependency',
   ready: 'Ready to start',
   yours: 'Waiting on you',

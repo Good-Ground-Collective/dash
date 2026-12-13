@@ -44,11 +44,11 @@ describe('ObjectiveMission wave tickets', () => {
     );
     for (const { id, label } of now?.tickets ?? []) states.set(id, label);
 
-    expect([...states]).toEqual([
-      ['1', 'Building'],
-      ['3', 'Waiting on you'],
-      ['2', 'Waiting on a dependency'],
-    ]);
+    expect(Object.fromEntries(states)).toEqual({
+      '1': 'Building',
+      '2': 'Waiting on a dependency',
+      '3': 'Waiting on you',
+    });
   });
 });
 

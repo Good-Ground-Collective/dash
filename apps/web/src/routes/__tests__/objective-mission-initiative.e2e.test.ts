@@ -71,7 +71,20 @@ test('a finished epic is one collapsed line that opens, and the current epic is 
   await expect(done).toHaveCount(1);
   await expect(detail).toBeHidden();
 
+  const marker = done.locator('summary');
+  const chevron = (): Promise<{ content: string; transform: string }> =>
+    marker.evaluate((element) => {
+      const style = getComputedStyle(element, '::before');
+      return { content: style.content, transform: style.transform };
+    });
+  const closed = await chevron();
+  expect(closed.content).not.toBe('none');
+  expect(closed.transform).not.toBe('none');
+
   await done.locator('summary').click();
+  const opened = await chevron();
+  expect(opened.content).not.toBe('none');
+  expect(opened.transform).not.toBe(closed.transform);
   await expect(done.locator('details')).toHaveJSProperty('open', true);
   await expect(detail).toBeVisible();
 
