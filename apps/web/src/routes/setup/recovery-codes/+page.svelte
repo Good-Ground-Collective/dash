@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
@@ -56,9 +57,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Save recovery codes · Dash</title>
-</svelte:head>
+<PageTitle title="Save recovery codes" />
 
 <AuthCard
   bind:this={card}

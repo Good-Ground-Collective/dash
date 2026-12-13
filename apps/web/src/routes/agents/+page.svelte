@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { onMount, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { page } from '$app/state';
@@ -56,9 +57,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Agents · Dash</title>
-</svelte:head>
+<PageTitle title="Agents" />
 
 <section class="agents" aria-labelledby="agents-title">
   <header class="intro">

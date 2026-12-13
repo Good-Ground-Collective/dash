@@ -1,10 +1,10 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
+
   let { title }: { title: string } = $props();
 </script>
 
-<svelte:head>
-  <title>{title} · Settings · Dash</title>
-</svelte:head>
+<PageTitle title={`${title} · Settings`} />
 
 <h1>{title}</h1>
 

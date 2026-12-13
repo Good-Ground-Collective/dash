@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { onMount, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { invalidateAll } from '$app/navigation';
@@ -101,9 +102,7 @@
   );
 </script>
 
-<svelte:head>
-  <title>Home · Dash</title>
-</svelte:head>
+<PageTitle title="Home" />
 
 <section class="home" aria-labelledby="home-title">
   <header class="greeting">

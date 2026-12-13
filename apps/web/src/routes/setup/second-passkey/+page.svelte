@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { onMount, tick } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
@@ -86,9 +87,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Add a second passkey · Dash</title>
-</svelte:head>
+<PageTitle title="Add a second passkey" />
 
 <AuthCard
   bind:this={card}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { browserSupportsWebAuthnAutofill } from '@simplewebauthn/browser';
   import { onMount } from 'svelte';
@@ -45,9 +46,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Sign in · Dash</title>
-</svelte:head>
+<PageTitle title="Sign in" />
 
 <AuthCard title="Sign in">
   <form
