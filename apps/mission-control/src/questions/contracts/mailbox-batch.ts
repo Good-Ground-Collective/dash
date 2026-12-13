@@ -205,6 +205,24 @@ class MailboxEnvelopeSize {
   }
 }
 
+/** Parses an envelope of a known kind and checks what it kept against the unknown-field budget. */
+class MailboxEnvelopeParse {
+  static item<Message extends KeptEnvelope>(
+    schema: z.ZodType<Message>,
+    envelope: JsonEnvelope,
+    valid: (message: Message) => MailboxItem,
+  ): MailboxItem {
+    const parsed = schema.safeParse(envelope);
+    if (!parsed.success) {
+      return MailboxMalformed.item(parsed.error);
+    }
+    return (
+      MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ??
+      valid(parsed.data)
+    );
+  }
+}
+
 const mailboxItemSchema = z.json().transform((envelope): MailboxItem => {
   const tooLarge = MailboxEnvelopeSize.overCap(envelope);
   if (tooLarge !== undefined) {
@@ -220,45 +238,27 @@ const mailboxItemSchema = z.json().transform((envelope): MailboxItem => {
     };
   }
   if (kind.data.kind === agentAnswer.kind) {
-    const parsed = mailboxAnswerSchema.safeParse(envelope);
-    if (!parsed.success) {
-      return MailboxMalformed.item(parsed.error);
-    }
-    return (
-      MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ?? {
-        valid: true,
-        kind: 'answer',
-        message: parsed.data,
-      }
+    return MailboxEnvelopeParse.item(
+      mailboxAnswerSchema,
+      envelope,
+      (message) => ({ valid: true, kind: 'answer', message }),
     );
   }
   if (kind.data.kind === agentArtifact.kind) {
-    const parsed = mailboxArtifactSchema.safeParse(envelope);
-    if (!parsed.success) {
-      return MailboxMalformed.item(parsed.error);
-    }
-    return (
-      MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ?? {
-        valid: true,
-        kind: 'artifact',
-        message: parsed.data,
-      }
+    return MailboxEnvelopeParse.item(
+      mailboxArtifactSchema,
+      envelope,
+      (message) => ({ valid: true, kind: 'artifact', message }),
     );
   }
   if (kind.data.kind !== agentQuestion.kind) {
     return { valid: false, reason: 'unknown-kind', issues: [] };
   }
 
-  const parsed = mailboxQuestionSchema.safeParse(envelope);
-  if (!parsed.success) {
-    return MailboxMalformed.item(parsed.error);
-  }
-  return (
-    MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ?? {
-      valid: true,
-      kind: 'question',
-      message: parsed.data,
-    }
+  return MailboxEnvelopeParse.item(
+    mailboxQuestionSchema,
+    envelope,
+    (message) => ({ valid: true, kind: 'question', message }),
   );
 });
 
