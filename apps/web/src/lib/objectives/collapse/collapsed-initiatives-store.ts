@@ -35,12 +35,16 @@ export class CollapsedInitiativesStore {
     this.writeCookie(collapsed);
   }
 
-  /** Mirrors the set into a cookie the server reads, so a reload renders it folded before any script runs. A blocked or full cookie jar is dropped like storage. */
+  /** Mirrors the set into a cookie the server reads, so a reload renders it folded before any script runs. A set too big to keep expires the cookie instead of leaving a stale one. A blocked cookie jar is dropped like storage. */
   private writeCookie(collapsed: CollapsedInitiatives): void {
     const value = this.cookie.serialize(collapsed);
-    if (value === null) return;
     try {
-      document.cookie = `${CollapsedInitiativesCookie.NAME}=${encodeURIComponent(value)}; path=/; max-age=${CollapsedInitiativesCookie.MAX_AGE_SECONDS}; samesite=lax`;
+      const body =
+        value === null
+          ? `${CollapsedInitiativesCookie.NAME}=; path=/; max-age=0; samesite=lax`
+          : `${CollapsedInitiativesCookie.NAME}=${encodeURIComponent(value)}; path=/; max-age=${CollapsedInitiativesCookie.MAX_AGE_SECONDS}; samesite=lax`;
+      document.cookie =
+        location.protocol === 'https:' ? `${body}; secure` : body;
     } catch {
       return;
     }

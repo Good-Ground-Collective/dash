@@ -13,8 +13,8 @@ export type CollapsedInitiativesCookieProps = z.input<
 class CollapsedInitiativesCookieLimits {
   static readonly IDS = 100;
   static readonly ID_LENGTH = 100;
-  /** Browsers drop cookies much past 4 KB, so a longer value is not written. */
-  static readonly VALUE_LENGTH = 3500;
+  /** Browsers drop a cookie whose name and value pass 4096 bytes, so the written `name=encoded value` stays within this, leaving room for the attributes. The decoded value is never longer, so a request's cookie is bounded by it too. */
+  static readonly VALUE_LENGTH = 3800;
 }
 
 const payloadBodySchema = z.object({
@@ -60,10 +60,11 @@ export class CollapsedInitiativesCookie {
     });
   }
 
-  /** The cookie value to store, or `null` when the set is too big to keep. */
+  /** The cookie value to store, or `null` when the set is too big to keep once the written `name=encoded value` is measured. */
   serialize(collapsed: CollapsedInitiatives): string | null {
     const value = JSON.stringify({ viewer: this.viewer, ids: collapsed.ids });
-    return value.length > CollapsedInitiativesCookieLimits.VALUE_LENGTH ||
+    const written = `${CollapsedInitiativesCookie.NAME}=${encodeURIComponent(value)}`;
+    return written.length > CollapsedInitiativesCookieLimits.VALUE_LENGTH ||
       collapsed.ids.length > CollapsedInitiativesCookieLimits.IDS
       ? null
       : value;

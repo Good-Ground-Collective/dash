@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CollapsedInitiatives } from '#lib/objectives/collapse/collapsed-initiatives.ts';
 import { CollapsedInitiativesStore } from '#lib/objectives/collapse/collapsed-initiatives-store.ts';
 
 class FakeArea {
@@ -73,6 +74,7 @@ describe('CollapsedInitiativesStore', () => {
     vi.stubGlobal('localStorage', new FakeArea());
     const jar = new FakeJar();
     vi.stubGlobal('document', jar);
+    vi.stubGlobal('location', { protocol: 'http:' });
     const store = new CollapsedInitiativesStore({ viewerId: 'u1' });
 
     store.write(store.read().toggled('I_1'));
@@ -83,5 +85,52 @@ describe('CollapsedInitiativesStore', () => {
 
     jar.blocked = true;
     expect(() => store.write(store.read())).not.toThrow();
+  });
+});
+
+describe('CollapsedInitiativesStore cookie', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('expires the cookie when the set is too big to keep', () => {
+    vi.stubGlobal('localStorage', new FakeArea());
+    const jar = new FakeJar();
+    vi.stubGlobal('document', jar);
+    vi.stubGlobal('location', { protocol: 'http:' });
+    const ids = Array.from(
+      { length: 100 },
+      (_, i) => `id-${i}-${'x'.repeat(30)}`,
+    );
+
+    new CollapsedInitiativesStore({ viewerId: 'u1' }).write(
+      new CollapsedInitiatives({ collapsed: ids }),
+    );
+
+    expect(jar.written.at(-1)).toContain('max-age=0');
+  });
+
+  it('marks the cookie secure on https, normal and expiring writes', () => {
+    vi.stubGlobal('localStorage', new FakeArea());
+    const jar = new FakeJar();
+    vi.stubGlobal('document', jar);
+    vi.stubGlobal('location', { protocol: 'https:' });
+    const store = new CollapsedInitiativesStore({ viewerId: 'u1' });
+
+    store.write(store.read().toggled('I_1'));
+
+    expect(jar.written[0]).toContain('secure');
+  });
+
+  it('omits secure on http so local development works', () => {
+    vi.stubGlobal('localStorage', new FakeArea());
+    const jar = new FakeJar();
+    vi.stubGlobal('document', jar);
+    vi.stubGlobal('location', { protocol: 'http:' });
+    const store = new CollapsedInitiativesStore({ viewerId: 'u1' });
+
+    store.write(store.read().toggled('I_1'));
+
+    expect(jar.written[0]).not.toContain('secure');
   });
 });

@@ -47,3 +47,37 @@ describe('CollapsedInitiativesCookie', () => {
     );
   });
 });
+
+describe('CollapsedInitiativesCookie size', () => {
+  const cookie = new CollapsedInitiativesCookie();
+
+  it('keeps what it writes, once encoded, within a browser cookie', () => {
+    const ids = Array.from({ length: 100 }, (_, i) =>
+      `I_kwDO${i}`.padEnd(20, 'x'),
+    );
+
+    const value = cookie.serialize(
+      new CollapsedInitiatives({ collapsed: ids }),
+    );
+
+    expect(value).not.toBeNull();
+    const written = `${CollapsedInitiativesCookie.NAME}=${encodeURIComponent(value ?? '')}`;
+    expect(written.length).toBeLessThanOrEqual(4096);
+  });
+
+  it('does not write 100 ids of about 34 characters, which encode past a browser cookie', () => {
+    const ids = Array.from({ length: 100 }, (_, i) =>
+      `I_kwDO${i}`.padEnd(34, 'x'),
+    );
+    const encoded = encodeURIComponent(
+      JSON.stringify({ viewer: 'anonymous', ids }),
+    );
+
+    expect(
+      `${CollapsedInitiativesCookie.NAME}=${encoded}`.length,
+    ).toBeGreaterThan(3800);
+    expect(cookie.serialize(new CollapsedInitiatives({ collapsed: ids }))).toBe(
+      null,
+    );
+  });
+});
