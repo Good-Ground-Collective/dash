@@ -120,6 +120,7 @@
       orphans={data.orphans}
       targets={data.everyObjective}
       connectionNotices={false}
+      initialCollapsed={data.collapsedInitiatives}
       {facets}
     />
   </div>

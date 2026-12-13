@@ -26,16 +26,16 @@ describe('BrowserDisclosureStore', () => {
     vi.stubGlobal('localStorage', storage);
     const store = new BrowserDisclosureStore({ key: 'open' });
 
-    store.writeOpenIds(['epic:E_1', 'releases']);
+    store.writeIds(['epic:E_1', 'releases']);
 
-    expect(store.readOpenIds()).toEqual(['epic:E_1', 'releases']);
+    expect(store.readIds()).toEqual(['epic:E_1', 'releases']);
   });
 
   it('starts with nothing expanded', () => {
     vi.stubGlobal('localStorage', new FakeArea());
     const store = new BrowserDisclosureStore({ key: 'open' });
 
-    expect(store.readOpenIds()).toEqual([]);
+    expect(store.readIds()).toEqual([]);
   });
 
   it('treats a stored value it cannot read as nothing expanded', () => {
@@ -44,9 +44,7 @@ describe('BrowserDisclosureStore', () => {
       storage.setItem('open', raw);
       vi.stubGlobal('localStorage', storage);
 
-      expect(new BrowserDisclosureStore({ key: 'open' }).readOpenIds()).toEqual(
-        [],
-      );
+      expect(new BrowserDisclosureStore({ key: 'open' }).readIds()).toEqual([]);
     }
   });
 
@@ -57,9 +55,9 @@ describe('BrowserDisclosureStore', () => {
     const store = new BrowserDisclosureStore({ key: 'open' });
 
     expect(() => {
-      store.writeOpenIds(['releases']);
+      store.writeIds(['releases']);
     }).not.toThrow();
-    expect(store.readOpenIds()).toEqual([]);
+    expect(store.readIds()).toEqual([]);
   });
 
   it('keeps working when the browser has no storage', () => {
@@ -67,8 +65,8 @@ describe('BrowserDisclosureStore', () => {
     const store = new BrowserDisclosureStore({ key: 'open' });
 
     expect(() => {
-      store.writeOpenIds(['releases']);
+      store.writeIds(['releases']);
     }).not.toThrow();
-    expect(store.readOpenIds()).toEqual([]);
+    expect(store.readIds()).toEqual([]);
   });
 });

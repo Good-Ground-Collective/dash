@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
   import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
   import type { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
+  import { CollapsedInitiatives } from '#lib/objectives/collapse/collapsed-initiatives.ts';
+  import { CollapsedInitiativesStore } from '#lib/objectives/collapse/collapsed-initiatives-store.ts';
   import { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
   import {
     type ObjectivesState,
@@ -21,6 +24,7 @@
     connectionNotices = true,
     facets,
     lead = false,
+    initialCollapsed = [],
   }: {
     objectives: ObjectivesState;
     orphans: OrphanedObjective[];
@@ -31,6 +35,8 @@
     facets?: ObjectiveFacets;
     /** Marks the first objective as the one to start with; Home's Today's focus sets it. */
     lead?: boolean;
+    /** The initiatives the server read as folded, so the first render matches the browser's memory. */
+    initialCollapsed?: string[];
   } = $props();
 
   let moveTargets = $derived(OrphanTargets.from(targets));
@@ -39,6 +45,26 @@
 
   let view = $derived(new ObjectivesView({ state: objectives, facets }));
   let disclosure = $state(new ObjectiveDisclosure());
+
+  let store = $derived(
+    new CollapsedInitiativesStore({ viewerId: page.data.viewer?.id }),
+  );
+  let remembered = $state<CollapsedInitiatives | null>(null);
+  let collapsed = $derived(
+    remembered ?? new CollapsedInitiatives({ collapsed: initialCollapsed }),
+  );
+
+  onMount(() => {
+    const stored = store.read();
+    if (stored.ids.length === 0) return;
+    remembered = stored;
+    store.write(stored);
+  });
+
+  function toggleInitiative(id: string): void {
+    remembered = collapsed.toggled(id);
+    store.write(remembered);
+  }
 </script>
 
 {#if connectionNotices}
@@ -71,6 +97,8 @@
         {initiative}
         lead={lead && index === 0}
         {disclosure}
+        collapsed={collapsed.isCollapsed(initiative.row.id)}
+        ontogglecollapsed={() => toggleInitiative(initiative.row.id)}
         ontoggle={(id) => (disclosure = disclosure.toggled(id))}
       />
     {/each}

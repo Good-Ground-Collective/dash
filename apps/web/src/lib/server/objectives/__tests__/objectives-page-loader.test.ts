@@ -22,8 +22,10 @@ class ObjectivesVisit {
   private readonly viewer: Viewer | null;
   private readonly answers: Record<string, () => Response>;
   private readonly search: string;
+  private readonly cookie: string | undefined;
 
   constructor(props: {
+    cookie?: string | undefined;
     viewer: Viewer | null;
     answers?: Record<string, () => Response>;
     search?: string;
@@ -31,11 +33,13 @@ class ObjectivesVisit {
     this.viewer = props.viewer;
     this.answers = props.answers ?? {};
     this.search = props.search ?? '';
+    this.cookie = props.cookie;
   }
 
   get event(): ObjectivesPageLoadEvent {
     return {
       url: new URL(`http://localhost/objectives${this.search}`),
+      cookies: { get: () => this.cookie },
       parent: async () => ({ viewer: this.viewer, recoveryCodes: null }),
       fetch: async (input) => {
         const url = new URL(String(input));
@@ -128,6 +132,7 @@ describe('MissionControlObjectivesPageLoader', () => {
       },
       orphans: [],
       githubConnections: { status: 'failed' },
+      collapsedInitiatives: [],
     });
     expect(new Set(visit.objectiveQueries)).toEqual(
       new Set(['?status=active', '?status=active%2Cparked%2Cdone']),
@@ -143,6 +148,7 @@ describe('MissionControlObjectivesPageLoader', () => {
       everyObjective: { status: 'failed' },
       orphans: [],
       githubConnections: { status: 'failed' },
+      collapsedInitiatives: [],
     });
   });
 
@@ -267,5 +273,29 @@ describe('MissionControlObjectivesPageLoader GitHub connections', () => {
 
     expect(data.githubConnections).toEqual({ status: 'failed' });
     expect(data.objectives.status).toBe('loaded');
+  });
+});
+
+describe('MissionControlObjectivesPageLoader collapsed initiatives', () => {
+  const answers = { '/objectives': () => Response.json(objectives) };
+
+  async function collapsed(cookie: string | undefined): Promise<string[]> {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const visit = new ObjectivesVisit({ viewer: ada, answers, cookie });
+    return (await loader.load(visit.event)).collapsedInitiatives;
+  }
+
+  it('hands the page what this viewer folded away', async () => {
+    const cookie = JSON.stringify({ viewer: 'u1', ids: ['I_1', 'I_2'] });
+
+    expect(await collapsed(cookie)).toEqual(['I_1', 'I_2']);
+  });
+
+  it('reads everything expanded with no cookie, a bad one, or another viewer’s', async () => {
+    expect(await collapsed(undefined)).toEqual([]);
+    expect(await collapsed('{not json')).toEqual([]);
+    expect(
+      await collapsed(JSON.stringify({ viewer: 'u2', ids: ['I_1'] })),
+    ).toEqual([]);
   });
 });

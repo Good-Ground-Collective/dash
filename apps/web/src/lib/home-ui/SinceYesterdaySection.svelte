@@ -17,12 +17,12 @@
   let disclosure = $state(new ObjectiveDisclosure());
 
   onMount(() => {
-    disclosure = new ObjectiveDisclosure({ open: store.readOpenIds() });
+    disclosure = new ObjectiveDisclosure({ open: store.readIds() });
   });
 
   function toggle(id: string): void {
     disclosure = disclosure.toggled(id);
-    store.writeOpenIds(disclosure.openIds);
+    store.writeIds(disclosure.openIds);
   }
 </script>
 

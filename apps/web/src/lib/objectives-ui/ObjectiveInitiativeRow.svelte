@@ -11,19 +11,42 @@
     initiative,
     disclosure,
     ontoggle,
+    collapsed,
+    ontogglecollapsed,
     lead = false,
   }: {
     initiative: InitiativeEntry;
     disclosure: ObjectiveDisclosure;
     ontoggle: (id: string) => void;
+    /** Whether the person folded this initiative's epics away. */
+    collapsed: boolean;
+    ontogglecollapsed: () => void;
     lead?: boolean;
   } = $props();
 
   let row = $derived(initiative.row);
+  let hasEpics = $derived(initiative.epics.length > 0);
+  let epicsId = $derived(`epics-${row.id}`);
 </script>
 
 <li class="initiative" data-objective={row.id} data-lead={lead || undefined}>
   <div class="head">
+    {#if hasEpics}
+      <button
+        type="button"
+        class="toggle"
+        aria-expanded={!collapsed}
+        aria-controls={collapsed ? undefined : epicsId}
+        onclick={ontogglecollapsed}
+      >
+        <span class="chevron" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+        <span class="visually-hidden">
+          {collapsed ? 'Show' : 'Hide'} epics in {row.title}
+        </span>
+      </button>
+    {:else}
+      <span class="toggle-slot" aria-hidden="true"></span>
+    {/if}
     <div class="text">
       <h3>
         <a href={`/objectives/${encodeURIComponent(row.id)}`}>{row.title}</a>
@@ -38,8 +61,13 @@
       source={row.sourceLabel}
     />
   </div>
-  {#if initiative.epics.length > 0}
-    <ul class="epics" aria-label={`Epics in ${row.title}`}>
+  {#if hasEpics}
+    <ul
+      class="epics"
+      id={epicsId}
+      hidden={collapsed}
+      aria-label={`Epics in ${row.title}`}
+    >
       {#each initiative.epics as epic (epic.row.id)}
         <ObjectiveEpicRow
           {epic}
@@ -69,13 +97,49 @@
     border-top: var(--border-divider) solid var(--line-divider);
   }
 
+  .initiative {
+    --caret-column: 14px;
+    --column-gap: 20px;
+  }
+
   .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px 32px;
+    grid-template-columns: var(--caret-column) minmax(0, 1fr) 44px 32px;
     align-items: center;
-    column-gap: 20px;
+    column-gap: var(--column-gap);
     padding: var(--space-4) var(--space-4) var(--space-4)
       var(--density-row-inline);
+  }
+
+  .toggle,
+  .toggle-slot {
+    grid-column: 1;
+  }
+
+  .toggle {
+    position: relative;
+    display: grid;
+    align-self: stretch;
+    align-items: center;
+    min-width: 0;
+    min-height: var(--touch-target);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--column-gap) * -1) 0 calc(var(--density-row-inline) * -1);
+  }
+
+  .chevron {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2xs);
+    color: var(--ink-muted);
   }
 
   .text {
@@ -97,6 +161,10 @@
 
   h3 a:hover {
     text-decoration: underline;
+  }
+
+  .epics[hidden] {
+    display: none;
   }
 
   .epics {
@@ -121,9 +189,13 @@
   }
 
   @media (width <= 30rem) {
+    .initiative {
+      --caret-column: 16px;
+      --column-gap: 12px;
+    }
+
     .head {
-      grid-template-columns: minmax(0, 1fr) 30px 20px;
-      column-gap: 12px;
+      grid-template-columns: var(--caret-column) minmax(0, 1fr) 30px 20px;
     }
   }
 

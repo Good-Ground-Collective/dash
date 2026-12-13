@@ -33,6 +33,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'objectives-remembered-filter', port: 4365 },
   { name: 'objectives-filter', port: 4367 },
   { name: 'objectives-jira', port: 4368 },
+  { name: 'objectives-collapse', port: 4371 },
   { name: 'status-mapping', port: 4381 },
   { name: 'settings-phone', port: 4366 },
   { name: 'time-zone', port: 4332 },

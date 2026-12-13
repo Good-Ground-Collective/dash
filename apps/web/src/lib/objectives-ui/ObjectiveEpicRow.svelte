@@ -65,7 +65,7 @@
 
 <style>
   .epic {
-    --caret-column: 10px;
+    --caret-column: 16px;
     --column-gap: 12px;
 
     border-top: var(--border-hairline) solid var(--faint);
