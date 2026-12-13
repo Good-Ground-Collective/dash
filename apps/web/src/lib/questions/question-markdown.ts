@@ -14,13 +14,18 @@ export interface QuestionParts {
 
 /**
  * A question as a person reads it: the line that asks, then the detail under it. The asking line
- * is the first line of text when it is short. A longer one is all detail, as a whole paragraph
+ * is the first line of text, or a heading, when it is short. A longer one is all detail, as a whole paragraph
  * in a heading's weight is hard to read.
  */
 export class QuestionMarkdown {
   static read(source: string): QuestionParts {
     const blocks = ContextMarkdown.parse(source);
     const [first, ...rest] = blocks;
+    if (first?.kind === 'heading') {
+      return QuestionMarkdown.plain(first.children).length > leadLimit
+        ? { lead: null, body: blocks }
+        : { lead: first.children, body: rest };
+    }
     if (first?.kind !== 'paragraph') return { lead: null, body: blocks };
 
     const end = first.children.findIndex(({ kind }) => kind === 'break');
@@ -56,7 +61,7 @@ export class QuestionMarkdown {
       case 'heading':
         return [QuestionMarkdown.plain(block.children)];
       case 'code-block':
-        return [block.text];
+        return [block.text.replaceAll(/\s+/gu, ' ').trim()];
       case 'task-list':
         return block.items.map(({ children }) =>
           QuestionMarkdown.plain(children),

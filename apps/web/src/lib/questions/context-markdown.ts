@@ -5,8 +5,8 @@ import type {
 
 const bulletLine = /^\s*[-*+]\s+(.*)$/u;
 const numberedLine = /^\s*(\d{1,3})[.)]\s+(.*)$/u;
-const headingLine = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/u;
-const fenceLine = /^ {0,3}(`{3,}|~{3,})/u;
+const headingLine = /^ {0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/u;
+const fenceLine = /^ {0,3}(?:(`{3,})(?![^`]*`)|(~{3,}))/u;
 const taskItem = /^\[([ xX])\]\s+(.*)$/su;
 const inlineToken =
   /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\*\*(\S(?:[\s\S]*?\S)?)\*\*|(?<![\w*])\*(?![\s*])([\s\S]*?\S)\*(?![\w*])|(?<![\w_])_(?![\s_])([\s\S]*?\S)_(?![\w_])|\[([^\]]+)\]\(([^)\s]+)\)/gu;
@@ -41,14 +41,17 @@ export class ContextMarkdown {
         fence.lines.push(line);
       } else if (opening !== null) {
         flush();
-        fence = { marker: opening[1] ?? '```', lines: [] };
+        fence = { marker: opening[1] ?? opening[2] ?? '```', lines: [] };
       } else if (heading !== null) {
         flush();
-        blocks.push({
-          kind: 'heading',
-          level: (heading[1] ?? '#').length,
-          children: ContextMarkdown.inline(heading[2] ?? ''),
-        });
+        const text = (heading[2] ?? '').trim();
+        if (text !== '') {
+          blocks.push({
+            kind: 'heading',
+            level: (heading[1] ?? '#').length,
+            children: ContextMarkdown.inline(text),
+          });
+        }
       } else {
         prose.push(line);
       }

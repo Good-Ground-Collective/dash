@@ -2,7 +2,7 @@
   import type { ContextBlock } from '#lib/questions/context-markdown-types.ts';
   import ContextInline from '#lib/questions-ui/ContextInline.svelte';
 
-  /** An agent's paragraphs, headings, lists and code blocks, spaced apart. Headings carry the heading role rather than an h element, so text from outside never breaks the page's own heading outline. The `context-blocks` data-part marks the block list; the objective profile e2e driver measures its children, so keep that hook. */
+  /** An agent's paragraphs, headings, lists and code blocks, spaced apart. Headings are styled paragraphs with no heading role, so text from outside never joins the page's own heading outline. The `context-blocks` data-part marks the block list; the objective profile e2e driver measures its children, so keep that hook. */
   let { blocks }: { blocks: readonly ContextBlock[] } = $props();
 </script>
 
@@ -11,7 +11,7 @@
     {#if block.kind === 'paragraph'}
       <p><ContextInline runs={block.children} /></p>
     {:else if block.kind === 'heading'}
-      <p class="heading" role="heading" aria-level={block.level}>
+      <p class="heading">
         <ContextInline runs={block.children} />
       </p>
     {:else if block.kind === 'code-block'}
@@ -20,8 +20,10 @@
       <ul class="tasks">
         {#each block.items as task, position (position)}
           <li class="task">
-            <input type="checkbox" checked={task.checked} disabled />
-            <span><ContextInline runs={task.children} /></span>
+            <label>
+              <input type="checkbox" checked={task.checked} disabled />
+              <span><ContextInline runs={task.children} /></span>
+            </label>
           </li>
         {/each}
       </ul>
@@ -83,7 +85,7 @@
     list-style: none;
   }
 
-  .task {
+  .task label {
     display: flex;
     gap: var(--space-2);
     align-items: baseline;
