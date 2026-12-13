@@ -7,7 +7,7 @@ import type { z } from 'zod';
 
 import { JsonSizeBound } from '#src/platform/services/json-size-bound/json-size-bound.ts';
 
-export const envelopeCapStepBytes = 64 * 1024;
+const envelopeCapStepBytes = 64 * 1024;
 
 /**
  * The most bytes of unknown fields an envelope may carry beyond what its schema keeps. Small fields
@@ -47,6 +47,9 @@ export interface TooLargeEnvelope {
 
 /** Sizes an envelope against the per-envelope cap and the unknown-field budget. */
 export class MailboxEnvelopeSize {
+  /** The step the per-envelope cap is rounded up to. */
+  static readonly CAP_STEP_BYTES = envelopeCapStepBytes;
+
   static bytes(value: JsonEnvelope | KeptEnvelope): number {
     return Buffer.byteLength(JSON.stringify(value));
   }
