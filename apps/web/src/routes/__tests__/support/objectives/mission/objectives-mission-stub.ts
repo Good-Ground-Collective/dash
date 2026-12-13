@@ -139,6 +139,7 @@ export class ObjectivesMissionStub {
       harness: 'claude-code',
       repository: 'orchard/sync',
       reportedAt: new Date(Date.now() - 60_000).toISOString(),
+      receivedAt: new Date(Date.now() - 59_000).toISOString(),
       stop:
         this.stop === null
           ? null

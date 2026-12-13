@@ -18,6 +18,12 @@ afterEach(async () => {
   await served.stop();
 });
 
+const storedWindowSlackMs = 1000;
+
+const receivedAtSchema = z.object({
+  mission: z.object({ receivedAt: z.coerce.date() }),
+});
+
 const widgetsEpic = {
   nodeId: 'epicNode',
   url: 'https://github.com/example/widgets/issues/662',
@@ -83,6 +89,7 @@ describe('GET /objectives/:id/mission no snapshot', () => {
 describe('GET /objectives/:id/mission matching', () => {
   it('answers the snapshot of a GitHub epic in its repository', async () => {
     await served.trackObjectives({ provider: 'github', epics: [widgetsEpic] });
+    const before = Date.now() - storedWindowSlackMs;
     const report = await served.keepStatus({
       changes: { repository: 'example/widgets' },
     });
@@ -98,13 +105,21 @@ describe('GET /objectives/:id/mission matching', () => {
           harness: 'claude-code',
           repository: 'example/widgets',
           reportedAt: '2026-12-05T10:00:00.000Z',
+          receivedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
           status: report.payload.status,
           stop: null,
         },
       },
     });
+    const { receivedAt } = receivedAtSchema.parse(response.body).mission;
+    expect(receivedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(receivedAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + storedWindowSlackMs,
+    );
   });
+});
 
+describe('GET /objectives/:id/mission matching projects', () => {
   it('answers the newest snapshot of a GitHub Project among its owner’s repositories', async () => {
     await served.trackObjectives({
       provider: 'github',

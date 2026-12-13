@@ -21,6 +21,9 @@ export const objectiveMissionSchema = missionStatus.payload
     reportedAt: z.iso
       .datetime({ offset: true })
       .describe('When the snapshot was taken, as the forwarder emitted it.'),
+    receivedAt: z.iso
+      .datetime({ offset: true })
+      .describe('When Mission Control received the snapshot.'),
     stop: objectiveMissionStopSchema
       .nullable()
       .describe(
