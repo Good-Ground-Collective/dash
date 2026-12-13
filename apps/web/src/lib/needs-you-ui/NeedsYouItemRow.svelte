@@ -86,9 +86,9 @@
       </a>
     </p>
     {#if NeedsYouItemKinds.mention(item)}
-      <DismissMention {item} />
+      <div class="dismiss-slot"><DismissMention {item} /></div>
     {:else if NeedsYouItemKinds.request(item)}
-      <DismissRequest {item} />
+      <div class="dismiss-slot"><DismissRequest {item} /></div>
     {/if}
   </div>
 </li>
@@ -181,6 +181,10 @@
 
     .session-link {
       margin-inline-start: auto;
+    }
+
+    .dismiss-slot {
+      margin-top: calc(var(--touch-target) / 2 - var(--space-1));
     }
   }
 

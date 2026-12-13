@@ -41,9 +41,8 @@
   }
 
   @media (width < 40rem) {
-    .dismissal {
-      justify-items: end;
-      margin-top: calc(var(--touch-target) / 2);
+    .dismiss {
+      justify-self: end;
     }
   }
 
