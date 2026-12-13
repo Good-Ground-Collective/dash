@@ -1,0 +1,73 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { z } from 'zod';
+
+const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let missionControl = '';
+
+class Objectives {
+  static async connectPopulated(): Promise<void> {
+    for (const stub of ['scenario?name=linked', 'feed?name=populated']) {
+      await page.request.post(
+        `${missionControl}/integrations/github/__stub/${stub}`,
+      );
+    }
+    await page.request.post(
+      `${missionControl}/objectives/__stub/scenario?name=populated`,
+    );
+  }
+
+  static panel(): Locator {
+    return page.getByRole('region', { name: 'Today’s focus' });
+  }
+
+  static epics(initiative: string): Locator {
+    return page.getByRole('list', { name: `Epics in ${initiative}` });
+  }
+}
+
+test.beforeAll(async ({ browser, baseURL }, testInfo) => {
+  missionControl = projectSettingsSchema.parse(
+    testInfo.project.metadata,
+  ).missionControlUrl;
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  page = await context.newPage();
+  await page.request.post(`${missionControl}/api/auth/__stub/reset`);
+  await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+  await Objectives.connectPopulated();
+});
+
+test('an initiative folds its epics away, keeps its title, and stays folded after a reload', async () => {
+  await page.goto('/');
+  const fold = Objectives.panel().getByRole('button', {
+    name: 'Hide epics in Public launch',
+  });
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+
+  await fold.click();
+
+  await expect(Objectives.epics('Public launch')).toBeHidden();
+  await expect(
+    Objectives.panel().getByRole('link', { name: /^Public launch/u }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    Objectives.panel().getByRole('button', {
+      name: 'Show epics in Public launch',
+    }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  await expect(Objectives.epics('Public launch')).toBeHidden();
+
+  await page.goto('/objectives');
+  await expect(
+    page.getByRole('button', { name: 'Show epics in Public launch' }),
+  ).toHaveAttribute('aria-expanded', 'false');
+
+  await page
+    .getByRole('button', { name: 'Show epics in Public launch' })
+    .click();
+  await expect(Objectives.epics('Public launch')).toBeVisible();
+});
