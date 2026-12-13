@@ -3,8 +3,8 @@
   import { page } from '$app/state';
   import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
   import type { ObjectiveFacets } from '#lib/objectives/facets/objective-facets.ts';
-  import { BrowserDisclosureStore } from '#lib/home/browser-disclosure-store.ts';
   import { CollapsedInitiatives } from '#lib/objectives/collapse/collapsed-initiatives.ts';
+  import { CollapsedInitiativesStore } from '#lib/objectives/collapse/collapsed-initiatives-store.ts';
   import { ObjectiveDisclosure } from '#lib/objectives/objective-disclosure.ts';
   import {
     type ObjectivesState,
@@ -44,19 +44,17 @@
   let disclosure = $state(new ObjectiveDisclosure());
 
   let store = $derived(
-    new BrowserDisclosureStore({
-      key: `dash:objectives:collapsed-initiatives:${page.data.viewer?.id ?? 'anonymous'}`,
-    }),
+    new CollapsedInitiativesStore({ viewerId: page.data.viewer?.id }),
   );
   let collapsed = $state(new CollapsedInitiatives());
 
   onMount(() => {
-    collapsed = new CollapsedInitiatives({ collapsed: store.readIds() });
+    collapsed = store.read();
   });
 
   function toggleInitiative(id: string): void {
     collapsed = collapsed.toggled(id);
-    store.writeIds(collapsed.ids);
+    store.write(collapsed);
   }
 </script>
 
@@ -91,7 +89,7 @@
         lead={lead && index === 0}
         {disclosure}
         collapsed={collapsed.isCollapsed(initiative.row.id)}
-        oncollapse={() => toggleInitiative(initiative.row.id)}
+        ontogglecollapsed={() => toggleInitiative(initiative.row.id)}
         ontoggle={(id) => (disclosure = disclosure.toggled(id))}
       />
     {/each}

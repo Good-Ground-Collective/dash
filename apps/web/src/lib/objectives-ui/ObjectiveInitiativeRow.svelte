@@ -12,7 +12,7 @@
     disclosure,
     ontoggle,
     collapsed,
-    oncollapse,
+    ontogglecollapsed,
     lead = false,
   }: {
     initiative: InitiativeEntry;
@@ -20,7 +20,7 @@
     ontoggle: (id: string) => void;
     /** Whether the person folded this initiative's epics away. */
     collapsed: boolean;
-    oncollapse: () => void;
+    ontogglecollapsed: () => void;
     lead?: boolean;
   } = $props();
 
@@ -37,7 +37,7 @@
         class="toggle"
         aria-expanded={!collapsed}
         aria-controls={collapsed ? undefined : epicsId}
-        onclick={oncollapse}
+        onclick={ontogglecollapsed}
       >
         <span class="chevron" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
         <span class="visually-hidden">
@@ -197,7 +197,6 @@
 
     .head {
       grid-template-columns: minmax(0, 1fr) 30px 20px;
-      column-gap: var(--column-gap);
     }
 
     .head.foldable {

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { phone, TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -73,37 +74,42 @@ test('an initiative folds its epics away, keeps its title, and stays folded afte
 });
 
 test('at 390px the toggle hit area is at least 44px wide and stops at the title link', async () => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(phone);
   await page.goto('/objectives');
   const toggle = page
     .getByRole('button', { name: /epics in Public launch$/u })
     .first();
   const link = page.getByRole('link', { name: /^Public launch/u }).first();
   await expect(toggle).toBeVisible();
-  const box = await toggle.boundingBox();
+
+  const toggleBox = await toggle.boundingBox();
   const linkBox = await link.boundingBox();
-  if (box === null || linkBox === null) {
+  if (toggleBox === null || linkBox === null) {
     throw new Error('toggle or link not laid out');
   }
-  const y = box.y + box.height / 2;
-  const hit = await page.evaluate(
-    ({ x0, x1, yy, cx }) => {
-      const button = document.elementFromPoint(cx, yy)?.closest('button');
-      const target = button?.getAttribute('aria-controls') ?? null;
-      let min = Number.POSITIVE_INFINITY;
-      let max = Number.NEGATIVE_INFINITY;
-      for (let x = Math.max(0, x0); x < x1; x += 1) {
-        const el = document.elementFromPoint(x, yy);
-        if (el?.closest('button')?.getAttribute('aria-controls') === target) {
-          min = Math.min(min, x);
-          max = Math.max(max, x);
+  const rowMiddle = toggleBox.y + toggleBox.height / 2;
+  const toggleCentre = toggleBox.x + toggleBox.width / 2;
+  const scanEnd = linkBox.x;
+  const hitWidth = await page.evaluate(
+    ({ scanEnd: end, rowMiddle: y, toggleCentre: centre }) => {
+      const owner = document
+        .elementFromPoint(centre, y)
+        ?.closest('button')
+        ?.getAttribute('aria-controls');
+      let first = Number.POSITIVE_INFINITY;
+      let last = Number.NEGATIVE_INFINITY;
+      for (let x = 0; x < end; x += 1) {
+        const hit = document.elementFromPoint(x, y)?.closest('button');
+        if (owner != null && hit?.getAttribute('aria-controls') === owner) {
+          first = Math.min(first, x);
+          last = Math.max(last, x);
         }
       }
-      const atLink = document.elementFromPoint(x1 + 1, yy);
-      return { width: max - min + 1, link: atLink?.closest('a') !== null };
+      return last < first ? 0 : last - first + 1;
     },
-    { x0: 0, x1: linkBox.x, yy: y, cx: box.x + box.width / 2 },
+    { scanEnd, rowMiddle, toggleCentre },
   );
-  expect(hit.width).toBeGreaterThanOrEqual(44);
-  expect(hit.link).toBe(true);
+
+  expect(hitWidth).toBeGreaterThanOrEqual(44);
+  await TapTargets.expectLeavesNeighbourClickable(toggle, link);
 });

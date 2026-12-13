@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ToggledIdSet } from '#lib/disclosure/toggled-id-set.ts';
 
 export const objectiveDisclosurePropsSchema = z.object({
   open: z.array(z.string()).default([]),
@@ -10,25 +11,24 @@ export type ObjectiveDisclosureProps = z.input<
 
 /** Which collapsible objective and Since yesterday items are expanded, by id. Everything starts collapsed, so a long plan or a busy day still reads at a glance. */
 export class ObjectiveDisclosure {
-  private readonly open: ReadonlySet<string>;
+  private readonly set: ToggledIdSet;
 
   constructor(props: ObjectiveDisclosureProps = {}) {
-    this.open = new Set(objectiveDisclosurePropsSchema.parse(props).open);
+    this.set = new ToggledIdSet({
+      ids: objectiveDisclosurePropsSchema.parse(props).open,
+    });
   }
 
   get openIds(): string[] {
-    return [...this.open];
+    return this.set.ids;
   }
 
   isOpen(id: string): boolean {
-    return this.open.has(id);
+    return this.set.has(id);
   }
 
   /** A new disclosure with `id` flipped, leaving every other item as it was. */
   toggled(id: string): ObjectiveDisclosure {
-    const open = new Set(this.open);
-    if (open.has(id)) open.delete(id);
-    else open.add(id);
-    return new ObjectiveDisclosure({ open: [...open] });
+    return new ObjectiveDisclosure({ open: this.set.toggled(id).ids });
   }
 }

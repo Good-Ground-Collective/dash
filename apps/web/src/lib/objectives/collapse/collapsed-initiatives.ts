@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ToggledIdSet } from '#lib/disclosure/toggled-id-set.ts';
 
 export const collapsedInitiativesPropsSchema = z.object({
   collapsed: z.array(z.string()).default([]),
@@ -10,27 +11,24 @@ export type CollapsedInitiativesProps = z.input<
 
 /** Which initiatives a person folded away, by id. Everything starts expanded, so nothing disappears until they choose. */
 export class CollapsedInitiatives {
-  private readonly collapsed: ReadonlySet<string>;
+  private readonly set: ToggledIdSet;
 
   constructor(props: CollapsedInitiativesProps = {}) {
-    this.collapsed = new Set(
-      collapsedInitiativesPropsSchema.parse(props).collapsed,
-    );
+    this.set = new ToggledIdSet({
+      ids: collapsedInitiativesPropsSchema.parse(props).collapsed,
+    });
   }
 
   get ids(): string[] {
-    return [...this.collapsed];
+    return this.set.ids;
   }
 
   isCollapsed(id: string): boolean {
-    return this.collapsed.has(id);
+    return this.set.has(id);
   }
 
   /** A new set with `id` flipped, leaving every other initiative as it was. */
   toggled(id: string): CollapsedInitiatives {
-    const collapsed = new Set(this.collapsed);
-    if (collapsed.has(id)) collapsed.delete(id);
-    else collapsed.add(id);
-    return new CollapsedInitiatives({ collapsed: [...collapsed] });
+    return new CollapsedInitiatives({ collapsed: this.set.toggled(id).ids });
   }
 }

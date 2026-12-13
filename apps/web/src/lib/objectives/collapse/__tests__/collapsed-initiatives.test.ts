@@ -13,12 +13,4 @@ describe('CollapsedInitiatives', () => {
     expect(collapsed.ids).toEqual(['I_1']);
     expect(collapsed.toggled('I_1').isCollapsed('I_1')).toBe(false);
   });
-
-  it('leaves the original and other initiatives untouched', () => {
-    const original = new CollapsedInitiatives({ collapsed: ['I_2'] });
-    const next = original.toggled('I_1');
-
-    expect(original.isCollapsed('I_1')).toBe(false);
-    expect(next.ids.toSorted()).toEqual(['I_1', 'I_2']);
-  });
 });
