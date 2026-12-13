@@ -14,8 +14,8 @@ export interface QuestionParts {
 
 /**
  * A question as a person reads it: the line that asks, then the detail under it. The asking line
- * is the first line of text, or a heading, when it is short. A longer one is all detail, as a whole paragraph
- * in a heading's weight is hard to read.
+ * is the first line of text, or a heading, when it is short. A longer one is all detail, as a
+ * whole paragraph in a heading's weight is hard to read.
  */
 export class QuestionMarkdown {
   static read(source: string): QuestionParts {
