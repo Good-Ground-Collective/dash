@@ -17,6 +17,7 @@ export const missionInitiativeId = 'PVT_launch';
 const scenarioSchema = z.enum([
   'none',
   'running',
+  'stale',
   'waiting',
   'unlisted',
   'complete',
@@ -34,7 +35,7 @@ const epic = { id: '41', title: 'Sync queue' };
 
 /**
  * The mission `ObjectivesStub` serves over the Sign-in with passkeys epic. `POST /objectives/__stub/mission?name=`
- * picks `none`, `running`, `waiting` (a held pull request waits on you, with the wave boundary question open from
+ * picks `none`, `running`, `stale` (the running mission, last reported four minutes ago), `waiting` (a held pull request waits on you, with the wave boundary question open from
  * its session) `unlisted` (the `waiting` mission plus an item whose action Dash has no words for, with a 183-character `owner/repo#n` id from another repository) or `complete`. `initiative` instead runs a mission over the Public launch initiative, and the epic then has none. `POST /objectives/__stub/mission-updated` publishes the `mission.updated` live event,
  * `POST /objectives/:id/mission/stop` queues a stop like Mission Control, `POST /objectives/__stub/mission-stop-delivered` marks it delivered, and `POST /objectives/__stub/mission-stop-expired` marks it expired.
  */
@@ -134,12 +135,13 @@ export class ObjectivesMissionStub {
       ? MissionStubItems.initiative()
       : ObjectivesMissionStub.buckets(this.scenario);
     const complete = this.scenario === 'complete';
+    const reportAge = this.scenario === 'stale' ? 4 * 60_000 : 60_000;
     return {
       sessionId: missionSessionId,
       harness: 'claude-code',
       repository: 'orchard/sync',
-      reportedAt: new Date(Date.now() - 60_000).toISOString(),
-      receivedAt: new Date(Date.now() - 59_000).toISOString(),
+      reportedAt: new Date(Date.now() - reportAge).toISOString(),
+      receivedAt: new Date(Date.now() - reportAge).toISOString(),
       stop:
         this.stop === null
           ? null
@@ -168,12 +170,23 @@ export class ObjectivesMissionStub {
         cycles: [],
         crossEpicEdges: [],
         warnings: [],
+        run: {
+          goAhead: {
+            givenAt: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
+            trustedLogins: [],
+            baseBranch: 'main',
+            bases: {},
+            subset: null,
+          },
+          settled: [],
+        },
       },
     };
   }
 
   private static next(scenario: MissionScenario): string[] {
-    if (scenario === 'running') return ['merge', 'remediate', 'start'];
+    if (scenario === 'running' || scenario === 'stale')
+      return ['merge', 'remediate', 'start'];
     if (scenario === 'initiative') return ['merge', 'start'];
     if (scenario === 'waiting') return [];
     return [];

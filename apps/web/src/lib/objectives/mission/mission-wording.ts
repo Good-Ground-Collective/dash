@@ -13,7 +13,12 @@ import { QualifiedIssueId } from '#lib/objectives/mission/qualified-issue-id.ts'
 
 export type MissionBucketKey = (typeof missionBuckets)[number];
 
-export type MissionState = 'running' | 'waiting' | 'complete';
+export const missionStates = ['running', 'waiting', 'complete'] as const;
+
+export type MissionState = (typeof missionStates)[number];
+
+/** A run's status as the header shows it: a mission state, or `silent` once the run has stopped reporting. */
+export type MissionHealthStatus = MissionState | 'silent';
 
 /** Where a request to stop the mission stands: none made, asked for, written to the session's inbox, or given up on after waiting too long. */
 export type MissionStopState = 'none' | 'requested' | 'delivered' | 'expired';
@@ -38,17 +43,19 @@ const bucketTones = {
   done: 'ok',
 } satisfies Record<MissionBucketKey, AgentTone>;
 
-const stateLabels = {
+const healthLabels = {
   running: 'Running',
   waiting: 'Waiting on you',
   complete: 'Complete',
-} satisfies Record<MissionState, string>;
+  silent: 'Stopped reporting',
+} satisfies Record<MissionHealthStatus, string>;
 
-const stateTones = {
+const healthTones = {
   running: 'ok',
   waiting: 'warn',
   complete: 'ok',
-} satisfies Record<MissionState, AgentTone>;
+  silent: 'bad',
+} satisfies Record<MissionHealthStatus, AgentTone>;
 
 const stopLabels = {
   none: 'Stop mission',
@@ -149,12 +156,12 @@ export class MissionWording {
     return bucketTones[key];
   }
 
-  static stateLabel(state: MissionState): string {
-    return stateLabels[state];
+  static healthLabel(status: MissionHealthStatus): string {
+    return healthLabels[status];
   }
 
-  static stateTone(state: MissionState): AgentTone {
-    return stateTones[state];
+  static healthTone(status: MissionHealthStatus): AgentTone {
+    return healthTones[status];
   }
 
   /** The button's words for `none`, and the status once a stop was asked for. “Stop expired” is a status, and the button is offered again. Never “Stopped”: Dash asks, and the orchestrator stops by itself. */
