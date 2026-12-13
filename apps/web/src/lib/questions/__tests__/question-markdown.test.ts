@@ -66,3 +66,29 @@ describe('QuestionMarkdown', () => {
     expect(body).toContain('data-struck="true"');
   });
 });
+
+describe('QuestionMarkdown headings and summaries', () => {
+  it('takes a short opening heading as the lead and the summary', () => {
+    const source = '## Deploy now?\n\nIt ships all.';
+
+    expect(QuestionMarkdown.read(source)).toEqual({
+      lead: [{ kind: 'text', text: 'Deploy now?' }],
+      body: [
+        {
+          kind: 'paragraph',
+          children: [{ kind: 'text', text: 'It ships all.' }],
+        },
+      ],
+    });
+    expect(QuestionMarkdown.summary(source)).toBe('Deploy now?');
+  });
+
+  it('sums up task lists, code blocks and headings on one line when there is no lead', () => {
+    expect(
+      QuestionMarkdown.summary('- [ ] one\n- [x] two\n\n```\na\nb\n```'),
+    ).toBe('one two a b');
+    expect(
+      QuestionMarkdown.summary(`${'long '.repeat(50)}\n\n## Then this`),
+    ).toContain(' Then this');
+  });
+});

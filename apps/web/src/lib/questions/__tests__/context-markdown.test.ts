@@ -169,3 +169,121 @@ describe('ContextBody', () => {
     expect(html).toContain('&lt;b>bold&lt;/b>');
   });
 });
+
+describe('ContextMarkdown GitHub bodies', () => {
+  it('reads ATX headings at their level, closing the paragraph before them', () => {
+    expect(
+      ContextMarkdown.parse('Intro\n## Problem *Statement* ##\nBody.\n#nope'),
+    ).toEqual([
+      { kind: 'paragraph', children: [{ kind: 'text', text: 'Intro' }] },
+      {
+        kind: 'heading',
+        level: 2,
+        children: [
+          { kind: 'text', text: 'Problem ' },
+          { kind: 'emphasis', children: [{ kind: 'text', text: 'Statement' }] },
+        ],
+      },
+      {
+        kind: 'paragraph',
+        children: [
+          { kind: 'text', text: 'Body.' },
+          { kind: 'break' },
+          { kind: 'text', text: '#nope' },
+        ],
+      },
+    ]);
+  });
+
+  it('reads a task list with each box ticked or not', () => {
+    expect(ContextMarkdown.parse('- [ ] open\n- [x] done\n* [X] also')).toEqual(
+      [
+        {
+          kind: 'task-list',
+          items: [
+            { checked: false, children: [{ kind: 'text', text: 'open' }] },
+            { checked: true, children: [{ kind: 'text', text: 'done' }] },
+            { checked: true, children: [{ kind: 'text', text: 'also' }] },
+          ],
+        },
+      ],
+    );
+  });
+
+  it('drops headings with no text, with or without a space after the hashes', () => {
+    expect(ContextMarkdown.parse('##\n## \nText')).toEqual([
+      { kind: 'paragraph', children: [{ kind: 'text', text: 'Text' }] },
+    ]);
+  });
+
+  it('keeps the box as text in a list where not every item has one', () => {
+    expect(ContextMarkdown.parse('- [ ] open\n- plain')).toEqual([
+      {
+        kind: 'list',
+        items: [
+          [{ kind: 'text', text: '[ ] open' }],
+          [{ kind: 'text', text: 'plain' }],
+        ],
+      },
+    ]);
+  });
+});
+
+describe('ContextMarkdown fenced code', () => {
+  it('reads a line opening with triple-backtick inline code as a paragraph', () => {
+    expect(ContextMarkdown.parse('```npm ci``` first\n\nThen this')).toEqual([
+      {
+        kind: 'paragraph',
+        children: [
+          { kind: 'code', text: 'npm ci' },
+          { kind: 'text', text: ' first' },
+        ],
+      },
+      { kind: 'paragraph', children: [{ kind: 'text', text: 'Then this' }] },
+    ]);
+  });
+
+  it('keeps a fenced code block verbatim, markers and blank lines included', () => {
+    expect(
+      ContextMarkdown.parse(
+        'Before\n```yaml\n# not a heading\n- not: a list\n\n  indented\n```\nAfter',
+      ),
+    ).toEqual([
+      { kind: 'paragraph', children: [{ kind: 'text', text: 'Before' }] },
+      {
+        kind: 'code-block',
+        text: '# not a heading\n- not: a list\n\n  indented',
+      },
+      { kind: 'paragraph', children: [{ kind: 'text', text: 'After' }] },
+    ]);
+  });
+
+  it('runs an unclosed fence to the end of the text', () => {
+    expect(ContextMarkdown.parse('~~~\nleft open')).toEqual([
+      { kind: 'code-block', text: 'left open' },
+    ]);
+  });
+});
+
+describe('ContextBody GitHub bodies', () => {
+  it('renders headings, read-only task boxes and code blocks', () => {
+    const html = Rendered.html(
+      '## Criteria\n\n- [ ] open\n- [x] done\n\n```\n<b>x</b>\n```',
+    );
+
+    expect(html).toMatch(/<p class="heading[^"]*"[^>]*>Criteria/u);
+    expect(html).not.toContain('role="heading"');
+    expect(html).not.toContain('aria-level');
+    expect(html.match(/type="checkbox"/gu)).toHaveLength(2);
+    expect(html.match(/disabled/gu)).toHaveLength(2);
+    expect(
+      html.match(/<label[^>]*>\s*<input[^>]*type="checkbox"/gu),
+    ).toHaveLength(2);
+    expect(html).toMatch(/<input[^>]*checked/u);
+    expect(html).toMatch(
+      /<pre[^>]*><code[^>]*>&lt;b>x&lt;\/b><\/code><\/pre>/u,
+    );
+    expect(html).not.toContain('##');
+    expect(html).not.toContain('[ ]');
+  });
+});
