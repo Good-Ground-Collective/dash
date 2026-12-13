@@ -14,19 +14,25 @@ describe('ObjectiveMission state', () => {
     const mission = Missions.running();
 
     expect(mission.state).toBe('running');
-    expect(mission.stateLabel).toBe('Running');
+    expect(mission.health.stateAt(mission.receivedAt).label).toBe('Running');
   });
 
   it('is waiting on you when only you can move it on', () => {
     const report = SampleMissions.running({ next: [] });
 
-    expect(new ObjectiveMission({ report }).stateLabel).toBe('Waiting on you');
+    const mission = new ObjectiveMission({ report });
+
+    expect(mission.health.stateAt(mission.receivedAt).label).toBe(
+      'Waiting on you',
+    );
   });
 
   it('is complete once every ticket is done, whatever else is reported', () => {
     const report = SampleMissions.running({ complete: true, next: [] });
 
-    expect(new ObjectiveMission({ report }).stateLabel).toBe('Complete');
+    const mission = new ObjectiveMission({ report });
+
+    expect(mission.health.stateAt(mission.receivedAt).label).toBe('Complete');
   });
 
   it('is running when nothing waits on you and nothing is left to do yet', () => {
@@ -42,13 +48,12 @@ describe('ObjectiveMission state', () => {
 });
 
 describe('ObjectiveMission header', () => {
-  it('names the epic, the harness and a short session id, and keeps when it last reported', () => {
+  it('names the epic, the harness and a short session id', () => {
     const mission = Missions.running();
 
     expect(mission.epic).toBe('Epic #41 Sync queue');
     expect(mission.harness).toBe('Claude Code');
     expect(mission.session).toBe('3b7e9f20');
-    expect(mission.reportedAt).toEqual(new Date('2026-12-05T10:00:00Z'));
   });
 });
 

@@ -6,7 +6,6 @@ import { z } from 'zod';
 import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { AgentWording } from '#lib/agents/agent-wording.ts';
-import type { AgentTone } from '#lib/agents/agent-wording.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import type {
   BucketedItem,
@@ -48,8 +47,6 @@ export type ObjectiveMissionProps = z.input<typeof objectiveMissionPropsSchema>;
 /** A mission over an epic or an initiative as the Objective page shows it: its state, waves, bucket counts, what waits on the viewer, what the orchestrator does next, and where each pull request stands. */
 export class ObjectiveMission {
   readonly state: MissionState;
-  readonly stateLabel: string;
-  readonly stateTone: AgentTone;
   readonly stopRequest: MissionStop;
   readonly health: MissionHealth;
   readonly epic: string;
@@ -58,7 +55,6 @@ export class ObjectiveMission {
   readonly harness: string;
   readonly session: string;
   readonly sessionId: string;
-  readonly reportedAt: Date;
   readonly receivedAt: Date;
   readonly waves: MissionWave[];
   readonly buckets: MissionBucket[];
@@ -77,8 +73,6 @@ export class ObjectiveMission {
     );
 
     this.state = ObjectiveMission.stateOf(status);
-    this.stateLabel = MissionWording.stateLabel(this.state);
-    this.stateTone = MissionWording.stateTone(this.state);
     this.stopRequest = new MissionStop({
       stop: report.stop,
       complete: this.state === 'complete',
@@ -104,7 +98,6 @@ export class ObjectiveMission {
     this.harness = AgentWording.harnessLabel(report.harness);
     this.session = MissionWording.shortSession(report.sessionId);
     this.sessionId = report.sessionId;
-    this.reportedAt = report.reportedAt;
     this.receivedAt = report.receivedAt;
     this.waves = MissionWaveRows.of(items);
     this.buckets = missionBuckets.map((key) => ({

@@ -90,3 +90,13 @@ describe('MissionHealth.stateAt', () => {
     ).toBeNull();
   });
 });
+
+describe('MissionHealth construction', () => {
+  it('refuses a state that is not a mission state', () => {
+    expect(() =>
+      Reflect.construct(MissionHealth, [
+        { state: 'bogus', receivedAt, goAheadGivenAt: null },
+      ]),
+    ).toThrow();
+  });
+});

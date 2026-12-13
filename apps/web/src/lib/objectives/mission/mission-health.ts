@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
-import type { MissionState } from '#lib/objectives/mission/mission-wording.ts';
+import {
+  type MissionHealthStatus,
+  type MissionState,
+  MissionWording,
+  missionStates,
+} from '#lib/objectives/mission/mission-wording.ts';
 
 /** Three missed reports: reporters send about once a minute. */
 export const missionSilenceLimitMilliseconds = 3 * 60 * 1000;
 
-export type MissionHealthStatus = MissionState | 'silent';
-
 export const missionHealthPropsSchema = z.object({
-  state: z.custom<MissionState>(),
+  state: z.enum(missionStates),
   receivedAt: z
     .date()
     .describe(
@@ -42,20 +45,6 @@ export interface MissionHealthReading {
   goAheadAgo: string | null;
 }
 
-const labels = {
-  running: 'Running',
-  waiting: 'Waiting on you',
-  complete: 'Complete',
-  silent: 'Stopped reporting',
-} satisfies Record<MissionHealthStatus, string>;
-
-const tones = {
-  running: 'ok',
-  waiting: 'warn',
-  complete: 'ok',
-  silent: 'bad',
-} satisfies Record<MissionHealthStatus, AgentTone>;
-
 /** The run's status the header shows, derived because flight-rules stores none: a complete run stays complete however long ago it reported, a run whose newest report is over three minutes old by Mission Control's own clock has stopped reporting, and otherwise the run is waiting on the person or running. */
 export class MissionHealth {
   private readonly state: MissionState;
@@ -79,8 +68,8 @@ export class MissionHealth {
 
     return {
       status,
-      label: labels[status],
-      tone: tones[status],
+      label: MissionWording.healthLabel(status),
+      tone: MissionWording.healthTone(status),
       reportedAgo: RelativeTime.since(this.receivedAt, now),
       goAheadAgo:
         this.goAheadGivenAt === null
