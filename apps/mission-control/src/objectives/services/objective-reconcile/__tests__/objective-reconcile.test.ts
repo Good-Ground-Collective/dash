@@ -30,6 +30,7 @@ describe('TrackedObjectiveReconcile', () => {
       {
         installationId: '42',
         account: { login: 'acme', kind: 'organization' },
+        projectIds: ['PVT_launch'],
       },
     ]);
     expect(reconciling.stored()?.records.initiatives).toHaveLength(4);
@@ -74,6 +75,7 @@ describe('TrackedObjectiveReconcile Projects tokens', () => {
         installationId: '42',
         account: { login: 'ada', kind: 'user' },
         projectsToken: 'ghp_fake_projects_token',
+        projectIds: ['PVT_launch'],
       },
     ]);
 

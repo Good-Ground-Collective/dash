@@ -20,6 +20,10 @@ import {
 import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { InMemoryObjectivesSettings } from '#src/objectives/__tests__/support/in-memory-objectives-settings.ts';
 import { InMemoryObjectiveOrphans } from '#src/objectives/__tests__/support/in-memory-objective-orphans.ts';
+import {
+  InMemoryGithubProjectFollowRepository,
+  launchProject,
+} from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -38,6 +42,7 @@ export class ObjectivesHarness {
   readonly records = new InMemoryObjectiveRecords().add(
     ObjectivesFixtures.target(),
   );
+  readonly follows = new InMemoryGithubProjectFollowRepository();
   readonly overlays = new InMemoryObjectiveOverlays();
   readonly orphans = new InMemoryObjectiveOrphans({ overlays: this.overlays });
   readonly statusStages = new InMemoryStatusStages({ records: this.records });
@@ -61,6 +66,7 @@ export class ObjectivesHarness {
       ownerUserId: adaId,
       name: 'Juniper',
     };
+    this.follows.rows.set(ownedId, [launchProject]);
     this.artifactTickets.knowReporter(reporter);
     this.agentQuestions.knowReporter(reporter);
     this.module = new ObjectivesModule({
@@ -75,7 +81,7 @@ export class ObjectivesHarness {
             tracker: new GithubConnectionTracker({
               tracker: this.tracker,
               projectsTokens: null,
-              projectFollows: null,
+              projectFollows: this.follows,
             }),
           },
         ],

@@ -224,13 +224,6 @@ const projectSchema = z
     targetDate: statusUpdates.nodes[0]?.targetDate ?? null,
   }));
 
-const projectsConnectionSchema = z.object({
-  projectsV2: z.object({
-    pageInfo: z.object({ hasNextPage: z.boolean() }),
-    nodes: z.array(projectSchema),
-  }),
-});
-
 const projectChoicesConnectionSchema = z.object({
   projectsV2: z.object({
     pageInfo: z.object({
@@ -245,16 +238,6 @@ const projectChoicesConnectionSchema = z.object({
       }),
     ),
   }),
-});
-
-export const githubProjectsDataSchema = z.object({
-  rateLimit: githubRateLimitSchema,
-  organization: projectsConnectionSchema.nullable(),
-});
-
-export const githubUserProjectsDataSchema = z.object({
-  rateLimit: githubRateLimitSchema,
-  user: projectsConnectionSchema.nullable(),
 });
 
 export const githubProjectChoicesDataSchema = z.object({
@@ -328,6 +311,4 @@ export type GithubTicketNode = z.infer<typeof githubTicketNodeSchema>;
 export type GithubTicketDetail = z.infer<typeof githubTicketDetailSchema>;
 export type GithubEpicItem = z.infer<typeof githubEpicItemSchema>;
 export type GithubEpicIssue = NonNullable<GithubEpicItem['content']>;
-export type GithubProject = NonNullable<
-  z.infer<typeof githubProjectsDataSchema>['organization']
->['projectsV2']['nodes'][number];
+export type GithubProject = z.infer<typeof projectSchema>;

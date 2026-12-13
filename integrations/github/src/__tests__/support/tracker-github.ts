@@ -13,7 +13,6 @@ const {
   epicItem,
   epics,
   ticket,
-  userProjects,
   userItems,
   itemReference,
   epicIssue,
@@ -29,7 +28,7 @@ export class TrackerGithub {
     return TrackerGithub.servingTickets({
       github: new FakeGithubGraphql()
         .on({
-          operation: 'DashProjects',
+          operation: 'DashProjectsById',
           reply: () => projects({ nodes: [project({ number: 1 })] }),
         })
         .on({
@@ -48,7 +47,7 @@ export class TrackerGithub {
     return TrackerGithub.servingTickets({
       github: new FakeGithubGraphql()
         .on({
-          operation: 'DashProjects',
+          operation: 'DashProjectsById',
           reply: () => projects({ nodes: [project({ number: 1, ...props })] }),
         })
         .on({
@@ -72,7 +71,7 @@ export class TrackerGithub {
     ];
     const github = new FakeGithubGraphql()
       .on({
-        operation: 'DashProjects',
+        operation: 'DashProjectsById',
         reply: () => projects({ nodes: [project({ number: 1 })] }),
       })
       .on({
@@ -99,7 +98,7 @@ export class TrackerGithub {
     return TrackerGithub.servingTickets({
       github: new FakeGithubGraphql()
         .on({
-          operation: 'DashProjects',
+          operation: 'DashProjectsById',
           reply: () => projects({ nodes: [project({ number: 1 })] }),
         })
         .on({
@@ -152,7 +151,7 @@ export class TrackerGithub {
     return TrackerGithub.servingTickets({
       github: new FakeGithubGraphql()
         .on({
-          operation: 'DashProjects',
+          operation: 'DashProjectsById',
           reply: () =>
             projects({
               nodes: props.reversed === true ? nodes.toReversed() : nodes,
@@ -193,8 +192,8 @@ export class TrackerGithub {
   private static personalProjects(body: string): FakeGithubGraphql {
     return new FakeGithubGraphql()
       .on({
-        operation: 'DashUserProjects',
-        reply: () => userProjects({ nodes: [project({ number: 1 })] }),
+        operation: 'DashProjectsById',
+        reply: () => projects({ nodes: [project({ number: 1 })] }),
       })
       .on({
         operation: 'DashUserProjectItems',

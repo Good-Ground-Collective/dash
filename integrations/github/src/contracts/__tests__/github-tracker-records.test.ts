@@ -7,12 +7,14 @@ import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 const query: TrackerQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
+  projectIds: ['PVT_1', 'PVT_2'],
 };
 
 const personalQuery: TrackerQuery = {
   installationId: '42',
   account: { login: 'ada', kind: 'user' },
   projectsToken: 'ghp_fake_projects_token',
+  projectIds: ['PVT_1'],
 };
 
 const github = TrackerGithub.withEpics([

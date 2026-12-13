@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe('Objective reads of followed GitHub Projects', () => {
   it('reads exactly the followed Projects when the connection follows any', async () => {
-    const reconciling = new Reconciling();
+    const reconciling = new Reconciling({ follows: [] });
     await reconciling.follows.follow({
       connectionId: ownedId,
       project: { ...launchProject, id: 'PVT_99' },
@@ -43,20 +43,17 @@ describe('Objective reads of followed GitHub Projects', () => {
     ]);
   });
 
-  it('asks for no particular Projects when the connection follows none, as before follows existed', async () => {
-    const reconciling = new Reconciling();
+  it('reads nothing when the connection follows none, without minting a token or calling GitHub', async () => {
+    const reconciling = new Reconciling({ follows: [] });
 
-    await reconciling.sync();
+    expect(await reconciling.sync()).toEqual({ status: 'synced' });
 
-    expect(reconciling.tracker.queries[0]).not.toHaveProperty('projectIds');
+    expect(reconciling.tracker.queries).toEqual([]);
+    expect(reconciling.tokens.opened).toEqual([]);
   });
 
-  it('asks for no particular Projects again once the last one is unfollowed', async () => {
-    const reconciling = new Reconciling();
-    await reconciling.follows.follow({
-      connectionId: ownedId,
-      project: launchProject,
-    });
+  it('reads nothing again once the last one is unfollowed', async () => {
+    const reconciling = new Reconciling({ follows: [launchProject] });
     await reconciling.follows.unfollow({
       connectionId: ownedId,
       projectId: launchProject.id,
@@ -64,7 +61,7 @@ describe('Objective reads of followed GitHub Projects', () => {
 
     await reconciling.sync();
 
-    expect(reconciling.tracker.queries[0]).not.toHaveProperty('projectIds');
+    expect(reconciling.tracker.queries).toEqual([]);
   });
 
   it('reads a personal account’s followed Projects with its token', async () => {
@@ -73,10 +70,6 @@ describe('Objective reads of followed GitHub Projects', () => {
         account: { login: 'ada', kind: 'user' },
       }),
       tokens: new Map([[ownedId, 'ghp_token']]),
-    });
-    await reconciling.follows.follow({
-      connectionId: ownedId,
-      project: launchProject,
     });
 
     await reconciling.sync();

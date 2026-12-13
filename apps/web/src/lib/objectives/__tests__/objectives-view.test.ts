@@ -203,7 +203,7 @@ describe('ObjectivesView.notices', () => {
         id: 'c-big',
         name: 'big-co',
         message:
-          'This account has more Projects or epics than Dash reads, so only the most recent show.',
+          'Some epics or sub-issues were left out: this account has more than Dash reads.',
       },
     ]);
   });

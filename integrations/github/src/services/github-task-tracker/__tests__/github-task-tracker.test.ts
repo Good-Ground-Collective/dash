@@ -12,6 +12,7 @@ import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 const query: TrackerQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
+  projectIds: ['PVT_1', 'PVT_2'],
 };
 
 describe('GithubTaskTracker initiatives', () => {
@@ -44,15 +45,15 @@ describe('GithubTaskTracker initiatives', () => {
     expect(snapshot.truncated).toBe(false);
   });
 
-  it('reads with an installation token and asks for at most 10 Projects', async () => {
+  it('reads with an installation token and asks for the followed Projects by id', async () => {
     const github = TrackerGithub.organisation();
 
     await github.tracker().read(query);
 
-    expect(github.callsTo('DashProjects')).toEqual([
+    expect(github.callsTo('DashProjectsById')).toEqual([
       {
-        operation: 'DashProjects',
-        variables: { login: 'acme', first: 10 },
+        operation: 'DashProjectsById',
+        variables: { ids: ['PVT_1', 'PVT_2'] },
         authorization: 'token ghs_installation',
       },
     ]);
@@ -74,6 +75,7 @@ const personalQuery: TrackerQuery = {
   installationId: '42',
   account: { login: 'ada', kind: 'user' },
   projectsToken: 'ghp_fake_projects_token',
+  projectIds: ['PVT_1'],
 };
 
 describe('GithubTaskTracker personal account with a Projects token', () => {
@@ -88,7 +90,7 @@ describe('GithubTaskTracker personal account with a Projects token', () => {
         authorization,
       ]),
     ).toEqual([
-      ['DashUserProjects', 'token ghp_fake_projects_token'],
+      ['DashProjectsById', 'token ghp_fake_projects_token'],
       ['DashUserProjectItems', 'token ghp_fake_projects_token'],
       ['DashProjectIssues', 'token ghs_installation'],
       ['DashTicketDetails', 'token ghs_installation'],
@@ -273,17 +275,6 @@ describe('GithubTaskTracker pagination', () => {
 });
 
 describe('GithubTaskTracker caps', () => {
-  it('says it is truncated when an organisation has more than 10 Projects', async () => {
-    const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
-      reply: () => TrackerNodes.projects({ nodes: [], hasNextPage: true }),
-    });
-
-    const snapshot = await github.tracker().read(query);
-
-    expect(snapshot).toMatchObject({ initiatives: [], truncated: true });
-  });
-
   it('says it is truncated when an epic has more than 50 sub-issues', async () => {
     const github = TrackerGithub.withEpics([
       TrackerNodes.epicItem({
@@ -299,12 +290,10 @@ describe('GithubTaskTracker caps', () => {
     expect(snapshot.truncated).toBe(true);
   });
 
-  it('reads no epics when the organisation can’t be read', async () => {
+  it('reads no epics when the followed Projects can’t be read', async () => {
     const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
-      reply: () => ({
-        data: { rateLimit: TrackerNodes.rateLimit(), organization: null },
-      }),
+      operation: 'DashProjectsById',
+      reply: () => TrackerNodes.projects({ nodes: [null] }),
     });
 
     const snapshot = await github.tracker().read(query);

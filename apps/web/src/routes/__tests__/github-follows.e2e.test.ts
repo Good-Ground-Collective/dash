@@ -113,15 +113,11 @@ test('Track new opens What to follow in a sheet with GitHub and Jira groups, and
   await expect(groups).toHaveText(['GitHub', 'Jira']);
 });
 
-test('with nothing followed the picker says Dash shows the 10 most recent Projects and that following narrows it', async () => {
+test('with nothing followed the picker says only what you follow is read and counts none', async () => {
   await Picker.openWithProjects();
 
-  await expect(Picker.sheet()).toContainText(
-    'most recently updated Projects. Following any Project narrows this',
-  );
-  await expect(Picker.summary()).toContainText(
-    'Showing your 10 most recently updated Projects',
-  );
+  await expect(Picker.sheet()).toContainText('Only what you follow is read');
+  await expect(Picker.summary()).toContainText('(0 followed)');
   await expect(Picker.available()).toHaveCount(10);
   await expect(
     Picker.sheet().getByRole('heading', { level: 4, name: 'Followed' }),
@@ -140,9 +136,7 @@ test('following a Project marks it, survives a reload, and unfollowing clears it
   await expect(Picker.followed().first()).toContainText('Synthetic Project 1');
   await expect(Picker.available().first()).toContainText('Followed');
   await expect(Picker.summary()).toContainText('1 followed');
-  await expect(Picker.sheet()).toContainText(
-    'Dash shows only the Projects you follow',
-  );
+  await expect(Picker.sheet()).toContainText('Only what you follow is read');
   await expect(Picker.sheet()).toContainText(
     'Saved. Dash reads this connection',
   );
@@ -158,10 +152,10 @@ test('following a Project marks it, survives a reload, and unfollowing clears it
     .click();
 
   await expect(Picker.followed()).toHaveCount(0);
-  await expect(Picker.summary()).toContainText(
-    'Showing your 10 most recently updated Projects',
+  await expect(Picker.summary()).toContainText('(0 followed)');
+  await expect(Picker.sheet()).toContainText(
+    'You follow no Project on this connection yet',
   );
-  await expect(Picker.sheet()).toContainText('You follow nothing on');
 });
 
 test('older Projects load on request', async () => {

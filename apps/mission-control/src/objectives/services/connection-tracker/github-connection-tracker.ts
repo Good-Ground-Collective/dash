@@ -25,22 +25,21 @@ const githubConnectionTrackerPropsSchema = z.object({
     ),
   projectFollows: z
     .custom<GithubProjectFollowReader>()
-    .nullable()
     .describe(
-      'The Projects followed on each connection. Null reads every connection’s most recently updated Projects.',
+      'The Projects followed on each connection. A connection that follows none reads nothing.',
     ),
 });
 
 /**
  * Reads a GitHub installation's Projects through the app, refusing a suspended or unreadable
  * connection. A personal account is read with the Projects token its owner added. A connection
- * that follows Projects reads exactly those, and one that follows none reads its most recently
- * updated.
+ * that follows Projects reads exactly those, and one that follows none reads nothing, without
+ * opening a Projects token or calling GitHub.
  */
 export class GithubConnectionTracker implements ConnectionTracker {
   private readonly tracker: TaskTracker;
   private readonly projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
-  private readonly projectFollows: GithubProjectFollowReader | null;
+  private readonly projectFollows: GithubProjectFollowReader;
 
   constructor(props: z.input<typeof githubConnectionTrackerPropsSchema>) {
     const parsed = githubConnectionTrackerPropsSchema.parse(props);
@@ -58,17 +57,26 @@ export class GithubConnectionTracker implements ConnectionTracker {
         connectionId: target.connectionId,
       });
     }
+
+    const projectIds = await this.projectFollows.idsOf(target);
+    if (projectIds.length === 0) {
+      return {
+        initiatives: [],
+        epics: [],
+        tickets: [],
+        activity: [],
+        truncated: false,
+      };
+    }
+
     const query: TrackerQuery = {
       installationId: target.installationId,
       account: target.account,
+      projectIds,
     };
     const projectsToken = await this.projectsTokenOf(target);
     if (projectsToken !== null) {
       query.projectsToken = projectsToken;
-    }
-    const projectIds = await this.projectFollows?.idsOf(target);
-    if (projectIds !== undefined && projectIds.length > 0) {
-      query.projectIds = projectIds;
     }
     return this.tracker.read(query);
   }

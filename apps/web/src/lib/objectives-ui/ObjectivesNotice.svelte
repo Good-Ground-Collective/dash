@@ -59,7 +59,8 @@
   <div class="notice">
     <p class="title">No initiatives yet</p>
     <p class="body">
-      An initiative is a Project in a GitHub organisation. Issues in it labelled
+      An initiative is a Project in a GitHub organisation that you follow. Open
+      <strong>Track new</strong> to follow one. Issues in it labelled
       <code>epic</code> become its epics, and their sub-issues are the tickets that
       track progress.
     </p>

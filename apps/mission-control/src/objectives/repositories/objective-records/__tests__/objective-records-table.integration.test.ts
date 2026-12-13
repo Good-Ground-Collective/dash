@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
@@ -186,3 +187,94 @@ describe.skipIf(databaseUrl === null)('objective_detail', () => {
     expect(remaining).toEqual([{ connectionId: ownedId }]);
   });
 });
+
+const followedAlready = {
+  connectionId: personalId,
+  projectId: 'PVT_ada',
+  number: 12,
+  title: 'Ada’s',
+  owner: 'ada',
+} as const;
+
+const jiraSiteId = '00000000-0000-4000-8000-0000000000a1';
+
+const syncedState = { ...unmigrated, state: 'open' } as const;
+
+const syncedInitiatives = [
+  {
+    ...syncedState,
+    connectionId: jiraSiteId,
+    nodeId: 'PVT_jira',
+    title: 'Jira look-alike',
+    url: 'https://github.com/orgs/acme/projects/7',
+  },
+  {
+    ...syncedState,
+    nodeId: 'PVT_launch',
+    title: 'Launch',
+    url: 'https://github.com/orgs/acme/projects/3',
+  },
+  {
+    ...syncedState,
+    nodeId: 'PVT_no_number',
+    title: 'No project number',
+    url: 'https://example.com/work',
+  },
+  {
+    ...syncedState,
+    connectionId: personalId,
+    nodeId: 'PVT_ada',
+    title: 'Ada’s',
+    url: 'https://github.com/users/ada/projects/12',
+  },
+  {
+    ...syncedState,
+    connectionId: personalId,
+    nodeId: 'PVT_other',
+    title: 'Other',
+    url: 'https://github.com/users/ada/projects/13',
+  },
+];
+
+describe.skipIf(databaseUrl === null)(
+  '0089_github_project_follow_backfill',
+  () => {
+    it('follows the Projects synced for a connection that follows none, and leaves a connection that already follows', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      await database.addPersonalConnection();
+      await database.addJiraSite({ id: jiraSiteId });
+      const { orm } = database.database;
+      await orm.insert(objectiveInitiativeTable).values(syncedInitiatives);
+      await orm
+        .insert(connectionGithubProjectFollowTable)
+        .values(followedAlready);
+
+      await MigrationStatements.apply({
+        database,
+        file: '0089_github_project_follow_backfill.sql',
+      });
+
+      const follows = await orm
+        .select({
+          connectionId: connectionGithubProjectFollowTable.connectionId,
+          projectId: connectionGithubProjectFollowTable.projectId,
+          number: connectionGithubProjectFollowTable.number,
+          title: connectionGithubProjectFollowTable.title,
+          owner: connectionGithubProjectFollowTable.owner,
+        })
+        .from(connectionGithubProjectFollowTable);
+      expect(
+        follows.toSorted((a, b) => a.projectId.localeCompare(b.projectId)),
+      ).toEqual([
+        followedAlready,
+        {
+          connectionId: ownedId,
+          projectId: 'PVT_launch',
+          number: 3,
+          title: 'Launch',
+          owner: 'acme',
+        },
+      ]);
+    });
+  },
+);

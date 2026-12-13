@@ -1,5 +1,6 @@
 import {
   type Epic,
+  maxFollowedProjects,
   type TaskTracker,
   TrackerAccountUnsupportedError,
   type TrackerQuery,
@@ -10,13 +11,10 @@ import { z } from 'zod';
 
 import { githubAppConfigSchema } from '#src/contracts/github-app-config.ts';
 import type { GithubRequest } from '#src/contracts/github-request.ts';
-import { githubTrackerQueries } from '#src/contracts/github-tracker-queries.ts';
 import { GithubTrackerRecords } from '#src/contracts/github-tracker-records.ts';
 import {
   type GithubEpicIssue,
   type GithubProject,
-  githubProjectsDataSchema,
-  githubUserProjectsDataSchema,
 } from '#src/contracts/github-tracker-response.ts';
 import {
   AppGithubGraphql,
@@ -41,7 +39,6 @@ import {
   GithubTicketDetails,
 } from '#src/services/github-task-tracker/github-ticket-details.ts';
 
-const maxProjects = 10;
 const maxEpicPages = 2;
 
 const githubTaskTrackerPropsSchema = githubAppConfigSchema
@@ -51,6 +48,12 @@ const githubTaskTrackerPropsSchema = githubAppConfigSchema
   });
 
 const githubTrackerQuerySchema = trackerQuerySchema.extend({
+  projectIds: z
+    .array(z.string().min(1))
+    .max(maxFollowedProjects)
+    .describe(
+      'The node ids of the followed Projects to read, and no others. None reads nothing.',
+    ),
   account: z.object({
     login: z
       .string()
@@ -70,19 +73,17 @@ interface ReadEpics {
 }
 
 /**
- * Reads an organisation's Projects as initiatives, or only the ones a query names by
- * `projectIds`, however long ago they were updated, the `epic`-labelled issues in each as
- * epics and their sub-issues, in order, as tickets, with an installation token. At most
- * `maxProjects` Projects (most recently updated first), or `maxFollowedProjects` when
- * `projectIds` name them, `epicPageSize × maxEpicPages` epics a Project and
- * `maxTicketsPerEpic` tickets an epic, so a read sends at most 21 epic queries (101 with
- * `projectIds`) and one details query for every hundred tickets found: the labels, assignees, latest
+ * Reads the Projects a query names by `projectIds`, however long ago they were updated, as
+ * initiatives, the `epic`-labelled issues in each as epics and their sub-issues, in order, as
+ * tickets, with an installation token. At most `maxFollowedProjects` Projects,
+ * `epicPageSize × maxEpicPages` epics a Project and `maxTicketsPerEpic` tickets an epic, so a
+ * read sends at most 101 epic queries and one details query for every hundred tickets found: the labels, assignees, latest
  * comment and closing pull requests of a sub-issue are asked for once per ticket found, not
  * under every possible sub-issue of every epic page, which GitHub would price per parent.
  * GitHub gives apps no access to Projects a personal account owns. With the owner's
  * `projectsToken` the Projects of a personal account are listed and their items found with
  * that token, and the issues and sub-issues are still read with the installation token, at
- * most 41 epic queries (201 with `projectIds`) and the details queries.
+ * most 201 epic queries and the details queries.
  *
  * Every answer, the token's included, carries GitHub's `rateLimit`. A read stops with
  * `TrackerRateLimitedError` when GitHub refuses it or leaves too little of the hour of the
@@ -116,7 +117,6 @@ export class GithubTaskTracker implements TaskTracker {
     return GithubReadBudget.translated(() =>
       this.readProjects({
         installationId,
-        login: account.login,
         personalToken,
         projectIds,
       }),
@@ -125,11 +125,10 @@ export class GithubTaskTracker implements TaskTracker {
 
   private async readProjects(props: {
     installationId: string;
-    login: string;
     personalToken: string | undefined;
-    projectIds: readonly string[] | undefined;
+    projectIds: readonly string[];
   }): Promise<TrackerSnapshot> {
-    const { installationId, login, personalToken, projectIds } = props;
+    const { installationId, personalToken, projectIds } = props;
     const budgets = new GithubReadBudgets();
     const installation = budgets.installation.meter(
       await this.graphql.forInstallation(installationId),
@@ -138,12 +137,10 @@ export class GithubTaskTracker implements TaskTracker {
       personalToken === undefined
         ? await GithubTaskTracker.organisationProjects({
             installation,
-            login,
             projectIds,
           })
         : await this.personalProjects({
             installation,
-            login,
             token: personalToken,
             budgets,
             projectIds,
@@ -183,10 +180,9 @@ export class GithubTaskTracker implements TaskTracker {
 
   private async personalProjects(props: {
     installation: GraphqlCall;
-    login: string;
     token: string;
     budgets: GithubReadBudgets;
-    projectIds: readonly string[] | undefined;
+    projectIds: readonly string[];
   }): Promise<ProjectList> {
     const { budgets, projectIds } = props;
     const token = budgets.token.meter(this.tokenGraphql.forToken(props.token));
@@ -194,54 +190,25 @@ export class GithubTaskTracker implements TaskTracker {
       token,
       installation: props.installation,
     });
-    if (projectIds !== undefined) {
-      return new GithubFollowedProjects().list({
-        call: token,
-        ids: projectIds,
-        pages,
-      });
-    }
-
-    const data = githubUserProjectsDataSchema.parse(
-      await token({
-        query: githubTrackerQueries.userProjects,
-        variables: { login: props.login, first: maxProjects },
-      }),
-    );
-    return {
-      projects: data.user?.projectsV2.nodes ?? [],
-      truncated: data.user?.projectsV2.pageInfo.hasNextPage ?? false,
+    return new GithubFollowedProjects().list({
+      call: token,
+      ids: projectIds,
       pages,
-    };
+    });
   }
 
   private static async organisationProjects(props: {
     installation: GraphqlCall;
-    login: string;
-    projectIds: readonly string[] | undefined;
+    projectIds: readonly string[];
   }): Promise<ProjectList> {
     const pages = new InstallationGithubEpicPages({
       installation: props.installation,
     });
-    if (props.projectIds !== undefined) {
-      return new GithubFollowedProjects().list({
-        call: props.installation,
-        ids: props.projectIds,
-        pages,
-      });
-    }
-
-    const data = githubProjectsDataSchema.parse(
-      await props.installation({
-        query: githubTrackerQueries.projects,
-        variables: { login: props.login, first: maxProjects },
-      }),
-    );
-    return {
-      projects: data.organization?.projectsV2.nodes ?? [],
-      truncated: data.organization?.projectsV2.pageInfo.hasNextPage ?? false,
+    return new GithubFollowedProjects().list({
+      call: props.installation,
+      ids: props.projectIds,
       pages,
-    };
+    });
   }
 
   /** One Project's epics, merged into `read`: an epic already read in another Project gains this one as an initiative. */

@@ -92,14 +92,9 @@
     {:else}
       {#if followed !== null}
         <p class="hint" role="status">
-          {#if followed.length === 0}
-            You follow nothing on {account}, so Dash is showing its 10 most
-            recently updated Projects. Following any Project narrows this to the
-            Projects you follow.
-          {:else}
-            Dash shows only the Projects you follow on {account}. Unfollow them
-            all to go back to its 10 most recently updated Projects.
-          {/if}
+          Only what you follow is read. Dash reads the Projects you follow on
+          {account}, and the epics inside them. Nothing else on the account is
+          read.
         </p>
       {/if}
 
