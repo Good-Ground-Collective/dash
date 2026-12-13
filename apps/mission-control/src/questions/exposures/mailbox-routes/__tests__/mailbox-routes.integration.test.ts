@@ -6,9 +6,15 @@ import {
   bench,
   otherBench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { AnswerHandoffRequests } from '#src/questions/__tests__/support/answer-handoff-requests.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
+
+interface Reporter {
+  reporterName: string;
+  authorization: string;
+}
 
 let served: QuestionsHarness;
 let handoff: AnswerHandoffRequests;
@@ -16,6 +22,8 @@ let adaKey: string;
 let graceKey: string;
 let adaId: string;
 let graceId: string;
+let ada: Reporter;
+let grace: Reporter;
 
 beforeEach(async () => {
   served = await QuestionsHarness.start();
@@ -32,6 +40,8 @@ beforeEach(async () => {
   graceKey = `Bearer ${created.apiKey.secret}`;
   adaId = served.accounts.personIdOf({ email: 'ada@example.com' });
   graceId = served.accounts.personIdOf({ email: 'grace@example.com' });
+  ada = { reporterName: 'seth-laptop', authorization: adaKey };
+  grace = { reporterName: 'seth-laptop', authorization: graceKey };
 });
 
 afterEach(async () => {
@@ -68,6 +78,61 @@ describe('POST /api/agents/:reporterName/mailbox results', () => {
 
     expect(response.body).toEqual({
       results: [{ outcome: 'invalid', reason: 'unknown-question', issues: [] }],
+    });
+  });
+});
+
+describe('POST /api/agents/:reporterName/mailbox unknown fields', () => {
+  const pad = { pad: 'x'.repeat(64 * 1024 + 1) };
+
+  it('refuses a question padded with over 64 KiB of unknown fields, even under the per-envelope cap', async () => {
+    const response = await served.deliverAsBench([{ ...question(), ...pad }]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'invalid', reason: 'too-large' }],
+    });
+    expect(served.questions.size()).toBe(0);
+  });
+
+  it('refuses an agent.artifact padded with over 64 KiB of unknown fields and stores no artifact', async () => {
+    const artifact = ArtifactMailboxFixtures.artifact({
+      contents: [ArtifactMailboxFixtures.markdown('a')],
+    });
+
+    const response = await served.deliverAsBench([{ ...artifact, ...pad }]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'invalid', reason: 'too-large' }],
+    });
+    expect(served.artifactWorld.artifacts.all()).toHaveLength(0);
+  });
+
+  it('refuses an agent.answer padded with over 64 KiB of unknown fields and applies no answer', async () => {
+    const asked = question();
+    await served.deliverAsBench([asked]);
+    const answer = AgentQuestionFixtures.terminalMessage(asked.id);
+
+    const response = await served.deliverAsBench([{ ...answer, ...pad }]);
+
+    const stored = await served.questions.find(asked.id);
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'invalid', reason: 'too-large' }],
+    });
+    expect(stored).toMatchObject({
+      status: 'open',
+      answer: null,
+      answeredIn: null,
+      answeredAt: null,
+    });
+  });
+
+  it('takes a small unknown field', async () => {
+    const message = { ...question(), futureField: { note: 'newer writer' } };
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.body).toEqual({
+      results: [{ outcome: 'created', questionId: message.id }],
     });
   });
 });
@@ -171,44 +236,21 @@ describe('GET /api/agents/:reporterName/mailbox/answers order, scoping and limit
   it('returns the oldest answers first', async () => {
     const ids: string[] = [];
     for (let count = 0; count < 3; count += 1) {
-      ids.push(
-        await handoff.answered({
-          reporterName: 'seth-laptop',
-          authorization: adaKey,
-          userId: adaId,
-        }),
-      );
+      ids.push(await handoff.answered({ ...ada, userId: adaId }));
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
 
-    const response = await handoff.fetch({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-    });
+    const response = await handoff.fetch(ada);
 
     expect(AnswerHandoffRequests.questionIdsOf(response)).toEqual(ids);
   });
 
   it('never returns another key’s answers, even for the same reporter name', async () => {
-    const adas = await handoff.answered({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-      userId: adaId,
-    });
-    const graces = await handoff.answered({
-      reporterName: 'seth-laptop',
-      authorization: graceKey,
-      userId: graceId,
-    });
+    const adas = await handoff.answered({ ...ada, userId: adaId });
+    const graces = await handoff.answered({ ...grace, userId: graceId });
 
-    const forAda = await handoff.fetch({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-    });
-    const forGrace = await handoff.fetch({
-      reporterName: 'seth-laptop',
-      authorization: graceKey,
-    });
+    const forAda = await handoff.fetch(ada);
+    const forGrace = await handoff.fetch(grace);
 
     expect(AnswerHandoffRequests.questionIdsOf(forAda)).toEqual([adas]);
     expect(AnswerHandoffRequests.questionIdsOf(forGrace)).toEqual([graces]);
@@ -216,17 +258,10 @@ describe('GET /api/agents/:reporterName/mailbox/answers order, scoping and limit
 
   it('returns no more than 100 answers', async () => {
     for (let count = 0; count < 101; count += 1) {
-      await handoff.answered({
-        reporterName: 'seth-laptop',
-        authorization: adaKey,
-        userId: adaId,
-      });
+      await handoff.answered({ ...ada, userId: adaId });
     }
 
-    const response = await handoff.fetch({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-    });
+    const response = await handoff.fetch(ada);
 
     expect(response.body['answers']).toHaveLength(100);
   });
@@ -234,26 +269,14 @@ describe('GET /api/agents/:reporterName/mailbox/answers order, scoping and limit
 
 describe('POST /api/agents/:reporterName/mailbox/answers/ack delivery', () => {
   it('delivers acknowledged answers, which are not fetched again', async () => {
-    const kept = await handoff.answered({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-      userId: adaId,
-    });
-    const acknowledged = await handoff.answered({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-      userId: adaId,
-    });
+    const kept = await handoff.answered({ ...ada, userId: adaId });
+    const acknowledged = await handoff.answered({ ...ada, userId: adaId });
 
     const ack = await handoff.acknowledge({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
+      ...ada,
       body: { questionIds: [acknowledged] },
     });
-    const fetched = await handoff.fetch({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-    });
+    const fetched = await handoff.fetch(ada);
 
     expect(ack).toEqual({
       statusCode: 200,
@@ -268,26 +291,16 @@ describe('POST /api/agents/:reporterName/mailbox/answers/ack delivery', () => {
 
 describe('POST /api/agents/:reporterName/mailbox/answers/ack ignored ids', () => {
   it('ignores an id acknowledged twice, unknown, or another key’s', async () => {
-    const mine = await handoff.answered({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
-      userId: adaId,
-    });
-    const graces = await handoff.answered({
-      reporterName: 'seth-laptop',
-      authorization: graceKey,
-      userId: graceId,
-    });
+    const mine = await handoff.answered({ ...ada, userId: adaId });
+    const graces = await handoff.answered({ ...grace, userId: graceId });
     const unknown = randomUUID();
     await handoff.acknowledge({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
+      ...ada,
       body: { questionIds: [mine] },
     });
 
     const ack = await handoff.acknowledge({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
+      ...ada,
       body: { questionIds: [mine, graces, unknown] },
     });
 
@@ -303,14 +316,12 @@ describe('POST /api/agents/:reporterName/mailbox/answers/ack ignored ids', () =>
   it('ignores an open question', async () => {
     const message = question();
     await served.deliver({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
+      ...ada,
       messages: [message],
     });
 
     const ack = await handoff.acknowledge({
-      reporterName: 'seth-laptop',
-      authorization: adaKey,
+      ...ada,
       body: { questionIds: [message.id] },
     });
 

@@ -7,6 +7,11 @@ import { z } from 'zod';
 
 import { agentHeartbeatIssueSchema } from '#src/agents/contracts/agent-heartbeat.ts';
 import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
+import {
+  MailboxEnvelopeSize,
+  type JsonEnvelope,
+  type KeptEnvelope,
+} from '#src/questions/definitions/mailbox-envelope-size/mailbox-envelope-size.ts';
 
 /**
  * The most envelopes the mailbox route accepts. Its body limit is computed from this, so raising
@@ -100,9 +105,15 @@ export const mailboxAnswerSchema = agentAnswer.schema.extend({
 export type MailboxAnswer = z.output<typeof mailboxAnswerSchema>;
 
 export const mailboxInvalidReasonSchema = z
-  .enum(['malformed', 'unknown-kind', 'unknown-question', 'id-in-use'])
+  .enum([
+    'malformed',
+    'unknown-kind',
+    'unknown-question',
+    'id-in-use',
+    'too-large',
+  ])
   .describe(
-    '`malformed` is not a valid `agent.question`, `agent.artifact` or an `agent.answer` an agent may send, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, and `id-in-use` is a question or artifact id another key already stored.',
+    '`malformed` is not a valid `agent.question`, `agent.artifact` or an `agent.answer` an agent may send, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, `id-in-use` is a question or artifact id another key already stored, and `too-large` is an envelope over the per-envelope cap (the largest of the biggest `agent.question`, `agent.artifact` and `agent.answer` the standards accept, rounded up to the next 64 KiB) or one whose unknown fields add more than 64 KiB to what the schema keeps.',
   );
 
 export type MailboxInvalidReason = z.infer<typeof mailboxInvalidReasonSchema>;
@@ -134,7 +145,31 @@ class MailboxMalformed {
   }
 }
 
-const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
+/** Parses an envelope of a known kind and checks what it kept against the unknown-field budget. */
+class KnownKindEnvelope {
+  static item<Message extends KeptEnvelope>(
+    schema: z.ZodType<Message>,
+    envelope: JsonEnvelope,
+    valid: (message: Message) => MailboxItem,
+  ): MailboxItem {
+    const parsed = schema.safeParse(envelope);
+    if (!parsed.success) {
+      return MailboxMalformed.item(parsed.error);
+    }
+
+    return (
+      MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ??
+      valid(parsed.data)
+    );
+  }
+}
+
+const mailboxItemSchema = z.json().transform((envelope): MailboxItem => {
+  const tooLarge = MailboxEnvelopeSize.overCap(envelope);
+  if (tooLarge !== undefined) {
+    return tooLarge;
+  }
+
   const kind = envelopeKindSchema.safeParse(envelope);
   if (!kind.success) {
     return {
@@ -143,26 +178,32 @@ const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
       issues: [{ path: 'kind', message: 'An envelope needs a `kind`.' }],
     };
   }
+
   if (kind.data.kind === agentAnswer.kind) {
-    const parsed = mailboxAnswerSchema.safeParse(envelope);
-    return parsed.success
-      ? { valid: true, kind: 'answer', message: parsed.data }
-      : MailboxMalformed.item(parsed.error);
+    return KnownKindEnvelope.item(mailboxAnswerSchema, envelope, (message) => ({
+      valid: true,
+      kind: 'answer',
+      message,
+    }));
   }
+
   if (kind.data.kind === agentArtifact.kind) {
-    const parsed = mailboxArtifactSchema.safeParse(envelope);
-    return parsed.success
-      ? { valid: true, kind: 'artifact', message: parsed.data }
-      : MailboxMalformed.item(parsed.error);
+    return KnownKindEnvelope.item(
+      mailboxArtifactSchema,
+      envelope,
+      (message) => ({ valid: true, kind: 'artifact', message }),
+    );
   }
+
   if (kind.data.kind !== agentQuestion.kind) {
     return { valid: false, reason: 'unknown-kind', issues: [] };
   }
 
-  const parsed = mailboxQuestionSchema.safeParse(envelope);
-  return parsed.success
-    ? { valid: true, kind: 'question', message: parsed.data }
-    : MailboxMalformed.item(parsed.error);
+  return KnownKindEnvelope.item(mailboxQuestionSchema, envelope, (message) => ({
+    valid: true,
+    kind: 'question',
+    message,
+  }));
 });
 
 export const mailboxBatchSchema = z.object({
