@@ -216,6 +216,12 @@ const syncedInitiatives = [
   },
   {
     ...syncedState,
+    nodeId: 'PVT_no_number',
+    title: 'No project number',
+    url: 'https://example.com/work',
+  },
+  {
+    ...syncedState,
     connectionId: personalId,
     nodeId: 'PVT_ada',
     title: 'Ada’s',
