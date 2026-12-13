@@ -13,7 +13,7 @@ export interface BucketedItem {
 }
 
 export type MissionTicketState =
-  'building' | 'inReview' | 'waiting' | 'ready' | 'yours' | 'done';
+  'building' | 'inReview' | 'blocked' | 'ready' | 'awaitingYou' | 'done';
 
 /** A ticket of the current wave and where it stands. */
 export interface MissionWaveTicket {

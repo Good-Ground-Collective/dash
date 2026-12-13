@@ -26,7 +26,7 @@ describe('ObjectiveMission wave tickets', () => {
     ).toEqual([0, 0, 0]);
   });
 
-  it('reads a blocked ticket as waiting on a dependency, an in-flight one as building, and a waiting one as yours', () => {
+  it('reads a blocked ticket as waiting on a dependency, an in-flight one as building, and an awaiting-human one as waiting on you', () => {
     const states = new Map<string, string>();
     const report = SampleMissions.running({
       startable: [],

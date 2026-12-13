@@ -72,8 +72,8 @@ export class MissionWaveRows {
 
   private static stateOf({ bucket, item }: BucketedItem): MissionTicketState {
     if (bucket === 'done') return 'done';
-    if (bucket === 'blocked') return 'waiting';
-    if (bucket === 'awaitingHuman') return 'yours';
+    if (bucket === 'blocked') return 'blocked';
+    if (bucket === 'awaitingHuman') return 'awaitingYou';
     if (bucket === 'startable') return 'ready';
     return bucket === 'mergeable' || item.ticket.status === 'in-review'
       ? 'inReview'

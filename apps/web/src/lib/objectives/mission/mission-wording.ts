@@ -131,9 +131,9 @@ const waitingReasonLabels = new Map<string, string>([
 const ticketStateLabels = {
   building: 'Building',
   inReview: 'In review',
-  waiting: 'Waiting on a dependency',
+  blocked: 'Waiting on a dependency',
   ready: 'Ready to start',
-  yours: 'Waiting on you',
+  awaitingYou: 'Waiting on you',
   done: 'Done',
 } satisfies Record<MissionTicketState, string>;
 
