@@ -184,7 +184,7 @@
     }
 
     .dismiss-slot {
-      margin-top: calc(var(--touch-target) / 2 - var(--space-1));
+      margin-top: calc(var(--touch-target) / 2);
     }
   }
 
