@@ -71,3 +71,39 @@ test('an initiative folds its epics away, keeps its title, and stays folded afte
     .click();
   await expect(Objectives.epics('Public launch')).toBeVisible();
 });
+
+test('at 390px the toggle hit area is at least 44px wide and stops at the title link', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/objectives');
+  const toggle = page
+    .getByRole('button', { name: /epics in Public launch$/u })
+    .first();
+  const link = page.getByRole('link', { name: /^Public launch/u }).first();
+  await expect(toggle).toBeVisible();
+  const box = await toggle.boundingBox();
+  const linkBox = await link.boundingBox();
+  if (box === null || linkBox === null) {
+    throw new Error('toggle or link not laid out');
+  }
+  const y = box.y + box.height / 2;
+  const hit = await page.evaluate(
+    ({ x0, x1, yy, cx }) => {
+      const button = document.elementFromPoint(cx, yy)?.closest('button');
+      const target = button?.getAttribute('aria-controls') ?? null;
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
+      for (let x = Math.max(0, x0); x < x1; x += 1) {
+        const el = document.elementFromPoint(x, yy);
+        if (el?.closest('button')?.getAttribute('aria-controls') === target) {
+          min = Math.min(min, x);
+          max = Math.max(max, x);
+        }
+      }
+      const atLink = document.elementFromPoint(x1 + 1, yy);
+      return { width: max - min + 1, link: atLink?.closest('a') !== null };
+    },
+    { x0: 0, x1: linkBox.x, yy: y, cx: box.x + box.width / 2 },
+  );
+  expect(hit.width).toBeGreaterThanOrEqual(44);
+  expect(hit.link).toBe(true);
+});

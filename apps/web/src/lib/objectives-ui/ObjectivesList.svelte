@@ -51,12 +51,12 @@
   let collapsed = $state(new CollapsedInitiatives());
 
   onMount(() => {
-    collapsed = new CollapsedInitiatives({ collapsed: store.readOpenIds() });
+    collapsed = new CollapsedInitiatives({ collapsed: store.readIds() });
   });
 
   function toggleInitiative(id: string): void {
     collapsed = collapsed.toggled(id);
-    store.writeOpenIds(collapsed.ids);
+    store.writeIds(collapsed.ids);
   }
 </script>
 

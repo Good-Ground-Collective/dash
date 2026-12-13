@@ -10,9 +10,9 @@ export type BrowserDisclosureStoreProps = z.input<
 >;
 
 /**
- * Remembers which Home items a person expanded, in this browser. Storage can be missing,
- * full or blocked, and Home must still work, so a failed read means everything is collapsed
- * and a failed write is dropped.
+ * Remembers a list of ids for a key, in this browser. Storage can be missing, full or
+ * blocked, and the page must still work, so a failed read returns an empty list and a
+ * failed write is dropped. What the ids mean (open or collapsed) is the caller's concern.
  */
 export class BrowserDisclosureStore {
   private readonly list: BrowserStoredList<z.ZodString>;
@@ -22,11 +22,11 @@ export class BrowserDisclosureStore {
     this.list = new BrowserStoredList({ key: valid.key, item: z.string() });
   }
 
-  readOpenIds(): string[] {
+  readIds(): string[] {
     return this.list.read();
   }
 
-  writeOpenIds(ids: string[]): void {
+  writeIds(ids: string[]): void {
     this.list.write(ids);
   }
 }

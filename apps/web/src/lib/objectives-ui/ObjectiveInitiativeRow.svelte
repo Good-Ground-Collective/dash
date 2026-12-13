@@ -97,13 +97,14 @@
 
   .initiative {
     --caret-column: 14px;
+    --column-gap: 20px;
   }
 
   .head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px 32px;
     align-items: center;
-    column-gap: 20px;
+    column-gap: var(--column-gap);
     padding: var(--space-4) var(--space-4) var(--space-4)
       var(--density-row-inline);
   }
@@ -133,7 +134,7 @@
   .toggle::after {
     content: '';
     position: absolute;
-    inset: 0 -20px 0 calc(var(--density-row-inline) * -1);
+    inset: 0 calc(var(--column-gap) * -1) 0 calc(var(--density-row-inline) * -1);
   }
 
   .chevron {
@@ -191,11 +192,12 @@
   @media (width <= 30rem) {
     .initiative {
       --caret-column: 10px;
+      --column-gap: 20px;
     }
 
     .head {
       grid-template-columns: minmax(0, 1fr) 30px 20px;
-      column-gap: 12px;
+      column-gap: var(--column-gap);
     }
 
     .head.foldable {
