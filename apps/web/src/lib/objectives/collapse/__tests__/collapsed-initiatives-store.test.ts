@@ -16,6 +16,16 @@ class FakeArea {
   }
 }
 
+class FakeJar {
+  readonly written: string[] = [];
+  blocked = false;
+
+  set cookie(value: string) {
+    if (this.blocked) throw new DOMException('blocked', 'SecurityError');
+    this.written.push(value);
+  }
+}
+
 describe('CollapsedInitiativesStore', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -57,5 +67,21 @@ describe('CollapsedInitiativesStore', () => {
       store.write(store.read().toggled('I_1'));
     }).not.toThrow();
     expect(store.read().ids).toEqual([]);
+  });
+
+  it('mirrors the set into a cookie for the server and survives a blocked cookie jar', () => {
+    vi.stubGlobal('localStorage', new FakeArea());
+    const jar = new FakeJar();
+    vi.stubGlobal('document', jar);
+    const store = new CollapsedInitiativesStore({ viewerId: 'u1' });
+
+    store.write(store.read().toggled('I_1'));
+
+    expect(jar.written).toHaveLength(1);
+    expect(jar.written[0]).toContain('dash-collapsed-initiatives=');
+    expect(jar.written[0]).toContain('samesite=lax');
+
+    jar.blocked = true;
+    expect(() => store.write(store.read())).not.toThrow();
   });
 });

@@ -1,7 +1,8 @@
-import { redirect } from '@sveltejs/kit';
+import { type Cookies, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { OrphanedObjective } from '#lib/api/objectives-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { CollapsedInitiativesCookie } from '#lib/objectives/collapse/collapsed-initiatives-cookie.ts';
 import {
   type GithubFollowConnectionsState,
   GithubFollowConnections,
@@ -33,7 +34,8 @@ export type ObjectivesPageLoaderProps = z.input<
   typeof objectivesPageLoaderPropsSchema
 >;
 
-export type ObjectivesPageLoadEvent = AuthPageLoadEvent & ObjectivesLoadEvent;
+export type ObjectivesPageLoadEvent = AuthPageLoadEvent &
+  ObjectivesLoadEvent & { cookies: Pick<Cookies, 'get'> };
 
 export interface ObjectivesPageData {
   objectives: ObjectivesState;
@@ -43,6 +45,8 @@ export interface ObjectivesPageData {
   orphans: OrphanedObjective[];
   /** The owned GitHub connections Track new offers a picker for, from the GitHub feed rather than the objectives. */
   githubConnections: GithubFollowConnectionsState;
+  /** The initiatives this viewer folded away, from their cookie, so the first render has them folded. */
+  collapsedInitiatives: string[];
 }
 
 /** `/objectives`' data for a signed-in person, who lands on the filter they last chose when the URL names none. A failed read never fails the page. */
@@ -91,6 +95,9 @@ export class MissionControlObjectivesPageLoader implements ObjectivesPageLoader 
       }),
       orphans,
       githubConnections: GithubFollowConnections.from(github),
+      collapsedInitiatives: new CollapsedInitiativesCookie({
+        viewerId: shell.viewer.id,
+      }).parse(event.cookies.get(CollapsedInitiativesCookie.NAME)).ids,
     };
   };
 }

@@ -30,7 +30,7 @@
 </script>
 
 <li class="initiative" data-objective={row.id} data-lead={lead || undefined}>
-  <div class="head" class:foldable={hasEpics}>
+  <div class="head">
     {#if hasEpics}
       <button
         type="button"
@@ -44,6 +44,8 @@
           {collapsed ? 'Show' : 'Hide'} epics in {row.title}
         </span>
       </button>
+    {:else}
+      <span class="toggle-slot" aria-hidden="true"></span>
     {/if}
     <div class="text">
       <h3>
@@ -102,18 +104,15 @@
 
   .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px 32px;
+    grid-template-columns: var(--caret-column) minmax(0, 1fr) 44px 32px;
     align-items: center;
     column-gap: var(--column-gap);
     padding: var(--space-4) var(--space-4) var(--space-4)
       var(--density-row-inline);
   }
 
-  .head.foldable {
-    grid-template-columns: var(--caret-column) minmax(0, 1fr) 44px 32px;
-  }
-
-  .head.foldable .toggle {
+  .toggle,
+  .toggle-slot {
     grid-column: 1;
   }
 
@@ -196,10 +195,6 @@
     }
 
     .head {
-      grid-template-columns: minmax(0, 1fr) 30px 20px;
-    }
-
-    .head.foldable {
       grid-template-columns: var(--caret-column) minmax(0, 1fr) 30px 20px;
     }
   }

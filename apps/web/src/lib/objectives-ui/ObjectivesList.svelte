@@ -24,6 +24,7 @@
     connectionNotices = true,
     facets,
     lead = false,
+    initialCollapsed = [],
   }: {
     objectives: ObjectivesState;
     orphans: OrphanedObjective[];
@@ -34,6 +35,8 @@
     facets?: ObjectiveFacets;
     /** Marks the first objective as the one to start with; Home's Today's focus sets it. */
     lead?: boolean;
+    /** The initiatives the server read as folded, so the first render matches the browser's memory. */
+    initialCollapsed?: string[];
   } = $props();
 
   let moveTargets = $derived(OrphanTargets.from(targets));
@@ -46,15 +49,21 @@
   let store = $derived(
     new CollapsedInitiativesStore({ viewerId: page.data.viewer?.id }),
   );
-  let collapsed = $state(new CollapsedInitiatives());
+  let remembered = $state<CollapsedInitiatives | null>(null);
+  let collapsed = $derived(
+    remembered ?? new CollapsedInitiatives({ collapsed: initialCollapsed }),
+  );
 
   onMount(() => {
-    collapsed = store.read();
+    const stored = store.read();
+    if (stored.ids.length === 0) return;
+    remembered = stored;
+    store.write(stored);
   });
 
   function toggleInitiative(id: string): void {
-    collapsed = collapsed.toggled(id);
-    store.write(collapsed);
+    remembered = collapsed.toggled(id);
+    store.write(remembered);
   }
 </script>
 
