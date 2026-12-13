@@ -18,17 +18,10 @@ const query: TrackerQuery = {
 const knownProjectNumbers = new Set([1, 2, 99]);
 
 class FollowedGithub {
-  /** Acme, whose most recently updated Project is 1, and which also has Projects 2 and 99 that a lookup by id finds. */
+  /** Acme, which has Projects 1, 2 and 99 that a lookup by id finds. */
   static organisation(): FakeGithubGraphql {
     return TrackerGithub.servingTickets({
       github: new FakeGithubGraphql()
-        .on({
-          operation: 'DashProjects',
-          reply: () =>
-            TrackerNodes.projects({
-              nodes: [TrackerNodes.project({ number: 1 })],
-            }),
-        })
         .on({
           operation: 'DashProjectsById',
           reply: ({ variables }) =>
@@ -66,7 +59,6 @@ describe('GithubTaskTracker followed Projects', () => {
       'PVT_99',
       'PVT_1',
     ]);
-    expect(github.callsTo('DashProjects')).toEqual([]);
     expect(github.callsTo('DashProjectsById')).toEqual([
       {
         operation: 'DashProjectsById',
@@ -119,17 +111,6 @@ describe('GithubTaskTracker followed Projects that answer oddly', () => {
 });
 
 describe('GithubTaskTracker Projects read without followed ids', () => {
-  it('reads the most recently updated Projects when no ids are given', async () => {
-    const github = FollowedGithub.organisation();
-
-    const snapshot = await github.tracker().read(query);
-
-    expect(snapshot.initiatives.map(({ externalId }) => externalId)).toEqual([
-      'PVT_1',
-    ]);
-    expect(github.callsTo('DashProjectsById')).toEqual([]);
-  });
-
   it('reads no Projects when the ids are empty, without asking GitHub for any', async () => {
     const github = FollowedGithub.organisation();
 
@@ -155,7 +136,6 @@ describe('GithubTaskTracker followed Projects of a personal account', () => {
       projectIds: ['PVT_1'],
     });
 
-    expect(github.callsTo('DashUserProjects')).toEqual([]);
     expect(github.callsTo('DashProjectsById')[0]?.authorization).toBe(
       'token ghp_fake_projects_token',
     );

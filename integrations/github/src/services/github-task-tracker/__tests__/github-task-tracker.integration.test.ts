@@ -12,6 +12,7 @@ import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 const query: TrackerQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
+  projectIds: ['PVT_1', 'PVT_2'],
 };
 
 const resetEpochSeconds = String(Date.parse('2026-11-29T13:00:00Z') / 1000);
@@ -20,7 +21,7 @@ const resetAt = new Date('2026-11-29T13:00:00Z');
 describe('GithubTaskTracker rate limit refusals', () => {
   it('stops with the reset time when GitHub answers with a rate limit error', async () => {
     const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
+      operation: 'DashProjectsById',
       reply: () =>
         new GraphqlHttpReply({
           status: 200,
@@ -45,7 +46,7 @@ describe('GithubTaskTracker rate limit refusals', () => {
 
   it('stops with the reset time when GitHub refuses with a 403 before any GraphQL', async () => {
     const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
+      operation: 'DashProjectsById',
       reply: () =>
         new GraphqlHttpReply({
           status: 403,
@@ -79,7 +80,7 @@ describe('GithubTaskTracker rate limit budget', () => {
   it('asks to be read again after the reset when a read leaves under 500 points', async () => {
     const github = new FakeGithubGraphql()
       .on({
-        operation: 'DashProjects',
+        operation: 'DashProjectsById',
         reply: () =>
           TrackerNodes.projects({
             nodes: [TrackerNodes.project({ number: 1 })],
@@ -103,7 +104,7 @@ describe('GithubTaskTracker rate limit budget', () => {
 
   it('sends no further query once GitHub has left under 500 points', async () => {
     const github = new FakeGithubGraphql().on({
-      operation: 'DashProjects',
+      operation: 'DashProjectsById',
       reply: () =>
         TrackerNodes.projects({
           nodes: [TrackerNodes.project({ number: 1 })],
@@ -122,12 +123,13 @@ const personalQuery: TrackerQuery = {
   installationId: '42',
   account: { login: 'ada', kind: 'user' },
   projectsToken: 'ghp_fake_projects_token',
+  projectIds: ['PVT_1'],
 };
 
 describe('GithubTaskTracker rate limits of a personal Projects token', () => {
   it('stops with the reset time when GitHub refuses the token’s query as rate limited', async () => {
     const github = TrackerGithub.personal().on({
-      operation: 'DashUserProjects',
+      operation: 'DashProjectsById',
       reply: () =>
         new GraphqlHttpReply({
           status: 200,

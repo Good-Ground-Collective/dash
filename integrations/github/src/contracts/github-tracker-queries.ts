@@ -10,34 +10,6 @@ const statusField = `status: fieldValueByName(name: "Status") {
 const epicFields = `${ticketScalars} body labels(first: 20) { nodes { name } }
       assignees(first: 5) { nodes { login name avatarUrl(size: 48) } }`;
 
-const projectsDocument = `
-query DashProjects($login: String!, $first: Int!) {
-  ${githubRateLimitFields}
-  organization(login: $login) {
-    projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
-      pageInfo { hasNextPage }
-      nodes {
-        id number title url closed updatedAt shortDescription readme
-        statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
-      }
-    }
-  }
-}`;
-
-const userProjectsDocument = `
-query DashUserProjects($login: String!, $first: Int!) {
-  ${githubRateLimitFields}
-  user(login: $login) {
-    projectsV2(first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
-      pageInfo { hasNextPage }
-      nodes {
-        id number title url closed updatedAt shortDescription readme
-        statusUpdates(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { targetDate } }
-      }
-    }
-  }
-}`;
-
 const projectsByIdDocument = `
 query DashProjectsById($ids: [ID!]!) {
   ${githubRateLimitFields}
@@ -158,28 +130,26 @@ query DashTicketDetails($ids: [ID!]!) {
 }`;
 
 /**
- * The GraphQL documents the task tracker sends: an organisation's Projects, or the ones
- * followed by node id (`projectsById`), then each
+ * The GraphQL documents the task tracker sends: the Projects followed, by node id
+ * (`projectsById`), then each
  * Project's `epic`-labelled issues with their Priority and Target date fields and their
  * sub-issues in order, then the labels, assignees, latest comment and closing pull requests of
  * the sub-issues actually found. GitHub prices a nested connection by how many parents could
  * fill it, so those four are asked for once per ticket found, `ticketDetailsBatchSize` at a
  * time (`ticketDetails`), instead of under every possible sub-issue of every epic page. A
- * personal account's Projects are read in two halves: the person's token lists the Projects
- * and which issues sit on them (`userProjects`, `userProjectItems`), and the installation
+ * personal account's Projects are read in two halves: the person's token looks the Projects up
+ * and finds which issues sit on them (`projectsById`, `userProjectItems`), and the installation
  * reads those issues and their sub-issues (`projectIssues`), so the token never needs access
  * to repositories. `organizationProjectChoices` and `userProjectChoices` page through the
  * Projects a person may choose to follow, with only what the list shows. Every document selects `rateLimit`. Logins and ids travel as variables,
  * never in the text.
  */
 export const githubTrackerQueries = {
-  projects: projectsDocument,
   projectsById: projectsByIdDocument,
   organizationProjectChoices: organizationProjectChoicesDocument,
   userProjectChoices: userProjectChoicesDocument,
   epics: epicsDocument,
   ticketDetails: ticketDetailsDocument,
-  userProjects: userProjectsDocument,
   userProjectItems: userProjectItemsDocument,
   projectIssues: projectIssuesDocument,
 };

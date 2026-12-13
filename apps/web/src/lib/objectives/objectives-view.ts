@@ -151,7 +151,7 @@ export class ObjectivesView {
       : this.facets.apply(initiatives);
   }
 
-  /** What a connection's last read said that needs attention: its error, the followed keys its tracker no longer shows, or that only the most recent items were read. */
+  /** What a connection's last read said that needs attention: its error, the followed keys its tracker no longer shows, or that some epics or sub-issues were left out. */
   static noticeFor(
     connection: Pick<
       ObjectivesConnection,
@@ -163,7 +163,7 @@ export class ObjectivesView {
       return `${ObjectiveSources.label(connection.provider)} no longer shows ${connection.droppedKeys.join(', ')}. ${connection.droppedKeys.length === 1 ? 'It was' : 'They were'} deleted or hidden from you; unfollow ${connection.droppedKeys.length === 1 ? 'it' : 'them'} in Track new.`;
     }
     return connection.truncated === true
-      ? 'This account has more Projects or epics than Dash reads, so only the most recent show.'
+      ? 'Some epics or sub-issues were left out: this account has more than Dash reads.'
       : null;
   }
 

@@ -22,7 +22,7 @@ import type { ProjectsTokenVault } from '#src/connections/services/projects-toke
 /**
  * The GitHub Projects a person follows on each of their connections, and the list of Projects
  * they can choose from. Dash reads only what is followed; a connection that follows nothing
- * reads its most recently updated Projects. Every call names a connection the person made;
+ * reads nothing. Every call names a connection the person made;
  * anyone else's is not found.
  */
 export interface GithubProjectFollows {

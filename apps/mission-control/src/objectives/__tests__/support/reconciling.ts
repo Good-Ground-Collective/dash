@@ -1,5 +1,10 @@
+import type { FollowableProject } from '@dash/integrations-core';
+
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
-import { InMemoryGithubProjectFollowRepository } from '#src/connections/__tests__/support/github-project-follow-support.ts';
+import {
+  InMemoryGithubProjectFollowRepository,
+  launchProject,
+} from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import type { ObjectiveSyncTarget } from '#src/objectives/contracts/objective-records.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
@@ -27,7 +32,7 @@ class HeldProjectsTokens {
   }
 }
 
-/** A reconcile over in-memory records and a fake tracker, with Acme's organisation connection `ownedId` to read unless a target is given. */
+/** A reconcile over in-memory records and a fake tracker, with Acme's organisation connection `ownedId` to read unless a target is given. The connection follows the Launch Project unless `follows` says otherwise. */
 export class Reconciling {
   readonly tracker = new FakeTaskTracker();
   readonly records = new InMemoryObjectiveRecords();
@@ -41,6 +46,7 @@ export class Reconciling {
     props: {
       target?: ObjectiveSyncTarget;
       tokens?: ReadonlyMap<string, string>;
+      follows?: FollowableProject[];
     } = {},
   ) {
     this.tokens = new HeldProjectsTokens(props.tokens ?? new Map());
@@ -62,7 +68,11 @@ export class Reconciling {
         statusStages: this.statusStages,
       }),
     });
-    this.records.add(props.target ?? ObjectivesFixtures.target());
+    const target = props.target ?? ObjectivesFixtures.target();
+    this.follows.rows.set(target.connectionId, [
+      ...(props.follows ?? [launchProject]),
+    ]);
+    this.records.add(target);
   }
 
   async sync() {

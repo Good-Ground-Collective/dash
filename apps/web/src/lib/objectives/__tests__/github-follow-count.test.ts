@@ -6,9 +6,7 @@ describe('GithubFollowCount.label', () => {
     expect(GithubFollowCount.label(3)).toBe('(3 followed)');
   });
 
-  it('describes the fallback when nothing is followed', () => {
-    expect(GithubFollowCount.label(0)).toBe(
-      '(Showing your 10 most recently updated Projects)',
-    );
+  it('counts nothing followed as zero', () => {
+    expect(GithubFollowCount.label(0)).toBe('(0 followed)');
   });
 });

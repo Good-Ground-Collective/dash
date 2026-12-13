@@ -47,20 +47,15 @@ export class TrackerNodes {
     };
   }
 
+  /** What `nodes(ids:)` answers for the followed Projects, whichever ids were asked. */
   static projects(props: {
-    nodes: GithubJson[];
-    hasNextPage?: boolean;
+    nodes: (GithubJson | null)[];
     remaining?: number;
   }): GithubBody {
     return {
       data: {
         rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
-        organization: {
-          projectsV2: {
-            pageInfo: { hasNextPage: props.hasNextPage ?? false },
-            nodes: props.nodes,
-          },
-        },
+        nodes: props.nodes,
       },
     };
   }
@@ -159,23 +154,6 @@ export class TrackerNodes {
       subIssues: {
         totalCount: props.ticketCount ?? tickets.length,
         nodes: tickets,
-      },
-    };
-  }
-
-  static userProjects(props: {
-    nodes: GithubJson[];
-    remaining?: number;
-  }): GithubBody {
-    return {
-      data: {
-        rateLimit: TrackerNodes.rateLimit({ remaining: props.remaining }),
-        user: {
-          projectsV2: {
-            pageInfo: { hasNextPage: false },
-            nodes: props.nodes,
-          },
-        },
       },
     };
   }

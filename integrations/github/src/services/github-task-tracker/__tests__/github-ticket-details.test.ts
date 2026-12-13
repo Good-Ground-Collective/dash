@@ -8,6 +8,7 @@ import { TrackerNodes } from '#src/__tests__/support/tracker-nodes.ts';
 const query: TrackerQuery = {
   installationId: '42',
   account: { login: 'acme', kind: 'organization' },
+  projectIds: ['PVT_1', 'PVT_2'],
 };
 
 describe('GithubTaskTracker ticket details', () => {

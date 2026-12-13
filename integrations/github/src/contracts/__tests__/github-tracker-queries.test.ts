@@ -78,11 +78,13 @@ describe('githubTrackerQueries objective details', () => {
     const query: TrackerQuery = {
       installationId: '42',
       account: { login: 'acme', kind: 'organization' },
+      projectIds: ['PVT_1', 'PVT_2'],
     };
     const personalQuery: TrackerQuery = {
       installationId: '42',
       account: { login: 'ada', kind: 'user' },
       projectsToken: 'ghp_fake_projects_token',
+      projectIds: ['PVT_1'],
     };
     const organisation = TrackerGithub.organisation();
     const personal = TrackerGithub.personal();
@@ -104,8 +106,8 @@ describe('githubTrackerQueries objective details', () => {
       expect(text).toMatch(/\bbody\b/u);
     }
     for (const text of [
-      sent(organisation, 'DashProjects'),
-      sent(personal, 'DashUserProjects'),
+      sent(organisation, 'DashProjectsById'),
+      sent(personal, 'DashProjectsById'),
     ]) {
       expect(text).toContain('shortDescription readme');
     }

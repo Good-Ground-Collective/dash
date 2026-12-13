@@ -12,6 +12,7 @@ import {
 } from 'vitest';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { connectionGithubProjectFollowTable } from '#src/connections/repositories/github-project-follows/github-project-follows-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
@@ -186,3 +187,76 @@ describe.skipIf(databaseUrl === null)('objective_detail', () => {
     expect(remaining).toEqual([{ connectionId: ownedId }]);
   });
 });
+
+const followedAlready = {
+  connectionId: personalId,
+  projectId: 'PVT_ada',
+  number: 12,
+  title: 'Ada’s',
+  owner: 'ada',
+} as const;
+
+const syncedState = { ...unmigrated, state: 'open' } as const;
+
+describe.skipIf(databaseUrl === null)(
+  '0089_github_project_follow_backfill',
+  () => {
+    it('follows the Projects synced for a connection that follows none, and leaves a connection that already follows', async () => {
+      const database = ObjectiveRecordsDatabase.required(store);
+      await database.addPersonalConnection();
+      const { orm } = database.database;
+      await orm.insert(objectiveInitiativeTable).values([
+        {
+          ...syncedState,
+          nodeId: 'PVT_launch',
+          title: 'Launch',
+          url: 'https://github.com/orgs/acme/projects/3',
+        },
+        {
+          ...syncedState,
+          connectionId: personalId,
+          nodeId: 'PVT_ada',
+          title: 'Ada’s',
+          url: 'https://github.com/users/ada/projects/12',
+        },
+        {
+          ...syncedState,
+          connectionId: personalId,
+          nodeId: 'PVT_other',
+          title: 'Other',
+          url: 'https://github.com/users/ada/projects/13',
+        },
+      ]);
+      await orm
+        .insert(connectionGithubProjectFollowTable)
+        .values(followedAlready);
+
+      await MigrationStatements.apply({
+        database,
+        file: '0089_github_project_follow_backfill.sql',
+      });
+
+      const follows = await orm
+        .select({
+          connectionId: connectionGithubProjectFollowTable.connectionId,
+          projectId: connectionGithubProjectFollowTable.projectId,
+          number: connectionGithubProjectFollowTable.number,
+          title: connectionGithubProjectFollowTable.title,
+          owner: connectionGithubProjectFollowTable.owner,
+        })
+        .from(connectionGithubProjectFollowTable);
+      expect(
+        follows.toSorted((a, b) => a.projectId.localeCompare(b.projectId)),
+      ).toEqual([
+        followedAlready,
+        {
+          connectionId: ownedId,
+          projectId: 'PVT_launch',
+          number: 3,
+          title: 'Launch',
+          owner: 'acme',
+        },
+      ]);
+    });
+  },
+);

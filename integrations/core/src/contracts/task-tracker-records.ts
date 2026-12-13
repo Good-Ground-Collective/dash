@@ -29,7 +29,7 @@ export const trackerQuerySchema = z.object({
     .max(maxFollowedProjects)
     .optional()
     .describe(
-      'The provider’s node ids of the Projects to read, and no others. Without it, the most recently updated Projects are read.',
+      'The provider’s node ids of the Projects to read, and no others. A provider that reads only what is followed reads nothing for an empty list.',
     ),
 });
 

@@ -96,6 +96,7 @@ test('with no initiatives, home explains how to make one', async () => {
   const panel = Objectives.panel();
   await expect(panel).toContainText('No initiatives yet');
   await expect(panel).toContainText('Project in a GitHub organisation');
+  await expect(panel).toContainText('Open Track new to follow one');
   await expect(panel).toContainText('Priority');
   await expect(panel).toContainText('Target date');
   await expect(panel).toContainText(
