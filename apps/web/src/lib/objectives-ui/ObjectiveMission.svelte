@@ -55,6 +55,8 @@
         </time>
       </p>
 
+      <MissionWaitingOnYou waiting={mission.waiting} {question} />
+
       {#if mission.epicOrder.length > 0}
         <section class="part" aria-labelledby="mission-epic-order">
           <h3 id="mission-epic-order">Epic order</h3>
@@ -68,8 +70,6 @@
       {/if}
 
       <MissionBuckets buckets={mission.buckets} />
-
-      <MissionWaitingOnYou waiting={mission.waiting} {question} />
 
       {#if mission.next.length > 0}
         <section class="part" aria-labelledby="mission-next">

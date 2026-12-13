@@ -21,6 +21,17 @@
         <span class="standing">{wave.label}</span>
       </span>
       <span class="detail">{detail(wave)}</span>
+      {#if wave.tickets.length > 0}
+        <ul class="tickets" aria-label="Wave {wave.number} tickets">
+          {#each wave.tickets as ticket (ticket.id)}
+            <li class="ticket" data-state={ticket.state}>
+              <span class="reference">{ticket.reference}</span>
+              <span class="title">{ticket.title}</span>
+              <span class="state">{ticket.label}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </li>
   {/each}
 </ol>
@@ -69,6 +80,35 @@
 
   .standing {
     font-size: var(--font-size-xs);
+  }
+
+  .tickets {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-xs);
+  }
+
+  .ticket {
+    display: grid;
+    gap: 0 var(--space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .reference {
+    font-family: var(--font-mono);
+    opacity: 0.85;
+  }
+
+  .state {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .ticket[data-state='done'] .state {
+    color: var(--ok);
   }
 
   .detail {

@@ -130,6 +130,7 @@ describe('ObjectiveMission waiting and next', () => {
         id: '45',
         reference: '#45',
         title: 'Conflict rules for offline edits',
+        reasons: ['Approve the merge'],
       },
     ]);
   });
@@ -260,8 +261,18 @@ describe('ObjectiveMission references across repositories', () => {
     });
 
     expect(new ObjectiveMission({ report }).waiting).toEqual([
-      { id: 'orchard/sync#9', reference: '#9', title: 'Ticket orchard/sync#9' },
-      { id: 'acme/api#9', reference: 'api#9', title: 'Ticket acme/api#9' },
+      {
+        id: 'orchard/sync#9',
+        reference: '#9',
+        title: 'Ticket orchard/sync#9',
+        reasons: [],
+      },
+      {
+        id: 'acme/api#9',
+        reference: 'api#9',
+        title: 'Ticket acme/api#9',
+        reasons: [],
+      },
     ]);
   });
 
@@ -271,5 +282,30 @@ describe('ObjectiveMission references across repositories', () => {
     });
 
     expect(new ObjectiveMission({ report }).epic).toBe('Epic api#2 API');
+  });
+});
+
+describe('ObjectiveMission waiting reasons', () => {
+  it('carries each reason of a waiting ticket in words, in the order reported', () => {
+    const report = SampleMissions.running();
+    const [item] = report.status.awaitingHuman;
+    const withLimit = SampleMissions.running({
+      awaitingHuman: [
+        {
+          ...SampleMissions.item({ id: '45', action: 'human' }),
+          reasons: [
+            ...(item?.reasons ?? []),
+            { code: 'reviewer-usage-limit', detail: 'resets 07:00 UTC' },
+          ],
+        },
+      ],
+    });
+
+    expect(
+      new ObjectiveMission({ report: withLimit }).waiting[0]?.reasons,
+    ).toEqual([
+      'Approve the merge',
+      'Review bot usage limit, resets 07:00 UTC',
+    ]);
   });
 });

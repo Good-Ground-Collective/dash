@@ -70,7 +70,13 @@ export class MissionEpicOrder {
           total === 0
             ? 'No tickets in the mission'
             : `${String(epic.done)} of ${String(total)} done`,
-        waves: state === 'now' ? MissionWaveRows.of(epic.members) : [],
+        waves:
+          state === 'now'
+            ? MissionWaveRows.of({
+                items: epic.members,
+                repository: props.repository,
+              })
+            : [],
       };
     });
   }
