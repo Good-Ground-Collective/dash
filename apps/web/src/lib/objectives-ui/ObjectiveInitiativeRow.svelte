@@ -191,8 +191,8 @@
 
   @media (width <= 30rem) {
     .initiative {
-      --caret-column: 10px;
-      --column-gap: 20px;
+      --caret-column: 16px;
+      --column-gap: 12px;
     }
 
     .head {
