@@ -18,6 +18,34 @@ describe('objectiveMissionResponseSchema', () => {
     expect(mission?.status.counts.mergeable).toBe(1);
   });
 
+  it('reads when Mission Control received the report', () => {
+    const { mission } = objectiveMissionResponseSchema.parse(
+      MissionWire.running(),
+    );
+
+    expect(mission?.receivedAt).toEqual(new Date('2026-12-05T10:00:05Z'));
+  });
+
+  it('keeps a stored run and reads a status without one', () => {
+    const wire = MissionWire.running();
+    const withoutRun = objectiveMissionResponseSchema.parse(wire);
+    const run = {
+      goAhead: {
+        givenAt: '2026-12-10T09:30:00Z',
+        trustedLogins: ['review-bot[bot]'],
+        baseBranch: 'main',
+        bases: { 'example/widgets': 'main' },
+        subset: null,
+      },
+      settled: [],
+    };
+    Object.assign(wire.mission.status, { run });
+    const withRun = objectiveMissionResponseSchema.parse(wire);
+
+    expect(withoutRun.mission?.status.run).toBeUndefined();
+    expect(withRun.mission?.status.run?.goAhead.baseBranch).toBe('main');
+  });
+
   it('reads no mission as null', () => {
     expect(objectiveMissionResponseSchema.parse({ mission: null })).toEqual({
       mission: null,

@@ -3,7 +3,7 @@ import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
 import { ScreenShot } from './screen-shot.ts';
 
-/** An epic's detail page with no mission, with a running mission, and with a mission waiting on the viewer, each on desktop and a phone. */
+/** An epic's detail page with no mission, with a running mission, with one that stopped reporting, and with a mission waiting on the viewer, each on desktop and a phone, and an initiative's page with its reasons, collapsed finished epics and current wave. */
 export class ObjectiveMissionCapture {
   static async capture(props: CaptureProps): Promise<void> {
     const { page, testInfo, missionControl } = props;
@@ -25,6 +25,7 @@ export class ObjectiveMissionCapture {
     for (const [scenario, label] of [
       ['none', 'no-mission'],
       ['running', 'running'],
+      ['stale', 'stale'],
       ['waiting', 'waiting'],
     ] as const) {
       await post(`/objectives/__stub/mission?name=${scenario}`);
@@ -39,6 +40,11 @@ export class ObjectiveMissionCapture {
           await expect(
             page.getByRole('region', { name: 'Mission' }),
           ).toBeVisible();
+        }
+        if (scenario === 'stale') {
+          await expect(
+            page.getByRole('region', { name: 'Mission' }),
+          ).toContainText('Stopped reporting');
         }
         if (scenario === 'waiting') {
           await expect(
@@ -82,10 +88,29 @@ export class ObjectiveMissionCapture {
       await expect(
         panel.locator('ol[aria-label="Epic order"] > li'),
       ).toHaveCount(7);
+      await expect(
+        panel.locator('ol[aria-label="Epic order"] > li[data-state="done"]'),
+      ).toHaveCount(2);
+      await expect(panel.locator('[data-part="waiting-on-you"]')).toContainText(
+        'Review bot usage limit, resets 07:00 UTC',
+      );
+      await expect(
+        panel.getByRole('list', { name: 'Wave 1 tickets' }),
+      ).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await ScreenShot.attach({
         page,
         name: `objective-mission-initiative-${view}-${props.name}.png`,
+        testInfo,
+      });
+
+      await panel
+        .locator('ol[aria-label="Epic order"] > li[data-state="done"] summary')
+        .first()
+        .click();
+      await ScreenShot.attach({
+        page,
+        name: `objective-mission-initiative-finished-open-${view}-${props.name}.png`,
         testInfo,
       });
 

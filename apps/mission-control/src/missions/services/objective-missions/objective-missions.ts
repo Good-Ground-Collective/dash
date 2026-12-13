@@ -57,6 +57,7 @@ export class StoredObjectiveMissions implements ObjectiveMissions {
       harness: stored.harness,
       repository: stored.repository === '' ? null : stored.repository,
       reportedAt: stored.emittedAt.toISOString(),
+      receivedAt: stored.receivedAt.toISOString(),
       status: stored.message.payload.status,
       stop:
         stop === null

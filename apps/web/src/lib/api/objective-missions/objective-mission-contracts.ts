@@ -19,6 +19,7 @@ export const objectiveMissionReportSchema = missionStatus.payload
   .extend({
     repository: z.string().nullable(),
     reportedAt: z.coerce.date(),
+    receivedAt: z.coerce.date(),
     stop: missionStopSchema.nullable(),
   });
 

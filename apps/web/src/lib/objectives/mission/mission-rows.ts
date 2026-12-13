@@ -12,7 +12,20 @@ export interface BucketedItem {
   item: MissionItem;
 }
 
-/** One wave of the epic: the tickets that can run together once the wave before it is done. */
+export type MissionTicketState =
+  'building' | 'inReview' | 'blocked' | 'ready' | 'awaitingYou' | 'done';
+
+/** A ticket of the current wave and where it stands. */
+export interface MissionWaveTicket {
+  /** The ticket's id as flight-rules wrote it. */
+  id: string;
+  reference: string;
+  title: string;
+  state: MissionTicketState;
+  label: string;
+}
+
+/** One wave of the epic: the tickets that can run together once the wave before it is done. Only the Now wave lists its tickets. */
 export interface MissionWave {
   number: number;
   standing: MissionWaveStanding;
@@ -21,6 +34,7 @@ export interface MissionWave {
   done: number;
   merged: number;
   inReview: number;
+  tickets: MissionWaveTicket[];
 }
 
 export type MissionEpicState = 'done' | 'now' | 'next' | 'later';
@@ -57,6 +71,8 @@ export interface MissionWaiting {
   id: string;
   reference: string;
   title: string;
+  /** Why the ticket waits, in words: one per reason flight-rules reported. */
+  reasons: string[];
 }
 
 /** One thing the orchestrator will do by itself, and the tickets it will do it to. */

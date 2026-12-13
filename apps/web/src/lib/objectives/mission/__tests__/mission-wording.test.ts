@@ -58,3 +58,38 @@ describe('MissionWording.stopLabel', () => {
     expect(MissionWording.stopLabel('expired')).toBe('Stop expired');
   });
 });
+
+describe('MissionWording.waitingReason', () => {
+  it('says what to do for an unapproved review', () => {
+    expect(
+      MissionWording.waitingReason({
+        code: 'verdict-not-approved',
+        detail: 'A person has to pick.',
+      }),
+    ).toBe('Approve the merge');
+  });
+
+  it('adds when a reviewer usage limit resets', () => {
+    expect(
+      MissionWording.waitingReason({
+        code: 'reviewer-usage-limit',
+        detail: 'resets 07:00 UTC',
+      }),
+    ).toBe('Review bot usage limit, resets 07:00 UTC');
+  });
+
+  it('leaves a usage limit without detail as the plain words', () => {
+    expect(
+      MissionWording.waitingReason({
+        code: 'reviewer-usage-limit',
+        detail: ' ',
+      }),
+    ).toBe('Review bot usage limit');
+  });
+
+  it('shows a code flight-rules has not documented as itself', () => {
+    expect(
+      MissionWording.waitingReason({ code: 'brand-new', detail: '' }),
+    ).toBe('brand-new');
+  });
+});

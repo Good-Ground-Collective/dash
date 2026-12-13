@@ -14,19 +14,25 @@ describe('ObjectiveMission state', () => {
     const mission = Missions.running();
 
     expect(mission.state).toBe('running');
-    expect(mission.stateLabel).toBe('Running');
+    expect(mission.health.stateAt(mission.receivedAt).label).toBe('Running');
   });
 
   it('is waiting on you when only you can move it on', () => {
     const report = SampleMissions.running({ next: [] });
 
-    expect(new ObjectiveMission({ report }).stateLabel).toBe('Waiting on you');
+    const mission = new ObjectiveMission({ report });
+
+    expect(mission.health.stateAt(mission.receivedAt).label).toBe(
+      'Waiting on you',
+    );
   });
 
   it('is complete once every ticket is done, whatever else is reported', () => {
     const report = SampleMissions.running({ complete: true, next: [] });
 
-    expect(new ObjectiveMission({ report }).stateLabel).toBe('Complete');
+    const mission = new ObjectiveMission({ report });
+
+    expect(mission.health.stateAt(mission.receivedAt).label).toBe('Complete');
   });
 
   it('is running when nothing waits on you and nothing is left to do yet', () => {
@@ -42,13 +48,12 @@ describe('ObjectiveMission state', () => {
 });
 
 describe('ObjectiveMission header', () => {
-  it('names the epic, the harness and a short session id, and keeps when it last reported', () => {
+  it('names the epic, the harness and a short session id', () => {
     const mission = Missions.running();
 
     expect(mission.epic).toBe('Epic #41 Sync queue');
     expect(mission.harness).toBe('Claude Code');
     expect(mission.session).toBe('3b7e9f20');
-    expect(mission.reportedAt).toEqual(new Date('2026-12-05T10:00:00Z'));
   });
 });
 
@@ -130,6 +135,7 @@ describe('ObjectiveMission waiting and next', () => {
         id: '45',
         reference: '#45',
         title: 'Conflict rules for offline edits',
+        reasons: ['Approve the merge'],
       },
     ]);
   });
@@ -260,8 +266,18 @@ describe('ObjectiveMission references across repositories', () => {
     });
 
     expect(new ObjectiveMission({ report }).waiting).toEqual([
-      { id: 'orchard/sync#9', reference: '#9', title: 'Ticket orchard/sync#9' },
-      { id: 'acme/api#9', reference: 'api#9', title: 'Ticket acme/api#9' },
+      {
+        id: 'orchard/sync#9',
+        reference: '#9',
+        title: 'Ticket orchard/sync#9',
+        reasons: [],
+      },
+      {
+        id: 'acme/api#9',
+        reference: 'api#9',
+        title: 'Ticket acme/api#9',
+        reasons: [],
+      },
     ]);
   });
 
@@ -271,5 +287,51 @@ describe('ObjectiveMission references across repositories', () => {
     });
 
     expect(new ObjectiveMission({ report }).epic).toBe('Epic api#2 API');
+  });
+});
+
+describe('ObjectiveMission health', () => {
+  it('derives health from the received time and the stored go-ahead', () => {
+    const report = SampleMissions.running();
+    report.status.run = {
+      goAhead: {
+        givenAt: '2026-12-05T08:00:00Z',
+        trustedLogins: [],
+        baseBranch: 'main',
+        bases: {},
+        subset: null,
+      },
+      settled: [],
+    };
+    const mission = new ObjectiveMission({ report });
+    const later = new Date(report.receivedAt.getTime() + 4 * 60_000);
+
+    expect(mission.health.stateAt(later).status).toBe('silent');
+    expect(mission.health.stateAt(later).goAheadAgo).toBe('2 hours ago');
+  });
+});
+
+describe('ObjectiveMission waiting reasons', () => {
+  it('carries each reason of a waiting ticket in words, in the order reported', () => {
+    const report = SampleMissions.running();
+    const [item] = report.status.awaitingHuman;
+    const withLimit = SampleMissions.running({
+      awaitingHuman: [
+        {
+          ...SampleMissions.item({ id: '45', action: 'human' }),
+          reasons: [
+            ...(item?.reasons ?? []),
+            { code: 'reviewer-usage-limit', detail: 'resets 07:00 UTC' },
+          ],
+        },
+      ],
+    });
+
+    expect(
+      new ObjectiveMission({ report: withLimit }).waiting[0]?.reasons,
+    ).toEqual([
+      'Approve the merge',
+      'Review bot usage limit, resets 07:00 UTC',
+    ]);
   });
 });

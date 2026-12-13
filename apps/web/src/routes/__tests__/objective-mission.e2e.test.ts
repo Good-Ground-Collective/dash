@@ -5,12 +5,11 @@ import { QuestionStackDriver } from './support/live/needs-you/question-stack-dri
 import { desktop, phone, TapTargets } from './support/layout/tap-targets.ts';
 import {
   MissionPageDriver,
-  missionEpicPath,
+  missionEpicPath as epicPath,
 } from './support/objectives/mission/mission-page-driver.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
-const epicPath = missionEpicPath;
 const boundaryQuestionId = 'c0000000-0000-4000-8000-000000000020';
 
 test.describe.configure({ mode: 'serial' });
@@ -59,9 +58,7 @@ test('a mission shows its state, session, waves, buckets and next actions above 
   await expect(region).toContainText('Claude Code');
   await expect(region).toContainText(/reported 1 minute ago/u);
 
-  const waves = region
-    .getByRole('list', { name: 'Waves' })
-    .getByRole('listitem');
+  const waves = region.getByRole('list', { name: 'Waves' }).locator('> li');
   await expect(waves).toHaveCount(3);
   await expect(waves.nth(0)).toContainText('Wave 0');
   await expect(waves.nth(0)).toContainText('Done');
@@ -195,6 +192,54 @@ test('the panel appears and changes on mission.updated without a reload', async 
     await page.evaluate(() => 'stayedOnThisPage' in window),
     'the document was not reloaded',
   ).toBe(true);
+});
+
+test('a running mission shows Running with the go-ahead time, and a stale one shows Stopped reporting until a new report arrives', async () => {
+  await mission.setMission('running');
+  await page.goto(epicPath);
+  await expect(mission.panel()).toContainText('Running');
+  await expect(mission.panel()).toContainText(/go-ahead given 2 hours ago/u);
+  await expect(mission.panel()).not.toContainText('Stopped reporting');
+
+  await mission.setMission('stale');
+  await page.goto(epicPath);
+  await expect(mission.panel()).toContainText('Stopped reporting');
+  await expect(mission.panel()).toContainText(/reported 4 minutes ago/u);
+  await expect(mission.panel()).toHaveAttribute('data-health', 'silent');
+
+  await events.listening();
+  await mission.setMission('running');
+  await mission.announceUpdate();
+  await expect(mission.panel()).not.toContainText('Stopped reporting');
+  await expect(mission.panel()).toContainText('Running');
+  await expect(mission.panel()).toContainText(/reported 1 minute ago/u);
+});
+
+test('the reported time ticks on its own and turns to Stopped reporting after three minutes', async ({
+  browser,
+  baseURL,
+}) => {
+  await mission.setMission('running');
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    storageState: await page.context().storageState(),
+  });
+  try {
+    const ticking = await context.newPage();
+    await ticking.clock.install({ time: new Date() });
+    await ticking.goto(epicPath);
+    const panel = ticking.locator('[data-part="objective-mission"]');
+    await expect(panel).toContainText(/reported 1 minute ago/u);
+    await ticking.clock.fastForward(60_000);
+    await expect(panel).toContainText(/reported 2 minutes ago/u);
+    await expect(panel).not.toContainText('Stopped reporting');
+
+    await ticking.clock.fastForward(2 * 60_000);
+    await expect(panel).toContainText(/reported 4 minutes ago/u);
+    await expect(panel).toContainText('Stopped reporting');
+  } finally {
+    await context.close();
+  }
 });
 
 test('Stop mission asks for confirmation inside the panel, then shows Stop requested and later Stop delivered', async () => {
