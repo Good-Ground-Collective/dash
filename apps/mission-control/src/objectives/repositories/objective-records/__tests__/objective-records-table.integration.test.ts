@@ -196,7 +196,39 @@ const followedAlready = {
   owner: 'ada',
 } as const;
 
+const jiraSiteId = '00000000-0000-4000-8000-0000000000a1';
+
 const syncedState = { ...unmigrated, state: 'open' } as const;
+
+const syncedInitiatives = [
+  {
+    ...syncedState,
+    connectionId: jiraSiteId,
+    nodeId: 'PVT_jira',
+    title: 'Jira look-alike',
+    url: 'https://github.com/orgs/acme/projects/7',
+  },
+  {
+    ...syncedState,
+    nodeId: 'PVT_launch',
+    title: 'Launch',
+    url: 'https://github.com/orgs/acme/projects/3',
+  },
+  {
+    ...syncedState,
+    connectionId: personalId,
+    nodeId: 'PVT_ada',
+    title: 'Ada’s',
+    url: 'https://github.com/users/ada/projects/12',
+  },
+  {
+    ...syncedState,
+    connectionId: personalId,
+    nodeId: 'PVT_other',
+    title: 'Other',
+    url: 'https://github.com/users/ada/projects/13',
+  },
+];
 
 describe.skipIf(databaseUrl === null)(
   '0089_github_project_follow_backfill',
@@ -204,29 +236,9 @@ describe.skipIf(databaseUrl === null)(
     it('follows the Projects synced for a connection that follows none, and leaves a connection that already follows', async () => {
       const database = ObjectiveRecordsDatabase.required(store);
       await database.addPersonalConnection();
+      await database.addJiraSite({ id: jiraSiteId });
       const { orm } = database.database;
-      await orm.insert(objectiveInitiativeTable).values([
-        {
-          ...syncedState,
-          nodeId: 'PVT_launch',
-          title: 'Launch',
-          url: 'https://github.com/orgs/acme/projects/3',
-        },
-        {
-          ...syncedState,
-          connectionId: personalId,
-          nodeId: 'PVT_ada',
-          title: 'Ada’s',
-          url: 'https://github.com/users/ada/projects/12',
-        },
-        {
-          ...syncedState,
-          connectionId: personalId,
-          nodeId: 'PVT_other',
-          title: 'Other',
-          url: 'https://github.com/users/ada/projects/13',
-        },
-      ]);
+      await orm.insert(objectiveInitiativeTable).values(syncedInitiatives);
       await orm
         .insert(connectionGithubProjectFollowTable)
         .values(followedAlready);

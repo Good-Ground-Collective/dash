@@ -33,8 +33,8 @@ const githubConnectionTrackerPropsSchema = z.object({
 /**
  * Reads a GitHub installation's Projects through the app, refusing a suspended or unreadable
  * connection. A personal account is read with the Projects token its owner added. A connection
- * that follows Projects reads exactly those, and one that follows none reads its most recently
- * updated.
+ * that follows Projects reads exactly those, and one that follows none reads nothing, without
+ * opening a Projects token or calling GitHub.
  */
 export class GithubConnectionTracker implements ConnectionTracker {
   private readonly tracker: TaskTracker;
@@ -57,6 +57,7 @@ export class GithubConnectionTracker implements ConnectionTracker {
         connectionId: target.connectionId,
       });
     }
+
     const projectIds = await this.projectFollows.idsOf(target);
     if (projectIds.length === 0) {
       return {
@@ -67,6 +68,7 @@ export class GithubConnectionTracker implements ConnectionTracker {
         truncated: false,
       };
     }
+
     const query: TrackerQuery = {
       installationId: target.installationId,
       account: target.account,
