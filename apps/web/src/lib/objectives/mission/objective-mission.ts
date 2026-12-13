@@ -20,6 +20,7 @@ import type {
 } from '#lib/objectives/mission/mission-rows.ts';
 import { MissionEpicOrder } from '#lib/objectives/mission/mission-epic-order.ts';
 import { MissionUnlistedActions } from '#lib/objectives/mission/mission-unlisted-actions.ts';
+import { MissionHealth } from '#lib/objectives/mission/mission-health.ts';
 import { MissionStop } from '#lib/objectives/mission/mission-stop.ts';
 import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import {
@@ -50,6 +51,7 @@ export class ObjectiveMission {
   readonly stateLabel: string;
   readonly stateTone: AgentTone;
   readonly stopRequest: MissionStop;
+  readonly health: MissionHealth;
   readonly epic: string;
   /** For an initiative mission, its epics in the initiative's order; empty for an epic mission. */
   readonly epicOrder: MissionEpicRow[];
@@ -57,6 +59,7 @@ export class ObjectiveMission {
   readonly session: string;
   readonly sessionId: string;
   readonly reportedAt: Date;
+  readonly receivedAt: Date;
   readonly waves: MissionWave[];
   readonly buckets: MissionBucket[];
   readonly waiting: MissionWaiting[];
@@ -80,6 +83,11 @@ export class ObjectiveMission {
       stop: report.stop,
       complete: this.state === 'complete',
     });
+    this.health = new MissionHealth({
+      state: this.state,
+      receivedAt: report.receivedAt,
+      goAheadGivenAt: status.run?.goAhead.givenAt ?? null,
+    });
     this.epic =
       status.scope.kind === 'initiative'
         ? `Initiative ${status.scope.title}`
@@ -97,6 +105,7 @@ export class ObjectiveMission {
     this.session = MissionWording.shortSession(report.sessionId);
     this.sessionId = report.sessionId;
     this.reportedAt = report.reportedAt;
+    this.receivedAt = report.receivedAt;
     this.waves = MissionWaveRows.of(items);
     this.buckets = missionBuckets.map((key) => ({
       key,

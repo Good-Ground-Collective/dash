@@ -273,3 +273,24 @@ describe('ObjectiveMission references across repositories', () => {
     expect(new ObjectiveMission({ report }).epic).toBe('Epic api#2 API');
   });
 });
+
+describe('ObjectiveMission health', () => {
+  it('derives health from the received time and the stored go-ahead', () => {
+    const report = SampleMissions.running();
+    report.status.run = {
+      goAhead: {
+        givenAt: '2026-12-05T08:00:00Z',
+        trustedLogins: [],
+        baseBranch: 'main',
+        bases: {},
+        subset: null,
+      },
+      settled: [],
+    };
+    const mission = new ObjectiveMission({ report });
+    const later = new Date(report.receivedAt.getTime() + 4 * 60_000);
+
+    expect(mission.health.stateAt(later).status).toBe('silent');
+    expect(mission.health.stateAt(later).goAheadAgo).toBe('2 hours ago');
+  });
+});

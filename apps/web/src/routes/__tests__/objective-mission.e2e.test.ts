@@ -197,6 +197,52 @@ test('the panel appears and changes on mission.updated without a reload', async 
   ).toBe(true);
 });
 
+test('a mission that reported two minutes ago shows Running with the go-ahead time, and a stale one shows Stopped reporting until a new report arrives', async () => {
+  await mission.setMission('running');
+  await page.goto(epicPath);
+  await expect(mission.panel()).toContainText('Running');
+  await expect(mission.panel()).toContainText(/go-ahead given 2 hours ago/u);
+  await expect(mission.panel()).not.toContainText('Stopped reporting');
+
+  await mission.setMission('stale');
+  await page.goto(epicPath);
+  await expect(mission.panel()).toContainText('Stopped reporting');
+  await expect(mission.panel()).toContainText(/reported 4 minutes ago/u);
+  await expect(mission.panel()).toHaveAttribute('data-health', 'silent');
+
+  await events.listening();
+  await mission.setMission('running');
+  await mission.announceUpdate();
+  await expect(mission.panel()).not.toContainText('Stopped reporting');
+  await expect(mission.panel()).toContainText('Running');
+  await expect(mission.panel()).toContainText(/reported 1 minute ago/u);
+});
+
+test('the reported time ticks on its own and turns to Stopped reporting after three minutes', async ({
+  browser,
+  baseURL,
+}) => {
+  await mission.setMission('running');
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    storageState: await page.context().storageState(),
+  });
+  const ticking = await context.newPage();
+  await ticking.clock.install({ time: new Date() });
+  await ticking.goto(epicPath);
+  const panel = ticking.locator('[data-part="objective-mission"]');
+  await expect(panel).toContainText(/reported 1 minute ago/u);
+
+  await ticking.clock.fastForward(60_000);
+  await expect(panel).toContainText(/reported 2 minutes ago/u);
+  await expect(panel).not.toContainText('Stopped reporting');
+
+  await ticking.clock.fastForward(2 * 60_000);
+  await expect(panel).toContainText(/reported 4 minutes ago/u);
+  await expect(panel).toContainText('Stopped reporting');
+  await context.close();
+});
+
 test('Stop mission asks for confirmation inside the panel, then shows Stop requested and later Stop delivered', async () => {
   await mission.setMission('running');
   await page.goto(epicPath);

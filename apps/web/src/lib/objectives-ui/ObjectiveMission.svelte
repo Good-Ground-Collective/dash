@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
   import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
-  import { RelativeTime } from '#lib/github-feed/relative-time.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
@@ -31,14 +30,29 @@
 
   let mission = $derived(new ObjectiveMission({ report, initiative }));
   let question = $derived(mission.openQuestion(needsYou.current.questions));
-  let reported = $derived(RelativeTime.since(mission.reportedAt));
+  let now = $state(new Date());
+  let health = $derived(mission.health.stateAt(now));
+
+  $effect(() => {
+    const timer = setInterval(() => {
+      now = new Date();
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  });
 </script>
 
-<div class="mission" data-part="objective-mission" data-state={mission.state}>
+<div
+  class="mission"
+  data-part="objective-mission"
+  data-state={mission.state}
+  data-health={health.status}
+>
   <HomeSection id="mission-title" title="Mission" spread>
     {#snippet aside()}
       <span class="state">
-        <AgentTonePill label={mission.stateLabel} tone={mission.stateTone} />
+        <AgentTonePill label={health.label} tone={health.tone} />
       </span>
       <MissionStopControl {mission} message={stopMessage} />
     {/snippet}
@@ -50,9 +64,12 @@
           {mission.harness} session
           <code>{mission.session}</code>
         </span>
-        <time datetime={mission.reportedAt.toISOString()}>
-          reported {reported}
+        <time datetime={mission.receivedAt.toISOString()}>
+          reported {health.reportedAgo}
         </time>
+        {#if health.goAheadAgo !== null}
+          <span class="go-ahead">go-ahead given {health.goAheadAgo}</span>
+        {/if}
       </p>
 
       {#if mission.epicOrder.length > 0}
