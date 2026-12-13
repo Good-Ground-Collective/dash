@@ -62,10 +62,13 @@ export class CollapsedInitiativesCookie {
 
   /** The cookie value to store, or `null` when the set is too big to keep once the written `name=encoded value` is measured. */
   serialize(collapsed: CollapsedInitiatives): string | null {
-    const value = JSON.stringify({ viewer: this.viewer, ids: collapsed.ids });
+    const body = { viewer: this.viewer, ids: collapsed.ids };
+    if (!payloadBodySchema.safeParse(body).success) {
+      return null;
+    }
+    const value = JSON.stringify(body);
     const written = `${CollapsedInitiativesCookie.NAME}=${encodeURIComponent(value)}`;
-    return written.length > CollapsedInitiativesCookieLimits.VALUE_LENGTH ||
-      collapsed.ids.length > CollapsedInitiativesCookieLimits.IDS
+    return written.length > CollapsedInitiativesCookieLimits.VALUE_LENGTH
       ? null
       : value;
   }

@@ -120,6 +120,18 @@ describe('CollapsedInitiativesStore cookie', () => {
     store.write(store.read().toggled('I_1'));
 
     expect(jar.written[0]).toContain('secure');
+
+    store.write(
+      new CollapsedInitiatives({
+        collapsed: Array.from(
+          { length: 100 },
+          (_, i) => `id-${i}-${'x'.repeat(30)}`,
+        ),
+      }),
+    );
+
+    expect(jar.written.at(-1)).toContain('max-age=0');
+    expect(jar.written.at(-1)).toContain('secure');
   });
 
   it('omits secure on http so local development works', () => {

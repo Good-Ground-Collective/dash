@@ -46,6 +46,14 @@ describe('CollapsedInitiativesCookie', () => {
       null,
     );
   });
+
+  it('does not serialize an id longer than parse accepts', () => {
+    const collapsed = new CollapsedInitiatives({
+      collapsed: ['x'.repeat(101)],
+    });
+
+    expect(cookie.serialize(collapsed)).toBe(null);
+  });
 });
 
 describe('CollapsedInitiativesCookie size', () => {
