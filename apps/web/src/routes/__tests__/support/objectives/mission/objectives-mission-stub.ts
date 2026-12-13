@@ -252,6 +252,7 @@ export class ObjectivesMissionStub {
       pr: 64,
       reasons: [
         { code: 'verdict-not-approved', detail: 'A person has to pick.' },
+        { code: 'reviewer-usage-limit', detail: 'resets 07:00 UTC' },
       ],
     });
   }

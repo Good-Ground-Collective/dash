@@ -97,7 +97,7 @@ export class ObjectiveMission {
     this.session = MissionWording.shortSession(report.sessionId);
     this.sessionId = report.sessionId;
     this.reportedAt = report.reportedAt;
-    this.waves = MissionWaveRows.of(items);
+    this.waves = MissionWaveRows.of({ items, repository });
     this.buckets = missionBuckets.map((key) => ({
       key,
       label: MissionWording.bucketLabel(key),
@@ -106,10 +106,11 @@ export class ObjectiveMission {
     }));
     this.waiting = status.awaitingHuman
       .filter(({ action }) => MissionUnlistedActions.isKnown(action))
-      .map(({ ticket }) => ({
+      .map(({ ticket, reasons }) => ({
         id: ticket.id,
         reference: MissionWording.reference(ticket.id, repository),
         title: ticket.title,
+        reasons: reasons.map((reason) => MissionWording.waitingReason(reason)),
       }));
     this.next = ObjectiveMission.nextOf({
       next: status.next,

@@ -5,7 +5,10 @@ import type {
 } from '@good-ground-collective/agentic-communication-standards';
 import type { AgentTone } from '#lib/agents/agent-wording.ts';
 import type { ChipTone } from '#lib/objectives/chip-tones.ts';
-import type { MissionEpicState } from '#lib/objectives/mission/mission-rows.ts';
+import type {
+  MissionEpicState,
+  MissionTicketState,
+} from '#lib/objectives/mission/mission-rows.ts';
 import { QualifiedIssueId } from '#lib/objectives/mission/qualified-issue-id.ts';
 
 export type MissionBucketKey = (typeof missionBuckets)[number];
@@ -111,7 +114,7 @@ const reasonLabels = {
   'waiting-on-blocker': 'Waiting on another ticket',
   'merged-pending-close': 'Merged, ticket still open',
   'outdated-threads': 'Outdated review threads',
-  'reviewer-usage-limit': 'Reviewer is at its usage limit',
+  'reviewer-usage-limit': 'Review bot usage limit',
   'other-repository': 'Lives in another repository',
   'closed-with-stale-status': 'Closed, status label out of date',
   'epic-complete': 'Every ticket done, epic still open',
@@ -120,6 +123,19 @@ const reasonLabels = {
   'repository-no-clone': 'No local clone of the repository',
   'repository-ambiguous-clone': 'More than one local clone of the repository',
 } satisfies Record<MissionReasonCode, string>;
+
+const waitingReasonLabels = new Map<string, string>([
+  ['verdict-not-approved', 'Approve the merge'],
+]);
+
+const ticketStateLabels = {
+  building: 'Building',
+  'in-review': 'In review',
+  waiting: 'Waiting on a dependency',
+  ready: 'Ready to start',
+  yours: 'Waiting on you',
+  done: 'Done',
+} satisfies Record<MissionTicketState, string>;
 
 const reasonWords = new Map<string, string>(Object.entries(reasonLabels));
 
@@ -166,6 +182,21 @@ export class MissionWording {
   /** A reason code in short words; a code flight-rules has not documented shows as itself. */
   static reason(code: string): string {
     return reasonWords.get(code) ?? code;
+  }
+
+  /** A reason a ticket waits on you, in the words that say what to do; a usage limit adds its detail, which flight-rules writes as `resets <time>`. */
+  static waitingReason(reason: { code: string; detail: string }): string {
+    const word =
+      waitingReasonLabels.get(reason.code) ??
+      MissionWording.reason(reason.code);
+    const detail = reason.detail.trim();
+    return reason.code === 'reviewer-usage-limit' && detail !== ''
+      ? `${word}, ${detail}`
+      : word;
+  }
+
+  static ticketStateLabel(state: MissionTicketState): string {
+    return ticketStateLabels[state];
   }
 
   /** “#412” for a pull request, a numeric ticket id or an `owner/repo#n` id in the mission's own repository, “repo#412” for an `owner/repo#n` id in another one; a Jira key stays as it is. */

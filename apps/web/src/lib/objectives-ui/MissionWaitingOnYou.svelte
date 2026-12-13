@@ -29,6 +29,13 @@
             <li>
               <span class="reference">{ticket.reference}</span>
               {ticket.title}
+              {#if ticket.reasons.length > 0}
+                <ul class="reasons" aria-label="Why {ticket.reference} waits">
+                  {#each ticket.reasons as reason (reason)}
+                    <li>{reason}</li>
+                  {/each}
+                </ul>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -83,6 +90,17 @@
     list-style: none;
     font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+
+  .reasons {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
     color: var(--ink);
   }
 

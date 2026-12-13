@@ -50,7 +50,14 @@ export class MissionStubItems {
           action: 'start',
         }),
       ],
-      inFlight: [],
+      inFlight: [
+        inEpic('10', {
+          id: '107',
+          title: 'Rate-limit passkey prompts',
+          wave: 1,
+          status: 'in-progress',
+        }),
+      ],
       mergeable: [
         inEpic('10', {
           id: '104',
@@ -72,6 +79,7 @@ export class MissionStubItems {
           pr: 64,
           reasons: [
             { code: 'verdict-not-approved', detail: 'A person has to pick.' },
+            { code: 'reviewer-usage-limit', detail: 'resets 07:00 UTC' },
           ],
         }),
       ],
@@ -138,6 +146,12 @@ export class MissionStubItems {
       props: Parameters<typeof MissionStubItems.item>[0],
     ) => MissionStubItems.item({ ...props, epicId });
     return [
+      inEpic('10', {
+        id: '108',
+        title: 'Offer a recovery e-mail',
+        wave: 1,
+        reasons: [{ code: 'waiting-on-blocker', detail: 'Waiting on 104.' }],
+      }),
       inEpic('10', {
         id: '106',
         title: 'Retire the password field',

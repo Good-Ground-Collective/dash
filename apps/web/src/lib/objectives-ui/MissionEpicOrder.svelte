@@ -8,23 +8,47 @@
 
 <ol class="epics" aria-label="Epic order">
   {#each epics as epic (epic.id)}
-    <li class="epic" data-state={epic.state}>
-      <div class="line">
-        <Chip tone={epic.tone}>{epic.label}</Chip>
-        <span class="name">
-          <span class="reference">{epic.reference}</span>
-          {#if epic.href !== null}
-            <a href={epic.href}>{epic.title}</a>
-          {:else if epic.title !== null}
-            <span>{epic.title}</span>
-          {/if}
-        </span>
-        <span class="detail">{epic.detail}</span>
-      </div>
-      {#if epic.waves.length > 0}
-        <div class="waves">
-          <MissionWaves waves={epic.waves} />
+    <li
+      class="epic"
+      data-state={epic.state}
+      aria-current={epic.state === 'now' ? 'step' : undefined}
+    >
+      {#if epic.state === 'done'}
+        <details>
+          <summary class="line">
+            <Chip tone={epic.tone}>{epic.label}</Chip>
+            <span class="name">
+              <span class="reference">{epic.reference}</span>
+              {#if epic.title !== null}
+                <span>{epic.title}</span>
+              {/if}
+            </span>
+          </summary>
+          <p class="opened">
+            <span class="detail">{epic.detail}</span>
+            {#if epic.href !== null}
+              <a href={epic.href}>Open {epic.reference}</a>
+            {/if}
+          </p>
+        </details>
+      {:else}
+        <div class="line">
+          <Chip tone={epic.tone}>{epic.label}</Chip>
+          <span class="name">
+            <span class="reference">{epic.reference}</span>
+            {#if epic.href !== null}
+              <a href={epic.href}>{epic.title}</a>
+            {:else if epic.title !== null}
+              <span>{epic.title}</span>
+            {/if}
+          </span>
+          <span class="detail">{epic.detail}</span>
         </div>
+        {#if epic.waves.length > 0}
+          <div class="waves">
+            <MissionWaves waves={epic.waves} />
+          </div>
+        {/if}
       {/if}
     </li>
   {/each}
@@ -56,6 +80,27 @@
 
   .epic[data-state='later'] {
     color: var(--ink-muted);
+  }
+
+  summary.line {
+    min-height: var(--touch-target);
+    cursor: pointer;
+  }
+
+  .opened {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding-top: var(--space-2);
+  }
+
+  .opened a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    font-weight: var(--font-weight-medium);
   }
 
   .line {
