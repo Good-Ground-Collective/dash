@@ -7,6 +7,7 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import { maxMailboxEnvelopeBytes } from '#src/questions/contracts/mailbox-batch.ts';
 import { mailboxBatchBodyLimitBytes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
 import { AnswerHandoffRequests } from '#src/questions/__tests__/support/answer-handoff-requests.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
@@ -73,6 +74,24 @@ describe('POST /api/agents/:reporterName/mailbox size limit', () => {
 
     expect(refused.statusCode).toBe(413);
     expect(alone.statusCode).toBe(200);
+  });
+
+  it('answers an envelope over the per-envelope cap as too-large without storing it and still takes its neighbours', async () => {
+    const first = question();
+    const padded = { ...question(), pad: 'x'.repeat(maxMailboxEnvelopeBytes) };
+    const last = question();
+
+    const response = await served.deliverAsBench([first, padded, last]);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toMatchObject({
+      results: [
+        { outcome: 'created', questionId: first.id },
+        { outcome: 'invalid', reason: 'too-large' },
+        { outcome: 'created', questionId: last.id },
+      ],
+    });
+    expect(served.questions.size()).toBe(2);
   });
 });
 

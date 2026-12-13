@@ -6,6 +6,7 @@ import {
 import { z } from 'zod';
 
 import { agentHeartbeatIssueSchema } from '#src/agents/contracts/agent-heartbeat.ts';
+import { JsonSizeBound } from '#src/platform/services/json-size-bound/json-size-bound.ts';
 import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
 
 /**
@@ -13,6 +14,27 @@ import { PermissionAsk } from '#src/questions/definitions/permission-ask/permiss
  * it raises the accepted body size.
  */
 export const maxMailboxMessages = 100;
+
+const envelopeCapStepBytes = 64 * 1024;
+
+/**
+ * The most bytes of unknown fields an envelope may carry beyond what its schema keeps. Small fields
+ * from newer minor versions, or added by hand, pass; padding does not.
+ */
+export const maxMailboxUnknownBytes = 64 * 1024;
+
+/**
+ * The most bytes one envelope of any kind may take as JSON: the larger of the biggest
+ * `agent.question` and the biggest `agent.artifact` the standards accept, rounded up to the next
+ * 64 KiB. The route's body limit is computed from this, so raising it raises the accepted body size.
+ */
+export const maxMailboxEnvelopeBytes =
+  Math.ceil(
+    Math.max(
+      JsonSizeBound.maxBytes(agentQuestion.schema),
+      JsonSizeBound.maxBytes(agentArtifact.schema),
+    ) / envelopeCapStepBytes,
+  ) * envelopeCapStepBytes;
 
 /** An `agent.question` whose recommended label is, for every question, one of that question's options, whose artifacts are listed once each, whose option variants name a listed artifact, and whose permission block, when it has one, sits on a single question offering exactly "Allow once" and "Deny" and expires at most 16 minutes after it was emitted. */
 export const mailboxQuestionSchema = agentQuestion.schema
@@ -100,9 +122,15 @@ export const mailboxAnswerSchema = agentAnswer.schema.extend({
 export type MailboxAnswer = z.output<typeof mailboxAnswerSchema>;
 
 export const mailboxInvalidReasonSchema = z
-  .enum(['malformed', 'unknown-kind', 'unknown-question', 'id-in-use'])
+  .enum([
+    'malformed',
+    'unknown-kind',
+    'unknown-question',
+    'id-in-use',
+    'too-large',
+  ])
   .describe(
-    '`malformed` is not a valid `agent.question`, `agent.artifact` or an `agent.answer` an agent may send, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, and `id-in-use` is a question or artifact id another key already stored.',
+    '`malformed` is not a valid `agent.question`, `agent.artifact` or an `agent.answer` an agent may send, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, `id-in-use` is a question or artifact id another key already stored, and `too-large` is an envelope over the per-envelope cap (the larger of the biggest `agent.question` and `agent.artifact` the standards accept, rounded up to the next 64 KiB) or one whose unknown fields add more than 64 KiB to what the schema keeps.',
   );
 
 export type MailboxInvalidReason = z.infer<typeof mailboxInvalidReasonSchema>;
@@ -134,7 +162,55 @@ class MailboxMalformed {
   }
 }
 
-const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
+/** An envelope as it arrived in the request body. */
+type JsonEnvelope = z.infer<ReturnType<typeof z.json>>;
+
+/** An envelope after its schema parsed it, which drops the fields it doesn't know. */
+type KeptEnvelope = MailboxQuestion | MailboxArtifact | MailboxAnswer;
+
+/** Sizes an envelope against the per-envelope cap and the unknown-field budget. */
+class MailboxEnvelopeSize {
+  static bytes(value: JsonEnvelope | KeptEnvelope): number {
+    return Buffer.byteLength(JSON.stringify(value) ?? '');
+  }
+
+  static overCap(envelope: JsonEnvelope): MailboxItem | undefined {
+    const bytes = MailboxEnvelopeSize.bytes(envelope);
+    return bytes > maxMailboxEnvelopeBytes
+      ? MailboxEnvelopeSize.tooLarge(
+          `An envelope may take at most ${maxMailboxEnvelopeBytes} bytes; this one takes ${bytes}.`,
+        )
+      : undefined;
+  }
+
+  static overUnknownBudget(
+    envelope: JsonEnvelope,
+    kept: KeptEnvelope,
+  ): MailboxItem | undefined {
+    const unknown =
+      MailboxEnvelopeSize.bytes(envelope) - MailboxEnvelopeSize.bytes(kept);
+    return unknown > maxMailboxUnknownBytes
+      ? MailboxEnvelopeSize.tooLarge(
+          `Unknown fields may add at most ${maxMailboxUnknownBytes} bytes; these add ${unknown}.`,
+        )
+      : undefined;
+  }
+
+  private static tooLarge(message: string): MailboxItem {
+    return {
+      valid: false,
+      reason: 'too-large',
+      issues: [{ path: '', message }],
+    };
+  }
+}
+
+const mailboxItemSchema = z.json().transform((envelope): MailboxItem => {
+  const tooLarge = MailboxEnvelopeSize.overCap(envelope);
+  if (tooLarge !== undefined) {
+    return tooLarge;
+  }
+
   const kind = envelopeKindSchema.safeParse(envelope);
   if (!kind.success) {
     return {
@@ -145,24 +221,45 @@ const mailboxItemSchema = z.unknown().transform((envelope): MailboxItem => {
   }
   if (kind.data.kind === agentAnswer.kind) {
     const parsed = mailboxAnswerSchema.safeParse(envelope);
-    return parsed.success
-      ? { valid: true, kind: 'answer', message: parsed.data }
-      : MailboxMalformed.item(parsed.error);
+    if (!parsed.success) {
+      return MailboxMalformed.item(parsed.error);
+    }
+    return (
+      MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ?? {
+        valid: true,
+        kind: 'answer',
+        message: parsed.data,
+      }
+    );
   }
   if (kind.data.kind === agentArtifact.kind) {
     const parsed = mailboxArtifactSchema.safeParse(envelope);
-    return parsed.success
-      ? { valid: true, kind: 'artifact', message: parsed.data }
-      : MailboxMalformed.item(parsed.error);
+    if (!parsed.success) {
+      return MailboxMalformed.item(parsed.error);
+    }
+    return (
+      MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ?? {
+        valid: true,
+        kind: 'artifact',
+        message: parsed.data,
+      }
+    );
   }
   if (kind.data.kind !== agentQuestion.kind) {
     return { valid: false, reason: 'unknown-kind', issues: [] };
   }
 
   const parsed = mailboxQuestionSchema.safeParse(envelope);
-  return parsed.success
-    ? { valid: true, kind: 'question', message: parsed.data }
-    : MailboxMalformed.item(parsed.error);
+  if (!parsed.success) {
+    return MailboxMalformed.item(parsed.error);
+  }
+  return (
+    MailboxEnvelopeSize.overUnknownBudget(envelope, parsed.data) ?? {
+      valid: true,
+      kind: 'question',
+      message: parsed.data,
+    }
+  );
 });
 
 export const mailboxBatchSchema = z.object({

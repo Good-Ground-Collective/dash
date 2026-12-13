@@ -1,13 +1,8 @@
-import {
-  agentArtifact,
-  agentQuestion,
-} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { agentHeartbeatParamsSchema } from '#src/agents/contracts/agent-heartbeat.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import { JsonSizeBound } from '#src/platform/services/json-size-bound/json-size-bound.ts';
 import {
   agentAnswerAckResultSchema,
   agentAnswerAckSchema,
@@ -17,6 +12,7 @@ import {
   mailboxBatchSchema,
   mailboxMissingSchema,
   mailboxResultsSchema,
+  maxMailboxEnvelopeBytes,
   maxMailboxMessages,
 } from '#src/questions/contracts/mailbox-batch.ts';
 import { MailboxContentMissingError } from '#src/questions/errors.ts';
@@ -34,17 +30,12 @@ const mailboxRoutesPropsSchema = z.object({
 const batchHeadroomBytes = 1024 * 1024;
 
 /**
- * A full batch of the largest `agent.question` or `agent.artifact` the standards accept, plus headroom, so a valid
+ * A full batch of envelopes at the per-envelope cap, plus headroom, so a valid
  * batch answers per-envelope results instead of a 413 from Fastify's 1 MiB default. A request body over
  * it is refused with a 413, which the mailbox senders answer by sending one envelope at a time.
  */
 export const mailboxBatchBodyLimitBytes =
-  maxMailboxMessages *
-    Math.max(
-      JsonSizeBound.maxBytes(agentQuestion.schema),
-      JsonSizeBound.maxBytes(agentArtifact.schema),
-    ) +
-  batchHeadroomBytes;
+  maxMailboxMessages * maxMailboxEnvelopeBytes + batchHeadroomBytes;
 
 /**
  * `POST /api/agents/:reporterName/mailbox`, for a service account key with `heartbeat:write`: a

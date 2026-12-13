@@ -72,6 +72,32 @@ describe('POST /api/agents/:reporterName/mailbox results', () => {
   });
 });
 
+describe('POST /api/agents/:reporterName/mailbox unknown fields', () => {
+  it('refuses unknown fields that add over 64 KiB, even under the per-envelope cap', async () => {
+    const padded = { ...question(), pad: 'x'.repeat(64 * 1024 + 1) };
+
+    const response = await served.deliverAsBench([padded]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'invalid', reason: 'too-large' }],
+    });
+    expect(served.questions.size()).toBe(0);
+  });
+
+  it('takes a small unknown field', async () => {
+    const message = {
+      ...question(),
+      futureField: { note: 'from a newer writer' },
+    };
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.body).toEqual({
+      results: [{ outcome: 'created', questionId: message.id }],
+    });
+  });
+});
+
 describe('POST /api/agents/:reporterName/mailbox recommended labels', () => {
   it('answers a recommended label that is not an option as invalid', async () => {
     const message = question();
