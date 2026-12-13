@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { onMount } from 'svelte';
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
@@ -89,9 +90,7 @@
   );
 </script>
 
-<svelte:head>
-  <title>Objectives · Dash</title>
-</svelte:head>
+<PageTitle title="Objectives" />
 
 <section class="objectives" aria-labelledby="objectives-title">
   <header class="intro">

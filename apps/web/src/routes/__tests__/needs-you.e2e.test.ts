@@ -86,6 +86,7 @@ test('an item appears when Mission Control opens it and goes when it resolves, w
 
   await Bubble.opened('outbox');
   await expect(Bubble.button(1)).toBeVisible();
+  await expect(page).toHaveTitle('(1) Home · Dash');
   await expect(Bubble.announcement()).toHaveText('1 waiting');
   await Bubble.open();
   await expect(Bubble.rows()).toHaveCount(1);
@@ -114,6 +115,7 @@ test('an item appears when Mission Control opens it and goes when it resolves, w
   await expect(Bubble.rows()).toHaveCount(1);
   await Bubble.resolved('options');
   await expect(Bubble.button(0)).toBeVisible();
+  await expect(page).toHaveTitle('Home · Dash');
   await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
 
   expect(await page.evaluate(() => 'stayedOnThisPage' in window)).toBe(true);
@@ -124,12 +126,24 @@ test('the count is right on first paint and matches the list', async () => {
   await Bubble.scenario('several');
   const html = await (await page.context().request.get('/')).text();
   expect(html).toContain('aria-label="Needs you, 4 waiting"');
+  expect(html.match(/<title>/gu)).toHaveLength(1);
+  expect(html).toContain('<title>(4) Home · Dash</title>');
 
   await page.goto('/');
   await expect(Bubble.button(4)).toBeVisible();
+  await expect(page).toHaveTitle('(4) Home · Dash');
   await Bubble.open();
   await expect(Bubble.rows()).toHaveCount(4);
   await page.keyboard.press('Escape');
+});
+
+test('another page carries the same count in its title', async () => {
+  await Bubble.scenario('several');
+  await page.goto('/agents');
+
+  await expect(Bubble.button(4)).toBeVisible();
+  await expect(page).toHaveTitle('(4) Agents · Dash');
+  await expect(page.locator('title')).toHaveCount(1);
 });
 
 test('a link with needsYou=open opens the panel with its items, and a plain page leaves it closed', async () => {

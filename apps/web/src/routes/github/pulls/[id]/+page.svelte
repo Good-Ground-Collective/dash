@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { onMount } from 'svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { PullView } from '#lib/pull-view/pull-view.ts';
@@ -36,9 +37,7 @@
   );
 </script>
 
-<svelte:head>
-  <title>{view?.title ?? 'Pull request'} · GitHub · Dash</title>
-</svelte:head>
+<PageTitle title={`${view?.title ?? 'Pull request'} · GitHub`} />
 
 <section class="pull" aria-labelledby="pull-title">
   <a class="back" href="/github?tab=review">← Review requests</a>

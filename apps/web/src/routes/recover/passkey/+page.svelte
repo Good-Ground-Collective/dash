@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { onMount, tick } from 'svelte';
   import { goto, invalidateAll, replaceState } from '$app/navigation';
@@ -71,9 +72,7 @@
   onMount(takeEnrolmentFromAddressBar);
 </script>
 
-<svelte:head>
-  <title>Register a new passkey · Dash</title>
-</svelte:head>
+<PageTitle title="Register a new passkey" />
 
 {#if current.step === 'passkey'}
   {@const passkey = current}
