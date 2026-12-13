@@ -45,7 +45,7 @@ export interface MissionHealthReading {
   goAheadAgo: string | null;
 }
 
-/** The run's status the header shows, derived because flight-rules stores none: a complete run stays complete however long ago it reported, a run whose newest report is over three minutes old by Mission Control's own clock has stopped reporting, and otherwise the run is waiting on the person or running. */
+/** The run's status the header shows, derived here because the mission report carries no run status: a complete run stays complete however long ago it reported, then a run whose newest report is over three minutes old has stopped reporting, and otherwise the run is waiting on the person or running. The age is measured from when Mission Control received the report (`receivedAt`) against the viewer's clock (the `now` passed to `stateAt`). */
 export class MissionHealth {
   private readonly state: MissionState;
   private readonly receivedAt: Date;
