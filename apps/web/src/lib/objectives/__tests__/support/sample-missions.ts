@@ -55,6 +55,7 @@ export class SampleMissions {
       harness: 'claude-code',
       repository: 'orchard/sync',
       reportedAt: new Date('2026-12-05T10:00:00Z'),
+      receivedAt: new Date('2026-12-05T10:00:05Z'),
       stop: null,
       status: {
         v: 1,

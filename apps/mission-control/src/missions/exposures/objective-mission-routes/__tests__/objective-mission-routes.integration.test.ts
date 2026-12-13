@@ -98,6 +98,7 @@ describe('GET /objectives/:id/mission matching', () => {
           harness: 'claude-code',
           repository: 'example/widgets',
           reportedAt: '2026-12-05T10:00:00.000Z',
+          receivedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
           status: report.payload.status,
           stop: null,
         },
