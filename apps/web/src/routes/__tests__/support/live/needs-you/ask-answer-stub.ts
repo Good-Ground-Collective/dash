@@ -6,6 +6,10 @@ import type {
   StubNeedsYouItem,
 } from './needs-you-items.ts';
 import type { StubNeedsYouAsk } from './stub-ask-items.ts';
+import {
+  type StubClosed,
+  StubClosedQuestions,
+} from './closed/stub-closed-questions.ts';
 
 /** The shared event stream the stub publishes on. */
 interface AskEvents {
@@ -18,6 +22,7 @@ interface StubJson {
 }
 
 const answerPath = /^\/api\/needs-you\/([^/]+)\/answer$/u;
+const questionPath = /^\/api\/needs-you\/([^/]+)\/question$/u;
 
 const modeSchema = z.enum([
   'ok',
@@ -52,15 +57,7 @@ const answerBodySchema = z.object({
 
 type StubAnswerBody = z.infer<typeof answerBodySchema>;
 
-interface Closed {
-  outcome: 'answered' | 'withdrawn' | 'cancelled';
-  answeredIn: 'dash' | 'terminal' | null;
-  answers?: {
-    question: string;
-    selected: string[];
-    other?: string | undefined;
-  }[];
-}
+type Closed = StubClosed;
 
 const conflicts = {
   'conflict-dash': {
@@ -75,7 +72,8 @@ const conflicts = {
 } satisfies Record<string, Closed>;
 
 /**
- * The answering half of the Needs you stub. `POST /api/needs-you/:id/answer` takes the answer by
+ * The answering half of the Needs you stub. `GET /api/needs-you/:questionId/question` tells how a
+ * question ended, keeping the ones answered or closed since the last `answer-mode`. `POST /api/needs-you/:id/answer` takes the answer by
  * default, closing the question as Mission Control does, and answers as `POST
  * /api/needs-you/__stub/answer-mode?mode=` says (which also forgets the answers received): `fail` answers 500 each time, `fail-once` answers 500
  * once, and each `conflict-` mode answers 409 with that closed state. `GET
@@ -86,6 +84,7 @@ const conflicts = {
 export class AskAnswerStub {
   private mode: z.infer<typeof modeSchema> = 'ok';
   private received: { itemId: string; body: StubAnswerBody }[] = [];
+  private readonly closedQuestions = new StubClosedQuestions();
   private readonly items: () => Map<string, StubNeedsYouItem>;
   private readonly events: AskEvents;
 
@@ -100,6 +99,7 @@ export class AskAnswerStub {
   reset(): void {
     this.mode = 'ok';
     this.received = [];
+    this.closedQuestions.clear();
   }
 
   async serve(props: {
@@ -110,6 +110,7 @@ export class AskAnswerStub {
     if (pathname === '/api/needs-you/__stub/answer-mode') {
       this.mode = modeSchema.parse(searchParams.get('mode'));
       this.received = [];
+      this.closedQuestions.clear();
       return { status: 200, body: { mode: this.mode } };
     }
     if (pathname === '/api/needs-you/__stub/answers') {
@@ -118,11 +119,20 @@ export class AskAnswerStub {
     if (pathname === '/api/needs-you/__stub/close') {
       return this.closes(searchParams);
     }
+    const asked = questionPath.exec(pathname)?.[1];
+    if (asked !== undefined) return this.reads(asked);
+
     const itemId = answerPath.exec(pathname)?.[1] ?? '';
     const body = answerBodySchema.parse(
       JSON.parse(await StubRequest.body(props.request)),
     );
     return this.answers({ itemId, body });
+  }
+
+  private reads(questionId: string): StubJson {
+    return this.find(questionId) === null
+      ? this.closedQuestions.read(questionId)
+      : StubClosedQuestions.open();
   }
 
   private answers(props: { itemId: string; body: StubAnswerBody }): StubJson {
@@ -264,6 +274,10 @@ export class AskAnswerStub {
     reason: 'away-off' | 'agent' | null;
   }): void {
     const { item, ask } = props;
+    this.closedQuestions.record({
+      questionId: ask.questionId,
+      ending: props.closed,
+    });
     const remaining = (item.asks ?? []).filter(
       (entry) => entry.questionId !== ask.questionId,
     );
@@ -291,6 +305,7 @@ export class AskAnswerStub {
   static serves(pathname: string): boolean {
     return (
       answerPath.test(pathname) ||
+      questionPath.test(pathname) ||
       pathname === '/api/needs-you/__stub/answer-mode' ||
       pathname === '/api/needs-you/__stub/answers' ||
       pathname === '/api/needs-you/__stub/close'
