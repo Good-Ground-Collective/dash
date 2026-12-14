@@ -6,7 +6,6 @@
   import { API_BASE_URL } from '$app/env/public';
   import type { ArtifactComment } from '#lib/api/artifact-comments/artifact-comment-contracts.ts';
   import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
-  import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import { ArtifactVariantChoices } from '#lib/artifacts/artifact-variant-choices.ts';
   import { StudioCommentsSvelte } from '#lib/artifacts/studio/studio-comments.svelte.ts';
   import { StudioRoutes } from '#lib/artifacts/studio/studio-routes.ts';
@@ -299,7 +298,6 @@
             initialVariantKey={phoneRequest.variantKey}
             position={0}
             total={Math.max(deck.cards.length, 1)}
-            studioHref={ArtifactSheetWording.studioPath(questionId)}
             onBack={leave}
             onClose={leave}
             onSend={send}

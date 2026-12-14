@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
   import { untrack } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpArtifactComments } from '#lib/api/artifact-comments/http-artifact-comments.ts';
   import { CommentPickerSvelte } from '#lib/artifacts/comment-picker.svelte.ts';
@@ -20,7 +19,7 @@
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
 
-  /** The live artifact of one question in a compact container, with Dash's answer controls pinned under it. On a desktop screen it is a drawer from the bottom-left corner over a scrim; below 40rem it is the whole screen. The artifact can only propose: a pick or a note it sends fills in the controls, and the person presses Send. A new version of the artifact reloads the frame where it is. */
+  /** The live artifact of one question in a compact container, with Dash's answer controls pinned under it. It fills the whole screen at every width, including when the window is widened after it opened. The artifact can only propose: a pick or a note it sends fills in the controls, and the person presses Send. A new version of the artifact reloads the frame where it is. */
   let {
     card,
     draft,
@@ -29,7 +28,6 @@
     initialVariantKey,
     position,
     total,
-    studioHref,
     onBack,
     onClose,
     onSend,
@@ -43,14 +41,12 @@
     /** Where the question sits among the open ones, from 0. */
     position: number;
     total: number;
-    studioHref: string;
     onBack: () => void;
     onClose: () => void;
     onSend: () => void;
     onLater: () => void;
   } = $props();
 
-  const phone = new MediaQuery('width < 40rem', false);
   const stream = getLiveEventStream();
   const browserComments = HttpArtifactComments.inBrowser({
     baseUrl: API_BASE_URL,
@@ -175,22 +171,16 @@
               {ArtifactSheetWording.position({ position, total })}
             </span>
             <span class="spacer"></span>
-            {#if phone.current}
-              <button
-                type="button"
-                class="text-control"
-                aria-expanded={contextOpen}
-                onclick={() => (contextOpen = !contextOpen)}
-              >
-                {contextOpen
-                  ? ArtifactSheetWording.HIDE_CONTEXT
-                  : ArtifactSheetWording.SHOW_CONTEXT}
-              </button>
-            {:else}
-              <a class="text-control" href={studioHref}>
-                {ArtifactSheetWording.STUDIO}
-              </a>
-            {/if}
+            <button
+              type="button"
+              class="text-control"
+              aria-expanded={contextOpen}
+              onclick={() => (contextOpen = !contextOpen)}
+            >
+              {contextOpen
+                ? ArtifactSheetWording.HIDE_CONTEXT
+                : ArtifactSheetWording.SHOW_CONTEXT}
+            </button>
             <Dialog.Close>
               {#snippet child({ props: closeProps })}
                 <button
@@ -207,18 +197,12 @@
             </Dialog.Close>
           </div>
 
-          <ArtifactSheetHeader
-            {card}
-            phone={phone.current}
-            {contextOpen}
-            ontogglecontext={() => (contextOpen = !contextOpen)}
-          />
+          <ArtifactSheetHeader {card} {contextOpen} />
 
           <ArtifactSheetStage
             {artifact}
             {variant}
             {agent}
-            phone={phone.current}
             comments={comments.comments ?? []}
             {commenting}
             {passages}
@@ -265,14 +249,13 @@
 
   .sheet {
     position: fixed;
-    inset: 12px auto 12px 12px;
+    inset: 0;
     z-index: var(--z-popover);
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
-    width: min(26.25rem, calc(100% - 24px));
+    width: 100%;
+    height: 100dvh;
     overflow: hidden;
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-panel);
     background: var(--surface);
     box-shadow: var(--shadow-float);
   }
@@ -281,7 +264,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
+    padding: calc(var(--space-1) + env(safe-area-inset-top)) var(--space-2)
+      var(--space-1);
     border-bottom: var(--border-divider) solid var(--line-divider);
   }
 
@@ -353,19 +337,5 @@
     min-height: 0;
     padding: var(--space-2) var(--space-4) 0;
     overflow-y: auto;
-  }
-
-  @media (width < 40rem) {
-    .sheet {
-      inset: 0;
-      width: 100%;
-      height: 100dvh;
-      border: 0;
-      border-radius: 0;
-    }
-
-    .bar {
-      padding-top: calc(var(--space-1) + env(safe-area-inset-top));
-    }
   }
 </style>

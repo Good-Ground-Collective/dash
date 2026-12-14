@@ -11,11 +11,8 @@ export type ArtifactSheetMode = 'Review' | 'Choose' | 'Comment';
 /** The words the artifact sheet shows. */
 export class ArtifactSheetWording {
   static readonly BACK_LABEL = 'Back to the questions';
-  static readonly STUDIO = 'Studio';
   static readonly SHOW_CONTEXT = 'Show context';
   static readonly HIDE_CONTEXT = 'Hide context';
-  static readonly MORE = 'More';
-  static readonly LESS = 'Less';
   static readonly CLOSE = 'Close';
   static readonly WIDTH = 'compact';
   static readonly OTHER = 'Other…';

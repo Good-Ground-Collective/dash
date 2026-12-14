@@ -38,29 +38,35 @@ test('Open on a card on a phone replaces the Questions stack with a sheet named 
   await expect(page.getByRole('dialog', { name: 'Needs you' })).toHaveCount(0);
 });
 
-test('the desktop drawer sits in the bottom-left corner at 26.25rem with a 12px inset, and has Back, N of M and Studio', async () => {
+test('the sheet has Back, N of M and Show context, and no Studio link', async () => {
   await sheet.open();
 
-  const box = await sheet.dialog().boundingBox();
-  const viewport = page.viewportSize();
-  expect(box?.x).toBe(12);
-  expect(box?.width).toBe(420);
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBe((viewport?.height ?? 0) - 12);
   await expect(
     sheet.dialog().getByRole('button', { name: 'Back to the questions' }),
   ).toBeVisible();
   await expect(sheet.dialog()).toContainText('1 of 1');
   await expect(
     sheet.dialog().getByRole('link', { name: 'Studio' }),
-  ).toHaveAttribute('href', '/questions/c0000000-0000-4000-8000-000000000032');
-  await expect(
-    sheet.dialog().getByRole('button', { name: 'Show context' }),
   ).toHaveCount(0);
+});
+
+test('widening an open sheet keeps it full screen', async () => {
+  await sheet.open();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const box = await sheet.dialog().boundingBox();
+  expect(box).toMatchObject({ x: 0, y: 0, width: 1280, height: 800 });
+  await expect(
+    sheet.dialog().getByRole('link', { name: 'Studio' }),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
 });
 
 test('the header shows the agent, its repository and ticket chips, the mode, the question and its context', async () => {
   await sheet.open();
 
+  await sheet.dialog().getByRole('button', { name: 'Show context' }).click();
   const header = sheet.dialog().locator('[data-part="sheet-header"]');
   await expect(header).toContainText('kestrel');
   await expect(header.locator('[data-part="question-chip"]')).toHaveText([
@@ -201,7 +207,7 @@ test('Escape pressed inside the frame closes the sheet and gives focus back', as
 test('the keys 1 to 4 pick when focus is outside the frame', async () => {
   await sheet.open();
 
-  await sheet.dialog().getByRole('link', { name: 'Studio' }).focus();
+  await sheet.dialog().getByRole('button', { name: 'Close' }).focus();
   await page.keyboard.press('2');
 
   await expect(sheet.pick('Choose B')).toHaveAttribute('aria-pressed', 'true');
@@ -249,7 +255,6 @@ test('a new version reloads the frame in place and says so', async () => {
 
 test('on a phone the sheet is full screen with Back, N of M and Show context', async () => {
   await sheet.open();
-  await page.setViewportSize({ width: 390, height: 844 });
 
   const box = await sheet.dialog().boundingBox();
   expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
@@ -257,9 +262,6 @@ test('on a phone the sheet is full screen with Back, N of M and Show context', a
     sheet.dialog().getByRole('button', { name: 'Back to the questions' }),
   ).toBeVisible();
   await expect(sheet.dialog()).toContainText('1 of 1');
-  await expect(
-    sheet.dialog().getByRole('link', { name: 'Studio' }),
-  ).toHaveCount(0);
   const context = sheet.dialog().getByText('Two mockups for the sessions list');
   await expect(context).toHaveCount(0);
 
@@ -273,7 +275,6 @@ test('on a phone the sheet is full screen with Back, N of M and Show context', a
 
 test('on a phone a proposed choice still waits for Send', async () => {
   await sheet.open();
-  await page.setViewportSize({ width: 390, height: 844 });
 
   await sheet.tab('B Grouped by bench').click();
   await sheet
@@ -295,7 +296,7 @@ const looks = [
 ] as const;
 
 for (const look of looks) {
-  test(`${look.theme} ${look.mode}: the frame follows the theme, and desktop and 390px have no horizontal scroll and 44px targets`, async ({}, testInfo) => {
+  test(`${look.theme} ${look.mode}: the frame follows the theme, and 390px has no horizontal scroll and 44px targets`, async ({}, testInfo) => {
     await page.request.post(`${missionControl}/api/auth/appearance/update`, {
       data: look,
     });
@@ -314,14 +315,6 @@ for (const look of looks) {
       look.mode,
     );
     await sheet.pick('Choose A').click();
-    await ScreenShot.attachPart({
-      part: sheet.dialog(),
-      name: `${look.theme}-${look.mode}-desktop`,
-      testInfo,
-    });
-    expect(await sheet.overflow()).toBeLessThanOrEqual(0);
-
-    await page.setViewportSize({ width: 390, height: 844 });
     await expect(
       sheet.dialog().getByRole('button', { name: 'Show context' }),
     ).toBeVisible();

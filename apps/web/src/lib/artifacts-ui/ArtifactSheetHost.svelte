@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
-  import { ArtifactSheetWording } from '#lib/artifacts/artifact-sheet-wording.ts';
   import ArtifactSheet from '#lib/artifacts-ui/ArtifactSheet.svelte';
   import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
@@ -86,7 +85,6 @@
       initialVariantKey={request.variantKey}
       position={found}
       total={cards.length}
-      studioHref={ArtifactSheetWording.studioPath(card.ask.questionId)}
       onBack={() => backToStack(card.item.id)}
       onClose={() => sheet.close()}
       onSend={() => sender.send({ question: card, draft })}

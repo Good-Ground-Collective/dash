@@ -6,22 +6,15 @@
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import QuestionText from '#lib/questions-ui/QuestionText.svelte';
 
-  /** Who asked and what: the agent with its repository and ticket chips, the mode badge, the question, and the agent's context. On a desktop screen the context is cut to two lines with More; on a phone it is out of the way until Show context asks for it. */
+  /** Who asked and what: the agent with its repository and ticket chips, the mode badge, the question, and the agent's context. The context stays out of the way until Show context asks for it. */
   let {
     card,
-    phone,
     contextOpen,
-    ontogglecontext,
   }: {
     card: OpenQuestion;
-    phone: boolean;
     /** Whether the whole context is showing. */
     contextOpen: boolean;
-    ontogglecontext: () => void;
   } = $props();
-
-  let contextOverflows = $state(false);
-  let context = $state<HTMLElement | null>(null);
 
   let agent = $derived(QuestionWording.agent(card));
   let chips = $derived(
@@ -31,13 +24,6 @@
   );
   let mode = $derived(ArtifactSheetWording.mode(card.ask));
   let heading = $derived(card.ask.questions[0]?.question ?? '');
-
-  $effect(() => {
-    void card.ask.context;
-    void contextOpen;
-    if (context === null) return;
-    contextOverflows = context.scrollHeight > context.clientHeight + 1;
-  });
 </script>
 
 <div class="scroll">
@@ -55,24 +41,10 @@
       {mode}
     </span>
     <QuestionText source={heading} />
-    {#if !phone || contextOpen}
-      <div
-        class="context"
-        class:collapsed={!phone && !contextOpen}
-        bind:this={context}
-      >
+    {#if contextOpen}
+      <div class="context">
         <ContextBody source={card.ask.context} plain />
       </div>
-      {#if !phone && (contextOverflows || contextOpen)}
-        <button
-          type="button"
-          class="more"
-          aria-expanded={contextOpen}
-          onclick={ontogglecontext}
-        >
-          {contextOpen ? ArtifactSheetWording.LESS : ArtifactSheetWording.MORE}
-        </button>
-      {/if}
     {/if}
   </header>
 </div>
@@ -80,7 +52,7 @@
 <style>
   .scroll {
     min-height: 0;
-    max-height: 40dvh;
+    max-height: 30dvh;
     overflow-y: auto;
   }
 
@@ -136,30 +108,5 @@
   .context {
     min-width: 0;
     color: var(--ink-muted);
-  }
-
-  .context.collapsed {
-    max-height: 2lh;
-    overflow: hidden;
-  }
-
-  .more {
-    min-height: var(--touch-target);
-    padding: 0 var(--space-2);
-    border: 0;
-    background: none;
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-  }
-
-  @media (width < 40rem) {
-    .scroll {
-      max-height: 30dvh;
-    }
   }
 </style>
