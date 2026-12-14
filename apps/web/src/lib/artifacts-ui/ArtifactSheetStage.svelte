@@ -21,7 +21,6 @@
     artifact,
     variant,
     agent,
-    phone,
     comments,
     commenting,
     passages,
@@ -40,8 +39,6 @@
     /** The variant showing, `undefined` when the artifact has none. */
     variant: NeedsYouAskArtifact['variants'][number] | undefined;
     agent: string;
-    /** Whether the sheet fills a phone, where picking is a tap and the Comment button is how it ends. */
-    phone: boolean;
     /** The comments on the artifact, whose pinned ones the frame draws. */
     comments: readonly ArtifactComment[];
     commenting: CommentPickerSvelte;
@@ -172,7 +169,7 @@
   </div>
   {#if commenting.pickerOn}
     <div class="picker">
-      <ArtifactPickerBar {phone} ondone={() => commenting.turnOff()} />
+      <ArtifactPickerBar phone ondone={() => commenting.turnOff()} />
     </div>
   {/if}
   <div class="notices" role="status">
