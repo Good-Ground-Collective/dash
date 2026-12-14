@@ -125,6 +125,20 @@ describe('MissionControlQuestionLoader', () => {
     ]);
   });
 
+  it('answers 404 for an id that is not a UUID, without asking Mission Control about it', async () => {
+    const visit = new QuestionVisit({
+      viewer: ada,
+      id: 'not-a-uuid',
+      items: () => Response.json({ items: [] }),
+      question: () => Response.json({ code: 'INVALID' }, { status: 400 }),
+    });
+
+    await expect(loader.load(visit.event)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(visit.paths).toEqual(['/api/needs-you']);
+  });
+
   it('answers 404 when nothing is waiting on the viewer', async () => {
     await expect(
       loader.load(

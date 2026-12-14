@@ -98,11 +98,12 @@ export class MissionControlQuestionLoader implements QuestionLoader {
     };
   };
 
-  /** The page of a question that is not among the open ones: how it ended when it is the viewer's and has closed, else 404. A failed read is `failed` and not a 404, as the question may still be theirs. */
+  /** The page of a question that is not among the open ones: how it ended when it is the viewer's and has closed, else 404, and always 404 for an id that is not a UUID as it can never be theirs. A failed read is `failed` and not a 404, as the question may still be theirs. */
   private async closedState(props: {
     event: AuthPageLoadEvent;
     id: string;
   }): Promise<QuestionPageData> {
+    if (!z.uuid().safeParse(props.id).success) error(404, notYours);
     let read: QuestionRead;
     try {
       read = await new HttpNeedsYou({
