@@ -77,6 +77,17 @@ export class StudioRoutes {
     return { kind: 'home' };
   }
 
+  /** Whether the move-on after Send goes back to the page Studio was opened from instead of onward: only when it was opened from the question stack on Home, and the next stop is not another Studio, which replaces this one in place. */
+  static stepsBack(props: {
+    stop: StudioNextStop;
+    fromQuestions: boolean;
+    returnsHome: boolean;
+  }): boolean {
+    return (
+      props.stop.kind !== 'studio' && props.fromQuestions && props.returnsHome
+    );
+  }
+
   private static stopAt(next: OpenQuestion): StudioNextStop {
     const artifactId = StudioRoutes.shownArtifactId(next);
     return artifactId === undefined

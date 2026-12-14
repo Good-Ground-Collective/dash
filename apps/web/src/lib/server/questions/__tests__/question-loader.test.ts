@@ -52,6 +52,7 @@ class QuestionVisit {
       viewer: Viewer | null;
       items?: () => Response;
       comments?: () => Response;
+      question?: () => Response;
     },
   ) {}
 
@@ -67,6 +68,13 @@ class QuestionVisit {
         if (pathname === '/api/needs-you') {
           return (
             this.props.items ?? (() => Response.json({ items: [item] }))
+          )();
+        }
+        if (pathname === `/api/needs-you/${id}/question`) {
+          return (
+            this.props.question ??
+            (() =>
+              Response.json({ code: 'QUESTION_NOT_FOUND' }, { status: 404 }))
           )();
         }
         return (
@@ -102,15 +110,19 @@ describe('MissionControlQuestionLoader', () => {
     ]);
   });
 
-  it('answers 404 for a question that is not open to the viewer', async () => {
-    await expect(
-      loader.load(
-        new QuestionVisit({
-          viewer: ada,
-          id: 'c0000000-0000-4000-8000-0000000000ff',
-        }).event,
-      ),
-    ).rejects.toMatchObject({ status: 404 });
+  it('answers 404 for a question that is not the viewer’s, open or closed', async () => {
+    const visit = new QuestionVisit({
+      viewer: ada,
+      id: 'c0000000-0000-4000-8000-0000000000ff',
+    });
+
+    await expect(loader.load(visit.event)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(visit.paths).toEqual([
+      '/api/needs-you',
+      '/api/needs-you/c0000000-0000-4000-8000-0000000000ff/question',
+    ]);
   });
 
   it('answers 404 when nothing is waiting on the viewer', async () => {
@@ -125,6 +137,90 @@ describe('MissionControlQuestionLoader', () => {
   });
 });
 
+describe('MissionControlQuestionLoader a question that has closed', () => {
+  const closedRead = {
+    status: 'answered',
+    outcome: 'answered',
+    answeredIn: 'dash',
+    answeredAt: '2026-12-04T12:05:00.000Z',
+    closedAt: '2026-12-04T12:05:00.000Z',
+    answers: [
+      { question: 'Which layout?', selected: ['B · Grouped by bench'] },
+    ],
+  };
+
+  it('shows how the viewer’s own closed question ended instead of a 404', async () => {
+    const { state } = await loader.load(
+      new QuestionVisit({
+        viewer: ada,
+        items: () => Response.json({ items: [] }),
+        question: () => Response.json(closedRead),
+      }).event,
+    );
+
+    expect(state).toEqual({
+      status: 'answered',
+      closed: {
+        outcome: 'answered',
+        answeredIn: 'dash',
+        answers: closedRead.answers,
+      },
+      answeredAt: '2026-12-04T12:05:00.000Z',
+      closedAt: '2026-12-04T12:05:00.000Z',
+    });
+  });
+});
+
+describe('MissionControlQuestionLoader a closed question that was not answered here', () => {
+  it.each([
+    ['withdrawn', 'terminal'],
+    ['cancelled', null],
+  ] as const)(
+    'tells a %s question as it ended',
+    async (outcome, answeredIn) => {
+      const { state } = await loader.load(
+        new QuestionVisit({
+          viewer: ada,
+          items: () => Response.json({ items: [] }),
+          question: () =>
+            Response.json({
+              status: outcome,
+              outcome,
+              answeredIn,
+              answeredAt: null,
+              closedAt: '2026-12-04T12:05:00.000Z',
+            }),
+        }).event,
+      );
+
+      expect(state).toMatchObject({
+        status: 'answered',
+        closed: { outcome, answeredIn },
+        answeredAt: null,
+      });
+    },
+  );
+
+  it('answers 404 for a question Mission Control says is still open, as the open list does not hold it', async () => {
+    await expect(
+      loader.load(
+        new QuestionVisit({
+          viewer: ada,
+          items: () => Response.json({ items: [] }),
+          question: () =>
+            Response.json({
+              status: 'open',
+              outcome: null,
+              answeredIn: null,
+              answeredAt: null,
+              closedAt: null,
+            }),
+        }).event,
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe('MissionControlQuestionLoader when Mission Control fails', () => {
   it('reads a failed read of what is waiting as failed, without failing the page', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -133,6 +229,20 @@ describe('MissionControlQuestionLoader when Mission Control fails', () => {
       new QuestionVisit({
         viewer: ada,
         items: () => new Response('down', { status: 503 }),
+      }).event,
+    );
+
+    expect(state).toEqual({ status: 'failed' });
+  });
+
+  it('reads a failed read of a closed question as failed and not as a 404', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const { state } = await loader.load(
+      new QuestionVisit({
+        viewer: ada,
+        items: () => Response.json({ items: [] }),
+        question: () => new Response('down', { status: 503 }),
       }).event,
     );
 

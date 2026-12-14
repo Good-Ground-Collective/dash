@@ -119,6 +119,54 @@ describe('HttpNeedsYou asks', () => {
   });
 });
 
+describe('HttpNeedsYou readQuestion', () => {
+  const questionId = 'c0000000-0000-4000-8000-000000000042';
+  const needsYou = (response: () => Response) => {
+    const recording = new RecordingFetch({ response });
+    return {
+      recording,
+      http: new HttpNeedsYou({
+        baseUrl: 'https://api.example.test',
+        fetch: recording.fetch,
+      }),
+    };
+  };
+
+  it('reads how a question ended with credentials', async () => {
+    const { recording, http } = needsYou(() =>
+      Response.json({
+        status: 'answered',
+        outcome: 'answered',
+        answeredIn: 'dash',
+        answeredAt: '2026-12-04T12:05:00.000Z',
+        closedAt: '2026-12-04T12:05:00.000Z',
+        answers: [{ question: 'Which layout?', selected: ['B'] }],
+      }),
+    );
+
+    const read = await http.readQuestion({ questionId });
+
+    expect(recording.calls[0]?.url).toBe(
+      `https://api.example.test/api/needs-you/${questionId}/question`,
+    );
+    expect(recording.calls[0]?.init?.credentials).toBe('include');
+    expect(read).toMatchObject({
+      outcome: 'answered',
+      answers: [{ selected: ['B'] }],
+    });
+  });
+
+  it('rejects with the 404 Mission Control gives a question that is not the person’s', async () => {
+    const { http } = needsYou(() =>
+      Response.json({ code: 'QUESTION_NOT_FOUND' }, { status: 404 }),
+    );
+
+    await expect(http.readQuestion({ questionId })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
 describe('HttpNeedsYou dismiss', () => {
   const lost = {
     ...wire.items[0],

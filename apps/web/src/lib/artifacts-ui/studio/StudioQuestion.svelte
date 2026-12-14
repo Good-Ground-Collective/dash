@@ -142,7 +142,8 @@
       fallback: '',
     });
     cameFromHome =
-      previous !== '' && new URL(previous, origin).pathname === '/';
+      page.state.returnsHome ??
+      (previous !== '' && new URL(previous, origin).pathname === '/');
   });
 
   beforeNavigate(({ type, to, complete }) => {
@@ -200,7 +201,9 @@
   /** Goes to `href`, and tells whether it got there: a navigation that another one supersedes is not a failure to report. */
   async function go(
     href: string,
-    options: { replaceState: boolean } = { replaceState: false },
+    options: { replaceState: boolean; state?: App.PageState } = {
+      replaceState: false,
+    },
   ): Promise<boolean> {
     try {
       await goto(href, options);
@@ -221,18 +224,21 @@
       isWaiting: (waitingId) => closings.closing(waitingId) === null,
     });
 
-    const stepBack =
-      stop.kind !== 'studio' &&
-      page.state.fromQuestions === true &&
-      cameFromHome;
+    const fromQuestions = page.state.fromQuestions === true;
 
-    if (stepBack) {
+    if (
+      StudioRoutes.stepsBack({ stop, fromQuestions, returnsHome: cameFromHome })
+    ) {
       steppingBack = {
         questionId: stop.kind === 'modal' ? stop.questionId : null,
       };
       history.back();
-    } else if (stop.kind === 'studio') void go(stop.href, replacing);
-    else if (stop.kind === 'home') void go('/', replacing);
+    } else if (stop.kind === 'studio') {
+      void go(stop.href, {
+        ...replacing,
+        state: { fromQuestions, returnsHome: cameFromHome },
+      });
+    } else if (stop.kind === 'home') void go('/', replacing);
     else {
       void go('/', replacing).then((arrived) => {
         if (arrived) stack.open({ questionId: stop.questionId });

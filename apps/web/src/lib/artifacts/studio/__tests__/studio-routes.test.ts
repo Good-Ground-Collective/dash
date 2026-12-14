@@ -91,6 +91,48 @@ describe('StudioRoutes after Send', () => {
   });
 });
 
+describe('StudioRoutes stepping back after Send', () => {
+  const stops = {
+    home: { kind: 'home' },
+    modal: { kind: 'modal', questionId: 'plain' },
+    studio: { kind: 'studio', href: '/questions/next?artifact=a' },
+  } as const;
+
+  it.each([
+    ['home', true],
+    ['modal', true],
+    ['studio', false],
+  ] as const)(
+    'for a Studio opened from the stack on Home, the next stop %s steps back: %s',
+    (kind, expected) => {
+      expect(
+        StudioRoutes.stepsBack({
+          stop: stops[kind],
+          fromQuestions: true,
+          returnsHome: true,
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  it.each([
+    ['opened from somewhere other than the stack', false, true],
+    ['not opened from Home', true, false],
+    ['neither', false, false],
+  ] as const)(
+    'does not step back when Studio was %s',
+    (_, fromQuestions, returnsHome) => {
+      expect(
+        StudioRoutes.stepsBack({
+          stop: stops.home,
+          fromQuestions,
+          returnsHome,
+        }),
+      ).toBe(false);
+    },
+  );
+});
+
 describe('StudioRoutes choosing the next waiting question', () => {
   it('skips a card that is no longer waiting and picks the first one still waiting after the sent card', () => {
     const closed = { item, ask: { ...ask, questionId: 'closed' } };

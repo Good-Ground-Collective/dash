@@ -20,6 +20,10 @@ import {
   questionAnswerAcceptedSchema,
   questionClosedResponseSchema,
 } from '#lib/questions/answering/question-answer-contracts.ts';
+import {
+  type QuestionRead,
+  questionReadSchema,
+} from '#lib/questions/answering/question-read-contracts.ts';
 import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
 
 export const httpNeedsYouPropsSchema = z.object({
@@ -34,6 +38,12 @@ export type HttpNeedsYouProps = z.input<typeof httpNeedsYouPropsSchema>;
 export interface NeedsYouReads {
   /** Open items, newest first, at most the 100 newest. Rejects with a `MissionControlError` when signed out. */
   listOpen(): Promise<NeedsYouItem[]>;
+}
+
+/** One question of the signed-in person's, whatever state it is in. */
+export interface NeedsYouQuestionReads {
+  /** The question `questionId` names, open or closed. Rejects with a `MissionControlError` of status 404 for one that does not exist or is not the person's, or when signed out with 401. */
+  readQuestion(props: { questionId: string }): Promise<QuestionRead>;
 }
 
 /** What the signed-in person can do about an item. */
@@ -61,9 +71,13 @@ export interface NeedsYouAnswers {
 
 const closedConflictSchema = jsonTextSchema.pipe(questionClosedResponseSchema);
 
-/** Calls Mission Control's `GET /api/needs-you`, `POST /api/needs-you/:id/dismiss`, `POST /api/needs-you/:id/answer` and `POST /mentions/dismiss` with credentials. */
+/** Calls Mission Control's `GET /api/needs-you`, `GET /api/needs-you/:id/question`, `POST /api/needs-you/:id/dismiss`, `POST /api/needs-you/:id/answer` and `POST /mentions/dismiss` with credentials. */
 export class HttpNeedsYou
-  implements NeedsYouReads, NeedsYouDismissals, NeedsYouAnswers
+  implements
+    NeedsYouReads,
+    NeedsYouQuestionReads,
+    NeedsYouDismissals,
+    NeedsYouAnswers
 {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -82,6 +96,13 @@ export class HttpNeedsYou
       schema: needsYouItemsSchema,
     });
     return list.items;
+  }
+
+  async readQuestion(props: { questionId: string }): Promise<QuestionRead> {
+    return this.getJson({
+      path: `api/needs-you/${encodeURIComponent(props.questionId)}/question`,
+      schema: questionReadSchema,
+    });
   }
 
   async dismiss(props: { id: string }): Promise<AgentNeedsYouItem> {

@@ -244,3 +244,62 @@ for (const [name, scenario] of [
     await expect(page).not.toHaveURL(answeredUrl);
   });
 }
+
+test('Studio to Studio then Send leaves one Home entry in history', async () => {
+  await page.goto('/objectives');
+  await studio.stack.open('ok', 'studio-then-mockups');
+  await studio.stack.dialog().getByRole('button', open).click();
+  await expect(studio.studio()).toBeVisible();
+  await studio.expectFrames();
+  await studio
+    .column('B')
+    .getByRole('button', { name: /^Choose this/u })
+    .click();
+  await studio.send().click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/questions/${nextQuestionId}\\?artifact=${nextArtifactId}$`,
+      'u',
+    ),
+    { timeout: 8000 },
+  );
+  await expect(studio.studio()).toBeVisible();
+  await studio
+    .column('B')
+    .getByRole('button', { name: /^Choose this/u })
+    .click();
+
+  await studio.send().click();
+
+  await expect(page).toHaveURL(/\/$/u, { timeout: 8000 });
+  await expect(studio.studio()).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/objectives$/u);
+});
+
+test('Forward to the answered question after the step back to Home shows the Answered state', async () => {
+  await page.goto('/objectives');
+  await studio.stack.open('ok', 'studio');
+  await studio.stack.dialog().getByRole('button', open).click();
+  await expect(studio.studio()).toBeVisible();
+  await studio.expectFrames();
+  await studio
+    .column('B')
+    .getByRole('button', { name: /^Choose this/u })
+    .click();
+  await studio.send().click();
+  await expect(page).toHaveURL(/\/$/u, { timeout: 8000 });
+
+  await page.goForward();
+
+  await expect(page).toHaveURL(answeredUrl);
+  await expect(studio.studio()).toHaveCount(0);
+  const answered = page.locator('[data-part="studio-answered"]');
+  await expect(answered).toContainText('Answered');
+  await expect(answered).toContainText('You');
+  await expect(answered).toContainText('Grouped by bench');
+  await expect(
+    answered.getByRole('link', { name: 'Go to Home' }),
+  ).toBeVisible();
+});

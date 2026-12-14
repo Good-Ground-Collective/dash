@@ -33,6 +33,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import { AnswerRoutes } from '#src/questions/exposures/answer-routes/answer-routes.ts';
 import { InboxRoutes } from '#src/questions/exposures/inbox-routes/inbox-routes.ts';
 import { MailboxRoutes } from '#src/questions/exposures/mailbox-routes/mailbox-routes.ts';
+import { QuestionRoutes } from '#src/questions/exposures/question-routes/question-routes.ts';
 import {
   type AgentQuestionIntakeRepository,
   DrizzleAgentQuestionIntakeRepository,
@@ -58,6 +59,7 @@ import { PrincipalAgentInbox } from '#src/questions/services/agent-inbox/agent-i
 import { PrincipalAgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PublishingAgentQuestionAnswering } from '#src/questions/services/agent-question-answering/agent-question-answering.ts';
 import { PublishingAgentQuestionIngest } from '#src/questions/services/agent-question-ingest/agent-question-ingest.ts';
+import { OwnerQuestionReading } from '#src/questions/services/question-reading/question-reading.ts';
 import { LiveQuestionAnnouncements } from '#src/questions/services/question-announcements/question-announcements.ts';
 import { PublishingQuestionArtifactGate } from '#src/questions/services/question-artifact-gate/question-artifact-gate.ts';
 
@@ -76,6 +78,7 @@ const questionsModulePropsSchema = z.object({
         | 'markDelivered'
         | 'listOpenForNeedsYouItem'
         | 'findForPrincipal'
+        | 'find'
         | 'close'
       >
     >(),
@@ -112,7 +115,7 @@ const questionsModulePropsSchema = z.object({
  * question that names artifacts back from Needs you until all of them are accepted and rendered,
  * so the first announcement already carries their thumbnails. The same route takes the `agent.answer` an agent sends when it got its answer in the terminal or
  * withdrew the question, and closes the question and its item. A session that ends or is lost
- * cancels its open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it,
+ * cancels its open questions. `POST /api/needs-you/:id/answer` lets the signed-in owner answer it, and `GET /api/needs-you/:id/question` lets them read one question in any state,
  * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
@@ -172,10 +175,12 @@ export class QuestionsModule implements HttpModule {
       }),
       identity: props.identity,
     });
+    const questionRoutes = QuestionsModule.questionRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
       QuestionsModule.inboxRoutes({ props, handoff }).register(app);
       answerRoutes.register(app);
+      questionRoutes.register(app);
     };
   }
 
@@ -227,6 +232,18 @@ export class QuestionsModule implements HttpModule {
       artifactPlanning: QuestionsModule.planningOver(props.artifacts),
       thumbnailOrigin: props.artifacts.origin,
       artifactStore: props.artifacts.store,
+    });
+  }
+
+  private static questionRoutes(
+    props: z.output<typeof questionsModulePropsSchema>,
+  ): QuestionRoutes {
+    return new QuestionRoutes({
+      reading: new OwnerQuestionReading({
+        questions: props.questions,
+        principals: props.principals,
+      }),
+      identity: props.identity,
     });
   }
 
