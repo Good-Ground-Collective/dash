@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { onMount, tick } from 'svelte';
   import { page } from '$app/state';
@@ -86,9 +87,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Pair a bench · Dash</title>
-</svelte:head>
+<PageTitle title="Pair a bench" />
 
 <AuthCard
   bind:this={card}

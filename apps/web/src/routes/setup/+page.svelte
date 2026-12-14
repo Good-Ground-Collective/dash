@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
@@ -67,9 +68,7 @@
   };
 </script>
 
-<svelte:head>
-  <title>Set up · Dash</title>
-</svelte:head>
+<PageTitle title="Set up" />
 
 {#if data.open === true && current.step === 'token'}
   <AuthCard

@@ -23,6 +23,12 @@ class PullPage {
     );
   }
 
+  static async needsYou(name: string): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/needs-you/__stub/scenario?name=${name}`,
+    );
+  }
+
   static async objectives(name: string): Promise<void> {
     await page.request.post(
       `${missionControl}/objectives/__stub/scenario?name=${name}`,
@@ -60,6 +66,7 @@ test.beforeEach(async () => {
   await PullPage.scenario('populated');
   await PullPage.details('normal');
   await PullPage.objectives('populated');
+  await PullPage.needsYou('empty');
 });
 
 test('a review request shows its title, chips, group, checks and reviewers', async () => {

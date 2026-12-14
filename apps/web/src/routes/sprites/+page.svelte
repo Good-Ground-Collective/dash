@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import AgentSprite from '#lib/sprites-ui/AgentSprite.svelte';
   import { characterHueSchema } from '#lib/theme/character-hue.ts';
   import { spriteStates } from '#lib/sprites/sprite-state.ts';
@@ -12,9 +13,7 @@
   const names = ['rook', 'juno', 'atlas', 'pixel'] as const;
 </script>
 
-<svelte:head>
-  <title>Sprites · Dash</title>
-</svelte:head>
+<PageTitle title="Sprites" />
 
 <section class="sprites" aria-labelledby="sprites-title">
   <header class="intro">

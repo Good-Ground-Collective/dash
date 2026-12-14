@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
@@ -104,9 +105,7 @@
   );
 </script>
 
-<svelte:head>
-  <title>GitHub · Dash</title>
-</svelte:head>
+<PageTitle title="GitHub" />
 
 <section class="github" aria-labelledby="github-title">
   <header class="intro">

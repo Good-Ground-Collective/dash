@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { invalidateAll } from '$app/navigation';
   import { API_BASE_URL } from '$app/env/public';
@@ -119,9 +120,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Service accounts · Settings · Dash</title>
-</svelte:head>
+<PageTitle title="Service accounts · Settings" />
 
 <section class="page" aria-labelledby="service-accounts-title">
   <header class="heading">

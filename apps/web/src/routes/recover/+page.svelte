@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
@@ -74,9 +75,7 @@
   $effect(holdUntilRetryAllowed);
 </script>
 
-<svelte:head>
-  <title>Use a recovery code · Dash</title>
-</svelte:head>
+<PageTitle title="Use a recovery code" />
 
 {#if current.step === 'passkey'}
   {@const passkey = current}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { invalidateAll } from '$app/navigation';
   import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
@@ -52,9 +53,7 @@
   );
 </script>
 
-<svelte:head>
-  <title>{detail?.title ?? 'Objective'} · Objectives · Dash</title>
-</svelte:head>
+<PageTitle title={`${detail?.title ?? 'Objective'} · Objectives`} />
 
 <section class="objective" aria-labelledby="objective-title">
   {#if detail === null}

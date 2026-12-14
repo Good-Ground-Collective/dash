@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import { onMount, untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
   import { HttpBenchSettings } from '#lib/api/benches/bench-settings.ts';
@@ -94,9 +95,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>{bench?.name ?? 'Bench'} · Benches · Dash</title>
-</svelte:head>
+<PageTitle title={`${bench?.name ?? 'Bench'} · Benches`} />
 
 <section class="bench" aria-labelledby="bench-title">
   <a class="back" href="/benches">← All benches</a>

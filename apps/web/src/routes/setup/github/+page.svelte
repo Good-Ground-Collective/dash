@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { onMount } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
@@ -24,9 +25,7 @@
   onMount(showResultFromAddressBar);
 </script>
 
-<svelte:head>
-  <title>Connect GitHub · Dash</title>
-</svelte:head>
+<PageTitle title="Connect GitHub" />
 
 <AuthCard
   bind:this={card}

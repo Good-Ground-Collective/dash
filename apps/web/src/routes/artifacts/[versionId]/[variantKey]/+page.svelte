@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageTitle from '#lib/shell/PageTitle.svelte';
   import ArtifactFrame from '#lib/artifacts-ui/ArtifactFrame.svelte';
   import type { PageProps } from './$types';
 
@@ -11,9 +12,7 @@
   }
 </script>
 
-<svelte:head>
-  <title>Artifact · Dash</title>
-</svelte:head>
+<PageTitle title="Artifact" />
 
 <section class="preview" aria-labelledby="artifact-title">
   <h1 id="artifact-title">Artifact</h1>
