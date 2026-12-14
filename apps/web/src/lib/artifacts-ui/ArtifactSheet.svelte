@@ -257,7 +257,6 @@
     height: 100dvh;
     overflow: hidden;
     background: var(--surface);
-    box-shadow: var(--shadow-float);
   }
 
   .bar {
@@ -317,7 +316,6 @@
     font: inherit;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);
-    text-decoration: none;
     cursor: pointer;
   }
 

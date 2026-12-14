@@ -46,6 +46,9 @@ test('the sheet has Back, N of M and Show context, and no Studio link', async ()
   ).toBeVisible();
   await expect(sheet.dialog()).toContainText('1 of 1');
   await expect(
+    sheet.dialog().getByRole('button', { name: 'Show context' }),
+  ).toBeVisible();
+  await expect(
     sheet.dialog().getByRole('link', { name: 'Studio' }),
   ).toHaveCount(0);
 });
