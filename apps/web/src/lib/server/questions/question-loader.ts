@@ -55,9 +55,9 @@ export interface QuestionPageData {
   state: QuestionPageState;
 }
 
-/** Finds one open question for its Studio page among what Mission Control says is waiting on the person, with the comments on its artifacts. A failed read never fails the page. */
+/** Finds one of the person's questions for its Studio page: an open one among what is waiting on them, with the comments on its artifacts, or how it ended once it has closed. A failed read never fails the page. */
 export interface QuestionLoader {
-  /** `/questions/[id]`, for a signed-in person. Answers 404 for a question that is not open to them. */
+  /** `/questions/[id]`, for a signed-in person. Answers 404 for a question that is not the viewer's, or one that is open but not waiting on them. */
   readonly load: (event: QuestionPageEvent) => Promise<QuestionPageData>;
 }
 

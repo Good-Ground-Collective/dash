@@ -33,25 +33,34 @@ export const questionAnswerRequestSchema = z.object({
   decision: questionDecisionSchema.optional(),
 });
 
+/** How a question ended. */
+export const questionOutcomeSchema = z
+  .enum(['answered', 'withdrawn', 'cancelled'])
+  .describe(
+    '`answered` by a person, `withdrawn` by the agent, `cancelled` when the session ended.',
+  );
+
+/** Where a question was answered. */
+export const questionAnsweredInSchema = z
+  .enum(['dash', 'terminal'])
+  .nullable()
+  .describe('Where it was answered. `null` when it was answered nowhere.');
+
+/** The winning answers, each with the question text it answers. */
+export const questionWinningAnswersSchema = z
+  .array(
+    questionAnswerEntrySchema.extend({
+      question: z.string().describe('The question text this entry answers.'),
+    }),
+  )
+  .optional()
+  .describe('The winning answers, present when they are known.');
+
 /** How a question that is no longer open ended, as Mission Control tells it in a 409 and in `question.closed`. */
 export const questionClosedStateSchema = z.object({
-  outcome: z
-    .enum(['answered', 'withdrawn', 'cancelled'])
-    .describe(
-      '`answered` by a person, `withdrawn` by the agent, `cancelled` when the session ended.',
-    ),
-  answeredIn: z
-    .enum(['dash', 'terminal'])
-    .nullable()
-    .describe('Where it was answered. `null` when it was answered nowhere.'),
-  answers: z
-    .array(
-      questionAnswerEntrySchema.extend({
-        question: z.string().describe('The question text this entry answers.'),
-      }),
-    )
-    .optional()
-    .describe('The winning answers, present when they are known.'),
+  outcome: questionOutcomeSchema,
+  answeredIn: questionAnsweredInSchema,
+  answers: questionWinningAnswersSchema,
 });
 
 /** The body of a 409 for a question that is no longer open. */

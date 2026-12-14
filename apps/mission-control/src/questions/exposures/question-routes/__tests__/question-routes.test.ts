@@ -102,6 +102,30 @@ describe('GET /api/needs-you/:id/question a question the person owns', () => {
   });
 });
 
+describe('GET /api/needs-you/:id/question a question handed to the agent', () => {
+  it('tells a question answered in Dash and handed to the agent as answered, with its answers', async () => {
+    await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.answerBody(questionId),
+    });
+    await served.questions.markDelivered(served.benchPrincipal(), [questionId]);
+
+    const response = await Reads.of(served, { questionId });
+
+    expect(response.body).toMatchObject({
+      status: 'delivered',
+      outcome: 'answered',
+      answeredIn: 'dash',
+      answers: [
+        {
+          question: 'Which approach should the widget cache use?',
+          selected: ['In memory'],
+        },
+      ],
+    });
+  });
+});
+
 describe('GET /api/needs-you/:id/question a question that is not the person', () => {
   it('answers 404 to another person, open or closed, as it does for a question that does not exist', async () => {
     const grace = await served.accounts.signIn({ email: 'grace@example.com' });

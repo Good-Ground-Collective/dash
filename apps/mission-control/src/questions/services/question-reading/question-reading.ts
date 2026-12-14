@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type { QuestionRead } from '#src/questions/contracts/question-read/question-read.ts';
+import { QuestionClosedStates } from '#src/questions/contracts/question-closed-states/question-closed-states.ts';
 import { QuestionNotFoundError } from '#src/questions/errors.ts';
 import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
 
@@ -44,24 +45,18 @@ export class OwnerQuestionReading implements QuestionReading {
   }
 
   private static readOf(question: AgentQuestionRecord): QuestionRead {
+    const closed =
+      question.status === 'open' ? null : QuestionClosedStates.of(question);
     const read: QuestionRead = {
       status: question.status,
-      outcome: OwnerQuestionReading.outcomeOf(question),
+      outcome: closed?.outcome ?? null,
       answeredIn: question.answeredIn,
       answeredAt: question.answeredAt?.toISOString() ?? null,
       closedAt: question.closedAt?.toISOString() ?? null,
     };
-    if (question.answer !== null) {
-      read.answers = question.answer.payload.answers;
+    if (closed?.answers !== undefined) {
+      read.answers = closed.answers;
     }
     return read;
-  }
-
-  private static outcomeOf(
-    question: AgentQuestionRecord,
-  ): QuestionRead['outcome'] {
-    if (question.status === 'open') return null;
-    if (question.status === 'delivered') return 'answered';
-    return question.status;
   }
 }

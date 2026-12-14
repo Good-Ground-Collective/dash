@@ -111,8 +111,13 @@ export class QuestionStudioCapture {
     const item = listed.items.find(({ asks }) =>
       asks?.some((ask) => ask.questionId === questionId),
     );
+    if (item === undefined) {
+      throw new Error(
+        `The stub lists no item asking the mockup question ${questionId}.`,
+      );
+    }
     const answered = await page.request.post(
-      `${missionControl}/api/needs-you/${item?.id ?? ''}/answer`,
+      `${missionControl}/api/needs-you/${item.id}/answer`,
       {
         data: { questionId, answers: [{ selected: ['Grouped by bench'] }] },
       },

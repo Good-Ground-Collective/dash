@@ -5,16 +5,7 @@ import {
   type QuestionClosedState,
   questionClosedStateSchema,
 } from '#src/questions/contracts/question-closed-state.ts';
-import { agentQuestionStatusSchema } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
-
-const closedStatusSchema = agentQuestionStatusSchema.exclude(['open']);
-
-const closedOutcomes = {
-  answered: 'answered',
-  delivered: 'answered',
-  withdrawn: 'withdrawn',
-  cancelled: 'cancelled',
-} as const;
+import { QuestionClosedStates } from '#src/questions/contracts/question-closed-states/question-closed-states.ts';
 
 /** The body of a 409 for a question that is no longer open. */
 export const questionClosedResponseSchema = z.object({
@@ -43,7 +34,7 @@ export class QuestionNotFoundError extends Error {
   readonly code = 'QUESTION_NOT_FOUND';
 
   constructor() {
-    super('No agent is asking a question under that item.');
+    super('No agent is asking that question.');
   }
 }
 
@@ -67,14 +58,7 @@ export class QuestionClosedError extends Error {
 
   constructor(question: AgentQuestionRecord) {
     super('This question is no longer open to an answer.');
-    const closed: QuestionClosedState = {
-      outcome: closedOutcomes[closedStatusSchema.parse(question.status)],
-      answeredIn: question.answeredIn,
-    };
-    if (question.answer !== null) {
-      closed.answers = question.answer.payload.answers;
-    }
-    this.closed = closed;
+    this.closed = QuestionClosedStates.of(question);
   }
 }
 
