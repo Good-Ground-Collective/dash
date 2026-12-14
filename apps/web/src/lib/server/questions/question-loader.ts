@@ -46,7 +46,7 @@ export type QuestionPageState =
       closed: QuestionClosedState;
       /** When it was answered, `null` when no person answered it. */
       answeredAt: string | null;
-      /** When it stopped waiting. */
+      /** When the question left the waiting state, whether answered, withdrawn or cancelled. */
       closedAt: string | null;
     }
   | { status: 'failed' };

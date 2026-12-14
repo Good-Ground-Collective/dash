@@ -33,20 +33,20 @@ export const questionAnswerRequestSchema = z.object({
   decision: questionDecisionSchema.optional(),
 });
 
-/** How a question ended. */
+/** Shared by the 409 closed body, `question.closed` and the closed-question read, so all three name an ending the same way. */
 export const questionOutcomeSchema = z
   .enum(['answered', 'withdrawn', 'cancelled'])
   .describe(
     '`answered` by a person, `withdrawn` by the agent, `cancelled` when the session ended.',
   );
 
-/** Where a question was answered. */
+/** Shared with the closed-question read; `null` covers endings no person answered, such as withdrawn or cancelled. */
 export const questionAnsweredInSchema = z
   .enum(['dash', 'terminal'])
   .nullable()
   .describe('Where it was answered. `null` when it was answered nowhere.');
 
-/** The winning answers, each with the question text it answers. */
+/** Shared with the closed-question read; each entry carries its question text so a closed view can show it without the original ask. */
 export const questionWinningAnswersSchema = z
   .array(
     questionAnswerEntrySchema.extend({
