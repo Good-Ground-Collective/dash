@@ -652,6 +652,38 @@ Detection reads headings only. Issue types and `metadata.kind` are tracker conce
 3. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate` and commit the new file in `schemas/bodies/`.
 4. Add valid and invalid bodies under `fixtures/bodies/<name>.v<major>/` and a suite like `src/bodies/__tests__/layered-body.test.ts`.
 
+## Contracts
+
+A contract is a structured document that flight-rules writes and other tools read, such as a review or a status file. Like a body format it has no envelope, so it has its own `ContractDefinition` (a `name`, a `<major>.<minor>` `version` and a `z.object` `schema`) and its own registry, `contractRegistry`. Each schema matches what flight-rules emits today, so a change to a contract is made here first. Import them from the package entry:
+
+```ts
+import {
+  validateCodeReview,
+  type CodeReview,
+} from '@good-ground-collective/agentic-communication-standards';
+
+const result = validateCodeReview(JSON.parse(text));
+if (result.ok) {
+  const review: CodeReview = result.value;
+}
+```
+
+| Contract              | Definition            | Validator                     | JSON Schema                                       | What it is                                                                                                                                                                                |
+| --------------------- | --------------------- | ----------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code review           | `codeReview`          | `validateCodeReview`          | `schemas/contracts/code-review.v1.json`           | The review JSON a reviewer emits and `remediate-review` reads. Snake_case keys; unknown fields are rejected.                                                                              |
+| Code review transport | `codeReviewTransport` | `validateCodeReviewTransport` | `schemas/contracts/code-review-transport.v1.json` | The model-facing superset of the review, with the fields that depend on a finding's type or a prior finding's status optional. It authorizes nothing until checked against `code-review`. |
+| Sub-agent status      | `subagentStatus`      | `validateSubagentStatus`      | `schemas/contracts/subagent-status.v1.json`       | The record the plugin's hooks keep for one sub-agent run. Readers ignore unknown fields.                                                                                                  |
+| Evidence manifest     | `evidenceManifest`    | `validateEvidenceManifest`    | `schemas/contracts/evidence-manifest.v1.json`     | The `manifest.json` the QA lane's capture skill writes. Readers ignore unknown fields.                                                                                                    |
+
+A validator returns `{ ok: true, value }` or `{ ok: false, problems }`, each problem naming the dotted `path` of the field at fault, and never throws. The JSON Schema files are generated into `schemas/contracts/<name>.v<major>.json` and resolve through the `./schemas/*` export. Contract schemas do not generate Go types: `scripts/generate-go.sh` reads `schemas/*.json` only, and `fixtures/contracts/` is skipped by the Go fixture test.
+
+### Adding a contract
+
+1. Create `src/contracts/<name>.ts` and construct a `ContractDefinition`. `src/contracts/subagent-status.ts` is the model.
+2. Add it to `contractRegistry` in `src/contracts/registry.ts`, add a validator to `src/contracts/validators.ts` and export both from `src/contracts/index.ts`.
+3. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate` and commit the new file in `schemas/contracts/`.
+4. Add valid and invalid documents under `fixtures/contracts/<name>.v<major>/`. `src/contracts/__tests__/validators.test.ts` checks every fixture against Zod and the JSON Schema.
+
 ## Versioning rules
 
 ### Minor and major bumps

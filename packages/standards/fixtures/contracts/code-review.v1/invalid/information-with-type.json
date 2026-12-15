@@ -1,0 +1,22 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "CHANGES_NEEDED",
+  "outcome_reason": "One blocker remains.",
+  "remaining_risk": "No new risk.",
+  "findings": [
+    {
+      "path": "",
+      "line": 0,
+      "label": "note",
+      "type": "fix",
+      "blocking": false,
+      "subject": "Existing helper reused",
+      "discussion": "The helper already handles this case."
+    }
+  ],
+  "prior_findings": []
+}

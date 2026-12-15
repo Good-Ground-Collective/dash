@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "harness": "claude-code",
+  "hc_terminal": "t3",
+  "session_id": null,
+  "agent_id": "a4d2cf1a84e1a827a",
+  "agent_type": "code-verifier",
+  "description": "Verify EX-1234 acceptance criteria",
+  "ticket": "EX-1234",
+  "status": "working",
+  "cwd": "/home/example/repo",
+  "started_at": "2026-11-03T14:00:00Z",
+  "updated_at": "2026-11-03T14:00:00Z",
+  "ended_at": null
+}

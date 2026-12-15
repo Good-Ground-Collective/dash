@@ -1,3 +1,4 @@
+export * from '#src/contracts/index.js';
 export { envelopeSchema } from '#src/envelope/envelope-schema.js';
 export { MessageDefinition } from '#src/envelope/message-definition.js';
 export {

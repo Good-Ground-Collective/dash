@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": {},
+  "properties": {
+    "agent_id": { "type": "string" },
+    "agent_type": { "type": "string" },
+    "cwd": { "type": "string" },
+    "description": {
+      "description": "The dispatch description; empty when the host sends none.",
+      "type": "string"
+    },
+    "ended_at": {
+      "description": "When the run finished; null while it is working.",
+      "type": ["string", "null"]
+    },
+    "harness": { "enum": ["claude-code", "codex"], "type": "string" },
+    "hc_terminal": {
+      "description": "The terminal that started the run; null when there is none.",
+      "type": ["string", "null"]
+    },
+    "session_id": { "description": "The parent session.", "type": "string" },
+    "started_at": { "type": "string" },
+    "status": { "enum": ["working", "done", "error"], "type": "string" },
+    "ticket": {
+      "description": "The ticket key found for the run; null when none was.",
+      "type": ["string", "null"]
+    },
+    "updated_at": { "type": "string" },
+    "v": { "const": 1, "type": "number" }
+  },
+  "required": [
+    "v",
+    "harness",
+    "hc_terminal",
+    "session_id",
+    "agent_id",
+    "agent_type",
+    "description",
+    "ticket",
+    "status",
+    "cwd",
+    "started_at",
+    "updated_at",
+    "ended_at"
+  ],
+  "type": "object"
+}

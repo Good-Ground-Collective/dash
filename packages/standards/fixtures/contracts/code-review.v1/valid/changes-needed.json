@@ -1,0 +1,56 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "CHANGES_NEEDED",
+  "outcome_reason": "One blocker remains.",
+  "remaining_risk": "No new risk.",
+  "findings": [
+    {
+      "path": "src/incidents.ts",
+      "line": 12,
+      "label": "issue",
+      "type": "fix",
+      "blocking": true,
+      "severity": "major",
+      "subject": "Scope the query",
+      "discussion": "Records can cross tenants.",
+      "details": "Filter on tenantId and add the cross-tenant test.",
+      "resolved_when": "The query is scoped and the cross-tenant test passes."
+    },
+    {
+      "path": "",
+      "line": 0,
+      "label": "note",
+      "blocking": false,
+      "subject": "Existing helper reused",
+      "discussion": "The helper already handles this case."
+    },
+    {
+      "path": "src/incidents.ts",
+      "line": 12,
+      "label": "issue",
+      "type": "decide",
+      "blocking": true,
+      "severity": "major",
+      "subject": "Scope the query",
+      "discussion": "Records can cross tenants.",
+      "details": "Filter on tenantId and add the cross-tenant test.",
+      "resolved_when": "The query is scoped and the cross-tenant test passes.",
+      "decision_owner": "maintainer",
+      "decision_options": [
+        {
+          "id": "keep",
+          "description": "Keep the current behavior."
+        },
+        {
+          "id": "change",
+          "description": "Change the behavior."
+        }
+      ]
+    }
+  ],
+  "prior_findings": []
+}

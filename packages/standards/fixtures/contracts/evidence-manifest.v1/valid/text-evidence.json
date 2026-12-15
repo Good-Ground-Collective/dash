@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "ticket": "EX-123",
+  "instructions": [],
+  "capturedAt": "2026-09-10T03:00:00Z",
+  "items": [
+    {
+      "path": "/repo/.claude/evidence/EX-123/response.json",
+      "kind": "text",
+      "phase": "after",
+      "caption": "The response carries the new field"
+    }
+  ]
+}

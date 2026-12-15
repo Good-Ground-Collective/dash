@@ -1,0 +1,13 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": false,
+  "summary": "Add incident lookup.",
+  "outcome": "INCOMPLETE",
+  "outcome_reason": "No blockers remain.",
+  "remaining_risk": "No new risk.",
+  "findings": [],
+  "prior_findings": [],
+  "incomplete_reason": "The diff was too large to read in one pass."
+}

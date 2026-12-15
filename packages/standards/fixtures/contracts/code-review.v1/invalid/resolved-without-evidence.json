@@ -1,0 +1,19 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "APPROVED",
+  "outcome_reason": "No blockers remain.",
+  "remaining_risk": "No new risk.",
+  "findings": [],
+  "prior_findings": [
+    {
+      "id": "f-0000000001",
+      "status": "resolved",
+      "reason": "Fixed.",
+      "evidence": []
+    }
+  ]
+}

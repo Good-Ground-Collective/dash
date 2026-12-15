@@ -1,0 +1,50 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "APPROVED",
+  "outcome_reason": "No blockers remain.",
+  "remaining_risk": "No new risk.",
+  "findings": [],
+  "prior_findings": [
+    {
+      "id": "f-0000000004",
+      "status": "resolved",
+      "reason": "Verified.",
+      "evidence": [
+        {
+          "kind": "commit",
+          "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "kind": "check_run",
+          "check_run_id": 7,
+          "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "kind": "document",
+          "url": "https://example.com/design"
+        },
+        {
+          "kind": "verification",
+          "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "command": "pnpm test",
+          "result": "passed",
+          "report_url": "https://example.com/report"
+        },
+        {
+          "kind": "thread_resolution",
+          "thread_id": "PRRT_example",
+          "author_id": 42
+        }
+      ],
+      "decision": {
+        "comment_id": 9,
+        "author_id": 42,
+        "option_id": "keep"
+      }
+    }
+  ]
+}

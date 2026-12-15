@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "harness": "codex",
+  "hc_terminal": null,
+  "session_id": "fb8583e4-97fb-4c10-83a9-5decbb6e3fe9",
+  "agent_id": "a4d2cf1a84e1a827a",
+  "agent_type": "subagent",
+  "description": "",
+  "ticket": null,
+  "status": "error",
+  "cwd": "/home/example/repo",
+  "started_at": "2026-11-03T14:00:00Z",
+  "updated_at": "2026-11-03T14:00:00Z",
+  "ended_at": "2026-11-03T14:01:00Z"
+}

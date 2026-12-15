@@ -1,0 +1,22 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "APPROVED",
+  "outcome_reason": "No blockers remain.",
+  "remaining_risk": "No new risk.",
+  "findings": [
+    {
+      "path": "src/incidents.ts",
+      "line": 12,
+      "label": "issue",
+      "blocking": true,
+      "subject": "Scope the query",
+      "discussion": "Records can cross tenants.",
+      "type": "delete"
+    }
+  ],
+  "prior_findings": []
+}
