@@ -99,20 +99,6 @@ describe('a transport review', () => {
     );
     expect(result.ok && result.value).not.toHaveProperty('prior_findings');
   });
-
-  it('parses transport finding fields into camelCase keys', async () => {
-    const result = validateCodeReviewTransport(
-      await ContractFixtures.document(
-        codeReviewTransport,
-        'valid/full-finding.json',
-      ),
-    );
-
-    expect(result.ok).toBe(true);
-    expect(result.ok && result.value.findings[0]).toHaveProperty(
-      'resolvedWhen',
-    );
-  });
 });
 
 describe('a line-range finding', () => {
@@ -144,9 +130,11 @@ describe('a transport review with decision fields', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.findings[0]).toMatchObject({
+      resolvedWhen: expect.any(String),
       decisionOwner: 'maintainer',
       decisionOptions: [{ id: 'keep' }, { id: 'change' }],
     });
+    expect(result.value.findings[0]).not.toHaveProperty('resolved_when');
     expect(result.value.findings[0]).not.toHaveProperty('decision_owner');
     expect(result.value.findings[0]).not.toHaveProperty('decision_options');
   });
