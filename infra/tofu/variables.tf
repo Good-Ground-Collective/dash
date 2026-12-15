@@ -21,6 +21,7 @@ variable "admin_ssh_public_keys" {
   type        = list(string)
   default = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDCk5Un2yfWrT83dFFm11CCck5pPOkO1/N0W0wfyMFnc",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ9IptXj42UnXSOHd7ke8iZOH9VOtzzPD5OrMN8sfX81",
   ]
 }
 
