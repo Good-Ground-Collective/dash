@@ -1,0 +1,1045 @@
+{
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        { "items": { "$ref": "#/$defs/__schema0" }, "type": "array" },
+        {
+          "additionalProperties": { "$ref": "#/$defs/__schema0" },
+          "propertyNames": { "type": "string" },
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": { "const": 1, "type": "number" },
+    "extensions": {
+      "additionalProperties": { "$ref": "#/$defs/__schema0" },
+      "propertyNames": { "type": "string" },
+      "type": "object"
+    },
+    "findings": {
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "blocking": { "type": "boolean" },
+              "category": {
+                "enum": [
+                  "security",
+                  "correctness",
+                  "data",
+                  "deployment",
+                  "design",
+                  "testing",
+                  "performance",
+                  "readability",
+                  "docs"
+                ],
+                "type": "string"
+              },
+              "details": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "discussion": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "enum": [
+                  "issue",
+                  "todo",
+                  "suggestion",
+                  "question",
+                  "chore",
+                  "nitpick",
+                  "typo",
+                  "polish"
+                ],
+                "type": "string"
+              },
+              "line": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "maxLength": 400,
+                "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                "type": "string"
+              },
+              "related_finding_id": {
+                "pattern": "^f-[a-f0-9]{10}$",
+                "type": "string"
+              },
+              "resolved_when": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "severity": {
+                "enum": ["critical", "major", "minor", "trivial"],
+                "type": "string"
+              },
+              "start_line": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "subject": {
+                "maxLength": 400,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]+$",
+                "type": "string"
+              },
+              "type": { "enum": ["fix", "clarify"], "type": "string" }
+            },
+            "required": [
+              "path",
+              "line",
+              "subject",
+              "discussion",
+              "label",
+              "type",
+              "blocking",
+              "severity",
+              "details",
+              "resolved_when"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "blocking": { "type": "boolean" },
+              "category": {
+                "enum": [
+                  "security",
+                  "correctness",
+                  "data",
+                  "deployment",
+                  "design",
+                  "testing",
+                  "performance",
+                  "readability",
+                  "docs"
+                ],
+                "type": "string"
+              },
+              "decision_options": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "maxLength": 16000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "id": {
+                      "pattern": "^[a-z][a-z0-9-]{0,79}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "description"],
+                  "type": "object"
+                },
+                "minItems": 2,
+                "type": "array"
+              },
+              "decision_owner": {
+                "maxLength": 400,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]+$",
+                "type": "string"
+              },
+              "details": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "discussion": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "enum": [
+                  "issue",
+                  "todo",
+                  "suggestion",
+                  "question",
+                  "chore",
+                  "nitpick",
+                  "typo",
+                  "polish"
+                ],
+                "type": "string"
+              },
+              "line": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "maxLength": 400,
+                "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                "type": "string"
+              },
+              "related_finding_id": {
+                "pattern": "^f-[a-f0-9]{10}$",
+                "type": "string"
+              },
+              "resolved_when": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "severity": {
+                "enum": ["critical", "major", "minor", "trivial"],
+                "type": "string"
+              },
+              "start_line": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "subject": {
+                "maxLength": 400,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]+$",
+                "type": "string"
+              },
+              "type": { "const": "decide", "type": "string" }
+            },
+            "required": [
+              "path",
+              "line",
+              "subject",
+              "discussion",
+              "label",
+              "type",
+              "blocking",
+              "severity",
+              "details",
+              "resolved_when",
+              "decision_owner",
+              "decision_options"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "blocking": { "const": false, "type": "boolean" },
+              "category": {
+                "enum": [
+                  "security",
+                  "correctness",
+                  "data",
+                  "deployment",
+                  "design",
+                  "testing",
+                  "performance",
+                  "readability",
+                  "docs"
+                ],
+                "type": "string"
+              },
+              "details": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "discussion": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "enum": ["praise", "note", "thought"],
+                "type": "string"
+              },
+              "line": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "maxLength": 400,
+                "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                "type": "string"
+              },
+              "related_finding_id": {
+                "pattern": "^f-[a-f0-9]{10}$",
+                "type": "string"
+              },
+              "start_line": {
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "subject": {
+                "maxLength": 400,
+                "minLength": 1,
+                "pattern": "^[^\\r\\n]+$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "line",
+              "subject",
+              "discussion",
+              "label",
+              "blocking"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "head_sha": { "pattern": "^[a-f0-9]{40}$", "type": "string" },
+    "incomplete_reason": { "maxLength": 16000, "type": "string" },
+    "outcome": {
+      "enum": ["APPROVED", "CHANGES_NEEDED", "ESCALATE", "INCOMPLETE"],
+      "type": "string"
+    },
+    "outcome_reason": { "maxLength": 16000, "minLength": 1, "type": "string" },
+    "prior_findings": {
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "additionalProperties": false,
+                "properties": {
+                  "author_id": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "comment_id": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "option_id": { "minLength": 1, "type": "string" }
+                },
+                "required": ["comment_id", "author_id", "option_id"],
+                "type": "object"
+              },
+              "evidence": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "comment_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "kind": { "const": "github_comment", "type": "string" },
+                        "url": { "pattern": "^https:\\/\\/", "type": "string" }
+                      },
+                      "required": ["kind", "comment_id", "url"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "code", "type": "string" },
+                        "line": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "path": {
+                          "maxLength": 400,
+                          "minLength": 1,
+                          "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind", "commit_sha", "path", "line"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "commit", "type": "string" },
+                        "sha": { "pattern": "^[a-f0-9]{40}$", "type": "string" }
+                      },
+                      "required": ["kind", "sha"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "check_run_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "check_run", "type": "string" }
+                      },
+                      "required": ["kind", "check_run_id", "commit_sha"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "document", "type": "string" },
+                        "url": { "pattern": "^https:\\/\\/", "type": "string" }
+                      },
+                      "required": ["kind", "url"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command": {
+                          "maxLength": 16000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "verification", "type": "string" },
+                        "report_url": {
+                          "pattern": "^https:\\/\\/",
+                          "type": "string"
+                        },
+                        "result": { "const": "passed", "type": "string" }
+                      },
+                      "required": [
+                        "kind",
+                        "commit_sha",
+                        "command",
+                        "result",
+                        "report_url"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "author_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "const": "thread_resolution",
+                          "type": "string"
+                        },
+                        "thread_id": { "minLength": 1, "type": "string" }
+                      },
+                      "required": ["kind", "thread_id", "author_id"],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "id": { "pattern": "^f-[a-f0-9]{10}$", "type": "string" },
+              "reason": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "reply": { "maxLength": 16000, "minLength": 1, "type": "string" },
+              "status": { "const": "resolved", "type": "string" }
+            },
+            "required": ["id", "reason", "status", "evidence"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "additionalProperties": false,
+                "properties": {
+                  "author_id": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "comment_id": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "option_id": { "minLength": 1, "type": "string" }
+                },
+                "required": ["comment_id", "author_id", "option_id"],
+                "type": "object"
+              },
+              "evidence": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "comment_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "kind": { "const": "github_comment", "type": "string" },
+                        "url": { "pattern": "^https:\\/\\/", "type": "string" }
+                      },
+                      "required": ["kind", "comment_id", "url"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "code", "type": "string" },
+                        "line": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "path": {
+                          "maxLength": 400,
+                          "minLength": 1,
+                          "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind", "commit_sha", "path", "line"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "commit", "type": "string" },
+                        "sha": { "pattern": "^[a-f0-9]{40}$", "type": "string" }
+                      },
+                      "required": ["kind", "sha"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "check_run_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "check_run", "type": "string" }
+                      },
+                      "required": ["kind", "check_run_id", "commit_sha"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "document", "type": "string" },
+                        "url": { "pattern": "^https:\\/\\/", "type": "string" }
+                      },
+                      "required": ["kind", "url"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command": {
+                          "maxLength": 16000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "verification", "type": "string" },
+                        "report_url": {
+                          "pattern": "^https:\\/\\/",
+                          "type": "string"
+                        },
+                        "result": { "const": "passed", "type": "string" }
+                      },
+                      "required": [
+                        "kind",
+                        "commit_sha",
+                        "command",
+                        "result",
+                        "report_url"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "author_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "const": "thread_resolution",
+                          "type": "string"
+                        },
+                        "thread_id": { "minLength": 1, "type": "string" }
+                      },
+                      "required": ["kind", "thread_id", "author_id"],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "id": { "pattern": "^f-[a-f0-9]{10}$", "type": "string" },
+              "reason": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "reply": { "maxLength": 16000, "minLength": 1, "type": "string" },
+              "status": { "const": "withdrawn", "type": "string" },
+              "withdrawal_basis": {
+                "enum": ["incorrect", "no_longer_applicable", "dismissed"],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "reason",
+              "status",
+              "evidence",
+              "withdrawal_basis"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "additionalProperties": false,
+                "properties": {
+                  "author_id": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "comment_id": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "option_id": { "minLength": 1, "type": "string" }
+                },
+                "required": ["comment_id", "author_id", "option_id"],
+                "type": "object"
+              },
+              "evidence": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "comment_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "kind": { "const": "github_comment", "type": "string" },
+                        "url": { "pattern": "^https:\\/\\/", "type": "string" }
+                      },
+                      "required": ["kind", "comment_id", "url"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "code", "type": "string" },
+                        "line": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "path": {
+                          "maxLength": 400,
+                          "minLength": 1,
+                          "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["kind", "commit_sha", "path", "line"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "commit", "type": "string" },
+                        "sha": { "pattern": "^[a-f0-9]{40}$", "type": "string" }
+                      },
+                      "required": ["kind", "sha"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "check_run_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "check_run", "type": "string" }
+                      },
+                      "required": ["kind", "check_run_id", "commit_sha"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": { "const": "document", "type": "string" },
+                        "url": { "pattern": "^https:\\/\\/", "type": "string" }
+                      },
+                      "required": ["kind", "url"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command": {
+                          "maxLength": 16000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "commit_sha": {
+                          "pattern": "^[a-f0-9]{40}$",
+                          "type": "string"
+                        },
+                        "kind": { "const": "verification", "type": "string" },
+                        "report_url": {
+                          "pattern": "^https:\\/\\/",
+                          "type": "string"
+                        },
+                        "result": { "const": "passed", "type": "string" }
+                      },
+                      "required": [
+                        "kind",
+                        "commit_sha",
+                        "command",
+                        "result",
+                        "report_url"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "author_id": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "const": "thread_resolution",
+                          "type": "string"
+                        },
+                        "thread_id": { "minLength": 1, "type": "string" }
+                      },
+                      "required": ["kind", "thread_id", "author_id"],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              "id": { "pattern": "^f-[a-f0-9]{10}$", "type": "string" },
+              "reason": {
+                "maxLength": 16000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "reply": { "maxLength": 16000, "minLength": 1, "type": "string" },
+              "status": { "const": "still_open", "type": "string" },
+              "updated_finding": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "blocking": { "type": "boolean" },
+                      "category": {
+                        "enum": [
+                          "security",
+                          "correctness",
+                          "data",
+                          "deployment",
+                          "design",
+                          "testing",
+                          "performance",
+                          "readability",
+                          "docs"
+                        ],
+                        "type": "string"
+                      },
+                      "details": {
+                        "maxLength": 16000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "discussion": {
+                        "maxLength": 16000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": { "pattern": "^f-[a-f0-9]{10}$", "type": "string" },
+                      "label": {
+                        "enum": [
+                          "issue",
+                          "todo",
+                          "suggestion",
+                          "question",
+                          "chore",
+                          "nitpick",
+                          "typo",
+                          "polish"
+                        ],
+                        "type": "string"
+                      },
+                      "line": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "path": {
+                        "maxLength": 400,
+                        "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                        "type": "string"
+                      },
+                      "related_finding_id": {
+                        "pattern": "^f-[a-f0-9]{10}$",
+                        "type": "string"
+                      },
+                      "resolved_when": {
+                        "maxLength": 16000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "severity": {
+                        "enum": ["critical", "major", "minor", "trivial"],
+                        "type": "string"
+                      },
+                      "start_line": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "subject": {
+                        "maxLength": 400,
+                        "minLength": 1,
+                        "pattern": "^[^\\r\\n]+$",
+                        "type": "string"
+                      },
+                      "type": { "enum": ["fix", "clarify"], "type": "string" }
+                    },
+                    "required": [
+                      "path",
+                      "line",
+                      "subject",
+                      "discussion",
+                      "label",
+                      "type",
+                      "blocking",
+                      "severity",
+                      "details",
+                      "resolved_when",
+                      "id"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "blocking": { "type": "boolean" },
+                      "category": {
+                        "enum": [
+                          "security",
+                          "correctness",
+                          "data",
+                          "deployment",
+                          "design",
+                          "testing",
+                          "performance",
+                          "readability",
+                          "docs"
+                        ],
+                        "type": "string"
+                      },
+                      "decision_options": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "description": {
+                              "maxLength": 16000,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "id": {
+                              "pattern": "^[a-z][a-z0-9-]{0,79}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": ["id", "description"],
+                          "type": "object"
+                        },
+                        "minItems": 2,
+                        "type": "array"
+                      },
+                      "decision_owner": {
+                        "maxLength": 400,
+                        "minLength": 1,
+                        "pattern": "^[^\\r\\n]+$",
+                        "type": "string"
+                      },
+                      "details": {
+                        "maxLength": 16000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "discussion": {
+                        "maxLength": 16000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": { "pattern": "^f-[a-f0-9]{10}$", "type": "string" },
+                      "label": {
+                        "enum": [
+                          "issue",
+                          "todo",
+                          "suggestion",
+                          "question",
+                          "chore",
+                          "nitpick",
+                          "typo",
+                          "polish"
+                        ],
+                        "type": "string"
+                      },
+                      "line": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "path": {
+                        "maxLength": 400,
+                        "pattern": "^(?!\\/)(?!.*\\\\)(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^\\p{Cc}]*$",
+                        "type": "string"
+                      },
+                      "related_finding_id": {
+                        "pattern": "^f-[a-f0-9]{10}$",
+                        "type": "string"
+                      },
+                      "resolved_when": {
+                        "maxLength": 16000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "severity": {
+                        "enum": ["critical", "major", "minor", "trivial"],
+                        "type": "string"
+                      },
+                      "start_line": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "subject": {
+                        "maxLength": 400,
+                        "minLength": 1,
+                        "pattern": "^[^\\r\\n]+$",
+                        "type": "string"
+                      },
+                      "type": { "const": "decide", "type": "string" }
+                    },
+                    "required": [
+                      "path",
+                      "line",
+                      "subject",
+                      "discussion",
+                      "label",
+                      "type",
+                      "blocking",
+                      "severity",
+                      "details",
+                      "resolved_when",
+                      "decision_owner",
+                      "decision_options",
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "required": ["id", "reason", "status"],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "remaining_risk": { "maxLength": 16000, "minLength": 1, "type": "string" },
+    "review_complete": { "type": "boolean" },
+    "schema_revision": { "const": 1, "type": "number" },
+    "summary": { "maxLength": 16000, "minLength": 1, "type": "string" }
+  },
+  "required": [
+    "contract_version",
+    "schema_revision",
+    "head_sha",
+    "review_complete",
+    "summary",
+    "outcome",
+    "outcome_reason",
+    "remaining_risk",
+    "findings",
+    "prior_findings"
+  ],
+  "type": "object"
+}

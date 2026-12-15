@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "capturedAt": {
+      "description": "When the capture was taken, as an ISO 8601 timestamp in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "instructions": {
+      "description": "Absolute paths of the QA instruction sources that drove the take, nearest first.",
+      "items": { "type": "string" },
+      "type": "array"
+    },
+    "items": {
+      "description": "One entry per captured file.",
+      "items": {
+        "properties": {
+          "caption": {
+            "description": "One sentence a reviewer reads with the attachment.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Derived from the file extension.",
+            "enum": ["image", "video", "text"],
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to the file.",
+            "type": "string"
+          },
+          "phase": {
+            "description": "A capture with no before frame uses `after` alone.",
+            "enum": ["before", "after"],
+            "type": "string"
+          }
+        },
+        "required": ["path", "kind", "phase", "caption"],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "ticket": {
+      "description": "The tracker id the capture belongs to.",
+      "type": "string"
+    },
+    "version": { "const": 1, "type": "number" }
+  },
+  "required": ["version", "ticket", "instructions", "capturedAt", "items"],
+  "type": "object"
+}

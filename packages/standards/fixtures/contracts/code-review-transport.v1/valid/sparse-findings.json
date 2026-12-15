@@ -1,0 +1,29 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "CHANGES_NEEDED",
+  "outcome_reason": "Blocker.",
+  "remaining_risk": "No new risk.",
+  "findings": [
+    {
+      "path": "src/incidents.ts",
+      "line": 12,
+      "label": "issue",
+      "blocking": true,
+      "subject": "Scope the query",
+      "discussion": "Records can cross tenants."
+    },
+    {
+      "path": "",
+      "line": 0,
+      "label": "note",
+      "blocking": false,
+      "subject": "Existing helper reused",
+      "discussion": "The helper already handles this case."
+    }
+  ],
+  "prior_findings": []
+}

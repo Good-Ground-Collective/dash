@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "instructions": ["/repo/QA.md"],
+  "capturedAt": "2026-09-10T03:00:00Z",
+  "items": [
+    {
+      "path": "/repo/.claude/evidence/EX-123/before.png",
+      "kind": "image",
+      "phase": "before",
+      "caption": "Score reads 0% FAIL on a passing section"
+    },
+    {
+      "path": "/repo/.claude/evidence/EX-123/take.webm",
+      "kind": "video",
+      "phase": "before",
+      "caption": "Full reproduction, one take"
+    },
+    {
+      "path": "/repo/.claude/evidence/EX-123/after.png",
+      "kind": "image",
+      "phase": "after",
+      "caption": "Score agrees with the section"
+    }
+  ]
+}

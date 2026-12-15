@@ -6,6 +6,7 @@ import { format, resolveConfig } from 'prettier';
 import { z } from 'zod';
 
 import { bodyFormatRegistry } from '#src/bodies/registry.js';
+import { contractRegistry } from '#src/contracts/registry.js';
 import { messageRegistry } from '#src/registry.js';
 
 type JsonValue =
@@ -17,7 +18,7 @@ type Output = {
   schema: z.ZodType;
 };
 
-/** Writes `schemas/<kind>.v<major>.json` for every message in the registry and `schemas/bodies/<name>.v<major>.json` for every body format, replacing what was there. */
+/** Writes `schemas/<kind>.v<major>.json` for every message in the registry, `schemas/bodies/<name>.v<major>.json` for every body format and `schemas/contracts/<name>.v<major>.json` for every contract, replacing what was there. */
 class JsonSchemaGenerator {
   static readonly OUTPUT_DIRECTORY = fileURLToPath(
     new URL('../schemas', import.meta.url),
@@ -26,6 +27,11 @@ class JsonSchemaGenerator {
   static readonly BODIES_DIRECTORY = path.join(
     JsonSchemaGenerator.OUTPUT_DIRECTORY,
     'bodies',
+  );
+
+  static readonly CONTRACTS_DIRECTORY = path.join(
+    JsonSchemaGenerator.OUTPUT_DIRECTORY,
+    'contracts',
   );
 
   static async writeAll(): Promise<void> {
@@ -37,6 +43,11 @@ class JsonSchemaGenerator {
       })),
       ...bodyFormatRegistry.map((definition) => ({
         directory: JsonSchemaGenerator.BODIES_DIRECTORY,
+        name: `${definition.name}.v${JsonSchemaGenerator.major(definition.version)}.json`,
+        schema: definition.schema,
+      })),
+      ...contractRegistry.map((definition) => ({
+        directory: JsonSchemaGenerator.CONTRACTS_DIRECTORY,
         name: `${definition.name}.v${JsonSchemaGenerator.major(definition.version)}.json`,
         schema: definition.schema,
       })),
@@ -53,6 +64,7 @@ class JsonSchemaGenerator {
     for (const directory of [
       JsonSchemaGenerator.OUTPUT_DIRECTORY,
       JsonSchemaGenerator.BODIES_DIRECTORY,
+      JsonSchemaGenerator.CONTRACTS_DIRECTORY,
     ]) {
       await mkdir(directory, { recursive: true });
       for (const stale of await readdir(directory)) {

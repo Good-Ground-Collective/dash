@@ -1,0 +1,39 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "APPROVED",
+  "outcome_reason": "No blockers remain.",
+  "remaining_risk": "No new risk.",
+  "findings": [],
+  "prior_findings": [
+    {
+      "id": "f-0000000001",
+      "status": "resolved",
+      "reason": "Fixed."
+    },
+    {
+      "id": "f-0000000002",
+      "status": "still_open",
+      "reason": "Open.",
+      "updated_finding": {
+        "path": "",
+        "line": 0,
+        "label": "note",
+        "blocking": false,
+        "subject": "Existing helper reused",
+        "discussion": "The helper already handles this case.",
+        "id": "f-0000000002"
+      }
+    },
+    {
+      "id": "f-0000000003",
+      "status": "withdrawn",
+      "reason": "Wrong.",
+      "withdrawal_basis": "dismissed",
+      "reply": "Thanks."
+    }
+  ]
+}
