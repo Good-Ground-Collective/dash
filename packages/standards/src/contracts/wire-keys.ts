@@ -35,18 +35,22 @@ export class WireKeys {
     );
   }
 
+  /** Renames the known keys to camelCase. A passthrough key spelled like a renamed key is dropped, so the validated wire value always wins. */
   private static rename<Parsed extends z.output<z.ZodObject>>(
     value: Parsed,
     knownKeys: readonly string[],
   ): CamelKeys<Parsed> {
     const known = new Set(knownKeys);
+    const renamed = new Set(knownKeys.map((key) => WireKeys.camelCase(key)));
 
     // SAFETY: only keys the fields name are renamed, and each rename is the camelCase spelling `CamelKeys` types.
     return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [
-        known.has(key) ? WireKeys.camelCase(key) : key,
-        entry,
-      ]),
+      Object.entries(value)
+        .filter(([key]) => known.has(key) || !renamed.has(key))
+        .map(([key, entry]) => [
+          known.has(key) ? WireKeys.camelCase(key) : key,
+          entry,
+        ]),
     ) as CamelKeys<Parsed>;
   }
 }

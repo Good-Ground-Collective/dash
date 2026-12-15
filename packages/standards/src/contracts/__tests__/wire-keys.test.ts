@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { ContractFixtures } from '#src/contracts/__tests__/support/contract-fixtures.js';
 import { codeReview } from '#src/contracts/code-review/code-review.js';
 import { codeReviewTransport } from '#src/contracts/code-review/code-review-transport.js';
+import { WireKeys } from '#src/contracts/wire-keys.js';
 import {
   validateCodeReview,
   validateCodeReviewTransport,
+  validateSubagentStatus,
 } from '#src/contracts/validators.js';
 
 describe('a code review', () => {
@@ -109,5 +112,91 @@ describe('a transport review', () => {
     expect(result.ok && result.value.findings[0]).toHaveProperty(
       'resolvedWhen',
     );
+  });
+});
+
+describe('a line-range finding', () => {
+  it('returns code-review findings with camelCase keys only', async () => {
+    const result = validateCodeReview(
+      await ContractFixtures.document(codeReview, 'valid/line-range.json'),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.findings[0]).toMatchObject({
+      startLine: 10,
+      relatedFindingId: 'f-0000000001',
+    });
+    expect(result.value.findings[0]).not.toHaveProperty('start_line');
+    expect(result.value.findings[0]).not.toHaveProperty('related_finding_id');
+  });
+});
+
+describe('a transport review with decision fields', () => {
+  it('returns transport decision fields with camelCase keys only', async () => {
+    const result = validateCodeReviewTransport(
+      await ContractFixtures.document(
+        codeReviewTransport,
+        'valid/full-finding.json',
+      ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.findings[0]).toMatchObject({
+      decisionOwner: 'maintainer',
+      decisionOptions: [{ id: 'keep' }, { id: 'change' }],
+    });
+    expect(result.value.findings[0]).not.toHaveProperty('decision_owner');
+    expect(result.value.findings[0]).not.toHaveProperty('decision_options');
+  });
+});
+
+describe('WireKeys', () => {
+  it('drops a loose key spelled like a renamed key, so the wire value wins', () => {
+    const schema = WireKeys.looseObject({ session_id: z.string() });
+    const parsed = schema.parse({
+      session_id: 's',
+      sessionId: 42,
+      later: true,
+    });
+
+    expect(parsed).toEqual({ sessionId: 's', later: true });
+  });
+
+  it('rejects an unknown key in a strict object', () => {
+    const schema = WireKeys.strictObject({ session_id: z.string() });
+
+    expect(schema.safeParse({ session_id: 's', sessionId: 42 }).success).toBe(
+      false,
+    );
+    expect(schema.parse({ session_id: 's' })).toEqual({ sessionId: 's' });
+  });
+});
+
+describe('a sub-agent status record', () => {
+  it('keeps the validated wire value when a camelCase key collides', () => {
+    const result = validateSubagentStatus({
+      v: 1,
+      harness: 'codex',
+      hc_terminal: null,
+      session_id: 's',
+      sessionId: 42,
+      agent_id: 'a',
+      agent_type: 'subagent',
+      description: '',
+      ticket: null,
+      status: 'done',
+      cwd: '/x',
+      started_at: 't',
+      updated_at: 't',
+      ended_at: 't',
+      later: true,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.sessionId).toBe('s');
+    expect(result.value).toMatchObject({ later: true });
   });
 });
