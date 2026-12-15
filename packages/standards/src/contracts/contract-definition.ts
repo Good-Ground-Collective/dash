@@ -8,7 +8,7 @@ import {
 /** One structured contract at its current version. A contract is a document another tool reads or writes as it stands, so it has a schema and no envelope. */
 export class ContractDefinition<
   const Name extends string,
-  Schema extends z.ZodObject,
+  Schema extends z.ZodType,
 > {
   readonly name: Name;
   readonly version: string;

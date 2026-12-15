@@ -1,0 +1,25 @@
+{
+  "contract_version": 1,
+  "schema_revision": 1,
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "review_complete": true,
+  "summary": "Add incident lookup.",
+  "outcome": "APPROVED",
+  "outcome_reason": "One blocker remains.",
+  "remaining_risk": "No new risk.",
+  "findings": [],
+  "prior_findings": [
+    {
+      "id": "f-0000000002",
+      "status": "withdrawn",
+      "reason": "The helper already covers it.",
+      "evidence": [
+        {
+          "kind": "github_comment",
+          "comment_id": 101,
+          "url": "https://github.com/example-org/example-repo/pull/1#discussion_r101"
+        }
+      ]
+    }
+  ]
+}

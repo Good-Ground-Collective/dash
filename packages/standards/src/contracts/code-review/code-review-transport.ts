@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { WireKeys } from '#src/contracts/wire-keys.js';
 import { ContractDefinition } from '#src/contracts/contract-definition.js';
 import {
   reviewActionFields,
@@ -20,10 +21,10 @@ import {
 export const codeReviewTransport = new ContractDefinition({
   name: 'code-review-transport',
   version: '1.0',
-  schema: z.strictObject({
+  schema: WireKeys.strictObject({
     ...reviewFields,
     findings: z.array(
-      z.strictObject({
+      WireKeys.strictObject({
         ...reviewActionFields,
         type: z.enum(['fix', 'clarify', 'decide']).optional(),
         label: z.enum([
@@ -38,7 +39,7 @@ export const codeReviewTransport = new ContractDefinition({
       }),
     ),
     prior_findings: z.array(
-      z.strictObject({
+      WireKeys.strictObject({
         ...reviewTransitionFields,
         status: z.enum(['resolved', 'still_open', 'withdrawn']),
         evidence: z.array(reviewEvidenceSchema).optional(),

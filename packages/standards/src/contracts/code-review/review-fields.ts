@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-/** The wire contract is shared with GitHub Actions, so its keys stay snake_case. */
+import { WireKeys } from '#src/contracts/wire-keys.js';
+
 export const reviewContractVersion = 1;
 
 export const reviewSchemaRevision = 1;
@@ -135,55 +136,61 @@ export const reviewInformationFields = {
 };
 
 export const reviewNewFindingSchema = z.union([
-  z.strictObject(reviewActionFields),
-  z.strictObject(reviewDecisionFields),
-  z.strictObject(reviewInformationFields),
+  WireKeys.strictObject(reviewActionFields),
+  WireKeys.strictObject(reviewDecisionFields),
+  WireKeys.strictObject(reviewInformationFields),
 ]);
 
 export const reviewActionableFindingSchema = z.union([
-  z.strictObject({ ...reviewActionFields, id: reviewFindingIdSchema }),
-  z.strictObject({ ...reviewDecisionFields, id: reviewFindingIdSchema }),
+  WireKeys.strictObject({ ...reviewActionFields, id: reviewFindingIdSchema }),
+  WireKeys.strictObject({ ...reviewDecisionFields, id: reviewFindingIdSchema }),
 ]);
 
 export const reviewStoredFindingSchema = z.union([
   ...reviewActionableFindingSchema.options,
-  z.strictObject({ ...reviewInformationFields, id: reviewFindingIdSchema }),
+  WireKeys.strictObject({
+    ...reviewInformationFields,
+    id: reviewFindingIdSchema,
+  }),
 ]);
 
 export const reviewEvidenceSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
+  WireKeys.strictObject({
     kind: z.literal('github_comment'),
     comment_id: positiveIdSchema,
     url: httpsUrlSchema,
   }),
-  z.strictObject({
+  WireKeys.strictObject({
     kind: z.literal('code'),
     commit_sha: reviewHeadShaSchema,
     path: reviewPathSchema.min(1),
     line: z.number().int().positive(),
   }),
-  z.strictObject({ kind: z.literal('commit'), sha: reviewHeadShaSchema }),
-  z.strictObject({
+  WireKeys.strictObject({
+    kind: z.literal('commit'),
+    sha: reviewHeadShaSchema,
+  }),
+  WireKeys.strictObject({
     kind: z.literal('check_run'),
     check_run_id: positiveIdSchema,
     commit_sha: reviewHeadShaSchema,
   }),
-  z.strictObject({ kind: z.literal('document'), url: httpsUrlSchema }),
-  z.strictObject({
+  WireKeys.strictObject({ kind: z.literal('document'), url: httpsUrlSchema }),
+  WireKeys.strictObject({
     kind: z.literal('verification'),
     commit_sha: reviewHeadShaSchema,
     command: reviewTextSchema,
     result: z.literal('passed'),
     report_url: httpsUrlSchema,
   }),
-  z.strictObject({
+  WireKeys.strictObject({
     kind: z.literal('thread_resolution'),
     thread_id: z.string().min(1),
     author_id: positiveIdSchema,
   }),
 ]);
 
-export const reviewDecisionAnswerSchema = z.strictObject({
+export const reviewDecisionAnswerSchema = WireKeys.strictObject({
   comment_id: positiveIdSchema,
   author_id: positiveIdSchema,
   option_id: z.string().min(1),
@@ -198,18 +205,18 @@ export const reviewTransitionFields = {
 };
 
 export const reviewPriorFindingSchema = z.union([
-  z.strictObject({
+  WireKeys.strictObject({
     ...reviewTransitionFields,
     status: z.literal('resolved'),
     evidence: z.array(reviewEvidenceSchema).min(1),
   }),
-  z.strictObject({
+  WireKeys.strictObject({
     ...reviewTransitionFields,
     status: z.literal('withdrawn'),
     evidence: z.array(reviewEvidenceSchema).min(1),
     withdrawal_basis: reviewWithdrawalBasisSchema,
   }),
-  z.strictObject({
+  WireKeys.strictObject({
     ...reviewTransitionFields,
     status: z.literal('still_open'),
     evidence: z.array(reviewEvidenceSchema).optional(),
@@ -217,7 +224,7 @@ export const reviewPriorFindingSchema = z.union([
   }),
 ]);
 
-/** The fields of a review other than its findings. */
+/** The fields of a review other than its findings. The wire keys are snake_case, because the contract is shared with GitHub Actions, and `WireKeys` renames them to camelCase in the parsed output. */
 export const reviewFields = {
   contract_version: z.literal(reviewContractVersion),
   schema_revision: z.literal(reviewSchemaRevision),

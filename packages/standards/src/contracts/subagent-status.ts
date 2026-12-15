@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { WireKeys } from '#src/contracts/wire-keys.js';
 import { ContractDefinition } from '#src/contracts/contract-definition.js';
 
 export const subagentHarnesses = ['claude-code', 'codex'] as const;
@@ -10,7 +11,7 @@ export const subagentStatuses = ['working', 'done', 'error'] as const;
 export const subagentStatus = new ContractDefinition({
   name: 'subagent-status',
   version: '1.0',
-  schema: z.looseObject({
+  schema: WireKeys.looseObject({
     v: z.literal(1),
     harness: z.enum(subagentHarnesses),
     hc_terminal: z

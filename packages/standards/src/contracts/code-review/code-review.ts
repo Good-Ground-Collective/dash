@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { WireKeys } from '#src/contracts/wire-keys.js';
 import { ContractDefinition } from '#src/contracts/contract-definition.js';
 import {
   reviewFields,
@@ -11,7 +12,7 @@ import {
 export const codeReview = new ContractDefinition({
   name: 'code-review',
   version: '1.0',
-  schema: z.strictObject({
+  schema: WireKeys.strictObject({
     ...reviewFields,
     findings: z.array(reviewNewFindingSchema),
     prior_findings: z.array(reviewPriorFindingSchema),
@@ -20,4 +21,4 @@ export const codeReview = new ContractDefinition({
 
 export type CodeReview = z.infer<typeof codeReview.schema>;
 export type CodeReviewFinding = CodeReview['findings'][number];
-export type CodeReviewPriorFinding = CodeReview['prior_findings'][number];
+export type CodeReviewPriorFinding = CodeReview['priorFindings'][number];

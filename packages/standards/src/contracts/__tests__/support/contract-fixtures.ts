@@ -4,6 +4,10 @@ import {
   type CorpusEntry,
   FixtureCorpus,
 } from '#src/envelope/__tests__/support/fixture-corpus.js';
+import {
+  type ContractDocument,
+  contractDocumentSchema,
+} from '#src/contracts/contract-document.js';
 import type { RegisteredContract } from '#src/contracts/registry.js';
 
 /** Reads `fixtures/contracts/<name>.v<major>/`, the JSON documents Zod and the JSON Schema must judge alike. */
@@ -27,6 +31,18 @@ export class ContractFixtures {
 
   static load(definition: RegisteredContract): Promise<CorpusEntry[]> {
     return ContractFixtures.CORPUS.load(ContractFixtures.fileStem(definition));
+  }
+
+  /** The fixture at `<valid|invalid>/<name>.json` as a document. */
+  static async document(
+    definition: RegisteredContract,
+    name: string,
+  ): Promise<ContractDocument> {
+    const fixtures = await ContractFixtures.load(definition);
+    const entry = fixtures.find(({ file }) => file.endsWith(name));
+    if (!entry) throw new Error(`missing fixture ${name}`);
+
+    return contractDocumentSchema.parse(entry.json);
   }
 
   static compileJsonSchema(

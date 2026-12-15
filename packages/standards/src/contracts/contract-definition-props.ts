@@ -13,7 +13,7 @@ export const contractDefinitionPropsSchema = z.object({
 
 export type ContractDefinitionProps<
   Name extends string,
-  Schema extends z.ZodObject,
+  Schema extends z.ZodType,
 > = z.input<typeof contractDefinitionPropsSchema> & {
   name: Name;
   schema: Schema;

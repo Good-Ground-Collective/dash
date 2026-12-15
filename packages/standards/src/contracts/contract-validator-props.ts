@@ -7,7 +7,7 @@ export const contractValidatorPropsSchema = z.object({
 });
 
 export type ContractValidatorProps<
-  Contract extends ContractDefinition<string, z.ZodObject>,
+  Contract extends ContractDefinition<string, z.ZodType>,
 > = {
   contract: Contract;
 };

@@ -1,6 +1,5 @@
 import type { z } from 'zod';
 
-import type { ContractDocument } from '#src/contracts/contract-document.js';
 import type { ContractDefinition } from '#src/contracts/contract-definition.js';
 import {
   type ContractValidatorProps,
@@ -15,12 +14,13 @@ export type ContractValidation<Value> =
 
 /** Judges whether a value follows one contract, naming each field that fails. */
 export interface ContractValidator<Value> {
-  validate(value: ContractDocument): ContractValidation<Value>;
+  // eslint-disable-next-line preflight/no-unknown-parameters -- the validator judges untrusted input, so the parameter is deliberately unparsed
+  validate(value: unknown): ContractValidation<Value>;
 }
 
 /** A `ContractValidator` that checks a value against the contract's Zod schema. It never throws, including for a document that is not an object. */
 export class ZodContractValidator<
-  Schema extends z.ZodObject,
+  Schema extends z.ZodType,
 > implements ContractValidator<z.infer<Schema>> {
   private readonly contract: ContractDefinition<string, Schema>;
 
@@ -32,7 +32,8 @@ export class ZodContractValidator<
     this.contract = props.contract;
   }
 
-  validate(value: ContractDocument): ContractValidation<z.infer<Schema>> {
+  // eslint-disable-next-line preflight/no-unknown-parameters -- the validator judges untrusted input, so the parameter is deliberately unparsed
+  validate(value: unknown): ContractValidation<z.infer<Schema>> {
     const parsed = this.contract.schema.safeParse(value);
 
     if (parsed.success) return { ok: true, value: parsed.data };

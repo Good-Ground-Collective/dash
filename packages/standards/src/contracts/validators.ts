@@ -1,24 +1,43 @@
-import { codeReview } from '#src/contracts/code-review/code-review.js';
-import { codeReviewTransport } from '#src/contracts/code-review/code-review-transport.js';
-import { ZodContractValidator } from '#src/contracts/contract-validator.js';
-import { evidenceManifest } from '#src/contracts/evidence-manifest.js';
-import { subagentStatus } from '#src/contracts/subagent-status.js';
+import {
+  type CodeReview,
+  codeReview,
+} from '#src/contracts/code-review/code-review.js';
+import {
+  type CodeReviewTransport,
+  codeReviewTransport,
+} from '#src/contracts/code-review/code-review-transport.js';
+import {
+  type ContractValidator,
+  ZodContractValidator,
+} from '#src/contracts/contract-validator.js';
+import {
+  type EvidenceManifest,
+  evidenceManifest,
+} from '#src/contracts/evidence-manifest.js';
+import {
+  type SubagentStatus,
+  subagentStatus,
+} from '#src/contracts/subagent-status.js';
 
-export const codeReviewValidator = new ZodContractValidator({
-  contract: codeReview,
-});
+export const codeReviewValidator: ContractValidator<CodeReview> =
+  new ZodContractValidator({
+    contract: codeReview,
+  });
 
-export const codeReviewTransportValidator = new ZodContractValidator({
-  contract: codeReviewTransport,
-});
+export const codeReviewTransportValidator: ContractValidator<CodeReviewTransport> =
+  new ZodContractValidator({
+    contract: codeReviewTransport,
+  });
 
-export const subagentStatusValidator = new ZodContractValidator({
-  contract: subagentStatus,
-});
+export const subagentStatusValidator: ContractValidator<SubagentStatus> =
+  new ZodContractValidator({
+    contract: subagentStatus,
+  });
 
-export const evidenceManifestValidator = new ZodContractValidator({
-  contract: evidenceManifest,
-});
+export const evidenceManifestValidator: ContractValidator<EvidenceManifest> =
+  new ZodContractValidator({
+    contract: evidenceManifest,
+  });
 
 /** Validates a value as a code review. Never throws; a review that follows the contract returns `{ ok: true, value }`. */
 export const validateCodeReview =
