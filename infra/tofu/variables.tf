@@ -20,8 +20,8 @@ variable "admin_ssh_public_keys" {
   description = "SSH public keys for the admin user."
   type        = list(string)
   default = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDCk5Un2yfWrT83dFFm11CCck5pPOkO1/N0W0wfyMFnc",
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ9IptXj42UnXSOHd7ke8iZOH9VOtzzPD5OrMN8sfX81",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDCk5Un2yfWrT83dFFm11CCck5pPOkO1/N0W0wfyMFnc primary-admin",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ9IptXj42UnXSOHd7ke8iZOH9VOtzzPD5OrMN8sfX81 backup-admin",
   ]
 }
 
