@@ -69,4 +69,4 @@ Dash can see agents (heartbeats, mission status, Needs you) and manage benches (
 32. **First end-to-end test:** which small issue in this repo runs first?
 
 ## Done when
-The task model and claiming flow, the runner shape and protocol, token storage and delivery, the chat transport and the Dash agent's first scope are agreed and written up as issues in the Dash project, and #135's Auth section is updated.
+The task model and claiming flow, the runner shape and protocol, token storage and delivery, the chat transport and the Dash agent's first scope are agreed and written up as issues in the Dash project. The two owner decisions (Claude OAuth tokens stored in Dash, and the Dash agent running inside Dash) are recorded in an issue, and #9 and #100, which hold the "no provider secrets in Dash" rule, are updated or linked to say Claude OAuth tokens are now an exception. #135's Auth section is updated.
