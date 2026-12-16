@@ -153,7 +153,7 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 
 ### Agent tools
 33. **Session ID:** how does the server learn which session called it? A PreToolUse hook that adds it to the tool's input, or an environment variable from the runner?
-34. **Containers:** is mounting only the session's mailbox folder into the container enough for asking and publishing? `recall` needs a live connection; does each task get a short-lived Dash token for it?
+34. **Reading from Dash:** the mailbox covers asking and publishing, but `recall` has to read notes back, and the agent has no Dash credential. On a bench, does the daemon answer a request through the inbox, or keep a local copy of the mission's notes? In a container, is mounting the session's mailbox folder enough for that too, or does each task need a short-lived Dash token?
 35. **Waking up:** how does an answer reach an idle session? A background wait as today, or the chat channel for sessions Dash started?
 36. **One question, several places:** how does a question stay one item when it can be answered in chat, in Needs you and later in Slack?
 37. **Two ways to ask:** does `flight-rules ask` stay as the route for hosts with no `ask_human` tool?
@@ -164,12 +164,13 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 40. **Scope:** does an epic's recall include its initiative's notes, and an initiative's recall include those of all its epics?
 41. **Terminal answers:** does Dash record decisions answered in the terminal dialog too?
 42. **Retention:** what happens to the notes when the epic or initiative closes?
+43. **Planted notes:** an agent can write a note after reading an issue, a web page or a pull request comment that carries instructions, and a later session in the same mission will recall it. Labels alone don't stop that. What guards does the first version have: recalling notes as quoted data, leaving out text copied from outside, or showing the owner what's new before a mission resumes?
 
 ### GitHub access for runners
-43. **Credentials:** how does a runner clone, push and open pull requests, and how are its commits signed? #135 suggests a short-lived, repository-scoped token and leaves signing open.
+44. **Credentials:** how does a runner clone, push and open pull requests, and how are its commits signed? #135 suggests a short-lived, repository-scoped token and leaves signing open.
 
 ## Draft breakdown
-One initiative with seven epics. Epics 1 and 2 are close to ready for tickets. The edges of 3 to 7 depend on the questions above.
+One initiative with seven epics. Epic 1 is close to ready for tickets once questions 33 to 37 are answered, and epic 2 once 34 and 38 to 43 are. The edges of 3 to 7 depend on the other questions.
 
 | # | Epic | What it delivers | Needs |
 |---|---|---|---|
