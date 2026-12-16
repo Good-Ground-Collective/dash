@@ -27,4 +27,6 @@ Two tracks run side by side. Design doesn't wait on the stack, because mocks don
 | ✓ | 08 Agent heartbeats: concluded in #8 → epic #87 with #88–#99 (Claude Code hooks writing a JSONL outbox and relaying it, dedupe on `(sessionId, seq)`, usage from OTLP, stale after 10 minutes and lost after 30, Needs you plus web push) | |
 | ✓ | 09 Benches and the daemon: concluded in #9 → epic #100 with #15 and #101–#110 (device-code pairing approved with a passkey and a keychain-held key, watch list pulled from Dash, no provider secrets in Dash, harness updates from a fixed allowlist) | |
 
-No discussions are open. Start a new file here when the next decision needs a working session.
+| Open | [12 Software factory](12-software-factory.md): tasks queued from Dash, an Agent SDK session runner, shared runners on each engineer's own OAuth token, chat with sessions, and the Dash agent | Dash can see agents; next it starts and steers them |
+
+Start a new file here when the next decision needs a working session.
