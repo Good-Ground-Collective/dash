@@ -14,10 +14,16 @@ export class DashToolNames {
     source: 'plugin',
   } as const;
 
+  /** `ask_human` as Claude Code names it in a hook payload and in a hook matcher. */
+  static readonly ASK_HUMAN = `${pluginToolPrefix}${askHuman.name}`;
+
+  /** `get_answer` as Claude Code names it in a hook payload and in a hook matcher. */
+  static readonly GET_ANSWER = `${pluginToolPrefix}${getAnswer.name}`;
+
   /** Every Dash tool as Claude Code names it in a hook payload and in a hook matcher, the plugin's prefix followed by the tool's own name. */
   static readonly ALL: readonly string[] = [
-    askHuman.name,
-    getAnswer.name,
-    publishArtifact.name,
-  ].map((name) => `${pluginToolPrefix}${name}`);
+    DashToolNames.ASK_HUMAN,
+    DashToolNames.GET_ANSWER,
+    `${pluginToolPrefix}${publishArtifact.name}`,
+  ];
 }

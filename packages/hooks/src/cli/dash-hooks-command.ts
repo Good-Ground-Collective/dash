@@ -16,14 +16,16 @@ import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
 import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
+import { GuidanceDispatch } from '#src/cli/guidance-dispatch.js';
 import { PermissionDispatch } from '#src/cli/permission-dispatch.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
  * always exits 0 and prints nothing, except when it answers a Claude Code call of a Dash tool
- * (see `DashToolCallAnswer`, which does nothing else for that call), a plain `AskUserQuestion` or a
- * Claude Code permission prompt for Dash (see `MailboxDashAskRouter` and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
+ * (see `DashToolCallAnswer`, which does nothing else for that call), turns a plain `AskUserQuestion`
+ * away to `ask_human`, adds the Dash note to a Claude Code session's start (see `GuidanceDispatch`), or answers a plain
+ * `AskUserQuestion` or a Claude Code permission prompt for Dash (see `MailboxDashAskRouter` and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
  * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
  * for as long as it is asked to, so it runs before the deadline below is armed. `dash-hooks artifact`
@@ -102,7 +104,11 @@ export class DashHooksCommand {
     }
   }
 
-  /** Writes the heartbeat, serves the relay, and carries out whichever Dash routing the invocation calls for. */
+  /**
+   * Writes the heartbeat, serves the relay, and carries out whichever Dash routing the invocation calls for.
+   * An `AskUserQuestion` turned away to `ask_human` writes no heartbeat, since the call never runs to report
+   * that it finished and the session would look stuck on a question, and is routed no further.
+   */
   private static async run(props: {
     event: string | undefined;
     invocation: {
@@ -115,10 +121,18 @@ export class DashHooksCommand {
     const { event, invocation, deadline } = props;
     const config = HooksConfig.fromEnvironment();
     const relayConfig = await DashHooksCommand.loadRelayConfig();
-    const heartbeat = await new FileHeartbeatHook({ config }).handle({
-      ...invocation,
-      now: new Date(),
+    const redirected = await GuidanceDispatch.redirect({
+      config,
+      relayConfig,
+      invocation,
     });
+    await GuidanceDispatch.announceSessionStart({ config, invocation });
+    const heartbeat = redirected
+      ? undefined
+      : await new FileHeartbeatHook({ config }).handle({
+          ...invocation,
+          now: new Date(),
+        });
     const startRelay = () => {
       DashHooksCommand.startRelay({ config, relayConfig });
     };
@@ -133,8 +147,11 @@ export class DashHooksCommand {
     await DashHooksCommand.serveRelay({
       config,
       relayConfig,
-      wroteHeartbeat: heartbeat !== undefined,
+      startsServices: redirected || heartbeat !== undefined,
     });
+    if (redirected) {
+      return;
+    }
     if (await PermissionDispatch.routes({ config, relayConfig, invocation })) {
       await PermissionDispatch.ask({
         config,
@@ -224,18 +241,18 @@ export class DashHooksCommand {
   }
 
   /**
-   * Starts the relay and tee when this hook gave them something to send, and keeps the relay's reader
-   * lease fresh whatever the hook did.
+   * Starts the relay and tee when this hook wrote a heartbeat or turned a question away to be asked
+   * through the Dash tools, and keeps the relay's reader lease fresh whatever the hook did.
    */
   private static async serveRelay(props: {
     config: HooksConfig;
     relayConfig: RelayConfig | undefined;
-    wroteHeartbeat: boolean;
+    startsServices: boolean;
   }): Promise<void> {
-    const { config, relayConfig, wroteHeartbeat } = props;
+    const { config, relayConfig, startsServices } = props;
 
     if (
-      wroteHeartbeat ||
+      startsServices ||
       (await MailboxOutbox.hasWaiting(config.mailboxRoot))
     ) {
       DashHooksCommand.startRelay({ config, relayConfig });
@@ -245,7 +262,7 @@ export class DashHooksCommand {
     } catch (cause) {
       DashHooksCommand.logFailure('reader-lease', cause);
     }
-    if (wroteHeartbeat) {
+    if (startsServices) {
       await DashHooksCommand.startTee(config);
     }
   }
