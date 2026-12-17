@@ -41,6 +41,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'needs-you', port: 4333 },
   { name: 'needs-you-agreement', port: 4357 },
   { name: 'needs-you-dismiss-request', port: 4418 },
+  { name: 'needs-you-artifact-cards', port: 4372 },
   { name: 'question-stack', port: 4342 },
   { name: 'question-answering', port: 4402 },
   { name: 'question-closing', port: 4416 },

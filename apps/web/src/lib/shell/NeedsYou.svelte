@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Popover } from 'bits-ui';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -8,6 +8,7 @@
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
+  import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
@@ -15,9 +16,13 @@
   const questionStack = getQuestionStack();
 
   let count = $derived(selection.current.count);
+  let toLookAt = $derived(selection.current.toLookAt);
+  let summary = $derived(
+    NeedsYouBubbleWording.summary({ count, toLookAt: toLookAt.length }),
+  );
   let now = $state(new Date());
   let announcement = $state('');
-  let announcedCount = selection.current.count;
+  let announcedSummary = untrack(() => summary);
   let open = $state(false);
   let hasQuestions = $derived(selection.current.questions.length > 0);
 
@@ -40,9 +45,9 @@
   }
 
   $effect(() => {
-    if (count === announcedCount) return;
-    announcedCount = count;
-    announcement = `${count} waiting`;
+    if (summary === announcedSummary) return;
+    announcedSummary = summary;
+    announcement = summary;
   });
 
   onMount(() =>
@@ -63,10 +68,15 @@
           {...props}
           class="bubble"
           data-count={count}
-          aria-label={`Needs you, ${count} waiting`}
+          aria-label={NeedsYouBubbleWording.label({
+            count,
+            toLookAt: toLookAt.length,
+          })}
         >
           <span class="label">Needs you</span>
-          <span class="count">{count}</span>
+          <span class="count">
+            {NeedsYouBubbleWording.chip({ count, toLookAt: toLookAt.length })}
+          </span>
         </button>
       {/snippet}
     </Popover.Trigger>
@@ -83,12 +93,23 @@
                 <h2 id="needs-you-panel-title" class="panel-title">
                   Needs you
                 </h2>
-                {#if count === 0}
-                  <p class="empty">Nothing needs you right now.</p>
-                {:else}
+                {#if count === 0 && toLookAt.length === 0}
+                  <p class="empty">{NeedsYouBubbleWording.NOTHING}</p>
+                {/if}
+                {#if count > 0}
                   <ul class="items">
                     {#each selection.current.items as item (item.id)}
                       <NeedsYouItemRow {item} {now} where={feed.where(item)} />
+                    {/each}
+                  </ul>
+                {/if}
+                {#if toLookAt.length > 0}
+                  <h3 class="group-title">
+                    {NeedsYouBubbleWording.LOOK_AT_HEADING}
+                  </h3>
+                  <ul class="items" data-part="needs-you-to-look-at">
+                    {#each toLookAt as item (item.id)}
+                      <NeedsYouItemRow {item} {now} where={null} />
                     {/each}
                   </ul>
                 {/if}
@@ -164,6 +185,13 @@
   .panel-title {
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-semibold);
+  }
+
+  .group-title {
+    margin-top: var(--space-4);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--ink-muted);
   }
 
   .empty {

@@ -14,6 +14,7 @@ import {
   type NeedsYouItem,
   needsYouItemsSchema,
 } from '#lib/needs-you/needs-you-contracts.ts';
+import { KnownNeedsYouItems } from '#lib/needs-you/listing/known-needs-you-items.ts';
 import {
   type QuestionAnswerEntry,
   type QuestionDecision,
@@ -36,7 +37,7 @@ export type HttpNeedsYouProps = z.input<typeof httpNeedsYouPropsSchema>;
 
 /** What is waiting on the signed-in person. */
 export interface NeedsYouReads {
-  /** Open items, newest first, at most the 100 newest. Rejects with a `MissionControlError` when signed out. */
+  /** Open items, newest first, at most the 100 newest. An item of a kind this build does not know is left out and logged, so the rest still list; a malformed item of a known kind, or an item with no kind, rejects the whole read. Rejects with a `MissionControlError` when signed out. */
   listOpen(): Promise<NeedsYouItem[]>;
 }
 
@@ -50,6 +51,8 @@ export interface NeedsYouQuestionReads {
 export interface NeedsYouDismissals {
   /** Clears a lost agent's item for good, as the Agents page's Dismiss does, and answers it resolved; or clears a request the agent waits on from the person's own list on every device, answers it still open, and never answers the agent. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
   dismiss(props: { id: string }): Promise<AgentNeedsYouItem>;
+  /** Clears a “to look at” card from the person's Needs you, for opening the artifact and for dismissing the card alike. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
+  dismissArtifactCard(props: { id: string }): Promise<void>;
   /** Hides the mention behind a Needs you item for good, with the same Hide as Settings → Filtered mentions, so it stays closed however the mention is edited. Rejects with a `MissionControlError` when Mission Control refuses, or with a network error when it can't be reached. */
   dismissMention(props: {
     provider: string;
@@ -95,7 +98,7 @@ export class HttpNeedsYou
       path: 'api/needs-you',
       schema: needsYouItemsSchema,
     });
-    return list.items;
+    return KnownNeedsYouItems.of(list.items);
   }
 
   async readQuestion(props: { questionId: string }): Promise<QuestionRead> {
@@ -106,18 +109,17 @@ export class HttpNeedsYou
   }
 
   async dismiss(props: { id: string }): Promise<AgentNeedsYouItem> {
-    const path = `api/needs-you/${encodeURIComponent(props.id)}/dismiss`;
-    const response = await this.fetcher(this.endpoint.url(path), {
-      method: 'POST',
-      credentials: 'include',
-      headers: { accept: 'application/json' },
-      signal: AbortSignal.timeout(this.timeoutMs),
-    });
+    const { path, response } = await this.postDismissal(props.id);
     return this.endpoint.read({
       path,
       response,
       schema: agentNeedsYouItemSchema,
     });
+  }
+
+  async dismissArtifactCard(props: { id: string }): Promise<void> {
+    const { path, response } = await this.postDismissal(props.id);
+    await this.endpoint.read({ path, response, schema: z.unknown() });
   }
 
   async answer(props: {
@@ -180,6 +182,19 @@ export class HttpNeedsYou
       response,
       schema: filteredMentionSchema,
     });
+  }
+
+  private async postDismissal(
+    id: string,
+  ): Promise<{ path: string; response: Response }> {
+    const path = `api/needs-you/${encodeURIComponent(id)}/dismiss`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return { path, response };
   }
 
   private async getJson<T>(props: {

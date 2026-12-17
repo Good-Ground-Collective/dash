@@ -1,6 +1,7 @@
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type {
   AgentNeedsYouItem,
+  ArtifactToLookAtNeedsYouItem,
   JiraDueNeedsYouItem,
   MajorBreakNeedsYouItem,
   MentionNeedsYouItem,
@@ -201,6 +202,29 @@ export class SampleNeedsYouItems {
         subject: 'acme-widgets/storefront#3 Fix the cart',
         urgency: props.urgency ?? 3,
       },
+      openedAt: new Date(props.openedAt),
+      resolvedAt: null,
+    };
+  }
+
+  /** An open card for an artifact an agent made for the person, with a thumbnail unless `thumbnailUrl` is `null`. */
+  static artifactToLookAt(props: {
+    id: string;
+    openedAt: string;
+    artifactId?: string;
+    title?: string;
+    thumbnailUrl?: string | null;
+  }): ArtifactToLookAtNeedsYouItem {
+    return {
+      id: props.id,
+      kind: 'artifact_to_look_at',
+      artifactId: props.artifactId ?? 'f0000000-0000-4000-8000-000000000001',
+      title: props.title ?? 'Benches layout',
+      thumbnailUrl:
+        props.thumbnailUrl === undefined
+          ? 'https://thumbnails.example.test/t/card.png'
+          : props.thumbnailUrl,
+      agentName: 'layout-bot',
       openedAt: new Date(props.openedAt),
       resolvedAt: null,
     };
