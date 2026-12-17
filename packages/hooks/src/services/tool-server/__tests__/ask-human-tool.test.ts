@@ -79,7 +79,7 @@ describe('AskHumanTool filing a question', () => {
       ],
       structuredContent: { questionId: question!.id },
     });
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 
   it('refuses a call that names no session when the server has none either, and writes nothing', async () => {
@@ -124,7 +124,7 @@ describe('AskHumanTool refusing a call', () => {
         ],
       }),
     );
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 
   it('lists the schema problem of a question that has no options', async () => {

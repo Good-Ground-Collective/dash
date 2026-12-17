@@ -1,12 +1,16 @@
+import { tmpdir } from 'node:os';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LockReleaseFailure } from '#src/__tests__/support/lock-release-failure/lock-release-failure.js';
+import { OutsideFoldersRefusal } from '#src/__tests__/support/outside-folders-refusal/outside-folders-refusal.js';
 import { PublishArtifactFixtures } from '#src/__tests__/support/publish-artifact-fixtures/publish-artifact-fixtures.js';
 import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
 import { VerdictFiles } from '#src/__tests__/support/verdict-files/verdict-files.js';
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { AgentLinkFiller } from '#src/services/tool-server/agent-link-filler.js';
+import { ArtifactSourceFolders } from '#src/services/tool-server/publish-artifact/artifact-source-folders.js';
 import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactWriter } from '#src/services/tool-server/publish-artifact/publish-artifact-writer.js';
 import { ToolReplies } from '#src/services/tool-server/tool-replies.js';
@@ -19,6 +23,10 @@ beforeEach(() => {
   scratch = new ToolServerScratch();
   fixtures = new PublishArtifactFixtures({ scratch });
   writer = new PublishArtifactWriter({
+    folders: new ArtifactSourceFolders({
+      homeFolder: '/nowhere/home',
+      temporaryFolders: [tmpdir()],
+    }),
     links: new AgentLinkFiller({
       missions: new FileMissionScopeStore({ config: scratch.state.config }),
       log: scratch.log,
@@ -124,5 +132,44 @@ describe('PublishArtifactWriter when the artifact it revises disappears after th
         ],
       }),
     });
+  });
+});
+
+describe('PublishArtifactWriter when the file is outside the folders it may publish from', () => {
+  it('refuses with the reason, writes nothing and leaves the outbox without a single name', async () => {
+    const outsideWriter = new PublishArtifactWriter({
+      folders: new ArtifactSourceFolders({
+        homeFolder: '/nowhere/home',
+        temporaryFolders: ['/nowhere/temporary'],
+      }),
+      links: new AgentLinkFiller({
+        missions: new FileMissionScopeStore({ config: scratch.state.config }),
+        log: scratch.log,
+      }),
+      log: scratch.log,
+    });
+    const call = publishArtifactCallSchema.parse(await fixtures.call());
+
+    const written = await outsideWriter.write({
+      call,
+      mailbox: scratch.mailbox(VerdictFiles.SESSION),
+      sessionId: VerdictFiles.SESSION,
+    });
+
+    expect(written).toEqual({
+      refusal: ToolReplies.refusal({
+        tool: 'publish_artifact',
+        problems: [
+          {
+            path: '',
+            message: OutsideFoldersRefusal.message({
+              given: call.path ?? '',
+              allowed: 'none',
+            }),
+          },
+        ],
+      }),
+    });
+    expect(await scratch.outboxNames(VerdictFiles.SESSION)).toEqual([]);
   });
 });

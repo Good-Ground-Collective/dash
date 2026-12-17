@@ -106,12 +106,18 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
     });
 
     const checked = await Promise.all(
-      request.variants.map(async ({ key, label, description, file }) => ({
-        key,
-        label,
-        description,
-        content: await ArtifactContentCheck.load({ file, kind: request.kind }),
-      })),
+      request.variants.map(
+        async ({ key, label, description, file, readFrom }) => ({
+          key,
+          label,
+          description,
+          content: await ArtifactContentCheck.load({
+            file,
+            readFrom,
+            kind: request.kind,
+          }),
+        }),
+      ),
     );
     const revising = request.artifactId;
 

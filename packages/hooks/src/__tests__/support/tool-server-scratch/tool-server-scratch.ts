@@ -1,4 +1,5 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
@@ -33,11 +34,15 @@ export class ToolServerScratch {
     props: {
       startupSessionId?: string | undefined;
       environment?: Record<string, string>;
+      homeFolder?: string;
+      temporaryFolders?: string[];
     } = {},
   ): ToolServerConfig {
     return new ToolServerConfig({
       hooks: this.state.config,
       startupSessionId: props.startupSessionId,
+      homeFolder: props.homeFolder ?? ToolServerScratch.HOME_FOLDER,
+      temporaryFolders: props.temporaryFolders ?? [tmpdir()],
       environment: {
         XDG_CONFIG_HOME: this.state.directory,
         ...props.environment,
@@ -74,12 +79,19 @@ export class ToolServerScratch {
     return new PublishArtifactTool(toolProps);
   }
 
-  /** A real `dash-hooks mcp` process in the scratch environment. `remove` ends it if the test did not. */
+  /**
+   * A real `dash-hooks mcp` process in the scratch environment. Its own home folder and
+   * temporary folder are set in its environment only. `remove` ends it if the test did not.
+   */
   startServer(environment: Record<string, string> = {}): McpStdioClient {
     const server = McpStdioClient.start({
       stateDirectory: this.state.directory,
       mailboxRoot: this.state.config.mailboxRoot,
-      env: environment,
+      env: {
+        HOME: ToolServerScratch.HOME_FOLDER,
+        TMPDIR: tmpdir(),
+        ...environment,
+      },
     });
 
     this.servers.push(server);
@@ -106,11 +118,17 @@ export class ToolServerScratch {
     return directory;
   }
 
+  /**
+   * Every name in the session's outbox, finished or not, so a test that expects nothing was
+   * written is not fooled by a file it hides.
+   */
+  async outboxNames(sessionId: string): Promise<string[]> {
+    return readdir(this.mailbox(sessionId).outboxDirectory).catch(() => []);
+  }
+
   /** The records in the session's outbox. A dot-prefixed file is a record still being written, so it is not listed. */
   async outboxFiles(sessionId: string): Promise<string[]> {
-    const names = await readdir(this.mailbox(sessionId).outboxDirectory).catch(
-      () => [],
-    );
+    const names = await this.outboxNames(sessionId);
 
     return names.filter(
       (name) => name.endsWith('.json') && !name.startsWith('.'),
@@ -197,6 +215,12 @@ export class ToolServerScratch {
       }
     }
   }
+
+  /**
+   * A home folder that is nobody's and outside every temporary folder, so no test reads the
+   * real one and the scratch folders still count as temporary.
+   */
+  static readonly HOME_FOLDER = '/nonexistent/dash-home';
 
   static readonly QUESTIONS = [
     {

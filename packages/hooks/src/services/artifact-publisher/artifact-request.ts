@@ -47,6 +47,13 @@ export const artifactRequestSchema = z.object({
         label: z.string().min(1).max(200),
         description: z.string().min(1).max(500).optional(),
         file: z.string().min(1),
+        readFrom: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'The path the bytes are read from when it differs from `file`, which still names the file in messages.',
+          ),
       }),
     )
     .min(1)

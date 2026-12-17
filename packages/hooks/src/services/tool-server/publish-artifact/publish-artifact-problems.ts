@@ -9,15 +9,21 @@ import { ArtifactContentCheck } from '#src/services/artifact-publisher/artifact-
 import { ArtifactContentError } from '#src/services/artifact-publisher/artifact-errors.js';
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import { artifactAudienceSchema } from '#src/services/artifact-publisher/artifact-request.js';
+import type { ArtifactSourceAllowance } from '#src/services/tool-server/publish-artifact/artifact-source-allowance.js';
+import { ArtifactSourceFolders } from '#src/services/tool-server/publish-artifact/artifact-source-folders.js';
 import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactPaths } from '#src/services/tool-server/publish-artifact/publish-artifact-paths.js';
 import type { SalvagedCall } from '#src/services/tool-server/publish-artifact/publish-artifact-salvage.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
-import { RelativeArtifactPathError } from '#src/services/tool-server/tool-server-errors.js';
+import {
+  OutsideArtifactFoldersError,
+  RelativeArtifactPathError,
+} from '#src/services/tool-server/tool-server-errors.js';
 
 const publishArtifactProblemsPropsSchema = z.object({
   mailboxRoot: z.string().startsWith('/'),
+  folders: z.instanceof(ArtifactSourceFolders),
 });
 
 export type PublishArtifactProblemsProps = z.input<
@@ -31,17 +37,22 @@ const inputProblems = new ToolInputProblems({
 /**
  * Every problem with a `publish_artifact` call that can be found without sending anything, so
  * the agent fixes them in one pass: what the input schema finds, the rules across fields, an
- * audience that is neither `owner` nor `record`, each file that is missing, unreadable for its
- * kind or over the size limit, a relative path with no working directory to resolve it against,
- * and a revision of an artifact this session did not publish. A field that can't be read does
- * not hide the checks on the others. Nothing is written.
+ * audience that is neither `owner` nor `record`, each file that is outside the folders the tool
+ * may publish from, missing, unreadable for its kind or over the size limit, a relative path
+ * with no working directory to resolve it against, and a revision of an artifact this session
+ * did not publish. A file outside the allowed folders is refused before any of its content is
+ * read, whether or not it exists. A field that can't be read does not hide the checks on the
+ * others. Nothing is written.
  */
 export class PublishArtifactProblems {
   private readonly mailboxRoot: string;
+  private readonly folders: ArtifactSourceFolders;
 
   constructor(props: PublishArtifactProblemsProps) {
-    this.mailboxRoot =
-      publishArtifactProblemsPropsSchema.parse(props).mailboxRoot;
+    const valid = publishArtifactProblemsPropsSchema.parse(props);
+
+    this.mailboxRoot = valid.mailboxRoot;
+    this.folders = valid.folders;
   }
 
   async in(props: {
@@ -75,8 +86,11 @@ export class PublishArtifactProblems {
       })),
     ];
 
+    const allowance = this.folders.forWorkingFolder(cwd);
     const found = await Promise.all(
-      files.map(({ at, file }) => this.fileProblem({ at, file, kind, cwd })),
+      files.map(({ at, file }) =>
+        this.fileProblem({ at, file, kind, cwd, allowance }),
+      ),
     );
 
     return found.flat();
@@ -87,18 +101,22 @@ export class PublishArtifactProblems {
     file: string;
     kind: SalvagedCall['readable']['kind'];
     cwd: string | undefined;
+    allowance: ArtifactSourceAllowance;
   }): Promise<FieldProblem[]> {
-    const { at, file, kind, cwd } = props;
+    const { at, file, kind, cwd, allowance } = props;
 
     try {
       const resolved = PublishArtifactPaths.resolve({ path: file, cwd });
+      const readFrom = await allowance.pathToRead({ given: file, resolved });
+
       if (kind !== undefined) {
-        await ArtifactContentCheck.load({ file: resolved, kind });
+        await ArtifactContentCheck.load({ file: resolved, readFrom, kind });
       }
       return [];
     } catch (cause) {
       if (
         cause instanceof ArtifactContentError ||
+        cause instanceof OutsideArtifactFoldersError ||
         cause instanceof RelativeArtifactPathError
       ) {
         return [{ path: at, message: cause.message }];

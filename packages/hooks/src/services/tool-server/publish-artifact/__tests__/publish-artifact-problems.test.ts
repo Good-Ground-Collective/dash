@@ -1,10 +1,12 @@
 import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
 import { ArtifactContentCheck } from '#src/services/artifact-publisher/artifact-content-check.js';
+import { ArtifactSourceFolders } from '#src/services/tool-server/publish-artifact/artifact-source-folders.js';
 import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactProblems } from '#src/services/tool-server/publish-artifact/publish-artifact-problems.js';
 import { PublishArtifactSalvage } from '#src/services/tool-server/publish-artifact/publish-artifact-salvage.js';
@@ -17,6 +19,10 @@ beforeEach(() => {
   scratch = new ToolServerScratch();
   problems = new PublishArtifactProblems({
     mailboxRoot: scratch.state.config.mailboxRoot,
+    folders: new ArtifactSourceFolders({
+      homeFolder: '/nowhere/home',
+      temporaryFolders: [tmpdir()],
+    }),
   });
 });
 

@@ -126,7 +126,7 @@ describe('dash-hooks mcp refusing and failing', () => {
         ],
       }),
     );
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 
   it('writes nothing but protocol messages to stdout, and failures to hooks.log', async () => {
@@ -228,7 +228,7 @@ describe('dash-hooks mcp refusing a call with lists over their limits', () => {
         ],
       }),
     );
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 });
 

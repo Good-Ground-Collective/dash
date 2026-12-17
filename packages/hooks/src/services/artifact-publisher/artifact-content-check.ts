@@ -34,12 +34,18 @@ const svgRoot =
 export class ArtifactContentCheck {
   static readonly MAX_BYTES = 2 * 1024 * 1024;
 
+  /**
+   * `file` names the file in every message. The bytes come from `readFrom` when it is given,
+   * and from `file` otherwise.
+   */
   static async load(props: {
     file: string;
+    readFrom?: string | undefined;
     kind: Kind;
   }): Promise<ArtifactContent> {
     const { file, kind } = props;
-    const info = await stat(file).catch(() => undefined);
+    const source = props.readFrom ?? file;
+    const info = await stat(source).catch(() => undefined);
 
     if (info === undefined || !info.isFile()) {
       throw new ArtifactContentError({ file, detail: 'it is not a file' });
@@ -54,7 +60,7 @@ export class ArtifactContentCheck {
       });
     }
 
-    const bytes = await readFile(file);
+    const bytes = await readFile(source);
 
     return {
       bytes,

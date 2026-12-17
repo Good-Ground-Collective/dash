@@ -63,3 +63,32 @@ describe('WorkspaceProbe', () => {
     expect(WorkspaceProbe.describe(root)).toEqual({ directory: root });
   });
 });
+
+describe('WorkspaceProbe finding the top folder of a checkout', () => {
+  it('names the folder holding .git, from any folder below it', async () => {
+    const nested = path.join(root, 'repo', 'packages', 'app');
+    await mkdir(nested, { recursive: true });
+
+    expect(WorkspaceProbe.checkoutRoot(nested)).toBe(path.join(root, 'repo'));
+    expect(WorkspaceProbe.checkoutRoot(path.join(root, 'repo'))).toBe(
+      path.join(root, 'repo'),
+    );
+  });
+
+  it('names a linked worktree itself, not the checkout it was made from', async () => {
+    const worktree = path.join(root, 'repo', 'trees', 'feature');
+    await mkdir(worktree, { recursive: true });
+    await writeFile(
+      path.join(worktree, '.git'),
+      `gitdir: ${path.join(root, 'repo', '.git', 'worktrees', 'feature')}\n`,
+    );
+
+    expect(WorkspaceProbe.checkoutRoot(path.join(worktree, 'src'))).toBe(
+      worktree,
+    );
+  });
+
+  it('has none outside a repository', () => {
+    expect(WorkspaceProbe.checkoutRoot(root)).toBeUndefined();
+  });
+});

@@ -14,6 +14,7 @@ import {
 } from '#src/services/artifact-publisher/artifact-publisher.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { AgentLinkFiller } from '#src/services/tool-server/agent-link-filler.js';
+import { ArtifactSourceFolders } from '#src/services/tool-server/publish-artifact/artifact-source-folders.js';
 import type { PublishArtifactCall } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactProblems } from '#src/services/tool-server/publish-artifact/publish-artifact-problems.js';
 import { PublishArtifactRequest } from '#src/services/tool-server/publish-artifact/publish-artifact-request.js';
@@ -21,9 +22,11 @@ import {
   type ToolReply,
   ToolReplies,
 } from '#src/services/tool-server/tool-replies.js';
+import { OutsideArtifactFoldersError } from '#src/services/tool-server/tool-server-errors.js';
 
 const publishArtifactWriterPropsSchema = z.object({
   links: z.instanceof(AgentLinkFiller),
+  folders: z.instanceof(ArtifactSourceFolders),
   log: z.custom<HookLog>(),
 });
 
@@ -45,6 +48,7 @@ export type ArtifactWritten =
  */
 export class PublishArtifactWriter {
   private readonly links: AgentLinkFiller;
+  private readonly folders: ArtifactSourceFolders;
   private readonly log: HookLog;
   private readonly publisher = new MailboxArtifactPublisher();
 
@@ -52,6 +56,7 @@ export class PublishArtifactWriter {
     const valid = publishArtifactWriterPropsSchema.parse(props);
 
     this.links = valid.links;
+    this.folders = valid.folders;
     this.log = valid.log;
   }
 
@@ -71,7 +76,11 @@ export class PublishArtifactWriter {
       const published = await this.publisher.publish({
         mailbox,
         sessionId,
-        request: PublishArtifactRequest.from({ call, links }),
+        request: await PublishArtifactRequest.from({
+          call,
+          links,
+          allowance: this.folders.forWorkingFolder(call.cwd),
+        }),
         now: new Date(),
       });
 
@@ -97,7 +106,8 @@ export class PublishArtifactWriter {
     }
     if (
       cause instanceof ArtifactContentError ||
-      cause instanceof InvalidArtifactEnvelopeError
+      cause instanceof InvalidArtifactEnvelopeError ||
+      cause instanceof OutsideArtifactFoldersError
     ) {
       return PublishArtifactWriter.refusing({
         path: '',

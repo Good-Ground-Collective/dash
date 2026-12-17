@@ -11,6 +11,7 @@ import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { AgentLinkFiller } from '#src/services/tool-server/agent-link-filler.js';
+import { ArtifactSourceFolders } from '#src/services/tool-server/publish-artifact/artifact-source-folders.js';
 import {
   type PublishArtifactCall,
   publishArtifactCallSchema,
@@ -83,7 +84,13 @@ export class PublishArtifactTool {
       log: valid.log,
       event: 'mcp-relay',
     });
+    const folders = new ArtifactSourceFolders({
+      homeFolder: valid.config.homeFolder,
+      temporaryFolders: valid.config.temporaryFolders,
+    });
+
     this.writer = new PublishArtifactWriter({
+      folders,
       links: new AgentLinkFiller({
         missions: new FileMissionScopeStore({ config: valid.config.hooks }),
         log: valid.log,
@@ -96,6 +103,7 @@ export class PublishArtifactTool {
     });
     this.problems = new PublishArtifactProblems({
       mailboxRoot: valid.config.hooks.mailboxRoot,
+      folders,
     });
   }
 

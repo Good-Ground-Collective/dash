@@ -176,7 +176,7 @@ describe('a captured Dash tool call through the hook and into the tool server', 
       await HookCall.updatedInput(ClaudeCodeFixtures.MAIN_ASK_HUMAN),
     );
 
-    expect(await scratch.outboxFiles('before-clear-session')).toEqual([]);
+    expect(await scratch.outboxNames('before-clear-session')).toEqual([]);
     const [question, ...others] = await scratch.questions(mainSession);
     expect(others).toEqual([]);
     expect(question!.payload.agentId).toBeUndefined();
@@ -209,7 +209,7 @@ describe('a captured Dash tool call with the model’s own values, through the h
       await HookCall.updatedInput(ClaudeCodeFixtures.WRONG_IDS_ASK_HUMAN),
     );
 
-    expect(await scratch.outboxFiles('wrong-session')).toEqual([]);
+    expect(await scratch.outboxNames('wrong-session')).toEqual([]);
     const [question] = await scratch.questions(
       '5e551010-0000-4000-8000-00000000000b',
     );
