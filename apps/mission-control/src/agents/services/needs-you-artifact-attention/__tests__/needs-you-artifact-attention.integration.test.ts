@@ -295,13 +295,13 @@ describe.skipIf(databaseUrl === null)(
       const [question] = await world.items.listOpen({
         userId: questionIds.ada,
       });
+      if (question === undefined) throw new TypeError('The question is open');
       await world.accept(await world.pending({ audience: 'owner' }));
-      if (store === undefined || question === undefined) {
-        throw new TypeError('The question is open');
-      }
+      if (store === undefined) throw new TypeError('The database is open');
       await new BulkArtifactCards({
         database: store.database,
         principalId: world.principalId,
+        ownerUserId: questionIds.ada,
       }).open({ count: 100, after: new Date(question.openedAt) });
 
       const items = await world.items.listOpen({ userId: questionIds.ada });

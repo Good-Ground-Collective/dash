@@ -6,26 +6,28 @@ import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/need
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { GateArtifactVersions } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-artifact-versions.ts';
 
 const bulkArtifactCardsPropsSchema = z.object({
   database: z.custom<Database>(),
   principalId: z.uuid(),
+  ownerUserId: z.uuid(),
 });
 
-/** Many open artifact cards written in three statements, each as accepting an owner artifact leaves it: an artifact with one accepted version for the owner, and an open card for the owner that opened after `after`. */
+/** Many open artifact cards written in three statements, each as accepting an owner artifact leaves it: an artifact with one accepted version for the owner, and an open card for `ownerUserId` that opened after `after`. */
 export class BulkArtifactCards {
   private readonly database: Database;
   private readonly principalId: string;
+  private readonly ownerUserId: string;
 
   constructor(props: z.input<typeof bulkArtifactCardsPropsSchema>) {
     const parsed = bulkArtifactCardsPropsSchema.parse(props);
     this.database = parsed.database;
     this.principalId = parsed.principalId;
+    this.ownerUserId = parsed.ownerUserId;
   }
 
-  /** Opens `count` cards for Ada, one millisecond apart, the first a second after `after`. */
+  /** Opens `count` cards for `ownerUserId`, one millisecond apart, the first a second after `after`. */
   async open(props: { count: number; after: Date }): Promise<void> {
     const versions = Array.from({ length: props.count }, (_, index) => ({
       index,
@@ -67,7 +69,7 @@ export class BulkArtifactCards {
     await this.database.orm.insert(needsYouItemTable).values(
       versions.map((version) => ({
         kind: 'artifact_to_look_at' as const,
-        ownerUserId: questionIds.ada,
+        ownerUserId: this.ownerUserId,
         artifactId: version.artifactId,
         openedAt: new Date(props.after.getTime() + 1000 + version.index),
       })),
