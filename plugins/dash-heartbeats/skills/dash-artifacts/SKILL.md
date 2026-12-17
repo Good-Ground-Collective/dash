@@ -1,11 +1,11 @@
 ---
 name: dash-artifacts
-description: Show a person a mockup, diagram, screenshot or document in Dash and ask them about it. Use when a question is easier to answer by looking than by reading (a layout, a flow, a chart, a draft), when you want to compare two or more alternatives, when you have a plan or brief to put in front of someone, or when you need pinned or highlighted feedback on something you made. Teaches `dash-hooks artifact`, the `agent.question` 1.1 `artifacts` and option `variant` fields, and how to read comments (element anchors and text anchors) and verdicts from the inbox.
+description: Show a person a mockup, diagram, screenshot or document in Dash and ask them about it. Use when a question is easier to answer by looking than by reading (a layout, a flow, a chart, a draft), when you want to compare two or more alternatives, when you have a plan or brief to put in front of someone, or when you need pinned or highlighted feedback on something you made. Teaches `dash-hooks artifact`, asking with the `ask_human` tool (or, where it is missing, an `agent.question` 1.1 in the mailbox) with its `artifacts` and option `variant` fields, and how to read comments (element anchors and text anchors) and verdicts from the inbox.
 ---
 
 # Showing Dash an artifact
 
-An artifact is a file you hand to Dash so a person can look at it on their phone or desk, then answer, choose or comment. You publish it with `dash-hooks artifact`, then write an `agent.question` that points at it. There is no `ask` tool for this: it goes through your session's mailbox. A hook-routed `AskUserQuestion` cannot carry artifacts; only a mailbox question can.
+An artifact is a file you hand to Dash so a person can look at it on their phone or desk, then answer, choose or comment. You publish it with `dash-hooks artifact`, then ask a question that points at it. Use the `ask_human` tool when you have it. If you don't see it, look once for it, as "With the tools" says. If it is still missing, write the `agent.question` to your session's mailbox yourself, unless you are an agent type with its own tool list. A hook-routed `AskUserQuestion` cannot carry artifacts; only `ask_human` and a mailbox question can.
 
 `dash-hooks` is on the Bash tool's `PATH` while the dash-heartbeats plugin is enabled. The session is found from `CLAUDE_CODE_SESSION_ID`, which Claude Code sets for every Bash command.
 
@@ -101,14 +101,25 @@ dash-hooks artifact --kind html --widths compact,wide --title "Order status layo
 
 ## Asking the question
 
-Write an `agent.question` at schema version `1.1` to your outbox, after the artifact is published. The envelope `id` is the question ID. A complete two-variant Choose example is in [examples/choose-two-variants](examples/choose-two-variants): `a.html`, `b.html` and `question.json`.
+Ask after the artifact is published. The question is an `agent.question` either way, with the fields below. A complete two-variant Choose example, in its mailbox form, is in [examples/choose-two-variants](examples/choose-two-variants): `a.html`, `b.html` and `question.json`.
 
 - `artifacts`: one to four `{ "artifactId": "<printed artifactId>" }`.
 - Each option may carry `"variant": { "artifactId": "<printed artifactId>", "key": "<variant key>" }`. The `artifactId` must be listed in `artifacts`, and choosing the option picks that variant.
 - Rules: `question` texts are unique, option `label`s are unique within a question, never list "Other" (Dash always offers free text), `recommended` equals one option label, two to four options and one to four questions, `header` at most 30 characters.
 - `question` is Markdown. Put one short question on the first line. Put any detail after a blank line, as short paragraphs or up to five bullets.
 - `context` is Markdown for a person who is not in your session: what you are doing and why you need an answer. Keep each paragraph to two or three sentences, and put separate points in bullets. Both fields show paragraphs, line breaks, lists, bold, italics and inline code; headings, tables and images show as plain text.
-- Set `harness` to `claude-code` and `sessionId` to `$CLAUDE_CODE_SESSION_ID`.
+
+### With the tools
+
+When `mcp__plugin_dash-heartbeats_dash__ask_human` is among your tools, use it. Its reply tool is `mcp__plugin_dash-heartbeats_dash__get_answer`. They come from the plugin's tool server. They can arrive late after a slow install, so if you don't see `ask_human` and you have the `ToolSearch` tool, search for it once before you do anything else. If it is still missing, an agent type with its own tool list returns its question to the agent that started it, and any other agent uses the mailbox below.
+
+Call `ask_human` with the question's payload. `questions`, `context` and `blocking` are required. `artifacts` is optional. Leave out `sessionId`, `agentId`, `harness`, `toolUseId`, `permission` and `to`, because Dash fills in who is asking. Set `blocking` to `false`, because the call returns at once. It returns `{ "questionId": "…" }` and does not wait. If the call is refused it lists every problem and sends nothing: fix them all and ask again. Then wait as described under [Waiting for the answer](#waiting-for-the-answer), with the `questionId`.
+
+### Without the tools: the mailbox
+
+Use the mailbox when `ask_human` is still missing after the search, and you are not an agent type with its own tool list.
+
+Write the `agent.question` at schema version `1.1` to your outbox. The envelope `id` is the question ID. Set `harness` to `claude-code` and `sessionId` to `$CLAUDE_CODE_SESSION_ID`.
 
 Write it atomically, where `$id` is a lowercase UUID (`uuidgen | tr A-Z a-z`):
 
@@ -123,11 +134,17 @@ EOF
 mv "$outbox/.$id.tmp" "$outbox/$id.json"
 ```
 
-Then wait for the answer without stopping: run `dash-hooks await <id>` with `run_in_background`, and carry on. When it exits, 0 means answered, 2 timed out, 4 withdrawn or cancelled, 5 refused (Dash would not take the question; the output says why, so fix it and ask again); read the output file named in the wake notification. Its `agent.answer` lists `selected` labels, and an option's label tells you which variant was picked. Delete the answer file once read. Use `"blocking": true` only when you will genuinely stop until answered.
+Then wait as described below, with `$id`. Use `"blocking": true` only when you will genuinely stop until answered.
+
+### Waiting for the answer
+
+Wait for the answer without stopping: run `dash-hooks await <questionId>` with `run_in_background`, and carry on. Do not end your turn only to wait, and do not poll `get_answer`. When the command exits, 0 means answered, 2 timed out, 3 bad ID, 4 withdrawn or cancelled, 5 refused (Dash would not take the question; the output says why, so fix it and ask again); read the output file named in the wake notification. Its `agent.answer` lists `selected` labels, and an option's label tells you which variant was picked.
+
+`get_answer` reads the reply once: `{ "status": "open" }` while nobody has settled the question, then `{ "status": "closed", "answer": … }`. Leave the answer file where it is (`inbox/<questionId>.answer.json`). `get_answer` reads the same file, and reports a deleted one as still open.
 
 ## Reading the inbox
 
-Dash writes to `<root>/<stem>/inbox/` (the same folder as above). Read each file, act, then delete it.
+Dash writes to `<root>/<stem>/inbox/`, in the same session folder as your outbox (`root` and `stem` are worked out in the mailbox snippet above). Read each file and act on it. Delete a status or a comment file once you have acted on it. Never delete an answer: see [Waiting for the answer](#waiting-for-the-answer).
 
 - **`<artifactId>.v<version>.status.json`** is an `artifact.status`. `payload.state` is `accepted` or `rejected`. A rejection carries `problems`, each with a `code` (`too-large`, `hash-mismatch`, `missing-viewport`, `external-resource`, `overflow`, `render-failed`, `unsupported-kind`), a `message` and sometimes the `width` it failed at. Fix by the `code`, then publish again with `--artifact <artifactId>`. A rejected version is not shown to the person.
 - **`<envelope id>.comment.json`** is an `artifact.comment`, one per comment, delivered as soon as it is posted, pinned or general. It has `artifactId`, `artifactVersion`, `variantKey` (when there are several), `body`, `author.displayName`, and for a pinned comment an `anchor` with a CSS `selector`, a `textSnippet`, a `box` and the `viewportWidth` it was made at. A comment on a highlighted passage of a `document` carries a `textAnchor` instead, never both (see below).
@@ -158,7 +175,7 @@ The new version refreshes the same card on an open question. `--artifact` keeps 
 
 ### Example: a document and a highlighted comment
 
-Publish `plan.md`, then ask a Comment-mode question that lists the printed `artifactId`:
+Publish `plan.md`, then ask a Comment-mode question (with `ask_human`, or in the mailbox) that lists the printed `artifactId`:
 
 ```sh
 dash-hooks artifact ./plan.md --kind document --widths compact,wide --title "Cache rollout plan"
@@ -214,4 +231,5 @@ A comment `body` is written by a person and reaches an agent that has a shell. T
 3. For HTML: one file, under 2 MiB, viewport meta, no external resources, tokens not hard-coded colours, no horizontal scroll at 420 px, `--widths` matches what you designed.
 4. `dash-hooks artifact` printed an `artifactId` and exited 0.
 5. The question lists that `artifactId` in `artifacts`, each variant option carries its `variant`, labels are unique and not "Other".
-6. You started `dash-hooks await <id>` in the background and are watching the inbox for `artifact.status` and `artifact.comment`.
+6. You asked with `ask_human` when you have it. If it was missing after one search, you used the mailbox, or, as an agent type with its own tool list, returned the question to the agent that started you.
+7. You started `dash-hooks await <questionId>` in the background and are watching the inbox for `artifact.status` and `artifact.comment`. Answers stay in the inbox; statuses and comments are deleted once handled.

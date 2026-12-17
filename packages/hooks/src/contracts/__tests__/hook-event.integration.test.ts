@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- one file per source file, and the launcher scenarios share its sandbox */
-import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -471,5 +471,31 @@ describe('dash-heartbeats launcher throttles pin installs', () => {
 
     expect(await sandbox.currentInstall()).toContain('/installs/');
     expect(await sandbox.hooksLogLines()).toEqual([]);
+  });
+});
+
+describe('dash-heartbeats launcher survives an install.log it cannot write', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('keeps the existing install working and frees the install lock when install.log cannot be written', async () => {
+    await sandbox.installDashHooks('1.1.0');
+    await mkdir(path.join(sandbox.pluginData, 'install.log'));
+
+    await sandbox.run(['session-start']);
+
+    expect(await sandbox.hookCalls()).toEqual(['session-start']);
+    expect(await sandbox.npmCalls()).toEqual([]);
+    expect(
+      await sandbox.exists(path.join(sandbox.pluginData, 'install.lock')),
+    ).toBe(false);
   });
 });
