@@ -132,24 +132,6 @@ describe('QuestionCheck variants', () => {
   });
 });
 
-describe('QuestionCheck repeats and "Other"', () => {
-  it('reports repeated question texts', () => {
-    const content = Questions.of({
-      questions: [
-        Questions.question(),
-        Questions.question({ header: 'Again' }),
-      ],
-    });
-
-    expect(AgentQuestionCheck.problems(content)).toEqual([
-      {
-        path: 'questions.1.question',
-        message: 'Question 2 repeats the text of question 1.',
-      },
-    ]);
-  });
-});
-
 describe('QuestionCheck repeated question texts', () => {
   it('reports a repeated question text once, at the first entry that repeats it', () => {
     const texts = (...list: string[]) =>
