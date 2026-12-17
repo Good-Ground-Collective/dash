@@ -188,21 +188,16 @@ export class QuestionsModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. The artifacts questions name are read and checked through `artifacts`. An accepted artifact's verdict links to its page under the artifacts' `webOrigin`. */
+  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. The artifacts questions name are read and checked through `artifacts`. An accepted artifact's verdict links to its page under `webOrigin`. */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
     artifacts: Pick<
       ArtifactsModule,
-      | 'artifacts'
-      | 'comments'
-      | 'objects'
-      | 'renders'
-      | 'store'
-      | 'origin'
-      | 'webOrigin'
+      'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
     >;
+    webOrigin: string;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -242,7 +237,7 @@ export class QuestionsModule implements HttpModule {
       artifactPlanning: QuestionsModule.planningOver(props.artifacts),
       thumbnailOrigin: props.artifacts.origin,
       artifactStore: props.artifacts.store,
-      webOrigin: props.artifacts.webOrigin,
+      webOrigin: props.webOrigin,
     });
   }
 

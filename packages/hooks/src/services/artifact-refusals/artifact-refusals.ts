@@ -6,16 +6,9 @@ import { z } from 'zod';
 
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
+import { deliveredArtifactSchema } from '#src/services/open-questions/delivered-envelope.js';
 import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
 import { RefusalIssues } from '#src/services/question-refusals/refusal-issues.js';
-
-const refusedArtifactSchema = z.object({
-  kind: z.literal('agent.artifact'),
-  payload: z.object({
-    artifactId: z.uuid(),
-    version: z.int().min(1).max(999),
-  }),
-});
 
 const mailboxArtifactRefusalsPropsSchema = z.object({
   mailboxRoot: z.string().startsWith('/'),
@@ -36,7 +29,7 @@ export interface ArtifactRefusals {
     issues: QuestionIssue[];
   }): Promise<void>;
   /** Deletes the refusal record of the artifact version `envelope` is, because Mission Control has now taken that version, so a corrected, republished version is not left with a refusal. Does nothing when there is none. A record that can't be deleted is logged and never holds up delivery. */
-  forget(props: { file: string; envelope: unknown }): Promise<void>;
+  deleteRecord(props: { file: string; envelope: unknown }): Promise<void>;
 }
 
 /** Writes a refusal record into the artifact's session mailbox. */
@@ -57,7 +50,7 @@ export class MailboxArtifactRefusals implements ArtifactRefusals {
     reason: string;
     issues: QuestionIssue[];
   }): Promise<void> {
-    const artifact = refusedArtifactSchema.safeParse(props.envelope);
+    const artifact = deliveredArtifactSchema.safeParse(props.envelope);
     if (!artifact.success) {
       return;
     }
@@ -74,8 +67,11 @@ export class MailboxArtifactRefusals implements ArtifactRefusals {
     );
   }
 
-  async forget(props: { file: string; envelope: unknown }): Promise<void> {
-    const artifact = refusedArtifactSchema.safeParse(props.envelope);
+  async deleteRecord(props: {
+    file: string;
+    envelope: unknown;
+  }): Promise<void> {
+    const artifact = deliveredArtifactSchema.safeParse(props.envelope);
     if (!artifact.success) {
       return;
     }

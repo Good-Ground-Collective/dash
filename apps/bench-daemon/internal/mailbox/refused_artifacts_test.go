@@ -9,7 +9,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 )
 
-func artifactOutboxFile(r *rig, t *testing.T, session string, version int) string {
+func (r *rig) writeArtifactToOutbox(t *testing.T, session string, version int) string {
 	t.Helper()
 
 	hash := r.writeContent(t, session, "# hi")
@@ -22,7 +22,7 @@ func TestForwarderAwaitsTheVerdictOfAnArtifactDashTook(t *testing.T) {
 	awaiting := &mailbox.OpenQuestions{Path: filepath.Join(t.TempDir(), "relay-open-questions.json")}
 	forwarder := r.contentForwarder()
 	forwarder.Questions = awaiting
-	path := artifactOutboxFile(r, t, "s1", 2)
+	path := r.writeArtifactToOutbox(t, "s1", 2)
 	r.start(t, forwarder)
 
 	waitFor(t, "the file to be deleted", func() bool { return !fileExists(path) })
@@ -42,7 +42,7 @@ func TestForwarderLeavesTheReasonDashRefusedAnArtifactAndDoesNotAwaitIt(t *testi
 	forwarder := r.contentForwarder()
 	forwarder.Questions = awaiting
 	r.server.RefuseMailboxID("a-2", "malformed")
-	path := artifactOutboxFile(r, t, "s1", 2)
+	path := r.writeArtifactToOutbox(t, "s1", 2)
 	r.start(t, forwarder)
 
 	waitFor(t, "the file to be deleted", func() bool { return !fileExists(path) })
@@ -69,7 +69,7 @@ func TestForwarderAwaitsAnArtifactPublishedAgainAfterDashRefusedItAndDeletesTheR
 	forwarder := r.contentForwarder()
 	forwarder.Questions = awaiting
 	r.server.RefuseMailboxID("a-2", "malformed")
-	refused := artifactOutboxFile(r, t, "s1", 2)
+	refused := r.writeArtifactToOutbox(t, "s1", 2)
 	stop := r.start(t, forwarder)
 	waitFor(t, "the refused file to be deleted", func() bool { return !fileExists(refused) })
 	record := filepath.Join(r.root, "s1", "artifacts", "."+artifactOne+".v2.refused.json")
@@ -94,10 +94,10 @@ func TestForwarderKeepsTheRefusalOfAnotherVersionWhenAVersionIsTaken(t *testing.
 	r := newRig(t)
 	forwarder := r.contentForwarder()
 	r.server.RefuseMailboxID("a-2", "malformed")
-	refused := artifactOutboxFile(r, t, "s1", 2)
+	refused := r.writeArtifactToOutbox(t, "s1", 2)
 	r.start(t, forwarder)
 	waitFor(t, "the refused file to be deleted", func() bool { return !fileExists(refused) })
-	taken := artifactOutboxFile(r, t, "s1", 3)
+	taken := r.writeArtifactToOutbox(t, "s1", 3)
 	waitFor(t, "the next version to be deleted", func() bool { return !fileExists(taken) })
 
 	if !fileExists(filepath.Join(r.root, "s1", "artifacts", fmt.Sprintf(".%s.v2.refused.json", artifactOne))) {

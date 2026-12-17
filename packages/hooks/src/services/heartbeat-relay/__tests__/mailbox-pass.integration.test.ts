@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
@@ -40,15 +42,15 @@ describe('OutboxHeartbeatRelay idle exit with an artifact awaiting its verdict',
     const running = TestRelay.start();
     await FakeTimers.fire(running, 40);
     expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
-    expect(ingest.inboxRoute.polls).toBeGreaterThan(0);
+    expect(ingest.inboxRoute.polls).toBe(14);
     expect(await RelayFixture.awaitingVerdicts()).toEqual([key]);
 
     ingest.inboxRoute.items = [RelayFixture.verdictItem(artifactId, 2)];
 
     expect(await FakeTimers.runUntil(running)).toBe('drained');
-    expect(await TestRelay.exists(mailbox.statusFile(artifactId, 2))).toBe(
-      true,
-    );
+    expect(
+      JSON.parse(await readFile(mailbox.statusFile(artifactId, 2), 'utf8')),
+    ).toEqual(RelayFixture.verdictItem(artifactId, 2).envelope);
     expect(await RelayFixture.awaitingVerdicts()).toEqual([]);
   });
 
@@ -73,8 +75,8 @@ describe('OutboxHeartbeatRelay idle exit with an artifact awaiting its verdict',
 
     expect(await TestRelay.run()).toBe('drained');
 
-    expect(await TestRelay.exists(mailbox.statusFile(artifactId, 2))).toBe(
-      true,
-    );
+    expect(
+      JSON.parse(await readFile(mailbox.statusFile(artifactId, 2), 'utf8')),
+    ).toEqual(RelayFixture.verdictItem(artifactId, 2).envelope);
   });
 });

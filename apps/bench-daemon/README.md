@@ -368,10 +368,11 @@ exactly as the hooks' relay does, so either can take over from the other.
   deleted all the same, and the artifact is no longer awaited either way. When
   the artifact is published again and Dash takes that version, the record is
   deleted. For an `agent.question`, an `id-in-use` refusal is only logged: Dash
-  gives it when another key holds the question's id, so the question may be
-  open in Needs you after the relay and the daemon took over from each other,
-  and its agent must keep waiting. A lone envelope Dash answers `413` for is refused as `too-large`
-  before it is set aside. A daemon stopped mid-request sends the batch again,
+  gives it when another key holds the question's id, so the question may be open
+  in Needs you after the relay and the daemon took over from each other, and its
+  agent must keep waiting. A lone envelope Dash answers `413` for is refused as
+  `too-large` before it is set aside, and for an `agent.artifact` that leaves
+  the refusal record too. A daemon stopped mid-request sends the batch again,
   and Dash answers `duplicate`.
 - **What keeps files.** A network error, a 5xx, any other refusal or an answer
   that is not one result per envelope leaves every file of the batch in place,
@@ -456,48 +457,46 @@ and it starts asking at its usual pace once it takes the claim.
   `agent.artifact` the same way, and stops when its `artifact.status` is written
   (also when its session's folder is gone) or Dash refuses the artifact as
   invalid, or after 2 minutes, whichever comes first. The 2 minutes, not the 65
-  of a question, keep one lost verdict from making the daemon ask quickly for
-  an hour; a verdict that comes later is still written and acknowledged. These
-  sets are kept in `relay-open-questions.json` in the hooks' state directory as
-  `{"questionIds": [...], "pendingAckIds": [...], "openedAtMs": {"<id>": <epoch ms>}, "awaitingVerdicts": {"<artifactId>.v<version>": <epoch ms>}}`,
-  where `awaitingVerdicts` is left out while no verdict is awaited, the same
-  file the hooks' relay keeps, so whichever of the two sends next
-  carries on from the other. The daemon reads it again each time it takes the
-  claim, treating a missing or damaged file as empty, a file without
-  `pendingAckIds` as owing none, a verdict key that is not an artifact version
-  as skipped (the rest of the file is kept), and a question without an `openedAtMs` entry
-  as opened when the file was read (a time it then saves), and replaces it
-  atomically, only when it changed, before it deletes the envelope files it
-  delivered. A question still open 65 minutes after it opened, the
-  `dash-hooks await` timeout of 3600 seconds plus a 5 minute margin, is dropped
-  and logged to the relay log, since no agent is still waiting for it; the
-  hooks' relay applies the same rule. An answer that arrives for it afterwards
-  is still written to the inbox and acknowledged. The daemon also remembers, in
-  memory only, the last 1024 questions it
-  settled, and ignores a late `created` or `duplicate` delivery of one of them
-  (or of one whose acknowledgement is pending), so a delayed delivery cannot
-  reopen a question whose answer was already written. That memory does not
-  survive a restart.
-- **Answers.** `GET /api/agents/<reporterName>/inbox` every 2 seconds
-  while any question is open, any artifact awaits its verdict or any
-  acknowledgement is pending, and every 30 seconds otherwise. The hooks' relay
-  asks every 2 seconds for as long as it runs; it keeps running while a
-  question is open, a verdict is awaited or an acknowledgement is pending.
-  Delivering the first question or artifact, or taking the claim, ends a wait
-  at the 30-second pace at once, but never a wait after Dash rejects the key or
-  after a failure. A response may hold up to 16 MiB, enough for a full batch of 100
-  long answers.
+  of a question, keep one lost verdict from making the daemon ask quickly for an
+  hour; a verdict that comes later is still written and acknowledged. These sets
+  are kept in `relay-open-questions.json` in the hooks' state directory as
+  `{"questionIds": [...], "pendingAckIds": [...], "openedAtMs": {"<id>": <epoch ms>}, "awaitingVerdicts": {"<artifactId>.v<version>": <epoch ms>}}`, where
+  `awaitingVerdicts` is left out while no verdict is awaited, the same file the
+  hooks' relay keeps, so whichever of the two sends next carries on from the
+  other. The daemon reads it again each time it takes the claim, treating a
+  missing or damaged file as empty, a file without `pendingAckIds` as owing
+  none, a verdict key that is not an artifact version as skipped (the rest of
+  the file is kept), and a question without an `openedAtMs` entry as opened when
+  the file was read (a time it then saves), and replaces it atomically, only
+  when it changed, before it deletes the envelope files it delivered. A question
+  still open 65 minutes after it opened, the `dash-hooks await` timeout of 3600
+  seconds plus a 5 minute margin, is dropped and logged to the relay log, since
+  no agent is still waiting for it; the hooks' relay applies the same rule. An
+  answer that arrives for it afterwards is still written to the inbox and
+  acknowledged. The daemon also remembers, in memory only, the last 1024
+  questions it settled, and ignores a late `created` or `duplicate` delivery of
+  one of them (or of one whose acknowledgement is pending), so a delayed
+  delivery cannot reopen a question whose answer was already written. That
+  memory does not survive a restart.
+- **Answers.** `GET /api/agents/<reporterName>/inbox` every 2 seconds while any
+  question is open, any artifact awaits its verdict or any acknowledgement is
+  pending, and every 30 seconds otherwise. The hooks' relay asks every 2 seconds
+  for as long as it runs; it keeps running while a question is open, a verdict
+  is awaited or an acknowledgement is pending. Delivering the first question or
+  artifact, or taking the claim, ends a wait at the 30-second pace at once, but
+  never a wait after Dash rejects the key or after a failure. A response may
+  hold up to 16 MiB, enough for a full batch of 100 long answers.
 - **Writing.** The inbox feed holds answers, `artifact.status` verdicts and
   `artifact.comment` comments, each with the session and the file name Dash gave
   it. Each is checked against its kind's schema and written as that name in
   `<mailbox root>/<session>/inbox/`: built as a dot-named temporary file in the
   inbox, created as needed, with mode 0600, then renamed, so a reader never sees
   half a file. A name that is not `<id>.answer.json`, `<id>.v<n>.status.json` or
-  `<id>.comment.json` is logged and skipped. An existing answer or comment file counts as
-  already written, so Dash handing one over again is harmless; a status
-  replaces the file of the same name, so the newest status for an artifact
-  version is the one the agent reads. The content is data,
-  never interpreted.
+  `<id>.comment.json` is logged and skipped. An existing answer or comment file
+  counts as already written, so Dash handing one over again is harmless; a
+  status replaces the file of the same name, so the newest status for an
+  artifact version is the one the agent reads. The content is data, never
+  interpreted.
 - **Acknowledging.** Only after the rename (or finding the file already there)
   does the question move to `pendingAckIds`, with the file saved, and only then
   is it posted. Every pending id is posted at the start of each answer poll,

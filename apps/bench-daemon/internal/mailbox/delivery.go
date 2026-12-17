@@ -212,7 +212,7 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 			f.track(batch[i].raw)
 			if artifact, ok := readArtifact(batch[i].raw); ok {
 				f.forgetRejected(sessionOf(batch[i].path), artifact.artifactID)
-				f.forgetRefusal(batch[i], artifact)
+				f.deleteRefusalRecord(batch[i], artifact)
 			}
 		}
 	}
@@ -256,10 +256,18 @@ func (f *Forwarder) track(raw json.RawMessage) {
 	case envelope.Kind == "agent.answer" && dash.IsUUID(envelope.Payload.QuestionID):
 		f.Questions.Settle(envelope.Payload.QuestionID)
 	case envelope.Kind == artifactKind:
-		if artifact, ok := readArtifact(raw); ok && artifact.addressable() {
-			f.Questions.AwaitVerdict(VerdictKey(artifact.artifactID, artifact.version))
-		}
+		f.awaitVerdictOf(raw)
 	}
+}
+
+// awaitVerdictOf starts awaiting the verdict of the artifact version raw
+// carries, when it names one.
+func (f *Forwarder) awaitVerdictOf(raw json.RawMessage) {
+	artifact, ok := readArtifact(raw)
+	if !ok || !artifact.addressable() {
+		return
+	}
+	f.Questions.AwaitVerdict(VerdictKey(artifact.artifactID, artifact.version))
 }
 
 // setAside renames an unreadable, non-JSON or oversized file to a dot-file with a .bad

@@ -329,7 +329,7 @@ export class MailboxDelivery {
       );
       if (result.outcome !== 'invalid' && delivered.success) {
         this.openQuestions.noteDelivered(delivered.data);
-        await this.artifactRefusals.forget({
+        await this.artifactRefusals.deleteRecord({
           file: batch[index]?.file ?? '',
           envelope: batch[index]?.envelope,
         });

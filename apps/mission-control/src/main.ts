@@ -209,10 +209,15 @@ const artifacts = ArtifactsModule.on({
   settings: config.artifactStorage,
   auth,
   liveEvents,
-  webOrigin: config.webOrigin,
 });
 
-const questions = QuestionsModule.on({ database, auth, liveEvents, artifacts });
+const questions = QuestionsModule.on({
+  database,
+  auth,
+  liveEvents,
+  artifacts,
+  webOrigin: config.webOrigin,
+});
 const renderer = RendererModule.on({
   auth,
   artifacts,
@@ -292,16 +297,6 @@ const platform = new PlatformModule({
   ],
 });
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    platform.stop().then(
-      () => process.exit(0),
-      (cause: unknown) => {
-        console.error(cause);
-        process.exit(1);
-      },
-    );
-  });
-}
+platform.stopOnSignals(['SIGINT', 'SIGTERM']);
 
 await platform.start();

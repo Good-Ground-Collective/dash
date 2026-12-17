@@ -13,10 +13,7 @@ import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-ar
 import { InMemoryArtifactLibrary } from '#src/artifacts/__tests__/support/library/in-memory-artifact-library.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PublishingArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
-import {
-  harnessWebOrigin,
-  ServiceAccountHarness,
-} from '#src/auth/__tests__/support/service-account-harness.ts';
+import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -143,7 +140,6 @@ export class ArtifactLibraryHarness {
           }),
           store: null,
           origin: 'https://artifacts.test',
-          webOrigin: harnessWebOrigin,
         }),
       ],
     }).build();

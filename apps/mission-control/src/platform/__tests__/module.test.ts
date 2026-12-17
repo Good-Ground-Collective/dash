@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
@@ -127,5 +127,62 @@ describe('PlatformModule', () => {
     await Promise.all([platform.stop(), platform.stop()]);
 
     expect(events).toEqual(['launch', 'shutdown', 'close']);
+  });
+});
+
+class ExitSpy {
+  static silenced() {
+    // SAFETY: the spy returns instead of exiting, and nothing after `process.exit` in the code under test relies on it never returning.
+    return vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+  }
+}
+
+describe('PlatformModule stopping on signals', () => {
+  it('stops on a signal and exits with 0', async () => {
+    const events: string[] = [];
+    const exit = ExitSpy.silenced();
+    const platform = new PlatformModule({
+      config,
+      database: new RecordingDatabase({ events }),
+      workflows: new RecordingWorkflowRuntime({ events, shutdownFails: false }),
+      httpModules: [],
+      workflowModules: [],
+    });
+    await platform.start();
+
+    platform.stopOnSignals(['SIGUSR2']);
+    process.emit('SIGUSR2');
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledExactlyOnceWith(0));
+    expect(events).toEqual(['launch', 'shutdown', 'close']);
+    exit.mockRestore();
+  });
+
+  it('exits with 1 and says why when stopping on a signal fails', async () => {
+    const exit = ExitSpy.silenced();
+    const report = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const platform = new PlatformModule({
+      config,
+      database: new RecordingDatabase({ events: [] }),
+      workflows: new RecordingWorkflowRuntime({
+        events: [],
+        shutdownFails: true,
+      }),
+      httpModules: [],
+      workflowModules: [],
+    });
+    await platform.start();
+
+    platform.stopOnSignals(['SIGUSR2']);
+    process.emit('SIGUSR2');
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledExactlyOnceWith(1));
+    expect(report).toHaveBeenCalledOnce();
+    exit.mockRestore();
+    report.mockRestore();
   });
 });

@@ -109,8 +109,11 @@ describe('MailboxArtifactRefusals', () => {
       issues: [],
     });
 
-    expect(await RefusalFixture.record(2)).toMatchObject({
+    expect(await RefusalFixture.record(2)).toEqual({
+      artifactId,
+      version: 2,
       reason: 'too-large',
+      issues: [{ path: '', message: 'too-large' }],
     });
   });
 
@@ -137,12 +140,12 @@ describe('MailboxArtifactRefusals', () => {
   });
 });
 
-describe('MailboxArtifactRefusals forgetting', () => {
+describe('MailboxArtifactRefusals deleting a record', () => {
   it('deletes the record of a version Mission Control has taken and leaves the other versions', async () => {
     await RefusalFixture.refuse(RefusalFixture.artifact(2));
     await RefusalFixture.refuse(RefusalFixture.artifact(3));
 
-    await refusals.forget({
+    await refusals.deleteRecord({
       file: path.join(mailbox.outboxDirectory, 'artifact.json'),
       envelope: RefusalFixture.artifact(2),
     });
@@ -152,8 +155,8 @@ describe('MailboxArtifactRefusals forgetting', () => {
     ]);
   });
 
-  it('forgets nothing when there is no record', async () => {
-    await refusals.forget({
+  it('deletes nothing when there is no record', async () => {
+    await refusals.deleteRecord({
       file: path.join(mailbox.outboxDirectory, 'artifact.json'),
       envelope: RefusalFixture.artifact(2),
     });

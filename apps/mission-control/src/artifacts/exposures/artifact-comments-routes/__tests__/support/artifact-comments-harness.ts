@@ -224,7 +224,6 @@ export class ArtifactCommentsHarness {
           library: new InMemoryArtifactLibrary({ artifacts }),
           store: null,
           origin: null,
-          webOrigin: harnessWebOrigin,
         }),
       ],
     }).build();

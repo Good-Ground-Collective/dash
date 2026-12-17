@@ -253,7 +253,10 @@ describe('FileOpenQuestions reading the state file the bench daemon keeps', () =
   it('reads the shared sample, drops the verdict awaited for three minutes and writes the rest as the daemon does', async () => {
     vi.setSystemTime(1_796_385_600_000);
     await copyFile(
-      new URL('fixtures/relay-open-questions.json', import.meta.url),
+      new URL(
+        '../../../../../standards/fixtures/mailbox/relay-open-questions.json',
+        import.meta.url,
+      ),
       state.config.openQuestionsPath,
     );
     const questions = VerdictFixture.questions();

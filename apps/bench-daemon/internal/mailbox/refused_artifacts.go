@@ -78,11 +78,11 @@ func (f *Forwarder) refuseArtifact(file envelopeFile, reason string, issues []da
 	return nil
 }
 
-// forgetRefusal deletes the refusal record of an artifact version Dash has
+// deleteRefusalRecord deletes the refusal record of an artifact version Dash has
 // now taken, so a publisher who corrected and published it again does not
 // read the refusal of a version Dash holds. A record that cannot be deleted is
 // logged and left.
-func (f *Forwarder) forgetRefusal(file envelopeFile, artifact artifactEnvelope) {
+func (f *Forwarder) deleteRefusalRecord(file envelopeFile, artifact artifactEnvelope) {
 	if !artifact.addressable() {
 		return
 	}

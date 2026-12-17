@@ -112,7 +112,7 @@ describe('MailboxDelivery republishing a refused artifact', () => {
     });
     ingest.invalidMailboxIds.set(envelopeId, 'malformed');
     const sha256 = await ArtifactDelivery.content(state, '<p>hello</p>');
-    await ArtifactDelivery.publish(state, {
+    const file = await ArtifactDelivery.publish(state, {
       id: envelopeId,
       sha256s: [sha256],
       version: 2,
@@ -125,10 +125,15 @@ describe('MailboxDelivery republishing a refused artifact', () => {
       { recursive: true },
     );
 
-    await ArtifactDelivery.delivery(state, ingest, undefined, questions)
-      .deliverAll()
-      .catch(() => undefined);
+    await ArtifactDelivery.delivery(
+      state,
+      ingest,
+      undefined,
+      questions,
+    ).deliverAll();
 
     expect(questions.awaitingVerdictSize).toBe(0);
+    expect(await TestRelay.exists(file)).toBe(false);
+    expect(await state.relayLog()).toContain('EISDIR');
   });
 });

@@ -266,13 +266,13 @@ export class MissionControlHttpModules {
       settings: this.config.artifactStorage,
       auth,
       liveEvents,
-      webOrigin: this.config.webOrigin,
     });
     const questions = QuestionsModule.on({
       database,
       auth,
       liveEvents,
       artifacts,
+      webOrigin: this.config.webOrigin,
     });
     const renderer = RendererModule.on({
       auth,

@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	sharedStateFixture = "../../../../packages/hooks/src/services/open-questions/__tests__/fixtures/relay-open-questions.json"
+	sharedStateFixture = "../../../../packages/standards/fixtures/mailbox/relay-open-questions.json"
 	secondArtifactKey  = "3e9c5d6b-8f40-4b1d-8c5a-607f8e9dab14.v1"
 )
 
@@ -277,7 +277,7 @@ func TestPollerDoesNotAwaitAVerdictItAlreadyHandled(t *testing.T) {
 	p.session(t, "s1")
 	p.server.QueueInboxItem("s1", artifactOne+".v2.status.json", acceptedStatusFor("s1"))
 	p.run(t)
-	waitFor(t, "the verdict to be acknowledged", acknowledged(p))
+	waitFor(t, "the poller to finish with the verdict", func() bool { return acknowledged(p)() && !p.questions.Any() })
 
 	p.questions.AwaitVerdict(firstArtifactKey)
 
