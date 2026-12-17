@@ -22,7 +22,8 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
  * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
  * for as long as it is asked to, so it runs before the deadline below is armed. `dash-hooks artifact`
- * hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists the commands.
+ * hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists the commands. `dash-hooks mcp`
+ * is the tool server Claude Code starts; it loads its code only for itself and likewise runs before the deadline.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -42,6 +43,11 @@ export class DashHooksCommand {
     if (args[0] === 'away') {
       const away = await import('#src/cli/away-command.js');
       await away.AwayCommand.main(args);
+      return;
+    }
+    if (args[0] === 'mcp') {
+      const mcp = await import('#src/cli/mcp-command.js');
+      mcp.McpCommand.main();
       return;
     }
     if (args[0] === 'tee') {

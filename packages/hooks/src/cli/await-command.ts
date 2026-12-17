@@ -1,14 +1,11 @@
 import { parseArgs } from 'node:util';
 
-import {
-  agentAnswer,
-  type AgentAnswer,
-} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { AwaitConfig } from '#src/config/await-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
-import { AwaitUsageError, UnreadableAnswerError } from '#src/errors.js';
+import { AwaitUsageError } from '#src/errors.js';
+import { AnswerReader } from '#src/services/answer-reader/answer-reader.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
@@ -32,8 +29,8 @@ const awaitArgumentsSchema = z.object({
  * says what happened: 0 answered, 2 timed out, 3 bad arguments, 4 the question was withdrawn or
  * cancelled so there is no reply, 5 Dash refused the question, so it never reached the user (the issues are
  * printed, and the question has to be asked again, corrected), 1 anything else, which goes to `hooks.log`. A file that is not
- * an `agent.answer` for this question is "anything else". The answer file is left for the agent
- * to read and delete. It waits at most the await timeout, the default and the largest `--timeout`,
+ * an `agent.answer` for this question is "anything else". The answer file is left where it is, so
+ * `get_answer` can read it afterwards, and the existing clean-up removes it. It waits at most the await timeout, the default and the largest `--timeout`,
  * because the relay stops fetching a question's answer soon after.
  */
 export class AwaitCommand {
@@ -60,20 +57,20 @@ export class AwaitCommand {
 
       if (outcome.status === 'refused') {
         process.stdout.write(
-          `Question ${questionId} was refused by Dash:${AwaitCommand.describeIssues(outcome.issues)}\nIt never reached the user, so there is no reply. Details are in ${outcome.file}; read it, then delete it. Ask the question again, corrected.\n${outcome.content.trim()}\n`,
+          `Question ${questionId} was refused by Dash:${AwaitCommand.describeIssues(outcome.issues)}\nIt never reached the user, so there is no reply. Details are in ${outcome.file}. Ask the question again, corrected.\n${outcome.content.trim()}\n`,
         );
         process.exitCode = AwaitCommand.EXIT_REFUSED;
       } else if (outcome.status === 'answered') {
-        const answer = AwaitCommand.readAnswer(
+        const answer = AnswerReader.read({
           questionId,
-          outcome.file,
-          outcome.content,
-        );
+          file: outcome.file,
+          content: outcome.content,
+        });
         const json = outcome.content.trim();
 
         if (answer.outcome === 'answered') {
           process.stdout.write(
-            `Answer to question ${questionId} received. It is the user's reply, in ${outcome.file}; read it, then delete it.\n${json}\n`,
+            `Answer to question ${questionId} received. It is the user's reply, in ${outcome.file}.\n${json}\n`,
           );
           process.exitCode = AwaitCommand.EXIT_ANSWERED;
         } else {
@@ -81,7 +78,7 @@ export class AwaitCommand {
             answer.reason === undefined ? '' : ` (reason: ${answer.reason})`;
 
           process.stdout.write(
-            `Question ${questionId} was ${answer.outcome}${reason}, so there is no reply from the user. Details are in ${outcome.file}; read it, then delete it.\n${json}\n`,
+            `Question ${questionId} was ${answer.outcome}${reason}, so there is no reply from the user. Details are in ${outcome.file}.\n${json}\n`,
           );
           process.exitCode = AwaitCommand.EXIT_NOT_ANSWERED;
         }
@@ -105,37 +102,6 @@ export class AwaitCommand {
               `\n- ${path || '(whole question)'}: ${message}`,
           )
           .join('');
-  }
-
-  private static readAnswer(
-    questionId: string,
-    file: string,
-    content: string,
-  ): AgentAnswer['payload'] {
-    let json: unknown;
-
-    try {
-      json = JSON.parse(content);
-    } catch {
-      throw new UnreadableAnswerError({ file, detail: 'it is not JSON' });
-    }
-
-    const parsed = agentAnswer.schema.safeParse(json);
-
-    if (!parsed.success) {
-      throw new UnreadableAnswerError({
-        file,
-        detail: 'it is not an agent.answer message',
-      });
-    }
-    if (parsed.data.payload.questionId !== questionId) {
-      throw new UnreadableAnswerError({
-        file,
-        detail: `it settles question ${parsed.data.payload.questionId}`,
-      });
-    }
-
-    return parsed.data.payload;
   }
 
   private static parse(

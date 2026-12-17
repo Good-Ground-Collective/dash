@@ -7,6 +7,8 @@ import { ReaderLeases } from '@good-ground-collective/agentic-communication-stan
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { ModuleLoadRecorder } from '#src/__tests__/support/module-load-recorder/module-load-recorder.js';
+import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
 import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
@@ -297,5 +299,44 @@ describe('dash-hooks hook path keeps the reader lease', () => {
     expect(await scenario.state.log()).toMatch(/ reader-lease pid=\d+ /);
     expect(await scenario.state.log()).toContain('disk is full');
     expect(process.exitCode).toBe(0);
+  });
+});
+
+describe('dash-hooks loading the tool server', () => {
+  const isToolServerModule = (url: string) =>
+    /@modelcontextprotocol|\/services\/tool-server\/|\/cli\/mcp-command\./.test(
+      url,
+    );
+
+  it.each([
+    { title: '--help', args: ['--help'], stdin: '' },
+    {
+      title: 'a hook event',
+      args: ['session-start'],
+      stdin: JSON.stringify(
+        RecordedPayloads.for('session-start', {
+          cwd: '/scratch',
+          transcriptPath: 'unused',
+        }),
+      ),
+    },
+  ])('loads none of its modules for $title', async ({ args, stdin }) => {
+    const loaded = await ModuleLoadRecorder.run({
+      stateDirectory: scenario.state.directory,
+      args,
+      stdin,
+    });
+
+    expect(loaded.filter(isToolServerModule)).toEqual([]);
+  });
+
+  it('loads its modules for mcp', async () => {
+    const loaded = await ModuleLoadRecorder.run({
+      stateDirectory: scenario.state.directory,
+      args: ['mcp'],
+      stdin: '',
+    });
+
+    expect(loaded.filter(isToolServerModule)).not.toEqual([]);
   });
 });
