@@ -83,6 +83,17 @@ export class ArtifactLibraryCases {
       expect(await ArtifactLibraryCases.idsOf(world())).toEqual([first]);
     });
 
+    it('names the account that reported each artifact', async () => {
+      await ArtifactLibraryCases.accept(world(), 1, { artifactId: first });
+
+      const page = await world().library.list({
+        ownerUserId: owner,
+        limit: 30,
+      });
+
+      expect(page.entries[0]?.reporterName).toBe('Agent one');
+    });
+
     it('lists only the artifacts of accounts the person owns', async () => {
       await ArtifactLibraryCases.accept(world(), 1);
 

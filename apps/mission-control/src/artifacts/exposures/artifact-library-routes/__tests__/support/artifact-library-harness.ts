@@ -4,6 +4,7 @@ import {
   ArtifactFixtures,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import type { ArtifactLinks } from '#src/artifacts/contracts/artifact-records.ts';
 import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
 import { InMemoryArtifactObjects } from '#src/artifacts/__tests__/support/in-memory-artifact-objects.ts';
 import { InMemoryArtifactOriginVersions } from '#src/artifacts/__tests__/support/in-memory-artifact-origin-versions.ts';
@@ -75,6 +76,7 @@ export class ArtifactLibraryHarness {
     principalId?: string;
     version?: number;
     title?: string;
+    links?: ArtifactLinks;
     at?: Date;
   }): Promise<void> {
     const { n, at, ...rest } = props;

@@ -24,17 +24,26 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
       [artifactPrincipals.second]: artifactPrincipals.owner,
     })
     .describe('The person who owns each reporting principal, by principal id.'),
+  names: z
+    .record(z.string(), z.string())
+    .default({
+      [artifactPrincipals.first]: 'Agent one',
+      [artifactPrincipals.second]: 'Agent two',
+    })
+    .describe('The name of each reporting principal, by principal id.'),
 });
 
 /** The artifact library held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifactLibrary implements ArtifactLibrary {
   private readonly artifacts: LibraryArtifacts;
   private readonly owners: Record<string, string>;
+  private readonly names: Record<string, string>;
 
   constructor(props: z.input<typeof inMemoryArtifactLibraryPropsSchema>) {
     const parsed = inMemoryArtifactLibraryPropsSchema.parse(props);
     this.artifacts = parsed.artifacts;
     this.owners = parsed.owners;
+    this.names = parsed.names;
   }
 
   async list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage> {
@@ -60,11 +69,12 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     );
 
     return {
-      entries: page.flatMap(({ position }, index) => {
+      entries: page.flatMap(({ artifact, position }, index) => {
         const history = histories[index];
-        return history === undefined
+        const reporterName = this.names[artifact.principalId];
+        return history === undefined || reporterName === undefined
           ? []
-          : [{ history, reportedAt: position.reportedAt }];
+          : [{ history, reportedAt: position.reportedAt, reporterName }];
       }),
       next:
         matching.length > props.limit && last !== undefined
@@ -85,12 +95,14 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     }
 
     const [history] = await this.artifacts.historiesOf([found.artifact]);
-    if (history === undefined) {
+    const reporterName = this.names[found.artifact.principalId];
+    if (history === undefined || reporterName === undefined) {
       return null;
     }
     return {
       history,
       reportedAt: found.position.reportedAt,
+      reporterName,
       openQuestionId: this.artifacts.links.openQuestionOf(found.artifact.id),
     };
   }

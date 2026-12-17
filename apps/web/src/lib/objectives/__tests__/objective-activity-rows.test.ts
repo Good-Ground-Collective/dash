@@ -86,13 +86,15 @@ describe('ObjectiveActivityRows.artifacts', () => {
     expect(row?.hasOpenComments).toBe(false);
   });
 
-  it('leaves an artifact with nowhere to open when it has no open question, which Mission Control reports as none', () => {
+  it('opens an artifact with no open question on its own page under Artifacts', () => {
     const [row] = ObjectiveActivityRows.artifacts({
       artifacts: [SampleActivity.artifact({ questionId: null })],
       waiting: [],
     });
 
-    expect(row?.studioHref).toBeNull();
+    expect(row?.studioHref).toBe(
+      '/artifacts/10000000-0000-4000-8000-000000000001',
+    );
   });
 });
 

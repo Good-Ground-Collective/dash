@@ -6,6 +6,7 @@ import { ObjectiveDetailCapture } from './support/visual/objective-detail-captur
 import { ObjectiveMissionCapture } from './support/visual/objective-mission-capture.ts';
 import { PullReviewCapture } from './support/visual/pull-review-capture.ts';
 import { QuestionStudioCapture } from './support/visual/question-studio-capture.ts';
+import { sampleAccounts } from './support/visual/sample-accounts.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
 
@@ -20,19 +21,13 @@ const screens = [
   { name: 'github-mine', path: '/github?tab=mine' },
   { name: 'github-assigned', path: '/github?tab=assigned' },
   { name: 'github-ci', path: '/github?tab=ci' },
+  { name: 'artifacts', path: '/artifacts' },
   { name: 'settings-profile', path: '/settings/profile' },
   { name: 'settings-security', path: '/settings/security' },
   { name: 'settings-github', path: '/settings/github' },
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },
   { name: 'service-accounts', path: '/settings/service-accounts' },
-] as const;
-
-const sampleAccounts = [
-  { kind: 'bench', benchId: 'studio', name: 'Studio', hue: 'violet' },
-  { kind: 'bench', benchId: 'mbp', name: 'MacBook Pro', hue: 'teal' },
-  { kind: 'agent', agentName: 'rook', name: 'Rook', hue: 'blue' },
-  { kind: 'agent', agentName: 'juno', name: 'Juno', hue: 'amber' },
 ] as const;
 
 test.describe.configure({ mode: 'serial' });

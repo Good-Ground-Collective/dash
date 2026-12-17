@@ -85,7 +85,7 @@ export class StudioViewModel {
 
   /** `view`, `width` and `viewing` are what the person asked for. One that does not apply, such as a width the artifact was not designed for or a version it does not have, falls back to the default: Compare, Compact (else Wide) and the newest version. A single variant defaults to Wide (else Compact). The default follows the shown version, as its labels and frames do, so with no width asked, moving between a one-variant and a two-variant version flips between Wide and Compact. */
   static of(props: {
-    ask: NeedsYouAsk;
+    ask: Pick<NeedsYouAsk, 'questions'>;
     artifact: NeedsYouAskArtifact;
     view: StudioViewChoice;
     width: StudioWidth | null;
@@ -135,7 +135,7 @@ export class StudioViewModel {
   }
 
   private static frames(props: {
-    ask: NeedsYouAsk;
+    ask: Pick<NeedsYouAsk, 'questions'>;
     artifact: NeedsYouAskArtifact;
     shown: StudioVersionEntry;
     view: StudioViewChoice;

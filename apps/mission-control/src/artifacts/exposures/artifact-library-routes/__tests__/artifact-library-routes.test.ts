@@ -61,6 +61,33 @@ it('GET /api/artifacts lists the signed-in person’s accepted artifacts, newest
   });
 });
 
+it('GET /api/artifacts names the agent and the ticket of the newest accepted version, and leaves the ticket out when it names none', async () => {
+  await served.accept({
+    n: 1,
+    artifactId: first,
+    links: { ticket: 'acme/app#12' },
+    at: new Date('2026-03-01'),
+  });
+  await served.accept({
+    n: 2,
+    artifactId: second,
+    at: new Date('2026-03-02'),
+  });
+
+  const response = await served.get('/api/artifacts');
+
+  expect(response.body).toEqual({
+    artifacts: [
+      expect.not.objectContaining({ ticket: expect.anything() }),
+      expect.objectContaining({ artifactId: first, ticket: 'acme/app#12' }),
+    ],
+    next: null,
+  });
+  expect(response.body).toMatchObject({
+    artifacts: [{ agent: 'Agent one' }, { agent: 'Agent one' }],
+  });
+});
+
 it('GET /api/artifacts pages with a cursor so that each artifact is visited once, even when two were accepted together', async () => {
   const at = new Date('2026-03-01T10:00:00Z');
   await served.accept({ n: 1, artifactId: first, at });
@@ -207,6 +234,7 @@ it('GET /api/artifacts/:artifactId reads the accepted versions with thumbnails, 
     artifactId: first,
     title: 'Login v2',
     openComments: 1,
+    agent: 'Agent one',
     openQuestionId: questionId,
     versions: [
       { version: 1, variants: [{ key: 'a', thumbnails: {} }] },

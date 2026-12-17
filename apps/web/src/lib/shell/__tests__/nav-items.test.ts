@@ -12,6 +12,9 @@ describe('navItems', () => {
     expect(navItems.find(({ label }) => label === 'Objectives')?.href).toBe(
       '/objectives',
     );
+    expect(navItems.find(({ label }) => label === 'Artifacts')?.href).toBe(
+      '/artifacts',
+    );
   });
 });
 
@@ -23,6 +26,7 @@ describe('NavItems.isCurrent', () => {
     ['/agents', '/settings', false],
     ['/', '/', true],
     ['/github', '/', false],
+    ['/artifacts/10000000-0000-4000-8000-000000000001', '/artifacts', true],
   ])('%s under %s is %s', (pathname, href, expected) => {
     expect(NavItems.isCurrent({ pathname, href })).toBe(expected);
   });

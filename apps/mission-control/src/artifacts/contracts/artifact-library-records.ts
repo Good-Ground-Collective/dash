@@ -9,10 +9,11 @@ export interface ArtifactLibraryPosition {
   artifactId: string;
 }
 
-/** An artifact the library lists, with every version recorded for it. It is shown as its newest accepted version shows it, reported at `reportedAt`. */
+/** An artifact the library lists, with every version recorded for it. It is shown as its newest accepted version shows it, reported at `reportedAt`, by the account named `reporterName`. */
 export interface ArtifactLibraryEntry {
   history: ArtifactHistory;
   reportedAt: string;
+  reporterName: string;
 }
 
 /** One page of the library, newest first. `next` is where the page after it starts, or null on the last page. */
