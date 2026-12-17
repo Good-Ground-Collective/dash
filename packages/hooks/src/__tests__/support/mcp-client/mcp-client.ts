@@ -99,12 +99,13 @@ export abstract class McpClient {
   }): Promise<Result> {
     this.lastId += 1;
     const id = this.lastId;
-    const replies: McpReply[] = [];
-    this.waiting.set(id, (reply) => replies.push(reply));
+    const reply = new Promise<McpReply>((resolve) => {
+      this.waiting.set(id, resolve);
+    });
 
     this.send({ id, method: props.method, params: props.params });
-    const received = await RealWait.untilFound(
-      () => replies[0],
+    const received = await RealWait.within(
+      reply,
       `the server's reply to ${props.method}`,
     );
     return props.result.parse(received.result);

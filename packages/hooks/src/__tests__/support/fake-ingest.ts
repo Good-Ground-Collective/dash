@@ -111,7 +111,7 @@ export class FakeIngest {
         new Error('untilRequestHeld called without holdResponses'),
       );
     }
-    return FakeIngest.untilArrived(
+    return RealWait.within(
       this.heldRequest,
       'a request to be held by the fake ingest',
     );
@@ -119,7 +119,7 @@ export class FakeIngest {
 
   /** Resolves when a `store-then-hang` request has stored its batch and is left hanging. */
   untilHung(): Promise<void> {
-    return FakeIngest.untilArrived(
+    return RealWait.within(
       this.hangs,
       'a request to be stored and left hanging by the fake ingest',
     );
@@ -335,17 +335,5 @@ export class FakeIngest {
     const ingest = new FakeIngest();
     await ingest.listen();
     return ingest;
-  }
-
-  private static async untilArrived(
-    event: Promise<void>,
-    awaited: string,
-  ): Promise<void> {
-    let arrived = false;
-    void event.then(() => {
-      arrived = true;
-    });
-
-    await RealWait.until(() => arrived, awaited);
   }
 }

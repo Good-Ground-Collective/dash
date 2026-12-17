@@ -43,10 +43,7 @@ export class LockHolder {
 
   /** Waits until this process holds the lock, and fails naming the wait if it never does. */
   async untilEntered(): Promise<void> {
-    await RealWait.until(
-      () => this.enteredAt !== undefined,
-      'a lock holder to take the lock',
-    );
+    await RealWait.within(this.entered, 'a lock holder to take the lock');
   }
 
   release(): void {
