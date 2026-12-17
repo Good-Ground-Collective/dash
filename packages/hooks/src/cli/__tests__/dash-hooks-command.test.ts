@@ -250,7 +250,10 @@ describe('dash-hooks reader lease on every hook event', () => {
   });
 });
 
-/** A hook run in this process through `DashHooksCommand.main`, against the scenario's scratch state. */
+/**
+ * A hook run in this process through `DashHooksCommand.main`, against the scenario's scratch state.
+ * It clears the deadline timer `main` leaves pending on purpose, even when the hook fails, since it would exit the test run.
+ */
 class HookRun {
   /** A tool call the heartbeat mapper writes nothing for, so the lease is the only thing the hook leaves. */
   static async execute(): Promise<void> {
@@ -263,7 +266,21 @@ class HookRun {
       }) as typeof process.stdin,
     );
 
-    await DashHooksCommand.main(['pre-tool-use']);
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      await DashHooksCommand.main(['pre-tool-use']);
+    } finally {
+      timers.mock.calls.forEach(([, delay], index) => {
+        const result = timers.mock.results[index];
+        if (
+          delay === DashHooksCommand.DEADLINE_MS &&
+          result?.type === 'return'
+        ) {
+          clearTimeout(result.value);
+        }
+      });
+      timers.mockRestore();
+    }
   }
 }
 
