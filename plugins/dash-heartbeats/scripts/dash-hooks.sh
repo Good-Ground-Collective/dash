@@ -37,6 +37,7 @@ install_pinned() {
     waited=1
     sleep 0.2
   done
+
   if install_is_needed; then
     if [ "$waited" = 1 ]; then
       run_held_install_in_background

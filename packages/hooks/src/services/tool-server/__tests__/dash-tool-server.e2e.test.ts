@@ -228,7 +228,7 @@ describe('dash-heartbeats tool launcher does not let a lock left by a stopped in
 
   it('takes over a lock older than ten minutes although the process it names is alive', async () => {
     await sandbox.installLock.heldByLiveProcess();
-    await sandbox.lockAged(11);
+    await sandbox.installLock.aged(11);
 
     const launcher = await sandbox.startToolLauncher();
     launcher.closeInput();
@@ -244,7 +244,7 @@ describe('dash-heartbeats tool launcher does not let a lock left by a stopped in
     expect(await waiting.exit()).toEqual(gaveUp);
     expect(await sandbox.npmCalls()).toEqual([]);
 
-    await sandbox.lockAged(11);
+    await sandbox.installLock.aged(11);
     const launcher = await sandbox.startToolLauncher();
     launcher.closeInput();
 

@@ -38,6 +38,7 @@ remove_stale_lock() {
   lock_is_stale "$lock" || return 1
   aside="$lock.stale-$$"
   mv "$lock" "$aside" 2>/dev/null || return 1
+
   if ! lock_is_stale "$aside"; then
     if mkdir "$lock" 2>/dev/null; then
       mv "$aside/owner" "$lock/owner" 2>/dev/null

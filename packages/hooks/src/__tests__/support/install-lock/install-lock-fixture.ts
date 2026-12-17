@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -50,10 +50,24 @@ export class InstallLockFixture {
     });
   }
 
-  /** Leaves a lock that names this test process, which is alive, as the owner. Age it with `lockAged` to make it older than ten minutes. */
+  /** Leaves a lock that names this test process, which is alive, as the owner. Age it with `aged` to make it older than ten minutes. */
   async heldByLiveProcess(): Promise<void> {
     await mkdir(this.lock, { recursive: true });
     await writeFile(path.join(this.lock, 'owner'), `${process.pid}\n`);
+  }
+
+  /** Backdates the lock `minutes` ago, past the ten-minute bound if `minutes` is more, whether or not its owner is alive. */
+  async aged(minutes: number): Promise<void> {
+    const touchedAt = new Date(Date.now() - minutes * 60_000);
+    await utimes(this.lock, touchedAt, touchedAt);
+  }
+
+  /** Waits until the lock directory is gone. */
+  async waitUntilGone(): Promise<void> {
+    await RealWait.until(
+      async () => !(await this.exists()),
+      'the install lock to be removed',
+    );
   }
 
   /** Waits until no live process holds the lock: it is gone, names no process, or names one that has died. */

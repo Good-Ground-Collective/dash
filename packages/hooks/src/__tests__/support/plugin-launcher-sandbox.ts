@@ -86,7 +86,6 @@ export class PluginLauncherSandbox {
       ),
   });
 
-  private readonly lock = path.join(this.pluginData, 'install.lock');
   private readonly toolLaunchers: ToolLauncherProcess[] = [];
   private readonly runs = new RunTracker();
 
@@ -277,15 +276,7 @@ export class PluginLauncherSandbox {
 
   /** Waits for a background refresh to release the install lock. */
   async settle(): Promise<void> {
-    await this.waitUntil(
-      'install lock released',
-      async () => !(await this.exists(this.lock)),
-    );
-  }
-
-  /** Backdates the install lock, as if the process holding it died `minutes` ago. */
-  async lockAged(minutes: number): Promise<void> {
-    await this.backdate(this.lock, minutes);
+    await this.installLock.waitUntilGone();
   }
 
   /** Backdates `file` to `minutes` ago. */

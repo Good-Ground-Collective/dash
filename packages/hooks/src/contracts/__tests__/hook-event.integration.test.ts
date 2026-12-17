@@ -270,7 +270,7 @@ describe('dash-heartbeats launcher leaves the previous install in use when a ref
     );
     expect(await sandbox.hookCalls()).toEqual(['session-start', 'session-end']);
 
-    await sandbox.lockAged(11);
+    await sandbox.installLock.aged(11);
     await sandbox.stampDue();
     await sandbox.run(['session-start'], { DASH_HOOKS_RETIRE_MINUTES: '0' });
     await sandbox.settle();
