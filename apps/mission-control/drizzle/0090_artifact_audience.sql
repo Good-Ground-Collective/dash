@@ -1,0 +1,2 @@
+ALTER TABLE "artifact_version" ADD COLUMN "audience" text DEFAULT 'record' NOT NULL;--> statement-breakpoint
+ALTER TABLE "artifact_version" ADD CONSTRAINT "artifact_version_audience_check" CHECK ("artifact_version"."audience" in ('owner', 'record'));

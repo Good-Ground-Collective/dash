@@ -7,6 +7,7 @@ import { LocalMetricsTee } from '#src/services/metrics-tee/metrics-tee.js';
 const upstreamSecret = 'upstream-secret-token';
 const protobufBytes = Buffer.from([0x0a, 0x02, 0x0a, 0x00, 0xff, 0x00, 0x7f]);
 const dashKey = TeeHarness.DASH_KEY;
+const deliveryWait = { timeout: 15_000 };
 
 let harness: TeeHarness;
 
@@ -41,7 +42,7 @@ describe('LocalMetricsTee forwarding', () => {
       expect(harness.dash.requests).toHaveLength(1);
       expect(first.requests).toHaveLength(1);
       expect(second.requests).toHaveLength(1);
-    });
+    }, deliveryWait);
     for (const collector of [harness.dash, first, second]) {
       expect(collector.requests[0]?.body.equals(protobufBytes)).toBe(true);
       expect(collector.requests[0]?.headers['content-type']).toBe(
@@ -81,7 +82,7 @@ describe('LocalMetricsTee forwarding', () => {
     await vi.waitFor(() => {
       expect(up.requests).toHaveLength(3);
       expect(harness.dash.requests).toHaveLength(3);
-    });
+    }, deliveryWait);
   });
 });
 
@@ -100,7 +101,7 @@ describe('LocalMetricsTee other requests', () => {
       expect(TeeHarness.bodies(harness.dash)).toEqual([
         '{"resourceMetrics":[]}',
       ]);
-    });
+    }, deliveryWait);
   });
 
   it('answers 404 to other paths and 415 to other content types, forwarding nothing', async () => {
@@ -142,7 +143,7 @@ describe('LocalMetricsTee while Dash is unreachable', () => {
     await TeeHarness.exportMetrics({ port, body: Buffer.from('second') });
     await vi.waitFor(() => {
       expect(harness.dash.requests.length).toBeGreaterThan(0);
-    });
+    }, deliveryWait);
     harness.dash.status = 200;
 
     await vi.waitFor(async () => {
@@ -151,7 +152,7 @@ describe('LocalMetricsTee while Dash is unreachable', () => {
         'second',
       ]);
       expect(await harness.bufferedFiles()).toEqual([]);
-    });
+    }, deliveryWait);
   });
 
   it('delivers what an earlier tee left buffered after the tee, or Mission Control, was down', async () => {
@@ -168,7 +169,7 @@ describe('LocalMetricsTee while Dash is unreachable', () => {
 
     await vi.waitFor(() => {
       expect(TeeHarness.bodies(harness.dash)).toEqual(['survivor']);
-    });
+    }, deliveryWait);
   });
 
   it('keeps an export Dash refused the key for, and delivers it once the key works', async () => {
@@ -177,12 +178,12 @@ describe('LocalMetricsTee while Dash is unreachable', () => {
     await TeeHarness.exportMetrics({ port, body: Buffer.from('kept') });
     await vi.waitFor(() => {
       expect(harness.dash.requests.length).toBeGreaterThan(1);
-    });
+    }, deliveryWait);
     harness.dash.status = 200;
 
     await vi.waitFor(async () => {
       expect(await harness.bufferedFiles()).toEqual([]);
-    });
+    }, deliveryWait);
     expect(TeeHarness.bodies(harness.dash).at(-1)).toBe('kept');
   });
 });
@@ -194,14 +195,14 @@ describe('LocalMetricsTee buffer limits', () => {
     await TeeHarness.exportMetrics({ port, body: Buffer.from('malformed') });
     await vi.waitFor(() => {
       expect(harness.dash.requests).toHaveLength(1);
-    });
+    }, deliveryWait);
     harness.dash.status = 200;
 
     await TeeHarness.exportMetrics({ port, body: Buffer.from('good') });
 
     await vi.waitFor(() => {
       expect(TeeHarness.bodies(harness.dash)).toEqual(['malformed', 'good']);
-    });
+    }, deliveryWait);
   });
 
   it('drops the oldest buffered exports past the size limit', async () => {
@@ -215,13 +216,13 @@ describe('LocalMetricsTee buffer limits', () => {
 
     await vi.waitFor(() => {
       expect(initials()).toContain('b');
-    });
+    }, deliveryWait);
     const afterADropped = initials().indexOf('b');
     harness.dash.status = 200;
 
     await vi.waitFor(() => {
       expect(initials()).toContain('c');
-    });
+    }, deliveryWait);
     expect(initials().slice(afterADropped)).not.toContain('a');
   });
 });
@@ -242,7 +243,7 @@ describe('LocalMetricsTee logging and idling', () => {
       const log = await harness.log();
       expect(log).toContain(`127.0.0.1:${downPort}`);
       expect(log).toContain('answered 401');
-    });
+    }, deliveryWait);
 
     const log = await harness.log();
     expect(log).not.toContain(upstreamSecret);

@@ -7,6 +7,10 @@ import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
 import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
 import { MailboxDashAskRouter } from '#src/services/dash-ask-router/dash-ask-router.js';
+import {
+  DashToolCallAnswer,
+  type DashToolCallInvocation,
+} from '#src/services/dash-tool-call/dash-tool-call-answer.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
@@ -17,12 +21,14 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
- * always exits 0 and prints nothing, except when it answers a plain `AskUserQuestion` or a Claude Code
- * permission prompt for Dash (see `MailboxDashAskRouter` and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
+ * always exits 0 and prints nothing, except when it answers a Claude Code call of a Dash tool
+ * (see `DashToolCallAnswer`, which does nothing else for that call), a plain `AskUserQuestion` or a
+ * Claude Code permission prompt for Dash (see `MailboxDashAskRouter` and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
  * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
  * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
  * for as long as it is asked to, so it runs before the deadline below is armed. `dash-hooks artifact`
- * hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists the commands.
+ * hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists the commands. `dash-hooks mcp`
+ * is the tool server Claude Code starts; it loads its code only for itself and likewise runs before the deadline.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -42,6 +48,11 @@ export class DashHooksCommand {
     if (args[0] === 'away') {
       const away = await import('#src/cli/away-command.js');
       await away.AwayCommand.main(args);
+      return;
+    }
+    if (args[0] === 'mcp') {
+      const mcp = await import('#src/cli/mcp-command.js');
+      mcp.McpCommand.main();
       return;
     }
     if (args[0] === 'tee') {
@@ -64,16 +75,31 @@ export class DashHooksCommand {
     try {
       const { command, harness } = HookArgumentParser.parse(args);
       const stdin = process.stdin.isTTY ? '' : await text(process.stdin);
-      await DashHooksCommand.run({
-        event,
-        invocation: { command, harness, stdin },
-        deadline,
-      });
+      const invocation = { command, harness, stdin };
+
+      if (DashToolCallAnswer.concerns(invocation)) {
+        DashHooksCommand.answerDashToolCall(invocation);
+      } else {
+        await DashHooksCommand.run({ event, invocation, deadline });
+      }
     } catch (cause) {
       DashHooksCommand.logFailure(event, cause);
     }
 
     process.exitCode = 0;
+  }
+
+  /**
+   * Prints the answer to a Dash tool call, if the call is one to answer, and does nothing else: no
+   * configuration, heartbeat or relay is touched, so the answer is out well inside the deadline and
+   * a Dash tool call can never be taken for an `AskUserQuestion` or become a `question` heartbeat.
+   */
+  private static answerDashToolCall(invocation: DashToolCallInvocation): void {
+    const output = DashToolCallAnswer.answer(invocation);
+
+    if (output !== undefined) {
+      process.stdout.write(`${JSON.stringify(output)}\n`);
+    }
   }
 
   /** Writes the heartbeat, serves the relay, and carries out whichever Dash routing the invocation calls for. */

@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 
-import { agentQuestion } from '@good-ground-collective/agentic-communication-standards';
+import type { agentQuestion } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
@@ -24,7 +24,7 @@ import {
   askedQuestionsSchema,
 } from '#src/services/dash-ask-router/asked-questions-schema.js';
 import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
-import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
+import { MailboxQuestionPublisher } from '#src/services/question-publisher/question-publisher.js';
 import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
 import { SessionRole } from '#src/services/session-role/session-role.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
@@ -106,7 +106,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
   private readonly config: HooksConfig;
   private readonly pollIntervalMs: number;
   private readonly holdMs: number;
-  private readonly writer: MailboxWriter;
+  private readonly publisher: MailboxQuestionPublisher;
   private readonly closing: QuestionClosing;
   private readonly away: AwayWatcher;
 
@@ -116,7 +116,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
     this.config = valid.config;
     this.pollIntervalMs = valid.pollIntervalMs;
     this.holdMs = Math.max(1, valid.timeoutMs - valid.withdrawMarginMs);
-    this.writer = valid.writer;
+    this.publisher = new MailboxQuestionPublisher({ writer: valid.writer });
     this.closing = new QuestionClosing({ writer: valid.writer });
     this.away = new AwayWatcher({
       presence: new PresenceFile({ config: valid.config }),
@@ -161,14 +161,11 @@ export class MailboxDashAskRouter implements DashAskRouter {
     const mailbox = this.mailbox(input.sessionId);
     const asked = askedQuestionsSchema.parse(raw.tool_input.questions);
 
-    const question = agentQuestion.schema.parse({
-      schemaVersion: agentQuestion.version,
-      kind: agentQuestion.kind,
-      id: OrderedEnvelopeId.at(invocation.now.getTime()),
-      emittedAt: invocation.now.toISOString(),
+    const question = await this.publisher.publish({
+      mailbox,
       payload: MailboxDashAskRouter.payload(input, asked),
+      now: invocation.now,
     });
-    await this.writer.publish({ mailbox, envelope: question });
 
     try {
       await invocation.onQuestionWritten();

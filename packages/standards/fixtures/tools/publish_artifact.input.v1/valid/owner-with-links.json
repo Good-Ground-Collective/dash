@@ -1,0 +1,14 @@
+{
+  "title": "Settings layout",
+  "kind": "html",
+  "widths": ["compact", "wide"],
+  "path": "/work/layout.html",
+  "audience": "owner",
+  "links": {
+    "repository": "owner/name",
+    "ticket": "#12",
+    "epic": "owner/name#10",
+    "initiative": "owner/name#2",
+    "pullRequest": "#34"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "artifacts": {
+      "description": "The artifacts the question is about, by reference. Each is sent before or in the same batch as the question; consumers check this.",
+      "items": {
+        "properties": {
+          "artifactId": {
+            "description": "The `artifactId` of an `agent.artifact` this question is about.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": ["artifactId"],
+        "type": "object"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "type": "array"
+    },
+    "blocking": {
+      "description": "Whether the agent is stopped until it is answered. When false it continues on its own judgment.",
+      "type": "boolean"
+    },
+    "context": {
+      "description": "Markdown for someone who isn't in the session: what the agent is doing and why it needs an answer. Keep paragraphs to two or three sentences and put separate points in bullets.",
+      "maxLength": 4000,
+      "minLength": 1,
+      "type": "string"
+    },
+    "links": {
+      "description": "Where the question comes from, so a reader can open it.",
+      "properties": {
+        "branch": {
+          "description": "The branch the agent is working on.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "epic": {
+          "description": "The epic, as a reference such as `owner/repo#12` or a URL.",
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        "initiative": {
+          "description": "The initiative, as a reference such as `owner/repo#12` or a URL.",
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        "pullRequest": {
+          "description": "The pull request, as a reference such as `#34` or a URL.",
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        "repository": {
+          "description": "The repository, such as `owner/name`.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "ticket": {
+          "description": "The ticket, as a reference such as `#12` or a URL.",
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "questions": {
+      "description": "One to four questions asked together.",
+      "items": {
+        "properties": {
+          "header": {
+            "description": "A short label for the question, shown as a chip.",
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "keepDecision": {
+            "description": "Whether the answer to this question is a decision worth keeping.",
+            "type": "boolean"
+          },
+          "multiSelect": {
+            "default": false,
+            "description": "Whether the person can select more than one option.",
+            "type": "boolean"
+          },
+          "options": {
+            "description": "The answers offered. Free text is always available, so \"Other\" is not listed.",
+            "items": {
+              "properties": {
+                "description": {
+                  "description": "What choosing the option means.",
+                  "maxLength": 500,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "label": {
+                  "description": "The answer as shown. Unique within the question; consumers check this. Never \"Other\".",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "preview": {
+                  "description": "Content to compare the options by, such as a code sample or a mockup, shown with the option.",
+                  "maxLength": 4000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "variant": {
+                  "description": "The artifact variant this option picks.",
+                  "properties": {
+                    "artifactId": {
+                      "description": "The artifact the variant belongs to. Must be listed in `artifacts`; consumers check this.",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "key": {
+                      "description": "The `key` of the `agent.artifact` variant that choosing this option picks.",
+                      "maxLength": 32,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["artifactId", "key"],
+                  "type": "object"
+                }
+              },
+              "required": ["label"],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "type": "array"
+          },
+          "question": {
+            "description": "The question, complete, in Markdown. Put a short question on the first line, and any detail after a blank line in short paragraphs or bullets. Unique within the message; consumers check this.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recommended": {
+            "description": "The agent's suggested answer. Must equal one of this question's option labels; consumers check this.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["question", "header", "options"],
+        "type": "object"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": ["context", "questions", "blocking"],
+  "type": "object"
+}

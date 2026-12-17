@@ -5,6 +5,7 @@ import type {
   AgentArtifact,
 } from '@good-ground-collective/agentic-communication-standards';
 
+import type { ArtifactAudience } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import type { ArtifactRenderStatus } from '#src/artifacts/definitions/artifact-render-statuses/artifact-render-statuses.ts';
 import type { ArtifactVersionStatus } from '#src/artifacts/definitions/artifact-version-statuses/artifact-version-statuses.ts';
 
@@ -52,6 +53,7 @@ export interface ArtifactVersionRecord {
   title: string;
   kind: ArtifactKind;
   links: ArtifactLinks | null;
+  audience: ArtifactAudience;
   widths: ArtifactWidth[];
   variants: ArtifactVariant[];
   addresses: string[];

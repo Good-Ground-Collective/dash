@@ -51,8 +51,7 @@ describe('ObjectiveActivityRows.artifacts', () => {
       thumbnailUrl: null,
       comments: '2 open',
       hasOpenComments: true,
-      studioHref:
-        '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000001',
+      href: '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000001',
       questionId: '20000000-0000-4000-8000-000000000001',
       variantKey: 'a',
       widths: ['compact', 'wide'],
@@ -70,7 +69,7 @@ describe('ObjectiveActivityRows.artifacts', () => {
       waiting: [],
     });
 
-    expect(rows.map(({ studioHref }) => studioHref)).toEqual([
+    expect(rows.map(({ href }) => href)).toEqual([
       '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000001',
       '/questions/20000000-0000-4000-8000-000000000001?artifact=10000000-0000-4000-8000-000000000002',
     ]);
@@ -86,13 +85,13 @@ describe('ObjectiveActivityRows.artifacts', () => {
     expect(row?.hasOpenComments).toBe(false);
   });
 
-  it('leaves an artifact with nowhere to open when it has no open question, which Mission Control reports as none', () => {
+  it('opens an artifact with no open question on its own page under Artifacts', () => {
     const [row] = ObjectiveActivityRows.artifacts({
       artifacts: [SampleActivity.artifact({ questionId: null })],
       waiting: [],
     });
 
-    expect(row?.studioHref).toBeNull();
+    expect(row?.href).toBe('/artifacts/10000000-0000-4000-8000-000000000001');
   });
 });
 

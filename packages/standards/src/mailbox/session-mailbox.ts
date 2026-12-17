@@ -92,6 +92,20 @@ export class SessionMailbox {
     );
   }
 
+  /** The record Dash's refusal of one version of an artifact is written to, a dot-file in `artifacts/` so nothing reads it as content. */
+  refusedArtifactFile(artifactId: string, version: number): string {
+    if (!Number.isInteger(version) || version < 1) {
+      throw new MailboxPathError(
+        `An artifact version is a positive integer: ${String(version)}`,
+      );
+    }
+
+    return path.join(
+      this.artifactsDirectory,
+      `.${SessionMailbox.fileId(artifactId)}.v${version}.refused.json`,
+    );
+  }
+
   /** The content file named by this lowercase hex digest. */
   artifactFile(sha256: string): string {
     if (!sha256Pattern.test(sha256)) {

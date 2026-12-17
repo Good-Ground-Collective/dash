@@ -113,3 +113,81 @@ describe('mailboxQuestionSchema refusing a permission ask with the wrong questio
     expect(mailboxQuestionSchema.safeParse(plain).success).toBe(true);
   });
 });
+
+const unlistedArtifact = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+
+class SharedRuleIssues {
+  static of(
+    message: ReturnType<typeof AgentQuestionFixtures.message>,
+  ): { path: string; message: string }[] {
+    const result = mailboxQuestionSchema.safeParse(message);
+
+    return (
+      result.error?.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      })) ?? []
+    );
+  }
+}
+
+describe('mailboxQuestionSchema refusing the rules across a question', () => {
+  it('refuses a recommended label that is not an option, naming the question', () => {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.recommended = 'Somewhere else';
+
+    expect(SharedRuleIssues.of(message)).toEqual([
+      {
+        path: 'payload.questions.0.recommended',
+        message:
+          'Question 1: the recommended answer “Somewhere else” is not one of its options.',
+      },
+    ]);
+  });
+
+  it('refuses an artifact listed twice', () => {
+    const message = AgentQuestionFixtures.message();
+    message.payload.artifacts = [
+      { artifactId: unlistedArtifact },
+      { artifactId: unlistedArtifact },
+    ];
+
+    expect(SharedRuleIssues.of(message)).toEqual([
+      {
+        path: 'payload.artifacts.1.artifactId',
+        message: `Artifact ${unlistedArtifact} is listed more than once.`,
+      },
+    ]);
+  });
+
+  it('refuses an option variant that names an artifact not listed', () => {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.options[0] = {
+      label: 'In memory',
+      variant: { artifactId: unlistedArtifact, key: 'memory' },
+    };
+
+    expect(SharedRuleIssues.of(message)).toEqual([
+      {
+        path: 'payload.questions.0.options.0.variant.artifactId',
+        message: `Question 1: the variant of option “In memory” names artifact ${unlistedArtifact}, which is not listed in \`artifacts\`.`,
+      },
+    ]);
+  });
+});
+
+describe('mailboxQuestionSchema still taking what it always took', () => {
+  it('takes repeated question texts, repeated labels and an option called "Other"', () => {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.options = [{ label: 'Other' }, { label: 'Other' }];
+    message.payload.questions = [first, { ...first }];
+
+    expect(mailboxQuestionSchema.safeParse(message).success).toBe(true);
+  });
+});

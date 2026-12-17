@@ -67,6 +67,7 @@
       "stopFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/0f8fad5b-d9cb-469f-a165-70867728950e.stop.json",
       "commentFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/0f8fad5b-d9cb-469f-a165-70867728950e.comment.json",
       "statusFile": "/home/ada/.local/state/agentic/a_b_c_d/inbox/3f2504e0-4f89-41d3-9a0c-0305e82c3301.v3.status.json",
+      "refusedArtifactFile": "/home/ada/.local/state/agentic/a_b_c_d/artifacts/.3f2504e0-4f89-41d3-9a0c-0305e82c3301.v3.refused.json",
       "artifactsDirectory": "/home/ada/.local/state/agentic/a_b_c_d/artifacts",
       "artifactFile": "/home/ada/.local/state/agentic/a_b_c_d/artifacts/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
       "sessionDescriptorFile": "/home/ada/.local/state/agentic/a_b_c_d/session.json"
@@ -86,6 +87,7 @@
       "stopFile": "/srv/agentic/abc-123/inbox/e1.stop.json",
       "commentFile": "/srv/agentic/abc-123/inbox/e1.comment.json",
       "statusFile": "/srv/agentic/abc-123/inbox/art-1.v12.status.json",
+      "refusedArtifactFile": "/srv/agentic/abc-123/artifacts/.art-1.v12.refused.json",
       "artifactsDirectory": "/srv/agentic/abc-123/artifacts",
       "artifactFile": "/srv/agentic/abc-123/artifacts/000000000000000000000000000000000000000000000000000000000000000f",
       "sessionDescriptorFile": "/srv/agentic/abc-123/session.json"

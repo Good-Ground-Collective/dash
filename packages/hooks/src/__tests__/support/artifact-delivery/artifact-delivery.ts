@@ -29,6 +29,9 @@ export class ArtifactDelivery {
     state: ScratchState,
     ingest: FakeIngest,
     batchSize?: number,
+    openQuestions = new FileOpenQuestions({
+      filePath: state.config.openQuestionsPath,
+    }),
   ): MailboxDelivery {
     return new MailboxDelivery({
       config: state.config,
@@ -36,9 +39,7 @@ export class ArtifactDelivery {
         config: state.relayConfig(ingest.url),
       }),
       log: new FileHookLog({ logPath: state.config.relayLogPath }),
-      openQuestions: new FileOpenQuestions({
-        filePath: state.config.openQuestionsPath,
-      }),
+      openQuestions,
       uploader: ArtifactDelivery.uploader(state, ingest),
       batchSize,
     });

@@ -1,0 +1,28 @@
+{
+  "title": "Settings layout",
+  "kind": "html",
+  "widths": ["compact"],
+  "variants": [
+    {
+      "key": "a",
+      "label": "A",
+      "path": "/work/a.html",
+      "description": "Tabs"
+    },
+    {
+      "key": "b",
+      "label": "B",
+      "path": "/work/b.html"
+    },
+    {
+      "key": "c",
+      "label": "C",
+      "path": "/work/c.html"
+    },
+    {
+      "key": "d",
+      "label": "D",
+      "path": "/work/d.html"
+    }
+  ]
+}

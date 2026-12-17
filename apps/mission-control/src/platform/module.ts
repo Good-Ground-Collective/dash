@@ -52,6 +52,21 @@ export class PlatformModule {
     return this.stopping;
   }
 
+  /** Stops on the first of each of `signals`, then exits with 0, or with 1 and the failure on stderr when stopping fails. */
+  stopOnSignals(signals: readonly NodeJS.Signals[]): void {
+    for (const signal of signals) {
+      process.once(signal, () => {
+        this.stop().then(
+          () => process.exit(0),
+          (cause: unknown) => {
+            console.error(cause);
+            process.exit(1);
+          },
+        );
+      });
+    }
+  }
+
   private async stopOnce(): Promise<void> {
     const steps = [
       async () => this.stopServer?.(),

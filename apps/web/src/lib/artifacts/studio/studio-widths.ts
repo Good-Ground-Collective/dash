@@ -18,7 +18,9 @@ export class StudioWidths {
   }
 
   /** Empty for a document, which offers no width toggle. */
-  static options(artifact: NeedsYouAskArtifact): StudioWidthOption[] {
+  static options(
+    artifact: Pick<NeedsYouAskArtifact, 'kind' | 'widths'>,
+  ): StudioWidthOption[] {
     if (StudioWidths.reads(artifact)) return [];
     const declared =
       artifact.widths.length === 0 ? ['compact', 'wide'] : artifact.widths;

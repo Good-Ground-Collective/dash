@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dash": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/dash-mcp.sh",
+      "alwaysLoad": true
+    }
+  }
+}

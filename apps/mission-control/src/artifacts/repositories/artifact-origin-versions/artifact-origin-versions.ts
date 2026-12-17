@@ -11,7 +11,7 @@ const drizzleArtifactOriginVersionsPropsSchema = z.object({
 });
 
 export interface ArtifactOriginVersions {
-  /** The version with this id when it is accepted, with the principal that owns its artifact, or null. A pending or rejected version is not served. */
+  /** The version with this id when it is accepted, with the principal that owns its artifact and the kind that version was reported with, which an older version keeps when a newer one changes the artifact's kind, or null. A pending or rejected version is not served. */
   findAccepted(props: {
     versionId: string;
   }): Promise<ArtifactOriginVersionRecord | null>;
@@ -33,7 +33,7 @@ export class DrizzleArtifactOriginVersions implements ArtifactOriginVersions {
         versionId: artifactVersionTable.id,
         variants: artifactVersionTable.variants,
         principalId: artifactTable.serviceProfileId,
-        kind: artifactTable.kind,
+        kind: artifactVersionTable.kind,
       })
       .from(artifactVersionTable)
       .innerJoin(

@@ -1,0 +1,18 @@
+{
+  "context": "Choosing the settings layout.",
+  "questions": [
+    {
+      "question": "Which layout?",
+      "header": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    }
+  ],
+  "blocking": true
+}

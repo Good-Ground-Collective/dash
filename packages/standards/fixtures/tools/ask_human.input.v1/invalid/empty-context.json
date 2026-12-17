@@ -1,0 +1,18 @@
+{
+  "context": "",
+  "questions": [
+    {
+      "question": "Which layout?",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    }
+  ],
+  "blocking": true
+}

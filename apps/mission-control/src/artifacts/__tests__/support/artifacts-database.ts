@@ -11,6 +11,7 @@ import {
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { DrizzleArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import { DrizzleArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
 import { DrizzleArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import { DrizzleArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import { artifactObjectTable } from '#src/artifacts/repositories/artifact-objects/artifact-objects-table.ts';
@@ -40,6 +41,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
   readonly renders: DrizzleArtifactRenders;
   readonly comments: DrizzleArtifactComments;
   readonly tickets: DrizzleArtifactTickets;
+  readonly library: DrizzleArtifactLibrary;
 
   private constructor(props: z.input<typeof artifactsDatabasePropsSchema>) {
     const parsed = artifactsDatabasePropsSchema.parse(props);
@@ -52,6 +54,7 @@ export class ArtifactsDatabase implements ArtifactWorld {
     this.renders = new DrizzleArtifactRenders({ database: this.database });
     this.comments = new DrizzleArtifactComments({ database: this.database });
     this.tickets = new DrizzleArtifactTickets({ database: this.database });
+    this.library = new DrizzleArtifactLibrary({ database: this.database });
   }
 
   async question(): Promise<string> {
@@ -64,6 +67,13 @@ export class ArtifactsDatabase implements ArtifactWorld {
       message: {} as AgentQuestion,
     });
     return id;
+  }
+
+  async stampVersion(versionId: string, at: Date): Promise<void> {
+    await this.database.orm
+      .update(artifactVersionTable)
+      .set({ createdAt: at })
+      .where(eq(artifactVersionTable.id, versionId));
   }
 
   async closeQuestion(questionId: string): Promise<void> {
@@ -113,6 +123,11 @@ export class ArtifactsDatabase implements ArtifactWorld {
         name: 'Agent two',
         email: 'agent-two@example.com',
       },
+      {
+        id: artifactPrincipals.unnamed,
+        name: '',
+        email: 'agent-unnamed@example.com',
+      },
     ]);
     await orm.insert(serviceProfileTable).values([
       {
@@ -126,6 +141,12 @@ export class ArtifactsDatabase implements ArtifactWorld {
         ownerUserId: artifactPrincipals.owner,
         agentName: 'agent-two',
         description: 'The second agent',
+      },
+      {
+        principalId: artifactPrincipals.unnamed,
+        ownerUserId: artifactPrincipals.owner,
+        agentName: 'agent-unnamed',
+        description: 'An agent with no name',
       },
     ]);
   }

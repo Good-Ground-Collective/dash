@@ -1,0 +1,11 @@
+{
+  "title": "Settings layout",
+  "kind": "html",
+  "widths": ["compact"],
+  "variants": [
+    {
+      "key": "a",
+      "path": "/x"
+    }
+  ]
+}

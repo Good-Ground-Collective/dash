@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 
@@ -16,6 +16,7 @@ describe('HooksConfig.fromEnvironment state directory', () => {
 
     expect(config.stateDirectory).toBe('/var/dash');
     expect(config.outboxDirectory).toBe('/var/dash/outbox');
+    expect(config.toolServersDirectory).toBe('/var/dash/tool-servers');
   });
 
   it('puts the directory under an absolute XDG_STATE_HOME', () => {
@@ -128,5 +129,26 @@ describe('HooksConfig.fromEnvironment mailbox root', () => {
     expect(HooksConfig.fromEnvironment({}).mailboxRoot).toBe(
       path.join(homedir(), '.local', 'state', 'agentic'),
     );
+  });
+});
+
+describe('HooksConfig.logPathFromEnvironment', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('finds hooks.log even when no mailbox root can be worked out', () => {
+    expect(
+      HooksConfig.logPathFromEnvironment({
+        DASH_STATE_DIR: '/var/dash',
+        HOME: 'relative-home',
+      }),
+    ).toBe('/var/dash/hooks.log');
+  });
+
+  it('gives nothing when the state directory is not absolute', () => {
+    vi.stubEnv('HOME', 'relative-home');
+
+    expect(HooksConfig.logPathFromEnvironment({})).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@ import { ArtifactCommentEnvelopes } from '#src/artifacts/services/artifact-comme
 import { ArtifactStatusEnvelopes } from '#src/artifacts/services/artifact-status-envelopes/artifact-status-envelopes.ts';
 import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/agent-reporter-guard.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
 import {
   type AgentInboxAckResult,
   type AgentInboxItem,
@@ -25,6 +26,9 @@ const principalAgentInboxPropsSchema = z.object({
       >
     >(),
   comments: z.custom<Pick<ArtifactComments, 'undelivered' | 'markDelivered'>>(),
+  webOrigin: webOriginSchema.describe(
+    "The web app's origin, which the link in an accepted verdict points at.",
+  ),
 });
 
 export interface AgentInbox {
@@ -52,12 +56,14 @@ export class PrincipalAgentInbox implements AgentInbox {
     ArtifactComments,
     'undelivered' | 'markDelivered'
   >;
+  private readonly webOrigin: string;
 
   constructor(props: z.input<typeof principalAgentInboxPropsSchema>) {
     const parsed = principalAgentInboxPropsSchema.parse(props);
     this.handoff = parsed.handoff;
     this.artifacts = parsed.artifacts;
     this.comments = parsed.comments;
+    this.webOrigin = parsed.webOrigin;
   }
 
   async fetch(props: {
@@ -86,7 +92,7 @@ export class PrincipalAgentInbox implements AgentInbox {
       ...statuses.map((record) => ({
         sessionId: record.sessionId,
         fileName: ArtifactStatusEnvelopes.fileNameOf(record),
-        envelope: ArtifactStatusEnvelopes.of(record),
+        envelope: ArtifactStatusEnvelopes.of(record, this.webOrigin),
       })),
       ...comments.map((delivery) => ({
         sessionId: delivery.sessionId,

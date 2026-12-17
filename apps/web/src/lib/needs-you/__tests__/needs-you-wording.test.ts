@@ -169,3 +169,21 @@ describe('NeedsYouWording for a due Jira issue', () => {
     ).toBe('Due today');
   });
 });
+
+describe('NeedsYouWording for an artifact to look at', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000030',
+    openedAt: '2026-12-01T12:10:00.000Z',
+    title: 'Dense table',
+  });
+
+  it('labels the card To look at and shows the artifact’s title', () => {
+    expect(NeedsYouWording.pill(card)).toBe('To look at');
+    expect(NeedsYouWording.headline(card)).toBe('Dense table');
+  });
+
+  it('names the agent that made the artifact, and no place for it', () => {
+    expect(NeedsYouWording.agent(card)).toBe('layout-bot');
+    expect(NeedsYouWording.where(card)).toBeNull();
+  });
+});

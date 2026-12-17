@@ -60,6 +60,18 @@
     />
     <path class="rule" d="M13 15.5h6M13 18h3.5" />
   </svg>
+{:else if item.kind === 'artifact_to_look_at'}
+  <span
+    class="thumbnail"
+    data-part="artifact-card-thumbnail"
+    style:width="{size}px"
+    style:height="{size}px"
+    aria-hidden="true"
+  >
+    {#if item.thumbnailUrl !== null}
+      <img src={item.thumbnailUrl} alt="" loading="lazy" decoding="async" />
+    {/if}
+  </span>
 {:else}
   <span
     class="sprite-slot"
@@ -71,10 +83,26 @@
 
 <style>
   .sprite-slot,
+  .thumbnail,
   .jira-mark,
   .break-mark,
   .mention-mark {
     flex: none;
+  }
+
+  .thumbnail {
+    overflow: hidden;
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--faint);
+  }
+
+  .thumbnail img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
   }
 
   .tile {

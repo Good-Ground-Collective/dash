@@ -76,7 +76,7 @@ test('an objective with no artifacts keeps the empty state', async () => {
   );
 });
 
-test('on a desktop an artifact attached to a question opens Studio, and one attached to none only sits there', async () => {
+test('on a desktop an artifact attached to a question opens Studio, and one attached to none opens its artifact page', async () => {
   await activity.pick('published');
   await stack.post('scenario?name=mockups');
   await page.goto('/objectives/PVT_launch');
@@ -84,7 +84,9 @@ test('on a desktop an artifact attached to a question opens Studio, and one atta
   const artifacts = page.getByRole('region', { name: /^Artifacts/u });
   const link = artifacts.getByRole('link', { name: /Sessions list mockups/u });
   await expect(link).toHaveAttribute('href', mockupsQuestion);
-  await expect(artifacts.locator('li').nth(2).getByRole('link')).toHaveCount(0);
+  await expect(
+    artifacts.locator('li').nth(2).getByRole('link'),
+  ).toHaveAttribute('href', '/artifacts/e0000000-0000-4000-8000-000000000003');
 
   await link.click();
 

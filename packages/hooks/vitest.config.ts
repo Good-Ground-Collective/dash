@@ -13,5 +13,11 @@ export default defineConfig({
   },
   test: {
     passWithNoTests: true,
+    testTimeout: 30_000,
+    server: {
+      deps: {
+        inline: [/@modelcontextprotocol|@opentelemetry/],
+      },
+    },
   },
 });

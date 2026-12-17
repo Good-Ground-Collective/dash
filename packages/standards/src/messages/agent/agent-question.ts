@@ -26,6 +26,20 @@ export const agentLinks = z.object({
     .max(512)
     .optional()
     .describe('The ticket, as a reference such as `#12` or a URL.'),
+  epic: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe('The epic, as a reference such as `owner/repo#12` or a URL.'),
+  initiative: z
+    .string()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      'The initiative, as a reference such as `owner/repo#12` or a URL.',
+    ),
   pullRequest: z
     .string()
     .min(1)
@@ -41,7 +55,7 @@ const optionLabel = z.string().min(1).max(200);
 /** What an agent writes to its mailbox outbox when it needs a person, in `AskUserQuestion` shape. */
 export const agentQuestion = new MessageDefinition({
   kind: 'agent.question',
-  version: '1.2',
+  version: '1.3',
   payload: z.object({
     sessionId: identifier.describe(
       "The harness session. A subagent carries its parent's session ID.",
@@ -70,6 +84,14 @@ export const agentQuestion = new MessageDefinition({
       .optional()
       .describe(
         'The artifacts the question is about, by reference. Each is sent before or in the same batch as the question; consumers check this.',
+      ),
+    to: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(
+        'Reserved for asking someone other than the owner. Dash ignores it and asks the owner.',
       ),
     context: z
       .string()
@@ -139,6 +161,12 @@ export const agentQuestion = new MessageDefinition({
             .max(4)
             .describe(
               'The answers offered. Free text is always available, so "Other" is not listed.',
+            ),
+          keepDecision: z
+            .boolean()
+            .optional()
+            .describe(
+              'Whether the answer to this question is a decision worth keeping.',
             ),
           recommended: optionLabel
             .optional()

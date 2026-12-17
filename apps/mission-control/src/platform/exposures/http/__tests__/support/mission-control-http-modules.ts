@@ -272,6 +272,7 @@ export class MissionControlHttpModules {
       auth,
       liveEvents,
       artifacts,
+      webOrigin: this.config.webOrigin,
     });
     const renderer = RendererModule.on({
       auth,

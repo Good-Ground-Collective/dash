@@ -89,6 +89,7 @@ export class InMemoryArtifacts implements Artifacts {
       title: props.title,
       kind: props.kind,
       links: props.links,
+      audience: props.audience,
       widths: props.widths,
       variants: props.variants,
       addresses: props.addresses,
@@ -161,6 +162,14 @@ export class InMemoryArtifacts implements Artifacts {
       status: 'rejected',
       problems: props.problems,
     });
+  }
+
+  /** Sets the time the version was recorded. */
+  stampVersion(versionId: string, at: Date): void {
+    const existing = this.versionRecords.find(({ id }) => id === versionId);
+    if (existing !== undefined) {
+      this.replace(existing, { createdAt: at });
+    }
   }
 
   async markVerdictDelivered(props: { versionId: string }): Promise<boolean> {

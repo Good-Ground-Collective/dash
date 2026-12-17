@@ -151,7 +151,13 @@ describe('POST /api/agents/:reporterName/mailbox recommended labels', () => {
         {
           outcome: 'invalid',
           reason: 'malformed',
-          issues: [{ path: 'payload.questions' }],
+          issues: [
+            {
+              path: 'payload.questions.0.recommended',
+              message:
+                'Question 1: the recommended answer “Somewhere else” is not one of its options.',
+            },
+          ],
         },
       ],
     });

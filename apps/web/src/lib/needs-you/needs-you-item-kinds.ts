@@ -1,6 +1,7 @@
 import type { NeedsYouAsk } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type {
   AgentNeedsYouItem,
+  ArtifactToLookAtNeedsYouItem,
   MentionNeedsYouItem,
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -32,8 +33,15 @@ export class NeedsYouItemKinds {
     );
   }
 
-  /** A mention of the person, the only kind a row offers Dismiss on. */
+  /** A mention of the person, which a row offers to dismiss for good. */
   static mention(item: NeedsYouItem): item is MentionNeedsYouItem {
     return item.kind === 'mention';
+  }
+
+  /** An artifact an agent made for the person, which a row offers to dismiss. Listed after everything else and not counted. */
+  static artifactToLookAt(
+    item: NeedsYouItem,
+  ): item is ArtifactToLookAtNeedsYouItem {
+    return item.kind === 'artifact_to_look_at';
   }
 }

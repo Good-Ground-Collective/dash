@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ExclusionCounter } from '#src/__tests__/support/file-lock/exclusion-counter.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { FileLock } from '#src/services/file-lock/file-lock.js';
 
 const lockHolderPropsSchema = z.object({
@@ -38,6 +39,11 @@ export class LockHolder {
       await this.blockedUntilReleased.promise;
       exclusion?.leave();
     });
+  }
+
+  /** Waits until this process holds the lock, and fails naming the wait if it never does. */
+  async untilEntered(): Promise<void> {
+    await RealWait.within(this.entered, 'a lock holder to take the lock');
   }
 
   release(): void {

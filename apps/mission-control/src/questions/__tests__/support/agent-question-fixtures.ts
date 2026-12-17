@@ -54,6 +54,23 @@ export class AgentQuestionFixtures {
     return message;
   }
 
+  /** The 1.3 question with every field 1.3 added: the epic and initiative links, a reserved `to`, and `keepDecision` on the question. */
+  static messageWithLinksAndKeepDecision(): AgentQuestion {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.keepDecision = true;
+    return {
+      ...message,
+      schemaVersion: '1.3',
+      payload: {
+        ...message.payload,
+        to: 'owner',
+        links: { epic: 'acme/widgets#978', initiative: 'acme/widgets#900' },
+      },
+    };
+  }
+
   /** The question as the subagent `agentId` asks it. */
   static subagentMessage(agentId: string): AgentQuestion {
     const message = AgentQuestionFixtures.message();

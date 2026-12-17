@@ -76,3 +76,19 @@ describe('NeedsYouLink for a mention', () => {
     ).toBe(false);
   });
 });
+
+describe('NeedsYouLink for an artifact to look at', () => {
+  it('sends the card to the artifact’s own page in the same tab', () => {
+    const card = SampleNeedsYouItems.artifactToLookAt({
+      id: 'aaaaaaaa-0000-4000-8000-000000000030',
+      openedAt: '2026-12-01T12:10:00.000Z',
+      artifactId: 'f0000000-0000-4000-8000-000000000009',
+    });
+
+    expect(NeedsYouLink.href(card)).toBe(
+      '/artifacts/f0000000-0000-4000-8000-000000000009',
+    );
+    expect(NeedsYouLink.label(card)).toBe('Open artifact');
+    expect(NeedsYouLink.external(card)).toBe(false);
+  });
+});

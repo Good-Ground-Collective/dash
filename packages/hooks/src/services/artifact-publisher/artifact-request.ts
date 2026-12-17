@@ -53,6 +53,8 @@ export const artifactRequestSchema = z.object({
     repository: z.string().min(1).max(256).optional(),
     branch: z.string().min(1).max(256).optional(),
     ticket: z.string().min(1).max(512).optional(),
+    epic: z.string().min(1).max(512).optional(),
+    initiative: z.string().min(1).max(512).optional(),
     pullRequest: z.string().min(1).max(512).optional(),
   }),
 });

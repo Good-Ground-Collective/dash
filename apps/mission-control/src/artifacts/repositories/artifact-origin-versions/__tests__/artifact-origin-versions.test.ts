@@ -52,6 +52,20 @@ describe.skipIf(databaseUrl === null)(
       });
     });
 
+    it('gives an older version the kind it was reported with, not the kind of the newest', async () => {
+      await store.artifacts.recordVersion(version(envelope(1)));
+      await store.artifacts.markAccepted({ versionId: envelope(1) });
+      await store.artifacts.recordVersion(
+        version(envelope(2), { version: 2, kind: 'markdown' }),
+      );
+      await store.artifacts.markAccepted({ versionId: envelope(2) });
+
+      const older = await origin.findAccepted({ versionId: envelope(1) });
+      const newer = await origin.findAccepted({ versionId: envelope(2) });
+
+      expect([older?.kind, newer?.kind]).toEqual(['html', 'markdown']);
+    });
+
     it('does not find a pending or rejected version', async () => {
       await store.artifacts.recordVersion(version(envelope(1)));
       await store.artifacts.recordVersion(version(envelope(2), { version: 2 }));

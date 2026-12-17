@@ -2,6 +2,7 @@ import { createSubscriber } from 'svelte/reactivity';
 import { z } from 'zod';
 import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
 import type { LiveEventStream } from '#lib/live/live-event-stream.ts';
+import { ArtifactSeenWatches } from '#lib/needs-you/seen/artifact-seen-watches.ts';
 import type {
   NeedsYouAnswers,
   NeedsYouDismissals,
@@ -14,6 +15,7 @@ import type {
 } from '#lib/questions/answering/question-answer-contracts.ts';
 import type {
   AgentNeedsYouItem,
+  ArtifactToLookAtNeedsYouItem,
   MentionNeedsYouItem,
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -64,6 +66,10 @@ export interface NeedsYouFeed {
   dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismissMention(item: MentionNeedsYouItem): Promise<void>;
+  /** Dismisses an artifact's “to look at” card in Mission Control, and drops it from the list at once. Rejects, leaving the card listed, when Mission Control can't be reached or refuses. */
+  dismissArtifactCard(item: ArtifactToLookAtNeedsYouItem): Promise<void>;
+  /** Marks the artifact as seen for as long as its page is open: each “to look at” card of the artifact, whether the list holds it now or receives it later (a live event, or a re-read), gets one dismiss request, which clears it the way Dismiss does. Only a page open in a browser calls it, never a `load` function, so prefetching and link previews leave the card alone. A request that fails leaves the card listed and is logged, and is not sent again while the page stays open. The returned function ends the watch. */
+  watchArtifactOpen(props: { artifactId: string }): () => void;
   /** Sends the answers to the question, one entry per question in order, with the decision when it is a permission ask, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
   answer(props: {
     question: OpenQuestion;
@@ -89,6 +95,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
   });
   private open: OpenNeedsYouItems;
   private readonly resyncing = new Set<NeedsYouChange[]>();
+  private readonly seen: ArtifactSeenWatches;
   private changes = 0;
   private changesAtLastRead = 0;
 
@@ -99,6 +106,9 @@ export class LiveNeedsYou implements NeedsYouFeed {
     this.dismissals = valid.dismissals;
     this.answers = valid.answers;
     this.open = OpenNeedsYouItems.of(valid.initial);
+    this.seen = new ArtifactSeenWatches({
+      dismiss: (card) => this.dismissArtifactCard(card),
+    });
   }
 
   get items(): readonly NeedsYouItem[] {
@@ -152,6 +162,20 @@ export class LiveNeedsYou implements NeedsYouFeed {
     const resolved = { ...item, resolvedAt: new Date() };
     this.record({ type: 'resolved', item: resolved });
     this.replace(this.open.resolved(resolved));
+  }
+
+  async dismissArtifactCard(item: ArtifactToLookAtNeedsYouItem): Promise<void> {
+    await this.dismissals.dismissArtifactCard({ id: item.id });
+    const resolved = { ...item, resolvedAt: new Date() };
+    this.record({ type: 'resolved', item: resolved });
+    this.replace(this.open.resolved(resolved));
+  }
+
+  watchArtifactOpen(props: { artifactId: string }): () => void {
+    return this.seen.watch({
+      artifactId: props.artifactId,
+      items: this.open.items,
+    });
   }
 
   async answer(props: {
@@ -212,6 +236,7 @@ export class LiveNeedsYou implements NeedsYouFeed {
     this.changes += 1;
     this.open = open;
     this.notify();
+    this.seen.listChanged(open.items);
   }
 
   private notify(): void {

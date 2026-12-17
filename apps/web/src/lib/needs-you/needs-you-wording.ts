@@ -1,5 +1,6 @@
 import type {
   AgentNeedsYouItem,
+  ArtifactToLookAtNeedsYouItem,
   JiraDueNeedsYouItem,
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -24,11 +25,12 @@ export class NeedsYouWording {
     if (item.kind === 'jira_due_issue') return 'Jira';
     if (item.kind === 'major_break') return 'Major break';
     if (item.kind === 'mention') return 'Mention';
+    if (item.kind === 'artifact_to_look_at') return 'To look at';
     if (item.kind === 'stopped_responding') return 'Stopped responding';
     return item.question === null ? 'Needs input' : 'Question';
   }
 
-  /** The line of the agent's question that asks, or what happened to a session that stopped responding. */
+  /** The line of the agent's question that asks, what happened to a session that stopped responding, or the title of an artifact to look at. */
   static headline(item: NeedsYouItem): string {
     if (item.kind === 'orphaned_objective') {
       return `No longer in your trackers: ${item.objective.title ?? 'an objective'}`;
@@ -42,6 +44,7 @@ export class NeedsYouWording {
     if (item.kind === 'mention') {
       return `Mentioned by ${item.mention.author}`;
     }
+    if (item.kind === 'artifact_to_look_at') return item.title;
     if (item.kind === 'stopped_responding') {
       return 'An agent stopped responding';
     }
@@ -50,8 +53,9 @@ export class NeedsYouWording {
       : QuestionMarkdown.summary(item.question.text);
   }
 
-  /** The subagent that asked, or the session itself. */
-  static agent(item: AgentNeedsYouItem): string {
+  /** The subagent that asked, the session itself, or the agent that made an artifact to look at. */
+  static agent(item: AgentNeedsYouItem | ArtifactToLookAtNeedsYouItem): string {
+    if (item.kind === 'artifact_to_look_at') return item.agentName;
     return item.agentId ?? 'Main session';
   }
 

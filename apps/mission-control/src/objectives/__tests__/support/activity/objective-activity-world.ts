@@ -124,6 +124,7 @@ export class ObjectiveActivityWorld {
       title: props.title ?? 'Settings page',
       kind: 'html',
       links: props.ticket === undefined ? null : { ticket: props.ticket },
+      audience: 'record',
       version: props.version ?? 1,
       widths: props.widths ?? ['compact', 'wide'],
       variants: [

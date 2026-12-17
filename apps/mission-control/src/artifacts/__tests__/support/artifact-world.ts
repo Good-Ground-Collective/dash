@@ -5,6 +5,7 @@ import type {
   ArtifactCommentInput,
   ArtifactComments,
 } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import type { ArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
 import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
@@ -13,11 +14,12 @@ import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.
 /** The name the owner of both agents goes by. */
 export const artifactOwnerName = 'Ada';
 
-/** The principals in the artifact tests: two agents the same person owns. */
+/** The principals in the artifact tests: two agents the same person owns, and a third whose account has no name. */
 export const artifactPrincipals = {
   owner: '00000000-0000-4000-8000-0000000000c0',
   first: '00000000-0000-4000-8000-0000000000c1',
   second: '00000000-0000-4000-8000-0000000000c2',
+  unnamed: '00000000-0000-4000-8000-0000000000c3',
 } as const;
 
 /** The repositories under test, empty, with the two principals known to them. */
@@ -27,10 +29,13 @@ export interface ArtifactWorld {
   readonly renders: ArtifactRenders;
   readonly comments: ArtifactComments;
   readonly tickets: ArtifactTickets;
+  readonly library: ArtifactLibrary;
   /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
   question(): Promise<string>;
   /** Closes a question, so a comment on its artifact no longer names it. */
   closeQuestion(questionId: string): Promise<void>;
+  /** Sets the time a version was recorded, so tests can put versions at exactly the same moment or at known ones. */
+  stampVersion(versionId: string, at: Date): Promise<void>;
   /** Makes a question `artifactPrincipals.first` asked about `ticket`, and answers its id. */
   questionAbout(ticket: string): Promise<string>;
 }
@@ -57,6 +62,7 @@ export class ArtifactFixtures {
       title: 'Login screen',
       kind: 'html',
       links: null,
+      audience: 'record',
       version: 1,
       widths: ['compact'],
       variants: [

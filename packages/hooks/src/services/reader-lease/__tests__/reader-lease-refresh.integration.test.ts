@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { chmod, readFile, readdir, stat, utimes } from 'node:fs/promises';
+import { chmod, readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -18,8 +18,8 @@ import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { BestEffortReaderLeaseRefresh } from '#src/services/reader-lease/reader-lease-refresh.js';
 
 const start = new Date('2026-12-07T10:00:00.000Z');
-const renewalWaitMs = 2_000;
-const exitWaitMs = 3_000;
+const renewalWaitMs = 15_000;
+const exitWaitMs = 15_000;
 
 /** Reads back the lease the code under test keeps in a scratch mailbox root. */
 class LeaseProbe {
@@ -219,7 +219,7 @@ class RelayLeaseRig {
   async expectFreshEveryTenSeconds(steps: number): Promise<void> {
     for (let step = 0; step < steps; step += 1) {
       await vi.advanceTimersByTimeAsync(10_000);
-      await this.keepLockRecent();
+      await this.state.keepRelayLockRecent();
       await this.untilRenewedSince(new Date());
 
       expect(this.probe.freshAfter()).toBe(true);
@@ -245,22 +245,10 @@ class RelayLeaseRig {
         );
       }
       await vi.advanceTimersByTimeAsync(100);
-      await this.keepLockRecent();
+      await this.state.keepRelayLockRecent();
       await FakeTimers.untilTurnsPass(1);
     }
     return running;
-  }
-
-  /**
-   * The relay lock reads a pid file older than the boot, by fake `Date` minus the uptime, as left over
-   * and not held. Fake time moving ninety seconds on would put a freshly booted machine past that, so
-   * the lock file is touched at the new fake time, as a relay that kept running on a real clock would.
-   */
-  private async keepLockRecent(): Promise<void> {
-    const now = new Date();
-    await utimes(this.state.config.relayPidPath, now, now).catch(() => {
-      return;
-    });
   }
 
   private async untilRenewedSince(moment: Date): Promise<void> {

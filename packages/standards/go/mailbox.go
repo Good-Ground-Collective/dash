@@ -109,6 +109,19 @@ func StatusFile(sessionDirectory, artifactID string, version int) (string, error
 	return filepath.Join(sessionDirectory, "inbox", fmt.Sprintf("%s.v%d.status.json", artifactID, version)), nil
 }
 
+// RefusedArtifactFile is the record of Dash's refusal of one version of an
+// artifact, a dot-file in the artifacts folder so nothing reads it as content.
+func RefusedArtifactFile(sessionDirectory, artifactID string, version int) (string, error) {
+	if !fileIDPattern.MatchString(artifactID) {
+		return "", fmt.Errorf("%w: artifact id %q", ErrInvalidMailboxID, artifactID)
+	}
+	if version < 1 {
+		return "", fmt.Errorf("%w: artifact version %d", ErrInvalidMailboxID, version)
+	}
+
+	return filepath.Join(ArtifactsDirectory(sessionDirectory), fmt.Sprintf(".%s.v%d.refused.json", artifactID, version)), nil
+}
+
 // ArtifactsDirectory is the folder holding the content files an agent.artifact
 // references.
 func ArtifactsDirectory(sessionDirectory string) string {

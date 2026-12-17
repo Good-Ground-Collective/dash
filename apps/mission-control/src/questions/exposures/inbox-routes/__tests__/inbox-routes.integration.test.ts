@@ -5,6 +5,7 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { InboxWorld } from '#src/questions/__tests__/support/inbox/inbox-world.ts';
@@ -58,7 +59,7 @@ describe('GET /api/agents/:reporterName/inbox answers', () => {
 });
 
 describe('GET /api/agents/:reporterName/inbox artifact statuses', () => {
-  it('carries an accepted version as an artifact.status without problems', async () => {
+  it('carries an accepted version as an artifact.status with a link to its page and without problems', async () => {
     const artifactId = await world.scenario.sent();
 
     const [item, ...rest] = await world.inbox.items();
@@ -74,6 +75,7 @@ describe('GET /api/agents/:reporterName/inbox artifact statuses', () => {
           artifactId,
           artifactVersion: 1,
           state: 'accepted',
+          url: `${harnessWebOrigin}/artifacts/${artifactId}`,
           problems: [],
         },
       },

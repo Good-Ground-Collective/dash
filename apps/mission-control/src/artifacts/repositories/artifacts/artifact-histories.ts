@@ -52,6 +52,27 @@ export class ArtifactHistories {
     });
   }
 
+  /** The artifacts among `artifactIds`, each with its versions oldest first, the renders of those versions, and every question it is attached to. */
+  static async forArtifacts(props: {
+    executor: DatabaseExecutor;
+    artifactIds: string[];
+  }): Promise<ArtifactHistory[]> {
+    if (props.artifactIds.length === 0) {
+      return [];
+    }
+    const artifacts = await props.executor
+      .select()
+      .from(artifactTable)
+      .where(inArray(artifactTable.id, props.artifactIds))
+      .orderBy(asc(artifactTable.createdAt), asc(artifactTable.id));
+    const links = await ArtifactQuestionLinks.forArtifacts(props);
+    return ArtifactHistories.withVersions({
+      executor: props.executor,
+      artifacts,
+      links,
+    });
+  }
+
   /** The newest artifacts, at most `limit`, that accounts `ownerUserId` owns reported for one of `refs`, newest first, each with its versions and renders. An artifact is as its newest accepted version shows it: that version's `links.ticket`, or when it names none the ticket of the newest question it is attached to that names one, and the time that version was recorded. An artifact with no accepted version is left out. */
   static async forTicketRefs(props: {
     executor: DatabaseExecutor;

@@ -5,6 +5,7 @@ import { InMemoryArtifactObjects } from '#src/artifacts/__tests__/support/in-mem
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
 import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
 import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
+import { InMemoryArtifactLibrary } from '#src/artifacts/__tests__/support/library/in-memory-artifact-library.ts';
 import type { ArtifactWorld } from '#src/artifacts/__tests__/support/artifact-world.ts';
 
 /** The artifact repositories held in memory. */
@@ -19,6 +20,14 @@ export class InMemoryArtifactWorld implements ArtifactWorld {
   });
 
   readonly tickets = new InMemoryArtifactTickets({ artifacts: this.artifacts });
+
+  readonly library = new InMemoryArtifactLibrary({
+    artifacts: this.artifacts,
+  });
+
+  async stampVersion(versionId: string, at: Date): Promise<void> {
+    this.artifacts.stampVersion(versionId, at);
+  }
 
   async question(): Promise<string> {
     const id = randomUUID();

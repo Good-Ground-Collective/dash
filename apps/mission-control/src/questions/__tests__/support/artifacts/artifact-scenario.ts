@@ -84,6 +84,7 @@ export class ArtifactScenario {
       title: 'Login screen',
       kind: 'html',
       links: null,
+      audience: 'record',
       version: 1,
       widths: ['compact'],
       variants: ['a', 'b'].map((key) => ({

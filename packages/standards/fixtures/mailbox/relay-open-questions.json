@@ -1,0 +1,9 @@
+{
+  "questionIds": ["0b6f2a3e-5c1d-4e8a-9f27-3d4c5b6a7e81"],
+  "pendingAckIds": ["1c7a3b4f-6d2e-4f9b-8a38-4e5d6c7b8f92"],
+  "openedAtMs": { "0b6f2a3e-5c1d-4e8a-9f27-3d4c5b6a7e81": 1796385000000 },
+  "awaitingVerdicts": {
+    "2d8b4c5a-7e3f-4a0c-9b49-5f6e7d8c9a03.v2": 1796385540000,
+    "3e9c5d6b-8f40-4b1d-8c5a-607f8e9dab14.v1": 1796385420000
+  }
+}

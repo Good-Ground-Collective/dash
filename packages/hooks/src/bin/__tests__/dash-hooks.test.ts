@@ -2,13 +2,13 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeCollector } from '#src/__tests__/support/fake-collector.js';
 import { FakeIngest } from '#src/__tests__/support/fake-ingest.js';
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 
@@ -108,27 +108,25 @@ describe('dash-hooks relay mailbox', () => {
         },
       });
 
-      for (let waited = 0; waited < 10_000; waited += 10) {
-        if (ingest.mailboxIds.length > 0) {
-          break;
-        }
-        await sleep(10);
-      }
-      while (
-        await stat(file).then(
-          () => true,
-          () => false,
-        )
-      ) {
-        await sleep(10);
-      }
+      await RealWait.until(
+        () => ingest.mailboxIds.length > 0,
+        'the relay to deliver the envelope',
+      );
+      await RealWait.until(
+        async () =>
+          !(await stat(file).then(
+            () => true,
+            () => false,
+          )),
+        'the relay to remove the delivered envelope',
+      );
 
       expect(ingest.mailboxIds).toEqual(['q-1']);
       expect(ingest.stored).toEqual([]);
     } finally {
       await ingest.stop();
     }
-  }, 15_000);
+  });
 });
 
 describe('dash-hooks relay', () => {
@@ -147,22 +145,22 @@ describe('dash-hooks relay', () => {
         env: HookProcess.relayEnv(ingest.url),
       });
 
-      let relayRunning = true;
-      for (let waited = 0; waited < 10_000 && relayRunning; waited += 10) {
-        await sleep(10);
-        relayRunning = await stat(state.config.relayPidPath).then(
-          () => true,
-          () => ingest.stored.length === 0,
-        );
-      }
+      await RealWait.until(
+        async () =>
+          ingest.stored.length > 0 &&
+          !(await stat(state.config.relayPidPath).then(
+            () => true,
+            () => false,
+          )),
+        'the relay to deliver the heartbeat and exit',
+      );
 
-      expect(relayRunning).toBe(false);
       expect(ingest.seqs()).toEqual([0]);
       expect(await state.relayLog()).toBe('');
     } finally {
       await ingest.stop();
     }
-  }, 15_000);
+  });
 
   it('loses nothing and stores nothing twice when the relay is killed mid-send', async () => {
     const ingest = await FakeIngest.start();
@@ -193,7 +191,7 @@ describe('dash-hooks relay', () => {
     } finally {
       await ingest.stop();
     }
-  }, 15_000);
+  });
 });
 
 /** A hooks.json with a tee section, a fake Dash and a fake extra upstream, and what it takes to find the detached tee afterwards. */
@@ -222,25 +220,23 @@ class TeeSetup {
   }
 
   /** Exports until the tee a hook started is listening, and returns its answer. */
-  async exportWhenListening(): Promise<Response | undefined> {
-    for (let waited = 0; waited < 10_000; waited += 100) {
-      await sleep(100);
-      const answer = await fetch(`http://127.0.0.1:${this.port}/v1/metrics`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-protobuf' },
-        body: new Uint8Array(this.metrics),
-      }).catch(() => undefined);
-      if (answer !== undefined) {
-        return answer;
-      }
-    }
-    return undefined;
+  async exportWhenListening(): Promise<Response> {
+    return RealWait.untilFound(
+      () =>
+        fetch(`http://127.0.0.1:${this.port}/v1/metrics`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-protobuf' },
+          body: new Uint8Array(this.metrics),
+        }).catch(() => undefined),
+      'the tee a hook started to listen',
+    );
   }
 
   async untilDelivered(): Promise<void> {
-    for (let waited = 0; waited < 5_000 && !this.delivered(); waited += 50) {
-      await sleep(50);
-    }
+    await RealWait.until(
+      () => this.delivered(),
+      'the tee to deliver the metrics',
+    );
   }
 
   delivered(): boolean {
@@ -308,11 +304,11 @@ describe('dash-hooks tee', () => {
       const answer = await setup.exportWhenListening();
       await setup.untilDelivered();
 
-      expect(answer?.status).toBe(200);
+      expect(answer.status).toBe(200);
       expect(setup.other.requests[0]?.body.equals(setup.metrics)).toBe(true);
       expect(setup.dashBody()?.equals(setup.metrics)).toBe(true);
     } finally {
       await setup.stop(state.config.teePidPath);
     }
-  }, 20_000);
+  });
 });

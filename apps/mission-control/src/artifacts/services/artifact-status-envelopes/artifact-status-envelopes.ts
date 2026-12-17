@@ -25,8 +25,8 @@ export class ArtifactStatusEnvelopes {
     });
   }
 
-  /** The verdict as an envelope stamped with when its version arrived, so rebuilding it gives the same envelope. Problems beyond the first 20 are dropped, and messages are cut to the length the standards allow. */
-  static of(record: ArtifactStatusRecord): ArtifactStatus {
+  /** The verdict as an envelope stamped with when its version arrived, so rebuilding it gives the same envelope. An accepted version carries `url`, its artifact's page under `webOrigin`; a rejected one has no page to link to. Problems beyond the first 20 are dropped, and messages are cut to the length the standards allow. */
+  static of(record: ArtifactStatusRecord, webOrigin: string): ArtifactStatus {
     return artifactStatus.schema.parse({
       schemaVersion: artifactStatus.version,
       kind: artifactStatus.kind,
@@ -37,9 +37,14 @@ export class ArtifactStatusEnvelopes {
         artifactId: record.artifactId,
         artifactVersion: record.version,
         state: record.state,
+        url:
+          record.state === 'accepted'
+            ? new URL(`/artifacts/${record.artifactId}`, webOrigin).toString()
+            : undefined,
         problems: record.problems.slice(0, mostProblems).map((problem) => ({
           code: problem.code,
           message: problem.message.slice(0, longestProblemMessage),
+          width: problem.width,
         })),
       },
     });

@@ -26,6 +26,7 @@ export const artifactUsage = `dash-hooks artifact [<file>] --kind html|image|mar
                      [--variant <key>=<label>=<file> ...]
                      [--artifact <artifactId>] [--addresses <commentId,...>]
                      [--repository <owner/name>] [--branch <name>] [--ticket <ref>] [--pull-request <ref>]
+                     [--epic <ref>] [--initiative <ref>]
                      [--session <id>]
 
 Hands a file to Dash. Give one <file>, or up to four --variant options to compare alternatives.
@@ -125,6 +126,8 @@ export class ArtifactCommand {
           branch: { type: 'string' },
           ticket: { type: 'string' },
           'pull-request': { type: 'string' },
+          epic: { type: 'string' },
+          initiative: { type: 'string' },
         },
       });
 
@@ -145,12 +148,7 @@ export class ArtifactCommand {
           }),
           artifactId: values.artifact,
           addresses: values.addresses,
-          links: {
-            repository: values.repository,
-            branch: values.branch,
-            ticket: values.ticket,
-            pullRequest: values['pull-request'],
-          },
+          links: ArtifactCommand.links(values),
         }),
       };
     } catch (cause) {
@@ -164,6 +162,24 @@ export class ArtifactCommand {
             : 'Unrecognised arguments',
       });
     }
+  }
+
+  private static links(values: {
+    repository?: string;
+    branch?: string;
+    ticket?: string;
+    epic?: string;
+    initiative?: string;
+    'pull-request'?: string;
+  }) {
+    return {
+      repository: values.repository,
+      branch: values.branch,
+      ticket: values.ticket,
+      epic: values.epic,
+      initiative: values.initiative,
+      pullRequest: values['pull-request'],
+    };
   }
 
   private static variants(props: {

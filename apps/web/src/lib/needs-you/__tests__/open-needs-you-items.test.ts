@@ -124,3 +124,41 @@ describe('OpenNeedsYouItems for mentions', () => {
     expect(open.items).toEqual([older, urgentLater, urgent, calm, due]);
   });
 });
+
+describe('OpenNeedsYouItems for artifacts to look at', () => {
+  it('lists artifacts to look at after every other kind, newest first among themselves', () => {
+    const olderCard = SampleNeedsYouItems.artifactToLookAt({
+      id: 'aaaaaaaa-0000-4000-8000-000000000031',
+      openedAt: '2026-11-27T12:20:00.000Z',
+    });
+    const newerCard = SampleNeedsYouItems.artifactToLookAt({
+      id: 'aaaaaaaa-0000-4000-8000-000000000032',
+      openedAt: '2026-11-27T12:30:00.000Z',
+    });
+    const mention = SampleNeedsYouItems.mention({
+      id: 'aaaaaaaa-0000-4000-8000-000000000033',
+      openedAt: '2026-11-27T11:00:00.000Z',
+    });
+    const jira = SampleNeedsYouItems.jiraDue({
+      id: 'aaaaaaaa-0000-4000-8000-000000000034',
+      openedAt: '2026-11-27T11:00:00.000Z',
+      dueDate: '2026-12-01',
+    });
+
+    const open = OpenNeedsYouItems.of([
+      olderCard,
+      jira,
+      newerCard,
+      mention,
+      older,
+    ]);
+
+    expect(open.items.map(({ id }) => id)).toEqual([
+      older.id,
+      mention.id,
+      jira.id,
+      newerCard.id,
+      olderCard.id,
+    ]);
+  });
+});

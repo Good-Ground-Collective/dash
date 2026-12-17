@@ -209,22 +209,56 @@ export const mentionNeedsYouItemSchema = z.object({
     ),
 });
 
-/** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. `needs-you.resolved` also means the item is no longer in this person's Needs you: a request the person dismissed, which stays open for its agent, arrives under it with `resolvedAt` `null`. */
+/** An artifact an agent made for the person without asking anything, which Needs you lists quietly after everything else and does not count. */
+export const artifactToLookAtNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('artifact_to_look_at'),
+  artifactId: z
+    .uuid()
+    .describe('The artifact its page is `/artifacts/:artifactId`.'),
+  title: z
+    .string()
+    .describe(
+      'The artifact’s title, as the agent wrote it, so it is untrusted text to show as plain text.',
+    ),
+  thumbnailUrl: z
+    .string()
+    .nullable()
+    .describe('The artifact’s thumbnail. `null` until one is rendered.'),
+  agentName: z
+    .string()
+    .describe(
+      'The agent that made the artifact, so it is untrusted text to show as plain text.',
+    ),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the person opened the artifact or dismissed the card. `null` while it is open.',
+    ),
+});
+
+/** Something waiting on a person, or an artifact for them to look at, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. `needs-you.resolved` also means the item is no longer in this person's Needs you: a request the person dismissed, which stays open for its agent, arrives under it with `resolvedAt` `null`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,
   jiraDueNeedsYouItemSchema,
   majorBreakNeedsYouItemSchema,
   mentionNeedsYouItemSchema,
+  artifactToLookAtNeedsYouItemSchema,
 ]);
 
-/** `GET /api/needs-you` on Mission Control. */
+/** An item as Mission Control sent it, of any kind. `KnownNeedsYouItems` reads it as a `NeedsYouItem` when this build knows its kind. */
+export const rawNeedsYouItemSchema = z.looseObject({ kind: z.string() });
+
+/** `GET /api/needs-you` on Mission Control. Each item is read on its own by `KnownNeedsYouItems`, because an item of a kind this build does not know must not stop the others from showing. */
 export const needsYouItemsSchema = z.object({
   items: z
-    .array(needsYouItemSchema)
+    .array(rawNeedsYouItemSchema)
     .describe('Open items, newest first, at most the 100 newest.'),
 });
 
+export type RawNeedsYouItem = z.infer<typeof rawNeedsYouItemSchema>;
 export type NeedsYouQuestion = z.infer<typeof needsYouQuestionSchema>;
 export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
 export type ObjectiveNeedsYouItem = z.infer<typeof objectiveNeedsYouItemSchema>;
@@ -233,4 +267,7 @@ export type MajorBreakNeedsYouItem = z.infer<
   typeof majorBreakNeedsYouItemSchema
 >;
 export type MentionNeedsYouItem = z.infer<typeof mentionNeedsYouItemSchema>;
+export type ArtifactToLookAtNeedsYouItem = z.infer<
+  typeof artifactToLookAtNeedsYouItemSchema
+>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;

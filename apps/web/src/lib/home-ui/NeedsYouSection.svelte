@@ -10,6 +10,7 @@
   const selection = getNeedsYouSelection();
 
   let entries = $derived(selection.current.items);
+  let toLookAt = $derived(selection.current.toLookAt);
   let now = $state(new Date());
 
   onMount(() =>
@@ -33,6 +34,17 @@
     <p class="empty">Nothing needs you</p>
   {/if}
 </HomeSection>
+
+{#if toLookAt.length > 0}
+  <HomeSection id="to-look-at-title" title="To look at">
+    {#snippet aside()}Nothing is waiting on you here, so these aren’t counted{/snippet}
+    <ul class="rows">
+      {#each toLookAt as item (item.id)}
+        <NeedsYouItemRow {item} {now} where={null} />
+      {/each}
+    </ul>
+  </HomeSection>
+{/if}
 
 <style>
   .empty {

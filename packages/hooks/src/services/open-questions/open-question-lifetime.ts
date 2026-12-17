@@ -6,3 +6,6 @@ export const awaitMarginMs = 300_000;
 
 /** How long a question stays open without an answer: past this no agent can still be waiting for it. */
 export const openQuestionLifetimeMs = awaitTimeoutMs + awaitMarginMs;
+
+/** How long an artifact is awaited for its verdict. Most verdicts take seconds, so waiting as long as for a question would mean polling quickly for an hour after one verdict was lost. A verdict that comes later is still written and acknowledged. */
+export const awaitVerdictLifetimeMs = 120_000;

@@ -13,6 +13,9 @@ export const agentArtifactKinds = [
   'mermaid',
 ] as const;
 
+/** Who an artifact is for: an open string, so a value Dash doesn't know yet is accepted. */
+export const agentArtifactAudience = z.string().min(1).max(64).optional();
+
 /** The widths an artifact is designed for: a phone-width column or a full-width pane. */
 export const agentArtifactWidths = ['compact', 'wide'] as const;
 
@@ -27,10 +30,54 @@ export const agentArtifactMediaTypes = [
   'image/svg+xml',
 ] as const;
 
+/** One alternative of an artifact, with its content referenced by hash. */
+export const agentArtifactVariant = z.object({
+  key: z
+    .string()
+    .min(1)
+    .max(32)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .describe(
+      'Names the variant. Unique within the message; consumers check this.',
+    ),
+  label: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe('The variant as labelled for a reader.'),
+  description: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe('How this variant differs from the others.'),
+  content: z
+    .object({
+      sha256: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .describe(
+          'Names the content file under the session mailbox `artifacts/` folder. A consumer verifies it against the bytes.',
+        ),
+      bytes: z
+        .number()
+        .int()
+        .min(1)
+        .max(2097152)
+        .describe('The size of the content in bytes.'),
+      mediaType: z
+        .enum(agentArtifactMediaTypes)
+        .describe(
+          'The content type. Must agree with `kind`; consumers check this.',
+        ),
+    })
+    .describe('The content, referenced by hash.'),
+});
+
 /** One version of one artifact an agent hands Dash to look at. The content travels beside the envelope, never inside it. */
 export const agentArtifact = new MessageDefinition({
   kind: 'agent.artifact',
-  version: '1.1',
+  version: '1.2',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that made the artifact.',
@@ -75,51 +122,11 @@ export const agentArtifact = new MessageDefinition({
       .describe(
         'Where the artifact comes from, so a reader can join it to a ticket or pull request.',
       ),
+    audience: agentArtifactAudience.describe(
+      'Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. An open string: any other value is accepted and treated as `record`.',
+    ),
     variants: z
-      .array(
-        z.object({
-          key: z
-            .string()
-            .min(1)
-            .max(32)
-            .regex(/^[A-Za-z0-9_-]+$/)
-            .describe(
-              'Names the variant. Unique within the message; consumers check this.',
-            ),
-          label: z
-            .string()
-            .min(1)
-            .max(200)
-            .describe('The variant as labelled for a reader.'),
-          description: z
-            .string()
-            .min(1)
-            .max(500)
-            .optional()
-            .describe('How this variant differs from the others.'),
-          content: z
-            .object({
-              sha256: z
-                .string()
-                .regex(/^[0-9a-f]{64}$/)
-                .describe(
-                  'Names the content file under the session mailbox `artifacts/` folder. A consumer verifies it against the bytes.',
-                ),
-              bytes: z
-                .number()
-                .int()
-                .min(1)
-                .max(2097152)
-                .describe('The size of the content in bytes.'),
-              mediaType: z
-                .enum(agentArtifactMediaTypes)
-                .describe(
-                  'The content type. Must agree with `kind`; consumers check this.',
-                ),
-            })
-            .describe('The content, referenced by hash.'),
-        }),
-      )
+      .array(agentArtifactVariant)
       .min(1)
       .max(4)
       .describe('One to four alternatives of the artifact to compare.'),

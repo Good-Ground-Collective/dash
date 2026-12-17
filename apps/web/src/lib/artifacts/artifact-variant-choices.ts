@@ -18,7 +18,7 @@ export interface ArtifactVariantRef {
 export class ArtifactVariantChoices {
   /** The first option that names the variant, `null` when the question has none. */
   static find(
-    ask: NeedsYouAsk,
+    ask: Pick<NeedsYouAsk, 'questions'>,
     ref: ArtifactVariantRef,
   ): ArtifactVariantChoice | null {
     for (const [block, question] of ask.questions.entries()) {

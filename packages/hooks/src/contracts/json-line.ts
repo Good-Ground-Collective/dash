@@ -5,7 +5,11 @@ export const jsonLineSchema = z.string().transform((line, context) => {
   try {
     return JSON.parse(line);
   } catch {
-    context.addIssue({ code: 'custom', message: 'Not a JSON line' });
+    context.addIssue({
+      code: 'custom',
+      message: 'Not a JSON line',
+      params: { notJson: true },
+    });
     return z.NEVER;
   }
 });

@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ZodError } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
+import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
+import { Wire } from '#lib/needs-you/__tests__/support/wire.ts';
 import { QuestionClosedAnswerError } from '#lib/questions/answering/sending/question-closed-answer-error.ts';
 
 const itemId = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -148,5 +151,95 @@ describe('HttpNeedsYou answer refused', () => {
 
     expect(error).toBeInstanceOf(MissionControlError);
     expect(error).toMatchObject({ status: 409, code: 'CONFLICT' });
+  });
+});
+
+const question = SampleNeedsYouItems.open({
+  id: 'aaaaaaaa-0000-4000-8000-000000000001',
+  openedAt: '2026-11-27T12:00:00.000Z',
+});
+
+describe('HttpNeedsYou listing items', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+    openedAt: '2026-11-27T12:05:00.000Z',
+  });
+
+  it('lists a card beside the other items, and skips an item of a kind it does not know', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({
+            items: [
+              { id: 'aaaaaaaa-0000-4000-8000-000000000042', kind: 'cake' },
+              JSON.parse(Wire.frame(card)),
+              JSON.parse(Wire.frame(question)),
+            ],
+          }),
+      }).fetch,
+    });
+
+    const items = await needsYou.listOpen();
+
+    expect(items).toEqual([card, question]);
+    expect(warn).toHaveBeenCalledWith(
+      'Skipped a Needs you item of the unknown kind "cake"',
+    );
+  });
+
+  it('rejects the whole list when an item has no kind to judge it by', async () => {
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: new RecordingFetch({
+        response: () => Response.json({ items: [{ id: 'x' }] }),
+      }).fetch,
+    });
+
+    await expect(needsYou.listOpen()).rejects.toBeInstanceOf(ZodError);
+  });
+});
+
+describe('HttpNeedsYou dismissing an artifact to look at', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+    openedAt: '2026-11-27T12:05:00.000Z',
+  });
+
+  it('dismisses a card with a POST to the item’s dismiss address and credentials', async () => {
+    const recording = new RecordingFetch({
+      response: () => Response.json(JSON.parse(Wire.frame(card))),
+    });
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: recording.fetch,
+    });
+
+    await needsYou.dismissArtifactCard({ id: card.id });
+
+    expect(recording.calls[0]?.url).toBe(
+      `https://api.example.test/mc/api/needs-you/${card.id}/dismiss`,
+    );
+    expect(recording.calls[0]?.init?.method).toBe('POST');
+    expect(recording.calls[0]?.init?.credentials).toBe('include');
+  });
+
+  it('rejects with Mission Control’s refusal when it refuses to dismiss a card', async () => {
+    const needsYou = new HttpNeedsYou({
+      baseUrl: 'https://api.example.test/mc',
+      fetch: new RecordingFetch({
+        response: () =>
+          Response.json({ code: 'NEEDS_YOU_ITEM_NOT_FOUND' }, { status: 404 }),
+      }).fetch,
+    });
+
+    await expect(
+      needsYou.dismissArtifactCard({ id: card.id }),
+    ).rejects.toMatchObject({ status: 404, code: 'NEEDS_YOU_ITEM_NOT_FOUND' });
   });
 });
