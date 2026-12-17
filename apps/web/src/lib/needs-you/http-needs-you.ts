@@ -37,7 +37,7 @@ export type HttpNeedsYouProps = z.input<typeof httpNeedsYouPropsSchema>;
 
 /** What is waiting on the signed-in person. */
 export interface NeedsYouReads {
-  /** Open items, newest first, at most the 100 newest. Rejects with a `MissionControlError` when signed out. */
+  /** Open items, newest first, at most the 100 newest. An item of a kind this build does not know is left out and logged, so the rest still list; a malformed item of a known kind, or an item with no kind, rejects the whole read. Rejects with a `MissionControlError` when signed out. */
   listOpen(): Promise<NeedsYouItem[]>;
 }
 

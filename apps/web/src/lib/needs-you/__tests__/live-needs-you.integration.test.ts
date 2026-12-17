@@ -23,6 +23,12 @@ const other = SampleNeedsYouItems.open({
   openedAt: '2026-11-27T12:00:00.000Z',
 });
 
+const card = SampleNeedsYouItems.artifactToLookAt({
+  id: 'aaaaaaaa-0000-4000-8000-000000000041',
+  openedAt: '2026-11-27T12:05:00.000Z',
+  artifactId: 'f0000000-0000-4000-8000-000000000009',
+});
+
 class Cards {
   static of(item: typeof asking, questionId: string): OpenQuestion {
     const ask = item.asks.find((entry) => entry.questionId === questionId);
@@ -87,6 +93,7 @@ describe('LiveNeedsYou answer during a resync', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('replays an answer accepted during the last read, so its question stays gone', async () => {
@@ -147,6 +154,7 @@ describe('LiveNeedsYou artifact comments', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('re-reads the open items when the comments of an artifact on an open question change', async () => {
@@ -199,6 +207,7 @@ describe('LiveNeedsYou new artifact version', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('updates the same item in place when Mission Control announces the question again', () => {
@@ -223,12 +232,6 @@ describe('LiveNeedsYou new artifact version', () => {
 });
 
 describe('LiveNeedsYou artifacts to look at', () => {
-  const card = SampleNeedsYouItems.artifactToLookAt({
-    id: 'aaaaaaaa-0000-4000-8000-000000000041',
-    openedAt: '2026-11-27T12:05:00.000Z',
-    artifactId: 'f0000000-0000-4000-8000-000000000009',
-  });
-
   it('asks Mission Control to dismiss a card and drops it at once', async () => {
     const { feed, dismissals } = Following.of({ initial: [other, card] });
 
@@ -251,52 +254,6 @@ describe('LiveNeedsYou artifacts to look at', () => {
 });
 
 describe('LiveNeedsYou artifacts opened', () => {
-  const card = SampleNeedsYouItems.artifactToLookAt({
-    id: 'aaaaaaaa-0000-4000-8000-000000000041',
-    openedAt: '2026-11-27T12:05:00.000Z',
-    artifactId: 'f0000000-0000-4000-8000-000000000009',
-  });
-
-  it('marks an opened artifact as seen with a dismiss request, and its card goes away', async () => {
-    const { feed, dismissals } = Following.of({ initial: [other, card] });
-
-    await feed.artifactOpened({ artifactId: card.artifactId });
-
-    expect(dismissals.artifactCardsRequested).toEqual([card.id]);
-    expect(feed.items.map((item) => item.id)).toEqual([other.id]);
-  });
-
-  it('sends nothing when the opened artifact has no card', async () => {
-    const { feed, dismissals } = Following.of({ initial: [other, card] });
-
-    await feed.artifactOpened({
-      artifactId: 'f0000000-0000-4000-8000-000000000010',
-    });
-
-    expect(dismissals.artifactCardsRequested).toEqual([]);
-    expect(feed.items.map((item) => item.id)).toEqual([other.id, card.id]);
-  });
-
-  it('keeps the card and logs when marking the artifact as seen fails', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { feed, dismissals } = Following.of({ initial: [card] });
-    dismissals.failure = new Error('Mission Control is down');
-
-    await feed.artifactOpened({ artifactId: card.artifactId });
-
-    expect(feed.items).toEqual([card]);
-    expect(warn).toHaveBeenCalledWith(
-      'Mission Control did not mark the artifact as seen: Error: Mission Control is down',
-    );
-  });
-});
-
-describe('LiveNeedsYou events of an unknown kind', () => {
-  const card = SampleNeedsYouItems.artifactToLookAt({
-    id: 'aaaaaaaa-0000-4000-8000-000000000041',
-    openedAt: '2026-11-27T12:05:00.000Z',
-  });
-
   beforeEach(() => {
     FakeEventSource.INSTANCES = [];
     vi.stubGlobal('EventSource', FakeEventSource);
@@ -306,10 +263,67 @@ describe('LiveNeedsYou events of an unknown kind', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('marks a card that arrives while the page is open as seen, with one request', async () => {
+    const { feed, dismissals } = Following.of({ initial: [] });
+    feed.start();
+    feed.watchArtifactOpen({ artifactId: card.artifactId });
+    await Following.flush();
+    expect(dismissals.artifactCardsRequested).toEqual([]);
+
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: Wire.frame(card),
+    });
+    await Following.flush();
+
+    expect(dismissals.artifactCardsRequested).toEqual([card.id]);
+    expect(feed.items).toEqual([]);
+  });
+
+  it('keeps the card, logs once and does not ask again when marking the artifact as seen fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { feed, dismissals } = Following.of({ initial: [] });
+    dismissals.failure = new Error('Mission Control is down');
+    feed.start();
+    feed.watchArtifactOpen({ artifactId: card.artifactId });
+
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: Wire.frame(card),
+    });
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: Wire.frame(other),
+    });
+    await Following.flush();
+
+    expect(dismissals.artifactCardsRequested).toEqual([card.id]);
+    expect(feed.items.map((item) => item.id)).toEqual([other.id, card.id]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'Mission Control did not mark the artifact as seen: Error: Mission Control is down',
+    );
+  });
+});
+
+describe('LiveNeedsYou events of an unknown kind', () => {
+  beforeEach(() => {
+    FakeEventSource.INSTANCES = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('skips an event of an unknown kind and still applies the events around it', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { feed } = Following.of({ initial: [] });
     feed.start();
 
@@ -327,5 +341,9 @@ describe('LiveNeedsYou events of an unknown kind', () => {
     });
 
     expect(feed.items.map((item) => item.id)).toEqual([other.id, card.id]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'Ignored a malformed needs-you.opened event',
+    );
   });
 });

@@ -66,7 +66,7 @@ class RenderedRow {
       dismiss: async () => {},
       dismissMention: async () => {},
       dismissArtifactCard: async () => {},
-      artifactOpened: async () => {},
+      watchArtifactOpen: () => () => {},
       answer: async () => {},
       start: () => () => {},
     };

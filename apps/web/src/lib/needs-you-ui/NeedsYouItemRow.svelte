@@ -21,7 +21,7 @@
     void now;
     return RelativeTime.since(item.openedAt);
   });
-  let spriteSize = $derived(item.kind === 'artifact_to_look_at' ? 48 : 32);
+  let markSize = $derived(item.kind === 'artifact_to_look_at' ? 48 : 32);
   const preference = getSummaryPreference();
 
   let said = $derived(
@@ -44,7 +44,7 @@
 </script>
 
 <li class="item">
-  <NeedsYouItemMark {item} size={spriteSize} />
+  <NeedsYouItemMark {item} size={markSize} />
   <div class="body">
     <p class="pill-line">
       <span class="pill" data-quiet={item.kind === 'artifact_to_look_at'}>

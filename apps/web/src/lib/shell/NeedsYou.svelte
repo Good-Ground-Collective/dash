@@ -6,9 +6,9 @@
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import { NeedsYouPanelLink } from '#lib/needs-you/needs-you-panel-link.ts';
   import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
-  import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
+  import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();

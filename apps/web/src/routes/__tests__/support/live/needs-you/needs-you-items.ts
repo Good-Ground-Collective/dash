@@ -1,9 +1,7 @@
 import {
   StubArtifactCardItems,
   type StubArtifactToLookAtNeedsYouItem,
-  type StubUnknownKindNeedsYouItem,
 } from './item-kinds/stub-artifact-card-items.ts';
-import { StubAskItems, type StubNeedsYouAsk } from './stub-ask-items.ts';
 import {
   StubJiraItems,
   type StubJiraDueNeedsYouItem,
@@ -12,6 +10,11 @@ import {
   StubMentionItems,
   type StubMentionNeedsYouItem,
 } from './item-kinds/stub-mention-items.ts';
+import {
+  StubUnknownKindItems,
+  type StubUnknownKindNeedsYouItem,
+} from './item-kinds/stub-unknown-kind-items.ts';
+import { StubAskItems, type StubNeedsYouAsk } from './stub-ask-items.ts';
 
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 
@@ -109,6 +112,7 @@ export class NeedsYouItems {
     'mention-calm',
     'mention-urgent',
     ...StubArtifactCardItems.NAMES,
+    ...StubUnknownKindItems.NAMES,
     ...StubAskItems.NAMES,
   ] as const;
 
@@ -185,6 +189,9 @@ export class NeedsYouItems {
     }
     if (StubArtifactCardItems.isName(name)) {
       return StubArtifactCardItems.named({ name, ...props });
+    }
+    if (StubUnknownKindItems.isName(name)) {
+      return StubUnknownKindItems.named(props);
     }
     if (StubAskItems.isName(name)) {
       return StubAskItems.named(name, props);

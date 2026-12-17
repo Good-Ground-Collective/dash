@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ZodError } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpNeedsYou } from '#lib/needs-you/http-needs-you.ts';
 import { SampleNeedsYouItems } from '#lib/needs-you/__tests__/support/sample-needs-you-items.ts';
@@ -158,7 +159,11 @@ const question = SampleNeedsYouItems.open({
   openedAt: '2026-11-27T12:00:00.000Z',
 });
 
-describe('HttpNeedsYou artifacts to look at', () => {
+describe('HttpNeedsYou listing items', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const card = SampleNeedsYouItems.artifactToLookAt({
     id: 'aaaaaaaa-0000-4000-8000-000000000041',
     openedAt: '2026-11-27T12:05:00.000Z',
@@ -196,7 +201,7 @@ describe('HttpNeedsYou artifacts to look at', () => {
       }).fetch,
     });
 
-    await expect(needsYou.listOpen()).rejects.toThrow();
+    await expect(needsYou.listOpen()).rejects.toBeInstanceOf(ZodError);
   });
 });
 
@@ -235,6 +240,6 @@ describe('HttpNeedsYou dismissing an artifact to look at', () => {
 
     await expect(
       needsYou.dismissArtifactCard({ id: card.id }),
-    ).rejects.toBeInstanceOf(MissionControlError);
+    ).rejects.toMatchObject({ status: 404, code: 'NEEDS_YOU_ITEM_NOT_FOUND' });
   });
 });

@@ -21,8 +21,8 @@
   } from '#lib/artifacts/studio/studio-view-model.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
-  import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import ArtifactPageBar from '#lib/artifacts-ui/library/ArtifactPageBar.svelte';
   import StudioNoteField from '#lib/artifacts-ui/studio/StudioNoteField.svelte';
   import StudioStage from '#lib/artifacts-ui/studio/StudioStage.svelte';
@@ -118,9 +118,7 @@
     comments.clearCommentFailure();
   });
 
-  onMount(() => {
-    void needsYou.artifactOpened({ artifactId: detail.artifactId });
-  });
+  $effect(() => needsYou.watchArtifactOpen({ artifactId: detail.artifactId }));
 
   onMount(() =>
     new ClockRefresh({

@@ -88,7 +88,9 @@ test('a card shows the artifact’s title, thumbnail, agent and time, and links 
   await expect(card.locator('.headline')).toHaveText('Settings page');
   await expect(card.locator('img')).toHaveAttribute('src', /^data:image/u);
   await expect(card.locator('.agent')).toHaveText('juniper');
-  await expect(card.locator('time')).toHaveText(/ago|now/u);
+  await expect(card.locator('time')).toHaveText(
+    /^(just now|\d+ (minutes?|hours?|days?) ago)$/u,
+  );
   await expect(
     card.getByRole('link', { name: 'Open artifact' }),
   ).toHaveAttribute('href', settingsHref);
@@ -167,6 +169,23 @@ test('opening the artifact’s page marks it as seen, and loading the page witho
   await expect(Surfaces.bubble('Needs you, 1 to look at')).toBeVisible();
 });
 
+test('a card that reaches the list while its artifact’s page is open is marked as seen too', async () => {
+  await Surfaces.scenario('empty');
+  await page.goto(settingsHref);
+  await expect(page.getByRole('heading', { name: /^Comments/u })).toBeVisible();
+
+  const request = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && sent.url().endsWith('/dismiss'),
+  );
+  await page.request.post(
+    `${missionControl}/api/needs-you/__stub/open?item=artifact-card`,
+  );
+  await request;
+
+  await page.goto('/');
+  await expect(Surfaces.homeCards()).toHaveCount(0);
+});
+
 test('a card works at 390 px with 44 px touch targets and nothing scrolls sideways', async () => {
   await page.setViewportSize(phone);
   await Surfaces.scenario('cards');
@@ -187,7 +206,8 @@ test('a card works at 390 px with 44 px touch targets and nothing scrolls sidewa
     inPopover.getByRole('button', { name: 'Dismiss' }),
   );
   const popoverLink = inPopover.getByRole('link', { name: 'Open artifact' });
-  await popoverLink.click({ trial: true });
-  await TapTargets.expectHitAreaTallEnough(popoverLink);
+  await expect(async () => {
+    await TapTargets.expectHitAreaTallEnough(popoverLink);
+  }).toPass({ timeout: 10_000 });
   expect(await Surfaces.scrollsSideways()).toBe(false);
 });

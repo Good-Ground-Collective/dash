@@ -123,7 +123,9 @@ describe('OpenNeedsYouItems for mentions', () => {
 
     expect(open.items).toEqual([older, urgentLater, urgent, calm, due]);
   });
+});
 
+describe('OpenNeedsYouItems for artifacts to look at', () => {
   it('lists artifacts to look at after every other kind, newest first among themselves', () => {
     const olderCard = SampleNeedsYouItems.artifactToLookAt({
       id: 'aaaaaaaa-0000-4000-8000-000000000031',

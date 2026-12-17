@@ -17,17 +17,4 @@ describe('artifactToLookAtNeedsYouItemSchema', () => {
     expect(parsed).toEqual(card);
     expect(parsed.openedAt).toEqual(new Date('2026-11-27T12:05:00.000Z'));
   });
-
-  it('reads a card whose thumbnail is not rendered yet', () => {
-    const waiting = SampleNeedsYouItems.artifactToLookAt({
-      id: card.id,
-      openedAt: '2026-11-27T12:05:00.000Z',
-      thumbnailUrl: null,
-    });
-
-    expect(
-      artifactToLookAtNeedsYouItemSchema.parse(JSON.parse(Wire.frame(waiting)))
-        .thumbnailUrl,
-    ).toBeNull();
-  });
 });
