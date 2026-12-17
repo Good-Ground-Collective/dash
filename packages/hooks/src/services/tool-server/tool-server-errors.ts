@@ -46,12 +46,12 @@ export class OutsideArtifactFoldersError extends Error {
       props.homeOrAboveFolders.length === 0
         ? ''
         : ` Not counted, because it is the home folder or contains it: ${props.homeOrAboveFolders.join(', ')}.`;
-    const unknownHome = props.homeKnown
+    const homeNotKnownNote = props.homeKnown
       ? ''
       : ' The home folder of this machine is not known, so no folder counts.';
 
     super(
-      `${props.file}: publish_artifact publishes only files in the working folder, the git checkout it is in, or a temporary folder, and this file is in none of them. Allowed folders for this call: ${allowed}.${excluded}${unknownHome}`,
+      `${props.file}: publish_artifact publishes only files in the working folder, the git checkout it is in, or a temporary folder, and this file is in none of them. Allowed folders for this call: ${allowed}.${excluded}${homeNotKnownNote}`,
     );
     this.file = props.file;
     this.allowedFolders = props.allowedFolders;

@@ -70,7 +70,7 @@ class Checking {
     given: string;
     allowed?: string;
     notCounted?: string;
-    homeUnknown?: boolean;
+    homeKnown?: boolean;
   }) {
     return OutsideFoldersRefusal.message({
       allowed: `${project}, ${temporary}`,
@@ -266,7 +266,7 @@ describe('publish_artifact over stdio refusing a file outside the allowed folder
           `path: ${Checking.outside({
             given: `${project}/inside.html`,
             allowed: 'none',
-            homeUnknown: true,
+            homeKnown: false,
           })}`,
         ],
       }),

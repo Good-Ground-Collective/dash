@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LockReleaseFailure } from '#src/__tests__/support/lock-release-failure/lock-release-failure.js';
 import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
-import { ArtifactCommand } from '#src/cli/artifact-command.js';
-import { ArtifactPublishing } from '#src/cli/artifact-publishing.js';
+import { ArtifactCommand } from '#src/cli/artifact/artifact-command.js';
+import { ArtifactPublishing } from '#src/cli/artifact/artifact-publishing.js';
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import { artifactRequestSchema } from '#src/services/artifact-publisher/artifact-request.js';
 import { MailboxVerdictWaiter } from '#src/services/verdict-waiter/verdict-waiter.js';

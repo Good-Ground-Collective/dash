@@ -1,7 +1,7 @@
 import { ZodError, z } from 'zod';
 import { describe, expect, it } from 'vitest';
 
-import { ArtifactArguments } from '#src/cli/artifact-arguments.js';
+import { ArtifactArguments } from '#src/cli/artifact/artifact-arguments.js';
 import { ArtifactUsageError } from '#src/services/artifact-publisher/artifact-errors.js';
 
 describe('ArtifactArguments reading the files to publish', () => {

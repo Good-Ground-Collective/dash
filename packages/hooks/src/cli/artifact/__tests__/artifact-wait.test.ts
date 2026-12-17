@@ -6,7 +6,7 @@ import { ArtifactScratch } from '#src/__tests__/support/artifact-scratch/artifac
 import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
 import { VerdictFiles } from '#src/__tests__/support/verdict-files/verdict-files.js';
-import { ArtifactWait } from '#src/cli/artifact-wait.js';
+import { ArtifactWait } from '#src/cli/artifact/artifact-wait.js';
 import { ArtifactWaitConfig } from '#src/config/artifact-wait-config.js';
 import { MailboxArtifactPublisher } from '#src/services/artifact-publisher/artifact-publisher.js';
 import { MailboxVerdictWaiter } from '#src/services/verdict-waiter/verdict-waiter.js';

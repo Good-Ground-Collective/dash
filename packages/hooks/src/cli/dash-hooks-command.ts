@@ -166,7 +166,7 @@ export class DashHooksCommand {
     args: readonly string[],
   ): Promise<boolean> {
     if (args[0] === 'artifact') {
-      const artifact = await import('#src/cli/artifact-command.js');
+      const artifact = await import('#src/cli/artifact/artifact-command.js');
       await artifact.ArtifactCommand.main(args);
       return true;
     }

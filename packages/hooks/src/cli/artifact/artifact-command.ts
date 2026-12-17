@@ -3,9 +3,9 @@ import { parseArgs } from 'node:util';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { ZodError } from 'zod';
 
-import { ArtifactArguments } from '#src/cli/artifact-arguments.js';
-import { ArtifactPublishing } from '#src/cli/artifact-publishing.js';
-import { ArtifactWait } from '#src/cli/artifact-wait.js';
+import { ArtifactArguments } from '#src/cli/artifact/artifact-arguments.js';
+import { ArtifactPublishing } from '#src/cli/artifact/artifact-publishing.js';
+import { ArtifactWait } from '#src/cli/artifact/artifact-wait.js';
 import { ArtifactWaitConfig } from '#src/config/artifact-wait-config.js';
 import { AwaitConfig } from '#src/config/await-config.js';
 import {

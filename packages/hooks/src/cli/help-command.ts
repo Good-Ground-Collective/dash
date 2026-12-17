@@ -1,4 +1,4 @@
-import { artifactUsage } from '#src/cli/artifact-command.js';
+import { artifactUsage } from '#src/cli/artifact/artifact-command.js';
 
 /** `dash-hooks --help`: lists what the command does and how to run each subcommand a person or agent runs by hand. */
 export class HelpCommand {

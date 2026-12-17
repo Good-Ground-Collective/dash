@@ -135,19 +135,19 @@ describe('ArtifactSourceAllowance refusing a file', () => {
   });
 
   it('says when no folder counts because the home folder is not known', async () => {
-    const unknownHome = new ArtifactSourceAllowance({
+    const noHome = new ArtifactSourceAllowance({
       allowedFolders: [],
       homeOrAboveFolders: [],
       homeKnown: false,
     });
 
     await expect(
-      unknownHome.pathToRead({ given: 'a.html', resolved: '/x/a.html' }),
+      noHome.pathToRead({ given: 'a.html', resolved: '/x/a.html' }),
     ).rejects.toThrowError(
       OutsideFoldersRefusal.message({
         given: 'a.html',
         allowed: 'none',
-        homeUnknown: true,
+        homeKnown: false,
       }),
     );
   });

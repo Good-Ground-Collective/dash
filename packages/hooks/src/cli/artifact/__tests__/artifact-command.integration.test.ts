@@ -17,7 +17,7 @@ afterEach(async () => {
 describe('dash-hooks artifact outside the folders publish_artifact is limited to', () => {
   it('publishes a file from the package folder, as a shell command under the normal permission rules', async () => {
     const readme = fileURLToPath(
-      new URL('../../../README.md', import.meta.url),
+      new URL('../../../../README.md', import.meta.url),
     );
 
     const result = await scratch.runCommand({
