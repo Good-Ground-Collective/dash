@@ -2,7 +2,10 @@ import { StoredArtifactRenderPlanning } from '#src/artifacts/services/artifact-r
 import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
 import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
 import type { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
-import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import {
+  harnessWebOrigin,
+  type ServiceAccountHarness,
+} from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/in-memory-agent-question-closing.ts';
@@ -56,6 +59,7 @@ export class InMemoryQuestionsModule {
       }),
       thumbnailOrigin: ArtifactMailboxWorld.ORIGIN,
       artifactStore: artifactMailbox.store,
+      webOrigin: harnessWebOrigin,
     });
   }
 }

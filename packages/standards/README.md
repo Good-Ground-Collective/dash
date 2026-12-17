@@ -78,7 +78,8 @@ Each agent session has a mailbox on the machine it runs on. The agent writes mes
 └── <sessionStem>/
     ├── session.json                    optional descriptor
     ├── artifacts/                      content files an agent.artifact references
-    │   └── <sha256>
+    │   ├── <sha256>
+    │   └── .<artifactId>.v<version>.refused.json
     ├── outbox/                         agent → Dash
     │   └── <envelope id>.json
     └── inbox/                          Dash → agent
@@ -115,6 +116,7 @@ An `agent.artifact` carries no content, only a SHA-256 for each variant. The byt
 
 - **Location.** `<session>/artifacts/<sha256>`, named by the 64 lowercase hex characters of the hash and with no `.json` suffix. The folder is `artifacts/`, not `outbox/`, because forwarders glob `outbox/*.json`. It is per session, so deleting one session's content never breaks another's.
 - **Writing.** The writer creates a dot-prefixed temporary file in `artifacts/`, then renames it to the final name, with mode `0600`, as for every other mailbox file. It writes the content **before** the envelope that references it, so a reader that sees the envelope always finds the file.
+- **Refusals.** When Dash answers that a version of an artifact is invalid, or answers 413 for a lone artifact envelope (reason `too-large`), the forwarder writes the reason to `<session>/artifacts/.<artifactId>.v<version>.refused.json`, so the one who published it can read why. It is JSON, `{ "artifactId", "version", "reason", "issues": [{ "path", "message" }] }`: `reason` is the code Dash gave, and `issues` holds what Dash named, or one issue with an empty `path` whose `message` is the reason when it named none. The forwarder deletes the record when the artifact is published again and Dash takes that version. It is a dot-file, so nothing takes it for content, and it is not an inbox verdict: the artifact never gets an `artifact.status`.
 - **Cleaning up.** The forwarder deletes a content file only once no remaining outbox envelope references its hash. Two variants, or two versions, with the same bytes share one file.
 
 ### Session mailbox: readers
@@ -150,6 +152,7 @@ mailbox.answerFile(questionId);
 mailbox.stopFile(envelope.id);
 mailbox.commentFile(envelope.id);
 mailbox.statusFile(artifactId, version);
+mailbox.refusedArtifactFile(artifactId, version);
 mailbox.artifactFile(sha256);
 ```
 
@@ -160,6 +163,7 @@ answer, err := standards.AnswerFile(directory, questionID)
 stop, err := standards.StopFile(directory, envelopeID)
 comment, err := standards.CommentFile(directory, envelopeID)
 status, err := standards.StatusFile(directory, artifactID, version)
+refused, err := standards.RefusedArtifactFile(directory, artifactID, version)
 content, err := standards.ArtifactContentFile(directory, sha256)
 lease, err := standards.ReaderFile(root, "bench-daemon")
 ```

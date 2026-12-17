@@ -34,6 +34,7 @@ type mailboxCases struct {
 		StopFile              string            `json:"stopFile"`
 		CommentFile           string            `json:"commentFile"`
 		StatusFile            string            `json:"statusFile"`
+		RefusedArtifactFile   string            `json:"refusedArtifactFile"`
 		ArtifactsDirectory    string            `json:"artifactsDirectory"`
 		ArtifactFile          string            `json:"artifactFile"`
 		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
@@ -131,6 +132,10 @@ func TestSessionPaths(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			refused, err := RefusedArtifactFile(directory, c.ArtifactID, c.ArtifactVersion)
+			if err != nil {
+				t.Fatal(err)
+			}
 			content, err := ArtifactContentFile(directory, c.SHA256)
 			if err != nil {
 				t.Fatal(err)
@@ -140,6 +145,9 @@ func TestSessionPaths(t *testing.T) {
 			}
 			if status != c.StatusFile {
 				t.Errorf("StatusFile(%q, %q, %d) = %q, want %q", directory, c.ArtifactID, c.ArtifactVersion, status, c.StatusFile)
+			}
+			if refused != c.RefusedArtifactFile {
+				t.Errorf("RefusedArtifactFile(%q, %q, %d) = %q, want %q", directory, c.ArtifactID, c.ArtifactVersion, refused, c.RefusedArtifactFile)
 			}
 			if got := ArtifactsDirectory(directory); got != c.ArtifactsDirectory {
 				t.Errorf("ArtifactsDirectory(%q) = %q, want %q", directory, got, c.ArtifactsDirectory)
@@ -216,11 +224,17 @@ func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
 		if _, err := StatusFile("/state/s", id, 1); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("StatusFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
+		if _, err := RefusedArtifactFile("/state/s", id, 1); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("RefusedArtifactFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
 		if _, err := ArtifactContentFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("ArtifactContentFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
 	}
 	if _, err := StatusFile("/state/s", "a", 0); !errors.Is(err, ErrInvalidMailboxID) {
 		t.Errorf("StatusFile with version 0 error = %v, want ErrInvalidMailboxID", err)
+	}
+	if _, err := RefusedArtifactFile("/state/s", "a", 0); !errors.Is(err, ErrInvalidMailboxID) {
+		t.Errorf("RefusedArtifactFile with version 0 error = %v, want ErrInvalidMailboxID", err)
 	}
 }

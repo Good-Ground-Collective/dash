@@ -79,8 +79,9 @@ export interface HeartbeatRelay {
 
 /**
  * A relay that runs while there is something to send and exits once the outbox has been drained
- * and quiet for the idle period. While a question it delivered is open, or its answer unacknowledged,
- * it never exits idle: it fetches answers every `answerPollMs` into the session inboxes. It also
+ * and quiet for the idle period. While a question it delivered is open, its answer unacknowledged, or an
+ * artifact it delivered awaits its verdict (for up to two minutes), it never exits idle: it fetches
+ * answers and verdicts every `answerPollMs` into the session inboxes. It also
  * refreshes the cached "I'm away" flag every `presencePollMs`. It keeps its reader lease fresh every
  * `leaseRenewMs`, and drops it when it halts or hands over. One runs per state directory. While
  * Mission Control is unreachable it backs off exponentially, with jitter, up to `maxBackoffMs`;

@@ -39,7 +39,9 @@ const (
 // Acknowledgements whose call failed stay pending and are repeated at the
 // start of the next poll, even when nothing is open. A question open past the
 // await timeout plus a margin is logged and dropped first, but an answer that
-// still arrives for it is written and acknowledged as usual.
+// still arrives for it is written and acknowledged as usual. An artifact
+// status that has been handled, also one for a session whose folder is gone,
+// ends the wait for its verdict.
 func (p *Poller) pollInbox(ctx context.Context) error {
 	for _, id := range p.Questions.Expire() {
 		p.logRelay("dropped question %s: no answer came within the await timeout, so no agent is still waiting", id)
@@ -74,6 +76,9 @@ func (p *Poller) pollInbox(ctx context.Context) error {
 		}
 		if id != "" {
 			p.Questions.MoveToPendingAck(id)
+		}
+		if key, isStatus := verdictKeyOfStatusFile(item.FileName); isStatus {
+			p.Questions.VerdictArrived(key)
 		}
 	}
 

@@ -29,6 +29,7 @@ import {
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { AnswerRoutes } from '#src/questions/exposures/answer-routes/answer-routes.ts';
 import { InboxRoutes } from '#src/questions/exposures/inbox-routes/inbox-routes.ts';
@@ -105,6 +106,9 @@ const questionsModulePropsSchema = z.object({
     .describe(
       'Where uploaded artifact content is read from. Null while artifact storage is not configured.',
     ),
+  webOrigin: webOriginSchema.describe(
+    "The web app's origin, which the link in an accepted artifact verdict points at.",
+  ),
 });
 
 /**
@@ -184,7 +188,7 @@ export class QuestionsModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. The artifacts questions name are read and checked through `artifacts`. */
+  /** Wires the module from what the composition root already holds. Questions are stored in `database`, and the Needs you items that ask for them are opened through repositories of their own on it. The artifacts questions name are read and checked through `artifacts`. An accepted artifact's verdict links to its page under `webOrigin`. */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
@@ -193,6 +197,7 @@ export class QuestionsModule implements HttpModule {
       ArtifactsModule,
       'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
     >;
+    webOrigin: string;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -232,6 +237,7 @@ export class QuestionsModule implements HttpModule {
       artifactPlanning: QuestionsModule.planningOver(props.artifacts),
       thumbnailOrigin: props.artifacts.origin,
       artifactStore: props.artifacts.store,
+      webOrigin: props.webOrigin,
     });
   }
 
@@ -271,6 +277,7 @@ export class QuestionsModule implements HttpModule {
         handoff: input.handoff,
         artifacts: input.props.artifacts,
         comments: input.props.artifactComments,
+        webOrigin: input.props.webOrigin,
       }),
     });
   }

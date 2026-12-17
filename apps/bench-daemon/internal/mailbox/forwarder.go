@@ -64,8 +64,9 @@ type Forwarder struct {
 	// RelayLog receives the envelopes Dash refused and the files set aside. Nil discards them.
 	RelayLog LogFunc
 
-	// Questions, when set, is told which questions were delivered, so the
-	// Poller asks for their answers often, and which the agent settled itself.
+	// Questions, when set, is told which questions and artifacts were
+	// delivered, so the Poller asks for their answers and verdicts often, and
+	// which questions the agent settled itself.
 	// It is read from its file each time Run takes the claim, and saved before
 	// the files of the envelopes it was told about are deleted.
 	Questions *OpenQuestions
