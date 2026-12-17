@@ -1,14 +1,16 @@
 import type { ChildProcess } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Readable } from 'node:stream';
 
 import { ReaderLeases } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { HookEnvironment } from '#src/__tests__/support/hook-environment/hook-environment.js';
+import { InProcessHook } from '#src/__tests__/support/in-process-hook/in-process-hook.js';
 import { ModuleLoadRecorder } from '#src/__tests__/support/module-load-recorder/module-load-recorder.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
+import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
 import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
@@ -16,14 +18,16 @@ import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-t
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
-let scenario: AskScenario;
+let scenario: RedirectScenario;
 
 beforeEach(async () => {
-  scenario = new AskScenario();
+  scenario = new RedirectScenario();
   await scenario.setUp();
+  HookEnvironment.isolate(scenario.state.directory);
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await scenario.remove();
 });
 
@@ -250,40 +254,6 @@ describe('dash-hooks reader lease on every hook event', () => {
   });
 });
 
-/**
- * A hook run in this process through `DashHooksCommand.main`, against the scenario's scratch state.
- * It clears the deadline timer `main` leaves pending on purpose, even when the hook fails, since it would exit the test run.
- */
-class HookRun {
-  /** A tool call the heartbeat mapper writes nothing for, so the lease is the only thing the hook leaves. */
-  static async execute(): Promise<void> {
-    vi.stubEnv('DASH_STATE_DIR', scenario.state.directory);
-    vi.stubEnv('AGENTIC_STATE_DIR', scenario.state.config.mailboxRoot);
-    // SAFETY: the hook only reads `isTTY` and the stream's text, which this readable provides.
-    vi.spyOn(process, 'stdin', 'get').mockReturnValue(
-      Object.assign(Readable.from([scenario.stdin({ toolName: 'Read' })]), {
-        isTTY: false,
-      }) as typeof process.stdin,
-    );
-
-    const timers = vi.spyOn(globalThis, 'setTimeout');
-    try {
-      await DashHooksCommand.main(['pre-tool-use']);
-    } finally {
-      timers.mock.calls.forEach(([, delay], index) => {
-        const result = timers.mock.results[index];
-        if (
-          delay === DashHooksCommand.DEADLINE_MS &&
-          result?.type === 'return'
-        ) {
-          clearTimeout(result.value);
-        }
-      });
-      timers.mockRestore();
-    }
-  }
-}
-
 describe('dash-hooks hook path keeps the reader lease', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: HookLease.NOW });
@@ -299,7 +269,7 @@ describe('dash-hooks hook path keeps the reader lease', () => {
   it('writes the lease for a hook event that writes no heartbeat when the relay is configured', async () => {
     await HookLease.configureRelay();
 
-    await HookRun.execute();
+    await InProcessHook.execute({ scenario });
 
     expect(await scenario.state.heartbeats(AskScenario.SESSION)).toEqual([]);
     expect(HookLease.fresh(9 * 60_000)).toBe(true);
@@ -311,7 +281,7 @@ describe('dash-hooks hook path keeps the reader lease', () => {
       new Error('disk is full'),
     );
 
-    await HookRun.execute();
+    await InProcessHook.execute({ scenario });
 
     expect(await scenario.state.log()).toMatch(/ reader-lease pid=\d+ /);
     expect(await scenario.state.log()).toContain('disk is full');

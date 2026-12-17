@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { dashFilledFields } from '#src/contracts/dash-filled-fields.js';
-import type { HookHarness } from '#src/contracts/hook-harness.js';
+import type { HookCall } from '#src/contracts/hook-call.js';
 import { hookInputSchema } from '#src/contracts/hook-input.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { DashToolNames } from '#src/services/dash-tool-call/dash-tool-names.js';
@@ -40,11 +40,7 @@ const dashToolCallSchema = jsonLineSchema.pipe(
 const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
 
 /** One `dash-hooks` invocation, as the harness started it. */
-export interface DashToolCallInvocation {
-  command: string | undefined;
-  harness: HookHarness;
-  stdin: string;
-}
+export type DashToolCallInvocation = HookCall;
 
 /** What the hook prints so Claude Code runs a Dash tool without a prompt, with the session, agent and folder the hook knows. */
 export interface DashToolCallOutput {
