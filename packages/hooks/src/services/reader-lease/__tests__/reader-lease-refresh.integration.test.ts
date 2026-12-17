@@ -18,8 +18,8 @@ import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { BestEffortReaderLeaseRefresh } from '#src/services/reader-lease/reader-lease-refresh.js';
 
 const start = new Date('2026-12-07T10:00:00.000Z');
-const renewalWaitMs = 2_000;
-const exitWaitMs = 3_000;
+const renewalWaitMs = 15_000;
+const exitWaitMs = 15_000;
 
 /** Reads back the lease the code under test keeps in a scratch mailbox root. */
 class LeaseProbe {

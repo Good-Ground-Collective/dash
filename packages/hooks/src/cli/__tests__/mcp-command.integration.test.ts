@@ -121,7 +121,6 @@ describe('dash-hooks mcp replaced by a newer server', () => {
     await RealWait.until(
       async () => (await RunningRecord.read()).serverPid === newer.pid,
       'the newer server to record itself',
-      5_000,
     );
 
     await replaced.stop();

@@ -9,10 +9,10 @@ import type { RelayOutcome } from '#src/services/heartbeat-relay/heartbeat-relay
  * Moves fake time forward one timer at a time, only while the relay is sleeping between polls or
  * backoffs, with real turns of the event loop before each step so its I/O finishes first. A hung
  * relay fails with a message, not a test timeout. `MAX_STEPS` bounds the fired timers for a relay
- * that never exits, which is independent of the machine. `MAX_IDLE_MS` is real time on the machine,
- * spent with the relay neither sleeping nor settled, for one waiting on I/O that never finishes;
- * it is well under the 30 s test timeout set in vitest.config.ts, and generous so a busy runner
- * does not trip it on a healthy test.
+ * that never exits, which is independent of the machine. `MAX_IDLE_MS` is real time on the machine
+ * and applies to each idle stretch, one with the relay neither sleeping nor settled, for a relay
+ * waiting on I/O that never finishes. It is kept under the test timeout in vitest.config.ts, and
+ * generous so a busy runner does not trip it on a healthy test.
  */
 export class FakeTimers {
   private static readonly MAX_STEPS = 1_000;

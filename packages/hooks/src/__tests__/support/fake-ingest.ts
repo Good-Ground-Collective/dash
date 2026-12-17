@@ -13,6 +13,7 @@ import { FakeInboxRoute } from '#src/__tests__/support/fake-inbox/fake-inbox-rou
 import { FakeMissionsRoute } from '#src/__tests__/support/fake-missions/fake-missions-route.js';
 import { FakePresenceRoute } from '#src/__tests__/support/fake-presence/fake-presence-route.js';
 import { FakeStopsRoute } from '#src/__tests__/support/fake-stops/fake-stops-route.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 
 const batchSchema = z.object({
   heartbeats: z.array(
@@ -110,12 +111,18 @@ export class FakeIngest {
         new Error('untilRequestHeld called without holdResponses'),
       );
     }
-    return this.heldRequest;
+    return FakeIngest.untilArrived(
+      this.heldRequest,
+      'a request to be held by the fake ingest',
+    );
   }
 
   /** Resolves when a `store-then-hang` request has stored its batch and is left hanging. */
   untilHung(): Promise<void> {
-    return this.hangs;
+    return FakeIngest.untilArrived(
+      this.hangs,
+      'a request to be stored and left hanging by the fake ingest',
+    );
   }
 
   async stop(): Promise<void> {
@@ -328,5 +335,17 @@ export class FakeIngest {
     const ingest = new FakeIngest();
     await ingest.listen();
     return ingest;
+  }
+
+  private static async untilArrived(
+    event: Promise<void>,
+    awaited: string,
+  ): Promise<void> {
+    let arrived = false;
+    void event.then(() => {
+      arrived = true;
+    });
+
+    await RealWait.until(() => arrived, awaited);
   }
 }

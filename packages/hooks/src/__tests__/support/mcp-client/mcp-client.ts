@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import {
   type ToolArguments,
   toolArgumentsSchema,
@@ -91,19 +92,22 @@ export abstract class McpClient {
     resolve?.(reply);
   }
 
-  private request<Result>(props: {
+  private async request<Result>(props: {
     method: string;
     params: ToolArguments;
     result: z.ZodType<Result>;
   }): Promise<Result> {
     this.lastId += 1;
     const id = this.lastId;
-    const reply = new Promise<McpReply>((resolve) => {
-      this.waiting.set(id, resolve);
-    });
+    const replies: McpReply[] = [];
+    this.waiting.set(id, (reply) => replies.push(reply));
 
     this.send({ id, method: props.method, params: props.params });
-    return reply.then((received) => props.result.parse(received.result));
+    const received = await RealWait.untilFound(
+      () => replies[0],
+      `the server's reply to ${props.method}`,
+    );
+    return props.result.parse(received.result);
   }
 
   protected abstract send(message: McpMessage): void;

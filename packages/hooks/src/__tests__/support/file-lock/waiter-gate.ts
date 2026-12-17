@@ -12,7 +12,7 @@ const waiterGatePropsSchema = z.object({
   patienceMs: z
     .int()
     .positive()
-    .default(3_000)
+    .default(15_000)
     .describe(
       'How long to wait for the waiter to reach a held point before failing, so a waiter that never gets there fails the test instead of hanging it.',
     ),

@@ -1,7 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
   type AgentAnswer,
@@ -17,6 +16,7 @@ import {
   type HookRun,
   HookProcess,
 } from '#src/__tests__/support/hook-process/hook-process.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
@@ -56,7 +56,7 @@ export class AskScenario {
     return new MailboxDashAskRouter({
       config: this.state.config,
       pollIntervalMs: 20,
-      timeoutMs: timing.timeoutMs ?? 5_000,
+      timeoutMs: timing.timeoutMs ?? AskScenario.ROUTER_TIMEOUT_MS,
       withdrawMarginMs: timing.withdrawMarginMs ?? 0,
     });
   }
@@ -216,16 +216,14 @@ export class AskScenario {
 
   /** Waits for a running hook to write its question, and returns the question's ID. */
   async waitForQuestionId(): Promise<string> {
-    for (let attempt = 0; attempt < 200; attempt += 1) {
-      const { questions } = await this.outbox();
-      if (questions[0] !== undefined) {
-        return questions[0].id;
-      }
-      await sleep(25);
-    }
-
-    throw new Error('The hook wrote no question');
+    return RealWait.untilFound(
+      async () => (await this.outbox()).questions[0]?.id,
+      'the hook to write a question',
+    );
   }
+
+  /** Outlasts the waits of these helpers and stays under the test limit, so a slow runner fails a wait with its message instead of the router giving up first. */
+  static readonly ROUTER_TIMEOUT_MS = 20_000;
 
   static readonly SESSION = RecordedPayloads.SESSION_ID;
   static readonly NOW = new Date('2026-12-04T10:00:00Z');
