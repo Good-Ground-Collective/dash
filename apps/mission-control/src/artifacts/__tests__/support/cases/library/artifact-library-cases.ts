@@ -18,6 +18,7 @@ const third = ArtifactFixtures.DOCUMENT_ARTIFACT_ID;
 export class ArtifactLibraryCases {
   static define(world: () => ArtifactWorld): void {
     ArtifactLibraryCases.listing(world);
+    ArtifactLibraryCases.unnamedReporter(world);
     ArtifactLibraryCases.shownVersion(world);
     ArtifactLibraryCases.paging(world);
     ArtifactLibraryCases.filtering(world);
@@ -103,6 +104,30 @@ export class ArtifactLibraryCases {
       });
 
       expect(page.entries).toEqual([]);
+    });
+  }
+
+  private static unnamedReporter(world: () => ArtifactWorld): void {
+    it('lists an artifact whose reporting account has no name, with no name', async () => {
+      await ArtifactLibraryCases.accept(world(), 1, {
+        artifactId: first,
+        principalId: artifactPrincipals.unnamed,
+      });
+
+      const page = await world().library.list({
+        ownerUserId: owner,
+        limit: 30,
+      });
+      const found = await world().library.find({
+        ownerUserId: owner,
+        artifactId: first,
+      });
+
+      expect(page.entries.map(({ history }) => history.artifact.id)).toEqual([
+        first,
+      ]);
+      expect(page.entries[0]?.reporterName).toBe('');
+      expect(found?.reporterName).toBe('');
     });
   }
 

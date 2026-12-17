@@ -28,10 +28,10 @@ export const libraryArtifactIds = {
 export const libraryQuestionId = 'c0000000-0000-4000-8000-000000000032';
 
 /** The artifacts a scenario of the stub's library holds, newest first. */
-export class LibrarySamples {
+export class ArtifactLibrarySamples {
   static of(scenario: LibraryScenario): StubArtifact[] {
-    if (scenario === 'many') return LibrarySamples.reports();
-    if (scenario === 'few') return LibrarySamples.few();
+    if (scenario === 'many') return ArtifactLibrarySamples.reports();
+    if (scenario === 'few') return ArtifactLibrarySamples.few();
     return [];
   }
 

@@ -25,7 +25,6 @@ export class ArtifactLibraryFilter {
     return { kind: kind.success ? kind.data : null, query };
   }
 
-  /** Whether the filter narrows anything. */
   static narrows(filter: ArtifactLibraryFilterState): boolean {
     return filter.kind !== null || filter.query !== '';
   }

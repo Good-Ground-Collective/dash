@@ -160,13 +160,15 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
       const history = histories.find(
         (candidate) => candidate.artifact.id === artifactId,
       );
-      const reporterName =
-        history === undefined
-          ? undefined
-          : reporters.get(history.artifact.principalId);
-      return history === undefined || reporterName === undefined
+      return history === undefined
         ? []
-        : [{ history, reportedAt, reporterName }];
+        : [
+            {
+              history,
+              reportedAt,
+              reporterName: reporters.get(history.artifact.principalId) ?? '',
+            },
+          ];
     });
   }
 

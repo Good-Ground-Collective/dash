@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import {
   type LibraryScenario,
-  LibrarySamples,
+  ArtifactLibrarySamples,
   type StubArtifact,
   type StubVersion,
 } from '#support/artifacts/artifact-library-samples.ts';
@@ -90,7 +90,7 @@ export class ArtifactLibraryStub {
     const text = (query.get('query') ?? '').toLowerCase();
     const limit = Number(query.get('limit') ?? 30);
     const start = Number(query.get('cursor') ?? 0);
-    const matching = LibrarySamples.of(this.scenario).filter(
+    const matching = ArtifactLibrarySamples.of(this.scenario).filter(
       (artifact) =>
         (kind === null || artifact.kind === kind) &&
         LibraryNames.newest(artifact).title.toLowerCase().includes(text),
@@ -106,7 +106,7 @@ export class ArtifactLibraryStub {
   }
 
   private detail(artifactId: string): StubJson {
-    const artifact = LibrarySamples.of(this.scenario).find(
+    const artifact = ArtifactLibrarySamples.of(this.scenario).find(
       (candidate) => candidate.artifactId === artifactId,
     );
     if (artifact === undefined) {

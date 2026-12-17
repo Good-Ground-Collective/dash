@@ -22,6 +22,7 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
     .default({
       [artifactPrincipals.first]: artifactPrincipals.owner,
       [artifactPrincipals.second]: artifactPrincipals.owner,
+      [artifactPrincipals.unnamed]: artifactPrincipals.owner,
     })
     .describe('The person who owns each reporting principal, by principal id.'),
   names: z
@@ -29,6 +30,7 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
     .default({
       [artifactPrincipals.first]: 'Agent one',
       [artifactPrincipals.second]: 'Agent two',
+      [artifactPrincipals.unnamed]: '',
     })
     .describe('The name of each reporting principal, by principal id.'),
 });
@@ -71,10 +73,15 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     return {
       entries: page.flatMap(({ artifact, position }, index) => {
         const history = histories[index];
-        const reporterName = this.names[artifact.principalId];
-        return history === undefined || reporterName === undefined
+        return history === undefined
           ? []
-          : [{ history, reportedAt: position.reportedAt, reporterName }];
+          : [
+              {
+                history,
+                reportedAt: position.reportedAt,
+                reporterName: this.names[artifact.principalId] ?? '',
+              },
+            ];
       }),
       next:
         matching.length > props.limit && last !== undefined
@@ -95,14 +102,13 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     }
 
     const [history] = await this.artifacts.historiesOf([found.artifact]);
-    const reporterName = this.names[found.artifact.principalId];
-    if (history === undefined || reporterName === undefined) {
+    if (history === undefined) {
       return null;
     }
     return {
       history,
       reportedAt: found.position.reportedAt,
-      reporterName,
+      reporterName: this.names[found.artifact.principalId] ?? '',
       openQuestionId: this.artifacts.links.openQuestionOf(found.artifact.id),
     };
   }

@@ -125,7 +125,7 @@
           {:else}
             <a
               class="item"
-              href={artifact.studioHref}
+              href={artifact.href}
               onclick={(event) => {
                 open(event, artifact);
               }}

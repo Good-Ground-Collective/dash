@@ -43,7 +43,6 @@ export class ArtifactLibraryPagerSvelte {
     return this.shown;
   }
 
-  /** Whether Mission Control has more artifacts after those shown. */
   get hasMore(): boolean {
     return this.cursor !== null;
   }

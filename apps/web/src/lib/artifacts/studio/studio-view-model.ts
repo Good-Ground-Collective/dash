@@ -74,6 +74,9 @@ interface StudioVariantEntry {
 interface StudioVersionEntry {
   version: number;
   versionId: string | null;
+  /** The kind and widths that version is drawn with. */
+  kind: NeedsYouAskArtifact['kind'];
+  widths: NeedsYouAskArtifact['widths'];
   variants: StudioVariantEntry[];
 }
 
@@ -92,12 +95,12 @@ export class StudioViewModel {
     viewing: number | null;
   }): StudioModel {
     const { ask, artifact } = props;
-    const widths = StudioWidths.options(artifact);
     const versions = StudioViewModel.versionOptions(artifact);
     const shown = StudioViewModel.shownVersion({
       artifact,
       asked: props.viewing,
     });
+    const widths = StudioWidths.options(shown);
     const single = StudioWording.isSingle(shown.variants);
     const width = StudioWidths.of({
       widths,
@@ -201,7 +204,10 @@ export class StudioViewModel {
   private static history(artifact: NeedsYouAskArtifact): StudioVersionEntry[] {
     if (artifact.history !== undefined && artifact.history.length > 0) {
       return artifact.history.map((entry) => ({
-        ...entry,
+        version: entry.version,
+        versionId: entry.versionId,
+        kind: entry.kind ?? artifact.kind,
+        widths: entry.widths ?? artifact.widths,
         variants: entry.variants ?? artifact.variants,
       }));
     }
@@ -209,6 +215,8 @@ export class StudioViewModel {
       {
         version: artifact.version,
         versionId: artifact.versionId ?? null,
+        kind: artifact.kind,
+        widths: artifact.widths,
         variants: artifact.variants,
       },
     ];
@@ -237,6 +245,8 @@ export class StudioViewModel {
     return {
       version: artifact.version,
       versionId: latest?.versionId ?? artifact.versionId ?? null,
+      kind: artifact.kind,
+      widths: artifact.widths,
       variants: artifact.variants,
     };
   }

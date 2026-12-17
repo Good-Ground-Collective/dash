@@ -49,6 +49,18 @@ export const needsYouAskArtifactSchema = z.object({
       z.object({
         version: z.number().int(),
         versionId: z.uuid(),
+        kind: z
+          .enum(agentArtifactKinds)
+          .optional()
+          .describe(
+            "The kind of that version. Absent when it matches the artifact's, as a question's history leaves it.",
+          ),
+        widths: z
+          .array(z.enum(['compact', 'wide']))
+          .optional()
+          .describe(
+            "The widths that version declares. Absent when they match the artifact's.",
+          ),
         variants: z
           .array(
             z.object({

@@ -39,7 +39,6 @@ export class ArtifactLibraryWording {
   static readonly NOT_FOUND = 'That artifact isn’t yours, or it’s gone.';
   static readonly COMMENTS = 'Comments';
   static readonly OPEN_QUESTION = 'Open the question it is shown with';
-  static readonly NO_PREVIEW = 'No preview';
   static readonly VARIANT_LABEL = 'Variant';
 
   /** “Image”, “Document”. */
@@ -54,11 +53,6 @@ export class ArtifactLibraryWording {
     if (elapsed < hour) return `${Math.floor(elapsed / minute)}m ago`;
     if (elapsed < day) return `${Math.floor(elapsed / hour)}h ago`;
     return `${Math.floor(elapsed / day)}d ago`;
-  }
-
-  /** “Open Settings page”, the name of a row's link. */
-  static open(title: string): string {
-    return `Open ${title}`;
   }
 
   /** “juniper · acme/app#11 · 3h ago”, leaving out what the artifact does not name. */

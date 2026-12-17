@@ -22,6 +22,8 @@ export class ArtifactLibraryView {
       history: detail.versions.map((version) => ({
         version: version.version,
         versionId: version.versionId,
+        kind: version.kind,
+        widths: version.widths,
         variants: version.variants.map((variant) =>
           ArtifactLibraryView.variantOf(variant),
         ),
@@ -30,6 +32,18 @@ export class ArtifactLibraryView {
         ArtifactLibraryView.variantOf(variant),
       ),
     };
+  }
+
+  /** The kind of the version being shown, which is what the page's byline names. `viewing` is a version number, and the newest shows when none is asked or it is not among the accepted ones. */
+  static kindOf(props: {
+    detail: ArtifactLibraryDetail;
+    viewing: number | null;
+  }): ArtifactLibraryDetail['kind'] {
+    const { detail } = props;
+    const shown =
+      detail.versions.find(({ version }) => version === props.viewing) ??
+      detail.versions.at(-1);
+    return shown?.kind ?? detail.kind;
   }
 
   /** The ticket the newest accepted version names, `undefined` when it names none. */

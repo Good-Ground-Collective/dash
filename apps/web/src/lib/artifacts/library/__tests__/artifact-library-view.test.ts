@@ -82,6 +82,71 @@ describe('ArtifactLibraryView.asked', () => {
   });
 });
 
+describe('ArtifactLibraryView with versions of different kinds and widths', () => {
+  const shown = (props: {
+    older: Partial<ArtifactLibraryDetail['versions'][number]>;
+    newer: Partial<ArtifactLibraryDetail['versions'][number]>;
+    width?: 'compact' | 'wide';
+  }) => {
+    const detail = Details.of();
+    const [one, two] = detail.versions;
+    if (one === undefined || two === undefined) throw new Error('no versions');
+    detail.versions = [
+      { ...one, ...props.older },
+      { ...two, ...props.newer },
+    ];
+    const artifact = ArtifactLibraryView.asked(detail);
+    if (artifact === null) throw new Error('no artifact');
+    const model = StudioViewModel.of({
+      ask: { questions: [] },
+      artifact,
+      view: StudioViewModel.COMPARE,
+      width: props.width ?? null,
+      viewing: 1,
+    });
+    return { detail, model };
+  };
+
+  it('reads an older document behind a newer html version in the reading frame, with no width switch', () => {
+    const { detail, model } = shown({
+      older: { kind: 'document', widths: [] },
+      newer: { kind: 'html' },
+    });
+
+    expect(model.widths).toEqual([]);
+    expect(model.frames.map(({ pixels }) => pixels)).toEqual([null]);
+    expect(ArtifactLibraryView.kindOf({ detail, viewing: 1 })).toBe('document');
+    expect(ArtifactLibraryView.kindOf({ detail, viewing: null })).toBe('html');
+  });
+
+  it('frames an older html version behind a newer document with its own widths and a width switch', () => {
+    const { detail, model } = shown({
+      older: { kind: 'html', widths: ['compact', 'wide'] },
+      newer: { kind: 'document', widths: [] },
+      width: 'compact',
+    });
+
+    expect(model.widths.map(({ width, enabled }) => [width, enabled])).toEqual([
+      ['compact', true],
+      ['wide', true],
+    ]);
+    expect(model.width).toBe('compact');
+    expect(model.frames.map(({ pixels }) => pixels)).toEqual([420]);
+    expect(ArtifactLibraryView.kindOf({ detail, viewing: 1 })).toBe('html');
+  });
+
+  it('opens a wide-only older version behind a compact-only newer one at wide', () => {
+    const { model } = shown({
+      older: { widths: ['wide'] },
+      newer: { widths: ['compact'] },
+    });
+
+    expect(model.width).toBe('wide');
+    expect(model.widths.map(({ enabled }) => enabled)).toEqual([false, true]);
+    expect(model.frames.map(({ pixels }) => pixels)).toEqual([null]);
+  });
+});
+
 describe('ArtifactLibraryView.ticketOf', () => {
   it('names the ticket of the newest accepted version, and none when it names none', () => {
     expect(ArtifactLibraryView.ticketOf(Details.of())).toBe('acme/app#11');

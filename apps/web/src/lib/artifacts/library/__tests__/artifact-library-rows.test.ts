@@ -36,7 +36,6 @@ describe('ArtifactLibraryRows.of', () => {
       byline: 'juniper · acme/app#11 · 3h ago',
       meta: 'v2 · 2 open comments',
       thumbnailUrl: 'https://thumbs.example.test/w.png',
-      hasOpenComments: true,
     });
   });
 
@@ -55,10 +54,6 @@ describe('ArtifactLibraryRows.of', () => {
     });
 
     expect(compact?.thumbnailUrl).toBe('https://thumbs.example.test/c.png');
-    expect(none).toMatchObject({
-      thumbnailUrl: null,
-      meta: 'v2',
-      hasOpenComments: false,
-    });
+    expect(none).toMatchObject({ thumbnailUrl: null, meta: 'v2' });
   });
 });

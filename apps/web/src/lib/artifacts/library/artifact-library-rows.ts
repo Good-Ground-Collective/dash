@@ -14,7 +14,6 @@ export interface ArtifactLibraryRow {
   /** “v2”, with “· 2 open comments” when some are open. */
   meta: string;
   thumbnailUrl: string | null;
-  hasOpenComments: boolean;
 }
 
 /** The artifacts of a page of the list, as the list words them. */
@@ -40,7 +39,6 @@ export class ArtifactLibraryRows {
           : `${ArtifactsWording.version(artifact.version)} · ${ArtifactsWording.openComments(artifact.openComments).toLowerCase()}`,
       thumbnailUrl:
         artifact.thumbnails.compact ?? artifact.thumbnails.wide ?? null,
-      hasOpenComments: artifact.openComments > 0,
     }));
   }
 }

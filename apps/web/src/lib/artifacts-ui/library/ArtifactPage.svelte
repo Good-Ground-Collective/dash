@@ -88,7 +88,12 @@
   );
   let byline = $derived(
     [
-      ArtifactLibraryWording.kind(detail.kind),
+      ArtifactLibraryWording.kind(
+        ArtifactLibraryView.kindOf({
+          detail,
+          viewing: model?.shownVersion ?? null,
+        }),
+      ),
       ArtifactLibraryWording.byline({
         agent: detail.agent,
         ticket: ArtifactLibraryView.ticketOf(detail),

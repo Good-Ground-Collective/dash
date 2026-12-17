@@ -100,11 +100,7 @@
     <ul class="rows" data-part="artifact-rows">
       {#each rows as row (row.id)}
         <li data-artifact={row.id}>
-          <a
-            class="row"
-            href={row.href}
-            aria-label={ArtifactLibraryWording.open(row.title)}
-          >
+          <a class="row" href={row.href}>
             <span class="thumb" aria-hidden="true">
               {#if row.thumbnailUrl !== null}
                 <img
