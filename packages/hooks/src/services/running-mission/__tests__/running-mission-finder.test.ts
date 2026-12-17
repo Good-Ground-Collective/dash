@@ -239,7 +239,8 @@ describe('FlightRulesRunningMissionFinder reading unreadable markers', () => {
       await chmod(Fixture.markerFile(), 0o000);
 
       expect(await service.find(sessionId)).toBeUndefined();
-      expect(log.failures.length).toBeGreaterThan(0);
+      expect(log.failures).toHaveLength(1);
+      expect(log.notices).toEqual([]);
     },
   );
 
