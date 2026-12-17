@@ -14,7 +14,7 @@ apps/artifact-renderer  Headless Chromium service that draws agent-made artifact
 packages/standards    Zod message schemas shared between components, published as @good-ground-collective/agentic-communication-standards
 packages/hooks        Claude Code hooks that write agent heartbeats to a local outbox, published as @good-ground-collective/dash-hooks
 packages/config       Shared tsconfig, ESLint and Stylelint config
-plugins/dash-heartbeats  Claude Code plugin that installs and registers the hooks; .claude-plugin/marketplace.json lists it
+plugins/dash-heartbeats  Claude Code plugin that installs and registers the hooks and the Dash tool server; .claude-plugin/marketplace.json lists it
 ```
 
 The workspace uses pnpm and Turborepo, on Node 24 LTS.

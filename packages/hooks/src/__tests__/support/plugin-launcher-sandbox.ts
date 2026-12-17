@@ -21,6 +21,8 @@ import { promisify } from 'node:util';
 import { z } from 'zod';
 
 import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
+import { LauncherStubs } from '#src/__tests__/support/tool-launcher/launcher-stubs.js';
+import { ToolLauncherProcess } from '#src/__tests__/support/tool-launcher/tool-launcher-process.js';
 
 const pluginPackageSchema = z.object({
   dependencies: z.object({ '@good-ground-collective/dash-hooks': z.string() }),
@@ -31,31 +33,10 @@ export const pluginRoot = fileURLToPath(
 );
 
 const launcherScript = path.join(pluginRoot, 'scripts', 'dash-hooks.sh');
+const toolLauncherScript = path.join(pluginRoot, 'scripts', 'dash-mcp.sh');
 /** The launcher refreshes an install whose stamp is older than this many minutes (one day). */
 const dueAfterMinutes = 24 * 60;
 const hooksPackage = '@good-ground-collective/dash-hooks';
-const dashHooksStub = `#!/bin/sh
-printf '%s\\n' "$*" >> "$STUB_RECORD"
-printf '%s\\n' "$0" >> "$STUB_RECORD.invoked"
-`;
-const npmStub = `#!/bin/sh
-printf 'npm %s\\n' "$*" >> "$STUB_RECORD"
-while [ $# -gt 0 ]; do
-  [ "$1" = --prefix ] && prefix=$2
-  shift
-done
-mkdir -p "$prefix/node_modules/.bin"
-cp "$STUB_DASH_HOOKS" "$prefix/node_modules/.bin/dash-hooks"
-case "\${STUB_NPM_MODE:-success}" in
-  fail) exit 1 ;;
-  partial) exit 0 ;;
-  kill) kill -9 "$PPID"; exit 137 ;;
-  hold) while [ ! -e "$STUB_RELEASE" ]; do sleep 0.05; done ;;
-esac
-package="$prefix/node_modules/@good-ground-collective/dash-hooks"
-mkdir -p "$package"
-printf '{"name":"@good-ground-collective/dash-hooks","version":"%s"}' "$STUB_NPM_VERSION" > "$package/package.json"
-`;
 
 /**
  * How the stub `npm` behaves when it installs into its `--prefix`: `success` leaves a complete
@@ -68,8 +49,8 @@ export type NpmMode = 'success' | 'fail' | 'partial' | 'kill' | 'hold';
 export type InstallLayout = 'flat' | 'staged';
 
 /**
- * A throwaway plugin data directory plus a `PATH` holding stub `dash-hooks` and `npm` executables
- * that record what they are called with, so the real launcher script runs without a network or any
+ * A throwaway plugin data directory plus a `PATH` holding stub `dash-hooks`, `npm` and `sleep`
+ * executables that record what they are called with, so the real launcher script runs without a network or any
  * installed plugin.
  */
 export class PluginLauncherSandbox {
@@ -87,19 +68,28 @@ export class PluginLauncherSandbox {
   /** Name of the install directory under `installs/` that `installDashHooks` seeds in the staged layout. */
   readonly seedInstall = 'seed-0';
 
+  private readonly toolLaunchers: ToolLauncherProcess[] = [];
+
   private get lock(): string {
     return path.join(this.pluginData, 'install.lock');
   }
 
-  /** Stub `dash-hooks` and `npm` executables on `PATH`. */
+  /** Stub `dash-hooks`, `npm` and `sleep` executables on `PATH`. */
   async prepare(): Promise<void> {
     await mkdir(this.binDirectory, { recursive: true });
-    await this.writeExecutable(this.hooksTemplate, dashHooksStub);
+    await this.writeExecutable(this.hooksTemplate, LauncherStubs.DASH_HOOKS);
     await this.writeExecutable(
       path.join(this.binDirectory, 'dash-hooks'),
-      dashHooksStub,
+      LauncherStubs.DASH_HOOKS,
     );
-    await this.writeExecutable(path.join(this.binDirectory, 'npm'), npmStub);
+    await this.writeExecutable(
+      path.join(this.binDirectory, 'npm'),
+      LauncherStubs.NPM,
+    );
+    await this.writeExecutable(
+      path.join(this.binDirectory, 'sleep'),
+      LauncherStubs.SLEEP,
+    );
   }
 
   /** Marks `version` as the installed dash-hooks and the plugin's current `package.json` as already installed. */
@@ -210,6 +200,62 @@ export class PluginLauncherSandbox {
     });
   }
 
+  /**
+   * Starts the tool launcher script as Claude Code starts a plugin's server. An entry of `env` set
+   * to `undefined` leaves that variable out of the environment.
+   */
+  async startToolLauncher(
+    env: Record<string, string | undefined> = {},
+  ): Promise<ToolLauncherProcess> {
+    const launcher = new ToolLauncherProcess({
+      script: toolLauncherScript,
+      env: { ...(await this.environment()), ...env },
+    });
+    this.toolLaunchers.push(launcher);
+    return launcher;
+  }
+
+  /** Waits until `launchers` tool launchers have each paused to wait for an install. */
+  async waitForLauncherWaiting(launchers = 1): Promise<void> {
+    await this.waitUntil(`${launchers} tool launchers to wait`, async () => {
+      const sleeps = await this.readLines(`${this.record}.sleeps`);
+      return (
+        new Set(sleeps.map((line) => line.split(' ')[1])).size >= launchers
+      );
+    });
+  }
+
+  /** The process IDs of every `sleep` the launchers started. */
+  async sleepPids(): Promise<number[]> {
+    return (await this.readLines(`${this.record}.sleeps`)).map((line) =>
+      Number(line.split(' ')[0]),
+    );
+  }
+
+  /** The process ID and parent process ID of the stub `dash-hooks mcp` once it has started. */
+  async serverStart(): Promise<{ pid: number; parentPid: number }> {
+    const line = await RealWait.untilFound(async () => {
+      const [first] = await this.readLines(`${this.record}.server`);
+      return first;
+    }, 'the stub dash-hooks mcp to start');
+    const [pid, parentPid] = z
+      .tuple([z.number(), z.number()])
+      .parse(line.split(' ').map(Number));
+    return { pid, parentPid };
+  }
+
+  /** The signals the stub `dash-hooks mcp` caught. */
+  async receivedSignals(): Promise<string[]> {
+    return this.readLines(`${this.record}.signals`);
+  }
+
+  /** What the installs and the tool launcher wrote to `install.log`. */
+  async installLog(): Promise<string> {
+    return readFile(path.join(this.pluginData, 'install.log'), 'utf8').catch(
+      () => '',
+    );
+  }
+
   /** The lines the launcher wrote to `hooks.log`. */
   async hooksLogLines(): Promise<string[]> {
     const text = await readFile(this.hooksLog, 'utf8').catch(() => '');
@@ -274,10 +320,7 @@ export class PluginLauncherSandbox {
 
   /** The `dash-hooks` path each hook invocation was started through. */
   async invokedPaths(): Promise<string[]> {
-    const text = await readFile(`${this.record}.invoked`, 'utf8').catch(
-      () => '',
-    );
-    return text.split('\n').filter((line) => line !== '');
+    return this.readLines(`${this.record}.invoked`);
   }
 
   /** The dash-hooks version recorded in the install at `directory`. */
@@ -292,8 +335,7 @@ export class PluginLauncherSandbox {
   }
 
   async received(): Promise<string[]> {
-    const text = await readFile(this.record, 'utf8').catch(() => '');
-    return text.split('\n').filter((line) => line !== '');
+    return this.readLines(this.record);
   }
 
   async npmCalls(): Promise<string[]> {
@@ -305,6 +347,10 @@ export class PluginLauncherSandbox {
   }
 
   async remove(): Promise<void> {
+    for (const launcher of this.toolLaunchers) {
+      launcher.kill();
+    }
+    await this.releaseNpm();
     await rm(this.directory, { recursive: true, force: true });
   }
 
@@ -313,6 +359,11 @@ export class PluginLauncherSandbox {
     done: () => Promise<boolean>,
   ): Promise<void> {
     await RealWait.until(done, description);
+  }
+
+  private async readLines(file: string): Promise<string[]> {
+    const text = await readFile(file, 'utf8').catch(() => '');
+    return text.split('\n').filter((line) => line !== '');
   }
 
   private async writeExecutable(file: string, contents: string): Promise<void> {

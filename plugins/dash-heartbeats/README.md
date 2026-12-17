@@ -19,7 +19,7 @@ Then, in Claude Code:
 
 ## How it works
 
-The plugin carries no code of its own. `package.json` pins a `dash-hooks` range (`^1.21.0`), and `scripts/dash-hooks.sh` installs it into the plugin's data directory (`${CLAUDE_PLUGIN_DATA}`) and runs it for every hook in `hooks/hooks.json`. `install.log` in the data directory records the latest install or refresh. Until the package is installed, or if an install fails, every hook does nothing and the session carries on.
+The plugin carries no code of its own. `package.json` pins a `dash-hooks` range (`^1.28.0`), and `scripts/dash-hooks.sh` installs it into the plugin's data directory (`${CLAUDE_PLUGIN_DATA}`) and runs it for every hook in `hooks/hooks.json`. `install.log` in the data directory records the latest install or refresh, and the line the tool launcher adds when it gives up waiting (see [Tools for asking in Dash](#tools-for-asking-in-dash)). The next install clears the file, that line included. Until the package is installed, or if an install fails, every hook does nothing and the session carries on.
 
 Every install and refresh is staged, then swapped in whole, so a hook never runs from a half-written install:
 
@@ -31,8 +31,10 @@ Every install and refresh is staged, then swapped in whole, so a hook never runs
 
 On each `SessionStart` the launcher keeps that install current:
 
-- **Out of range:** if the plugin's `package.json` changed, or the installed `dash-hooks` is missing or falls outside the pinned range (1.1.0 installed against `^1.21.0`, say), it stages a new install and the session waits a few seconds for it.
+- **Out of range:** if the plugin's `package.json` changed, or the installed `dash-hooks` is missing or falls outside the pinned range (1.1.0 installed against `^1.28.0`, say), it stages a new install and the session waits a few seconds for it.
 - **Daily refresh:** otherwise, at most once every 24 hours (`refresh.stamp` in the data directory records the last attempt), it stages the newest release in the pinned range in the background, so session start never waits.
+
+Every other hook checks the pin too. When the installed `dash-hooks` is missing or below it, the hook starts an install in the background and carries on, so a session that missed its `SessionStart` install still gets one. It tries at most once every 5 minutes (`DASH_HOOKS_PIN_RETRY_MINUTES`), and a hook that finds an install below the pin adds a line to `hooks.log`.
 
 So new 1.x releases reach existing installs on their own, with no plugin update. A 2.x release is outside the range and needs the pin raised in `package.json`, with `version` in `.claude-plugin/plugin.json` set to match so Claude Code picks the change up. A test in `packages/hooks` keeps the two in step.
 
@@ -42,7 +44,21 @@ The plugin's `bin/dash-hooks` is on the Bash tool's `PATH` while the plugin is e
 
 The same shim runs `dash-hooks away [on|off]` to read or set "I'm away" (see the [package README](../../packages/hooks/README.md#switching-im-away-from-the-command-line)); it passes every argument through, so no plugin change was needed for it.
 
-Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLUGIN_ROOT` nor `CLAUDE_PLUGIN_DATA` for Bash commands, so the shim finds the install under `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/dash-heartbeats-*` and runs it, passing the exit code through. It shares its install lookup with `scripts/dash-hooks.sh` through `scripts/active-install.sh`. Unlike the hook launcher it reports a missing install with exit code 1 instead of doing nothing, because a waiter that exits quietly would wake the agent with no answer.
+Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLUGIN_ROOT` nor `CLAUDE_PLUGIN_DATA` for Bash commands, so the shim finds the install under `${CLAUDE_CONFIG_DIR:-~/.claude}/plugins/data/dash-heartbeats-*` and runs it, passing the exit code through. It shares its install lookup with `scripts/dash-hooks.sh` and `scripts/dash-mcp.sh` through `scripts/active-install.sh`. Only those two scripts check the pin. Unlike the hook launcher it reports a missing install with exit code 1 instead of doing nothing, because a waiter that exits quietly would wake the agent with no answer.
+
+## Tools for asking in Dash
+
+`.mcp.json` declares one tool server, `dash`, that Claude Code starts with every session. It runs `dash-hooks mcp` (see [Giving an agent tools to ask in Dash](../../packages/hooks/README.md#giving-an-agent-tools-to-ask-in-dash)), so an agent can use `ask_human` and `get_answer`, named `mcp__plugin_dash-heartbeats_dash__ask_human` and `mcp__plugin_dash-heartbeats_dash__get_answer`. The server is marked `alwaysLoad`, which makes session startup wait for it. Startup only waits for a server that starts quickly: With a 3 second start the tools were there on the first turn. With an 8 second start Claude Code did not wait, and the agent found the tools through `ToolSearch`. So on a first install, or when the pin goes up, the tools may arrive a turn or two late. The server key has to stay `dash`, because the `PreToolUse` matcher names the tools after it.
+
+The server starts through `scripts/dash-mcp.sh`, not the hook launcher, because a missing install must not look like a started server:
+
+- **It waits and never installs.** It polls for an install inside the pinned range, for up to 25 seconds (`DASH_MCP_WAIT_SECONDS` shortens it, for tests; it takes a whole number from 0 to 25, and anything else means 25), because Claude Code stops a server that takes 30. The `SessionStart` hook does the installing, on a first install and when the pin goes up. The launcher takes no part in it, because the hook gives up when another process holds `install.lock`, and its session would then run without the new install.
+- **It never starts an old install.** An install below the pin may be too old to have the tools, so the launcher keeps waiting for the new one to be swapped in.
+- **It becomes the server.** Once an install is ready it replaces itself with `dash-hooks mcp` (`exec`), so Claude Code's signals and its parent process ID reach the server. Until then it reads nothing from stdin, so the client's first message is waiting for the server. It writes nothing to stdout except the server's own output, and its other messages go to stderr.
+- **If the wait runs out,** it exits 1 after printing to stderr, and adding to `install.log`, that the install was not ready and that Reconnect in `/mcp` starts the tools. Claude Code then skips the server for 15 minutes, in every session and folder, even after the install has finished. Reconnect in `/mcp` starts it at once in the current session.
+- **Without `CLAUDE_PLUGIN_ROOT` or `CLAUDE_PLUGIN_DATA`,** which Claude Code gives a plugin's server, it exits 1 with a message saying both must be set.
+
+If the server did not start, agents still ask through the mailbox, which the `dash-artifacts` skill teaches.
 
 ## Questions routed to Dash
 
@@ -52,7 +68,7 @@ The same `PreToolUse` hook also answers calls of the Dash tools (`ask_human`, `g
 
 ## Showing artifacts
 
-The plugin ships the `dash-artifacts` skill (`skills/dash-artifacts/`), which Claude Code discovers on its own. It teaches an agent in any repository when a question is better asked with a mockup, diagram or comparison, which kind to publish (including `document` for long-form plans and briefs, where a person can comment on highlighted text), how to design for a 420 px column and a wide pane, and the mailbox path: `dash-hooks artifact` to publish, an `agent.question` 1.1 that lists the artifact and ties options to variants, and the `artifact.status` and `artifact.comment` files (pinned or text-anchored) that come back to the inbox. A minimal HTML template and a two-variant Choose example sit beside `SKILL.md`.
+The plugin ships the `dash-artifacts` skill (`skills/dash-artifacts/`), which Claude Code discovers on its own. It teaches an agent in any repository when a question is better asked with a mockup, diagram or comparison, which kind to publish (including `document` for long-form plans and briefs, where a person can comment on highlighted text), how to design for a 420 px column and a wide pane, and how to ask: `dash-hooks artifact` to publish, then `ask_human` with the artifact listed and options tied to variants, or, where the tools are missing, the mailbox path with a hand-written `agent.question` 1.1. The `artifact.status` and `artifact.comment` files (pinned or text-anchored) come back to the inbox either way. A minimal HTML template and a two-variant Choose example sit beside `SKILL.md`.
 
 `skills/dash-artifacts/kit/` holds a preview copy of the stylesheet and bridge that the artifact origin injects into every frame, so an agent can open its page locally. It is generated from the origin's build, and a test in `apps/artifact-origin` and a CI check (`Check artifact kit preview`) fail when the copy drifts. The origin injects the real ones; the copy is never published.
 

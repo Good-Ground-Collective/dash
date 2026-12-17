@@ -26,30 +26,12 @@ take_lock() {
   mkdir "$data/install.lock" 2>/dev/null
 }
 
-satisfies_pin() {
-  node -e '
-    const fs = require("fs");
-    const [root, dir] = process.argv.slice(1);
-    const name = "@good-ground-collective/dash-hooks";
-    const range = JSON.parse(fs.readFileSync(root + "/package.json", "utf8")).dependencies[name];
-    const caret = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range);
-    if (!caret) process.exit(0);
-    const installed = JSON.parse(fs.readFileSync(dir + "/node_modules/" + name + "/package.json", "utf8")).version;
-    const found = /^(\d+)\.(\d+)\.(\d+)/.exec(installed);
-    if (!found) process.exit(1);
-    const [want, have] = [caret, found].map((m) => m.slice(1).map(Number));
-    const sameMajor = have[0] === want[0];
-    const atLeast = have[1] > want[1] || (have[1] === want[1] && have[2] >= want[2]);
-    process.exit(sameMajor && atLeast ? 0 : 1);
-  ' "$root" "$1" 2>/dev/null
-}
-
 is_recent() {
   [ "$2" -gt 0 ] && [ -n "$(find "$1" -maxdepth 0 -mmin "-$2" 2>/dev/null)" ]
 }
 
 complete_install() {
-  [ -x "$1/node_modules/.bin/dash-hooks" ] && satisfies_pin "$1"
+  [ -x "$1/node_modules/.bin/dash-hooks" ] && satisfies_pin "$root" "$1"
 }
 
 point_current_at() {
@@ -96,7 +78,8 @@ stage_and_swap() {
   remove_abandoned_and_retired_installs
   if mkdir -p "$stage" &&
     cp "$root/package.json" "$root/.npmrc" "$stage/" &&
-    run_npm "$stage" >"$data/install.log" 2>&1 &&
+    true >"$data/install.log" &&
+    run_npm "$stage" >>"$data/install.log" 2>&1 &&
     complete_install "$stage" &&
     mv "$stage" "$installs/$id" &&
     point_current_at "installs/$id"; then
@@ -174,7 +157,7 @@ refresh_is_due() {
 
 start_session() {
   active=$(active_install "$current" "$data")
-  if [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$active"; then
+  if [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$root" "$active"; then
     install_pinned
   elif [ "$active" = "$data" ] || refresh_is_due; then
     refresh_in_background
@@ -182,7 +165,7 @@ start_session() {
 }
 
 pin_is_met_by_staged_install() {
-  [ -n "$1" ] && [ "$1" != "$data" ] && cmp -s "$root/package.json" "$1/package.json" && satisfies_pin "$1"
+  [ -n "$1" ] && [ "$1" != "$data" ] && cmp -s "$root/package.json" "$1/package.json" && satisfies_pin "$root" "$1"
 }
 
 check_pin_in_background() {
@@ -194,7 +177,7 @@ check_pin_in_background() {
     return 0
   fi
   touch "$pin_attempt"
-  [ -n "$active" ] && ! satisfies_pin "$active" && warn_below_pin "$active"
+  [ -n "$active" ] && ! satisfies_pin "$root" "$active" && warn_below_pin "$active"
   run_held_install_in_background
 }
 
