@@ -139,14 +139,14 @@ describe('FlightRulesRunningMissionFinder reading flight-rules markers', () => {
     expect((await service.find('codex-1'))?.harness).toBe('codex');
   });
 
-  it('stops reporting once flight-rules removes the marker, though Dash still holds its own record', async () => {
+  it('reports no mission and logs nothing once flight-rules removes the marker, though Dash still holds its own record', async () => {
     await Fixture.writeMarker(Fixture.markers());
     await Fixture.recordDashMission('1');
     await rm(Fixture.markerFile());
 
     expect(await service.find(sessionId)).toBeUndefined();
     expect(log.failures).toEqual([]);
-    expect(log.notices).toHaveLength(1);
+    expect(log.notices).toEqual([]);
   });
 
   it('does not report a session that never started a mission while another does', async () => {
@@ -271,10 +271,10 @@ describe('FlightRulesRunningMissionFinder without flight-rules markers', () => {
     });
   });
 
-  it('reports nothing, with one notice and no failure, when neither exists', async () => {
+  it('reports no mission and logs nothing when neither flight-rules nor Dash has a record', async () => {
     expect(await service.find(sessionId)).toBeUndefined();
     expect(log.failures).toEqual([]);
-    expect(log.notices).toHaveLength(1);
+    expect(log.notices).toEqual([]);
   });
 });
 

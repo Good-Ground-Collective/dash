@@ -19,7 +19,12 @@ export type RunningMissionFinderProps = z.input<
 
 /** Tells which mission, if any, a session is running. */
 export interface RunningMissionFinder {
-  /** Reads fresh on every call: flight-rules writes the marker a moment after the command that starts the mission. */
+  /**
+   * Reads fresh on every call: flight-rules writes the marker a moment after the command that starts
+   * the mission. A session with no record has no mission and logs nothing, since most sessions never
+   * run one. A damaged or unreadable record, or a folder that can't be inspected, also means no
+   * mission and logs one failure.
+   */
   find(sessionId: string): Promise<RunningMission | undefined>;
 }
 
@@ -27,7 +32,8 @@ const harnesses = hookHarnessSchema.options;
 
 /**
  * A `RunningMissionFinder` that trusts flight-rules' own marker whenever its folder exists, so a
- * resumed or compacted session is still found and a completed mission is not. Dash's record answers
+ * resumed or compacted session is still found and a completed mission is not. The older marker
+ * folder stays supported because flight-rules before 3.41.0 writes only there. Dash's record answers
  * only where flight-rules keeps no markers. It writes nothing. A subagent's hook payload carries its
  * parent's session ID, so looking up by session ID finds the parent's mission.
  */
@@ -70,8 +76,6 @@ export class FlightRulesRunningMissionFinder implements RunningMissionFinder {
       }
     }
 
-    this.reportMissing(sessionId);
-
     return undefined;
   }
 
@@ -107,8 +111,6 @@ export class FlightRulesRunningMissionFinder implements RunningMissionFinder {
     const lookup = await this.props.dashRecords.lookup(sessionId);
 
     if (lookup.outcome === 'absent') {
-      this.reportMissing(sessionId);
-
       return undefined;
     }
 
@@ -127,14 +129,6 @@ export class FlightRulesRunningMissionFinder implements RunningMissionFinder {
       id: record.id,
       startedAt: record.startedAt,
     };
-  }
-
-  private reportMissing(sessionId: string): void {
-    this.props.log.notice({
-      event: 'running-mission',
-      message: `No mission record for session ${sessionId}`,
-      now: new Date(),
-    });
   }
 
   private report(cause: unknown): void {

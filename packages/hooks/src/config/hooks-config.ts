@@ -261,7 +261,7 @@ export class HooksConfig {
       pluginRoot: env.pluginRoot,
       flightRulesHome:
         env.flightRulesHome ?? path.join(homedir(), '.flight-rules'),
-      flightRulesLegacyStateHome: stateHome,
+      flightRulesLegacyStateHome: HooksConfig.resolveStateHome(env),
     });
   }
 
@@ -285,9 +285,14 @@ export class HooksConfig {
   private static resolveStateDirectory(
     env: z.output<typeof environmentSchema>,
   ): string {
-    const stateHome =
-      env.xdgStateHome ?? path.join(homedir(), '.local', 'state');
+    return (
+      env.stateDirectory ?? path.join(HooksConfig.resolveStateHome(env), 'dash')
+    );
+  }
 
-    return env.stateDirectory ?? path.join(stateHome, 'dash');
+  private static resolveStateHome(
+    env: z.output<typeof environmentSchema>,
+  ): string {
+    return env.xdgStateHome ?? path.join(homedir(), '.local', 'state');
   }
 }
