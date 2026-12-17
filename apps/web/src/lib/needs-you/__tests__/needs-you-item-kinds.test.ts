@@ -65,6 +65,8 @@ class RenderedRow {
       lostSession: () => null,
       dismiss: async () => {},
       dismissMention: async () => {},
+      dismissArtifactCard: async () => {},
+      artifactOpened: async () => {},
       answer: async () => {},
       start: () => () => {},
     };
@@ -120,5 +122,42 @@ describe('NeedsYouItemRow dismissing', () => {
     ],
   ])('offers no Dismiss on %s', (_kind, item) => {
     expect(RenderedRow.html(item)).not.toContain('Dismiss');
+  });
+});
+
+describe('NeedsYouItemRow for an artifact to look at', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000030',
+    openedAt: rowOpenedAt,
+    artifactId: 'f0000000-0000-4000-8000-000000000009',
+    title: 'Dense <b>table</b>',
+  });
+
+  it('shows the title as text, the agent, the thumbnail and a link to the artifact’s page', () => {
+    const html = RenderedRow.html(card);
+
+    expect(html).toContain('Dense &lt;b>table&lt;/b>');
+    expect(html).toContain('layout-bot');
+    expect(html).toContain('src="https://thumbnails.example.test/t/card.png"');
+    expect(html).toMatch(
+      /<a[^>]*href="\/artifacts\/f0000000-0000-4000-8000-000000000009"[^>]*>\s*Open artifact/u,
+    );
+  });
+
+  it('opens the artifact in the same tab and offers Dismiss without a note about an agent', () => {
+    const html = RenderedRow.html(card);
+
+    expect(html).not.toContain('target="_blank"');
+    expect(html).toMatch(
+      /<button[^>]*class="[^"]*dismiss[^"]*"[^>]*>\s*Dismiss/u,
+    );
+    expect(html).not.toContain('Your agent isn’t answered.');
+  });
+
+  it('draws no image while the thumbnail is not rendered', () => {
+    const html = RenderedRow.html({ ...card, thumbnailUrl: null });
+
+    expect(html).toContain('artifact-card-thumbnail');
+    expect(html).not.toContain('<img');
   });
 });

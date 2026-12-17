@@ -122,3 +122,45 @@ describe('NeedsYouSelection questions', () => {
     expect(new NeedsYouSelection({ items }).questions).toEqual([]);
   });
 });
+
+describe('NeedsYouSelection artifacts to look at', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+    openedAt: '2026-11-27T13:00:00Z',
+  });
+  const otherCard = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000042',
+    openedAt: '2026-11-27T14:00:00Z',
+  });
+
+  it('holds only cards without counting them when nothing else waits', () => {
+    const selection = new NeedsYouSelection({
+      items: OpenNeedsYouItems.of([card, otherCard]).items,
+    });
+
+    expect(selection.toLookAt.map(({ id }) => id)).toEqual([
+      otherCard.id,
+      card.id,
+    ]);
+    expect(selection.items).toEqual([]);
+    expect(selection.count).toBe(0);
+    expect(selection.questions).toEqual([]);
+  });
+
+  it('keeps the cards apart from what waits, and leaves them out of the count', () => {
+    const selection = new NeedsYouSelection({
+      items: OpenNeedsYouItems.of([card, question, broken]).items,
+    });
+
+    expect(selection.items.map(({ id }) => id)).toEqual([
+      broken.id,
+      question.id,
+    ]);
+    expect(selection.toLookAt.map(({ id }) => id)).toEqual([card.id]);
+    expect(selection.count).toBe(2);
+  });
+
+  it('has no cards to look at when none is open', () => {
+    expect(new NeedsYouSelection({ items }).toLookAt).toEqual([]);
+  });
+});

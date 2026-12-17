@@ -1,8 +1,17 @@
+import {
+  StubArtifactCardItems,
+  type StubArtifactToLookAtNeedsYouItem,
+  type StubUnknownKindNeedsYouItem,
+} from './item-kinds/stub-artifact-card-items.ts';
 import { StubAskItems, type StubNeedsYouAsk } from './stub-ask-items.ts';
+import {
+  StubJiraItems,
+  type StubJiraDueNeedsYouItem,
+} from './item-kinds/stub-jira-items.ts';
 import {
   StubMentionItems,
   type StubMentionNeedsYouItem,
-} from './stub-mention-items.ts';
+} from './item-kinds/stub-mention-items.ts';
 
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 
@@ -11,15 +20,6 @@ export interface StubObjectiveNeedsYouItem {
   id: string;
   kind: 'orphaned_objective';
   objective: { nodeId: string; title: string | null };
-  openedAt: string;
-  resolvedAt: string | null;
-}
-
-/** An open Jira issue assigned to the viewer that is due by the end of this week. */
-export interface StubJiraDueNeedsYouItem {
-  id: string;
-  kind: 'jira_due_issue';
-  issue: { key: string; summary: string; url: string; dueDate: string };
   openedAt: string;
   resolvedAt: string | null;
 }
@@ -66,7 +66,9 @@ export type StubNeedsYouItem =
   | StubObjectiveNeedsYouItem
   | StubJiraDueNeedsYouItem
   | StubMajorBreakNeedsYouItem
-  | StubMentionNeedsYouItem;
+  | StubMentionNeedsYouItem
+  | StubArtifactToLookAtNeedsYouItem
+  | StubUnknownKindNeedsYouItem;
 
 type StubItemWithoutWhere = Omit<StubAgentNeedsYouItem, 'where'>;
 
@@ -106,6 +108,7 @@ export class NeedsYouItems {
     'deploy',
     'mention-calm',
     'mention-urgent',
+    ...StubArtifactCardItems.NAMES,
     ...StubAskItems.NAMES,
   ] as const;
 
@@ -116,13 +119,17 @@ export class NeedsYouItems {
       | StubJiraDueNeedsYouItem
       | StubMajorBreakNeedsYouItem
       | StubMentionNeedsYouItem
+      | StubArtifactToLookAtNeedsYouItem
+      | StubUnknownKindNeedsYouItem
       | Pick<StubAgentNeedsYouItem, 'kind' | 'reportedBy' | 'sessionId'>,
   ): StubSession | null {
     if (
       item.kind === 'orphaned_objective' ||
       item.kind === 'jira_due_issue' ||
       item.kind === 'major_break' ||
-      item.kind === 'mention'
+      item.kind === 'mention' ||
+      item.kind === 'artifact_to_look_at' ||
+      item.kind === 'future_kind'
     ) {
       return null;
     }
@@ -176,6 +183,9 @@ export class NeedsYouItems {
         resolvedAt: null,
       };
     }
+    if (StubArtifactCardItems.isName(name)) {
+      return StubArtifactCardItems.named({ name, ...props });
+    }
     if (StubAskItems.isName(name)) {
       return StubAskItems.named(name, props);
     }
@@ -187,21 +197,10 @@ export class NeedsYouItems {
       });
     }
     if (name === 'jira-overdue' || name === 'jira-week') {
-      const overdue = name === 'jira-overdue';
-      return {
-        id: `b0000000-0000-4000-8000-0000000000${overdue ? '09' : '10'}`,
-        kind: 'jira_due_issue',
-        issue: {
-          key: overdue ? 'DL-10' : 'DL-11',
-          summary: overdue
-            ? 'Draft the synthetic report'
-            : 'Review the synthetic plan',
-          url: `https://example.atlassian.net/browse/${overdue ? 'DL-10' : 'DL-11'}`,
-          dueDate: NeedsYouItems.daysFromToday(overdue ? -1 : 2),
-        },
-        openedAt: NeedsYouItems.minutesAgo(props.minutesAgo),
-        resolvedAt: null,
-      };
+      return StubJiraItems.named({
+        overdue: name === 'jira-overdue',
+        minutesAgo: props.minutesAgo,
+      });
     }
     const item =
       name === 'stopped'
@@ -306,11 +305,6 @@ export class NeedsYouItems {
       default:
         throw new Error(`No Needs you item is named ${name}`);
     }
-  }
-
-  private static daysFromToday(days: number): string {
-    const day = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-    return day.toISOString().slice(0, 10);
   }
 
   private static minutesAgo(minutes: number): string {

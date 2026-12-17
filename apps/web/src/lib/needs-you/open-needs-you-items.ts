@@ -1,7 +1,7 @@
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
 
-/** The items waiting on the person: agents and objectives newest first, then mentions most urgent first (newest first among equals), then Jira issues earliest due first, so what is overdue or due today leads the week. Each change returns a new list. */
+/** The items waiting on the person: agents and objectives newest first, then mentions most urgent first (newest first among equals), then Jira issues earliest due first, so what is overdue or due today leads the week, then artifacts to look at newest first. Each change returns a new list. */
 export class OpenNeedsYouItems {
   readonly items: readonly NeedsYouItem[];
 
@@ -57,10 +57,14 @@ export class OpenNeedsYouItems {
   static of(items: readonly NeedsYouItem[]): OpenNeedsYouItems {
     const open = items.filter((item) => item.resolvedAt === null);
     const waiting = open.filter(
-      (item) => item.kind !== 'jira_due_issue' && item.kind !== 'mention',
+      (item) =>
+        item.kind !== 'jira_due_issue' &&
+        item.kind !== 'mention' &&
+        item.kind !== 'artifact_to_look_at',
     );
     const mentions = open.filter((item) => item.kind === 'mention');
     const due = open.filter((item) => item.kind === 'jira_due_issue');
+    const toLookAt = open.filter((item) => item.kind === 'artifact_to_look_at');
     return new OpenNeedsYouItems([
       ...waiting.toSorted(
         (left, right) => right.openedAt.getTime() - left.openedAt.getTime(),
@@ -74,6 +78,9 @@ export class OpenNeedsYouItems {
         (left, right) =>
           left.issue.dueDate.localeCompare(right.issue.dueDate) ||
           left.issue.key.localeCompare(right.issue.key),
+      ),
+      ...toLookAt.toSorted(
+        (left, right) => right.openedAt.getTime() - left.openedAt.getTime(),
       ),
     ]);
   }

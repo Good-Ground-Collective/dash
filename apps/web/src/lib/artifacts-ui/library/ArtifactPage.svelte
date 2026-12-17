@@ -21,13 +21,14 @@
   } from '#lib/artifacts/studio/studio-view-model.ts';
   import { StudioWording } from '#lib/artifacts/studio/studio-wording.ts';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
+  import { getNeedsYouFeed } from '#lib/needs-you/needs-you-feed-context.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import ArtifactPageBar from '#lib/artifacts-ui/library/ArtifactPageBar.svelte';
   import StudioNoteField from '#lib/artifacts-ui/studio/StudioNoteField.svelte';
   import StudioStage from '#lib/artifacts-ui/studio/StudioStage.svelte';
   import StudioThreadList from '#lib/artifacts-ui/studio/StudioThreadList.svelte';
 
-  /** One artifact on its own page, with no question around it: the variants of the version the person picked, at the width they picked, in the same sandboxed frames Studio draws, with the comments below and a field for a general note. The newest accepted version shows until another is chosen. A comment goes to the agent as it is posted, there being no answer to send. A phone starts on one variant, as two do not fit side by side. */
+  /** One artifact on its own page, with no question around it: the variants of the version the person picked, at the width they picked, in the same sandboxed frames Studio draws, with the comments below and a field for a general note. The newest accepted version shows until another is chosen. A comment goes to the agent as it is posted, there being no answer to send. A phone starts on one variant, as two do not fit side by side. Once it is open in the browser, the artifact's “to look at” card is marked as seen, which is an explicit request and not part of loading the page. */
   let {
     artifact: detail,
     comments: initialComments,
@@ -38,6 +39,7 @@
   } = $props();
 
   const stream = getLiveEventStream();
+  const needsYou = getNeedsYouFeed();
   const phone = new MediaQuery('width < 40rem', false);
   const commenting = new CommentPickerSvelte();
   const passages = new PassageCommentSvelte();
@@ -114,6 +116,10 @@
     void commenting.pending;
     void passages.pending;
     comments.clearCommentFailure();
+  });
+
+  onMount(() => {
+    void needsYou.artifactOpened({ artifactId: detail.artifactId });
   });
 
   onMount(() =>

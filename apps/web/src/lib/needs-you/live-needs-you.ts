@@ -14,6 +14,7 @@ import type {
 } from '#lib/questions/answering/question-answer-contracts.ts';
 import type {
   AgentNeedsYouItem,
+  ArtifactToLookAtNeedsYouItem,
   MentionNeedsYouItem,
   NeedsYouItem,
 } from '#lib/needs-you/needs-you-contracts.ts';
@@ -64,6 +65,10 @@ export interface NeedsYouFeed {
   dismiss(item: AgentNeedsYouItem): Promise<void>;
   /** Dismisses a mention's item in Mission Control, which hides the mention for good, and drops the item from the list at once. Rejects, leaving the item listed, when Mission Control can't be reached or refuses. */
   dismissMention(item: MentionNeedsYouItem): Promise<void>;
+  /** Dismisses an artifact's “to look at” card in Mission Control, and drops it from the list at once. Rejects, leaving the card listed, when Mission Control can't be reached or refuses. */
+  dismissArtifactCard(item: ArtifactToLookAtNeedsYouItem): Promise<void>;
+  /** Marks the artifact as seen once the person has its page open, which clears its “to look at” card the way Dismiss does. Only a page open in a browser calls it, never a `load` function, so prefetching and link previews leave the card alone. Does nothing when the artifact has no open card. Never rejects: a request that fails leaves the card listed and is logged. */
+  artifactOpened(props: { artifactId: string }): Promise<void>;
   /** Sends the answers to the question, one entry per question in order, with the decision when it is a permission ask, and drops the question from the list at once, with its item when it was the last one open. Rejects, leaving the question listed, when Mission Control can't be reached or refuses, with a `QuestionClosedAnswerError` when the question had already closed. */
   answer(props: {
     question: OpenQuestion;
@@ -152,6 +157,30 @@ export class LiveNeedsYou implements NeedsYouFeed {
     const resolved = { ...item, resolvedAt: new Date() };
     this.record({ type: 'resolved', item: resolved });
     this.replace(this.open.resolved(resolved));
+  }
+
+  async dismissArtifactCard(item: ArtifactToLookAtNeedsYouItem): Promise<void> {
+    await this.dismissals.dismissArtifactCard({ id: item.id });
+    const resolved = { ...item, resolvedAt: new Date() };
+    this.record({ type: 'resolved', item: resolved });
+    this.replace(this.open.resolved(resolved));
+  }
+
+  async artifactOpened(props: { artifactId: string }): Promise<void> {
+    const cards = this.open.items.filter(
+      (item): item is ArtifactToLookAtNeedsYouItem =>
+        item.kind === 'artifact_to_look_at' &&
+        item.artifactId === props.artifactId,
+    );
+    for (const card of cards) {
+      try {
+        await this.dismissArtifactCard(card);
+      } catch (error) {
+        console.warn(
+          `Mission Control did not mark the artifact as seen: ${String(error)}`,
+        );
+      }
+    }
   }
 
   async answer(props: {

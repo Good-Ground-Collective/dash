@@ -4,6 +4,7 @@
   import { NeedsYouItemKinds } from '#lib/needs-you/needs-you-item-kinds.ts';
   import { NeedsYouLink } from '#lib/needs-you/needs-you-link.ts';
   import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
+  import DismissArtifactCard from '#lib/needs-you-ui/DismissArtifactCard.svelte';
   import DismissRequest from '#lib/needs-you-ui/DismissRequest.svelte';
   import DismissMention from '#lib/needs-you-ui/DismissMention.svelte';
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
@@ -20,7 +21,7 @@
     void now;
     return RelativeTime.since(item.openedAt);
   });
-  const spriteSize = 32;
+  let spriteSize = $derived(item.kind === 'artifact_to_look_at' ? 48 : 32);
   const preference = getSummaryPreference();
 
   let said = $derived(
@@ -46,7 +47,9 @@
   <NeedsYouItemMark {item} size={spriteSize} />
   <div class="body">
     <p class="pill-line">
-      <span class="pill">{NeedsYouWording.pill(item)}</span>
+      <span class="pill" data-quiet={item.kind === 'artifact_to_look_at'}>
+        {NeedsYouWording.pill(item)}
+      </span>
     </p>
     <p class="headline">{NeedsYouWording.headline(item)}</p>
     {#if said !== null}
@@ -66,6 +69,9 @@
         <span class="agent">{NeedsYouWording.agent(item)}</span>
         <span aria-hidden="true">·</span>
         <span>{NeedsYouWording.place(where)}</span>
+        <span aria-hidden="true">·</span>
+      {:else if item.kind === 'artifact_to_look_at'}
+        <span class="agent">{NeedsYouWording.agent(item)}</span>
         <span aria-hidden="true">·</span>
       {/if}
       {#if due !== null}
@@ -89,6 +95,8 @@
       <div class="dismiss-slot"><DismissMention {item} /></div>
     {:else if NeedsYouItemKinds.request(item)}
       <div class="dismiss-slot"><DismissRequest {item} /></div>
+    {:else if NeedsYouItemKinds.artifactToLookAt(item)}
+      <div class="dismiss-slot"><DismissArtifactCard {item} /></div>
     {/if}
   </div>
 </li>
@@ -117,6 +125,11 @@
     color: var(--warn);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold);
+  }
+
+  .pill[data-quiet='true'] {
+    background: var(--faint);
+    color: var(--ink-muted);
   }
 
   .body {

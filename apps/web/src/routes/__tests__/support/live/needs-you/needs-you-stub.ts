@@ -32,6 +32,9 @@ const scenarioSchema = z.enum([
   'permission-expiring',
   'permission-pair',
   'question-then-permission',
+  'cards',
+  'cards-with-question',
+  'cards-with-unknown-kind',
 ]);
 
 const scenarioItems = {
@@ -59,6 +62,9 @@ const scenarioItems = {
   'permission-expiring': ['ask-permission-expiring'],
   'permission-pair': ['ask-permission', 'ask-permission-next'],
   'question-then-permission': ['ask-layout', 'ask-permission'],
+  cards: ['artifact-card', 'artifact-card-pending'],
+  'cards-with-question': ['outbox', 'artifact-card'],
+  'cards-with-unknown-kind': ['outbox', 'future-kind', 'artifact-card'],
 } satisfies Record<z.infer<typeof scenarioSchema>, string[]>;
 
 /** The shared event stream the stub publishes on. */
@@ -78,11 +84,11 @@ const itemNameSchema = z.enum(NeedsYouItems.NAMES);
 /**
  * Mission Control's `GET /api/needs-you` for `MissionControlStub`, with `needs-you.opened` and
  * `needs-you.resolved` on the shared event stream. `POST /api/needs-you/__stub/scenario?name=`
- * sets the open items to `empty`, `one`, `several`, `orphans`, `asks` or `repeats` without any event, `POST
+ * sets the open items to a named scenario, such as `empty`, `one`, `several`, `orphans`, `asks`, `repeats`, `cards` or `cards-with-unknown-kind`, without any event, `POST
  * /api/needs-you/__stub/open?item=` opens a named item as a heartbeat would, `POST
  * /api/needs-you/__stub/resolve?item=` resolves it, `POST /api/needs-you/__stub/fail` makes
  * the next list answer 503 once, and `POST /api/needs-you/__stub/fail-dismiss` does the same for
- * the next `POST /api/needs-you/:id/dismiss`, which resolves a lost agent's item. `AskAnswerStub` serves
+ * the next `POST /api/needs-you/:id/dismiss`, which resolves a lost agent's item or an artifact's card. `AskAnswerStub` serves
  * answering a question and closing one from elsewhere.
  */
 export class NeedsYouStub {
@@ -205,7 +211,11 @@ export class NeedsYouStub {
       return { status: 503, body: { code: 'UNAVAILABLE' } };
     }
     const item = this.open.get(id);
-    if (item?.kind !== 'stopped_responding' && item?.kind !== 'needs_input') {
+    if (
+      item?.kind !== 'stopped_responding' &&
+      item?.kind !== 'needs_input' &&
+      item?.kind !== 'artifact_to_look_at'
+    ) {
       return { status: 404, body: { code: 'NEEDS_YOU_ITEM_NOT_FOUND' } };
     }
 

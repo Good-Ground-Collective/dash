@@ -21,6 +21,7 @@ class Reads {
 
 class Dismissals {
   readonly requested: string[] = [];
+  readonly artifactCardsRequested: string[] = [];
   readonly mentionsRequested: { provider: string; externalId: string }[] = [];
   failure: Error | null = null;
 
@@ -49,6 +50,11 @@ class Dismissals {
         decidedAt: new Date('2026-11-27T11:05:00.000Z'),
       },
     };
+  };
+
+  dismissArtifactCard = async (props: { id: string }): Promise<void> => {
+    this.artifactCardsRequested.push(props.id);
+    if (this.failure !== null) return Promise.reject(this.failure);
   };
 
   dismiss = async (props: { id: string }): Promise<AgentNeedsYouItem> => {

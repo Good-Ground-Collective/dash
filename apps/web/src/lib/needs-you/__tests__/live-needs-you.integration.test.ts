@@ -221,3 +221,111 @@ describe('LiveNeedsYou new artifact version', () => {
     expect(OpenComments.of(feed)).toEqual([0]);
   });
 });
+
+describe('LiveNeedsYou artifacts to look at', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+    openedAt: '2026-11-27T12:05:00.000Z',
+    artifactId: 'f0000000-0000-4000-8000-000000000009',
+  });
+
+  it('asks Mission Control to dismiss a card and drops it at once', async () => {
+    const { feed, dismissals } = Following.of({ initial: [other, card] });
+
+    await feed.dismissArtifactCard(card);
+
+    expect(dismissals.artifactCardsRequested).toEqual([card.id]);
+    expect(feed.items.map((item) => item.id)).toEqual([other.id]);
+  });
+
+  it('keeps the card listed and rejects when Mission Control refuses to dismiss it', async () => {
+    const { feed, dismissals } = Following.of({ initial: [card] });
+    dismissals.failure = new Error('Mission Control is down');
+
+    await expect(feed.dismissArtifactCard(card)).rejects.toThrow(
+      'Mission Control is down',
+    );
+
+    expect(feed.items).toEqual([card]);
+  });
+});
+
+describe('LiveNeedsYou artifacts opened', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+    openedAt: '2026-11-27T12:05:00.000Z',
+    artifactId: 'f0000000-0000-4000-8000-000000000009',
+  });
+
+  it('marks an opened artifact as seen with a dismiss request, and its card goes away', async () => {
+    const { feed, dismissals } = Following.of({ initial: [other, card] });
+
+    await feed.artifactOpened({ artifactId: card.artifactId });
+
+    expect(dismissals.artifactCardsRequested).toEqual([card.id]);
+    expect(feed.items.map((item) => item.id)).toEqual([other.id]);
+  });
+
+  it('sends nothing when the opened artifact has no card', async () => {
+    const { feed, dismissals } = Following.of({ initial: [other, card] });
+
+    await feed.artifactOpened({
+      artifactId: 'f0000000-0000-4000-8000-000000000010',
+    });
+
+    expect(dismissals.artifactCardsRequested).toEqual([]);
+    expect(feed.items.map((item) => item.id)).toEqual([other.id, card.id]);
+  });
+
+  it('keeps the card and logs when marking the artifact as seen fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { feed, dismissals } = Following.of({ initial: [card] });
+    dismissals.failure = new Error('Mission Control is down');
+
+    await feed.artifactOpened({ artifactId: card.artifactId });
+
+    expect(feed.items).toEqual([card]);
+    expect(warn).toHaveBeenCalledWith(
+      'Mission Control did not mark the artifact as seen: Error: Mission Control is down',
+    );
+  });
+});
+
+describe('LiveNeedsYou events of an unknown kind', () => {
+  const card = SampleNeedsYouItems.artifactToLookAt({
+    id: 'aaaaaaaa-0000-4000-8000-000000000041',
+    openedAt: '2026-11-27T12:05:00.000Z',
+  });
+
+  beforeEach(() => {
+    FakeEventSource.INSTANCES = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('skips an event of an unknown kind and still applies the events around it', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { feed } = Following.of({ initial: [] });
+    feed.start();
+
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: Wire.frame(other),
+    });
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: JSON.stringify({ ...JSON.parse(Wire.frame(card)), kind: 'cake' }),
+    });
+    FakeEventSource.latest().send({
+      type: 'needs-you.opened',
+      data: Wire.frame(card),
+    });
+
+    expect(feed.items.map((item) => item.id)).toEqual([other.id, card.id]);
+  });
+});
