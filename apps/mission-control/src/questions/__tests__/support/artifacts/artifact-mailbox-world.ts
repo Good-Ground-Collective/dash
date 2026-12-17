@@ -38,6 +38,7 @@ export class ArtifactMailboxWorld {
       }),
       identity: props.auth.identity,
       originVersions: new InMemoryArtifactOriginVersions(),
+      library: this.world.library,
       store: this.store,
       origin: ArtifactMailboxWorld.ORIGIN,
     });

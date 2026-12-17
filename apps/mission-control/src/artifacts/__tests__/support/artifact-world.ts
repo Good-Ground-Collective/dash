@@ -5,6 +5,7 @@ import type {
   ArtifactCommentInput,
   ArtifactComments,
 } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
+import type { ArtifactLibrary } from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
 import type { ArtifactTickets } from '#src/artifacts/repositories/artifact-tickets/artifact-tickets.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactRenders } from '#src/artifacts/repositories/artifact-renders/artifact-renders.ts';
@@ -27,10 +28,13 @@ export interface ArtifactWorld {
   readonly renders: ArtifactRenders;
   readonly comments: ArtifactComments;
   readonly tickets: ArtifactTickets;
+  readonly library: ArtifactLibrary;
   /** Makes a question `artifactPrincipals.first` asked, and answers its id. */
   question(): Promise<string>;
   /** Closes a question, so a comment on its artifact no longer names it. */
   closeQuestion(questionId: string): Promise<void>;
+  /** Sets the time a version was recorded, so tests can put versions at exactly the same moment or at known ones. */
+  stampVersion(versionId: string, at: Date): Promise<void>;
   /** Makes a question `artifactPrincipals.first` asked about `ticket`, and answers its id. */
   questionAbout(ticket: string): Promise<string>;
 }

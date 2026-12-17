@@ -35,6 +35,28 @@ export class ArtifactCommentNotFoundError extends Error {
 }
 
 /** Fastify answers with `statusCode` and `code`. */
+export class ArtifactNotFoundError extends Error {
+  override name = 'ArtifactNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'ARTIFACT_NOT_FOUND';
+
+  constructor() {
+    super('No accepted artifact of yours matches that.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
+export class ArtifactLibrarySignInRequiredError extends Error {
+  override name = 'ArtifactLibrarySignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to read your artifacts.');
+  }
+}
+
+/** Fastify answers with `statusCode` and `code`. */
 export class ArtifactTextAnchorNotAllowedError extends Error {
   override name = 'ArtifactTextAnchorNotAllowedError';
   readonly statusCode = 400;

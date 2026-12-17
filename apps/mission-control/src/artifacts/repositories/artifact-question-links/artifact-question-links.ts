@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { ArtifactRows } from '#src/artifacts/repositories/artifacts/artifact-rows.ts';
 import { artifactQuestionTable } from '#src/artifacts/repositories/artifact-question-links/artifact-questions-table.ts';
@@ -23,6 +23,29 @@ export class ArtifactQuestionLinks {
         asc(artifactQuestionTable.questionId),
       );
     return rows.map(({ questionId }) => questionId);
+  }
+
+  /** The id of the newest open question the artifact is attached to, or null when none is open. */
+  static async openQuestionOf(props: {
+    executor: DatabaseExecutor;
+    artifactId: string;
+  }): Promise<string | null> {
+    const [row] = await props.executor
+      .select({ questionId: agentQuestionTable.id })
+      .from(artifactQuestionTable)
+      .innerJoin(
+        agentQuestionTable,
+        eq(agentQuestionTable.id, artifactQuestionTable.questionId),
+      )
+      .where(
+        and(
+          eq(artifactQuestionTable.artifactId, props.artifactId),
+          eq(agentQuestionTable.status, 'open'),
+        ),
+      )
+      .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id))
+      .limit(1);
+    return row?.questionId ?? null;
   }
 
   /** The artifacts attached to the question, oldest first. */

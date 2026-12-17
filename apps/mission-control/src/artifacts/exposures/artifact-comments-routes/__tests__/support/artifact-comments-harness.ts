@@ -5,6 +5,7 @@ import {
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-memory-artifact-comments.ts';
+import { InMemoryArtifactLibrary } from '#src/artifacts/__tests__/support/library/in-memory-artifact-library.ts';
 import { InMemoryArtifactObjects } from '#src/artifacts/__tests__/support/in-memory-artifact-objects.ts';
 import { InMemoryArtifactOriginVersions } from '#src/artifacts/__tests__/support/in-memory-artifact-origin-versions.ts';
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
@@ -220,6 +221,7 @@ export class ArtifactCommentsHarness {
           }),
           identity: accounts.auth.identity,
           originVersions: new InMemoryArtifactOriginVersions(),
+          library: new InMemoryArtifactLibrary({ artifacts }),
           store: null,
           origin: null,
         }),
