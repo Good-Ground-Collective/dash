@@ -117,8 +117,10 @@ describe('dash-hooks artifact epic and initiative links', () => {
       );
 
     const given = await run([
-      ...['--epic', 'acme/widgets#978'],
-      ...['--initiative', 'acme/widgets#900'],
+      '--epic',
+      'acme/widgets#978',
+      '--initiative',
+      'acme/widgets#900',
     ]);
     const omitted = await run([]);
 
