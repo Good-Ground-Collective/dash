@@ -179,13 +179,43 @@ export const mentionNeedsYouItemSchema = z.object({
     ),
 });
 
-/** Something waiting on a person, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. `needs-you.resolved` also means the item is no longer in this person's Needs you: a request the person dismissed, which stays open for its agent, arrives under it with `resolvedAt` `null`. */
+/** An artifact an agent made for the person without asking anything about it. Only that person is ever sent it. It is listed quietly after everything else, is never pushed, and is not counted. */
+export const artifactToLookAtNeedsYouItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('artifact_to_look_at'),
+  artifactId: z
+    .uuid()
+    .describe('The artifact, whose page is `/artifacts/:artifactId`.'),
+  title: z
+    .string()
+    .describe(
+      'The artifact’s title, as the agent wrote it, so it is untrusted text to show as plain text.',
+    ),
+  thumbnailUrl: z
+    .string()
+    .nullable()
+    .describe('The artifact’s thumbnail. `null` until one is rendered.'),
+  agentName: z
+    .string()
+    .describe(
+      'The agent that made the artifact, so it is untrusted text to show as plain text.',
+    ),
+  openedAt: timestampSchema.describe('When Mission Control raised the item.'),
+  resolvedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the person opened the artifact or dismissed the card, or a question took the artifact up. `null` while it is open.',
+    ),
+});
+
+/** Something waiting on a person, or an artifact for them to look at, told apart by `kind`. Published as `needs-you.opened` and, once resolved, `needs-you.resolved`. `needs-you.resolved` also means the item is no longer in this person's Needs you: a request the person dismissed, which stays open for its agent, arrives under it with `resolvedAt` `null`. */
 export const needsYouItemSchema = z.discriminatedUnion('kind', [
   agentNeedsYouItemSchema,
   objectiveNeedsYouItemSchema,
   jiraDueNeedsYouItemSchema,
   majorBreakNeedsYouItemSchema,
   mentionNeedsYouItemSchema,
+  artifactToLookAtNeedsYouItemSchema,
 ]);
 
 export type AgentNeedsYouItem = z.infer<typeof agentNeedsYouItemSchema>;
@@ -195,10 +225,15 @@ export type MajorBreakNeedsYouItem = z.infer<
   typeof majorBreakNeedsYouItemSchema
 >;
 export type MentionNeedsYouItem = z.infer<typeof mentionNeedsYouItemSchema>;
+export type ArtifactToLookAtNeedsYouItem = z.infer<
+  typeof artifactToLookAtNeedsYouItemSchema
+>;
 export type NeedsYouItem = z.infer<typeof needsYouItemSchema>;
 
 export const needsYouItemsSchema = z.object({
   items: z
     .array(needsYouItemSchema)
-    .describe('Open items, newest first, at most the 100 newest.'),
+    .describe(
+      'Open items, newest first, at most the 100 newest of each group: agent items with major breaks and mentions, lost agents, and artifacts to look at.',
+    ),
 });

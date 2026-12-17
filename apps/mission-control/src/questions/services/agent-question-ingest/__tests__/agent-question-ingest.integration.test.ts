@@ -3,17 +3,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
+import { OwnerArtifactCards } from '#src/questions/__tests__/support/artifacts/owner-artifact-cards.ts';
 import { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
 
 let served: QuestionsHarness;
 let scenario: ArtifactScenario;
+let owned: OwnerArtifactCards;
 let adaId: string;
 
 beforeEach(async () => {
   served = await QuestionsHarness.start();
   await served.useBenchKey(bench);
   scenario = new ArtifactScenario({ served });
+  owned = new OwnerArtifactCards({ served, scenario });
   adaId = served.ownerId();
 });
 
@@ -196,5 +199,89 @@ describe('a new version of an artifact on an open question', () => {
     });
     expect(served.openedEvents()).toHaveLength(1);
     expect(served.eventsOf('question.closed')).toEqual([]);
+  });
+});
+
+describe('an artifact made for the owner without a question', () => {
+  it('opens a quiet card for its owner once it is accepted', async () => {
+    const artifact = await owned.artifact();
+
+    await served.deliverAsBench([artifact]);
+    await served.renderer.drain();
+
+    expect(await owned.openItems()).toMatchObject([
+      {
+        kind: 'artifact_to_look_at',
+        artifactId: artifact.payload.artifactId,
+        title: 'Login screen',
+        resolvedAt: null,
+      },
+    ]);
+    expect(owned.eventTypes()).toEqual(['needs-you.opened']);
+  });
+
+  it('opens no card for an artifact sent with no audience', async () => {
+    const artifact = await owned.artifactWithoutAudience();
+
+    await served.deliverAsBench([artifact]);
+    await served.renderer.drain();
+
+    expect(await owned.openItems()).toEqual([]);
+    expect(owned.eventTypes()).toEqual([]);
+  });
+
+  it('closes the card, and announces it, when a question later names the artifact', async () => {
+    const artifact = await owned.artifact();
+    await served.deliverAsBench([artifact]);
+    await served.renderer.drain();
+
+    await served.deliverAsBench([
+      fixtures.question({ artifactIds: [artifact.payload.artifactId] }),
+    ]);
+
+    expect(await owned.openKinds()).toEqual(['needs_input']);
+    expect(owned.eventTypes()).toEqual([
+      'needs-you.opened',
+      'needs-you.resolved',
+    ]);
+  });
+});
+
+describe('an artifact made for the owner in the same batch as its question', () => {
+  it('never opens a card for a page still being rendered when the question links it', async () => {
+    const artifact = await owned.artifact();
+    const asked = fixtures.question({
+      artifactIds: [artifact.payload.artifactId],
+    });
+
+    await served.deliverAsBench([artifact, asked]);
+    await served.renderer.drain();
+
+    expect(await owned.openKinds()).toEqual(['needs_input']);
+    expect(owned.eventTypes()).toEqual([]);
+  });
+
+  it('opens and closes the card within the batch for an image accepted before its question links it', async () => {
+    const artifact = await owned.artifact(
+      [await OwnerArtifactCards.image()],
+      'image',
+    );
+    const { artifactId } = artifact.payload;
+    const asked = fixtures.question({
+      artifactIds: [artifactId],
+      picks: [
+        { artifactId, key: 'a' },
+        { artifactId, key: 'a' },
+      ],
+    });
+
+    await served.deliverAsBench([artifact, asked]);
+    await served.renderer.drain();
+
+    expect(await owned.openKinds()).toEqual(['needs_input']);
+    expect(owned.eventTypes()).toEqual([
+      'needs-you.opened',
+      'needs-you.resolved',
+    ]);
   });
 });

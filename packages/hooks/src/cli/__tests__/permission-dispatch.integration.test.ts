@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { PermissionScenario } from '#src/__tests__/support/permission-scenario/permission-scenario.js';
+import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 
 let scenario: PermissionScenario;
 
@@ -111,5 +112,48 @@ describe('dash-hooks permission-request on a bench whose daemon carries the mail
       '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
     );
     expect((await scenario.outbox()).questions).toHaveLength(1);
+  });
+});
+
+describe('dash-hooks permission-request during a running mission with the owner present', () => {
+  let mission: RedirectScenario;
+
+  beforeEach(async () => {
+    mission = new RedirectScenario();
+    await mission.setUp();
+    await mission.startMission();
+  });
+
+  afterEach(async () => {
+    await mission.remove();
+  });
+
+  it('sends the prompt to Dash while the tool server runs, prints the decision, and writes no withdrawal', async () => {
+    mission.registerToolServer();
+
+    const running = mission.runHook({
+      command: 'permission-request',
+      stdin: mission.permissionStdin({ cwd: mission.state.directory }),
+    });
+    const id = await mission.waitForQuestionId();
+    await mission.decide(id, { decision: { behavior: 'allow' } });
+    const result = await running;
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe(
+      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
+    );
+    expect((await mission.outbox()).questions).toHaveLength(1);
+    expect((await mission.outbox()).answers).toEqual([]);
+  });
+
+  it('leaves the prompt alone, with no ask written, while no tool server runs', async () => {
+    const result = await mission.runHook({
+      command: 'permission-request',
+      stdin: mission.permissionStdin({ cwd: mission.state.directory }),
+    });
+
+    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect((await mission.outbox()).questions).toEqual([]);
   });
 });

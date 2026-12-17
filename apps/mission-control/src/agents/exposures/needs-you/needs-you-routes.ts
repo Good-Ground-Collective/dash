@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   agentNeedsYouItemSchema,
+  artifactToLookAtNeedsYouItemSchema,
   needsYouItemsSchema,
 } from '#src/agents/contracts/needs-you-item.ts';
 import { NeedsYouSignInRequiredError } from '#src/agents/errors.ts';
@@ -24,7 +25,7 @@ const needsYouRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** For a signed-in person, `GET /api/needs-you`: the 100 newest open items, newest first: every agent item and the person's own major breaks. A lost agent's item is listed for the Agents page, which the web app leaves out of its Needs you count; `POST /api/needs-you/:id/dismiss` clears one of their lost agents' items for good, and clears a request their agent is waiting on from their own list, without answering it. */
+/** For a signed-in person, `GET /api/needs-you`: the 100 newest open items of each group, newest first: every agent item and the person's own major breaks, mentions and artifacts to look at. A lost agent's item is listed for the Agents page, which the web app leaves out of its Needs you count; `POST /api/needs-you/:id/dismiss` clears one of their lost agents' items for good, and clears a request their agent is waiting on from their own list, without answering it. The same route closes one of their artifact to look at cards and answers it as a JSON body. */
 export class NeedsYouRoutes {
   private readonly items: NeedsYouItemRepository;
   private readonly dismissal: NeedsYouDismissal;
@@ -60,7 +61,12 @@ export class NeedsYouRoutes {
         config: RouteWrites.browser(),
         schema: {
           params: z.object({ id: z.uuid() }),
-          response: { 200: agentNeedsYouItemSchema },
+          response: {
+            200: z.union([
+              agentNeedsYouItemSchema,
+              artifactToLookAtNeedsYouItemSchema,
+            ]),
+          },
         },
       },
       async (request) => {

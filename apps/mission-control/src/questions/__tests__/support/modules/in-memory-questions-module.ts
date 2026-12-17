@@ -1,3 +1,4 @@
+import { PublishingNeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
 import { StoredArtifactRenderPlanning } from '#src/artifacts/services/artifact-render-planning/artifact-render-planning.ts';
 import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
 import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
@@ -47,6 +48,12 @@ export class InMemoryQuestionsModule {
       artifacts: artifactMailbox.world.artifacts,
       artifactComments: artifactMailbox.world.comments,
       artifactObjects: artifactMailbox.world.objects,
+      artifactAttention: new PublishingNeedsYouArtifactAttention({
+        cards: needsYouItems.cards,
+        artifacts: artifactMailbox.world.artifacts,
+        principals: accounts.repository,
+        liveEvents: props.liveEvents,
+      }),
       artifactPlanning: new StoredArtifactRenderPlanning({
         renders: artifactMailbox.world.renders,
         images: new SharpImageThumbnails(),

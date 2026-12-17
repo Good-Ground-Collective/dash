@@ -75,7 +75,7 @@ describe('DashToolNames', () => {
       ClaudeCodeFixtures.MAIN_ASK_HUMAN,
     );
 
-    expect(recorded['tool_name']).toBe(DashToolNames.ALL[0]);
+    expect(recorded['tool_name']).toBe(DashToolNames.ASK_HUMAN);
     expect(recorded['mcp_server']).toEqual(DashToolNames.PLUGIN_SERVER);
   });
 

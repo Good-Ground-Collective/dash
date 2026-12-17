@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
+import { DashSessionRule } from '#src/services/dash-session-rule/dash-session-rule.js';
 import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
 import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
 import { SessionRole } from '#src/services/session-role/session-role.js';
@@ -32,6 +33,12 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 const permissionRouterPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
+  rule: z
+    .instanceof(DashSessionRule)
+    .optional()
+    .describe(
+      'Which sessions have their prompts taken in Dash. Defaults to the rule read from this machine.',
+    ),
   pollIntervalMs: z
     .int()
     .positive()
@@ -77,13 +84,13 @@ export type PermissionRouterProps = z.input<typeof permissionRouterPropsSchema>;
 
 /** Sends a Claude Code permission prompt to Dash when the routing rule says so, and returns Dash's decision. */
 export interface PermissionRouter {
-  /** True when this invocation is a permission request that goes to Dash: not `AskUserQuestion`, a relay that could send it, and an orchestrator session or "I'm away" on. */
+  /** True when this invocation is a permission request that goes to Dash: not `AskUserQuestion`, a relay that could send it, and an orchestrator session, "I'm away" on, or a running mission whose Dash tool server is running. */
   routes(invocation: PermissionInvocation): Promise<boolean>;
 
   /**
    * Writes the ask, calls `onQuestionWritten` so the relay can forward it, and waits. Returns what
    * to print when Dash decided, and `undefined` when the terminal prompt should decide: the ask
-   * went unanswered for 15 minutes, "I'm away" turned off, a signal ended the hook, the tool already
+   * went unanswered for 15 minutes, "I'm away" turned off (not for an orchestrator session or a running mission, which asks in Dash whatever "I'm away" says), a signal ended the hook, the tool already
    * ran after an answer in the terminal, or the answer allowed nothing. The ask is withdrawn in
    * all of those but the one where the tool ran, which closes it as answered in the terminal.
    *
@@ -110,6 +117,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
   private readonly writer: MailboxWriter;
   private readonly closing: QuestionClosing;
   private readonly away: AwayWatcher;
+  private readonly rule: DashSessionRule;
   private readonly pending: PendingPermissions;
   private readonly undecided: UndecidedPermission;
   private readonly conclusion: PermissionConclusion;
@@ -129,6 +137,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
       presence: new PresenceFile({ config: valid.config }),
       intervalMs: valid.pollIntervalMs,
     });
+    this.rule = valid.rule ?? new DashSessionRule({ config: valid.config });
     this.pending = new PendingPermissions({ config: valid.config });
     this.conclusion = new PermissionConclusion({
       pending: this.pending,
@@ -172,8 +181,8 @@ export class MailboxPermissionRouter implements PermissionRouter {
     }
 
     return (
-      (await SessionRole.isOrchestrator(this.mailbox(input.data.sessionId))) ||
-      (await this.away.isAway())
+      (await this.rule.asksByRoleOrAway(input.data.sessionId)) ||
+      (await this.rule.runsMissionInDash(input.data.sessionId))
     );
   }
 
@@ -247,7 +256,9 @@ export class MailboxPermissionRouter implements PermissionRouter {
         ask,
         fingerprint,
         interrupt: invocation.interrupt,
-        watchAway: !(await SessionRole.isOrchestrator(ask.mailbox)),
+        watchAway:
+          !(await SessionRole.isOrchestrator(ask.mailbox)) &&
+          !(await this.rule.runsMissionInDash(call.sessionId)),
       });
       withdrawal = settled.withdrawal;
       if (settled.output === undefined) {
