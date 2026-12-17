@@ -33,6 +33,8 @@ export interface MissionScopeStore {
   /** Replaces the session's record, so a second mission started in the same session supersedes the first. */
   record(scope: MissionScopeRecord): Promise<void>;
   clear(sessionId: string): Promise<void>;
+  /** The session's record, or nothing when it has none or the file is damaged. */
+  find(sessionId: string): Promise<MissionScopeRecord | undefined>;
   /** Every readable record; a damaged file is skipped. */
   list(): Promise<MissionScopeRecord[]>;
 }
@@ -62,6 +64,12 @@ export class FileMissionScopeStore implements MissionScopeStore {
 
   async clear(sessionId: string): Promise<void> {
     await rm(this.recordPath(sessionId), { force: true });
+  }
+
+  async find(sessionId: string): Promise<MissionScopeRecord | undefined> {
+    const scope = await this.read(this.recordPath(sessionId));
+
+    return scope?.sessionId === sessionId ? scope : undefined;
   }
 
   async list(): Promise<MissionScopeRecord[]> {

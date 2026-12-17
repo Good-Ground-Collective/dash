@@ -25,6 +25,12 @@ const environmentSchema = z
       .describe(
         'The folder Claude Code runs the dash-heartbeats plugin from; ignored unless absolute.',
       ),
+    FLIGHT_RULES_HOME: absolutePathSchema
+      .optional()
+      .catch(undefined)
+      .describe(
+        "Where flight-rules keeps its own state, including each session's mission marker; ignored unless absolute.",
+      ),
     DASH_OUTBOX_RETENTION_DAYS: z.coerce
       .number()
       .int()
@@ -39,6 +45,7 @@ const environmentSchema = z
     agenticStateDirectory: env.AGENTIC_STATE_DIR,
     outboxRetentionDays: env.DASH_OUTBOX_RETENTION_DAYS,
     pluginRoot: env.CLAUDE_PLUGIN_ROOT,
+    flightRulesHome: env.FLIGHT_RULES_HOME,
   }));
 
 const hooksConfigPropsSchema = z.object({
@@ -77,6 +84,20 @@ const hooksConfigPropsSchema = z.object({
     .describe(
       'The folder the plugin runs from, which names the plugin version heartbeats report.',
     ),
+  flightRulesHome: z
+    .string()
+    .startsWith('/')
+    .optional()
+    .describe(
+      "flight-rules' home folder, whose `missions/markers/` holds each session's mission marker. Leave out where flight-rules' state must not be read.",
+    ),
+  flightRulesLegacyStateHome: z
+    .string()
+    .startsWith('/')
+    .optional()
+    .describe(
+      "The XDG state folder older flight-rules versions kept markers under, in `flight-rules/missions/`. Leave out where flight-rules' state must not be read.",
+    ),
 });
 
 export type HooksConfigProps = z.input<typeof hooksConfigPropsSchema>;
@@ -90,6 +111,8 @@ export class HooksConfig {
   readonly livenessIntervalMs: number;
   readonly machine: string | undefined;
   readonly pluginRoot: string | undefined;
+  readonly flightRulesHome: string | undefined;
+  readonly flightRulesLegacyStateHome: string | undefined;
 
   constructor(props: HooksConfigProps) {
     const valid = hooksConfigPropsSchema.parse(props);
@@ -101,6 +124,22 @@ export class HooksConfig {
     this.livenessIntervalMs = valid.livenessIntervalMs;
     this.machine = valid.machine;
     this.pluginRoot = valid.pluginRoot;
+    this.flightRulesHome = valid.flightRulesHome;
+    this.flightRulesLegacyStateHome = valid.flightRulesLegacyStateHome;
+  }
+
+  /** Where flight-rules writes one mission marker per session; undefined when this config must not read flight-rules' state. */
+  get flightRulesMarkersDirectory(): string | undefined {
+    return this.flightRulesHome === undefined
+      ? undefined
+      : path.join(this.flightRulesHome, 'missions', 'markers');
+  }
+
+  /** Where older flight-rules versions wrote their markers; undefined when this config must not read flight-rules' state. */
+  get flightRulesLegacyMarkersDirectory(): string | undefined {
+    return this.flightRulesLegacyStateHome === undefined
+      ? undefined
+      : path.join(this.flightRulesLegacyStateHome, 'flight-rules', 'missions');
   }
 
   /** One JSONL file per session, appended to by the hooks and read by the relay. */
@@ -217,6 +256,9 @@ export class HooksConfig {
       outboxRetentionDays: env.outboxRetentionDays,
       machine: hostname().slice(0, 256) || undefined,
       pluginRoot: env.pluginRoot,
+      flightRulesHome:
+        env.flightRulesHome ?? path.join(homedir(), '.flight-rules'),
+      flightRulesLegacyStateHome: stateHome,
     });
   }
 }
