@@ -62,14 +62,14 @@ The mailbox works when an agent is told to use it. What's missing is awareness a
 
 - **Asking returns at once, and waiting is a separate step.** Claude Code moves long MCP calls to the background, and in `claude -p` the result of a backgrounded call is lost.
 - **Telling the agent.** Server instructions load at session start (Claude Code cuts them at 4,096 characters), and the main tools are marked to load upfront. A SessionStart hook adds a line about flight-rules when that plugin is present. Dash then knows about flight-rules, and flight-rules still doesn't depend on Dash.
-- **Redirecting `AskUserQuestion`.** While a mission is running, or when the owner is away, the PreToolUse hook denies the call and points to `ask_human`. In any other session the normal dialog stays.
+- **Redirecting `AskUserQuestion`.** While a mission is running, or when the owner is away, the PreToolUse hook denies the call and points to `ask_human`. In any other session the normal dialog stays. Sessions Dash starts have nobody at a terminal, so where their questions go is part of question 10.
 - **Dash recognizes orchestrators itself,** from the mission start its hooks already track, instead of relying on `session.json`.
-- **IDs are filled in for the agent.** Hooks or the runner add the session, repository, ticket, epic and initiative. `agentLinks` has no epic or initiative field yet, and Claude Code doesn't document passing its session ID to an MCP server.
+- **IDs are filled in for the agent.** Hooks or the runner add the session, repository, ticket, epic and initiative. `agentLinks` has no epic or initiative field yet, and while Claude Code gives a stdio MCP server its session ID, that ID goes stale after `/clear`, so a hook has to supply the current one.
 - **Hooks keep heartbeats and mission status.** Hooks report what happens to an agent; tools carry what it chooses to say.
 - **flight-rules changes too.** `orchestrate` should name the moments to show something, such as a wave plan or a design choice, and ask about it in the same step.
 
 ### Artifacts nobody can find
-An artifact is only reachable through a question it's attached to, or from the objective page of the ticket it names. With no question it can't be opened in Studio, and with neither it appears nowhere. `dash-hooks artifact` also reports success when the file is queued, before Dash has accepted it. The owner has asked for an artifact that the agent said it made and that never appeared; we didn't find that session, but either gap would explain it.
+An artifact is only reachable through a question it's attached to, or from the objective page of the ticket it names. With no question it can't be opened in Studio. With neither, only its direct address opens it, and nothing in Dash links to that. `dash-hooks artifact` also reports success when the file is queued, before Dash has accepted it. The owner has asked for an artifact that the agent said it made and that never appeared; we didn't find that session, but either gap would explain it.
 
 - **Decided (owner, 2026-12-16):** an artifact made for the owner without a question gets a quiet "to look at" card in Needs you, with no push. One made for the record, such as QA evidence, stays on its ticket.
 - `publish_artifact` waits briefly for the verdict, then returns a link, the reasons for a rejection, or "queued, not visible yet".
@@ -112,7 +112,7 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 
 ### Tasks and the queue
 1. **Task model:** what fields does a task have? Starting point: owner, kind or template, prompt, repository and base, scope (ticket, epic, initiative), priority, budget limits, and where the result goes (PR, artifact, chat reply).
-2. **Templates:** which task kinds ship first (research, ticket, `flight-rules mission start`, review)? Who defines a template: code in the repo, or rows in Dash? Does a template pin a model, tools, permission mode and plugins?
+2. **Templates:** research ships first (see What we know). Which kinds follow: ticket, `flight-rules mission start`, review? Who defines a template: code in the repo, or rows in Dash? Does a template pin a model, tools, permission mode and plugins?
 3. **Claiming:** do benches pull tasks (long-poll, or the 60 s config poll) or does Dash push them over a held connection? How does a bench advertise what it can run (harnesses, repositories, container support, free capacity)? What happens to a task whose bench dies mid-run? Lease and heartbeat, then requeue?
 4. **Wire format:** a new standards kind (`task.assigned`, `task.result`) or new `bench.command` payloads? Keep the "no shell in commands" rule either way.
 5. **Concurrency and fairness:** how many sessions per bench, and per engineer? Is the queue FIFO, by priority, or fair-share across engineers using shared runners?
@@ -122,7 +122,7 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 ### Session runner
 8. **Shape:** a small Node process per session using the SDK, started by the Go daemon, with the daemon staying the only uplink? Or one long-lived Node runner per bench hosting many sessions?
 9. **Daemon ↔ runner protocol:** stdio JSON lines, a local socket, or files like the mailbox?
-10. **Permissions:** which permission mode per template? Does `canUseTool` route approvals to Needs you, to the chat, or both? Is there a timeout and default answer?
+10. **Permissions:** which permission mode per template? Does `canUseTool` route approvals and `AskUserQuestion` calls to Needs you, to the chat, or both? Is there a timeout and default answer?
 11. **Settings and plugins:** do runner sessions load the bench's user settings, or a pinned set per template (`settingSources`, explicit plugin paths)?
 12. **Transcripts and resume:** the bench holds the JSONL transcript. Does Dash keep its own copy? Can a session resume on a different runner (an SDK `SessionStore` adapter backed by Dash)?
 13. **Limits:** max turns, wall clock, spend per task. Where is spend checked (usage from OTLP, `spend` module)?
@@ -154,8 +154,8 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 31. **First slice:** is the order in the draft breakdown below right? It moves token registration from first to the start of epic 6 (shared runners), because an engineer's own bench can use its own Claude login.
 32. **First end-to-end test:** which small issue in this repo runs first?
 
-### Agent tools (answered 2026-12-16, now in #978)
-33. **Session ID:** not settled yet. The plan is a PreToolUse hook that adds it to the tool's input. The first ticket of #978 tests it.
+### Agent tools (answered 2026-12-16 except 33, now in #978)
+33. **Session ID:** not settled yet. Claude Code sets `CLAUDE_CODE_SESSION_ID` for the server, but it goes stale after `/clear`. The plan is a PreToolUse hook that adds the current ID to the tool's input. The first ticket of #978 tests it.
 34. **Reading from Dash:** the bench daemon keeps a local copy of the running mission's notes, and `recall` reads that. The agent needs no Dash credential, and a container can mount the same folder. Asking and publishing work on every machine from the start; `recall` works only on benches at first.
 35. **Waking up:** keep the background wait. Sessions started from Dash switch to the chat channel once epic 4 exists.
 36. **One question, several places:** it keeps one ID, and the first answer counts. The other places then show it as answered.
