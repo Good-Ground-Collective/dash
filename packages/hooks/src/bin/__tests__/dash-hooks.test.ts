@@ -128,7 +128,7 @@ describe('dash-hooks relay mailbox', () => {
     } finally {
       await ingest.stop();
     }
-  }, 15_000);
+  });
 });
 
 describe('dash-hooks relay', () => {
@@ -162,7 +162,7 @@ describe('dash-hooks relay', () => {
     } finally {
       await ingest.stop();
     }
-  }, 15_000);
+  });
 
   it('loses nothing and stores nothing twice when the relay is killed mid-send', async () => {
     const ingest = await FakeIngest.start();
@@ -193,7 +193,7 @@ describe('dash-hooks relay', () => {
     } finally {
       await ingest.stop();
     }
-  }, 15_000);
+  });
 });
 
 /** A hooks.json with a tee section, a fake Dash and a fake extra upstream, and what it takes to find the detached tee afterwards. */
@@ -314,5 +314,5 @@ describe('dash-hooks tee', () => {
     } finally {
       await setup.stop(state.config.teePidPath);
     }
-  }, 20_000);
+  });
 });

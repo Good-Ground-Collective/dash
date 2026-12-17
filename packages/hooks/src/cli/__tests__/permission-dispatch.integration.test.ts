@@ -111,5 +111,5 @@ describe('dash-hooks permission-request on a bench whose daemon carries the mail
       '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}\n',
     );
     expect((await scenario.outbox()).questions).toHaveLength(1);
-  }, 15_000);
+  });
 });
