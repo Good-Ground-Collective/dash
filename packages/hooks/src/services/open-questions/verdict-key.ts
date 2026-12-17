@@ -1,11 +1,10 @@
-const keyPattern =
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.v[1-9]\d*$/iu;
 const statusFileSuffix = '.status.json';
 
 /** Names one version of an artifact the way the shared state file and the artifact's status file do: `<artifactId>.v<version>`. */
 export class VerdictKey {
-  /** The key as the state file's `awaitingVerdicts` holds it. */
-  static readonly PATTERN = keyPattern;
+  /** Matches `<artifact id>.v<version>`: a UUID, then `.v` and a version number from 1. */
+  static readonly PATTERN =
+    /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.v[1-9]\d*$/iu;
 
   static of(artifactId: string, version: number): string {
     return `${artifactId}.v${version}`;
@@ -18,6 +17,6 @@ export class VerdictKey {
     }
     const key = fileName.slice(0, -statusFileSuffix.length);
 
-    return keyPattern.test(key) ? key : undefined;
+    return VerdictKey.PATTERN.test(key) ? key : undefined;
   }
 }

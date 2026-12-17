@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
@@ -140,6 +140,10 @@ class ExitSpy {
 }
 
 describe('PlatformModule stopping on signals', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('stops on a signal and exits with 0', async () => {
     const events: string[] = [];
     const exit = ExitSpy.silenced();
@@ -157,7 +161,6 @@ describe('PlatformModule stopping on signals', () => {
 
     await vi.waitFor(() => expect(exit).toHaveBeenCalledExactlyOnceWith(0));
     expect(events).toEqual(['launch', 'shutdown', 'close']);
-    exit.mockRestore();
   });
 
   it('exits with 1 and says why when stopping on a signal fails', async () => {
@@ -182,7 +185,5 @@ describe('PlatformModule stopping on signals', () => {
 
     await vi.waitFor(() => expect(exit).toHaveBeenCalledExactlyOnceWith(1));
     expect(report).toHaveBeenCalledOnce();
-    exit.mockRestore();
-    report.mockRestore();
   });
 });

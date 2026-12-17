@@ -32,7 +32,6 @@ export interface ArtifactRefusals {
   deleteRecord(props: { file: string; envelope: unknown }): Promise<void>;
 }
 
-/** Writes a refusal record into the artifact's session mailbox. */
 export class MailboxArtifactRefusals implements ArtifactRefusals {
   private readonly mailboxRoot: string;
   private readonly log: HookLog;

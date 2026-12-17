@@ -111,12 +111,7 @@ describe('MailboxDelivery republishing a refused artifact', () => {
       payload: { artifactId: ArtifactDelivery.ARTIFACT, version: 2 },
     });
     ingest.invalidMailboxIds.set(envelopeId, 'malformed');
-    const sha256 = await ArtifactDelivery.content(state, '<p>hello</p>');
-    const file = await ArtifactDelivery.publish(state, {
-      id: envelopeId,
-      sha256s: [sha256],
-      version: 2,
-    });
+    const file = await VerdictWaitFixture.publish();
     await mkdir(
       ArtifactDelivery.mailbox(state).refusedArtifactFile(
         ArtifactDelivery.ARTIFACT,
