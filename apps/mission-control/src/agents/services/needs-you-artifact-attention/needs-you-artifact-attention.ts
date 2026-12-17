@@ -34,7 +34,9 @@ export interface NeedsYouArtifactAttention extends ArtifactVerdicts {
  * open pages as it opens and closes. An artifact has one card for good: a version sent again, or a
  * newer one, never brings back a card that closed. The push bridge sends nothing for these cards.
  * A question can be attached while the card opens, so the attachment is read again after the card is
- * written; whichever of the two comes second closes the card.
+ * written; whichever of the two comes second closes the card. A version sent again closes a card
+ * that is still open beside a question, which a failure between writing the card and reading the
+ * attachment again can leave behind.
  */
 export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAttention {
   private readonly cards: NeedsYouItemArtifactCards;
@@ -67,6 +69,7 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
       return;
     }
     if (await this.isAsked(artifact.id)) {
+      await this.close({ artifactIds: [artifact.id] });
       return;
     }
 
@@ -74,14 +77,13 @@ export class PublishingNeedsYouArtifactAttention implements NeedsYouArtifactAtte
       artifactId: artifact.id,
       userId: principal.ownerUserId,
     });
-    if (item === null) {
-      return;
+    if (item !== null) {
+      this.publish({
+        type: 'needs-you.opened',
+        userId: principal.ownerUserId,
+        item,
+      });
     }
-    this.publish({
-      type: 'needs-you.opened',
-      userId: principal.ownerUserId,
-      item,
-    });
 
     if (await this.isAsked(artifact.id)) {
       await this.close({ artifactIds: [artifact.id] });

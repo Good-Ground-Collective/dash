@@ -185,7 +185,7 @@ export const artifactToLookAtNeedsYouItemSchema = z.object({
   kind: z.literal('artifact_to_look_at'),
   artifactId: z
     .uuid()
-    .describe('The artifact its page is `/artifacts/:artifactId`.'),
+    .describe('The artifact, whose page is `/artifacts/:artifactId`.'),
   title: z
     .string()
     .describe(

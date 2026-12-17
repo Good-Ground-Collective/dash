@@ -2,6 +2,10 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import type {
+  ArtifactCardClosing,
+  ArtifactCardDismissal,
+} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
 import { NeedsYouItemArtifactCardRows } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-rows.ts';
 import { needsYouItemTable } from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -14,18 +18,6 @@ const drizzleNeedsYouItemArtifactCardsPropsSchema = z.object({
     .default(null)
     .describe('Where artifact thumbnails are served from.'),
 });
-
-/** A card that closed, and the person it was for. */
-export interface ArtifactCardClosing {
-  userId: string;
-  item: ArtifactToLookAtNeedsYouItem;
-}
-
-/** What a person's dismissing a card did: it `closed` now, was `already` closed, is not the person's, or does not exist. */
-export type ArtifactCardDismissal =
-  | { outcome: 'closed' | 'already'; item: ArtifactToLookAtNeedsYouItem }
-  | { outcome: 'notYours' }
-  | { outcome: 'notFound' };
 
 /** The `artifact_to_look_at` cards: an artifact an agent made for a person without asking a question about it. An artifact has one card for good, whether it is open or closed. The cards are listed with every other item by `NeedsYouItemRepository.listOpen`. */
 export interface NeedsYouItemArtifactCards {

@@ -19,10 +19,8 @@ import {
   NeedsYouItemDiagnostics,
   type RetiredItemCounts,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
-import {
-  type ArtifactCardDismissal,
-  DrizzleNeedsYouItemArtifactCards,
-} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
+import type { ArtifactCardDismissal } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
+import { DrizzleNeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
 import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
 import { NeedsYouItemLookup } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
 import {
@@ -31,6 +29,7 @@ import {
   NeedsYouItemMajorBreaks,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
+import { NeedsYouItemOpening } from '#src/agents/repositories/needs-you-item-opening/needs-you-item-opening.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
 import type {
   Database,
@@ -161,7 +160,7 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     kind: AgentNeedsYouKind;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
-    return NeedsYouItemSessions.openItem({
+    return NeedsYouItemOpening.open({
       executor: props.transaction ?? this.database.orm,
       ...props,
     });

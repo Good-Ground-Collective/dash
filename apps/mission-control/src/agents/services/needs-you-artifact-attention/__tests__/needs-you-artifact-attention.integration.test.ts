@@ -93,13 +93,8 @@ describe.skipIf(databaseUrl === null)(
       ]);
     });
 
-    it.each([
-      { reason: 'for the record', audience: 'record' as const },
-      { reason: 'with no audience given', audience: undefined },
-    ])('opens nothing for an artifact $reason', async ({ audience }) => {
-      const pending = await world.pending(
-        audience === undefined ? {} : { audience },
-      );
+    it('opens nothing for an artifact kept for the record', async () => {
+      const pending = await world.pending({ audience: 'record' });
 
       await world.accept(pending);
 
@@ -134,16 +129,14 @@ describe.skipIf(databaseUrl === null)(
 
       const listed = await world.items.listOpen({ userId: questionIds.ada });
       expect(listed.map(({ kind }) => kind)).toEqual(['needs_input']);
-      expect(world.published).toContainEqual(
+      expect(
+        world.published.filter(({ type }) => type === 'needs-you.resolved'),
+      ).toEqual([
         expect.objectContaining({
-          type: 'needs-you.resolved',
           audience: { kind: 'person', userId: questionIds.ada },
-          data: expect.objectContaining({
-            id: card?.id,
-            resolvedAt: expect.stringMatching(/Z$/),
-          }),
+          data: { ...card, resolvedAt: expect.stringMatching(/Z$/) },
         }),
-      );
+      ]);
     });
 
     it('is deleted with its artifact', async () => {
@@ -223,9 +216,9 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(stranger).toEqual({ outcome: 'notYours' });
-      expect(owner).toMatchObject({
+      expect(owner).toEqual({
         outcome: 'closed',
-        item: { id: card?.id, resolvedAt: expect.stringMatching(/Z$/) },
+        item: { ...card, resolvedAt: expect.stringMatching(/Z$/) },
       });
       expect(again).toMatchObject({ outcome: 'already' });
     });

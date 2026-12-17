@@ -33,10 +33,11 @@ export interface NeedsYouPushBridge {
 /**
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
  * owner. It listens to the live event stream rather than to the code that opens items, so an
- * item of any kind, opened by any module, is pushed. An item is pushed once, but each permission
+ * item opened by any module is pushed, except the kinds in `silentKinds`. An item is pushed once, but each permission
  * ask listed on it is pushed on its own, keyed by its question, because the person has to answer it before it expires. `needs-you.resolved` and events for the
- * whole workspace send nothing, and neither does a lost session, which is on the Agents page the
- * person already checks.
+ * whole workspace send nothing, and neither does an item of a silent kind: a lost session, which is on the
+ * Agents page the person already checks, an artifact to look at, which asks nothing of them, or a
+ * retired Jira due issue.
  *
  * It listens before the workflow queue exists and holds what it hears until `release`. Events
  * are handled outside the context of whoever published them: an item opened inside a DBOS

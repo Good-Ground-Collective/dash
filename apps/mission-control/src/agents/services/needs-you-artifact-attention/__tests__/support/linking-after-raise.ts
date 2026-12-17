@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type {
   ArtifactCardClosing,
   ArtifactCardDismissal,
-  NeedsYouItemArtifactCards,
-} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
+} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
+import type { NeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
 import type { ArtifactToLookAtNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 
 const linkingAfterRaisePropsSchema = z.object({

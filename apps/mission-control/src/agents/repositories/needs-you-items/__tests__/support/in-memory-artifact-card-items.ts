@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   ArtifactToLookAtNeedsYouItem,
   NeedsYouItem,
@@ -5,9 +7,18 @@ import type {
 import type {
   ArtifactCardClosing,
   ArtifactCardDismissal,
-  NeedsYouItemArtifactCards,
-} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
+} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-results.ts';
+import type { NeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
 import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
+
+const inMemoryArtifactCardItemsPropsSchema = z.object({
+  items: z
+    .custom<NeedsYouItem[]>()
+    .describe(
+      'The list shared with `InMemoryNeedsYouItems`, kept by reference.',
+    ),
+  artifacts: z.custom<Pick<Artifacts, 'latest'>>().optional(),
+});
 
 /** The `artifact_to_look_at` items kept in a list shared with `InMemoryNeedsYouItems`, one for each artifact for good as the Drizzle repository keeps them. A card is titled by the artifact's newest version when `artifacts` is given, and has no thumbnail. */
 export class InMemoryArtifactCardItems implements NeedsYouItemArtifactCards {
@@ -15,12 +26,10 @@ export class InMemoryArtifactCardItems implements NeedsYouItemArtifactCards {
   private readonly items: NeedsYouItem[];
   private readonly artifacts: Pick<Artifacts, 'latest'> | undefined;
 
-  constructor(props: {
-    items: NeedsYouItem[];
-    artifacts?: Pick<Artifacts, 'latest'> | undefined;
-  }) {
-    this.items = props.items;
-    this.artifacts = props.artifacts;
+  constructor(props: z.input<typeof inMemoryArtifactCardItemsPropsSchema>) {
+    const parsed = inMemoryArtifactCardItemsPropsSchema.parse(props);
+    this.items = parsed.items;
+    this.artifacts = parsed.artifacts;
   }
 
   /** Whether the item is a card raised for the person. */

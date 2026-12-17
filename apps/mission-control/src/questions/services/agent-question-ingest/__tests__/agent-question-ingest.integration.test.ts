@@ -220,6 +220,16 @@ describe('an artifact made for the owner without a question', () => {
     expect(owned.eventTypes()).toEqual(['needs-you.opened']);
   });
 
+  it('opens no card for an artifact sent with no audience', async () => {
+    const artifact = await owned.artifactWithoutAudience();
+
+    await served.deliverAsBench([artifact]);
+    await served.renderer.drain();
+
+    expect(await owned.openItems()).toEqual([]);
+    expect(owned.eventTypes()).toEqual([]);
+  });
+
   it('closes the card, and announces it, when a question later names the artifact', async () => {
     const artifact = await owned.artifact();
     await served.deliverAsBench([artifact]);

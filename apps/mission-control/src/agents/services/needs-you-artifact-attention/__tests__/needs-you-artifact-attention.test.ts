@@ -137,4 +137,39 @@ describe('PublishingNeedsYouArtifactAttention closing a card', () => {
       'needs-you.resolved',
     ]);
   });
+
+  it('closes a card left open beside a question when the version is sent again, and tells the owner once', async () => {
+    await world.settle();
+    world.questions.attach('question-1');
+
+    await world.settle({ redelivery: true });
+    await world.settle({ redelivery: true });
+
+    expect(await world.listFor(ownerId)).toEqual([]);
+    expect(world.published.map(({ type }) => type)).toEqual([
+      'needs-you.opened',
+      'needs-you.resolved',
+    ]);
+  });
+
+  it('closes a card that exists when a question is attached as the version is sent again', async () => {
+    await world.settle();
+    world.questions.attachDuringSecondRead('question-1');
+
+    await world.settle({ redelivery: true });
+
+    expect(await world.listFor(ownerId)).toEqual([]);
+    expect(world.published.map(({ type }) => type)).toEqual([
+      'needs-you.opened',
+      'needs-you.resolved',
+    ]);
+  });
+
+  it('says nothing when a question shows an artifact that has no open card', async () => {
+    world.questions.attach('question-1');
+
+    await world.settle({ redelivery: true });
+
+    expect(world.published).toEqual([]);
+  });
 });

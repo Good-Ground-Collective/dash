@@ -263,11 +263,17 @@ describe('Needs you dismissal of an artifact to look at card', () => {
 
     const response = await served.dismissNeedsYou({ id });
 
-    expect(response).toMatchObject({
-      statusCode: 200,
-      body: { id, kind: 'artifact_to_look_at', artifactId },
+    expect(response).toMatchObject({ statusCode: 200 });
+    expect(response.body).toEqual({
+      id,
+      kind: 'artifact_to_look_at',
+      artifactId,
+      title: 'Untitled artifact',
+      thumbnailUrl: null,
+      agentName: '',
+      openedAt: expect.any(String),
+      resolvedAt: expect.any(String),
     });
-    expect(response.body['resolvedAt']).toEqual(expect.any(String));
     expect(await served.openNeedsYou()).toEqual([]);
     expect(served.publishedNeedsYouTypes()).toEqual(['needs-you.resolved']);
   });

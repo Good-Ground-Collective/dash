@@ -39,6 +39,13 @@ export class OwnerArtifactCards {
     });
   }
 
+  /** Uploads a pair of pages and answers an `agent.artifact` of them that names no audience. */
+  async artifactWithoutAudience() {
+    const contents = ArtifactMailboxFixtures.pair();
+    await this.scenario.requests.uploadAll(contents);
+    return ArtifactMailboxFixtures.artifact({ contents });
+  }
+
   /** Every item open for the owner, of any kind. */
   openItems(): Promise<NeedsYouItem[]> {
     return this.served.needsYouItems.listOpen({

@@ -15,7 +15,7 @@ export const benchPrincipalId = '5d6b5b1c-0000-4c1a-9a51-2f1f6a3c00b1';
 export const artifactId = '5d6b5b1c-0000-4c1a-9a51-2f1f6a3c00a1';
 
 /** Which questions the artifact is attached to, which a test changes while the attention works. */
-export class AttachedQuestions implements Pick<Artifacts, 'questionIdsOf'> {
+class AttachedQuestions implements Pick<Artifacts, 'questionIdsOf'> {
   private readonly attached: string[] = [];
   private lateQuestionId: string | null = null;
   private reads = 0;
@@ -24,9 +24,10 @@ export class AttachedQuestions implements Pick<Artifacts, 'questionIdsOf'> {
     this.attached.push(questionId);
   }
 
-  /** Attaches the question as the attention reads the artifact's questions the second time, which is after it wrote the card, as a question being linked in the meantime does. */
+  /** Attaches the question as the attention reads the artifact's questions the second time from now, which is after it wrote the card, as a question being linked in the meantime does. */
   attachDuringSecondRead(questionId: string): void {
     this.lateQuestionId = questionId;
+    this.reads = 0;
   }
 
   async questionIdsOf(): Promise<string[]> {
