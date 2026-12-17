@@ -1,0 +1,57 @@
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+import { z } from 'zod';
+
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
+
+const installLockFixturePropsSchema = z.object({
+  pluginData: z.string().describe("The plugin's data directory."),
+});
+
+/** The plugin's `install.lock` as the scripts of this and of older plugin versions leave it, for tests to look at and to set up. */
+export class InstallLockFixture {
+  private readonly lock: string;
+  private readonly installs: string;
+
+  constructor(props: z.input<typeof installLockFixturePropsSchema>) {
+    const { pluginData } = installLockFixturePropsSchema.parse(props);
+    this.lock = path.join(pluginData, 'install.lock');
+    this.installs = path.join(pluginData, 'installs');
+  }
+
+  async exists(): Promise<boolean> {
+    return stat(this.lock).then(
+      () => true,
+      () => false,
+    );
+  }
+
+  /** Waits until the lock names a holder other than the process that took it, and returns that holder's process ID. */
+  async waitForOwnerOtherThan(takenBy: number): Promise<number> {
+    return RealWait.untilFound(async () => {
+      const text = await readFile(path.join(this.lock, 'owner'), 'utf8').catch(
+        () => '',
+      );
+      const owner = Number(text.trim());
+      return text === '' || owner === takenBy ? undefined : owner;
+    }, 'the install to record its own process ID as the lock holder');
+  }
+
+  /** Leaves a lock whose holder has died, with a half-built staging folder beside the installs, as a killed install does. */
+  async heldByDeadProcess(): Promise<void> {
+    const { stdout } = await promisify(execFile)('/bin/sh', ['-c', 'echo $$']);
+    await mkdir(this.lock, { recursive: true });
+    await writeFile(path.join(this.lock, 'owner'), stdout);
+    await mkdir(path.join(this.installs, '.staging-dead-1', 'node_modules'), {
+      recursive: true,
+    });
+  }
+
+  /** Leaves an empty lock taken just now, as the scripts of older plugin versions do. */
+  async heldWithoutOwner(): Promise<void> {
+    await mkdir(this.lock, { recursive: true });
+  }
+}

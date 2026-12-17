@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 const shortWait = { DASH_MCP_WAIT_SECONDS: '1' };
-const notReady = "the plugin's dash-hooks install was not ready";
+const notReady = "the plugin's dash-hooks install failed or was not ready";
 const started = { code: 0, signal: null };
 const gaveUp = { code: 1, signal: null };
 
@@ -34,6 +34,8 @@ describe('dash-heartbeats tool launcher starts the server from an install that m
     expect(await sandbox.hookCalls()).toEqual(['mcp']);
     expect(await sandbox.npmCalls()).toEqual([]);
     expect(await sandbox.installLog()).toBe('');
+    expect(await sandbox.installEntries()).toEqual([sandbox.seedInstall]);
+    expect(await sandbox.installLock.exists()).toBe(false);
   });
 
   it('passes stdin to the server untouched and prints only what the server prints', async () => {
@@ -77,6 +79,7 @@ describe('dash-heartbeats tool launcher waits for an install that is running', (
     expect(await launcher.exit()).toEqual(started);
     expect(launcher.stdout).toBe('{"id":1}\n');
     expect(await sandbox.hookCalls()).toContain('mcp');
+    expect(await sandbox.npmCalls()).toHaveLength(1);
   });
 
   it('never runs an install below the pin, and starts the new one when it lands', async () => {
@@ -96,6 +99,7 @@ describe('dash-heartbeats tool launcher waits for an install that is running', (
     const invoked = await sandbox.invokedPaths();
     expect(invoked).toHaveLength(2);
     expect(invoked.join('\n')).not.toContain(sandbox.seedInstall);
+    expect(await sandbox.npmCalls()).toHaveLength(1);
   });
 });
 
@@ -124,6 +128,8 @@ describe('dash-heartbeats tool launcher shares one install between sessions and 
   });
 
   it('ends promptly on SIGTERM while waiting and leaves no waiting process behind', async () => {
+    void sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
     const launcher = await sandbox.startToolLauncher({
       DASH_MCP_WAIT_SECONDS: '20',
     });
@@ -140,12 +146,15 @@ describe('dash-heartbeats tool launcher shares one install between sessions and 
 });
 
 describe('dash-heartbeats tool launcher gives up when no install appears', () => {
-  it('explains on stderr and in install.log, and prints nothing to stdout, when nothing was installed', async () => {
+  it('explains on stderr and in install.log, and prints nothing to stdout, when the install it waits for does not finish', async () => {
+    void sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
     const launcher = await sandbox.startToolLauncher(shortWait);
 
     expect(await launcher.exit()).toEqual(gaveUp);
     expect(launcher.stdout).toBe('');
     expect(launcher.stderr).toContain(notReady);
+    expect(launcher.stderr).toContain('install.log');
     expect(launcher.stderr).toContain('Reconnect in /mcp');
     expect(await sandbox.installLog()).toContain(launcher.stderr.trim());
     expect(await sandbox.hookCalls()).toEqual([]);
@@ -160,14 +169,14 @@ describe('dash-heartbeats tool launcher gives up when no install appears', () =>
       if (installed !== undefined) {
         await sandbox.installDashHooks(installed);
       }
-      await sandbox.run(['session-start'], { STUB_NPM_MODE: 'fail' });
-      const hookCallsBefore = await sandbox.hookCalls();
 
-      const launcher = await sandbox.startToolLauncher(shortWait);
+      const launcher = await sandbox.startToolLauncher({
+        STUB_NPM_MODE: 'fail',
+      });
 
       expect(await launcher.exit()).toEqual(gaveUp);
       expect(launcher.stdout).toBe('');
-      expect(await sandbox.hookCalls()).toEqual(hookCallsBefore);
+      expect(await sandbox.hookCalls()).toEqual([]);
       expect(await sandbox.installLog()).toMatch(
         new RegExp(`^npm error [^\\n]+\\n\\S+ dash-mcp: .*${notReady}`),
       );
@@ -210,6 +219,8 @@ describe('dash-heartbeats tool launcher keeps its report while an install is sti
 describe('dash-heartbeats tool launcher checks an install against the pin', () => {
   it('starts Node once for an install below the pin that stays in place', async () => {
     await sandbox.installDashHooks('1.1.0');
+    void sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
     const starts = path.join(sandbox.directory, 'node-starts.txt');
     const counter = path.join(sandbox.directory, 'count.cjs');
     await writeFile(
@@ -230,6 +241,8 @@ describe('dash-heartbeats tool launcher checks an install against the pin', () =
 
   it('sends the output of a helper command to stderr, never stdout', async () => {
     await sandbox.installDashHooks('1.1.0');
+    void sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
     const noise = path.join(sandbox.directory, 'noise.cjs');
     await writeFile(noise, "process.stdout.write('noise from node\\n');");
 
@@ -246,6 +259,8 @@ describe('dash-heartbeats tool launcher checks an install against the pin', () =
 
 describe('dash-heartbeats tool launcher reads its wait setting', () => {
   it('keeps waiting when the wait setting is not a number', async () => {
+    void sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
     const launcher = await sandbox.startToolLauncher({
       DASH_MCP_WAIT_SECONDS: 'soon',
     });
