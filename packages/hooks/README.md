@@ -142,9 +142,20 @@ The record is written when a `PostToolUse` event for a `Bash` call ran `flight-r
 - A subshell, `$(…)` or backticks, a backslash (also inside double quotes), a heredoc or other `<<`, a newline that ends the invocation, and a `#` comment that begins the invocation (including an unquoted `#` in an ID), in the leading `cd` as in the invocation itself.
 - A command whose tool response shows a non-zero exit code (`exit_code` or `exitCode`) or an error flag (`is_error` or `isError`).
 
-Unreadable commands are ignored and leave the record as it was. The exit-status check applies to the result of the whole command line, not only the start, so a failed start followed by `|` or `;` can still be recorded when the line as a whole succeeds, because the hook only sees the whole line's exit status. Starting another mission in the same session replaces the record. `flight-rules mission stop` and the session's `SessionEnd` remove it. `flight-rules mission status` writes nothing, and neither does anything a subagent runs, since its payload carries an `agent_id`. This reading of commands is a stopgap: flight-rules#391, a per-session mission marker written by flight-rules itself, is the durable source the hooks will read later.
+Unreadable commands are ignored and leave the record as it was. The exit-status check applies to the result of the whole command line, not only the start, so a failed start followed by `|` or `;` can still be recorded when the line as a whole succeeds, because the hook only sees the whole line's exit status. Starting another mission in the same session replaces the record. `flight-rules mission stop` and the session's `SessionEnd` remove it. `flight-rules mission status` writes nothing, and neither does anything a subagent runs, since its payload carries an `agent_id`.
 
 A file is written to a dot-prefixed temporary name and renamed into place, so a reader never sees half a record: read only files ending in `.json` that do not start with a dot, and skip one that does not parse. A record that cannot be written is logged to `hooks.log` and the hook carries on.
+
+### Whether a session is running a mission
+
+`FlightRulesRunningMissionFinder.find(sessionId)` (in `src/services/running-mission/`) answers whether a session is running a mission. It reads flight-rules' own marker, which survives quitting and resuming and is removed when the mission stops or completes, so Dash's record above is only a fallback.
+
+- The marker is `missions/markers/<harness>-<sessionId>.json` under `FLIGHT_RULES_HOME` (default `~/.flight-rules`), with every character outside `A-Za-z0-9._-` in the session ID replaced by `_`. The older `flight-rules/missions/` folder under the XDG state folder is read second, because flight-rules before 3.41.0 writes only there.
+- Only `v` (which must be 1), `harness`, `sessionId`, `scope`, `id` and `startedAt` are read, and a file whose `sessionId` or `harness` doesn't match its name is rejected. A marker whose `scope` isn't one Dash knows is treated as damaged: no mission, logged as a failure.
+- When either marker folder exists, flight-rules decides: no marker means no mission, whatever Dash's record says. Dash's record is used only when neither folder exists.
+- A session with no record, whether flight-rules has marker folders or only Dash's record is checked, means no mission and logs nothing, because most sessions never run one. A damaged or unreadable record, whether flight-rules' marker or Dash's own, or a marker folder that can't be inspected, also means no mission and is logged to `hooks.log` as a failure.
+- A subagent's payload carries its parent's session ID, so it counts as part of the parent's mission.
+- The marker is read on every call, never cached, because flight-rules writes it a moment after the command that starts the mission. Nothing in flight-rules' folders is ever written or deleted.
 
 ## Sending the outbox to Mission Control
 
