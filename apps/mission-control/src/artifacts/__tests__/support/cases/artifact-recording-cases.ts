@@ -14,6 +14,31 @@ export class ArtifactRecordingCases {
     ArtifactRecordingCases.group1(world);
     ArtifactRecordingCases.group2(world);
     ArtifactRecordingCases.group3(world);
+    ArtifactRecordingCases.audience(world);
+  }
+
+  private static audience(world: () => ArtifactWorld): void {
+    it('records a version without an audience as for the record', async () => {
+      const result = await world().artifacts.recordVersion(
+        version(envelope(1)),
+      );
+
+      expect(result).toMatchObject({
+        outcome: 'recorded',
+        version: { audience: 'record' },
+      });
+    });
+
+    it('keeps an audience of owner, and reads it back', async () => {
+      const { artifacts } = world();
+      await artifacts.recordVersion(
+        version(envelope(1), { audience: 'owner' }),
+      );
+
+      expect(
+        await artifacts.latest({ artifactId: ArtifactFixtures.ARTIFACT_ID }),
+      ).toMatchObject({ audience: 'owner' });
+    });
   }
 
   private static group1(world: () => ArtifactWorld): void {

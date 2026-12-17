@@ -1,3 +1,4 @@
+import { ArtifactAudiences } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import type { AgentArtifact } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -270,6 +271,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
       title: payload.title,
       kind: payload.kind,
       links: payload.links ?? null,
+      audience: ArtifactAudiences.of(payload.audience),
       version: payload.version,
       widths: payload.widths,
       variants: payload.variants.map((variant) =>

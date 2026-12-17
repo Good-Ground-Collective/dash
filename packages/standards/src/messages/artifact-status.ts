@@ -21,7 +21,7 @@ export const artifactProblemCodes = [
 /** Whether Dash accepted a version of an artifact, and if not, why, that Dash writes into the agent's inbox. */
 export const artifactStatus = new MessageDefinition({
   kind: 'artifact.status',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that made the artifact.',
@@ -40,6 +40,12 @@ export const artifactStatus = new MessageDefinition({
       .describe(
         '`accepted` when the version passed every check. `rejected` when it did not; Dash does not show it and `problems` says why.',
       ),
+    url: z
+      .url()
+      .max(2048)
+      .regex(/^https?:\/\//)
+      .optional()
+      .describe("A link to the artifact's page in Dash, when there is one."),
     problems: z
       .array(
         z.object({

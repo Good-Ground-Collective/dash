@@ -21,6 +21,7 @@ class FindingFixtures {
       title: input.title,
       kind: 'html',
       links: null,
+      audience: 'record',
       widths: ['compact', 'wide'],
       variants: input.variants,
       addresses: [],

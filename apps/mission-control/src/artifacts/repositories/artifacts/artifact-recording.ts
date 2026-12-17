@@ -106,6 +106,7 @@ export class ArtifactRecording {
       title: props.title,
       kind: props.kind,
       links: props.links,
+      audience: props.audience ?? 'record',
       widths: props.widths,
       variants: props.variants,
       addresses: props.addresses,

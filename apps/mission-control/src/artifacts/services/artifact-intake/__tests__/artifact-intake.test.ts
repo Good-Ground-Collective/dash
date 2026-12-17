@@ -281,3 +281,51 @@ ArtifactRetryCases.define({
   served: () => served,
   scenario: () => scenario,
 });
+
+describe('POST /api/agents/:reporterName/mailbox an agent.artifact with an audience', () => {
+  async function storedAudience(audience: string | undefined) {
+    const content = fixtures.html('a');
+    await scenario.requests.upload(content);
+    const message = fixtures.artifact({ contents: [content], audience });
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.statusCode).toBe(200);
+    return (
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      })
+    )?.audience;
+  }
+
+  it('stores owner as owner', async () => {
+    expect(await storedAudience('owner')).toBe('owner');
+  });
+
+  it('stores record as record', async () => {
+    expect(await storedAudience('record')).toBe('record');
+  });
+
+  it('stores a version without an audience as record', async () => {
+    expect(await storedAudience(undefined)).toBe('record');
+  });
+
+  it('stores a value Dash does not know as record', async () => {
+    expect(await storedAudience('review-board')).toBe('record');
+  });
+
+  it('keeps the epic and initiative links of the version', async () => {
+    const content = fixtures.html('a');
+    await scenario.requests.upload(content);
+    const links = { epic: 'acme/widgets#978', initiative: 'acme/widgets#900' };
+    const message = fixtures.artifact({ contents: [content], links });
+
+    await served.deliverAsBench([message]);
+
+    expect(
+      await served.artifactWorld.artifacts.latest({
+        artifactId: message.payload.artifactId,
+      }),
+    ).toMatchObject({ links });
+  });
+});

@@ -42,6 +42,9 @@ type ArtifactStatusV1Payload struct {
 	// `accepted` when the version passed every check. `rejected` when it did not;
 	// Dash does not show it and `problems` says why.
 	State ArtifactStatusV1PayloadState `json:"state"`
+
+	// A link to the artifact's page in Dash, when there is one.
+	Url *string `json:"url,omitempty,omitzero"`
 }
 
 type ArtifactStatusV1PayloadProblemsElem struct {
@@ -233,6 +236,14 @@ func (j *ArtifactStatusV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if utf8.RuneCountInString(string(plain.SessionID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "sessionId", 256)
+	}
+	if plain.Url != nil {
+		if matched, _ := regexp.MatchString(`^https?:\/\/`, string(*plain.Url)); !matched {
+			return fmt.Errorf("field %s pattern match: must match %s", "Url", `^https?:\/\/`)
+		}
+	}
+	if plain.Url != nil && utf8.RuneCountInString(string(*plain.Url)) > 2048 {
+		return fmt.Errorf("field %s length: must be <= %d", "url", 2048)
 	}
 	*j = ArtifactStatusV1Payload(plain)
 	return nil

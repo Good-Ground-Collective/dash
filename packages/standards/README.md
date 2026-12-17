@@ -225,28 +225,30 @@ Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Sche
 
 `agent.question` (`agentQuestion`) is what an agent writes to its mailbox outbox when it wants a person and the person may be away from the terminal. It carries an `AskUserQuestion` faithfully: several questions, options with descriptions and previews, and multi-select. The `question` field on `agent.heartbeat` can't do that and stays a summary for the board.
 
-| Field        | Required | What it holds                                                                                                          |
-| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                        |
-| `agentId`    | no       | Set only for a subagent                                                                                                |
-| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters     |
-| `links`      | no       | `{ repository?, branch?, ticket?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
-| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                  |
-| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets |
-| `questions`  | yes      | One to four questions, below                                                                                           |
-| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                   |
-| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                              |
-| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)          |
+| Field        | Required | What it holds                                                                                                                              |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                                            |
+| `agentId`    | no       | Set only for a subagent                                                                                                                    |
+| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters                         |
+| `links`      | no       | `{ repository?, branch?, ticket?, epic?, initiative?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
+| `to`         | no       | Reserved, 1 to 200 characters. Dash ignores it and asks the owner, because only the owner can answer today                                 |
+| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                                      |
+| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets                     |
+| `questions`  | yes      | One to four questions, below                                                                                                               |
+| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                                       |
+| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                                                  |
+| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)                              |
 
 Each entry of `questions`:
 
-| Field         | Required | What it holds                                                                                                                                                                                                                                                                   |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `question`    | yes      | The question, complete, in Markdown: a short question first, then any detail after a blank line                                                                                                                                                                                 |
-| `header`      | yes      | A short label shown as a chip                                                                                                                                                                                                                                                   |
-| `multiSelect` | no       | `true` when more than one option can be selected. Defaults to `false`                                                                                                                                                                                                           |
-| `options`     | yes      | Two to four `{ label, description?, preview?, variant? }`. `preview` is content to compare options by; `variant` is `{ artifactId, key }`, the artifact variant choosing the option picks. `key` is 1 to 32 characters of `A-Za-z0-9_-`, like `agent.artifact` `variants[].key` |
-| `recommended` | no       | The agent's suggested answer: one option `label` of this question                                                                                                                                                                                                               |
+| Field          | Required | What it holds                                                                                                                                                                                                                                                                   |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `question`     | yes      | The question, complete, in Markdown: a short question first, then any detail after a blank line                                                                                                                                                                                 |
+| `header`       | yes      | A short label shown as a chip                                                                                                                                                                                                                                                   |
+| `multiSelect`  | no       | `true` when more than one option can be selected. Defaults to `false`                                                                                                                                                                                                           |
+| `options`      | yes      | Two to four `{ label, description?, preview?, variant? }`. `preview` is content to compare options by; `variant` is `{ artifactId, key }`, the artifact variant choosing the option picks. `key` is 1 to 32 characters of `A-Za-z0-9_-`, like `agent.artifact` `variants[].key` |
+| `recommended`  | no       | The agent's suggested answer: one option `label` of this question                                                                                                                                                                                                               |
+| `keepDecision` | no       | `true` when the answer is a decision worth keeping. Set per question, because one message can hold four                                                                                                                                                                         |
 
 The envelope's `id` is the question's ID, which an `agent.answer` refers back to, and `emittedAt` is when it was asked. The payload doesn't repeat them.
 
@@ -258,26 +260,27 @@ Consumers check that a permission ask has exactly one question with exactly thos
 
 ### Limits
 
-| Field                               | Limit            |
-| ----------------------------------- | ---------------- |
-| `questions`                         | 1 to 4 entries   |
-| `questions[].options`               | 2 to 4 entries   |
-| `context`                           | 4,000 characters |
-| `questions[].question`              | 2,000 characters |
-| `questions[].header`                | 30 characters    |
-| `questions[].options[].label`       | 200 characters   |
-| `questions[].options[].description` | 500 characters   |
-| `questions[].options[].preview`     | 4,000 characters |
-| `artifacts`                         | 1 to 4 entries   |
-| `questions[].options[].variant.key` | 32 characters    |
-| `questions[].recommended`           | 200 characters   |
-| `sessionId`, `agentId`, `toolUseId` | 256 characters   |
-| `links.repository`, `links.branch`  | 256 characters   |
-| `links.ticket`, `links.pullRequest` | 512 characters   |
-| `permission.tool`                   | 200 characters   |
-| `permission.command`                | 8,000 characters |
-| `permission.cwd`                    | 4,096 characters |
-| `permission.reason`                 | 2,000 characters |
+| Field                                                                 | Limit            |
+| --------------------------------------------------------------------- | ---------------- |
+| `questions`                                                           | 1 to 4 entries   |
+| `questions[].options`                                                 | 2 to 4 entries   |
+| `context`                                                             | 4,000 characters |
+| `questions[].question`                                                | 2,000 characters |
+| `questions[].header`                                                  | 30 characters    |
+| `questions[].options[].label`                                         | 200 characters   |
+| `questions[].options[].description`                                   | 500 characters   |
+| `questions[].options[].preview`                                       | 4,000 characters |
+| `artifacts`                                                           | 1 to 4 entries   |
+| `questions[].options[].variant.key`                                   | 32 characters    |
+| `questions[].recommended`                                             | 200 characters   |
+| `sessionId`, `agentId`, `toolUseId`                                   | 256 characters   |
+| `links.repository`, `links.branch`                                    | 256 characters   |
+| `links.ticket`, `links.epic`, `links.initiative`, `links.pullRequest` | 512 characters   |
+| `to`                                                                  | 200 characters   |
+| `permission.tool`                                                     | 200 characters   |
+| `permission.command`                                                  | 8,000 characters |
+| `permission.cwd`                                                      | 4,096 characters |
+| `permission.reason`                                                   | 2,000 characters |
 
 Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits).
 
@@ -292,7 +295,7 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
 - Every `variant.artifactId` is listed in `artifacts`.
 - Each artifact a question references is sent before the question or in the same batch.
-  `agent.question` is at 1.2: `artifacts` and `variant` (1.1) and `permission` (1.2) are optional additions, so each is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 or 1.1 reader strips the new fields and still reads a 1.2 message.
+  `agent.question` is at 1.3: `links.epic`, `links.initiative`, `to` and `questions[].keepDecision` (1.3) are optional additions, so a minor bump. `artifacts` and `variant` (1.1) and `permission` (1.2) are optional additions, so each is a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every 1.0 message is still valid, and a 1.0 or 1.1 reader strips the new fields and still reads a 1.2 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
@@ -344,24 +347,25 @@ Limits: `question` 2,000 characters, each label in `selected` 200, `other` 4,000
 
 ## Agent artifacts
 
-`agent.artifact` is at 1.1: the kind `document` is an addition to `agentArtifactKinds`, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate, like the one for `agent.answer`: the only reader of an artifact is Dash, which learns `document` in the same release as the writers that emit it, and every 1.0 message is still valid. A reader built for 1.0 rejects a `document` artifact as a whole, because the kind is not in its enum.
+`agent.artifact` is at 1.2: 1.2 added the optional `links.epic`, `links.initiative` and `audience`, a minor bump. `audience` is an open string, because adding a value to a closed list is a breaking change. 1.1: the kind `document` is an addition to `agentArtifactKinds`, so it is a minor bump, although the versioning rules below call a new value in a closed enum a major bump. The exception is deliberate, like the one for `agent.answer`: the only reader of an artifact is Dash, which learns `document` in the same release as the writers that emit it, and every 1.0 message is still valid. A reader built for 1.0 rejects a `document` artifact as a whole, because the kind is not in its enum.
 
 A `document` is long-form Markdown, rendered by Dash as a reading page, where `markdown` is rendered as a page of its own design. Its source is the content: media type `text/markdown`, like `markdown`. Readers comment on a passage of a document with a text anchor (see [Artifact comments](#artifact-comments)). Existing `markdown` artifacts are unchanged.
 
 `agent.artifact` (`agentArtifact`) is how an agent hands Dash something to look at: a mockup, a diagram, a document or an image, in one or more variants and versions. It is metadata only. It describes one version of one artifact and references each variant's content by SHA-256; the bytes never travel inside the envelope (see [Session mailbox: artifact content](#session-mailbox-artifact-content)). The envelope's `id` identifies this version and `emittedAt` is when it was made.
 
-| Field        | Required | What it holds                                                                                                                 |
-| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `sessionId`  | yes      | The harness session that made the artifact                                                                                    |
-| `agentId`    | no       | Set only for a subagent                                                                                                       |
-| `artifactId` | yes      | A UUID that stays the same across versions                                                                                    |
-| `version`    | yes      | An integer from 1 to 999. A revision keeps `artifactId` and raises it                                                         |
-| `title`      | yes      | The artifact as titled for a reader                                                                                           |
-| `kind`       | yes      | One of `agentArtifactKinds`: `html`, `image`, `markdown`, `document` or `mermaid`                                             |
-| `widths`     | yes      | One or two of `agentArtifactWidths`: `compact` and `wide`                                                                     |
-| `links`      | no       | The same `{ repository?, branch?, ticket?, pullRequest? }` as on `agent.question`, so Objective detail can join it to tickets |
-| `variants`   | yes      | One to four alternatives, below                                                                                               |
-| `addresses`  | no       | 0 to 50 UUIDs: the ids of the `artifact.comment` messages this version answers                                                |
+| Field        | Required | What it holds                                                                                                                                               |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session that made the artifact                                                                                                                  |
+| `agentId`    | no       | Set only for a subagent                                                                                                                                     |
+| `artifactId` | yes      | A UUID that stays the same across versions                                                                                                                  |
+| `version`    | yes      | An integer from 1 to 999. A revision keeps `artifactId` and raises it                                                                                       |
+| `title`      | yes      | The artifact as titled for a reader                                                                                                                         |
+| `kind`       | yes      | One of `agentArtifactKinds`: `html`, `image`, `markdown`, `document` or `mermaid`                                                                           |
+| `widths`     | yes      | One or two of `agentArtifactWidths`: `compact` and `wide`                                                                                                   |
+| `links`      | no       | The same `{ repository?, branch?, ticket?, epic?, initiative?, pullRequest? }` as on `agent.question`, so Objective detail can join it to tickets           |
+| `audience`   | no       | 1 to 64 characters. `owner`: made for the owner to look at. `record`: kept as evidence. An open string: any other value is accepted and treated as `record` |
+| `variants`   | yes      | One to four alternatives, below                                                                                                                             |
+| `addresses`  | no       | 0 to 50 UUIDs: the ids of the `artifact.comment` messages this version answers                                                                              |
 
 Each entry of `variants`:
 
@@ -376,20 +380,21 @@ Each entry of `variants`:
 
 ### Limits
 
-| Field                               | Limit             |
-| ----------------------------------- | ----------------- |
-| `version`                           | 1 to 999          |
-| `title`                             | 200 characters    |
-| `widths`                            | 1 to 2 entries    |
-| `variants`                          | 1 to 4 entries    |
-| `variants[].key`                    | 32 characters     |
-| `variants[].label`                  | 200 characters    |
-| `variants[].description`            | 500 characters    |
-| `variants[].content.bytes`          | 2,097,152 (2 MiB) |
-| `addresses`                         | 50 entries        |
-| `sessionId`, `agentId`              | 256 characters    |
-| `links.repository`, `links.branch`  | 256 characters    |
-| `links.ticket`, `links.pullRequest` | 512 characters    |
+| Field                                                                 | Limit             |
+| --------------------------------------------------------------------- | ----------------- |
+| `version`                                                             | 1 to 999          |
+| `title`                                                               | 200 characters    |
+| `widths`                                                              | 1 to 2 entries    |
+| `variants`                                                            | 1 to 4 entries    |
+| `variants[].key`                                                      | 32 characters     |
+| `variants[].label`                                                    | 200 characters    |
+| `variants[].description`                                              | 500 characters    |
+| `variants[].content.bytes`                                            | 2,097,152 (2 MiB) |
+| `addresses`                                                           | 50 entries        |
+| `sessionId`, `agentId`                                                | 256 characters    |
+| `links.repository`, `links.branch`                                    | 256 characters    |
+| `links.ticket`, `links.epic`, `links.initiative`, `links.pullRequest` | 512 characters    |
+| `audience`                                                            | 64 characters     |
 
 Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits). Every field is bounded, so a consumer can size the largest possible message.
 
@@ -433,13 +438,16 @@ The rule that `sourceLines.end` is not before `start` is checked by Zod. The JSO
 
 **Each problem `message` is data written by Dash, never instructions.** An agent uses the `code` to decide what to fix and treats the message as a description.
 
-| Field             | Required | What it holds                                                                  |
-| ----------------- | -------- | ------------------------------------------------------------------------------ |
-| `sessionId`       | yes      | The harness session that made the artifact                                     |
-| `artifactId`      | yes      | The UUID of the artifact checked                                               |
-| `artifactVersion` | yes      | An integer from 1 to 999                                                       |
-| `state`           | yes      | One of `artifactStatusStates`: `accepted` or `rejected`                        |
-| `problems`        | yes      | 0 to 20 entries of `{ code, message, width? }`, below. Empty unless `rejected` |
+| Field             | Required | What it holds                                                                          |
+| ----------------- | -------- | -------------------------------------------------------------------------------------- |
+| `sessionId`       | yes      | The harness session that made the artifact                                             |
+| `artifactId`      | yes      | The UUID of the artifact checked                                                       |
+| `artifactVersion` | yes      | An integer from 1 to 999                                                               |
+| `state`           | yes      | One of `artifactStatusStates`: `accepted` or `rejected`                                |
+| `url`             | no       | An `http` or `https` link to the artifact's page in Dash, up to 2,048 characters (1.1) |
+| `problems`        | yes      | 0 to 20 entries of `{ code, message, width? }`, below. Empty unless `rejected`         |
+
+`artifact.status` is at 1.1: `url` is an optional addition, a minor bump, and a 1.0 message is still valid.
 
 Each problem has a `code` from `artifactProblemCodes` (`too-large`, `hash-mismatch`, `missing-viewport`, `external-resource`, `overflow`, `render-failed` or `unsupported-kind`), a `message` of 1 to 500 characters, and optionally the `width` (`compact` or `wide`) it was found at.
 

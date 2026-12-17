@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { ArtifactScenario } from '#src/questions/__tests__/support/artifacts/artifact-scenario.ts';
 import { QuestionsHarness } from '#src/questions/__tests__/support/questions-harness.ts';
@@ -268,5 +269,21 @@ describe('an agent.question 1.1 sent again after a failure part way', () => {
       results: [{ outcome: 'duplicate', questionId: question.id }],
     });
     expect(served.openedEvents()).toHaveLength(1);
+  });
+});
+
+describe('an agent.question 1.3', () => {
+  it('keeps the epic and initiative links, `to` and `keepDecision` it was sent with', async () => {
+    const message = AgentQuestionFixtures.versionedMessage();
+
+    const response = await served.deliverAsBench([message]);
+
+    expect(response.statusCode).toBe(200);
+    const stored = await served.questions.find(message.id);
+    expect(stored?.message.payload).toMatchObject({
+      to: 'owner',
+      links: { epic: 'acme/widgets#978', initiative: 'acme/widgets#900' },
+      questions: [{ keepDecision: true }],
+    });
   });
 });

@@ -61,6 +61,10 @@ type AgentQuestionV1Payload struct {
 	// The harness session. A subagent carries its parent's session ID.
 	SessionID string `json:"sessionId"`
 
+	// Reserved for asking someone other than the owner. Dash ignores it and asks the
+	// owner.
+	To *string `json:"to,omitempty,omitzero"`
+
 	// The ID of the harness tool call this question mirrors, when it mirrors one.
 	ToolUseID *string `json:"toolUseId,omitempty,omitzero"`
 }
@@ -99,6 +103,12 @@ type AgentQuestionV1PayloadLinks struct {
 	// The branch the agent is working on.
 	Branch *string `json:"branch,omitempty,omitzero"`
 
+	// The epic, as a reference such as `owner/repo#12` or a URL.
+	Epic *string `json:"epic,omitempty,omitzero"`
+
+	// The initiative, as a reference such as `owner/repo#12` or a URL.
+	Initiative *string `json:"initiative,omitempty,omitzero"`
+
 	// The pull request, as a reference such as `#34` or a URL.
 	PullRequest *string `json:"pullRequest,omitempty,omitzero"`
 
@@ -124,6 +134,18 @@ func (j *AgentQuestionV1PayloadLinks) UnmarshalJSON(value []byte) error {
 	}
 	if plain.Branch != nil && utf8.RuneCountInString(string(*plain.Branch)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "branch", 256)
+	}
+	if plain.Epic != nil && utf8.RuneCountInString(string(*plain.Epic)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "epic", 1)
+	}
+	if plain.Epic != nil && utf8.RuneCountInString(string(*plain.Epic)) > 512 {
+		return fmt.Errorf("field %s length: must be <= %d", "epic", 512)
+	}
+	if plain.Initiative != nil && utf8.RuneCountInString(string(*plain.Initiative)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "initiative", 1)
+	}
+	if plain.Initiative != nil && utf8.RuneCountInString(string(*plain.Initiative)) > 512 {
+		return fmt.Errorf("field %s length: must be <= %d", "initiative", 512)
 	}
 	if plain.PullRequest != nil && utf8.RuneCountInString(string(*plain.PullRequest)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "pullRequest", 1)
@@ -227,6 +249,9 @@ func (j *AgentQuestionV1PayloadPermission) UnmarshalJSON(value []byte) error {
 type AgentQuestionV1PayloadQuestionsElem struct {
 	// A short label for the question, shown as a chip.
 	Header string `json:"header"`
+
+	// Whether the answer to this question is a decision worth keeping.
+	KeepDecision *bool `json:"keepDecision,omitempty,omitzero"`
 
 	// Whether the person can select more than one option.
 	MultiSelect bool `json:"multiSelect,omitempty,omitzero"`
@@ -463,6 +488,12 @@ func (j *AgentQuestionV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if utf8.RuneCountInString(string(plain.SessionID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "sessionId", 256)
+	}
+	if plain.To != nil && utf8.RuneCountInString(string(*plain.To)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "to", 1)
+	}
+	if plain.To != nil && utf8.RuneCountInString(string(*plain.To)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "to", 200)
 	}
 	if plain.ToolUseID != nil && utf8.RuneCountInString(string(*plain.ToolUseID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "toolUseId", 1)

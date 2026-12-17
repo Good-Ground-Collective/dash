@@ -30,10 +30,10 @@ class Built {
 }
 
 describe('PermissionQuestion', () => {
-  it('is a blocking agent.question 1.2 with one question offering exactly "Allow once" and "Deny"', () => {
+  it('is a blocking agent.question 1.3 with one question offering exactly "Allow once" and "Deny"', () => {
     const question = Built.question();
 
-    expect(question.schemaVersion).toBe('1.2');
+    expect(question.schemaVersion).toBe('1.3');
     expect(question.payload).toMatchObject({
       sessionId: AskScenario.SESSION,
       harness: 'claude-code',
