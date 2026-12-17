@@ -17,8 +17,8 @@ export interface VerdictTarget {
 /**
  * How a wait for a verdict ended. `accepted` and `rejected` carry the inbox file that held the
  * verdict, which the waiter leaves in place. `refused` carries the refusal record in the session's
- * `artifacts/` folder, whose reason is not one of the closed problem codes, and which belongs to
- * whoever published. `timed-out` lists the files that exist for this version but are not a usable
+ * `artifacts/` folder, whose reason is not one of the closed problem codes, and which the
+ * forwarder owns. `timed-out` lists the files that exist for this version but are not a usable
  * verdict for it, so the caller can say they were ignored.
  */
 export type VerdictOutcome =

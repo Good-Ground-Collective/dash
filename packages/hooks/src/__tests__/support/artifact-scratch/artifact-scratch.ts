@@ -7,8 +7,9 @@ import path from 'node:path';
 import { agentArtifact } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 
-import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
+import { HooksConfig } from '#src/config/hooks-config.js';
 import {
   MailboxArtifactPublisher,
   type PublishedArtifact,
@@ -81,7 +82,10 @@ export class ArtifactScratch {
 
     await writeFile(serviceUnit, '');
     await writeFile(
-      path.join(this.directory, 'bench-daemon.json'),
+      new HooksConfig({
+        stateDirectory: this.directory,
+        mailboxRoot: this.directory,
+      }).benchServicePath,
       JSON.stringify({ serviceUnit }),
     );
   }

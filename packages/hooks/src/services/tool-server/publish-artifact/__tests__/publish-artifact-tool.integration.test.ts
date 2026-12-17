@@ -157,7 +157,12 @@ describe('publish_artifact over stdio while it waits', () => {
     ]);
     expect(
       (await RealWait.within(waiting, 'the tool result')).structuredContent,
-    ).toMatchObject({ status: 'accepted' });
+    ).toEqual({
+      artifactId: artifact.payload.artifactId,
+      version: 1,
+      status: 'accepted',
+      url: VerdictFiles.URL,
+    });
   });
 
   it('exits when its input closes, instead of waiting out the limit', async () => {

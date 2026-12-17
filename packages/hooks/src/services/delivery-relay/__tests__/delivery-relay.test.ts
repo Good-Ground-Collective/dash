@@ -32,6 +32,7 @@ class Relays {
   static in(props: {
     config?: HooksConfig;
     environment?: Record<string, string>;
+    event?: string;
   }): DeliveryRelay {
     return new DeliveryRelay({
       config: props.config ?? state.config,
@@ -40,6 +41,7 @@ class Relays {
         ...props.environment,
       },
       log,
+      event: props.event ?? 'mcp-relay',
     });
   }
 }
@@ -85,6 +87,17 @@ describe('DeliveryRelay saying whether anything will deliver', () => {
     expect(await state.log()).toMatch(
       /mcp-relay pid=\d+ RelayConfigInvalidError/,
     );
+  });
+
+  it('logs an invalid configuration under the event name its caller gave', async () => {
+    await Relays.in({
+      environment: { ...relaySettings, DASH_API_KEY: 'not-a-dash-key' },
+      event: 'artifact',
+    }).start();
+
+    const logged = await state.log();
+    expect(logged).toMatch(/artifact pid=\d+ RelayConfigInvalidError/);
+    expect(logged).not.toMatch(/mcp-relay/);
   });
 
   it('says the relay could not be started when the state folder is unusable', async () => {

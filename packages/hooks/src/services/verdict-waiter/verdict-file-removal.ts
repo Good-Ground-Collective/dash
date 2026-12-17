@@ -14,7 +14,10 @@ export type VerdictFileRemovalProps = z.input<
   typeof verdictFileRemovalPropsSchema
 >;
 
-/** Removes the inbox verdict an agent has read. A refusal record belongs to whoever published, so it is never removed. */
+/**
+ * Removes the inbox verdict an agent has read. The forwarder owns a refusal record and removes it
+ * when Dash later takes that version, so this never removes one.
+ */
 export class VerdictFileRemoval {
   private readonly log: HookLog;
   private readonly event: string;

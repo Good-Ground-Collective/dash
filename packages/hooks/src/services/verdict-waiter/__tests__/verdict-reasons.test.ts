@@ -24,6 +24,20 @@ describe('VerdictReasons', () => {
     ]);
   });
 
+  it('says Dash gave no reason for a rejection that lists no problems', () => {
+    expect(
+      VerdictReasons.lines({
+        status: 'rejected',
+        file: '/inbox/a.status.json',
+        verdict: VerdictFiles.status({
+          state: 'rejected',
+          url: undefined,
+          problems: [],
+        }).payload,
+      }),
+    ).toEqual(['- Dash gave no reason.']);
+  });
+
   it('lists the issues of a refusal record, naming the whole artifact for an issue with no path', () => {
     expect(
       VerdictReasons.lines({

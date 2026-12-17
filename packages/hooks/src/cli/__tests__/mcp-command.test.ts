@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 describe('dash-hooks mcp offering the tools', () => {
-  it('serves ask_human and get_answer to a client over stdio', async () => {
+  it('serves ask_human, get_answer and publish_artifact to a client over stdio', async () => {
     const server = scratch.startServer();
 
     const { serverInfo } = await server.initialize();

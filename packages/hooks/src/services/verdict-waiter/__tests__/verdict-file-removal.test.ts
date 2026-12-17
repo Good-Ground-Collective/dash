@@ -47,7 +47,7 @@ describe('VerdictFileRemoval', () => {
     },
   );
 
-  it('leaves a refusal record, which belongs to whoever published', async () => {
+  it('leaves a refusal record, which the forwarder owns', async () => {
     const file = await VerdictFiles.writeRefusal({
       mailbox,
       content: VerdictFiles.refusal(),

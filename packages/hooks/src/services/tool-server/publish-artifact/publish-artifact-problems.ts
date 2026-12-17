@@ -5,16 +5,16 @@ import {
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
-import { ArtifactContentError } from '#src/services/artifact-publisher/artifact-errors.js';
 import { ArtifactContentCheck } from '#src/services/artifact-publisher/artifact-content-check.js';
+import { ArtifactContentError } from '#src/services/artifact-publisher/artifact-errors.js';
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
-import { artifactAudiences } from '#src/services/artifact-publisher/artifact-request.js';
+import { artifactAudienceSchema } from '#src/services/artifact-publisher/artifact-request.js';
 import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactPaths } from '#src/services/tool-server/publish-artifact/publish-artifact-paths.js';
 import type { SalvagedCall } from '#src/services/tool-server/publish-artifact/publish-artifact-salvage.js';
-import { RelativeArtifactPathError } from '#src/services/tool-server/tool-server-errors.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
+import { RelativeArtifactPathError } from '#src/services/tool-server/tool-server-errors.js';
 
 const publishArtifactProblemsPropsSchema = z.object({
   mailboxRoot: z.string().startsWith('/'),
@@ -123,13 +123,16 @@ export class PublishArtifactProblems {
     }).lastPublished(artifactId);
 
     return last === undefined
-      ? [
-          {
-            path: 'artifactId',
-            message: `This session has not published artifact ${artifactId}, and only the session that published an artifact can revise it. Leave artifactId out to publish a new artifact.`,
-          },
-        ]
+      ? [PublishArtifactProblems.unknownArtifact(artifactId)]
       : [];
+  }
+
+  /** The problem for a revision of an artifact this session did not publish. */
+  static unknownArtifact(artifactId: string): FieldProblem {
+    return {
+      path: 'artifactId',
+      message: `This session has not published artifact ${artifactId}, and only the session that published an artifact can revise it. Leave artifactId out to publish a new artifact.`,
+    };
   }
 
   private static crossFieldProblems({
@@ -149,7 +152,7 @@ export class PublishArtifactProblems {
     const { audience } = readable;
     if (
       audience === undefined ||
-      artifactAudiences.some((known) => known === audience)
+      artifactAudienceSchema.safeParse(audience).success
     ) {
       return [];
     }

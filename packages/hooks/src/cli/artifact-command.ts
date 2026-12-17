@@ -1,16 +1,13 @@
 import { parseArgs } from 'node:util';
 
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
-import { type z, ZodError } from 'zod';
+import { ZodError } from 'zod';
 
 import { ArtifactArguments } from '#src/cli/artifact-arguments.js';
-import {
-  ArtifactWait,
-  artifactWaitArgumentsSchema,
-} from '#src/cli/artifact-wait.js';
+import { ArtifactPublishing } from '#src/cli/artifact-publishing.js';
+import { ArtifactWait } from '#src/cli/artifact-wait.js';
 import { ArtifactWaitConfig } from '#src/config/artifact-wait-config.js';
 import { AwaitConfig } from '#src/config/await-config.js';
-import { HooksConfig } from '#src/config/hooks-config.js';
 import {
   ArtifactContentError,
   ArtifactSessionMissingError,
@@ -18,13 +15,11 @@ import {
   InvalidArtifactEnvelopeError,
   UnknownArtifactError,
 } from '#src/services/artifact-publisher/artifact-errors.js';
-import { MailboxArtifactPublisher } from '#src/services/artifact-publisher/artifact-publisher.js';
 import {
   type ArtifactRequest,
   artifactRequestSchema,
 } from '#src/services/artifact-publisher/artifact-request.js';
 import { GitRemoteLinks } from '#src/services/artifact-publisher/git-remote-links.js';
-import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 
 const artifactOptions = {
   help: { type: 'boolean', short: 'h' },
@@ -37,7 +32,6 @@ const artifactOptions = {
   addresses: { type: 'string' },
   audience: { type: 'string' },
   wait: { type: 'boolean' },
-  timeout: { type: 'string' },
   repository: { type: 'string' },
   branch: { type: 'string' },
   ticket: { type: 'string' },
@@ -50,7 +44,7 @@ const artifactOptions = {
 export const artifactUsage = `dash-hooks artifact [<file>] --kind html|image|markdown|document|mermaid --widths compact,wide --title <title>
                      [--variant <key>=<label>=<file> ...]
                      [--artifact <artifactId>] [--addresses <commentId,...>]
-                     [--audience owner|record] [--wait [--timeout <seconds>]]
+                     [--audience owner|record] [--wait]
                      [--repository <owner/name>] [--branch <name>] [--ticket <ref>] [--pull-request <ref>]
                      [--epic <ref>] [--initiative <ref>]
                      [--session <id>]
@@ -61,8 +55,10 @@ artifactId in an agent.question. --artifact publishes the next version of an art
 session published. Repository and branch default to the working directory's git remote and branch.
 --audience says who the artifact is for: owner when it was made for the owner to look at, record for
 evidence such as QA; leave it out for record. The session defaults to CLAUDE_CODE_SESSION_ID.
-Published means written to this machine, not accepted by Dash. --wait then starts the relay and waits
-for Dash's verdict, 20 seconds by default and at most 300 with --timeout, printing it after the JSON.
+Published means written to this machine, not accepted by Dash. If something after the write fails, such
+as saving the record --artifact reads, the JSON is still printed, stderr says what failed and the exit
+code is not changed by it. --wait then starts the relay and waits for Dash's verdict for up to 20
+seconds, printing it after the JSON.
 Its exit code: 0 accepted, 2 no verdict in time or nothing here will deliver the artifact (it is queued
 and not visible), 5 Dash refused the version (the reasons are printed; publish a corrected version with
 --artifact), 1 waiting failed. Without --wait the command prints and exits as described above.`;
@@ -72,8 +68,10 @@ and not visible), 5 Dash refused the version (the reasons are printed; publish a
  * content hash, and then writes the `agent.artifact` envelope that refers to it. Every file is checked
  * first and a failed check writes nothing. It prints the artifact ID, version, envelope ID and
  * content hashes as JSON and exits 0; 3 means bad arguments or no session, 4 a file failed its
- * check, 1 anything else, which goes to `hooks.log`. With `--wait` it goes on to wait for Dash's
- * verdict, prints it after that JSON and exits with the code `ArtifactWait` gives.
+ * check, 1 anything else, which goes to `hooks.log`. A failure after the envelope was written, such
+ * as saving the version's record, is logged and noted on stderr but still prints the JSON and exits
+ * 0, because the artifact is out. With `--wait` it goes on to wait for Dash's verdict, prints it
+ * after that JSON and exits with the code `ArtifactWait` gives.
  */
 export class ArtifactCommand {
   static readonly EXIT_FAILED = 1;
@@ -99,10 +97,9 @@ export class ArtifactCommand {
         throw new ArtifactSessionMissingError();
       }
 
-      const waitConfig =
-        parsed.wait === undefined
-          ? undefined
-          : ArtifactWaitConfig.fromEnvironment();
+      const waitConfig = parsed.wait
+        ? ArtifactWaitConfig.fromEnvironment()
+        : undefined;
 
       const request = await ArtifactCommand.withGitLinks(
         parsed.request,
@@ -112,22 +109,18 @@ export class ArtifactCommand {
         root: config.mailboxRoot,
         sessionId,
       });
-      const published = await new MailboxArtifactPublisher().publish({
+      const published = await ArtifactPublishing.run({
         mailbox,
         sessionId,
         request,
-        now: new Date(),
       });
 
-      process.stdout.write(`${JSON.stringify(published)}\n`);
-
-      if (waitConfig !== undefined && parsed.wait !== undefined) {
+      if (waitConfig !== undefined) {
         process.exitCode = await ArtifactWait.run({
           config: waitConfig,
           mailbox,
           sessionId,
           published,
-          timeoutSeconds: parsed.wait.timeoutSeconds,
           hadAddresses: request.addresses !== undefined,
         });
       }
@@ -164,7 +157,7 @@ export class ArtifactCommand {
     | {
         request: ArtifactRequest;
         sessionId: string | undefined;
-        wait: z.output<typeof artifactWaitArgumentsSchema>;
+        wait: boolean;
       } {
     try {
       const { values, positionals } = parseArgs({
@@ -179,10 +172,7 @@ export class ArtifactCommand {
 
       return {
         sessionId: values.session,
-        wait: artifactWaitArgumentsSchema.parse({
-          wait: values.wait,
-          timeout: values.timeout,
-        }),
+        wait: values.wait === true,
         request: artifactRequestSchema.parse({
           kind: values.kind,
           widths: values.widths,
@@ -214,10 +204,16 @@ export class ArtifactCommand {
   private static fail(cause: unknown): void {
     if (
       cause instanceof ArtifactUsageError ||
-      cause instanceof ArtifactSessionMissingError ||
-      cause instanceof UnknownArtifactError
+      cause instanceof ArtifactSessionMissingError
     ) {
       process.stderr.write(`dash-hooks artifact: ${cause.message}\n`);
+      process.exitCode = ArtifactCommand.EXIT_BAD_ARGUMENTS;
+      return;
+    }
+    if (cause instanceof UnknownArtifactError) {
+      process.stderr.write(
+        `dash-hooks artifact: ${cause.message}; leave out --artifact to publish a new one\n`,
+      );
       process.exitCode = ArtifactCommand.EXIT_BAD_ARGUMENTS;
       return;
     }
@@ -231,16 +227,10 @@ export class ArtifactCommand {
     }
 
     process.exitCode = ArtifactCommand.EXIT_FAILED;
-    try {
-      new FileHookLog({
-        logPath: HooksConfig.fromEnvironment().logPath,
-      }).failure({ event: 'artifact', cause, now: new Date() });
-    } catch {
-      process.stderr.write('dash-hooks artifact failed\n');
-      return;
-    }
     process.stderr.write(
-      'dash-hooks artifact failed; details are in hooks.log\n',
+      ArtifactPublishing.logFailure(cause)
+        ? 'dash-hooks artifact failed; details are in hooks.log\n'
+        : 'dash-hooks artifact failed\n',
     );
   }
 }

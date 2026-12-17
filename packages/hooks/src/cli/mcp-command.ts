@@ -9,10 +9,10 @@ import { FileToolServerRegistry } from '#src/services/tool-server-registry/tool-
 
 /**
  * `dash-hooks mcp`: the local tool server Claude Code starts, offering `ask_human`,
- * `get_answer` and `publish_artifact` over stdio. Stdout carries protocol messages only; every failure goes to
- * `hooks.log`, including a failure to read its own configuration. Everything it needs is loaded
- * before the first message, because a server can run for days after the install it started from
- * has been replaced. Once it is serving, it tries to record itself in
+ * `get_answer` and `publish_artifact` over stdio. Stdout carries protocol messages only; every
+ * failure goes to `hooks.log`, including a failure to read its own configuration. Everything it
+ * needs is loaded before the first message, because a server can run for days after the install it
+ * started from has been replaced. Once it is serving, it tries to record itself in
  * `tool-servers/<Claude Code process ID>.json` in the state directory, using its parent process as
  * the Claude Code process, and removes the record when it stops (see `ToolServerRegistration`).
  * When the record can't be written it logs that and serves on, and stops the same way. When it has

@@ -21,6 +21,7 @@ const deliveryRelayPropsSchema = z.object({
       "The environment the process was started with, which says where the relay's configuration is.",
     ),
   log: z.custom<HookLog>(),
+  event: z.string().min(1).describe('The name a failure is logged under.'),
 });
 
 export type DeliveryRelayProps = z.input<typeof deliveryRelayPropsSchema>;
@@ -34,6 +35,7 @@ export class DeliveryRelay {
   private readonly config: HooksConfig;
   private readonly environment: NodeJS.ProcessEnv;
   private readonly log: HookLog;
+  private readonly event: string;
 
   constructor(props: DeliveryRelayProps) {
     const valid = deliveryRelayPropsSchema.parse(props);
@@ -41,6 +43,7 @@ export class DeliveryRelay {
     this.config = valid.config;
     this.environment = valid.environment;
     this.log = valid.log;
+    this.event = valid.event;
   }
 
   /**
@@ -58,7 +61,7 @@ export class DeliveryRelay {
         args: [...process.execArgv, process.argv[1] ?? ''],
       });
     } catch (cause) {
-      this.log.failure({ event: 'mcp-relay', cause, now: new Date() });
+      this.log.failure({ event: this.event, cause, now: new Date() });
       return 'relay-not-started';
     }
     if (RelayLauncher.canDeliver(props)) {
@@ -84,7 +87,7 @@ export class DeliveryRelay {
         invalid: false,
       };
     } catch (cause) {
-      this.log.failure({ event: 'mcp-relay', cause, now: new Date() });
+      this.log.failure({ event: this.event, cause, now: new Date() });
       return { relayConfig: undefined, invalid: true };
     }
   }

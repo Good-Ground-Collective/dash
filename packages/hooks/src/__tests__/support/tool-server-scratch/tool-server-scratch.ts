@@ -10,8 +10,8 @@ import {
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
-import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { McpStdioClient } from '#src/__tests__/support/mcp-client/mcp-stdio-client.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
@@ -111,12 +111,12 @@ export class ToolServerScratch {
   }
 
   /** A page with the viewport tag Dash checks for, written into the scratch folder, and its path. */
-  async page(name: string, body = name): Promise<string> {
+  async page(name: string): Promise<string> {
     const file = path.join(this.state.directory, name);
 
     await writeFile(
       file,
-      `<meta name="viewport" content="width=device-width"><p>${body}`,
+      `<meta name="viewport" content="width=device-width"><p>${name}`,
     );
     return file;
   }
@@ -141,11 +141,6 @@ export class ToolServerScratch {
       const [first] = await this.artifacts(sessionId);
       return first;
     }, `an agent.artifact in the outbox of ${sessionId}`);
-  }
-
-  /** Every file in the session's `artifacts/` folder, content and records alike. */
-  async artifactFiles(sessionId: string): Promise<string[]> {
-    return readdir(this.mailbox(sessionId).artifactsDirectory).catch(() => []);
   }
 
   async questions(sessionId: string): Promise<AgentQuestion[]> {

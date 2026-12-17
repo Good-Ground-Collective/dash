@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { MailboxChanges } from '#src/services/answer-waiter/mailbox-changes.js';
+import { MailboxChanges } from '#src/services/mailbox-changes/mailbox-changes.js';
 import type {
   VerdictOutcome,
   VerdictTarget,

@@ -26,7 +26,12 @@ export const variantArgumentSchema = z
 /** Who a published artifact is for. An artifact published without one is for the record. */
 export const artifactAudiences = ['owner', 'record'] as const;
 
-/** What one `dash-hooks artifact` call asks for, once its command line is parsed. */
+export const artifactAudienceSchema = z.enum(artifactAudiences);
+
+/**
+ * What one artifact publish asks for, whether it came from the command line of `dash-hooks
+ * artifact` or from a `publish_artifact` call.
+ */
 export const artifactRequestSchema = z.object({
   kind: z.enum(agentArtifactKinds),
   widths: commaListSchema(
@@ -52,7 +57,7 @@ export const artifactRequestSchema = z.object({
       { error: 'Give each variant key once' },
     ),
   artifactId: z.uuid().optional(),
-  audience: z.enum(artifactAudiences).optional(),
+  audience: artifactAudienceSchema.optional(),
   agentId: z.string().min(1).max(256).optional(),
   addresses: commaListSchema(z.array(z.uuid()).max(50)).optional(),
   links: z.object({

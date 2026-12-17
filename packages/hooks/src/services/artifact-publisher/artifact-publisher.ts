@@ -18,6 +18,7 @@ import {
 } from '#src/services/artifact-publisher/artifact-content-check.js';
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import type { ArtifactRequest } from '#src/services/artifact-publisher/artifact-request.js';
+import { ArtifactRevision } from '#src/services/artifact-publisher/artifact-revision.js';
 import {
   FileLock,
   type ProcessLock,
@@ -78,7 +79,9 @@ export interface ArtifactPublisher {
  * never sees an envelope whose content is missing; the record of the version comes last, and a
  * failure to save it throws an `ArtifactRecordError` that carries what was published. A
  * revision holds a per-artifact lock from reading the previous version to recording the new one,
- * so overlapping revisions of one artifact get consecutive versions.
+ * so overlapping revisions of one artifact get consecutive versions. Once the envelope is
+ * written, every later failure reaches the caller as a `PublishedArtifactError`, never as the bare
+ * cause (see `ArtifactRevision` for the lock of a revision).
  */
 export class MailboxArtifactPublisher implements ArtifactPublisher {
   private readonly writer: MailboxWriter;
@@ -117,11 +120,13 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
     }
 
     await mkdir(folder.directory, { recursive: true, mode: 0o700 });
-    return this.lockFor(
-      path.join(folder.directory, `.${z.uuid().parse(revising)}.lock`),
-    ).hold(() =>
-      this.write({ mailbox, sessionId, request, now, checked, folder }),
-    );
+    return ArtifactRevision.hold({
+      lock: this.lockFor(
+        path.join(folder.directory, `.${z.uuid().parse(revising)}.lock`),
+      ),
+      write: () =>
+        this.write({ mailbox, sessionId, request, now, checked, folder }),
+    });
   }
 
   private async write(props: {

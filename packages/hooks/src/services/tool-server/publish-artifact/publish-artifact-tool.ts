@@ -6,16 +6,6 @@ import { SessionMailbox } from '@good-ground-collective/agentic-communication-st
 import { z } from 'zod';
 
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
-import {
-  ArtifactContentError,
-  ArtifactRecordError,
-  InvalidArtifactEnvelopeError,
-  UnknownArtifactError,
-} from '#src/services/artifact-publisher/artifact-errors.js';
-import {
-  MailboxArtifactPublisher,
-  type PublishedArtifact,
-} from '#src/services/artifact-publisher/artifact-publisher.js';
 import { DeliveryRelay } from '#src/services/delivery-relay/delivery-relay.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
@@ -29,10 +19,9 @@ import { PublishArtifactProblems } from '#src/services/tool-server/publish-artif
 import {
   type PublishArtifactReplyContext,
   PublishArtifactReply,
-  type VerdictFiles,
 } from '#src/services/tool-server/publish-artifact/publish-artifact-reply.js';
-import { PublishArtifactRequest } from '#src/services/tool-server/publish-artifact/publish-artifact-request.js';
 import { PublishArtifactSalvage } from '#src/services/tool-server/publish-artifact/publish-artifact-salvage.js';
+import { PublishArtifactWriter } from '#src/services/tool-server/publish-artifact/publish-artifact-writer.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
 import {
@@ -40,8 +29,8 @@ import {
   ToolReplies,
 } from '#src/services/tool-server/tool-replies.js';
 import { UnknownSessionError } from '#src/services/tool-server/tool-server-errors.js';
-import { MailboxVerdictWaiter } from '#src/services/verdict-waiter/verdict-waiter.js';
 import { VerdictFileRemoval } from '#src/services/verdict-waiter/verdict-file-removal.js';
+import { MailboxVerdictWaiter } from '#src/services/verdict-waiter/verdict-waiter.js';
 
 export const publishArtifactToolPropsSchema = z.object({
   config: z.instanceof(ToolServerConfig),
@@ -59,10 +48,6 @@ export type PublishArtifactToolProps = z.input<
   typeof publishArtifactToolPropsSchema
 >;
 
-type Written =
-  | { published: PublishedArtifact; recordSaved: boolean }
-  | { refusal: ToolReply<never> };
-
 /**
  * `publish_artifact`: checks the call, publishes the files the way `dash-hooks artifact` does,
  * starts the relay and waits up to the limit for Dash's verdict on that session, artifact and
@@ -70,8 +55,9 @@ type Written =
  * artifact is written, nothing that goes wrong afterwards, such as starting the relay or reading a
  * verdict, fails the call: the agent would publish again and the owner would get two. The reply
  * then reports the version as queued, with its artifactId and version. A verdict file is deleted
- * only once the reply that carries its verdict has been built, and a refusal record is left for
- * the one who published. Waiting ends when the client cancels the call or the connection closes.
+ * only once the reply that carries its verdict has been built, and a refusal record is left
+ * because the forwarder owns it. Waiting ends when the client cancels the call or the connection
+ * closes.
  */
 export class PublishArtifactTool {
   private readonly config: ToolServerConfig;
@@ -79,9 +65,8 @@ export class PublishArtifactTool {
   private readonly waitLimitMs: number;
   private readonly guard: ToolCallGuard;
   private readonly relay: DeliveryRelay;
-  private readonly links: AgentLinkFiller;
+  private readonly writer: PublishArtifactWriter;
   private readonly problems: PublishArtifactProblems;
-  private readonly publisher = new MailboxArtifactPublisher();
   private readonly waiter = new MailboxVerdictWaiter();
   private readonly removal: VerdictFileRemoval;
 
@@ -96,9 +81,13 @@ export class PublishArtifactTool {
       config: valid.config.hooks,
       environment: valid.config.environment,
       log: valid.log,
+      event: 'mcp-relay',
     });
-    this.links = new AgentLinkFiller({
-      missions: new FileMissionScopeStore({ config: valid.config.hooks }),
+    this.writer = new PublishArtifactWriter({
+      links: new AgentLinkFiller({
+        missions: new FileMissionScopeStore({ config: valid.config.hooks }),
+        log: valid.log,
+      }),
       log: valid.log,
     });
     this.removal = new VerdictFileRemoval({
@@ -149,7 +138,7 @@ export class PublishArtifactTool {
       root: this.config.hooks.mailboxRoot,
       sessionId,
     });
-    const written = await this.write({ call, mailbox, sessionId });
+    const written = await this.writer.write({ call, mailbox, sessionId });
 
     if ('refusal' in written) {
       return written.refusal;
@@ -173,57 +162,11 @@ export class PublishArtifactTool {
 
       return PublishArtifactReply.queued(context, {
         kind: 'interrupted',
-        verdictFiles: PublishArtifactTool.verdictFiles({
+        verdictFiles: PublishArtifactReply.locations({
           mailbox,
           published: written.published,
         }),
       });
-    }
-  }
-
-  private async write(props: {
-    call: PublishArtifactCall;
-    mailbox: SessionMailbox;
-    sessionId: string;
-  }): Promise<Written> {
-    const { call, mailbox, sessionId } = props;
-    const links = await this.links.fill({
-      sessionId,
-      cwd: call.cwd,
-      given: call.links,
-    });
-
-    try {
-      const published = await this.publisher.publish({
-        mailbox,
-        sessionId,
-        request: PublishArtifactRequest.from({ call, links }),
-        now: new Date(),
-      });
-
-      return { published, recordSaved: true };
-    } catch (cause) {
-      if (cause instanceof ArtifactRecordError) {
-        this.log.failure({
-          event: publishArtifact.name,
-          cause,
-          now: new Date(),
-        });
-        return { published: cause.published, recordSaved: false };
-      }
-      if (
-        cause instanceof ArtifactContentError ||
-        cause instanceof UnknownArtifactError ||
-        cause instanceof InvalidArtifactEnvelopeError
-      ) {
-        return {
-          refusal: ToolReplies.refusal({
-            tool: publishArtifact.name,
-            problems: [{ path: '', message: cause.message }],
-          }),
-        };
-      }
-      throw cause;
     }
   }
 
@@ -235,7 +178,7 @@ export class PublishArtifactTool {
   }): Promise<ToolReply<PublishArtifactOutput>> {
     const { context, mailbox, sessionId, signal } = props;
     const { published } = context;
-    const verdictFiles = PublishArtifactTool.verdictFiles({
+    const verdictFiles = PublishArtifactReply.locations({
       mailbox,
       published,
     });
@@ -279,20 +222,5 @@ export class PublishArtifactTool {
     await this.removal.afterReading(outcome);
 
     return reply;
-  }
-
-  private static verdictFiles(props: {
-    mailbox: SessionMailbox;
-    published: PublishedArtifact;
-  }): VerdictFiles {
-    const { mailbox, published } = props;
-
-    return {
-      statusFile: mailbox.statusFile(published.artifactId, published.version),
-      refusalFile: mailbox.refusedArtifactFile(
-        published.artifactId,
-        published.version,
-      ),
-    };
   }
 }

@@ -160,7 +160,11 @@ describe('dash-hooks artifact audience', () => {
       ['--audience', 'all'],
       'audience',
     ],
-    ['--timeout without --wait', ['--timeout', '5'], '--timeout needs --wait'],
+    [
+      'an option it does not have',
+      ['--timeout', '5'],
+      'Unrecognised arguments',
+    ],
   ])('exits 3 for %s, and writes nothing', async (_name, extra, message) => {
     const result = await scratch.runCommand({
       sessionId: 'session-a',
@@ -279,6 +283,6 @@ describe('dash-hooks --help', () => {
     expect(result.stdout).toContain('dash-hooks artifact');
     expect(result.stdout).toContain('--variant');
     expect(result.stdout).toContain('--audience owner|record');
-    expect(result.stdout).toContain('--wait [--timeout <seconds>]');
+    expect(result.stdout).toContain('[--wait]');
   });
 });

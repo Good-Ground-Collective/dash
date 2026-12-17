@@ -61,6 +61,7 @@ export class AskHumanTool {
       config: valid.config.hooks,
       environment: valid.config.environment,
       log: valid.log,
+      event: 'mcp-relay',
     });
     this.links = new AgentLinkFiller({
       missions: new FileMissionScopeStore({ config: valid.config.hooks }),

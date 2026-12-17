@@ -1,14 +1,10 @@
-import { z } from 'zod';
-
 import {
   type ArtifactRequest,
-  artifactAudiences,
+  artifactAudienceSchema,
 } from '#src/services/artifact-publisher/artifact-request.js';
 import type { AgentLinks } from '#src/services/tool-server/agent-link-filler.js';
 import type { PublishArtifactCall } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactPaths } from '#src/services/tool-server/publish-artifact/publish-artifact-paths.js';
-
-const audienceSchema = z.enum(artifactAudiences).optional();
 
 /** Maps what the agent asked `publish_artifact` for to what the publisher takes. */
 export class PublishArtifactRequest {
@@ -45,7 +41,7 @@ export class PublishArtifactRequest {
             ],
       artifactId: call.artifactId,
       addresses: call.addresses,
-      audience: audienceSchema.parse(call.audience),
+      audience: artifactAudienceSchema.optional().parse(call.audience),
       agentId: call.agentId,
       links: links ?? {},
     };

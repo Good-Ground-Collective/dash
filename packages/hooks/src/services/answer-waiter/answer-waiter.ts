@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.js';
-import { MailboxChanges } from '#src/services/answer-waiter/mailbox-changes.js';
+import { MailboxChanges } from '#src/services/mailbox-changes/mailbox-changes.js';
 
 const answerWaiterPropsSchema = z.object({
   mailboxRoot: z.string().startsWith('/'),
@@ -39,8 +39,8 @@ export interface AnswerWaiter {
 
 /**
  * An `AnswerWaiter` that watches the mailbox root and re-checks every poll interval. It answers at
- * once when the file already exists and never deletes the file: `get_answer` reads it again, so an answer stays until the seven-day
- * clean-up of a session's mailbox folder removes it.
+ * once when the file already exists and never deletes the file: `get_answer` reads it again, so an
+ * answer stays until the hooks remove the session's mailbox folder after 7 days without changes.
  */
 export class MailboxAnswerWaiter implements AnswerWaiter {
   private readonly mailboxRoot: string;

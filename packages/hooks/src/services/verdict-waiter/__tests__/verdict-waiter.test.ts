@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { VerdictFiles } from '#src/__tests__/support/verdict-files/verdict-files.js';
-import { MailboxChanges } from '#src/services/answer-waiter/mailbox-changes.js';
+import { MailboxChanges } from '#src/services/mailbox-changes/mailbox-changes.js';
 import { MailboxVerdictWaiter } from '#src/services/verdict-waiter/verdict-waiter.js';
 
 let root: string;
