@@ -74,7 +74,7 @@ interface StudioVariantEntry {
 interface StudioVersionEntry {
   version: number;
   versionId: string | null;
-  /** The kind and widths that version is drawn with. */
+  /** An older version keeps the kind it was reported with, even when a newer version has another. */
   kind: NeedsYouAskArtifact['kind'];
   widths: NeedsYouAskArtifact['widths'];
   variants: StudioVariantEntry[];

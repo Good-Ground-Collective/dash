@@ -19,7 +19,6 @@ export const artifactPrincipals = {
   owner: '00000000-0000-4000-8000-0000000000c0',
   first: '00000000-0000-4000-8000-0000000000c1',
   second: '00000000-0000-4000-8000-0000000000c2',
-  /** An agent whose account has no name. */
   unnamed: '00000000-0000-4000-8000-0000000000c3',
 } as const;
 
