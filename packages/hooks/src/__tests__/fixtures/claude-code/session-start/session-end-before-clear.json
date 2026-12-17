@@ -1,0 +1,9 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000005",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000005.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-000000000006",
+  "hook_event_name": "SessionEnd",
+  "reason": "clear"
+}

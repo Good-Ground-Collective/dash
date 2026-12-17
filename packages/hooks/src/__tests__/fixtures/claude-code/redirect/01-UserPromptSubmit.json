@@ -1,0 +1,10 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-000000000002",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "I want to add a cache to a small Node API. Ask me with AskUserQuestion whether to use memory or Redis, then say in one line what you'd do."
+}

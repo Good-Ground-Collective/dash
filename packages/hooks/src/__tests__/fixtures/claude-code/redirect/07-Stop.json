@@ -1,0 +1,20 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-000000000002",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "You picked in-memory, and I'd do the same: use `lru-cache` with a size cap and a short TTL behind a small `get`/`set` wrapper, so you can swap in Redis if you ever run more than one instance.",
+  "background_tasks": [],
+  "session_crons": []
+}

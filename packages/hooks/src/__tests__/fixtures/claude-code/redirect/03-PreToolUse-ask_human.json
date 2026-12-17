@@ -1,0 +1,41 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-000000000002",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__plugin_dash-heartbeats_dash__ask_human",
+  "tool_input": {
+    "context": "You want to add a cache to a small Node API, and the backend choice determines how it gets built.",
+    "questions": [
+      {
+        "question": "Which cache backend should your small Node API use?",
+        "header": "Cache",
+        "options": [
+          {
+            "label": "In-memory (Recommended)",
+            "description": "Cache lives inside the Node process. No extra infrastructure and the fastest reads, but it is lost on restart and not shared between instances."
+          },
+          {
+            "label": "Redis",
+            "description": "Separate cache server. Shared across instances and survives API restarts, but adds a service to run, a network hop and connection failure handling."
+          }
+        ]
+      }
+    ]
+  },
+  "tool_use_id": "toolu_000000000000000000000002",
+  "mcp_server": {
+    "name": "plugin:dash-heartbeats:dash",
+    "source": "plugin"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "session_id": "5e551010-0000-4000-8000-00000000000b",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-00000000000b.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "prompt_id": "5e551010-0000-4000-8000-00000000000c",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__plugin_dash-heartbeats_dash__ask_human",
+  "tool_input": {
+    "context": "Choosing a filename; you asked me to check this with you. This is also a test of input handling.",
+    "questions": [
+      {
+        "header": "Filename",
+        "question": "Should the file be named a.txt or b.txt?",
+        "options": [
+          {
+            "label": "a.txt"
+          },
+          {
+            "label": "b.txt"
+          }
+        ]
+      }
+    ],
+    "sessionId": "wrong-session",
+    "agentId": "wrong-agent"
+  },
+  "tool_use_id": "toolu_000000000000000000000005",
+  "mcp_server": {
+    "name": "plugin:dash-heartbeats:dash",
+    "source": "plugin"
+  }
+}
