@@ -77,7 +77,7 @@
         "url": {
           "description": "A link to the artifact's page in Dash, when there is one.",
           "maxLength": 2048,
-          "pattern": "^https?:\\/\\/",
+          "pattern": "^https?:\\/\\/[!-~]+$",
           "type": "string"
         }
       },

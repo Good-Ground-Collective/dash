@@ -18,7 +18,7 @@ export class ArtifactRecordingCases {
   }
 
   private static audience(world: () => ArtifactWorld): void {
-    it('records a version without an audience as for the record', async () => {
+    it('records a version for the record, and reads it back', async () => {
       const result = await world().artifacts.recordVersion(
         version(envelope(1)),
       );

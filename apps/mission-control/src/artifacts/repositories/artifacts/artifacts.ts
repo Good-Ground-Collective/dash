@@ -38,8 +38,8 @@ export interface ArtifactVersionInput {
   title: string;
   kind: ArtifactKind;
   links: ArtifactLinks | null;
-  /** Who the artifact is for. Stored as `record` when omitted. */
-  audience?: ArtifactAudience;
+  /** Who the artifact is for. */
+  audience: ArtifactAudience;
   version: number;
   widths: ArtifactWidth[];
   variants: ArtifactVariant[];

@@ -238,8 +238,8 @@ func (j *ArtifactStatusV1Payload) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "sessionId", 256)
 	}
 	if plain.Url != nil {
-		if matched, _ := regexp.MatchString(`^https?:\/\/`, string(*plain.Url)); !matched {
-			return fmt.Errorf("field %s pattern match: must match %s", "Url", `^https?:\/\/`)
+		if matched, _ := regexp.MatchString(`^https?:\/\/[!-~]+$`, string(*plain.Url)); !matched {
+			return fmt.Errorf("field %s pattern match: must match %s", "Url", `^https?:\/\/[!-~]+$`)
 		}
 	}
 	if plain.Url != nil && utf8.RuneCountInString(string(*plain.Url)) > 2048 {

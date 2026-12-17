@@ -41,9 +41,9 @@ export const artifactStatus = new MessageDefinition({
         '`accepted` when the version passed every check. `rejected` when it did not; Dash does not show it and `problems` says why.',
       ),
     url: z
-      .url()
+      .string()
       .max(2048)
-      .regex(/^https?:\/\//)
+      .regex(/^https?:\/\/[!-~]+$/)
       .optional()
       .describe("A link to the artifact's page in Dash, when there is one."),
     problems: z
