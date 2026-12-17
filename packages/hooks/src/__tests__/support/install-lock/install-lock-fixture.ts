@@ -41,7 +41,7 @@ export class InstallLockFixture {
   }
 
   /** Leaves a lock whose holder has died, with a half-built staging folder beside the installs, as a killed install does. */
-  async heldByDeadProcess(): Promise<void> {
+  async leaveHeldByDeadProcess(): Promise<void> {
     const { stdout } = await promisify(execFile)('/bin/sh', ['-c', 'echo $$']);
     await mkdir(this.lock, { recursive: true });
     await writeFile(path.join(this.lock, 'owner'), stdout);
@@ -50,14 +50,14 @@ export class InstallLockFixture {
     });
   }
 
-  /** Leaves a lock that names this test process, which is alive, as the owner. Age it with `aged` to make it older than ten minutes. */
-  async heldByLiveProcess(): Promise<void> {
+  /** Leaves a lock that names this test process, which is alive, as the owner. Age it with `backdate` to make it older than ten minutes. */
+  async leaveHeldByLiveProcess(): Promise<void> {
     await mkdir(this.lock, { recursive: true });
     await writeFile(path.join(this.lock, 'owner'), `${process.pid}\n`);
   }
 
   /** Backdates the lock `minutes` ago, past the ten-minute bound if `minutes` is more, whether or not its owner is alive. */
-  async aged(minutes: number): Promise<void> {
+  async backdate(minutes: number): Promise<void> {
     const touchedAt = new Date(Date.now() - minutes * 60_000);
     await utimes(this.lock, touchedAt, touchedAt);
   }
@@ -79,7 +79,7 @@ export class InstallLockFixture {
   }
 
   /** Leaves an empty lock taken just now, as the scripts of older plugin versions do. */
-  async heldWithoutOwner(): Promise<void> {
+  async leaveWithoutOwner(): Promise<void> {
     await mkdir(this.lock, { recursive: true });
   }
 

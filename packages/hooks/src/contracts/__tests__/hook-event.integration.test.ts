@@ -270,7 +270,7 @@ describe('dash-heartbeats launcher leaves the previous install in use when a ref
     );
     expect(await sandbox.hookCalls()).toEqual(['session-start', 'session-end']);
 
-    await sandbox.installLock.aged(11);
+    await sandbox.installLock.backdate(11);
     await sandbox.stampDue();
     await sandbox.run(['session-start'], { DASH_HOOKS_RETIRE_MINUTES: '0' });
     await sandbox.settle();
@@ -533,7 +533,7 @@ describe('dash-heartbeats launcher takes over locks that are no longer held, and
 
   it('takes over a lock whose holder has died and installs at once', async () => {
     await sandbox.installDashHooks('1.1.0');
-    await sandbox.installLock.heldByDeadProcess();
+    await sandbox.installLock.leaveHeldByDeadProcess();
 
     await sandbox.run(['session-start']);
 
@@ -548,7 +548,7 @@ describe('dash-heartbeats launcher takes over locks that are no longer held, and
   it('makes no wait and no npm call when the install already meets the pin', async () => {
     await sandbox.installDashHooks(await sandbox.pinnedVersion());
     await sandbox.stampAged(0);
-    await sandbox.installLock.heldWithoutOwner();
+    await sandbox.installLock.leaveWithoutOwner();
 
     await sandbox.run(['session-start']);
 
@@ -558,7 +558,7 @@ describe('dash-heartbeats launcher takes over locks that are no longer held, and
 
   it('starts no wait for the hooks that check the pin, which carry on while an install runs', async () => {
     await sandbox.installLegacy('1.6.1', '^1.3.0');
-    await sandbox.installLock.heldWithoutOwner();
+    await sandbox.installLock.leaveWithoutOwner();
 
     await sandbox.run(['pre-tool-use']);
 

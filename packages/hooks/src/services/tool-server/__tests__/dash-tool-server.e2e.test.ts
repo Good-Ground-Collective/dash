@@ -216,7 +216,7 @@ describe('dash-heartbeats tool launcher does not let a lock left by a stopped in
   });
 
   it('takes over a lock whose holder is dead and removes the staging folder it left', async () => {
-    await sandbox.installLock.heldByDeadProcess();
+    await sandbox.installLock.leaveHeldByDeadProcess();
 
     const launcher = await sandbox.startToolLauncher();
     launcher.closeInput();
@@ -227,8 +227,8 @@ describe('dash-heartbeats tool launcher does not let a lock left by a stopped in
   });
 
   it('takes over a lock older than ten minutes although the process it names is alive', async () => {
-    await sandbox.installLock.heldByLiveProcess();
-    await sandbox.installLock.aged(11);
+    await sandbox.installLock.leaveHeldByLiveProcess();
+    await sandbox.installLock.backdate(11);
 
     const launcher = await sandbox.startToolLauncher();
     launcher.closeInput();
@@ -239,12 +239,12 @@ describe('dash-heartbeats tool launcher does not let a lock left by a stopped in
   });
 
   it('keeps waiting behind a lock taken by an older plugin version, which names no holder, until it is ten minutes old', async () => {
-    await sandbox.installLock.heldWithoutOwner();
+    await sandbox.installLock.leaveWithoutOwner();
     const waiting = await sandbox.startToolLauncher(shortWait);
     expect(await waiting.exit()).toEqual(gaveUp);
     expect(await sandbox.npmCalls()).toEqual([]);
 
-    await sandbox.installLock.aged(11);
+    await sandbox.installLock.backdate(11);
     const launcher = await sandbox.startToolLauncher();
     launcher.closeInput();
 
