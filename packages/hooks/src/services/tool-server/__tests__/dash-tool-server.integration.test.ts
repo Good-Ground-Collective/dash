@@ -68,7 +68,7 @@ describe('dash-heartbeats tool launcher waits for an install that is running', (
     await sandbox.waitForNpmCalls(1);
     const launcher = await sandbox.startToolLauncher();
     launcher.write('{"id":1}\n');
-    await sandbox.waitForLauncherWaiting();
+    await sandbox.sleeps.waitForLaunchersWaiting();
 
     expect(await sandbox.hookCalls()).toEqual([]);
 
@@ -87,7 +87,7 @@ describe('dash-heartbeats tool launcher waits for an install that is running', (
     const hook = sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
     await sandbox.waitForNpmCalls(1);
     const launcher = await sandbox.startToolLauncher();
-    await sandbox.waitForLauncherWaiting();
+    await sandbox.sleeps.waitForLaunchersWaiting();
 
     expect(await sandbox.invokedPaths()).toEqual([]);
 
@@ -112,7 +112,7 @@ describe('dash-heartbeats tool launcher shares one install between sessions and 
       await sandbox.startToolLauncher(),
       await sandbox.startToolLauncher(),
     ];
-    await sandbox.waitForLauncherWaiting(2);
+    await sandbox.sleeps.waitForLaunchersWaiting(2);
 
     await sandbox.releaseNpm();
     await Promise.all([first, second]);
@@ -133,12 +133,12 @@ describe('dash-heartbeats tool launcher shares one install between sessions and 
     const launcher = await sandbox.startToolLauncher({
       DASH_MCP_WAIT_SECONDS: '20',
     });
-    await sandbox.waitForLauncherWaiting();
+    await sandbox.sleeps.waitForLaunchersWaiting();
 
     launcher.signal('SIGTERM');
 
     expect(await launcher.exit(2000)).toEqual({ code: 143, signal: null });
-    for (const pid of await sandbox.sleepPids()) {
+    for (const pid of await sandbox.sleeps.launcherSleepPids()) {
       expect(() => process.kill(pid, 0)).toThrow();
     }
     expect(await sandbox.installLog()).toBe('');
@@ -232,7 +232,7 @@ describe('dash-heartbeats tool launcher checks an install against the pin', () =
       DASH_MCP_WAIT_SECONDS: '20',
       NODE_OPTIONS: `--require=${counter}`,
     });
-    await sandbox.waitForLauncherPolls(4);
+    await sandbox.sleeps.waitForLauncherPolls(4);
     launcher.signal('SIGTERM');
     await launcher.exit();
 
@@ -264,7 +264,7 @@ describe('dash-heartbeats tool launcher reads its wait setting', () => {
     const launcher = await sandbox.startToolLauncher({
       DASH_MCP_WAIT_SECONDS: 'soon',
     });
-    await sandbox.waitForLauncherWaiting();
+    await sandbox.sleeps.waitForLaunchersWaiting();
     launcher.signal('SIGTERM');
 
     expect(await launcher.exit()).toEqual({ code: 143, signal: null });

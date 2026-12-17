@@ -226,6 +226,18 @@ describe('dash-heartbeats tool launcher does not let a lock left by a stopped in
     expect(await sandbox.stagingEntries()).toEqual([]);
   });
 
+  it('takes over a lock older than ten minutes although the process it names is alive', async () => {
+    await sandbox.installLock.heldByLiveProcess();
+    await sandbox.lockAged(11);
+
+    const launcher = await sandbox.startToolLauncher();
+    launcher.closeInput();
+
+    expect(await launcher.exit()).toEqual(started);
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+    expect(await sandbox.installLock.exists()).toBe(false);
+  });
+
   it('keeps waiting behind a lock taken by an older plugin version, which names no holder, until it is ten minutes old', async () => {
     await sandbox.installLock.heldWithoutOwner();
     const waiting = await sandbox.startToolLauncher(shortWait);
@@ -249,7 +261,7 @@ describe('dash-heartbeats tool launcher and the SessionStart hook start together
     await sandbox.waitForNpmCalls(1);
     await sandbox.installDashHooks('1.1.0');
     const hook = sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
-    await sandbox.waitForHookWaiting();
+    await sandbox.sleeps.waitForHookWaiting();
 
     await sandbox.releaseNpm();
     await hook;
@@ -271,7 +283,7 @@ describe('dash-heartbeats tool launcher and the SessionStart hook start together
     const launcher = await sandbox.startToolLauncher({
       STUB_NPM_MODE: 'hold',
     });
-    await sandbox.waitForLauncherWaiting();
+    await sandbox.sleeps.waitForLaunchersWaiting();
 
     await sandbox.releaseNpm();
     await hook;

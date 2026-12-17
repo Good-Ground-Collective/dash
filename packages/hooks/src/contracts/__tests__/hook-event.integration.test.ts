@@ -436,7 +436,7 @@ describe('dash-heartbeats launcher makes a session start wait for an install tha
     await sandbox.waitForNpmCalls(1);
 
     const session = sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
-    await sandbox.waitForHookWaiting();
+    await sandbox.sleeps.waitForHookWaiting();
     expect(await sandbox.hookCalls()).toEqual(['pre-tool-use']);
 
     await sandbox.releaseNpm();
@@ -468,6 +468,54 @@ describe('dash-heartbeats launcher makes a session start wait for an install tha
       expect.stringContaining(sandbox.seedInstall),
       expect.stringContaining(sandbox.seedInstall),
     ]);
+  });
+});
+
+describe('dash-heartbeats launcher keeps a session start inside its time limit after waiting for a failed install', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('starts the install that is still needed in the background and carries on, when the install it waited for failed', async () => {
+    await sandbox.installDashHooks('1.1.0');
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'holdfail' });
+    await sandbox.waitForNpmCalls(1);
+    const secondRelease = path.join(sandbox.directory, 'release-second');
+
+    try {
+      const session = sandbox.run(['session-start'], {
+        STUB_NPM_MODE: 'hold',
+        STUB_RELEASE: secondRelease,
+        DASH_HOOKS_LOCK_WAIT_SECONDS: '60',
+      });
+      await sandbox.sleeps.waitForHookWaiting();
+      await sandbox.releaseNpm();
+      await session;
+
+      await sandbox.waitForNpmCalls(2);
+      expect(await sandbox.installLock.exists()).toBe(true);
+      expect(await sandbox.hookCalls()).toEqual([
+        'pre-tool-use',
+        'session-start',
+      ]);
+      expect(await sandbox.invokedPaths()).toEqual([
+        expect.stringContaining(sandbox.seedInstall),
+        expect.stringContaining(sandbox.seedInstall),
+      ]);
+    } finally {
+      await writeFile(secondRelease, '');
+    }
+    await sandbox.settle();
+    expect(await sandbox.installedVersion(await sandbox.currentInstall())).toBe(
+      await sandbox.pinnedVersion(),
+    );
   });
 });
 

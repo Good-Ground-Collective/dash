@@ -31,11 +31,17 @@ install_is_needed() {
 
 install_pinned() {
   deadline=$(($(date +%s) + lock_wait_seconds))
+  waited=0
   until take_lock; do
     [ "$(date +%s)" -lt "$deadline" ] || return 0
+    waited=1
     sleep 0.2
   done
   if install_is_needed; then
+    if [ "$waited" = 1 ]; then
+      run_held_install_in_background
+      return 0
+    fi
     stage_and_swap
   fi
   release_lock

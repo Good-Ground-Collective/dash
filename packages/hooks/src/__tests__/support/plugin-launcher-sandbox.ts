@@ -22,6 +22,7 @@ import { z } from 'zod';
 
 import { InstallLockFixture } from '#src/__tests__/support/install-lock/install-lock-fixture.js';
 import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
+import { RunTracker } from '#src/__tests__/support/run-tracker/run-tracker.js';
 import { SleepRecord } from '#src/__tests__/support/sleep-record/sleep-record.js';
 import { LauncherStubs } from '#src/__tests__/support/tool-launcher/launcher-stubs.js';
 import { ToolLauncherProcess } from '#src/__tests__/support/tool-launcher/tool-launcher-process.js';
@@ -43,9 +44,10 @@ const hooksPackage = '@good-ground-collective/dash-hooks';
 /**
  * How the stub `npm` behaves when it installs into its `--prefix`: `success` leaves a complete
  * install, `fail` exits non-zero after a partial one, `partial` exits zero with the package missing,
- * `kill` kills the launcher process that ran it mid-install, and `hold` waits for `release()`.
+ * `kill` kills the launcher process that ran it mid-install, `hold` waits for `release()`, and `holdfail` waits for it and then fails.
  */
-export type NpmMode = 'success' | 'fail' | 'partial' | 'kill' | 'hold';
+export type NpmMode =
+  'success' | 'fail' | 'partial' | 'kill' | 'hold' | 'holdfail';
 
 /** Where an existing install lives: the older flat layout, or the staged layout behind `current`. */
 export type InstallLayout = 'flat' | 'staged';
@@ -73,9 +75,8 @@ export class PluginLauncherSandbox {
   /** Name of the install directory under `installs/` that `installDashHooks` seeds in the staged layout. */
   readonly seedInstall = 'seed-0';
 
-  private readonly lock = path.join(this.pluginData, 'install.lock');
-  private readonly toolLaunchers: ToolLauncherProcess[] = [];
-  private readonly sleepRecord = new SleepRecord({
+  /** What the stub `sleep` recorded, to wait on the pauses of tool launchers and hooks. */
+  readonly sleeps = new SleepRecord({
     file: `${this.record}.sleeps`,
     launcherPids: () =>
       new Set(
@@ -84,6 +85,10 @@ export class PluginLauncherSandbox {
         ),
       ),
   });
+
+  private readonly lock = path.join(this.pluginData, 'install.lock');
+  private readonly toolLaunchers: ToolLauncherProcess[] = [];
+  private readonly runs = new RunTracker();
 
   /** Stub `dash-hooks`, `npm` and `sleep` executables on `PATH`. */
   async prepare(): Promise<void> {
@@ -204,11 +209,13 @@ export class PluginLauncherSandbox {
     };
   }
 
-  /** Runs the real launcher script with `args`; rejects if it exits non-zero. */
-  async run(args: string[], env: Record<string, string> = {}): Promise<void> {
-    await promisify(execFile)(launcherScript, args, {
-      env: await this.environment(env),
-    });
+  /**
+   * Runs the real launcher script with `args`; rejects if it exits non-zero. The sandbox keeps
+   * track of the run, so `remove()` waits for it, and a caller that does not await it leaks no
+   * unhandled rejection.
+   */
+  run(args: string[], env: Record<string, string> = {}): Promise<void> {
+    return this.runs.track(this.execute(args, env));
   }
 
   /**
@@ -224,34 +231,6 @@ export class PluginLauncherSandbox {
     });
     this.toolLaunchers.push(launcher);
     return launcher;
-  }
-
-  /** Waits until `launchers` tool launchers have each paused to wait for an install. */
-  async waitForLauncherWaiting(launchers = 1): Promise<void> {
-    await this.waitUntil(`${launchers} tool launchers to wait`, async () => {
-      const sleeps = await this.sleepRecord.ofLaunchers();
-      return new Set(sleeps.map((sleep) => sleep.parentPid)).size >= launchers;
-    });
-  }
-
-  /** Waits until a hook has paused to wait for an install that another process is running. */
-  async waitForHookWaiting(): Promise<void> {
-    await this.waitUntil('a hook to wait', () =>
-      this.sleepRecord.hasHookPause(),
-    );
-  }
-
-  /** Waits until the tool launchers have paused `count` times in all, which is `count` looks for an install. */
-  async waitForLauncherPolls(count: number): Promise<void> {
-    await this.waitUntil(
-      `${count} tool launcher polls`,
-      async () => (await this.sleepPids()).length >= count,
-    );
-  }
-
-  /** The process IDs of the `sleep`s the tool launchers started, to check that none outlived its launcher. */
-  async sleepPids(): Promise<number[]> {
-    return (await this.sleepRecord.ofLaunchers()).map((sleep) => sleep.pid);
   }
 
   /** The process ID and parent process ID of the stub `dash-hooks mcp` once it has started. */
@@ -372,7 +351,18 @@ export class PluginLauncherSandbox {
       launcher.kill();
     }
     await this.releaseNpm();
+    await this.runs.settled();
+    await this.installLock.waitUntilNotHeldByLiveProcess();
     await rm(this.directory, { recursive: true, force: true });
+  }
+
+  private async execute(
+    args: string[],
+    env: Record<string, string>,
+  ): Promise<void> {
+    await promisify(execFile)(launcherScript, args, {
+      env: await this.environment(env),
+    });
   }
 
   private async waitUntil(

@@ -34,6 +34,7 @@ case "\${STUB_NPM_MODE:-success}" in
   fail) echo 'npm error the registry could not be reached' >&2; exit 1 ;;
   partial) exit 0 ;;
   kill) kill -9 "$PPID"; exit 137 ;;
+  holdfail) while [ ! -e "$STUB_RELEASE" ]; do /bin/sleep 0.05; done; echo 'npm error the registry could not be reached' >&2; exit 1 ;;
   hold) while [ ! -e "$STUB_RELEASE" ]; do /bin/sleep 0.05; done ;;
 esac
 package="$prefix/node_modules/@good-ground-collective/dash-hooks"

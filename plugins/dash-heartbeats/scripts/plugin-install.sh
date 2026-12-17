@@ -1,7 +1,5 @@
 # shellcheck shell=sh
-# shellcheck disable=SC2154
-# Staging, locking and swapping of the plugin's dash-hooks install, shared by dash-hooks.sh and dash-mcp.sh.
-# The caller sets root, data, installs, current, stamp and retire_minutes, and sources active-install.sh first.
+# shellcheck disable=SC2154 # root, data, installs, current, stamp and retire_minutes are assigned by the sourcing script, which sources active-install.sh first
 
 lock="$data/install.lock"
 
@@ -19,7 +17,7 @@ record_own_pid_as_lock_owner() {
   sh -c 'printf "%s\n" "$PPID" >"$1/owner.new" && mv "$1/owner.new" "$1/owner"' sh "$lock" 2>/dev/null
 }
 
-# lock_is_stale DIR: a lock is stale when the process it names is gone. A lock that names no process, as the older plugin scripts leave, is stale after ten minutes.
+# lock_is_stale DIR: a lock is stale at once when the process it names is gone, and in any case after ten minutes, whether or not its owner is alive, as the older plugin scripts also decided. That bounds a lock held by a reused process ID, and one that names no process.
 lock_is_stale() {
   if [ -f "$1/owner" ]; then
     read -r owner <"$1/owner" 2>/dev/null
@@ -31,18 +29,20 @@ lock_is_stale() {
   [ -n "$(find "$1" -maxdepth 0 -mmin +10 2>/dev/null)" ]
 }
 
-# lock_is_held: succeeds while a live install holds install.lock.
 lock_is_held() {
   [ -d "$lock" ] && ! lock_is_stale "$lock"
 }
 
-# remove_stale_lock: moves a stale lock aside before deleting it, so that of several processes that find it stale only one removes it, and puts it back if it turns out to be live.
+# remove_stale_lock: moves a stale lock aside before deleting it, so that of several processes that find it stale only one removes it. If the aside lock turns out to be live, it is recreated only when no newer install.lock exists, and is never moved onto one, where it would nest inside it; otherwise it is discarded.
 remove_stale_lock() {
   lock_is_stale "$lock" || return 1
   aside="$lock.stale-$$"
   mv "$lock" "$aside" 2>/dev/null || return 1
   if ! lock_is_stale "$aside"; then
-    mv "$aside" "$lock" 2>/dev/null
+    if mkdir "$lock" 2>/dev/null; then
+      mv "$aside/owner" "$lock/owner" 2>/dev/null
+    fi
+    rm -rf "$aside"
     return 1
   fi
   rm -rf "$aside"

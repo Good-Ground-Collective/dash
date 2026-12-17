@@ -50,8 +50,38 @@ export class InstallLockFixture {
     });
   }
 
+  /** Leaves a lock that names this test process, which is alive, as the owner. Age it with `lockAged` to make it older than ten minutes. */
+  async heldByLiveProcess(): Promise<void> {
+    await mkdir(this.lock, { recursive: true });
+    await writeFile(path.join(this.lock, 'owner'), `${process.pid}\n`);
+  }
+
+  /** Waits until no live process holds the lock: it is gone, names no process, or names one that has died. */
+  async waitUntilNotHeldByLiveProcess(): Promise<void> {
+    await RealWait.until(
+      async () => !(await this.ownerIsAlive()),
+      'the install lock to be released',
+    );
+  }
+
   /** Leaves an empty lock taken just now, as the scripts of older plugin versions do. */
   async heldWithoutOwner(): Promise<void> {
     await mkdir(this.lock, { recursive: true });
+  }
+
+  private async ownerIsAlive(): Promise<boolean> {
+    const text = await readFile(path.join(this.lock, 'owner'), 'utf8').catch(
+      () => '',
+    );
+    const owner = Number(text.trim());
+    if (!Number.isInteger(owner) || owner <= 0) {
+      return false;
+    }
+    try {
+      process.kill(owner, 0);
+      return true;
+    } catch (error) {
+      return z.object({ code: z.literal('EPERM') }).safeParse(error).success;
+    }
   }
 }
