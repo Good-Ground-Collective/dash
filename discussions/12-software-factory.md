@@ -62,9 +62,9 @@ The mailbox works when an agent is told to use it. What's missing is awareness a
 
 - **Asking returns at once, and waiting is a separate step.** Claude Code moves long MCP calls to the background, and in `claude -p` the result of a backgrounded call is lost.
 - **Telling the agent.** Server instructions load at session start (Claude Code cuts them at 4,096 characters), and the main tools are marked to load upfront. A SessionStart hook adds a line about flight-rules when that plugin is present. Dash then knows about flight-rules, and flight-rules still doesn't depend on Dash.
-- **Redirecting `AskUserQuestion`.** While a mission is running, or when the owner is away, the PreToolUse hook denies the call and points to `ask_human`. In any other session the normal dialog stays. Sessions Dash starts have nobody at a terminal, so where their questions go is part of question 10.
+- **Redirecting `AskUserQuestion`.** While a mission is running, or when the owner is away, the PreToolUse hook denies the call and points to `ask_human`. In any other session the normal dialog stays. A mission's permission prompts go to Dash by the same rule (#995). Sessions Dash starts have nobody at a terminal, so where their questions go is part of question 10.
 - **Dash recognizes orchestrators itself,** from the mission start its hooks already track, instead of relying on `session.json`.
-- **IDs are filled in for the agent.** Hooks or the runner add the session, repository, ticket, epic and initiative. `agentLinks` has no epic or initiative field yet, and while Claude Code gives a stdio MCP server its session ID, that ID goes stale after `/clear`, so a hook has to supply the current one.
+- **IDs are filled in for the agent.** Hooks or the runner add the session, repository, ticket, epic and initiative. `agentLinks` has no epic or initiative field yet, and while Claude Code gives a stdio MCP server its session ID, that ID goes stale after `/clear`, so a hook supplies the current one (question 33).
 - **Hooks keep heartbeats and mission status.** Hooks report what happens to an agent; tools carry what it chooses to say.
 - **flight-rules changes too.** `orchestrate` should name the moments to show something, such as a wave plan or a design choice, and ask about it in the same step.
 
@@ -155,7 +155,7 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 32. **First end-to-end test:** which small issue in this repo runs first?
 
 ### Agent tools (answered 2026-12-16 except 33, now in #978)
-33. **Session ID:** not settled yet. Claude Code sets `CLAUDE_CODE_SESSION_ID` for the server, but it goes stale after `/clear`. The plan is a PreToolUse hook that adds the current ID to the tool's input. The first ticket of #978 tests it.
+33. **Session ID:** settled. Claude Code sets `CLAUDE_CODE_SESSION_ID` for the server, but it goes stale after `/clear`. A PreToolUse hook adds the current ID to the tool's input. The experiment (#983) showed this works after `/clear`, resume and compaction, and in subagents.
 34. **Reading from Dash:** the bench daemon keeps a local copy of the running mission's notes, and `recall` reads that. The agent needs no Dash credential, and a container can mount the same folder. Asking and publishing work on every machine from the start; `recall` works only on benches at first.
 35. **Waking up:** keep the background wait. Sessions started from Dash switch to the chat channel once epic 4 exists.
 36. **One question, several places:** it keeps one ID, and the first answer counts. The other places then show it as answered.
@@ -177,7 +177,7 @@ One initiative with seven epics. Epics 1 and 2 are written up as #978 and #979, 
 
 | # | Epic | What it delivers | Needs |
 |---|---|---|---|
-| 1 | **Agent tools** (#978) | the local MCP server, the `AskUserQuestion` redirect, "to look at" cards and the flight-rules change | |
+| 1 | **Agent tools** (#978) | the local MCP server, sending a mission's questions and permission prompts to Dash, "to look at" cards and the flight-rules change | |
 | 2 | **Mission memory** (#979) | the four kinds of note, `remember` and `recall`, and the list on the objective page | 1 |
 | 3 | **Start a task from Dash** | the queue, claiming, and an Agent SDK runner on the engineer's own bench, starting with one-shot research | |
 | 4 | **Chat with a session** | streaming replies, images, interrupt, and approvals in the chat | 3 |
