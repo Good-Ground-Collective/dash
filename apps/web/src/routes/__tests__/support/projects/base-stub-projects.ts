@@ -21,6 +21,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'artifact-frame', port: 4405 },
   { name: 'question-artifacts', port: 4406 },
   { name: 'artifact-sheet', port: 4407 },
+  { name: 'artifacts', port: 4350 },
   { name: 'question-studio', port: 4408 },
   { name: 'question-studio-answering', port: 4409 },
   { name: 'question-studio-phone', port: 4410 },

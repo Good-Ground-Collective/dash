@@ -13,6 +13,7 @@ import { ArtifactQuestionLinks } from '#src/artifacts/repositories/artifact-ques
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import { artifactVersionTable } from '#src/artifacts/repositories/artifacts/artifact-versions-table.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -151,11 +152,37 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
       artifactIds: rows.map(({ artifactId }) => artifactId),
     });
 
+    const reporters = await this.reporterNames(
+      histories.map(({ artifact }) => artifact.principalId),
+    );
+
     return rows.flatMap(({ artifactId, reportedAt }) => {
       const history = histories.find(
         (candidate) => candidate.artifact.id === artifactId,
       );
-      return history === undefined ? [] : [{ history, reportedAt }];
+      return history === undefined
+        ? []
+        : [
+            {
+              history,
+              reportedAt,
+              reporterName: reporters.get(history.artifact.principalId) ?? '',
+            },
+          ];
     });
+  }
+
+  /** The name of each reporting account among `principalIds`, by its id. */
+  private async reporterNames(
+    principalIds: string[],
+  ): Promise<Map<string, string>> {
+    if (principalIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.database.orm
+      .select({ id: userTable.id, name: userTable.name })
+      .from(userTable)
+      .where(inArray(userTable.id, principalIds));
+    return new Map(rows.map(({ id, name }) => [id, name]));
   }
 }

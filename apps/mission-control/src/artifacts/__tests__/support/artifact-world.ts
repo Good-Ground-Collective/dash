@@ -14,11 +14,12 @@ import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.
 /** The name the owner of both agents goes by. */
 export const artifactOwnerName = 'Ada';
 
-/** The principals in the artifact tests: two agents the same person owns. */
+/** The principals in the artifact tests: two agents the same person owns, and a third whose account has no name. */
 export const artifactPrincipals = {
   owner: '00000000-0000-4000-8000-0000000000c0',
   first: '00000000-0000-4000-8000-0000000000c1',
   second: '00000000-0000-4000-8000-0000000000c2',
+  unnamed: '00000000-0000-4000-8000-0000000000c3',
 } as const;
 
 /** The repositories under test, empty, with the two principals known to them. */

@@ -34,7 +34,7 @@ export class ArtifactLibraryPresenter {
     }
 
     const [first] = shown.variants;
-    return {
+    const item: ArtifactLibraryItem = {
       artifactId: history.artifact.id,
       versionId: shown.id,
       title: shown.title,
@@ -54,6 +54,14 @@ export class ArtifactLibraryPresenter {
               thumbnailOrigin: props.thumbnailOrigin,
             }).thumbnails,
     };
+
+    if (props.entry.reporterName !== '') {
+      item.agent = props.entry.reporterName;
+    }
+    if (shown.links?.ticket !== undefined) {
+      item.ticket = shown.links.ticket;
+    }
+    return item;
   }
 
   /** The artifact with its accepted versions, oldest first, or nothing when it has none. */
@@ -69,7 +77,7 @@ export class ArtifactLibraryPresenter {
       return null;
     }
 
-    return {
+    const detail: ArtifactLibraryDetailResponse = {
       artifactId: history.artifact.id,
       title: shown.title,
       kind: shown.kind,
@@ -93,6 +101,11 @@ export class ArtifactLibraryPresenter {
         ),
       })),
     };
+
+    if (props.detail.reporterName !== '') {
+      detail.agent = props.detail.reporterName;
+    }
+    return detail;
   }
 
   private static acceptedOf(

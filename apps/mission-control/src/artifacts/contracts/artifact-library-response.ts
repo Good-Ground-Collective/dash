@@ -34,6 +34,16 @@ export const artifactLibraryItemSchema = z.object({
     'When the newest accepted version was reported.',
   ),
   openComments: z.number().int(),
+  agent: z
+    .string()
+    .optional()
+    .describe('The name of the agent account that reported the artifact.'),
+  ticket: z
+    .string()
+    .optional()
+    .describe(
+      'The ticket the newest accepted version names. Absent when it names none.',
+    ),
   thumbnails: thumbnailsSchema.describe(
     'The thumbnails of the first variant of the newest accepted version.',
   ),
@@ -72,6 +82,10 @@ export const artifactLibraryDetailSchema = z.object({
   title: z.string().describe('The title of the newest accepted version.'),
   kind: z.enum(agentArtifactKinds),
   openComments: z.number().int(),
+  agent: z
+    .string()
+    .optional()
+    .describe('The name of the agent account that reported the artifact.'),
   openQuestionId: z
     .uuid()
     .nullable()

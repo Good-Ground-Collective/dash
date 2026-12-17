@@ -17,8 +17,8 @@ export interface ObjectiveArtifactRow {
   /** “2 open” or “None open”. */
   comments: string;
   hasOpenComments: boolean;
-  /** Where Studio shows it, or `null` for an artifact with no open question, which has nowhere to open. */
-  studioHref: string | null;
+  /** Where it opens: Studio on its open question when it has one, else its own page under Artifacts. */
+  href: string;
   questionId: string | null;
   variantKey: string;
   /** The widths its shown version declares; one with only `wide` can't open in a phone's sheet. */
@@ -87,9 +87,9 @@ export class ObjectiveActivityRows {
           ? 'None open'
           : `${String(artifact.openComments)} open`,
       hasOpenComments: artifact.openComments > 0,
-      studioHref:
+      href:
         artifact.questionId === null
-          ? null
+          ? `/artifacts/${encodeURIComponent(artifact.artifactId)}`
           : `/questions/${artifact.questionId}?artifact=${artifact.artifactId}`,
       questionId: artifact.questionId,
       variantKey: artifact.variantKey,

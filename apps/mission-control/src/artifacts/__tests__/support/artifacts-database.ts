@@ -123,6 +123,11 @@ export class ArtifactsDatabase implements ArtifactWorld {
         name: 'Agent two',
         email: 'agent-two@example.com',
       },
+      {
+        id: artifactPrincipals.unnamed,
+        name: '',
+        email: 'agent-unnamed@example.com',
+      },
     ]);
     await orm.insert(serviceProfileTable).values([
       {
@@ -136,6 +141,12 @@ export class ArtifactsDatabase implements ArtifactWorld {
         ownerUserId: artifactPrincipals.owner,
         agentName: 'agent-two',
         description: 'The second agent',
+      },
+      {
+        principalId: artifactPrincipals.unnamed,
+        ownerUserId: artifactPrincipals.owner,
+        agentName: 'agent-unnamed',
+        description: 'An agent with no name',
       },
     ]);
   }

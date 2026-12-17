@@ -22,19 +22,30 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
     .default({
       [artifactPrincipals.first]: artifactPrincipals.owner,
       [artifactPrincipals.second]: artifactPrincipals.owner,
+      [artifactPrincipals.unnamed]: artifactPrincipals.owner,
     })
     .describe('The person who owns each reporting principal, by principal id.'),
+  names: z
+    .record(z.string(), z.string())
+    .default({
+      [artifactPrincipals.first]: 'Agent one',
+      [artifactPrincipals.second]: 'Agent two',
+      [artifactPrincipals.unnamed]: '',
+    })
+    .describe('The name of each reporting principal, by principal id.'),
 });
 
 /** The artifact library held in memory, with the same rules as the Postgres repository. */
 export class InMemoryArtifactLibrary implements ArtifactLibrary {
   private readonly artifacts: LibraryArtifacts;
   private readonly owners: Record<string, string>;
+  private readonly names: Record<string, string>;
 
   constructor(props: z.input<typeof inMemoryArtifactLibraryPropsSchema>) {
     const parsed = inMemoryArtifactLibraryPropsSchema.parse(props);
     this.artifacts = parsed.artifacts;
     this.owners = parsed.owners;
+    this.names = parsed.names;
   }
 
   async list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage> {
@@ -60,11 +71,17 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     );
 
     return {
-      entries: page.flatMap(({ position }, index) => {
+      entries: page.flatMap(({ artifact, position }, index) => {
         const history = histories[index];
         return history === undefined
           ? []
-          : [{ history, reportedAt: position.reportedAt }];
+          : [
+              {
+                history,
+                reportedAt: position.reportedAt,
+                reporterName: this.names[artifact.principalId] ?? '',
+              },
+            ];
       }),
       next:
         matching.length > props.limit && last !== undefined
@@ -91,6 +108,7 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
     return {
       history,
       reportedAt: found.position.reportedAt,
+      reporterName: this.names[found.artifact.principalId] ?? '',
       openQuestionId: this.artifacts.links.openQuestionOf(found.artifact.id),
     };
   }
