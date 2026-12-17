@@ -88,7 +88,7 @@ export class LateLockWaiter {
       gated: false,
       tracked: false,
     });
-    await dead.entered;
+    await dead.untilEntered();
 
     this.clock.shiftByAnHour();
     const waiter = this.start({
@@ -103,7 +103,7 @@ export class LateLockWaiter {
       gated: false,
       tracked: true,
     });
-    await second.entered;
+    await second.untilEntered();
     this.clock.reset();
 
     this.gate.resumeFromObservation();
@@ -128,7 +128,7 @@ export class LateLockWaiter {
     await second.finished;
     const released = performance.now();
     this.gate.resumeFromCut();
-    await waiter.entered;
+    await waiter.untilEntered();
 
     return this.outcome(waiter, released);
   }
@@ -164,12 +164,12 @@ export class LateLockWaiter {
       gated: false,
       tracked: true,
     });
-    await third.entered;
+    await third.untilEntered();
     this.gate.resumeFromCut();
     await sleep(LateLockWaiter.WINDOW_MS);
     const released = performance.now();
     third.release();
-    await waiter.entered;
+    await waiter.untilEntered();
 
     return this.outcome(waiter, released);
   }

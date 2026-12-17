@@ -20,6 +20,8 @@ import { promisify } from 'node:util';
 
 import { z } from 'zod';
 
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
+
 const pluginPackageSchema = z.object({
   dependencies: z.object({ '@good-ground-collective/dash-hooks': z.string() }),
 });
@@ -310,11 +312,7 @@ export class PluginLauncherSandbox {
     description: string,
     done: () => Promise<boolean>,
   ): Promise<void> {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      if (await done()) return;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw new Error(`Timed out after 5s waiting for ${description}`);
+    await RealWait.until(done, description);
   }
 
   private async writeExecutable(file: string, contents: string): Promise<void> {

@@ -171,7 +171,6 @@ describe('FileLock waiters racing for one stale lock', () => {
           expect(outcome.mostActive).toBe(1);
           expect(outcome.stalledMs).toBeLessThan(stallBoundMs);
         },
-        15_000,
       );
     },
   );

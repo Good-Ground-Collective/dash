@@ -244,13 +244,12 @@ describe('dash-hooks mcp starting the relay', () => {
       await RealWait.until(
         () => ingest.mailboxIds.includes(String(questionId)),
         'the relay to deliver the question',
-        10_000,
       );
       expect(ingest.mailboxIds).toEqual([questionId]);
     } finally {
       await ingest.stop();
     }
-  }, 20_000);
+  });
 });
 
 describe('dash-hooks mcp that cannot read its configuration', () => {

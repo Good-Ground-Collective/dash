@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { AsyncLocalFsPromisesInterceptor } from '#src/__tests__/support/file-lock/fs-promises-interceptor.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 
 const waiterGatePropsSchema = z.object({
   cutAt: z
@@ -12,7 +13,7 @@ const waiterGatePropsSchema = z.object({
   patienceMs: z
     .int()
     .positive()
-    .default(3_000)
+    .default(15_000)
     .describe(
       'How long to wait for the waiter to reach a held point before failing, so a waiter that never gets there fails the test instead of hanging it.',
     ),
@@ -62,7 +63,11 @@ export class WaiterGate {
 
   /** Settles once the waiter is held with its old view; rejects when it never gets there. */
   observed(): Promise<void> {
-    return this.within(this.reachedObservation.promise, 'observing the lock');
+    return RealWait.within(
+      this.reachedObservation.promise,
+      'the waiter to be held after observing the lock',
+      this.patienceMs,
+    );
   }
 
   /**
@@ -70,9 +75,10 @@ export class WaiterGate {
    * ran out of operations first; rejects when neither happens in time.
    */
   cut(otherwise: Promise<unknown>): Promise<void> {
-    return this.within(
-      Promise.race([this.reachedCut.promise, otherwise]),
-      `reaching operation ${String(this.cutAt)} after observing the lock`,
+    return RealWait.within(
+      Promise.race([this.reachedCut.promise, otherwise]).then(() => undefined),
+      `the waiter to be held at operation ${String(this.cutAt)} after observing the lock`,
+      this.patienceMs,
     );
   }
 
@@ -88,25 +94,6 @@ export class WaiterGate {
     this.resumeFromObservation();
     this.resumeFromCut();
     this.interceptor.uninstall();
-  }
-
-  private async within(reached: Promise<unknown>, what: string): Promise<void> {
-    let timer: NodeJS.Timeout | undefined;
-    const patience = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(
-          new Error(
-            `The waiter never finished ${what} within ${String(this.patienceMs)} ms.`,
-          ),
-        );
-      }, this.patienceMs);
-    });
-
-    try {
-      await Promise.race([reached, patience]);
-    } finally {
-      clearTimeout(timer);
-    }
   }
 
   private async before(reads: boolean): Promise<void> {

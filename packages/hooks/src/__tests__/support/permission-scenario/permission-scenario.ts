@@ -6,6 +6,7 @@ import type { AgentAnswer } from '@good-ground-collective/agentic-communication-
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
 import type { HookRun } from '#src/__tests__/support/hook-process/hook-process.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import type { JsonValue } from '#src/services/permission-router/tool-call/json-value.js';
 import {
@@ -36,8 +37,8 @@ export class PermissionScenario extends AskScenario {
     return new MailboxPermissionRouter({
       config: this.state.config,
       pollIntervalMs: 20,
-      timeoutMs: 5_000,
-      waitMs: 5_000,
+      timeoutMs: AskScenario.ROUTER_TIMEOUT_MS,
+      waitMs: AskScenario.ROUTER_TIMEOUT_MS,
       withdrawMarginMs: 0,
       ...timing,
     });
@@ -196,15 +197,12 @@ export class PermissionScenario extends AskScenario {
 
   /** Waits for the withdrawal the hook wrote, and returns its file in the outbox, where the relay would find it. */
   async waitForWithdrawal(): Promise<string> {
-    for (let attempt = 0; attempt < 400; attempt += 1) {
-      const [answer] = (await this.outbox()).answers;
-      if (answer !== undefined) {
-        return (await this.mailbox()).outboxFile(answer.id);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    const withdrawalId = await RealWait.untilFound(
+      async () => (await this.outbox()).answers[0]?.id,
+      'the hook to write a withdrawal',
+    );
 
-    throw new Error('No withdrawal was written');
+    return (await this.mailbox()).outboxFile(withdrawalId);
   }
 
   /** The text of each question heartbeat the session has written. */
@@ -245,15 +243,10 @@ export class PermissionScenario extends AskScenario {
 
   /** Waits until the outbox holds `count` asks, and returns them. */
   async waitForQuestions(count: number) {
-    for (let attempt = 0; attempt < 200; attempt += 1) {
+    return RealWait.untilFound(async () => {
       const { questions } = await this.outbox();
-      if (questions.length >= count) {
-        return questions;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-
-    throw new Error('The asks were not written');
+      return questions.length >= count ? questions : undefined;
+    }, `${count} ask(s) to be written to the outbox`);
   }
 
   static readonly FALLBACK_TEXT = 'Claude needs your permission to use Bash';
