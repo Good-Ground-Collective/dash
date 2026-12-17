@@ -6,14 +6,14 @@ import { z } from 'zod';
 
 import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
-import { FileToolServers } from '#src/services/tool-servers/tool-servers.js';
+import { FileToolServerRegistry } from '#src/services/tool-server-registry/tool-server-registry.js';
 
 const recordSchema = z.object({ claudePid: z.number(), serverPid: z.number() });
 
 let scratch: ToolServerScratch;
-let toolServers: FileToolServers;
+let registry: FileToolServerRegistry;
 
-class Record {
+class RunningRecord {
   /** The servers here are children of the test process, so it is the Claude Code process they name. */
   static readonly CLAUDE_PID = process.pid;
 
@@ -25,7 +25,10 @@ class Record {
     return recordSchema.parse(
       JSON.parse(
         await readFile(
-          path.join(Record.directory(), `${Record.CLAUDE_PID}.json`),
+          path.join(
+            RunningRecord.directory(),
+            `${RunningRecord.CLAUDE_PID}.json`,
+          ),
           'utf8',
         ),
       ),
@@ -33,13 +36,13 @@ class Record {
   }
 
   static async files(): Promise<string[]> {
-    return readdir(Record.directory()).catch(() => []);
+    return readdir(RunningRecord.directory()).catch(() => []);
   }
 }
 
 beforeEach(() => {
   scratch = new ToolServerScratch();
-  toolServers = new FileToolServers({ config: scratch.state.config });
+  registry = new FileToolServerRegistry({ config: scratch.state.config });
 });
 
 afterEach(async () => {
@@ -51,26 +54,36 @@ describe('dash-hooks mcp recording that it is running', () => {
     const server = scratch.startServer();
     await server.initialize();
 
-    expect(await Record.read()).toEqual({
-      claudePid: Record.CLAUDE_PID,
+    expect(await RunningRecord.read()).toEqual({
+      claudePid: RunningRecord.CLAUDE_PID,
       serverPid: server.pid,
     });
-    expect(toolServers.isRunning(Record.CLAUDE_PID)).toBe(true);
+    expect(registry.isRunning(RunningRecord.CLAUDE_PID)).toBe(true);
     expect(
-      (await stat(path.join(Record.directory(), `${Record.CLAUDE_PID}.json`)))
-        .mode & 0o777,
+      (
+        await stat(
+          path.join(
+            RunningRecord.directory(),
+            `${RunningRecord.CLAUDE_PID}.json`,
+          ),
+        )
+      ).mode & 0o777,
     ).toBe(0o600);
-    expect(await Record.files()).toEqual([`${Record.CLAUDE_PID}.json`]);
+    expect(await RunningRecord.files()).toEqual([
+      `${RunningRecord.CLAUDE_PID}.json`,
+    ]);
   });
+});
 
+describe('dash-hooks mcp removing its record when it stops', () => {
   it('removes the record when its input is closed, and exits 0', async () => {
     const server = scratch.startServer();
     await server.initialize();
 
     expect(await server.stop()).toBe(0);
 
-    expect(await Record.files()).toEqual([]);
-    expect(toolServers.isRunning(Record.CLAUDE_PID)).toBe(false);
+    expect(await RunningRecord.files()).toEqual([]);
+    expect(registry.isRunning(RunningRecord.CLAUDE_PID)).toBe(false);
   });
 
   it.each([
@@ -83,46 +96,58 @@ describe('dash-hooks mcp recording that it is running', () => {
 
     expect(await server.endWith(signal)).toBe(code);
 
-    expect(await Record.files()).toEqual([]);
+    expect(await RunningRecord.files()).toEqual([]);
   });
 
-  it('leaves the record when killed outright, which reads as not running', async () => {
+  it('leaves the record when killed outright, which reads as not running once its process is gone', async () => {
     const server = scratch.startServer();
     await server.initialize();
 
     expect(await server.endWith('SIGKILL')).toBeNull();
 
-    expect(await Record.files()).toEqual([`${Record.CLAUDE_PID}.json`]);
-    expect(toolServers.isRunning(Record.CLAUDE_PID)).toBe(false);
+    expect(await RunningRecord.files()).toEqual([
+      `${RunningRecord.CLAUDE_PID}.json`,
+    ]);
+    expect(registry.isRunning(RunningRecord.CLAUDE_PID)).toBe(false);
   });
+});
 
+describe('dash-hooks mcp replaced by a newer server', () => {
   it('keeps a newer server’s record when the server it replaced stops', async () => {
     const replaced = scratch.startServer();
     await replaced.initialize();
     const newer = scratch.startServer();
     await newer.initialize();
     await RealWait.until(
-      async () => (await Record.read()).serverPid === newer.pid,
+      async () => (await RunningRecord.read()).serverPid === newer.pid,
       'the newer server to record itself',
       5_000,
     );
 
     await replaced.stop();
 
-    expect((await Record.read()).serverPid).toBe(newer.pid);
-    expect(toolServers.isRunning(Record.CLAUDE_PID)).toBe(true);
+    expect((await RunningRecord.read()).serverPid).toBe(newer.pid);
+    expect(registry.isRunning(RunningRecord.CLAUDE_PID)).toBe(true);
     await newer.stop();
-    expect(await Record.files()).toEqual([]);
+    expect(await RunningRecord.files()).toEqual([]);
   });
 });
 
 describe('dash-hooks mcp that cannot write its record', () => {
   it('keeps serving, and logs why', async () => {
-    await writeFile(Record.directory(), 'a file, not a folder');
+    await writeFile(RunningRecord.directory(), 'a file, not a folder');
     const server = scratch.startServer();
 
     expect((await server.initialize()).serverInfo.name).toBe('dash');
     expect(await server.stop()).toBe(0);
     expect(await scratch.state.log()).toMatch(/mcp-record pid=\d+ /);
+  });
+
+  it('still exits 143 on SIGTERM', async () => {
+    await writeFile(RunningRecord.directory(), 'a file, not a folder');
+    const server = scratch.startServer();
+    await server.initialize();
+
+    expect(await server.endWith('SIGTERM')).toBe(143);
   });
 });

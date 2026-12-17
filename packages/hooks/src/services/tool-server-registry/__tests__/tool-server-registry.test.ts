@@ -7,26 +7,23 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
-import type { ToolServerRecord } from '#src/services/tool-servers/tool-server-record.js';
-import { FileToolServers } from '#src/services/tool-servers/tool-servers.js';
+import type { ToolServerRecord } from '#src/services/tool-server-registry/tool-server-record.js';
+import { FileToolServerRegistry } from '#src/services/tool-server-registry/tool-server-registry.js';
 
 const claudePid = 4242;
 
 let directory: string;
 let config: HooksConfig;
-let toolServers: FileToolServers;
+let registry: FileToolServerRegistry;
 
 class Records {
-  static file(pid: number = claudePid): string {
-    return path.join(config.toolServersDirectory, `${pid}.json`);
+  static file(): string {
+    return path.join(config.toolServersDirectory, `${claudePid}.json`);
   }
 
-  static async write(
-    record: ToolServerRecord,
-    pid: number = claudePid,
-  ): Promise<void> {
-    toolServers.register(claudePid);
-    await writeFile(Records.file(pid), JSON.stringify(record));
+  static async write(record: ToolServerRecord): Promise<void> {
+    registry.register(claudePid);
+    await writeFile(Records.file(), JSON.stringify(record));
   }
 
   static current(overrides: Partial<ToolServerRecord> = {}): ToolServerRecord {
@@ -54,21 +51,21 @@ class Records {
 }
 
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), 'dash-tool-servers-'));
+  directory = mkdtempSync(path.join(tmpdir(), 'dash-tool-server-registry-'));
   config = new HooksConfig({
     stateDirectory: directory,
     mailboxRoot: path.join(directory, 'mailbox'),
   });
-  toolServers = new FileToolServers({ config });
+  registry = new FileToolServerRegistry({ config });
 });
 
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-describe('FileToolServers registering this process', () => {
+describe('FileToolServerRegistry registering this process', () => {
   it('writes an owner-only record naming the Claude Code process, this process and when it started', async () => {
-    toolServers.register(claudePid);
+    registry.register(claudePid);
 
     const record = JSON.parse(await readFile(Records.file(), 'utf8'));
     expect(record).toEqual({
@@ -83,7 +80,7 @@ describe('FileToolServers registering this process', () => {
   it('leaves no temporary file behind, and replaces an earlier server’s record', async () => {
     await Records.write(Records.current({ serverPid: 1 }));
 
-    toolServers.register(claudePid);
+    registry.register(claudePid);
 
     expect(await readdir(config.toolServersDirectory)).toEqual([
       `${claudePid}.json`,
@@ -93,27 +90,32 @@ describe('FileToolServers registering this process', () => {
     );
   });
 
-  it('throws when the directory can’t be written, leaving no record', async () => {
+  it('throws when the directory can’t be written', async () => {
     await writeFile(config.toolServersDirectory, 'a file, not a folder');
 
     expect(() => {
-      toolServers.register(claudePid);
+      registry.register(claudePid);
     }).toThrow();
   });
 });
 
-describe('FileToolServers.isRunning', () => {
+describe('FileToolServerRegistry.isRunning', () => {
   it('is true while the record names a live server of that Claude Code process', () => {
-    toolServers.register(claudePid);
+    registry.register(claudePid);
 
-    expect(toolServers.isRunning(claudePid)).toBe(true);
+    expect(registry.isRunning(claudePid)).toBe(true);
   });
 
-  it('is false with no Claude Code process, and with no record', () => {
-    toolServers.register(claudePid);
+  it('is false with no Claude Code process', () => {
+    registry.register(claudePid);
 
-    expect(toolServers.isRunning(undefined)).toBe(false);
-    expect(toolServers.isRunning(claudePid + 1)).toBe(false);
+    expect(registry.isRunning(undefined)).toBe(false);
+  });
+
+  it('is false with no record for that Claude Code process', () => {
+    registry.register(claudePid);
+
+    expect(registry.isRunning(claudePid + 1)).toBe(false);
   });
 
   it.each([
@@ -129,16 +131,16 @@ describe('FileToolServers.isRunning', () => {
       }),
     ],
   ])('is false for a record that is %s', async (_case, text) => {
-    toolServers.register(claudePid);
+    registry.register(claudePid);
     await writeFile(Records.file(), text);
 
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 
   it('is false for a record that names another Claude Code process', async () => {
     await Records.write(Records.current({ claudePid: claudePid + 1 }));
 
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 
   it('is false once the server process has exited', async () => {
@@ -146,14 +148,14 @@ describe('FileToolServers.isRunning', () => {
       Records.current({ serverPid: Records.deadProcessId() }),
     );
 
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 
   it('is false for a record file written before this boot', () => {
-    toolServers.register(claudePid);
+    registry.register(claudePid);
     Records.markOlderThanBoot();
 
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 
   it('is false for a record that says the server started before this boot', async () => {
@@ -162,37 +164,37 @@ describe('FileToolServers.isRunning', () => {
       Records.current({ startedAt: beforeBoot.toISOString() }),
     );
 
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 });
 
-describe('FileToolServers unregistering this process', () => {
+describe('FileToolServerRegistry unregistering this process', () => {
   it('removes the record of this process', async () => {
-    toolServers.register(claudePid);
+    registry.register(claudePid);
 
-    toolServers.unregister(claudePid);
+    registry.unregister(claudePid);
 
     expect(await readdir(config.toolServersDirectory)).toEqual([]);
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 
   it('keeps a record that names a newer server for the same Claude Code process', async () => {
     await Records.write(Records.current({ serverPid: process.ppid }));
 
-    toolServers.unregister(claudePid);
+    registry.unregister(claudePid);
 
     expect(await readdir(config.toolServersDirectory)).toEqual([
       `${claudePid}.json`,
     ]);
-    expect(toolServers.isRunning(claudePid)).toBe(true);
+    expect(registry.isRunning(claudePid)).toBe(true);
   });
 
   it('keeps a damaged record, and does nothing when there is none', async () => {
-    toolServers.unregister(claudePid);
-    toolServers.register(claudePid);
+    registry.unregister(claudePid);
+    registry.register(claudePid);
     await writeFile(Records.file(), 'oops');
 
-    toolServers.unregister(claudePid);
+    registry.unregister(claudePid);
 
     expect(await readFile(Records.file(), 'utf8')).toBe('oops');
   });

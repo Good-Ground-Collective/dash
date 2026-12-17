@@ -113,7 +113,8 @@ describe('DashToolCallAnswer replacing what the model sent', () => {
       Calls.withModelValues({ agent_id: 'sub-1', cwd: '/hook-folder' }),
     );
 
-    expect(updated).toMatchObject({
+    expect(updated).toEqual({
+      ...ClaudeCodeFixtures.toolInput(main),
       sessionId: mainSession,
       agentId: 'sub-1',
       cwd: '/hook-folder',
@@ -130,23 +131,40 @@ describe('DashToolCallAnswer replacing what the model sent', () => {
       sessionId: mainSession,
     });
   });
+});
 
+describe('DashToolCallAnswer refusing a hook value the server would refuse', () => {
   it.each([
-    ['an empty agent ID', { agent_id: '' }, 'agentId'],
-    ['an empty folder', { cwd: '' }, 'cwd'],
-    ['an agent ID over the limit', { agent_id: 'a'.repeat(257) }, 'agentId'],
-    ['a folder over the limit', { cwd: '/'.repeat(1025) }, 'cwd'],
+    [
+      'an empty agent ID',
+      { agent_id: '' },
+      { sessionId: mainSession, cwd: mainFolder },
+    ],
+    ['an empty folder', { cwd: '' }, { sessionId: mainSession }],
+    [
+      'an agent ID over the limit',
+      { agent_id: 'a'.repeat(257) },
+      { sessionId: mainSession, cwd: mainFolder },
+    ],
+    [
+      'a folder over the limit',
+      { cwd: '/'.repeat(1025) },
+      { sessionId: mainSession },
+    ],
     [
       'a session ID over the limit',
       { session_id: 's'.repeat(257) },
-      'sessionId',
+      { cwd: mainFolder },
     ],
   ])(
     'leaves out a hook value the server would refuse (%s) and removes the model’s',
-    (_case, hook, field) => {
+    (_case, hook, kept) => {
       const updated = Calls.updatedInput(Calls.withModelValues(hook));
 
-      expect(updated).not.toHaveProperty(field);
+      expect(updated).toEqual({
+        ...ClaudeCodeFixtures.toolInput(main),
+        ...kept,
+      });
     },
   );
 
@@ -155,9 +173,16 @@ describe('DashToolCallAnswer replacing what the model sent', () => {
 
     expect(
       Calls.updatedInput(Calls.withModelValues({ agent_id: agentId })),
-    ).toMatchObject({ agentId });
+    ).toEqual({
+      ...ClaudeCodeFixtures.toolInput(main),
+      sessionId: mainSession,
+      agentId,
+      cwd: mainFolder,
+    });
   });
+});
 
+describe('DashToolCallAnswer keeping the rest of the input', () => {
   it('passes unknown and malformed fields through unchanged', () => {
     const odd = {
       questions: 'not a list',

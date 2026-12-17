@@ -7,27 +7,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
-import { ToolServerRegistration } from '#src/services/tool-servers/tool-server-registration.js';
-import { FileToolServers } from '#src/services/tool-servers/tool-servers.js';
+import { ToolServerRegistration } from '#src/services/tool-server-registry/tool-server-registration.js';
+import { FileToolServerRegistry } from '#src/services/tool-server-registry/tool-server-registry.js';
 
 const claudePid = 4242;
 
 let directory: string;
 let config: HooksConfig;
-let toolServers: FileToolServers;
+let registry: FileToolServerRegistry;
 let registration: ToolServerRegistration;
 let listeners: Map<string, () => void>;
 let exit: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), 'dash-tool-server-reg-'));
+  directory = mkdtempSync(
+    path.join(tmpdir(), 'dash-tool-server-registration-'),
+  );
   config = new HooksConfig({
     stateDirectory: directory,
     mailboxRoot: path.join(directory, 'mailbox'),
   });
-  toolServers = new FileToolServers({ config });
+  registry = new FileToolServerRegistry({ config });
   registration = new ToolServerRegistration({
-    toolServers,
+    registry,
     claudePid,
     log: new FileHookLog({ logPath: config.logPath }),
   });
@@ -48,7 +50,7 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-describe('ToolServerRegistration starting', () => {
+describe('ToolServerRegistration recording the process', () => {
   it('records this process as the server of the Claude Code process', async () => {
     registration.start();
 
@@ -60,7 +62,7 @@ describe('ToolServerRegistration starting', () => {
         ),
       ),
     ).toMatchObject({ claudePid, serverPid: process.pid });
-    expect(toolServers.isRunning(claudePid)).toBe(true);
+    expect(registry.isRunning(claudePid)).toBe(true);
   });
 
   it('removes the record when the process exits', () => {
@@ -68,7 +70,7 @@ describe('ToolServerRegistration starting', () => {
 
     listeners.get('exit')?.();
 
-    expect(toolServers.isRunning(claudePid)).toBe(false);
+    expect(registry.isRunning(claudePid)).toBe(false);
   });
 
   it('leaves a newer server’s record when the process exits', async () => {
@@ -84,9 +86,11 @@ describe('ToolServerRegistration starting', () => {
 
     listeners.get('exit')?.();
 
-    expect(toolServers.isRunning(claudePid)).toBe(true);
+    expect(registry.isRunning(claudePid)).toBe(true);
   });
+});
 
+describe('ToolServerRegistration ending the process on a stopping signal', () => {
   it.each(['SIGTERM', 'SIGINT', 'SIGHUP'] as const)(
     'ends the process on %s with the code a shell reports for it',
     (signal) => {
@@ -102,17 +106,25 @@ describe('ToolServerRegistration starting', () => {
 });
 
 describe('ToolServerRegistration when the record can’t be written', () => {
-  it('logs why, throws nothing and arranges nothing', async () => {
+  it('logs why and throws nothing', async () => {
     await writeFile(config.toolServersDirectory, 'a file, not a folder');
 
     expect(() => {
       registration.start();
     }).not.toThrow();
 
-    expect(listeners.size).toBe(0);
     expect(await readFile(config.logPath, 'utf8')).toMatch(
       /mcp-record pid=\d+ /,
     );
+  });
+
+  it('still ends the process with exit code 143 on SIGTERM', async () => {
+    await writeFile(config.toolServersDirectory, 'a file, not a folder');
+    registration.start();
+
+    listeners.get('SIGTERM')?.();
+
+    expect(exit).toHaveBeenCalledExactlyOnceWith(143);
   });
 });
 

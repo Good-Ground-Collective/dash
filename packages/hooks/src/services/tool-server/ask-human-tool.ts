@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
+import { dashFilledFields } from '#src/contracts/dash-filled-fields.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { MailboxQuestionPublisher } from '#src/services/question-publisher/question-publisher.js';
@@ -19,7 +20,6 @@ import {
   type UndeliveredReason,
 } from '#src/services/tool-server/ask-human-reply.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
-import { dashFilledFields } from '#src/contracts/dash-filled-fields.js';
 import { QuestionCheckSalvage } from '#src/services/tool-server/tool-input/question-check-salvage.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';

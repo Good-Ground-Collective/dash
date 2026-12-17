@@ -40,7 +40,6 @@ export class McpStdioClient extends McpClient {
     });
   }
 
-  /** The server's process ID. */
   get pid(): number | undefined {
     return this.child.pid;
   }

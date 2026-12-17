@@ -17,32 +17,34 @@ import { RelayLock } from '#src/services/relay-lock/relay-lock.js';
 import {
   type ToolServerRecord,
   toolServerRecordSchema,
-} from '#src/services/tool-servers/tool-server-record.js';
+} from '#src/services/tool-server-registry/tool-server-record.js';
 
-const fileToolServersPropsSchema = z.object({
+const fileToolServerRegistryPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
 });
 
-export type FileToolServersProps = z.input<typeof fileToolServersPropsSchema>;
+export type FileToolServerRegistryProps = z.input<
+  typeof fileToolServerRegistryPropsSchema
+>;
 
 const recordFileSchema = jsonLineSchema.pipe(toolServerRecordSchema);
 
 /** Which Claude Code sessions have a Dash tool server running, so a hook can tell whether sending an agent there will work. */
-export interface ToolServers {
-  /** Whether the Dash tool server of the Claude Code process `claudePid` is running. `false` when its record is missing, damaged, for another process or from before this boot, and when the server process has exited. */
+export interface ToolServerRegistry {
+  /** Whether the Dash tool server of the Claude Code process `claudePid` is running. `false` when its record is missing, damaged, for another process or from before this boot, and when the server process has exited. A server killed outright can still read as running if the operating system gives its process ID to another process within the same boot, so a caller must tolerate that. */
   isRunning(claudePid: number | undefined): boolean;
   /** Records that the calling process is the tool server of the Claude Code process `claudePid`, replacing an earlier server's record. */
   register(claudePid: number): void;
-  /** Removes the record of `claudePid` if it names the calling process, so a server that was replaced leaves its successor's record alone. */
+  /** Removes the record of `claudePid` if it names the calling process, so a server that was replaced leaves its successor's record alone. A newer server's record written between the check and the removal can be lost, after which `isRunning` says no while that server runs. */
   unregister(claudePid: number): void;
 }
 
-/** `ToolServers` kept as one owner-only JSON file per Claude Code process in the hooks' `tool-servers/` directory. */
-export class FileToolServers implements ToolServers {
+/** `ToolServerRegistry` kept as one owner-only JSON file per Claude Code process in the hooks' `tool-servers/` directory. */
+export class FileToolServerRegistry implements ToolServerRegistry {
   private readonly directory: string;
 
-  constructor(props: FileToolServersProps) {
-    const { config } = fileToolServersPropsSchema.parse(props);
+  constructor(props: FileToolServerRegistryProps) {
+    const { config } = fileToolServerRegistryPropsSchema.parse(props);
 
     this.directory = config.toolServersDirectory;
   }
@@ -56,8 +58,8 @@ export class FileToolServers implements ToolServers {
 
     return (
       record !== undefined &&
-      !FileToolServers.beforeThisBoot(this.modifiedAt(claudePid)) &&
-      !FileToolServers.beforeThisBoot(Date.parse(record.startedAt)) &&
+      !FileToolServerRegistry.beforeThisBoot(this.modifiedAt(claudePid)) &&
+      !FileToolServerRegistry.beforeThisBoot(Date.parse(record.startedAt)) &&
       RelayLock.isAlive(record.serverPid)
     );
   }

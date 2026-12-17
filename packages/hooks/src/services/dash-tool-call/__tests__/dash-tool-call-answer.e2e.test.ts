@@ -194,10 +194,8 @@ describe('a captured Dash tool call through the hook and into the tool server', 
     );
 
     const [question] = await scratch.questions(subagentSession);
-    expect(question!.payload).toMatchObject({
-      sessionId: subagentSession,
-      agentId: 'a0000000000000002',
-    });
+    expect(question!.payload.sessionId).toBe(subagentSession);
+    expect(question!.payload.agentId).toBe('a0000000000000002');
   });
 });
 

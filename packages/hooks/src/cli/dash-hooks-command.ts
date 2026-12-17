@@ -5,9 +5,12 @@ import { RelayConfig } from '#src/config/relay-config.js';
 import { TeeConfig } from '#src/config/tee-config.js';
 import { HookArgumentParser } from '#src/contracts/hook-argument-parser.js';
 import type { HookHarness } from '#src/contracts/hook-harness.js';
-import { DashToolCallAnswer } from '#src/services/dash-tool-call/dash-tool-call-answer.js';
 import { AskInterrupt } from '#src/services/dash-ask-router/ask-interrupt.js';
 import { MailboxDashAskRouter } from '#src/services/dash-ask-router/dash-ask-router.js';
+import {
+  DashToolCallAnswer,
+  type DashToolCallInvocation,
+} from '#src/services/dash-tool-call/dash-tool-call-answer.js';
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
@@ -91,11 +94,7 @@ export class DashHooksCommand {
    * configuration, heartbeat or relay is touched, so the answer is out well inside the deadline and
    * a Dash tool call can never be taken for an `AskUserQuestion` or become a `question` heartbeat.
    */
-  private static answerDashToolCall(invocation: {
-    command: string | undefined;
-    harness: HookHarness;
-    stdin: string;
-  }): void {
+  private static answerDashToolCall(invocation: DashToolCallInvocation): void {
     const output = DashToolCallAnswer.answer(invocation);
 
     if (output !== undefined) {
