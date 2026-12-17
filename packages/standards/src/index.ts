@@ -14,6 +14,7 @@ export {
   agentArtifact,
   agentArtifactKinds,
   agentArtifactMediaTypes,
+  agentArtifactVariant,
   agentArtifactWidths,
 } from '#src/messages/agent/agent-artifact.js';
 export {
@@ -35,6 +36,7 @@ export {
 } from '#src/messages/artifact-comment.js';
 export {
   type ArtifactStatus,
+  artifactProblem,
   artifactProblemCodes,
   artifactStatus,
   artifactStatusStates,
@@ -151,3 +153,4 @@ export {
   type TelemetryAttributes,
   telemetryAttributesSchema,
 } from '#src/telemetry/telemetry-attributes.js';
+export * from '#src/tools/index.js';

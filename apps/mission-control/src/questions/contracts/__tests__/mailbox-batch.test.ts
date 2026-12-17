@@ -113,3 +113,62 @@ describe('mailboxQuestionSchema refusing a permission ask with the wrong questio
     expect(mailboxQuestionSchema.safeParse(plain).success).toBe(true);
   });
 });
+
+const unlistedArtifact = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+
+describe('mailboxQuestionSchema refusing the rules across a question', () => {
+  it('refuses a recommended label that is not an option, naming the questions', () => {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.recommended = 'Somewhere else';
+
+    const result = mailboxQuestionSchema.safeParse(message);
+
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+      'payload.questions',
+    ]);
+  });
+
+  it('refuses an artifact listed twice', () => {
+    const message = AgentQuestionFixtures.message();
+    message.payload.artifacts = [
+      { artifactId: unlistedArtifact },
+      { artifactId: unlistedArtifact },
+    ];
+
+    const result = mailboxQuestionSchema.safeParse(message);
+
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+      'payload.artifacts',
+    ]);
+  });
+
+  it('refuses an option variant that names an artifact not listed', () => {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.options[0] = {
+      label: 'In memory',
+      variant: { artifactId: unlistedArtifact, key: 'memory' },
+    };
+
+    const result = mailboxQuestionSchema.safeParse(message);
+
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+      'payload.questions',
+    ]);
+  });
+});
+
+describe('mailboxQuestionSchema still taking what it always took', () => {
+  it('takes repeated question texts, repeated labels and an option called "Other"', () => {
+    const message = AgentQuestionFixtures.message();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.options = [{ label: 'Other' }, { label: 'Other' }];
+    message.payload.questions = [first, { ...first }];
+
+    expect(mailboxQuestionSchema.safeParse(message).success).toBe(true);
+  });
+});

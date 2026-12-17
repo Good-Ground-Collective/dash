@@ -1,0 +1,66 @@
+{
+  "context": "Choosing the settings layout.",
+  "questions": [
+    {
+      "question": "q0",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    },
+    {
+      "question": "q1",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    },
+    {
+      "question": "q2",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    },
+    {
+      "question": "q3",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    },
+    {
+      "question": "q4",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    }
+  ],
+  "blocking": true
+}

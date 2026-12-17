@@ -27,6 +27,50 @@ export const agentArtifactMediaTypes = [
   'image/svg+xml',
 ] as const;
 
+/** One alternative of an artifact, with its content referenced by hash. */
+export const agentArtifactVariant = z.object({
+  key: z
+    .string()
+    .min(1)
+    .max(32)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .describe(
+      'Names the variant. Unique within the message; consumers check this.',
+    ),
+  label: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe('The variant as labelled for a reader.'),
+  description: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe('How this variant differs from the others.'),
+  content: z
+    .object({
+      sha256: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .describe(
+          'Names the content file under the session mailbox `artifacts/` folder. A consumer verifies it against the bytes.',
+        ),
+      bytes: z
+        .number()
+        .int()
+        .min(1)
+        .max(2097152)
+        .describe('The size of the content in bytes.'),
+      mediaType: z
+        .enum(agentArtifactMediaTypes)
+        .describe(
+          'The content type. Must agree with `kind`; consumers check this.',
+        ),
+    })
+    .describe('The content, referenced by hash.'),
+});
+
 /** One version of one artifact an agent hands Dash to look at. The content travels beside the envelope, never inside it. */
 export const agentArtifact = new MessageDefinition({
   kind: 'agent.artifact',
@@ -84,50 +128,7 @@ export const agentArtifact = new MessageDefinition({
         'Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. An open string: any other value is accepted and treated as `record`.',
       ),
     variants: z
-      .array(
-        z.object({
-          key: z
-            .string()
-            .min(1)
-            .max(32)
-            .regex(/^[A-Za-z0-9_-]+$/)
-            .describe(
-              'Names the variant. Unique within the message; consumers check this.',
-            ),
-          label: z
-            .string()
-            .min(1)
-            .max(200)
-            .describe('The variant as labelled for a reader.'),
-          description: z
-            .string()
-            .min(1)
-            .max(500)
-            .optional()
-            .describe('How this variant differs from the others.'),
-          content: z
-            .object({
-              sha256: z
-                .string()
-                .regex(/^[0-9a-f]{64}$/)
-                .describe(
-                  'Names the content file under the session mailbox `artifacts/` folder. A consumer verifies it against the bytes.',
-                ),
-              bytes: z
-                .number()
-                .int()
-                .min(1)
-                .max(2097152)
-                .describe('The size of the content in bytes.'),
-              mediaType: z
-                .enum(agentArtifactMediaTypes)
-                .describe(
-                  'The content type. Must agree with `kind`; consumers check this.',
-                ),
-            })
-            .describe('The content, referenced by hash.'),
-        }),
-      )
+      .array(agentArtifactVariant)
       .min(1)
       .max(4)
       .describe('One to four alternatives of the artifact to compare.'),

@@ -2,6 +2,7 @@ import {
   agentAnswer,
   agentArtifact,
   agentQuestion,
+  QuestionCheck,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -21,43 +22,18 @@ export const maxMailboxMessages = 100;
 
 /** An `agent.question` whose recommended label is, for every question, one of that question's options, whose artifacts are listed once each, whose option variants name a listed artifact, and whose permission block, when it has one, sits on a single question offering exactly "Allow once" and "Deny" and expires at most 16 minutes after it was emitted. */
 export const mailboxQuestionSchema = agentQuestion.schema
-  .refine(
-    ({ payload }) =>
-      payload.questions.every(
-        ({ recommended, options }) =>
-          recommended === undefined ||
-          options.some(({ label }) => label === recommended),
-      ),
-    {
-      path: ['payload', 'questions'],
-      message: 'A recommended label must be one of the question’s options.',
-    },
-  )
-  .refine(
-    ({ payload }) =>
-      new Set(payload.artifacts?.map(({ artifactId }) => artifactId)).size ===
-      (payload.artifacts?.length ?? 0),
-    {
-      path: ['payload', 'artifacts'],
-      message: 'An artifact may be listed once.',
-    },
-  )
-  .refine(
-    ({ payload }) =>
-      payload.questions.every(({ options }) =>
-        options.every(
-          ({ variant }) =>
-            variant === undefined ||
-            payload.artifacts?.some(
-              ({ artifactId }) => artifactId === variant.artifactId,
-            ) === true,
-        ),
-      ),
-    {
-      path: ['payload', 'questions'],
-      message: 'An option variant must name an artifact listed in `artifacts`.',
-    },
-  )
+  .check(({ value, issues }) => {
+    for (const { path, message } of QuestionCheck.crossReferenceProblems(
+      value.payload,
+    )) {
+      issues.push({
+        code: 'custom',
+        input: value,
+        path: ['payload', ...path.split('.')],
+        message,
+      });
+    }
+  })
   .refine(
     ({ payload }) =>
       payload.permission === undefined ||

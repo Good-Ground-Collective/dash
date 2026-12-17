@@ -1,0 +1,38 @@
+{
+  "context": "Choosing the settings layout.",
+  "questions": [
+    {
+      "question": "Which layout?",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs",
+          "variant": {
+            "artifactId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+            "key": "tabs"
+          }
+        },
+        {
+          "label": "Sidebar",
+          "variant": {
+            "artifactId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+            "key": "sidebar"
+          }
+        }
+      ],
+      "recommended": "Tabs",
+      "keepDecision": true
+    }
+  ],
+  "blocking": true,
+  "links": {
+    "repository": "owner/name",
+    "epic": "owner/name#12",
+    "initiative": "owner/name#2"
+  },
+  "artifacts": [
+    {
+      "artifactId": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+    }
+  ]
+}
