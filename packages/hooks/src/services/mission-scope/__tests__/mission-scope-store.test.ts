@@ -90,3 +90,40 @@ describe('FileMissionScopeStore', () => {
     expect(await store.list()).toEqual([scope]);
   });
 });
+
+describe('FileMissionScopeStore lookup', () => {
+  it('finds a recorded session', async () => {
+    await store.record(scope);
+
+    expect(await store.lookup('session-1')).toEqual({
+      outcome: 'found',
+      scope,
+    });
+  });
+
+  it('says absent for a session it never recorded', async () => {
+    expect(await store.lookup('session-never')).toEqual({
+      outcome: 'absent',
+    });
+  });
+
+  it('says unreadable for a file that is not JSON', async () => {
+    await store.record(scope);
+    await writeFile(
+      path.join(config.missionsDirectory, 'session-1.json'),
+      'oops',
+    );
+
+    expect((await store.lookup('session-1')).outcome).toBe('unreadable');
+  });
+
+  it('says unreadable when the file names another session', async () => {
+    await store.record(scope);
+    await writeFile(
+      path.join(config.missionsDirectory, 'session-1.json'),
+      JSON.stringify({ ...scope, sessionId: 'someone-else' }),
+    );
+
+    expect((await store.lookup('session-1')).outcome).toBe('unreadable');
+  });
+});

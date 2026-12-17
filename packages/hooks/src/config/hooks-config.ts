@@ -118,6 +118,11 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'missions');
   }
 
+  /** One owner-only JSON file per Claude Code process whose Dash tool server is running, named for that process's ID. */
+  get toolServersDirectory(): string {
+    return path.join(this.stateDirectory, 'tool-servers');
+  }
+
   get logPath(): string {
     return path.join(this.stateDirectory, 'hooks.log');
   }

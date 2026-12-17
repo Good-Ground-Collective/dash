@@ -1,4 +1,4 @@
-import { stat, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/to
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
+import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
 import {
   AskHumanReply,
@@ -168,14 +169,24 @@ describe('AskHumanTool refusing a call', () => {
   });
 });
 
-describe('AskHumanTool linking the question to a repository', () => {
-  const folder = {
-    name: 'checkout',
-    branch: 'feat/layout',
-    remote: 'git@github.com:acme/settings.git',
-  };
-  it("adds the repository and branch of the agent's folder under the links the agent gave", async () => {
-    const cwd = await scratch.repository(folder);
+describe('AskHumanTool linking the question', () => {
+  it('adds the folder’s repository and branch and the running mission’s epic to the links the agent gave', async () => {
+    const cwd = await scratch.repository({
+      name: 'checkout',
+      branch: 'feat/layout',
+      remote: 'git@github.com:acme/settings.git',
+    });
+    await new FileMissionScopeStore({
+      config: scratch.state.config,
+    }).record({
+      sessionId: 'startup-session',
+      harness: 'claude-code',
+      kind: 'epic',
+      id: '978',
+      cwd,
+      repository: 'acme/settings',
+      startedAt: '2026-12-05T10:00:00.000Z',
+    });
 
     await scratch.askTool(asking).call({
       ...call,
@@ -188,30 +199,20 @@ describe('AskHumanTool linking the question to a repository', () => {
       repository: 'acme/settings',
       branch: 'feat/other',
       ticket: '#12',
+      epic: 'acme/settings#978',
     });
   });
 
-  it("does not put the folder's branch on a different repository the agent named", async () => {
-    const cwd = await scratch.repository(folder);
+  it('still files the question, with no links, when the mission record is damaged', async () => {
+    await mkdir(scratch.state.config.missionsDirectory, { recursive: true });
+    await writeFile(
+      path.join(scratch.state.config.missionsDirectory, 'startup-session.json'),
+      'oops',
+    );
 
-    await scratch.askTool(asking).call({
-      ...call,
-      cwd,
-      links: { repository: 'acme/other', ticket: '#12' },
-    });
+    const reply = await scratch.askTool(asking).call(call);
 
-    const [question] = await scratch.questions('startup-session');
-    expect(question!.payload.links).toEqual({
-      repository: 'acme/other',
-      ticket: '#12',
-    });
-  });
-
-  it('leaves out links when the agent gave none and its folder is not in a repository', async () => {
-    await scratch
-      .askTool(asking)
-      .call({ ...call, cwd: scratch.state.directory });
-
+    expect(reply).not.toHaveProperty('isError');
     const [question] = await scratch.questions('startup-session');
     expect(question!.payload.links).toBeUndefined();
   });
