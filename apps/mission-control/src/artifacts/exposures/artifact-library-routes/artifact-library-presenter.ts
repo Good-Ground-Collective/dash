@@ -111,19 +111,18 @@ export class ArtifactLibraryPresenter {
     const shown: Variant = {
       key: variant.key,
       label: variant.label,
-      thumbnails: {},
+      thumbnails: ArtifactThumbnailUrls.ofRenders({
+        origin: props.thumbnailOrigin,
+        renders: props.renders.filter(
+          (render) =>
+            render.versionId === props.versionId &&
+            render.variantKey === variant.key,
+        ),
+      }),
     };
     if (variant.description !== undefined) {
       shown.description = variant.description;
     }
-    shown.thumbnails = ArtifactThumbnailUrls.ofRenders({
-      origin: props.thumbnailOrigin,
-      renders: props.renders.filter(
-        (render) =>
-          render.versionId === props.versionId &&
-          render.variantKey === variant.key,
-      ),
-    });
     return shown;
   }
 }
