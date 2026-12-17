@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { NeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type {
   ArtifactRecord,
@@ -20,6 +21,7 @@ const publishingQuestionArtifactGatePropsSchema = z.object({
   intake: z.custom<Pick<AgentQuestionIntakeRepository, 'release'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   announcements: z.custom<QuestionAnnouncements>(),
+  cards: z.custom<Pick<NeedsYouArtifactAttention, 'close'>>(),
 });
 
 /** What the gate found in the artifacts a question names. */
@@ -35,7 +37,7 @@ export interface QuestionArtifactGate {
     principalId: string;
     message: MailboxQuestion;
   }): Promise<QuestionArtifactCheck>;
-  /** Ties the artifacts the question names to it. A question that did not get every one of them, because one is not the principal's, is withdrawn and never put in front of the person. */
+  /** Ties the artifacts the question names to it, and closes the quiet Needs you card of each one tied, since a question shows it now. A question that did not get every one of them, because one is not the principal's, is withdrawn and never put in front of the person. */
   attach(props: {
     principalId: string;
     questionId: string;
@@ -61,6 +63,7 @@ export class PublishingQuestionArtifactGate
   private readonly intake: Pick<AgentQuestionIntakeRepository, 'release'>;
   private readonly items: Pick<NeedsYouItemRepository, 'findAgentItem'>;
   private readonly announcements: QuestionAnnouncements;
+  private readonly cards: Pick<NeedsYouArtifactAttention, 'close'>;
 
   constructor(
     props: z.input<typeof publishingQuestionArtifactGatePropsSchema>,
@@ -71,6 +74,7 @@ export class PublishingQuestionArtifactGate
     this.intake = parsed.intake;
     this.items = parsed.items;
     this.announcements = parsed.announcements;
+    this.cards = parsed.cards;
   }
 
   async check(props: {
@@ -127,6 +131,7 @@ export class PublishingQuestionArtifactGate
       questionId: props.questionId,
       artifactIds: named,
     });
+    await this.cards.close({ artifactIds: linked });
     if (named.some((artifactId) => !linked.includes(artifactId))) {
       await this.withdraw({
         principalId: props.principalId,

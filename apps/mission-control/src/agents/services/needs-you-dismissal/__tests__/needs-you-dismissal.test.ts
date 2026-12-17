@@ -244,3 +244,63 @@ describe('Needs you dismissal by someone else, or of another kind', () => {
     });
   });
 });
+
+describe('Needs you dismissal of an artifact to look at card', () => {
+  const artifactId = '5d6b5b1c-0000-4c1a-9a51-2f1f6a3c00a1';
+
+  async function openCard(): Promise<string> {
+    const owner = served.accounts.personIdOf({ email: 'ada@example.com' });
+    const card = await served.needsYouItems.cards.raise({
+      artifactId,
+      userId: owner,
+    });
+    return card?.id ?? '';
+  }
+
+  it('closes the card for its person, answers it as a JSON body and tells their live feed', async () => {
+    const id = await openCard();
+    expect(await served.openNeedsYou()).toMatchObject([{ id }]);
+
+    const response = await served.dismissNeedsYou({ id });
+
+    expect(response).toMatchObject({ statusCode: 200 });
+    expect(response.body).toEqual({
+      id,
+      kind: 'artifact_to_look_at',
+      artifactId,
+      title: 'Untitled artifact',
+      thumbnailUrl: null,
+      agentName: '',
+      openedAt: expect.any(String),
+      resolvedAt: expect.any(String),
+    });
+    expect(await served.openNeedsYou()).toEqual([]);
+    expect(served.publishedNeedsYouTypes()).toEqual(['needs-you.resolved']);
+  });
+
+  it('answers a second dismissal as the card already is, without a second event', async () => {
+    const id = await openCard();
+    await served.dismissNeedsYou({ id });
+
+    const again = await served.dismissNeedsYou({ id });
+
+    expect(again).toMatchObject({ statusCode: 200, body: { id } });
+    expect(served.publishedNeedsYouTypes()).toEqual(['needs-you.resolved']);
+  });
+
+  it('refuses anyone but the person it is for, and leaves the card open', async () => {
+    const id = await openCard();
+    const grace = await served.accounts.signIn({ email: 'grace@example.com' });
+
+    const response = await served.dismissNeedsYou({
+      id,
+      headers: { cookie: grace },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 403,
+      body: { code: 'NEEDS_YOU_ITEM_NOT_YOURS' },
+    });
+    expect(await served.openNeedsYou()).toMatchObject([{ id }]);
+  });
+});

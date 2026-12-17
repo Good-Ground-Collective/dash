@@ -295,40 +295,40 @@ describe('LiveNeedsYouPushBridge for everything else', () => {
   });
 });
 
-describe('LiveNeedsYouPushBridge for due Jira issues', () => {
-  it('queues nothing for a due Jira issue, since a sync can open dozens at once', () => {
-    const bridged = new Bridged();
-
-    bridged.liveEvents.publish(
-      NeedsYouEvents.opened({
-        userId: adaId,
-        data: {
-          id: crypto.randomUUID(),
-          kind: 'jira_due_issue',
-          issue: {
-            key: 'DL-10',
-            summary: 'Draft the synthetic report',
-            url: 'https://example.atlassian.net/browse/DL-10',
-            dueDate: '2026-11-27',
-          },
+describe('LiveNeedsYouPushBridge for kinds that are never pushed', () => {
+  it.each([
+    {
+      reason: 'a due Jira issue, since a sync can open dozens at once',
+      data: {
+        id: crypto.randomUUID(),
+        kind: 'jira_due_issue',
+        issue: {
+          key: 'DL-10',
+          summary: 'Draft the synthetic report',
+          url: 'https://example.atlassian.net/browse/DL-10',
+          dueDate: '2026-11-27',
         },
-      }),
-    );
-
-    expect(bridged.deliveries.requests).toEqual([]);
-  });
-});
-
-describe('LiveNeedsYouPushBridge for lost agents', () => {
-  it('queues nothing for a session that stopped responding, which the Agents page shows', () => {
+      },
+    },
+    {
+      reason: 'a session that stopped responding, which the Agents page shows',
+      data: NeedsYouEvents.needsInput({ kind: 'stopped_responding' }),
+    },
+    {
+      reason: 'an artifact an agent made without a question, which is quiet',
+      data: {
+        id: crypto.randomUUID(),
+        kind: 'artifact_to_look_at',
+        artifactId: crypto.randomUUID(),
+        title: 'Synthetic mockup',
+        thumbnailUrl: null,
+        agentName: 'Synthetic agent',
+      },
+    },
+  ])('queues nothing for $reason', ({ data }) => {
     const bridged = new Bridged();
 
-    bridged.liveEvents.publish(
-      NeedsYouEvents.opened({
-        userId: adaId,
-        data: NeedsYouEvents.needsInput({ kind: 'stopped_responding' }),
-      }),
-    );
+    bridged.liveEvents.publish(NeedsYouEvents.opened({ userId: adaId, data }));
 
     expect(bridged.deliveries.requests).toEqual([]);
   });

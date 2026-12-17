@@ -12,6 +12,7 @@ import {
 
 import type { NeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import { agentNeedsYouKinds } from '#src/agents/definitions/needs-you-kind/needs-you-kind.ts';
+import { NeedsYouItemArtifactCardRows } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-card-rows.ts';
 import { NeedsYouItemAsks } from '#src/agents/repositories/needs-you-item-asks/needs-you-item-asks.ts';
 import { needsYouItemDismissalTable } from '#src/agents/repositories/needs-you-item-dismissals/needs-you-item-dismissal-table.ts';
 import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
@@ -25,7 +26,7 @@ const openItemLimit = 100;
 
 /** The open items a person is shown. */
 export class NeedsYouItemListing {
-  /** The 100 newest open items that are not lost agents, and separately the 100 newest lost agents, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break and mention items, and none that `userId` dismissed unless an open mailbox question is linked to it. Lost agents are limited on their own so a flood of them, which Needs you does not show, can't push a question, a major break or a mention out of the list. */
+  /** The 100 newest open items that are neither lost agents nor artifacts to look at, the 100 newest lost agents, and the 100 newest artifacts to look at, newest first together, ordered by the database to the microsecond `opened_at` keeps: every agent item, and only `userId`'s own major break, mention and artifact to look at items, and none that `userId` dismissed unless an open mailbox question is linked to it. Lost agents and artifacts to look at are limited on their own so a flood of them, which Needs you does not show or shows quietly, can't push a question, a major break or a mention out of the list. */
   static async openFor(props: {
     executor: DatabaseExecutor;
     userId: string;
@@ -48,6 +49,13 @@ export class NeedsYouItemListing {
           kind: eq(needsYouItemTable.kind, 'stopped_responding'),
         }),
       )
+      .unionAll(
+        NeedsYouItemListing.newestOpen({
+          executor,
+          userId: props.userId,
+          kind: eq(needsYouItemTable.kind, 'artifact_to_look_at'),
+        }),
+      )
       .orderBy(desc(needsYouItemTable.openedAt), desc(needsYouItemTable.id));
 
     const agentItems = await NeedsYouItemAsks.attach({
@@ -59,6 +67,15 @@ export class NeedsYouItemListing {
       }),
     });
     const agentItemsById = new Map(agentItems.map((item) => [item.id, item]));
+    const cardsById = new Map(
+      (
+        await NeedsYouItemArtifactCardRows.itemsOf({
+          executor,
+          rows: rows.filter(({ kind }) => kind === 'artifact_to_look_at'),
+          thumbnailOrigin: props.thumbnailOrigin,
+        })
+      ).map((item) => [item.id, item]),
+    );
 
     return rows.flatMap((row): NeedsYouItem[] => {
       if (row.kind === 'major_break') {
@@ -67,7 +84,7 @@ export class NeedsYouItemListing {
       if (row.kind === 'mention') {
         return [NeedsYouItemRows.mentionItem(row)];
       }
-      const item = agentItemsById.get(row.id);
+      const item = agentItemsById.get(row.id) ?? cardsById.get(row.id);
       return item === undefined ? [] : [item];
     });
   }

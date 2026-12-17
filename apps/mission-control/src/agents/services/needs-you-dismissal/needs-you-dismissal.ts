@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
+import type {
+  AgentNeedsYouItem,
+  ArtifactToLookAtNeedsYouItem,
+} from '#src/agents/contracts/needs-you-item.ts';
 import {
   NeedsYouItemAskedError,
   NeedsYouItemNotFoundError,
@@ -17,8 +20,11 @@ const publishingNeedsYouDismissalPropsSchema = z.object({
 });
 
 export interface NeedsYouDismissal {
-  /** Clears an agent item for the person whose service account reported the session, and answers it. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for good as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the owner's Needs you, on every device, unless a mailbox question is open on it, which stays listed. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it clears the item, which for a dismissed request carries `resolvedAt` `null` and means it left the owner's Needs you. Rejects with `NeedsYouItemNotFoundError` for an id that is no agent item, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemAskedError` for a request with an open mailbox question. */
-  dismiss(props: { id: string; userId: string }): Promise<AgentNeedsYouItem>;
+  /** Clears an agent item for the person whose service account reported the session, and answers it. A lost agent's item, the one the Agents page offers Dismiss on and Needs you does not count, is resolved for good as `dismissed`. A request the agent is waiting on (`needs_input`) is not resolved and no answer reaches the agent: it stays open on the bench and is only cleared from the owner's Needs you, on every device, unless a mailbox question is open on it, which stays listed. Dismissing an item already resolved or cleared answers it as it is, so a second device's tap is not an error. Publishes `needs-you.resolved` to the owner when it clears the item, which for a dismissed request carries `resolvedAt` `null` and means it left the owner's Needs you. Rejects with `NeedsYouItemNotFoundError` for an id that is neither an agent item nor an artifact to look at card, `NeedsYouItemNotYoursError` for anyone but the owner, and `NeedsYouItemAskedError` for a request with an open mailbox question. An id that is an artifact to look at card closes that card for the person it is for instead, and answers it with `resolvedAt` set, closed already or not; it rejects with `NeedsYouItemNotYoursError` for anyone else. */
+  dismiss(props: {
+    id: string;
+    userId: string;
+  }): Promise<AgentNeedsYouItem | ArtifactToLookAtNeedsYouItem>;
 }
 
 export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
@@ -36,10 +42,10 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
   async dismiss(props: {
     id: string;
     userId: string;
-  }): Promise<AgentNeedsYouItem> {
+  }): Promise<AgentNeedsYouItem | ArtifactToLookAtNeedsYouItem> {
     const item = await this.items.findAgentItem({ id: props.id });
     if (item === null) {
-      throw new NeedsYouItemNotFoundError();
+      return this.dismissArtifactCard(props);
     }
 
     const principal = await this.principals.find({ id: item.reportedBy });
@@ -56,6 +62,23 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     }
     this.announce({ item: dismissed, userId: props.userId });
     return dismissed;
+  }
+
+  private async dismissArtifactCard(props: {
+    id: string;
+    userId: string;
+  }): Promise<ArtifactToLookAtNeedsYouItem> {
+    const dismissal = await this.items.dismissArtifactCard(props);
+    if (dismissal.outcome === 'notFound') {
+      throw new NeedsYouItemNotFoundError();
+    }
+    if (dismissal.outcome === 'notYours') {
+      throw new NeedsYouItemNotYoursError();
+    }
+    if (dismissal.outcome === 'closed') {
+      this.announce({ item: dismissal.item, userId: props.userId });
+    }
+    return dismissal.item;
   }
 
   private async dismissRequest(props: {
@@ -76,7 +99,10 @@ export class PublishingNeedsYouDismissal implements NeedsYouDismissal {
     return item;
   }
 
-  private announce(props: { item: AgentNeedsYouItem; userId: string }): void {
+  private announce(props: {
+    item: AgentNeedsYouItem | ArtifactToLookAtNeedsYouItem;
+    userId: string;
+  }): void {
     this.liveEvents.publish({
       type: 'needs-you.resolved',
       audience: { kind: 'person', userId: props.userId },

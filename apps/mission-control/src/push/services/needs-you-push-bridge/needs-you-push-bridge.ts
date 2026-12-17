@@ -10,8 +10,9 @@ import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-wor
 import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 
-/** Item kinds that reach people on a page they already check, and so are never pushed. `jira_due_issue` stays silent because the retired kind can still appear on leftover rows and events. */
+/** Item kinds that reach people on a page they already check, or that ask nothing of them, and so are never pushed. `jira_due_issue` stays silent because the retired kind can still appear on leftover rows and events. `artifact_to_look_at` is the quiet card for something an agent made without a question. */
 const silentKinds: ReadonlySet<string> = new Set([
+  'artifact_to_look_at',
   'jira_due_issue',
   'stopped_responding',
 ]);
@@ -32,10 +33,11 @@ export interface NeedsYouPushBridge {
 /**
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
  * owner. It listens to the live event stream rather than to the code that opens items, so an
- * item of any kind, opened by any module, is pushed. An item is pushed once, but each permission
+ * item opened by any module is pushed, except the kinds in `silentKinds`. An item is pushed once, but each permission
  * ask listed on it is pushed on its own, keyed by its question, because the person has to answer it before it expires. `needs-you.resolved` and events for the
- * whole workspace send nothing, and neither does a lost session, which is on the Agents page the
- * person already checks.
+ * whole workspace send nothing, and neither does an item of a silent kind: a lost session, which is on the
+ * Agents page the person already checks, an artifact to look at, which asks nothing of them, or a
+ * retired Jira due issue.
  *
  * It listens before the workflow queue exists and holds what it hears until `release`. Events
  * are handled outside the context of whoever published them: an item opened inside a DBOS

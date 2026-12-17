@@ -34,6 +34,9 @@ export class OpenFailingNeedsYouItems implements NeedsYouItemRepository {
     this.real.dismissFor(props);
   resolveDismissed: NeedsYouItemRepository['resolveDismissed'] = (props) =>
     this.real.resolveDismissed(props);
+  dismissArtifactCard: NeedsYouItemRepository['dismissArtifactCard'] = (
+    props,
+  ) => this.real.dismissArtifactCard(props);
   replaceMajorBreaks: NeedsYouItemRepository['replaceMajorBreaks'] = (props) =>
     this.real.replaceMajorBreaks(props);
   listOpen: NeedsYouItemRepository['listOpen'] = (props) =>

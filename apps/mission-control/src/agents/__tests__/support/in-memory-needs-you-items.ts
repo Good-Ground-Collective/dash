@@ -21,20 +21,21 @@ import type {
   InMemoryAgentRecords,
   InMemoryRollbackParticipant,
 } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
+import { InMemoryItemDiagnostics } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-diagnostics.ts';
+import { InMemoryItemLimits } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-limits.ts';
+import { InMemoryArtifactCardItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-artifact-card-items.ts';
 import { InMemoryMentionItems } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-mention-items.ts';
 import { InMemoryMajorBreaks } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-major-breaks.ts';
 import type {
   MajorBreakRead,
   MajorBreakReplacement,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
+import type { Artifacts } from '#src/artifacts/repositories/artifacts/artifacts.ts';
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import {
   InMemoryItemAsks,
   type ItemAskLookup,
 } from '#src/agents/repositories/needs-you-items/__tests__/support/in-memory-item-asks.ts';
-
-/** The most open items of one group a person is answered. */
-const openItemLimit = 100;
 
 /** Needs you items in memory, holding at most one open item per session or subagent as the Drizzle repository does. */
 export class InMemoryNeedsYouItems
@@ -42,6 +43,7 @@ export class InMemoryNeedsYouItems
 {
   readonly items: NeedsYouItem[] = [];
   readonly mentions = new InMemoryMentionItems({ items: this.items });
+  readonly cards: InMemoryArtifactCardItems;
   /** Why each resolved agent item closed, by item id. */
   readonly resolvedReasons = new Map<string, NeedsYouResolvedReason>();
   readonly dismissals = new InMemoryItemDismissals();
@@ -53,12 +55,20 @@ export class InMemoryNeedsYouItems
   private readonly records: InMemoryAgentRecords | undefined;
   private readonly asks: ItemAskLookup | undefined;
 
-  /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. `asks` is where the questions an item asks are looked up, as the Drizzle listing joins them from stored questions. */
+  /** `records` is where a subagent's session is looked up, to refuse an item once that session has ended. `asks` is where the questions an item asks are looked up, as the Drizzle listing joins them from stored questions. `artifacts` is where the title of an artifact to look at card is read. */
   constructor(
-    props: { records?: InMemoryAgentRecords; asks?: ItemAskLookup } = {},
+    props: {
+      records?: InMemoryAgentRecords;
+      asks?: ItemAskLookup;
+      artifacts?: Pick<Artifacts, 'latest'>;
+    } = {},
   ) {
     this.records = props.records;
     this.asks = props.asks;
+    this.cards = new InMemoryArtifactCardItems({
+      items: this.items,
+      artifacts: props.artifacts,
+    });
     props.records?.enlist(this);
   }
 
@@ -218,6 +228,10 @@ export class InMemoryNeedsYouItems
     return this.resolveWhere((item) => ids.has(item.id), 'answered');
   }
 
+  dismissArtifactCard: NeedsYouItemRepository['dismissArtifactCard'] = (
+    props,
+  ) => this.cards.dismiss(props);
+
   async openMajorBreaks(props: {
     userId: string;
     connectionId: string;
@@ -232,57 +246,42 @@ export class InMemoryNeedsYouItems
   async agentQuestionsSince(
     props: Parameters<NeedsYouItemRepository['agentQuestionsSince']>[0],
   ): Promise<AgentQuestionRecord[]> {
-    return this.items
-      .flatMap((item) => (item.kind === 'needs_input' ? [item] : []))
-      .filter(
-        (item) =>
-          item.resolvedAt === null ||
-          new Date(item.openedAt).getTime() >= props.since.getTime(),
-      )
-      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt))
-      .map((item) => ({
-        item: this.withCurrentWhere(item),
-        resolvedReason: this.resolvedReasons.get(item.id) ?? null,
-      }));
+    return InMemoryItemDiagnostics.questionsSince({
+      items: this.items,
+      since: props.since,
+    }).map((item) => ({
+      item: this.withCurrentWhere(item),
+      resolvedReason: this.resolvedReasons.get(item.id) ?? null,
+    }));
   }
 
   async retiredSince(
     props: Parameters<NeedsYouItemRepository['retiredSince']>[0],
   ): Promise<RetiredItemCounts> {
-    const lostAgents = this.items.filter(
-      (item) =>
-        item.kind === 'stopped_responding' &&
-        new Date(item.openedAt).getTime() >= props.since.getTime(),
-    );
-    return { lostAgents: lostAgents.length, jiraDue: 0 };
+    return InMemoryItemDiagnostics.retiredSince({
+      items: this.items,
+      since: props.since,
+    });
   }
 
-  /** The 100 newest open items that are not lost agents plus the 100 newest lost agents, newest first together, as the Drizzle listing limits them. */
+  /** The 100 newest open items that are neither lost agents nor artifacts to look at, plus the 100 newest of each of those, newest first together, as the Drizzle listing limits them. */
   async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {
     const asked = await this.dismissals.stillAsked({
       userId: props.userId,
       items: this.items,
       asks: this.asks,
     });
-    const visible = this.items
-      .filter(
-        (item) =>
-          item.resolvedAt === null &&
-          (!this.dismissals.has({ id: item.id, userId: props.userId }) ||
-            asked.has(item.id)) &&
-          (InMemoryNeedsYouItems.isAgentItem(item) ||
-            this.breakSources.get(item.id)?.userId === props.userId ||
-            this.mentions.isFor({ id: item.id, userId: props.userId })),
-      )
-      .toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
-    const lost = visible.filter((item) => item.kind === 'stopped_responding');
-    const attention = visible.filter(
-      (item) => item.kind !== 'stopped_responding',
+    const visible = this.items.filter(
+      (item) =>
+        item.resolvedAt === null &&
+        (!this.dismissals.has({ id: item.id, userId: props.userId }) ||
+          asked.has(item.id)) &&
+        (InMemoryNeedsYouItems.isAgentItem(item) ||
+          this.breakSources.get(item.id)?.userId === props.userId ||
+          this.mentions.isFor({ id: item.id, userId: props.userId }) ||
+          this.cards.isFor({ id: item.id, userId: props.userId })),
     );
-    const shown = [
-      ...attention.slice(0, openItemLimit),
-      ...lost.slice(0, openItemLimit),
-    ].toSorted((a, b) => b.openedAt.localeCompare(a.openedAt));
+    const shown = InMemoryItemLimits.newestOfEachGroup(visible);
     return Promise.all(
       shown.map(async (item) =>
         InMemoryNeedsYouItems.isAgentItem(item)
