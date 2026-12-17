@@ -106,8 +106,15 @@ export class ToolServerScratch {
     return directory;
   }
 
+  /** The records in the session's outbox. A dot-prefixed file is a record still being written, so it is not listed. */
   async outboxFiles(sessionId: string): Promise<string[]> {
-    return readdir(this.mailbox(sessionId).outboxDirectory).catch(() => []);
+    const names = await readdir(this.mailbox(sessionId).outboxDirectory).catch(
+      () => [],
+    );
+
+    return names.filter(
+      (name) => name.endsWith('.json') && !name.startsWith('.'),
+    );
   }
 
   /** A page with the viewport tag Dash checks for, written into the scratch folder, and its path. */
