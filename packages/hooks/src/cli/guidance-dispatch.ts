@@ -22,7 +22,7 @@ export class GuidanceDispatch {
       const output = await new AskRedirect({
         config: props.config,
         relayConfig: props.relayConfig,
-      }).deny(props.invocation);
+      }).refusalFor(props.invocation);
 
       if (output === undefined) {
         return false;

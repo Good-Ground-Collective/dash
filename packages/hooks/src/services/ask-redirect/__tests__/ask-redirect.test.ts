@@ -35,7 +35,7 @@ describe('AskRedirect with the tool server running and mail deliverable', () => 
   it('turns the question away during a mission, with the owner at the terminal', async () => {
     await scenario.startMission();
 
-    expect(await scenario.redirect().deny(scenario.invocation())).toEqual(
+    expect(await scenario.redirect().refusalFor(scenario.invocation())).toEqual(
       refusal,
     );
   });
@@ -44,7 +44,7 @@ describe('AskRedirect with the tool server running and mail deliverable', () => 
     await scenario.startMission();
     await scenario.setAway(true);
 
-    expect(await scenario.redirect().deny(scenario.invocation())).toEqual(
+    expect(await scenario.redirect().refusalFor(scenario.invocation())).toEqual(
       refusal,
     );
   });
@@ -52,7 +52,7 @@ describe('AskRedirect with the tool server running and mail deliverable', () => 
   it('turns the question away in an orchestrator session with no mission', async () => {
     await scenario.setRole('orchestrator');
 
-    expect(await scenario.redirect().deny(scenario.invocation())).toEqual(
+    expect(await scenario.redirect().refusalFor(scenario.invocation())).toEqual(
       refusal,
     );
   });
@@ -60,14 +60,14 @@ describe('AskRedirect with the tool server running and mail deliverable', () => 
   it('turns the question away in a session with no mission while the owner is away', async () => {
     await scenario.setAway(true);
 
-    expect(await scenario.redirect().deny(scenario.invocation())).toEqual(
+    expect(await scenario.redirect().refusalFor(scenario.invocation())).toEqual(
       refusal,
     );
   });
 
   it('leaves the terminal dialog in a session with no mission while the owner is present', async () => {
     expect(
-      await scenario.redirect().deny(scenario.invocation()),
+      await scenario.redirect().refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -77,7 +77,7 @@ describe('AskRedirect with the tool server running and mail deliverable', () => 
     expect(
       await scenario
         .redirect()
-        .deny(scenario.invocation({ stdin: scenario.subagentStdin() })),
+        .refusalFor(scenario.invocation({ stdin: scenario.subagentStdin() })),
     ).toEqual(refusal);
   });
 });
@@ -92,7 +92,7 @@ describe('AskRedirect following a mission through flight-rules’ marker', () =>
     await scenario.endMission();
 
     expect(
-      await scenario.redirect().deny(scenario.invocation()),
+      await scenario.redirect().refusalFor(scenario.invocation()),
     ).toBeUndefined();
     expect(scenario.log.failures).toEqual([]);
   });
@@ -102,7 +102,7 @@ describe('AskRedirect following a mission through flight-rules’ marker', () =>
     await scenario.endMission();
     await scenario.startMission();
 
-    expect(await scenario.redirect().deny(scenario.invocation())).toEqual(
+    expect(await scenario.redirect().refusalFor(scenario.invocation())).toEqual(
       refusal,
     );
   });
@@ -115,7 +115,7 @@ describe('AskRedirect when nothing can take the question to Dash', () => {
 
   it('leaves the terminal dialog when no tool server is registered', async () => {
     expect(
-      await scenario.redirect().deny(scenario.invocation()),
+      await scenario.redirect().refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -123,7 +123,7 @@ describe('AskRedirect when nothing can take the question to Dash', () => {
     await scenario.registerDeadToolServer();
 
     expect(
-      await scenario.redirect().deny(scenario.invocation()),
+      await scenario.redirect().refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -132,7 +132,7 @@ describe('AskRedirect when nothing can take the question to Dash', () => {
     await scenario.ageToolServerRecord();
 
     expect(
-      await scenario.redirect().deny(scenario.invocation()),
+      await scenario.redirect().refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -142,7 +142,7 @@ describe('AskRedirect when nothing can take the question to Dash', () => {
     expect(
       await scenario
         .redirect({ deliverable: false })
-        .deny(scenario.invocation()),
+        .refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 });
@@ -163,7 +163,7 @@ describe('AskRedirect when a check fails', () => {
     const rule = scenario.rule({ registry: new FailingToolServerRegistry() });
 
     expect(
-      await scenario.redirect({ rule }).deny(scenario.invocation()),
+      await scenario.redirect({ rule }).refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -171,7 +171,7 @@ describe('AskRedirect when a check fails', () => {
     const rule = scenario.rule({ missions: new FailingMissionFinder() });
 
     expect(
-      await scenario.redirect({ rule }).deny(scenario.invocation()),
+      await scenario.redirect({ rule }).refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -181,7 +181,7 @@ describe('AskRedirect when a check fails', () => {
     );
 
     expect(
-      await scenario.redirect().deny(scenario.invocation()),
+      await scenario.redirect().refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 
@@ -192,7 +192,7 @@ describe('AskRedirect when a check fails', () => {
     );
 
     expect(
-      await scenario.redirect({ rule }).deny(scenario.invocation()),
+      await scenario.redirect({ rule }).refusalFor(scenario.invocation()),
     ).toBeUndefined();
   });
 });
@@ -210,7 +210,7 @@ describe('AskRedirect for calls it leaves alone', () => {
     ['another tool', () => ({ stdin: scenario.stdin({ toolName: 'Read' }) })],
   ])('returns nothing for %s', async (_case, overrides) => {
     expect(
-      await scenario.redirect().deny(scenario.invocation(overrides())),
+      await scenario.redirect().refusalFor(scenario.invocation(overrides())),
     ).toBeUndefined();
     expect(scenario.log.failures).toEqual([]);
   });

@@ -54,8 +54,10 @@ export class AskRedirect {
       new DashSessionRule({ config: valid.config, log: this.log });
   }
 
-  /** The refusal to print for this invocation, or `undefined` when the question should go on as it would without this. Never rejects. */
-  async deny(invocation: HookCall): Promise<AskRedirectOutput | undefined> {
+  /** The refusal to print for this invocation, if it earns one, or `undefined` when the question should go on as it would without this. Never rejects. */
+  async refusalFor(
+    invocation: HookCall,
+  ): Promise<AskRedirectOutput | undefined> {
     try {
       return await this.decide(invocation);
     } catch (cause) {
@@ -89,7 +91,7 @@ export class AskRedirect {
     ) {
       return undefined;
     }
-    if (!(await this.rule.asksInDash(input.data.sessionId))) {
+    if (!(await this.rule.asksInDashGivenToolServer(input.data.sessionId))) {
       return undefined;
     }
 

@@ -39,13 +39,17 @@ describe('DashSessionRule.asksByRoleOrAway', () => {
   });
 });
 
-describe('DashSessionRule.asksInDash', () => {
+describe('DashSessionRule.asksInDashGivenToolServer', () => {
   it('adds a running mission to the orchestrator and away cases, with no tool server needed', async () => {
-    expect(await scenario.rule().asksInDash(AskScenario.SESSION)).toBe(false);
+    expect(
+      await scenario.rule().asksInDashGivenToolServer(AskScenario.SESSION),
+    ).toBe(false);
 
     await scenario.startMission();
 
-    expect(await scenario.rule().asksInDash(AskScenario.SESSION)).toBe(true);
+    expect(
+      await scenario.rule().asksInDashGivenToolServer(AskScenario.SESSION),
+    ).toBe(true);
   });
 
   it('fails when the mission check fails and neither role nor away already answers', async () => {
@@ -53,9 +57,9 @@ describe('DashSessionRule.asksInDash', () => {
       missions: new FailingMissionFinder(),
     });
 
-    await expect(rule.asksInDash(AskScenario.SESSION)).rejects.toBeInstanceOf(
-      CheckFailedError,
-    );
+    await expect(
+      rule.asksInDashGivenToolServer(AskScenario.SESSION),
+    ).rejects.toBeInstanceOf(CheckFailedError);
   });
 });
 
