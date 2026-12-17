@@ -3,8 +3,9 @@ import {
   askHuman,
   getAnswer,
 } from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
 
-import type { ToolServerConfig } from '#src/config/tool-server-config.js';
+import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import {
   AskHumanTool,
@@ -16,6 +17,13 @@ import {
   getAnswerCallSchema,
 } from '#src/services/tool-server/get-answer-tool.js';
 import { toolServerInstructions } from '#src/services/tool-server/tool-server-instructions.js';
+
+const dashToolServerPropsSchema = z.object({
+  config: z.instanceof(ToolServerConfig),
+  log: z.custom<HookLog>(),
+});
+
+export type DashToolServerProps = z.input<typeof dashToolServerPropsSchema>;
 
 /** Both tools are marked read-only so plan mode does not prompt for them, and always loaded so they are there on the first turn. */
 const toolMetadata = {
@@ -29,10 +37,12 @@ export class DashToolServer {
   private readonly askHumanTool: AskHumanTool;
   private readonly getAnswerTool: GetAnswerTool;
 
-  constructor(props: { config: ToolServerConfig; log: HookLog }) {
-    this.log = props.log;
-    this.askHumanTool = new AskHumanTool(props);
-    this.getAnswerTool = new GetAnswerTool(props);
+  constructor(props: DashToolServerProps) {
+    const valid = dashToolServerPropsSchema.parse(props);
+
+    this.log = valid.log;
+    this.askHumanTool = new AskHumanTool(valid);
+    this.getAnswerTool = new GetAnswerTool(valid);
   }
 
   /** A new server each time, since an MCP connection owns the server it is served by. */
@@ -59,8 +69,8 @@ export class DashToolServer {
       {
         title: 'Ask the owner in Dash',
         description:
-          'Asks the person you work for a question in Dash and returns its questionId at once, without waiting for the reply. The result says how to wait for the answer in the background. Use it instead of AskUserQuestion when Dash is available.',
-        inputSchema: new AdvertisedToolInput(askHumanCallSchema),
+          'Asks the person you work for a question in Dash and returns its questionId at once, without waiting for the reply. The result says how to wait for the answer in the background.',
+        inputSchema: new AdvertisedToolInput({ schema: askHumanCallSchema }),
         outputSchema: askHuman.output,
         ...toolMetadata,
       },
@@ -72,7 +82,7 @@ export class DashToolServer {
         title: 'Read an answer from Dash',
         description:
           'Reads the reply to a question asked with ask_human. Returns status open while nobody has settled it, or closed with the answer and its outcome. Reading leaves the answer in place, so asking again gives the same result.',
-        inputSchema: new AdvertisedToolInput(getAnswerCallSchema),
+        inputSchema: new AdvertisedToolInput({ schema: getAnswerCallSchema }),
         outputSchema: getAnswer.output,
         ...toolMetadata,
       },

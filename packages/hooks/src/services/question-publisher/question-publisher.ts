@@ -24,7 +24,6 @@ export type QuestionPublisherProps = z.input<
 /** The fields of an `agent.question` payload, before the schema fills in its defaults. */
 export type QuestionPayload = z.input<typeof agentQuestion.payload>;
 
-/** An `agent.question` envelope that passed its schema. */
 export type PublishedQuestion = z.output<typeof agentQuestion.schema>;
 
 /** Puts a question into a session's mailbox for the bench daemon or the relay to carry to Dash. */

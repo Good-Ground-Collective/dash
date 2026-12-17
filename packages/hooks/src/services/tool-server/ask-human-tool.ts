@@ -5,10 +5,10 @@ import {
   QuestionCheck,
 } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { RelayConfig } from '#src/config/relay-config.js';
-import type { ToolServerConfig } from '#src/config/tool-server-config.js';
+import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxQuestionPublisher } from '#src/services/question-publisher/question-publisher.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
@@ -31,6 +31,13 @@ import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js
 /** The input `ask_human` is advertised with: the standards definition and the fields a hook fills in. */
 export const askHumanCallSchema = askHuman.input.extend(dashFilledFields);
 
+export const askHumanToolPropsSchema = z.object({
+  config: z.instanceof(ToolServerConfig),
+  log: z.custom<HookLog>(),
+});
+
+export type AskHumanToolProps = z.input<typeof askHumanToolPropsSchema>;
+
 type AskHumanCall = z.output<typeof askHumanCallSchema>;
 
 const inputProblems = new ToolInputProblems({ schema: askHumanCallSchema });
@@ -47,10 +54,12 @@ export class AskHumanTool {
   private readonly guard: ToolCallGuard;
   private readonly publisher = new MailboxQuestionPublisher();
 
-  constructor(props: { config: ToolServerConfig; log: HookLog }) {
-    this.config = props.config;
-    this.log = props.log;
-    this.guard = new ToolCallGuard({ log: props.log });
+  constructor(props: AskHumanToolProps) {
+    const valid = askHumanToolPropsSchema.parse(props);
+
+    this.config = valid.config;
+    this.log = valid.log;
+    this.guard = new ToolCallGuard({ log: valid.log });
   }
 
   async call(args: ToolArguments): Promise<ToolReply<AskHumanOutput>> {

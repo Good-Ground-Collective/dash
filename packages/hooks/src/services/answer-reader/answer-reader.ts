@@ -2,8 +2,12 @@ import {
   agentAnswer,
   type AgentAnswer,
 } from '@good-ground-collective/agentic-communication-standards';
+import type { z } from 'zod';
 
+import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { UnreadableAnswerError } from '#src/errors.js';
+
+type SchemaIssue = z.core.$ZodIssue;
 
 /** Reads the text of an answer file as the `agent.answer` of one question. */
 export class AnswerReader {
@@ -14,29 +18,37 @@ export class AnswerReader {
     content: string;
   }): AgentAnswer['payload'] {
     const { questionId, file, content } = props;
-    let json: unknown;
-
-    try {
-      json = JSON.parse(content);
-    } catch {
-      throw new UnreadableAnswerError({ file, detail: 'it is not JSON' });
-    }
-
-    const parsed = agentAnswer.schema.safeParse(json);
+    const parsed = AnswerReader.answerFile(questionId).safeParse(content);
 
     if (!parsed.success) {
       throw new UnreadableAnswerError({
         file,
-        detail: 'it is not an agent.answer message',
-      });
-    }
-    if (parsed.data.payload.questionId !== questionId) {
-      throw new UnreadableAnswerError({
-        file,
-        detail: `it settles question ${parsed.data.payload.questionId}`,
+        detail: AnswerReader.detail(parsed.error.issues),
       });
     }
 
     return parsed.data.payload;
+  }
+
+  private static answerFile(questionId: string) {
+    return jsonLineSchema
+      .pipe(agentAnswer.schema)
+      .refine(({ payload }) => payload.questionId === questionId, {
+        error: ({ input }) =>
+          `it settles question ${agentAnswer.schema.parse(input).payload.questionId}`,
+        params: { settlesAnother: true },
+      });
+  }
+
+  private static detail(issues: SchemaIssue[]): string {
+    const [issue] = issues;
+
+    if (issue?.code === 'custom' && issue.params?.settlesAnother === true) {
+      return issue.message;
+    }
+
+    return issue?.code === 'custom' && issue.message === 'Not a JSON line'
+      ? 'it is not JSON'
+      : 'it is not an agent.answer message';
   }
 }

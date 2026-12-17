@@ -2,16 +2,20 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 
-const environmentSchema = z.object({
-  CLAUDE_CODE_SESSION_ID: z
-    .string()
-    .min(1)
-    .optional()
-    .catch(undefined)
-    .describe(
-      'Claude Code gives a tool server the ID of the session it started in. After `/clear` it is stale, so it is only the fallback for a call whose hook added no session.',
-    ),
-});
+const environmentSchema = z
+  .object({
+    CLAUDE_CODE_SESSION_ID: z
+      .string()
+      .min(1)
+      .optional()
+      .catch(undefined)
+      .describe(
+        'Claude Code gives a tool server the ID of the session it started in. After `/clear` it is stale, so it is only the fallback for a call whose hook added no session.',
+      ),
+  })
+  .transform((environment) => ({
+    startupSessionId: environment.CLAUDE_CODE_SESSION_ID,
+  }));
 
 const toolServerConfigPropsSchema = z.object({
   hooks: z.instanceof(HooksConfig),
@@ -49,8 +53,7 @@ export class ToolServerConfig {
   ): ToolServerConfig {
     return new ToolServerConfig({
       hooks: HooksConfig.fromEnvironment(environment),
-      startupSessionId:
-        environmentSchema.parse(environment).CLAUDE_CODE_SESSION_ID,
+      startupSessionId: environmentSchema.parse(environment).startupSessionId,
       environment,
     });
   }

@@ -30,6 +30,7 @@ export class AskHumanReply {
     if (undelivered === 'unconfigured') {
       return `Question ${questionId} is saved on this machine, but nothing here will deliver it to Dash: no bench daemon is installed and the Dash relay has no configuration. The owner will not see it until Dash is set up here. If you need the answer now, ask in the terminal instead.`;
     }
+
     if (undelivered === 'halted') {
       return `Question ${questionId} is saved on this machine, but nothing here will deliver it to Dash: Dash refused this machine's key and the relay has stopped. The owner will not see it until the key is replaced. If you need the answer now, ask in the terminal instead.`;
     }
@@ -37,6 +38,7 @@ export class AskHumanReply {
     if (undelivered === 'invalid-configuration') {
       return `Question ${questionId} is saved on this machine, but nothing here will deliver it to Dash: no bench daemon is installed and the Dash relay's configuration is invalid (the details are in hooks.log). The owner will not see it until the configuration is fixed. If you need the answer now, ask in the terminal instead.`;
     }
+
     if (undelivered === 'relay-not-started') {
       return `Question ${questionId} is saved on this machine, but the Dash relay that delivers it could not be started (the details are in hooks.log). The owner will not see it until a relay runs. If you need the answer now, ask in the terminal instead.`;
     }

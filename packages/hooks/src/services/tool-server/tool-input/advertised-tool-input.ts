@@ -1,10 +1,18 @@
 import type { StandardSchemaWithJSON } from '@modelcontextprotocol/server';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   type ToolArguments,
   toolArgumentsSchema,
 } from '#src/services/tool-server/tool-input/tool-arguments.js';
+
+const advertisedToolInputPropsSchema = z.object({
+  schema: z.instanceof(z.ZodObject),
+});
+
+export type AdvertisedToolInputProps = z.input<
+  typeof advertisedToolInputPropsSchema
+>;
 
 /**
  * A tool's input schema as the MCP server advertises it, without the server's own check of a
@@ -21,7 +29,9 @@ export class AdvertisedToolInput implements StandardSchemaWithJSON<
     ToolArguments
   >['~standard'];
 
-  constructor(schema: z.ZodObject) {
+  constructor(props: AdvertisedToolInputProps) {
+    const { schema } = advertisedToolInputPropsSchema.parse(props);
+
     this['~standard'] = {
       version: 1,
       vendor: 'dash-hooks',

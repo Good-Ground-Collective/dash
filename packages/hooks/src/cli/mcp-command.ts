@@ -11,6 +11,8 @@ import { DashToolServer } from '#src/services/tool-server/dash-tool-server.js';
  * `hooks.log`, including a failure to read its own configuration. Everything it needs is loaded
  * before the first message, because a server can run for days after the install it started from
  * has been replaced. It runs until Claude Code closes its input, and exits 1 when it can't start.
+ * When the state directory is not an absolute path there is nowhere safe for `hooks.log`, so it
+ * writes one line to stderr and exits 1.
  */
 export class McpCommand {
   static main(): void {

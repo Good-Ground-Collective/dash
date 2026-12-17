@@ -8,7 +8,7 @@ const schema = z.object({
   sessionId: z.string().optional(),
 });
 
-const input = new AdvertisedToolInput(schema);
+const input = new AdvertisedToolInput({ schema });
 
 describe('AdvertisedToolInput', () => {
   it('hands the arguments on untouched, even ones the schema would refuse or drop', () => {

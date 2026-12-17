@@ -8,7 +8,6 @@ export type ToolReply<Output> =
     }
   | { content: [{ type: 'text'; text: string }]; isError: true };
 
-/** Builds the replies every tool shares. */
 export class ToolReplies {
   static ok<Output>(props: {
     text: string;

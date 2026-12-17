@@ -48,10 +48,9 @@ describe('dash-hooks await', () => {
     );
 
     expect(run.code).toBe(0);
-    expect(run.stdout).toContain(
-      `Answer to question ${AnswerFiles.QUESTION_ID} received`,
+    expect(run.stdout).toBe(
+      `Answer to question ${AnswerFiles.QUESTION_ID} received. It is the user's reply, in ${file}.\n${AnswerFiles.ANSWER}\n`,
     );
-    expect(run.stdout.trimEnd().endsWith(AnswerFiles.ANSWER)).toBe(true);
     await expect(stat(file)).resolves.toBeDefined();
   });
 
@@ -72,6 +71,8 @@ describe('dash-hooks await when the question was settled without a reply', () =>
   ])(
     'exits 4, names the outcome, prints the JSON and keeps the file when the question was %s',
     async (outcome, payload) => {
+      const reason =
+        payload.reason === undefined ? '' : ` (reason: ${payload.reason})`;
       const content = AnswerFiles.envelope(payload);
       const file = await answers.write('session-a', content);
 
@@ -82,9 +83,9 @@ describe('dash-hooks await when the question was settled without a reply', () =>
       );
 
       expect(run.code).toBe(4);
-      expect(run.stdout).toContain(`was ${outcome}`);
-      expect(run.stdout).not.toContain("user's reply");
-      expect(run.stdout.trimEnd().endsWith(content)).toBe(true);
+      expect(run.stdout).toBe(
+        `Question ${AnswerFiles.QUESTION_ID} was ${outcome}${reason}, so there is no reply from the user. Details are in ${file}.\n${content}\n`,
+      );
       await expect(stat(file)).resolves.toBeDefined();
     },
   );
@@ -130,14 +131,9 @@ describe('dash-hooks await when the question was refused', () => {
     );
 
     expect(run.code).toBe(5);
-    expect(run.stdout).toContain(
-      `Question ${AnswerFiles.QUESTION_ID} was refused by Dash:`,
+    expect(run.stdout).toBe(
+      `Question ${AnswerFiles.QUESTION_ID} was refused by Dash:\n- payload.artifacts.0.artifactId: Not an artifact this key made.\nIt never reached the user, so there is no reply. Details are in ${file}. Ask the question again, corrected.\n${content}\n`,
     );
-    expect(run.stdout).toContain(
-      '- payload.artifacts.0.artifactId: Not an artifact this key made.',
-    );
-    expect(run.stdout).not.toContain("user's reply");
-    expect(run.stdout.trimEnd().endsWith(content)).toBe(true);
     await expect(stat(file)).resolves.toBeDefined();
   });
 

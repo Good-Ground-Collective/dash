@@ -5,7 +5,6 @@ import {
   toolArgumentsSchema,
 } from '#src/services/tool-server/tool-input/tool-arguments.js';
 
-/** One JSON-RPC reply from the server. */
 export const mcpReplySchema = z.object({
   id: z.int().optional(),
   result: z.unknown().optional(),
@@ -29,7 +28,6 @@ const listedToolSchema = z.object({
   outputSchema: toolArgumentsSchema,
 });
 
-/** A tool as `tools/list` advertises it. */
 export type ListedTool = z.output<typeof listedToolSchema>;
 
 const toolCallResultSchema = z.object({
@@ -38,10 +36,8 @@ const toolCallResultSchema = z.object({
   isError: z.boolean().optional(),
 });
 
-/** The result of a `tools/call`, as the server sent it. */
 export type ToolCallResult = z.output<typeof toolCallResultSchema>;
 
-/** A request or notification sent to the server. */
 export interface McpMessage {
   id?: number;
   method: string;

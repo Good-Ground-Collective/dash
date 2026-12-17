@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { UnreadableAnswerError } from '#src/errors.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import {
@@ -6,12 +8,18 @@ import {
 } from '#src/services/tool-server/tool-replies.js';
 import { UnknownSessionError } from '#src/services/tool-server/tool-server-errors.js';
 
+export const toolCallGuardPropsSchema = z.object({
+  log: z.custom<HookLog>(),
+});
+
+export type ToolCallGuardProps = z.input<typeof toolCallGuardPropsSchema>;
+
 /** Turns whatever a tool throws into a reply the agent can read, and the cause into a line in `hooks.log`, since stdout carries protocol messages only. */
 export class ToolCallGuard {
   private readonly log: HookLog;
 
-  constructor(props: { log: HookLog }) {
-    this.log = props.log;
+  constructor(props: ToolCallGuardProps) {
+    this.log = toolCallGuardPropsSchema.parse(props).log;
   }
 
   async run<Output>(props: {

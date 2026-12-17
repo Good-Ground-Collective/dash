@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -264,5 +265,32 @@ describe('dash-hooks mcp that cannot read its configuration', () => {
     expect(code).toBe(1);
     expect(server.stdoutLines).toEqual([]);
     expect(await scratch.state.log()).toMatch(/mcp pid=\d+ MailboxPathError/);
+  });
+});
+
+describe('dash-hooks mcp with no state directory it can use', () => {
+  it('prints one line to stderr, nothing to stdout and exits 1', async () => {
+    const run = await new Promise<{
+      code: number | null;
+      stdout: string;
+      stderr: string;
+    }>((resolve) => {
+      const child = execFile(
+        process.execPath,
+        [...HookProcess.ARGS, 'mcp'],
+        { env: { HOME: 'relative-home' }, cwd: scratch.state.directory },
+        (_error, stdout, stderr) => {
+          resolve({ code: child.exitCode, stdout, stderr });
+        },
+      );
+
+      child.stdin?.end();
+    });
+
+    expect(run.code).toBe(1);
+    expect(run.stdout.split('\n').filter(Boolean)).toEqual([]);
+    expect(run.stderr).toBe(
+      'dash-hooks mcp could not start: the state directory is not an absolute path\n',
+    );
   });
 });

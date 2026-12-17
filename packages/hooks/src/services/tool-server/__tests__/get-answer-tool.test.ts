@@ -93,12 +93,37 @@ describe('GetAnswerTool choosing where to look', () => {
     expect(reply).toMatchObject({ structuredContent: { status: 'closed' } });
   });
 
-  it("does not read another session's answer when the session is known", async () => {
-    await answers.write('another-session');
+  it("falls back to another session's inbox when the known session has no answer", async () => {
+    await answers.write(
+      'another-session',
+      AnswerFiles.envelope({ sessionId: 'another-session' }),
+    );
 
     const reply = await scratch.answerTool('session-a').call({ questionId });
 
-    expect(reply).toMatchObject({ structuredContent: { status: 'open' } });
+    expect(reply).toMatchObject({
+      structuredContent: {
+        status: 'closed',
+        answer: { ...answered, sessionId: 'another-session' },
+      },
+    });
+  });
+
+  it("prefers the known session's answer over another session's", async () => {
+    await answers.write(
+      'another-session',
+      AnswerFiles.envelope({
+        sessionId: 'another-session',
+        answers: [{ question: 'Proceed?', selected: ['No'] }],
+      }),
+    );
+    await answers.write('session-a');
+
+    const reply = await scratch.answerTool('session-a').call({ questionId });
+
+    expect(reply).toMatchObject({
+      structuredContent: { status: 'closed', answer: answered },
+    });
   });
 
   it('looks in every session when none is known, as dash-hooks await does', async () => {

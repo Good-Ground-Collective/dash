@@ -8,7 +8,10 @@ import { HooksConfig } from '#src/config/hooks-config.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
-import { AskHumanReply } from '#src/services/tool-server/ask-human-reply.js';
+import {
+  AskHumanReply,
+  type UndeliveredReason,
+} from '#src/services/tool-server/ask-human-reply.js';
 import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 
 const call = {
@@ -23,6 +26,8 @@ const relaySettings = {
   DASH_REPORTER_NAME: 'test-reporter',
 };
 
+const asking = { startupSessionId: 'startup-session' };
+
 let scratch: ToolServerScratch;
 
 beforeEach(() => {
@@ -32,6 +37,30 @@ beforeEach(() => {
 afterEach(async () => {
   await scratch.remove();
 });
+
+/** Asks with a tool and checks the whole reply: the text for the delivery state, and the ID of the one question written. */
+class DeliveryReply {
+  static async expectFor(props: {
+    tool: AskHumanTool;
+    undelivered: UndeliveredReason;
+  }): Promise<void> {
+    const reply = await props.tool.call(call);
+    const [question] = await scratch.questions('startup-session');
+
+    expect(reply).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: AskHumanReply.text({
+            questionId: question!.id,
+            undelivered: props.undelivered,
+          }),
+        },
+      ],
+      structuredContent: { questionId: question!.id },
+    });
+  }
+}
 
 describe('AskHumanTool filing a question', () => {
   it('writes one agent.question under the session and agent the call names, and returns its ID', async () => {
@@ -86,7 +115,6 @@ describe('AskHumanTool filing a question', () => {
 });
 
 describe('AskHumanTool refusing a call', () => {
-  const asking = { startupSessionId: 'startup-session' };
   it('lists every schema problem and every check problem, and writes nothing', async () => {
     const reply = await scratch.askTool(asking).call({
       ...call,
@@ -110,7 +138,7 @@ describe('AskHumanTool refusing a call', () => {
     expect(await scratch.outboxFiles('startup-session')).toEqual([]);
   });
 
-  it('lists only the schema problems when the questions themselves are malformed', async () => {
+  it('lists the schema problem of a question that has no options', async () => {
     const reply = await scratch.askTool(asking).call({
       ...call,
       questions: [{ question: 'Which layout?', header: 'Layout', options: [] }],
@@ -141,13 +169,11 @@ describe('AskHumanTool refusing a call', () => {
 });
 
 describe('AskHumanTool linking the question to a repository', () => {
-  const asking = { startupSessionId: 'startup-session' };
   const folder = {
     name: 'checkout',
     branch: 'feat/layout',
     remote: 'git@github.com:acme/settings.git',
   };
-
   it("adds the repository and branch of the agent's folder under the links the agent gave", async () => {
     const cwd = await scratch.repository(folder);
 
@@ -180,10 +206,6 @@ describe('AskHumanTool linking the question to a repository', () => {
       ticket: '#12',
     });
   });
-});
-
-describe('AskHumanTool linking when the agent names no repository', () => {
-  const asking = { startupSessionId: 'startup-session' };
 
   it('leaves out links when the agent gave none and its folder is not in a repository', async () => {
     await scratch
@@ -199,20 +221,21 @@ describe('AskHumanTool telling the agent whether Dash will get the question', ()
   it('says nothing is wrong when the bench daemon carries the mailbox', async () => {
     await scratch.state.installBenchService();
 
-    const reply = await scratch
-      .askTool({ startupSessionId: 'startup-session' })
-      .call(call);
+    await DeliveryReply.expectFor({
+      tool: scratch.askTool(asking),
+      undelivered: undefined,
+    });
+  });
 
-    const [question] = await scratch.questions('startup-session');
-    expect(reply).toMatchObject({
-      content: [
-        {
-          text: AskHumanReply.text({
-            questionId: question!.id,
-            undelivered: undefined,
-          }),
-        },
-      ],
+  it('says nothing is wrong when the bench daemon carries the mailbox, whatever the relay configuration', async () => {
+    await scratch.state.installBenchService();
+
+    await DeliveryReply.expectFor({
+      tool: scratch.askTool({
+        ...asking,
+        environment: { ...relaySettings, DASH_API_KEY: 'not-a-dash-key' },
+      }),
+      undelivered: undefined,
     });
   });
 });
@@ -230,79 +253,30 @@ describe('AskHumanTool when Dash refused the key', () => {
       now: new Date(),
     });
 
-    const reply = await scratch
-      .askTool({
-        startupSessionId: 'startup-session',
-        environment: relaySettings,
-      })
-      .call(call);
-
-    const [question] = await scratch.questions('startup-session');
-    expect(reply).toMatchObject({
-      content: [
-        {
-          text: AskHumanReply.text({
-            questionId: question!.id,
-            undelivered: 'halted',
-          }),
-        },
-      ],
+    await DeliveryReply.expectFor({
+      tool: scratch.askTool({ ...asking, environment: relaySettings }),
+      undelivered: 'halted',
     });
   });
 });
 
-describe('AskHumanTool when starting the relay fails', () => {
-  it('still returns the question ID, and logs why, when the relay configuration is invalid', async () => {
-    const reply = await scratch
-      .askTool({
-        startupSessionId: 'startup-session',
+describe('AskHumanTool when the relay configuration is invalid', () => {
+  it('still returns the question ID, and logs why', async () => {
+    await DeliveryReply.expectFor({
+      tool: scratch.askTool({
+        ...asking,
         environment: { ...relaySettings, DASH_API_KEY: 'not-a-dash-key' },
-      })
-      .call(call);
-
-    const [question] = await scratch.questions('startup-session');
-    expect(reply).toEqual({
-      content: [
-        {
-          type: 'text',
-          text: AskHumanReply.text({
-            questionId: question!.id,
-            undelivered: 'invalid-configuration',
-          }),
-        },
-      ],
-      structuredContent: { questionId: question!.id },
+      }),
+      undelivered: 'invalid-configuration',
     });
+
     expect(await scratch.state.log()).toMatch(
       /mcp-relay pid=\d+ RelayConfigInvalidError/,
     );
   });
 });
 
-describe('AskHumanTool when the relay cannot deliver', () => {
-  it('does not say the question is undelivered when the bench daemon carries it, whatever the relay configuration', async () => {
-    await scratch.state.installBenchService();
-
-    const reply = await scratch
-      .askTool({
-        startupSessionId: 'startup-session',
-        environment: { ...relaySettings, DASH_API_KEY: 'not-a-dash-key' },
-      })
-      .call(call);
-
-    const [question] = await scratch.questions('startup-session');
-    expect(reply).toMatchObject({
-      content: [
-        {
-          text: AskHumanReply.text({
-            questionId: question!.id,
-            undelivered: undefined,
-          }),
-        },
-      ],
-    });
-  });
-
+describe('AskHumanTool when starting the relay fails', () => {
   it('says the relay could not be started when the state folder is unusable', async () => {
     const blocker = path.join(scratch.state.directory, 'blocker');
     await writeFile(blocker, 'a file where the state folder should be');
@@ -321,18 +295,6 @@ describe('AskHumanTool when the relay cannot deliver', () => {
       log: scratch.log,
     });
 
-    const reply = await tool.call(call);
-
-    const [question] = await scratch.questions('startup-session');
-    expect(reply).toMatchObject({
-      content: [
-        {
-          text: AskHumanReply.text({
-            questionId: question!.id,
-            undelivered: 'relay-not-started',
-          }),
-        },
-      ],
-    });
+    await DeliveryReply.expectFor({ tool, undelivered: 'relay-not-started' });
   });
 });

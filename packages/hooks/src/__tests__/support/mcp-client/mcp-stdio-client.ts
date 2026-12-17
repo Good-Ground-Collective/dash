@@ -40,10 +40,6 @@ export class McpStdioClient extends McpClient {
     });
   }
 
-  get processId(): number | undefined {
-    return this.child.pid;
-  }
-
   /** Closes the server's input, as Claude Code does when a session ends, and waits for it to exit. */
   async stop(): Promise<number | null> {
     this.child.stdin?.end();

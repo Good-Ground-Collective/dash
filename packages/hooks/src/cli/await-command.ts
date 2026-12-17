@@ -29,8 +29,8 @@ const awaitArgumentsSchema = z.object({
  * says what happened: 0 answered, 2 timed out, 3 bad arguments, 4 the question was withdrawn or
  * cancelled so there is no reply, 5 Dash refused the question, so it never reached the user (the issues are
  * printed, and the question has to be asked again, corrected), 1 anything else, which goes to `hooks.log`. A file that is not
- * an `agent.answer` for this question is "anything else". The answer file is left for the agent
- * to read and delete. It waits at most the await timeout, the default and the largest `--timeout`,
+ * an `agent.answer` for this question is "anything else". The answer file is left where it is, so
+ * `get_answer` can read it afterwards, and the existing clean-up removes it. It waits at most the await timeout, the default and the largest `--timeout`,
  * because the relay stops fetching a question's answer soon after.
  */
 export class AwaitCommand {
@@ -57,7 +57,7 @@ export class AwaitCommand {
 
       if (outcome.status === 'refused') {
         process.stdout.write(
-          `Question ${questionId} was refused by Dash:${AwaitCommand.describeIssues(outcome.issues)}\nIt never reached the user, so there is no reply. Details are in ${outcome.file}; read it, then delete it. Ask the question again, corrected.\n${outcome.content.trim()}\n`,
+          `Question ${questionId} was refused by Dash:${AwaitCommand.describeIssues(outcome.issues)}\nIt never reached the user, so there is no reply. Details are in ${outcome.file}. Ask the question again, corrected.\n${outcome.content.trim()}\n`,
         );
         process.exitCode = AwaitCommand.EXIT_REFUSED;
       } else if (outcome.status === 'answered') {
@@ -70,7 +70,7 @@ export class AwaitCommand {
 
         if (answer.outcome === 'answered') {
           process.stdout.write(
-            `Answer to question ${questionId} received. It is the user's reply, in ${outcome.file}; read it, then delete it.\n${json}\n`,
+            `Answer to question ${questionId} received. It is the user's reply, in ${outcome.file}.\n${json}\n`,
           );
           process.exitCode = AwaitCommand.EXIT_ANSWERED;
         } else {
@@ -78,7 +78,7 @@ export class AwaitCommand {
             answer.reason === undefined ? '' : ` (reason: ${answer.reason})`;
 
           process.stdout.write(
-            `Question ${questionId} was ${answer.outcome}${reason}, so there is no reply from the user. Details are in ${outcome.file}; read it, then delete it.\n${json}\n`,
+            `Question ${questionId} was ${answer.outcome}${reason}, so there is no reply from the user. Details are in ${outcome.file}.\n${json}\n`,
           );
           process.exitCode = AwaitCommand.EXIT_NOT_ANSWERED;
         }

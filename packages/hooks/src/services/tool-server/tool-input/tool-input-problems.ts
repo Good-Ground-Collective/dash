@@ -14,6 +14,14 @@ const listSchema = z.array(toolArgumentsSchema);
 
 const fieldsSchema = z.record(z.string(), z.custom<ToolArguments>());
 
+export const toolInputProblemsPropsSchema = z.object({
+  schema: z.instanceof(z.ZodType),
+});
+
+export type ToolInputProblemsProps = z.input<
+  typeof toolInputProblemsPropsSchema
+>;
+
 /**
  * Everything a tool's input schema finds wrong with a call, as the same `{ path, message }`
  * problems the cross-field checks report. One Zod parse is not enough for that. It refuses a
@@ -24,8 +32,8 @@ const fieldsSchema = z.record(z.string(), z.custom<ToolArguments>());
 export class ToolInputProblems {
   private readonly schema: z.ZodType;
 
-  constructor(props: { schema: z.ZodType }) {
-    this.schema = props.schema;
+  constructor(props: ToolInputProblemsProps) {
+    this.schema = toolInputProblemsPropsSchema.parse(props).schema;
   }
 
   in(args: ToolArguments): FieldProblem[] {
