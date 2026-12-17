@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@good-ground-collective/agentic-communication-standards": "workspace:^",
+    "@modelcontextprotocol/server": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

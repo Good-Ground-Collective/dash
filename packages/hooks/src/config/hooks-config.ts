@@ -202,11 +202,9 @@ export class HooksConfig {
     environment: NodeJS.ProcessEnv = process.env,
   ): HooksConfig {
     const env = environmentSchema.parse(environment);
-    const stateHome =
-      env.xdgStateHome ?? path.join(homedir(), '.local', 'state');
 
     return new HooksConfig({
-      stateDirectory: env.stateDirectory ?? path.join(stateHome, 'dash'),
+      stateDirectory: HooksConfig.resolveStateDirectory(env),
       mailboxRoot: SessionMailbox.root(
         {
           AGENTIC_STATE_DIR: env.agenticStateDirectory,
@@ -218,5 +216,31 @@ export class HooksConfig {
       machine: hostname().slice(0, 256) || undefined,
       pluginRoot: env.pluginRoot,
     });
+  }
+
+  /**
+   * Where `hooks.log` is for this environment, worked out without the mailbox root so a failure to
+   * find the mailbox can still be logged. `undefined` when the state directory is not absolute,
+   * since a log written relative to the working directory would land in someone's project.
+   */
+  static logPathFromEnvironment(
+    environment: NodeJS.ProcessEnv = process.env,
+  ): string | undefined {
+    const stateDirectory = HooksConfig.resolveStateDirectory(
+      environmentSchema.parse(environment),
+    );
+
+    return path.isAbsolute(stateDirectory)
+      ? path.join(stateDirectory, 'hooks.log')
+      : undefined;
+  }
+
+  private static resolveStateDirectory(
+    env: z.output<typeof environmentSchema>,
+  ): string {
+    const stateHome =
+      env.xdgStateHome ?? path.join(homedir(), '.local', 'state');
+
+    return env.stateDirectory ?? path.join(stateHome, 'dash');
   }
 }

@@ -1,0 +1,161 @@
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import {
+  type AgentQuestion,
+  agentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
+import { z } from 'zod';
+
+import { McpStdioClient } from '#src/__tests__/support/mcp-client/mcp-stdio-client.js';
+import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { ToolServerConfig } from '#src/config/tool-server-config.js';
+import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
+import { GetAnswerTool } from '#src/services/tool-server/get-answer-tool.js';
+
+/** A throwaway state directory and a tool server configuration that can reach nothing outside it: the relay's configuration is looked for in the scratch folder only. */
+export class ToolServerScratch {
+  readonly state = new ScratchState();
+  readonly log = new FileHookLog({ logPath: this.state.config.logPath });
+
+  private readonly servers: McpStdioClient[] = [];
+
+  config(
+    props: {
+      startupSessionId?: string | undefined;
+      environment?: Record<string, string>;
+    } = {},
+  ): ToolServerConfig {
+    return new ToolServerConfig({
+      hooks: this.state.config,
+      startupSessionId: props.startupSessionId,
+      environment: {
+        XDG_CONFIG_HOME: this.state.directory,
+        ...props.environment,
+      },
+    });
+  }
+
+  askTool(
+    props: Parameters<ToolServerScratch['config']>[0] = {},
+  ): AskHumanTool {
+    return new AskHumanTool({ config: this.config(props), log: this.log });
+  }
+
+  answerTool(startupSessionId?: string): GetAnswerTool {
+    return new GetAnswerTool({
+      config: this.config({ startupSessionId }),
+      log: this.log,
+    });
+  }
+
+  /** A real `dash-hooks mcp` process in the scratch environment. `remove` ends it if the test did not. */
+  startServer(environment: Record<string, string> = {}): McpStdioClient {
+    const server = McpStdioClient.start({
+      stateDirectory: this.state.directory,
+      mailboxRoot: this.state.config.mailboxRoot,
+      env: environment,
+    });
+
+    this.servers.push(server);
+    return server;
+  }
+
+  /** A folder with the `.git` files a repository on a branch has, as `WorkspaceProbe` reads them. */
+  async repository(props: {
+    name: string;
+    branch: string;
+    remote: string;
+  }): Promise<string> {
+    const directory = path.join(this.state.directory, props.name);
+    await mkdir(path.join(directory, '.git'), { recursive: true });
+    await writeFile(
+      path.join(directory, '.git', 'HEAD'),
+      `ref: refs/heads/${props.branch}\n`,
+    );
+    await writeFile(
+      path.join(directory, '.git', 'config'),
+      `[remote "origin"]\n\turl = ${props.remote}\n`,
+    );
+
+    return directory;
+  }
+
+  async outboxFiles(sessionId: string): Promise<string[]> {
+    return readdir(this.mailbox(sessionId).outboxDirectory).catch(() => []);
+  }
+
+  async questions(sessionId: string): Promise<AgentQuestion[]> {
+    const mailbox = this.mailbox(sessionId);
+
+    return Promise.all(
+      (await this.outboxFiles(sessionId)).map(async (file) =>
+        agentQuestion.schema.parse(
+          JSON.parse(
+            await readFile(path.join(mailbox.outboxDirectory, file), 'utf8'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  mailbox(sessionId: string): SessionMailbox {
+    return new SessionMailbox({
+      root: this.state.config.mailboxRoot,
+      sessionId,
+    });
+  }
+
+  async remove(): Promise<void> {
+    for (const server of this.servers) {
+      server.kill();
+    }
+    await this.stopRelay();
+    await this.state.remove();
+  }
+
+  /** Ends the relay a test started, found by the pid file in the scratch folder. A relay with an open question would otherwise keep running after the test. */
+  private async stopRelay(): Promise<void> {
+    const pid = z.coerce
+      .number()
+      .int()
+      .positive()
+      .safeParse(
+        await readFile(this.state.config.relayPidPath, 'utf8').catch(() => ''),
+      );
+
+    if (pid.success) {
+      try {
+        process.kill(pid.data);
+      } catch {
+        return;
+      }
+    }
+  }
+
+  static readonly QUESTIONS = [
+    {
+      question: 'Which layout?',
+      header: 'Layout',
+      options: [{ label: 'Tabs' }, { label: 'Sidebar' }],
+    },
+  ];
+
+  /** The reply a tool gives a call it refuses, listing `problems` one to a line. */
+  static refusal(props: { tool: string; problems: string[] }) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: [
+            `${props.tool} was not run, so nothing was changed. Fix every problem below, then call it again.`,
+            ...props.problems.map((problem) => `- ${problem}`),
+          ].join('\n'),
+        },
+      ],
+      isError: true,
+    };
+  }
+}

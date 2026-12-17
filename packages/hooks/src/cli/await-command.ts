@@ -1,14 +1,11 @@
 import { parseArgs } from 'node:util';
 
-import {
-  agentAnswer,
-  type AgentAnswer,
-} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import { AwaitConfig } from '#src/config/await-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
-import { AwaitUsageError, UnreadableAnswerError } from '#src/errors.js';
+import { AwaitUsageError } from '#src/errors.js';
+import { AnswerReader } from '#src/services/answer-reader/answer-reader.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
@@ -64,11 +61,11 @@ export class AwaitCommand {
         );
         process.exitCode = AwaitCommand.EXIT_REFUSED;
       } else if (outcome.status === 'answered') {
-        const answer = AwaitCommand.readAnswer(
+        const answer = AnswerReader.read({
           questionId,
-          outcome.file,
-          outcome.content,
-        );
+          file: outcome.file,
+          content: outcome.content,
+        });
         const json = outcome.content.trim();
 
         if (answer.outcome === 'answered') {
@@ -105,37 +102,6 @@ export class AwaitCommand {
               `\n- ${path || '(whole question)'}: ${message}`,
           )
           .join('');
-  }
-
-  private static readAnswer(
-    questionId: string,
-    file: string,
-    content: string,
-  ): AgentAnswer['payload'] {
-    let json: unknown;
-
-    try {
-      json = JSON.parse(content);
-    } catch {
-      throw new UnreadableAnswerError({ file, detail: 'it is not JSON' });
-    }
-
-    const parsed = agentAnswer.schema.safeParse(json);
-
-    if (!parsed.success) {
-      throw new UnreadableAnswerError({
-        file,
-        detail: 'it is not an agent.answer message',
-      });
-    }
-    if (parsed.data.payload.questionId !== questionId) {
-      throw new UnreadableAnswerError({
-        file,
-        detail: `it settles question ${parsed.data.payload.questionId}`,
-      });
-    }
-
-    return parsed.data.payload;
   }
 
   private static parse(

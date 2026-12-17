@@ -7,6 +7,8 @@ export class HelpCommand {
       `Usage: dash-hooks <hook-event> [--harness claude-code|codex]
        dash-hooks relay
        dash-hooks tee
+       dash-hooks mcp
+         runs the Dash tool server (ask_human, get_answer) over stdio for Claude Code to start
        dash-hooks away [on|off]
        dash-hooks await <questionId> [--timeout <seconds>]
          exits 0 answered, 2 timed out, 3 bad arguments, 4 withdrawn or cancelled, 5 refused by Dash, 1 failed
