@@ -1,0 +1,29 @@
+{
+  "context": "Choosing the settings layout.",
+  "questions": [
+    {
+      "question": "Which layout?",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    }
+  ],
+  "blocking": true,
+  "sessionId": "s",
+  "agentId": "x",
+  "harness": "claude-code",
+  "toolUseId": "t",
+  "to": "someone",
+  "permission": {
+    "tool": "Bash",
+    "command": "ls",
+    "cwd": "/x",
+    "expiresAt": "2026-12-17T10:00:00Z"
+  }
+}

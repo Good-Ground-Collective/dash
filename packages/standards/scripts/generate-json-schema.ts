@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { bodyFormatRegistry } from '#src/bodies/registry.js';
 import { contractRegistry } from '#src/contracts/registry.js';
 import { messageRegistry } from '#src/registry.js';
+import { toolRegistry } from '#src/tools/registry.js';
 
 type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -18,7 +19,7 @@ type Output = {
   schema: z.ZodType;
 };
 
-/** Writes `schemas/<kind>.v<major>.json` for every message in the registry, `schemas/bodies/<name>.v<major>.json` for every body format and `schemas/contracts/<name>.v<major>.json` for every contract, replacing what was there. */
+/** Writes `schemas/<kind>.v<major>.json` for every message in the registry, `schemas/bodies/<name>.v<major>.json` for every body format, `schemas/contracts/<name>.v<major>.json` for every contract and `schemas/tools/<name>.input.v<major>.json` and `schemas/tools/<name>.output.v<major>.json` for every tool, replacing what was there. */
 class JsonSchemaGenerator {
   static readonly OUTPUT_DIRECTORY = fileURLToPath(
     new URL('../schemas', import.meta.url),
@@ -32,6 +33,11 @@ class JsonSchemaGenerator {
   static readonly CONTRACTS_DIRECTORY = path.join(
     JsonSchemaGenerator.OUTPUT_DIRECTORY,
     'contracts',
+  );
+
+  static readonly TOOLS_DIRECTORY = path.join(
+    JsonSchemaGenerator.OUTPUT_DIRECTORY,
+    'tools',
   );
 
   static async writeAll(): Promise<void> {
@@ -51,6 +57,13 @@ class JsonSchemaGenerator {
         name: `${definition.name}.v${JsonSchemaGenerator.major(definition.version)}.json`,
         schema: definition.schema,
       })),
+      ...toolRegistry.flatMap((definition) =>
+        (['input', 'output'] as const).map((side) => ({
+          directory: JsonSchemaGenerator.TOOLS_DIRECTORY,
+          name: `${definition.name}.${side}.v${JsonSchemaGenerator.major(definition.version)}.json`,
+          schema: definition[side],
+        })),
+      ),
     ];
 
     const files = new Map<string, string>();
@@ -65,6 +78,7 @@ class JsonSchemaGenerator {
       JsonSchemaGenerator.OUTPUT_DIRECTORY,
       JsonSchemaGenerator.BODIES_DIRECTORY,
       JsonSchemaGenerator.CONTRACTS_DIRECTORY,
+      JsonSchemaGenerator.TOOLS_DIRECTORY,
     ]) {
       await mkdir(directory, { recursive: true });
       for (const stale of await readdir(directory)) {

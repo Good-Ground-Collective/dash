@@ -288,7 +288,7 @@ The question and option counts are the hard limits of Claude Code's `AskUserQues
 
 ### Rules consumers check
 
-The schema can't express these, because wire schemas use no `refine`. A writer must follow them and a consumer must check them:
+The schema can't express these, because wire schemas use no `refine`. A writer must follow them and a consumer must check them. `QuestionCheck` (see [Tools](#tools)) covers all but two: that an `agent.answer` selects only labels the question offered, and that a referenced artifact arrives before the question. Consumers check those two themselves.
 
 - `questions[].recommended`, when present, equals one of that question's option `label`s. An `agent.answer` likewise selects only labels the question offered.
 - Each `question` text is unique within the message, and each option `label` is unique within its question. `AskUserQuestion` requires both.
@@ -691,6 +691,33 @@ A validator returns `{ ok: true, value }` or `{ ok: false, problems }`, each pro
 2. Add it to `contractRegistry` in `src/contracts/registry.ts`, add a validator to `src/contracts/validators.ts` and export both from `src/contracts/index.ts`.
 3. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate` and commit the new file in `schemas/contracts/`.
 4. Add valid and invalid documents under `fixtures/contracts/<name>.v<major>/`. `src/contracts/__tests__/validators.test.ts` checks every fixture against Zod and the JSON Schema.
+
+## Tools
+
+A tool is something an agent calls, such as `ask_human`. A tool has no message envelope: it takes an input object and returns an output object, so it has its own `ToolDefinition` (a snake_case `name`, a `<major>.<minor>` `version`, an `input` and an `output`, both `z.object`) and its own registry, `toolRegistry`. Outputs are plain objects with a `status` field and not unions, to stay within what tool hosts accept. Inputs and outputs are built from the existing messages with `.pick()`, `.omit()` and `.extend()`, so a field has one definition.
+
+| Tool               | Definition        | Input                                                                                                                                                                                                                                                                                                   | Output                                                                                                                  |
+| ------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ask_human`        | `askHuman`        | An `agent.question` payload without `sessionId`, `agentId`, `harness`, `toolUseId`, `permission` and `to`. `sessionId`, `agentId` and `harness` are filled in for the agent, and `permission` and `toolUseId` would let an agent make its own permission card. `to` does nothing yet.                   | `{ questionId }`                                                                                                        |
+| `get_answer`       | `getAnswer`       | `{ questionId }`                                                                                                                                                                                                                                                                                        | `{ status: 'open' }`, or `{ status: 'closed', answer }` where `answer` is an `agent.answer` payload with its `outcome`. |
+| `publish_artifact` | `publishArtifact` | `title`, `kind`, `widths`, `audience`, `links`, and either `path` or one to four `variants` of `{ key, label, description?, path }`. `artifactId` names an artifact to revise and `addresses` the comments the new version answers. No hash, size, media type or version: the publisher works them out. | `{ artifactId, version, status, problems?, url? }`, where `status` is `accepted`, `rejected` or `queued`.               |
+
+The JSON Schema files are generated into `schemas/tools/<name>.input.v<major>.json` and `schemas/tools/<name>.output.v<major>.json` and resolve through the `./schemas/*` export. Tool schemas do not generate Go types, and `fixtures/tools/<name>.<input|output>.v<major>/` is skipped by the Go fixture test.
+
+### Checks across fields
+
+A schema can't state the rules that span fields, so they live in checks. Mission Control applies only `QuestionCheck.recommendedAndArtifactProblems` today, and the rest are there for a tool server to call. Each returns a list of `{ path, message }` and never throws, so a writer sees every problem at once. Paths are relative to the `agent.question` payload for `QuestionCheck` and to the tool's input for `PublishArtifactCheck`, and name the field at fault, such as `questions.0.recommended`. Each repeated value is reported once, at the first entry that repeats an earlier one, such as `artifacts.1.artifactId`, `questions.1.question`, `questions.0.options.1.label`, `widths.1` or `variants.1.key`. A value that appears three times still gives one problem.
+
+- `QuestionCheck.problems` reports a recommended answer that isn't one of its question's options, an artifact listed twice, a variant that names an artifact not listed in `artifacts`, repeated question texts, repeated option labels in one question and an option called "Other".
+- `QuestionCheck.recommendedAndArtifactProblems` is the first three, which Mission Control enforces on every question it receives. `QuestionCheck.repeatsAndOtherOptionProblems` is the last three: two rules about repeats and one reserving the label "Other". Mission Control does not apply them, so it keeps accepting what it accepted before.
+- `PublishArtifactCheck.problems` reports a call with both or neither of `path` and `variants`, a repeated width, reported at `widths.<i>`, and a repeated variant key, reported at `variants.<i>.key`.
+
+### Adding a tool
+
+1. Create `src/tools/<name>.ts` and construct a `ToolDefinition`. `src/tools/get-answer.ts` is the model.
+2. Add it to `toolRegistry` in `src/tools/registry.ts` and export it from `src/tools/index.ts`.
+3. Run `pnpm --filter @good-ground-collective/agentic-communication-standards generate` and commit the new files in `schemas/tools/`.
+4. Add valid and invalid documents under `fixtures/tools/<name>.<input|output>.v<major>/`. `src/tools/__tests__/registry.test.ts` checks every fixture against Zod and the JSON Schema.
 
 ## Versioning rules
 

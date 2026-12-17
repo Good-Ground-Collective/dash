@@ -1,0 +1,25 @@
+{
+  "context": "Choosing the settings layout.",
+  "questions": [
+    {
+      "question": "Which layout?",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "a"
+        },
+        {
+          "label": "b"
+        },
+        {
+          "label": "c"
+        },
+        {
+          "label": "d"
+        }
+      ],
+      "multiSelect": true
+    }
+  ],
+  "blocking": true
+}

@@ -26,6 +26,10 @@ export {
   type AgentQuestion,
   agentQuestion,
 } from '#src/messages/agent/agent-question.js';
+export {
+  AgentQuestionCheck as QuestionCheck,
+  type QuestionCheckInput,
+} from '#src/messages/agent/agent-question-check.js';
 export { type AgentStop, agentStop } from '#src/messages/agent/agent-stop.js';
 export {
   type ArtifactComment,
@@ -39,6 +43,7 @@ export {
   artifactStatus,
   artifactStatusStates,
 } from '#src/messages/artifact-status.js';
+export { type FieldProblem } from '#src/messages/field-problem.js';
 export {
   type BenchCommand,
   benchCommand,
@@ -151,3 +156,4 @@ export {
   type TelemetryAttributes,
   telemetryAttributesSchema,
 } from '#src/telemetry/telemetry-attributes.js';
+export * from '#src/tools/index.js';

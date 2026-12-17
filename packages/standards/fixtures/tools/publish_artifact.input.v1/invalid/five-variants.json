@@ -1,0 +1,32 @@
+{
+  "title": "Settings layout",
+  "kind": "html",
+  "widths": ["compact"],
+  "variants": [
+    {
+      "key": "0",
+      "label": "0",
+      "path": "/work/0.html"
+    },
+    {
+      "key": "1",
+      "label": "1",
+      "path": "/work/1.html"
+    },
+    {
+      "key": "2",
+      "label": "2",
+      "path": "/work/2.html"
+    },
+    {
+      "key": "3",
+      "label": "3",
+      "path": "/work/3.html"
+    },
+    {
+      "key": "4",
+      "label": "4",
+      "path": "/work/4.html"
+    }
+  ]
+}

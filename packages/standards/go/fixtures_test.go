@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,6 +41,9 @@ const bodiesFixturesDirectory = "bodies"
 
 // contractsFixturesDirectory holds fixtures for contracts, which are documents and have no Go types.
 const contractsFixturesDirectory = "contracts"
+
+// toolsFixturesDirectory holds fixtures for tools, which are inputs and outputs and have no Go types.
+const toolsFixturesDirectory = "tools"
 
 // localPathsFixturesDirectory holds the text cases mission_local_paths_test.go reads, not messages.
 const localPathsFixturesDirectory = "local-paths"
@@ -77,9 +81,17 @@ func TestFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	skipped := []string{
+		mailboxFixturesDirectory,
+		bodiesFixturesDirectory,
+		contractsFixturesDirectory,
+		toolsFixturesDirectory,
+		localPathsFixturesDirectory,
+	}
+
 	for _, directory := range directories {
 		name := directory.Name()
-		if name == mailboxFixturesDirectory || name == bodiesFixturesDirectory || name == contractsFixturesDirectory || name == localPathsFixturesDirectory {
+		if slices.Contains(skipped, name) {
 			continue
 		}
 		decoder, ok := decoders()[name]
