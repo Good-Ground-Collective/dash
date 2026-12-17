@@ -163,6 +163,14 @@ export class InMemoryArtifacts implements Artifacts {
     });
   }
 
+  /** Sets the time the version was recorded. */
+  stampVersion(versionId: string, at: Date): void {
+    const existing = this.versionRecords.find(({ id }) => id === versionId);
+    if (existing !== undefined) {
+      this.replace(existing, { createdAt: at });
+    }
+  }
+
   async markVerdictDelivered(props: { versionId: string }): Promise<boolean> {
     const existing = this.versionRecords.find(
       ({ id }) => id === props.versionId,

@@ -2,6 +2,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { ArtifactCommentsRoutes } from '#src/artifacts/exposures/artifact-comments-routes/artifact-comments-routes.ts';
+import { ArtifactLibraryRoutes } from '#src/artifacts/exposures/artifact-library-routes/artifact-library-routes.ts';
+import {
+  type ArtifactLibrary,
+  DrizzleArtifactLibrary,
+} from '#src/artifacts/repositories/artifact-library/artifact-library.ts';
 import { ArtifactOriginRoutes } from '#src/artifacts/exposures/artifact-origin-routes/artifact-origin-routes.ts';
 import {
   type ArtifactOriginVersions,
@@ -50,6 +55,7 @@ const artifactsModulePropsSchema = z.object({
   commenting: z.custom<ArtifactCommenting>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   originVersions: z.custom<ArtifactOriginVersions>(),
+  library: z.custom<ArtifactLibrary>(),
   store: z
     .custom<ObjectStore>()
     .nullable()
@@ -65,7 +71,7 @@ const artifactsModulePropsSchema = z.object({
 });
 
 /**
- * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
+ * Artifacts agents hand Dash: their versions, content objects and renders, and the object store the content lives in. It serves the comments a signed-in person makes on their agents' artifacts and lists and reads those artifacts for them, tells the artifact origin which accepted versions it may serve, and holds what the features built on it read and write through. While artifact storage is configured, `PUT /api/agents/:reporterName/artifacts/:sha256` takes the content a forwarder uploads before it posts the `agent.artifact` that names it, and `HEAD` on the same path says whether Dash already holds it.
  */
 export class ArtifactsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -99,12 +105,19 @@ export class ArtifactsModule implements HttpModule {
       commenting: props.commenting,
       identity: props.identity,
     });
+    const libraryRoutes = new ArtifactLibraryRoutes({
+      library: props.library,
+      comments: props.comments,
+      identity: props.identity,
+      thumbnailOrigin: props.origin,
+    });
     const originRoutes = new ArtifactOriginRoutes({
       authentication: props.authentication,
       versions: props.originVersions,
     });
     this.plugin = async (app) => {
       commentRoutes.register(app);
+      libraryRoutes.register(app);
       uploadRoutes?.register(app);
       originRoutes.register(app);
     };
@@ -121,6 +134,7 @@ export class ArtifactsModule implements HttpModule {
     const comments = new DrizzleArtifactComments({ database });
     return new ArtifactsModule({
       originVersions: new DrizzleArtifactOriginVersions({ database }),
+      library: new DrizzleArtifactLibrary({ database }),
       authentication: props.auth.agentAuthentication,
       objects: new DrizzleArtifactObjects({ database }),
       artifacts: new PublishingArtifacts({
