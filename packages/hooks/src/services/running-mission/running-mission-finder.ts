@@ -11,7 +11,6 @@ const runningMissionFinderPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
   dashRecords: z.custom<MissionScopeStore>(),
   log: z.custom<HookLog>(),
-  now: z.custom<() => Date>().default(() => () => new Date()),
 });
 
 export type RunningMissionFinderProps = z.input<
@@ -70,6 +69,8 @@ export class FlightRulesRunningMissionFinder implements RunningMissionFinder {
       }
     }
 
+    this.reportMissing(sessionId);
+
     return undefined;
   }
 
@@ -102,24 +103,44 @@ export class FlightRulesRunningMissionFinder implements RunningMissionFinder {
   private async findInDashRecord(
     sessionId: string,
   ): Promise<RunningMission | undefined> {
-    const record = await this.props.dashRecords.find(sessionId);
+    const lookup = await this.props.dashRecords.lookup(sessionId);
 
-    return record === undefined
-      ? undefined
-      : {
-          sessionId: record.sessionId,
-          harness: record.harness,
-          scope: record.kind,
-          id: record.id,
-          startedAt: record.startedAt,
-        };
+    if (lookup.outcome === 'absent') {
+      this.reportMissing(sessionId);
+
+      return undefined;
+    }
+
+    if (lookup.outcome === 'unreadable') {
+      this.report(lookup.cause);
+
+      return undefined;
+    }
+
+    const record = lookup.scope;
+
+    return {
+      sessionId: record.sessionId,
+      harness: record.harness,
+      scope: record.kind,
+      id: record.id,
+      startedAt: record.startedAt,
+    };
+  }
+
+  private reportMissing(sessionId: string): void {
+    this.props.log.notice({
+      event: 'running-mission',
+      message: `No mission record for session ${sessionId}`,
+      now: new Date(),
+    });
   }
 
   private report(cause: unknown): void {
     this.props.log.failure({
       event: 'running-mission',
       cause,
-      now: this.props.now(),
+      now: new Date(),
     });
   }
 }

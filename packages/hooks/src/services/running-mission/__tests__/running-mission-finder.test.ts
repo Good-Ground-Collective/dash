@@ -8,17 +8,21 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import { FileSessionLedger } from '#src/services/session-ledger/session-ledger.js';
 import { FlightRulesMarkerReader } from '#src/services/running-mission/flight-rules-marker-reader.js';
 import { FlightRulesRunningMissionFinder } from '#src/services/running-mission/running-mission-finder.js';
 
 class RecordingLog implements HookLog {
   readonly failures: unknown[] = [];
+  readonly notices: string[] = [];
 
   failure(props: { cause: unknown }): void {
     this.failures.push(props.cause);
   }
 
-  notice(): void {}
+  notice(props: { message: string }): void {
+    this.notices.push(props.message);
+  }
 }
 
 const sessionId = 'fb8583e4-97fb-4c10-83a9-5decbb6e3fe9';
@@ -67,6 +71,13 @@ class Fixture {
         consecutiveBlocks: 0,
         ...overrides,
       }),
+    );
+  }
+
+  static dashRecordFile(): string {
+    return path.join(
+      config.missionsDirectory,
+      `${FileSessionLedger.fileStem(sessionId)}.json`,
     );
   }
 
@@ -133,6 +144,7 @@ describe('FlightRulesRunningMissionFinder reading flight-rules markers', () => {
 
     expect(await service.find(sessionId)).toBeUndefined();
     expect(log.failures).toEqual([]);
+    expect(log.notices).toHaveLength(1);
   });
 
   it('does not report a session that never started a mission while another does', async () => {
@@ -203,6 +215,7 @@ describe('FlightRulesRunningMissionFinder reading damaged markers', () => {
 
       expect(await service.find(sessionId)).toBeUndefined();
       expect(log.failures).toHaveLength(1);
+      expect(log.notices).toEqual([]);
     },
   );
 
@@ -228,11 +241,58 @@ describe('FlightRulesRunningMissionFinder without flight-rules markers', () => {
     });
   });
 
-  it('reports nothing when neither exists', async () => {
+  it('reports nothing, with one notice and no failure, when neither exists', async () => {
     expect(await service.find(sessionId)).toBeUndefined();
     expect(log.failures).toEqual([]);
+    expect(log.notices).toHaveLength(1);
+  });
+});
+
+describe('FlightRulesRunningMissionFinder reading a damaged Dash record', () => {
+  it.each([
+    ['not JSON', 'oops'],
+    ['failing the schema', JSON.stringify({ sessionId })],
+    [
+      'naming another session',
+      JSON.stringify({
+        sessionId: 'someone-else',
+        harness: 'claude-code',
+        kind: 'epic',
+        id: '1',
+        cwd: '/work',
+        startedAt: '2026-12-06T14:00:00.000Z',
+      }),
+    ],
+  ])(
+    'treats a Dash record %s as no mission and logs one failure',
+    async (_name, text) => {
+      await Fixture.recordDashMission('1');
+      await writeFile(Fixture.dashRecordFile(), text);
+
+      expect(await service.find(sessionId)).toBeUndefined();
+      expect(log.failures).toHaveLength(1);
+      expect(log.notices).toEqual([]);
+    },
+  );
+
+  it('treats an unreadable Dash record as no mission and logs one failure', async () => {
+    await Fixture.recordDashMission('1');
+    await chmod(Fixture.dashRecordFile(), 0o000);
+
+    expect(await service.find(sessionId)).toBeUndefined();
+    expect(log.failures).toHaveLength(1);
+    expect(log.notices).toEqual([]);
   });
 
+  it('still skips a damaged Dash record silently when listing', async () => {
+    await Fixture.recordDashMission('1');
+    await writeFile(Fixture.dashRecordFile(), 'oops');
+
+    expect(await store.list()).toEqual([]);
+  });
+});
+
+describe('FlightRulesRunningMissionFinder with an unpointed config', () => {
   it('uses Dash’s record when the config does not point at flight-rules', async () => {
     const unpointed = new HooksConfig({
       stateDirectory: path.join(root, 'state'),

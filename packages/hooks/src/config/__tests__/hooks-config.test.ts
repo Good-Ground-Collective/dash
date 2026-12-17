@@ -46,6 +46,48 @@ describe('HooksConfig.fromEnvironment state directory', () => {
   });
 });
 
+describe('HooksConfig.fromEnvironment flight-rules marker folders', () => {
+  it('reads the markers folder from an absolute FLIGHT_RULES_HOME', () => {
+    const config = HooksConfig.fromEnvironment({
+      FLIGHT_RULES_HOME: '/fr',
+    });
+
+    expect(config.flightRulesMarkersDirectory).toBe(
+      path.join('/fr', 'missions', 'markers'),
+    );
+  });
+
+  it('ignores a relative FLIGHT_RULES_HOME', () => {
+    const config = HooksConfig.fromEnvironment({
+      FLIGHT_RULES_HOME: 'fr',
+    });
+
+    expect(config.flightRulesMarkersDirectory).toBe(
+      path.join(homedir(), '.flight-rules', 'missions', 'markers'),
+    );
+  });
+
+  it('defaults the markers folder to ~/.flight-rules', () => {
+    expect(HooksConfig.fromEnvironment({}).flightRulesMarkersDirectory).toBe(
+      path.join(homedir(), '.flight-rules', 'missions', 'markers'),
+    );
+  });
+
+  it('finds the older folder under an absolute XDG_STATE_HOME', () => {
+    const config = HooksConfig.fromEnvironment({ XDG_STATE_HOME: '/xdg' });
+
+    expect(config.flightRulesLegacyMarkersDirectory).toBe(
+      path.join('/xdg', 'flight-rules', 'missions'),
+    );
+  });
+
+  it('finds the older folder under ~/.local/state without XDG_STATE_HOME', () => {
+    expect(
+      HooksConfig.fromEnvironment({}).flightRulesLegacyMarkersDirectory,
+    ).toBe(path.join(homedir(), '.local', 'state', 'flight-rules', 'missions'));
+  });
+});
+
 describe('HooksConfig.fromEnvironment outbox retention', () => {
   it.each([
     ['3', 3],
