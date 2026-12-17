@@ -156,7 +156,7 @@ describe('mailboxQuestionSchema refusing the rules across a question', () => {
 
     expect(SharedRuleIssues.of(message)).toEqual([
       {
-        path: 'payload.artifacts',
+        path: 'payload.artifacts.1.artifactId',
         message: `Artifact ${unlistedArtifact} is listed more than once.`,
       },
     ]);

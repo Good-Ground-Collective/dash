@@ -73,7 +73,7 @@ describe('QuestionCheck artifacts', () => {
 
     expect(AgentQuestionCheck.problems(content)).toEqual([
       {
-        path: 'artifacts',
+        path: 'artifacts.1.artifactId',
         message: `Artifact ${firstArtifact} is listed more than once.`,
       },
     ]);
@@ -154,7 +154,7 @@ describe('QuestionCheck repeats and "Other"', () => {
       AgentQuestionCheck.problems(Questions.labelled('Tabs', 'Tabs', 'Tabs')),
     ).toEqual([
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.1.label',
         message: 'Question 1: the option “Tabs” is listed more than once.',
       },
     ]);
@@ -178,7 +178,7 @@ describe('QuestionCheck repeats and "Other"', () => {
         AgentQuestionCheck.problems(Questions.labelled('Tabs', label)),
       ).toEqual([
         {
-          path: 'questions.0.options',
+          path: 'questions.0.options.1.label',
           message: `Question 1: the option “${label}” is not allowed, because free text is always offered as “Other”.`,
         },
       ]);
@@ -200,7 +200,7 @@ describe('QuestionCheck reporting', () => {
 
     expect(AgentQuestionCheck.problems(content)).toEqual([
       {
-        path: 'artifacts',
+        path: 'artifacts.1.artifactId',
         message: `Artifact ${firstArtifact} is listed more than once.`,
       },
       {
@@ -209,16 +209,16 @@ describe('QuestionCheck reporting', () => {
           'Question 1: the recommended answer “Nothing” is not one of its options.',
       },
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.1.label',
         message: 'Question 1: the option “Other” is listed more than once.',
       },
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.0.label',
         message:
           'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
       },
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.1.label',
         message:
           'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
       },
@@ -233,16 +233,16 @@ describe('QuestionCheck reporting', () => {
     );
     expect(AgentQuestionCheck.repeatsAndOtherOptionProblems(content)).toEqual([
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.1.label',
         message: 'Question 1: the option “Other” is listed more than once.',
       },
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.0.label',
         message:
           'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
       },
       {
-        path: 'questions.0.options',
+        path: 'questions.0.options.1.label',
         message:
           'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
       },

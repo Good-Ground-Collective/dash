@@ -9,7 +9,7 @@ export type QuestionCheckInput = Pick<
   'questions' | 'artifacts'
 >;
 
-type CheckedQuestion = QuestionCheckInput['questions'][number];
+type QuestionToCheck = QuestionCheckInput['questions'][number];
 
 /** The rules across the fields of a question that its schema can't state. Paths are relative to the `agent.question` payload. */
 export class AgentQuestionCheck {
@@ -60,22 +60,22 @@ export class AgentQuestionCheck {
     const reported = new Set<string>();
     const problems: FieldProblem[] = [];
 
-    for (const { artifactId } of content.artifacts ?? []) {
+    (content.artifacts ?? []).forEach(({ artifactId }, artifactIndex) => {
       if (seen.has(artifactId) && !reported.has(artifactId)) {
         reported.add(artifactId);
         problems.push({
-          path: 'artifacts',
+          path: `artifacts.${artifactIndex}.artifactId`,
           message: `Artifact ${artifactId} is listed more than once.`,
         });
       }
       seen.add(artifactId);
-    }
+    });
 
     return problems;
   }
 
   private static recommendedProblems(
-    question: CheckedQuestion,
+    question: QuestionToCheck,
     index: number,
   ): FieldProblem[] {
     const { recommended, options } = question;
@@ -95,7 +95,7 @@ export class AgentQuestionCheck {
   }
 
   private static variantProblems(
-    question: CheckedQuestion,
+    question: QuestionToCheck,
     index: number,
     listed: ReadonlySet<string>,
   ): FieldProblem[] {
@@ -134,39 +134,40 @@ export class AgentQuestionCheck {
   }
 
   private static repeatedLabels(
-    question: CheckedQuestion,
+    question: QuestionToCheck,
     index: number,
   ): FieldProblem[] {
     const seen = new Set<string>();
     const reported = new Set<string>();
     const problems: FieldProblem[] = [];
 
-    for (const { label } of question.options) {
+    question.options.forEach(({ label }, optionIndex) => {
       if (seen.has(label) && !reported.has(label)) {
         reported.add(label);
         problems.push({
-          path: `questions.${index}.options`,
+          path: `questions.${index}.options.${optionIndex}.label`,
           message: `Question ${index + 1}: the option “${label}” is listed more than once.`,
         });
       }
       seen.add(label);
-    }
+    });
 
     return problems;
   }
 
   private static otherOptions(
-    question: CheckedQuestion,
+    question: QuestionToCheck,
     index: number,
   ): FieldProblem[] {
-    return question.options
-      .filter(
-        ({ label }) =>
-          label.trim().toLowerCase() === AgentQuestionCheck.OTHER_LABEL,
-      )
-      .map(({ label }) => ({
-        path: `questions.${index}.options`,
-        message: `Question ${index + 1}: the option “${label}” is not allowed, because free text is always offered as “Other”.`,
-      }));
+    return question.options.flatMap(({ label }, optionIndex) =>
+      label.trim().toLowerCase() === AgentQuestionCheck.OTHER_LABEL
+        ? [
+            {
+              path: `questions.${index}.options.${optionIndex}.label`,
+              message: `Question ${index + 1}: the option “${label}” is not allowed, because free text is always offered as “Other”.`,
+            },
+          ]
+        : [],
+    );
   }
 }
