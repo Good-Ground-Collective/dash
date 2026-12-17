@@ -225,7 +225,15 @@ export class PluginLauncherSandbox {
     });
   }
 
-  /** The process IDs of every `sleep` the launchers started. */
+  /** Waits until the tool launchers have paused `count` times in all, which is `count` looks for an install. */
+  async waitForLauncherPolls(count: number): Promise<void> {
+    await this.waitUntil(
+      `${count} tool launcher polls`,
+      async () => (await this.sleepPids()).length >= count,
+    );
+  }
+
+  /** The process IDs of the `sleep`s the launchers started, to check that none outlived its launcher. */
   async sleepPids(): Promise<number[]> {
     return (await this.readLines(`${this.record}.sleeps`)).map((line) =>
       Number(line.split(' ')[0]),
@@ -244,7 +252,6 @@ export class PluginLauncherSandbox {
     return { pid, parentPid };
   }
 
-  /** The signals the stub `dash-hooks mcp` caught. */
   async receivedSignals(): Promise<string[]> {
     return this.readLines(`${this.record}.signals`);
   }

@@ -55,10 +55,10 @@ The server starts through `scripts/dash-mcp.sh`, not the hook launcher, because 
 - **It waits and never installs.** It polls for an install inside the pinned range, for up to 25 seconds (`DASH_MCP_WAIT_SECONDS` shortens it, for tests; it takes a whole number from 0 to 25, and anything else means 25), because Claude Code stops a server that takes 30. The `SessionStart` hook does the installing, on a first install and when the pin goes up. The launcher takes no part in it, because the hook gives up when another process holds `install.lock`, and its session would then run without the new install.
 - **It never starts an old install.** An install below the pin may be too old to have the tools, so the launcher keeps waiting for the new one to be swapped in.
 - **It becomes the server.** Once an install is ready it replaces itself with `dash-hooks mcp` (`exec`), so Claude Code's signals and its parent process ID reach the server. Until then it reads nothing from stdin, so the client's first message is waiting for the server. It writes nothing to stdout except the server's own output, and its other messages go to stderr.
-- **If the wait runs out,** it exits 1 after printing to stderr, and adding to `install.log`, that the install was not ready and that Reconnect in `/mcp` starts the tools. Claude Code then skips the server for 15 minutes, in every session and folder, even after the install has finished. Reconnect in `/mcp` starts it at once in the current session.
+- **If the wait runs out,** it exits 1 after printing to stderr, and adding to `install.log`, that the install was not ready and that Reconnect in `/mcp` starts the tools once an install has succeeded. Claude Code then skips the server for 15 minutes, in every session and folder, even after the install has finished. Once an install has succeeded, Reconnect in `/mcp` starts it at once in the current session.
 - **Without `CLAUDE_PLUGIN_ROOT` or `CLAUDE_PLUGIN_DATA`,** which Claude Code gives a plugin's server, it exits 1 with a message saying both must be set.
 
-If the server did not start, agents still ask through the mailbox, which the `dash-artifacts` skill teaches.
+If the server did not start, an agent looks once for the tools and then asks through the mailbox, which the `dash-artifacts` skill teaches. An agent type with its own tool list returns its question to the agent that started it.
 
 ## Questions routed to Dash
 

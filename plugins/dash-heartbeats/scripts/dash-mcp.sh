@@ -4,12 +4,13 @@ exec 3>&1 1>&2
 
 root=${CLAUDE_PLUGIN_ROOT:-}
 data=${CLAUDE_PLUGIN_DATA:-}
+configured_data=$data
 if [ -z "$root" ] || [ -z "$data" ]; then
   echo "dash-mcp: CLAUDE_PLUGIN_ROOT and CLAUDE_PLUGIN_DATA must both be set; Claude Code sets them for the server of a plugin" >&2
   exit 1
 fi
 if ! mkdir -p "$data" || ! data=$(cd "$data" && pwd -P); then
-  echo "dash-mcp: cannot use the plugin data folder $data" >&2
+  echo "dash-mcp: cannot use the plugin data folder $configured_data" >&2
   exit 1
 fi
 
@@ -23,13 +24,19 @@ case "$wait_seconds" in
 esac
 current="$data/current"
 
+failed_install=
+
 find_ready_install() {
   active=$(active_install "$current" "$data")
-  [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ] && satisfies_pin "$root" "$active"
+  [ -n "$active" ] && [ -x "$active/node_modules/.bin/dash-hooks" ] || return 1
+  [ "$active" != "$failed_install" ] || return 1
+  satisfies_pin "$root" "$active" && return 0
+  failed_install=$active
+  return 1
 }
 
 report_install_not_ready() {
-  message="dash-mcp: the Dash tools did not start because the plugin's dash-hooks install was not ready after $wait_seconds seconds. Reconnect in /mcp starts them once the install has finished. install.log in $data says how the install went."
+  message="dash-mcp: the Dash tools did not start because the plugin's dash-hooks install was not ready after $wait_seconds seconds. Reconnect in /mcp starts them once an install has succeeded. install.log in $data says how the install went."
   printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$message" >>"$data/install.log" 2>/dev/null
   echo "$message" >&2
 }

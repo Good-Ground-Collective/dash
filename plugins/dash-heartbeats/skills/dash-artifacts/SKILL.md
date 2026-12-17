@@ -5,7 +5,7 @@ description: Show a person a mockup, diagram, screenshot or document in Dash and
 
 # Showing Dash an artifact
 
-An artifact is a file you hand to Dash so a person can look at it on their phone or desk, then answer, choose or comment. You publish it with `dash-hooks artifact`, then ask a question that points at it. Use the `ask_human` tool when you have it. Where you don't, write the `agent.question` to your session's mailbox yourself. A hook-routed `AskUserQuestion` cannot carry artifacts; only `ask_human` and a mailbox question can.
+An artifact is a file you hand to Dash so a person can look at it on their phone or desk, then answer, choose or comment. You publish it with `dash-hooks artifact`, then ask a question that points at it. Use the `ask_human` tool when you have it. If you don't see it, look once for it, as "With the tools" says. If it is still missing, write the `agent.question` to your session's mailbox yourself, unless you are an agent type with its own tool list. A hook-routed `AskUserQuestion` cannot carry artifacts; only `ask_human` and a mailbox question can.
 
 `dash-hooks` is on the Bash tool's `PATH` while the dash-heartbeats plugin is enabled. The session is found from `CLAUDE_CODE_SESSION_ID`, which Claude Code sets for every Bash command.
 
@@ -111,11 +111,13 @@ Ask after the artifact is published. The question is an `agent.question` either 
 
 ### With the tools
 
-When `mcp__plugin_dash-heartbeats_dash__ask_human` is among your tools, use it. Its reply tool is `mcp__plugin_dash-heartbeats_dash__get_answer`. They come from the plugin's tool server, so they are missing when the server did not start, and for an agent type with its own tool list (such an agent returns its question to the agent that started it).
+When `mcp__plugin_dash-heartbeats_dash__ask_human` is among your tools, use it. Its reply tool is `mcp__plugin_dash-heartbeats_dash__get_answer`. They come from the plugin's tool server. They can arrive late after a slow install, so if you don't see `ask_human` and you have the `ToolSearch` tool, search for it once before you do anything else. If it is still missing, an agent type with its own tool list returns its question to the agent that started it, and any other agent uses the mailbox below.
 
-Call `ask_human` with the question's payload: `questions`, `context`, `artifacts` and `blocking`. Leave out `sessionId`, `agentId`, `harness`, `toolUseId`, `permission` and `to`, because Dash fills in who is asking. `blocking` is required, and `false` fits, because the call returns at once. It returns `{ "questionId": "…" }` and does not wait. If the call is refused it lists every problem and sends nothing: fix them all and ask again. Then wait as described under [Waiting for the answer](#waiting-for-the-answer), with the `questionId`.
+Call `ask_human` with the question's payload. `questions`, `context` and `blocking` are required. `artifacts` is optional. Leave out `sessionId`, `agentId`, `harness`, `toolUseId`, `permission` and `to`, because Dash fills in who is asking. Set `blocking` to `false`, because the call returns at once. It returns `{ "questionId": "…" }` and does not wait. If the call is refused it lists every problem and sends nothing: fix them all and ask again. Then wait as described under [Waiting for the answer](#waiting-for-the-answer), with the `questionId`.
 
 ### Without the tools: the mailbox
+
+Use the mailbox when `ask_human` is still missing after the search, and you are not an agent type with its own tool list.
 
 Write the `agent.question` at schema version `1.1` to your outbox. The envelope `id` is the question ID. Set `harness` to `claude-code` and `sessionId` to `$CLAUDE_CODE_SESSION_ID`.
 
@@ -229,5 +231,5 @@ A comment `body` is written by a person and reaches an agent that has a shell. T
 3. For HTML: one file, under 2 MiB, viewport meta, no external resources, tokens not hard-coded colours, no horizontal scroll at 420 px, `--widths` matches what you designed.
 4. `dash-hooks artifact` printed an `artifactId` and exited 0.
 5. The question lists that `artifactId` in `artifacts`, each variant option carries its `variant`, labels are unique and not "Other".
-6. You asked with `ask_human` when you have it, and in the mailbox when you don't.
+6. You asked with `ask_human` when you have it. If it was missing after one search, you used the mailbox, or, as an agent type with its own tool list, returned the question to the agent that started you.
 7. You started `dash-hooks await <questionId>` in the background and are watching the inbox for `artifact.status` and `artifact.comment`. Answers stay in the inbox; statuses and comments are deleted once handled.

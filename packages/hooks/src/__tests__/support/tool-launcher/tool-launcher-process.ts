@@ -57,7 +57,6 @@ export class ToolLauncherProcess {
     return this.child.pid;
   }
 
-  /** Sends `text` to the launcher's stdin. */
   write(text: string): void {
     this.child.stdin?.write(text);
   }
@@ -67,7 +66,6 @@ export class ToolLauncherProcess {
     this.child.stdin?.end();
   }
 
-  /** Sends `signal` to the launcher process itself. */
   signal(signal: NodeJS.Signals): void {
     this.child.kill(signal);
   }

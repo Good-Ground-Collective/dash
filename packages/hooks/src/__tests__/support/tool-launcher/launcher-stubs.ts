@@ -5,16 +5,16 @@ export class LauncherStubs {
 printf '%s\\n' "$*" >> "$STUB_RECORD"
 printf '%s\\n' "$0" >> "$STUB_RECORD.invoked"
 if [ "$1" = mcp ]; then
-  printf '%s %s\\n' "$$" "$PPID" > "$STUB_RECORD.server"
   exec 3<&0
   cat <&3 &
   reader=$!
   trap 'printf "%s\\n" TERM >> "$STUB_RECORD.signals"; kill "$reader"; exit 0' TERM
+  printf '%s %s\\n' "$$" "$PPID" > "$STUB_RECORD.server"
   wait "$reader"
 fi
 `;
 
-  /** A `sleep` that records its process ID, so a test can tell whether a launcher left one behind. */
+  /** A `sleep` that records two process IDs: its own, so a test can tell whether a sleep was left behind, and its parent's, the launcher that is waiting, which `waitForLauncherWaiting` counts. */
   static readonly SLEEP = `#!/bin/sh
 printf '%s %s\\n' "$$" "$PPID" >> "$STUB_RECORD.sleeps"
 exec /bin/sleep "$@"
