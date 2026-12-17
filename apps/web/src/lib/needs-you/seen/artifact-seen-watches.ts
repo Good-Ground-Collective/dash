@@ -23,7 +23,7 @@ export class ArtifactSeenWatches {
     this.dismiss = props.dismiss;
   }
 
-  /** Starts watching `artifactId`, asking at once for the cards `items` holds. The returned function ends the watch. */
+  /** Starts watching `artifactId`, asking at once for its cards in `items`. The returned function ends the watch. */
   watch(props: {
     artifactId: string;
     items: readonly NeedsYouItem[];
@@ -39,7 +39,7 @@ export class ArtifactSeenWatches {
     };
   }
 
-  /** Asks for the cards of `items` that no watch has asked for yet. */
+  /** Has each running watch ask for the cards in `items` of its own artifact that this watch hasn't asked for yet. */
   listChanged(items: readonly NeedsYouItem[]): void {
     for (const watch of this.watches) this.request({ watch, items });
   }
