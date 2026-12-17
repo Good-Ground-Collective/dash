@@ -111,7 +111,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  await chmod(path.dirname(Fixture.markers()), 0o700).catch(() => undefined);
   await chmod(Fixture.markers(), 0o700).catch(() => undefined);
+  await chmod(Fixture.dashRecordFile(), 0o600).catch(() => undefined);
   await rm(root, { recursive: true, force: true });
 });
 
@@ -151,12 +153,6 @@ describe('FlightRulesRunningMissionFinder reading flight-rules markers', () => {
     await Fixture.writeMarker(Fixture.markers());
 
     expect(await service.find('other-session')).toBeUndefined();
-  });
-
-  it('counts a subagent as its parent session, since its payload carries the parent’s id', async () => {
-    await Fixture.writeMarker(Fixture.markers());
-
-    expect((await service.find(sessionId))?.id).toBe('352');
   });
 
   it('finds a marker for a session id with characters flight-rules replaces', async () => {
@@ -219,13 +215,46 @@ describe('FlightRulesRunningMissionFinder reading damaged markers', () => {
     },
   );
 
-  it('treats an unreadable marker as no mission and logs it', async () => {
-    await Fixture.writeMarker(Fixture.markers());
-    await chmod(Fixture.markerFile(), 0o000);
+  it('treats a damaged marker in the older folder, with no new folder, as no mission and logs one failure', async () => {
+    await mkdir(Fixture.legacy(), { recursive: true });
+    await writeFile(
+      path.join(
+        Fixture.legacy(),
+        FlightRulesMarkerReader.fileName({ harness: 'claude-code', sessionId }),
+      ),
+      'oops',
+    );
 
     expect(await service.find(sessionId)).toBeUndefined();
-    expect(log.failures.length).toBeGreaterThan(0);
+    expect(log.failures).toHaveLength(1);
+    expect(log.notices).toEqual([]);
   });
+});
+
+describe('FlightRulesRunningMissionFinder reading unreadable markers', () => {
+  it.skipIf(process.getuid?.() === 0)(
+    'treats an unreadable marker as no mission and logs it',
+    async () => {
+      await Fixture.writeMarker(Fixture.markers());
+      await chmod(Fixture.markerFile(), 0o000);
+
+      expect(await service.find(sessionId)).toBeUndefined();
+      expect(log.failures.length).toBeGreaterThan(0);
+    },
+  );
+
+  it.skipIf(process.getuid?.() === 0)(
+    'treats a folder that cannot be inspected as no mission and logs one failure',
+    async () => {
+      await mkdir(Fixture.markers(), { recursive: true });
+      await Fixture.recordDashMission('1');
+      await chmod(path.dirname(Fixture.markers()), 0o000);
+
+      expect(await service.find(sessionId)).toBeUndefined();
+      expect(log.failures).toHaveLength(1);
+      expect(log.notices).toEqual([]);
+    },
+  );
 });
 
 describe('FlightRulesRunningMissionFinder without flight-rules markers', () => {
@@ -275,14 +304,17 @@ describe('FlightRulesRunningMissionFinder reading a damaged Dash record', () => 
     },
   );
 
-  it('treats an unreadable Dash record as no mission and logs one failure', async () => {
-    await Fixture.recordDashMission('1');
-    await chmod(Fixture.dashRecordFile(), 0o000);
+  it.skipIf(process.getuid?.() === 0)(
+    'treats an unreadable Dash record as no mission and logs one failure',
+    async () => {
+      await Fixture.recordDashMission('1');
+      await chmod(Fixture.dashRecordFile(), 0o000);
 
-    expect(await service.find(sessionId)).toBeUndefined();
-    expect(log.failures).toHaveLength(1);
-    expect(log.notices).toEqual([]);
-  });
+      expect(await service.find(sessionId)).toBeUndefined();
+      expect(log.failures).toHaveLength(1);
+      expect(log.notices).toEqual([]);
+    },
+  );
 
   it('still skips a damaged Dash record silently when listing', async () => {
     await Fixture.recordDashMission('1');

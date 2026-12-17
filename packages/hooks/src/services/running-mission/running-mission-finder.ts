@@ -28,7 +28,8 @@ const harnesses = hookHarnessSchema.options;
 /**
  * A `RunningMissionFinder` that trusts flight-rules' own marker whenever its folder exists, so a
  * resumed or compacted session is still found and a completed mission is not. Dash's record answers
- * only where flight-rules keeps no markers. It writes nothing.
+ * only where flight-rules keeps no markers. It writes nothing. A subagent's hook payload carries its
+ * parent's session ID, so looking up by session ID finds the parent's mission.
  */
 export class FlightRulesRunningMissionFinder implements RunningMissionFinder {
   private readonly props: z.output<typeof runningMissionFinderPropsSchema>;

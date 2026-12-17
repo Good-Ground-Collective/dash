@@ -1,34 +1,14 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { z } from 'zod';
+import { flightRulesMarkerSchema } from '#src/services/running-mission/flight-rules-marker.js';
+import { type MarkerLookup } from '#src/services/running-mission/marker-lookup.js';
+import { runningMissionSchema } from '#src/services/running-mission/running-mission.js';
 
-import { hookHarnessSchema } from '#src/contracts/hook-harness.js';
-import { jsonLineSchema } from '#src/contracts/json-line.js';
-import { missionKindSchema } from '#src/services/mission-scope/mission-scope-record.js';
-import {
-  type RunningMission,
-  runningMissionSchema,
-} from '#src/services/running-mission/running-mission.js';
-
-const markerSchema = jsonLineSchema.pipe(
-  z.object({
-    v: z.literal(1),
-    harness: hookHarnessSchema,
-    sessionId: z.string().min(1),
-    scope: missionKindSchema,
-    id: z.string().min(1),
-    startedAt: z.string().min(1),
-  }),
-);
-
-/** What looking for one session's marker in one folder found. */
-export type MarkerLookup =
-  | { outcome: 'absent' }
-  | { outcome: 'found'; mission: RunningMission }
-  | { outcome: 'unreadable'; cause: unknown };
-
-/** Reads the per-session marker files flight-rules documents in `docs/mission-stop-hook.md`. It never writes. */
+/**
+ * Reads the per-session marker files flight-rules documents in `docs/mission-stop-hook.md`. It never writes.
+ * A marker whose scope isn't one Dash knows is treated as damaged: no mission, logged as a failure.
+ */
 export class FlightRulesMarkerReader {
   /** Whether the folder exists; a folder that can't be inspected counts as unreadable, not as missing. */
   async folderExists(
@@ -62,7 +42,7 @@ export class FlightRulesMarkerReader {
         : { outcome: 'unreadable', cause };
     }
 
-    const parsed = markerSchema.safeParse(text);
+    const parsed = flightRulesMarkerSchema.safeParse(text);
 
     if (!parsed.success) {
       return { outcome: 'unreadable', cause: parsed.error };
