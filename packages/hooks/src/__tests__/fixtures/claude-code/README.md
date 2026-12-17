@@ -25,9 +25,11 @@ The design holds. Four results need care: a failed start, plan mode, agents with
 - **A failed start is remembered for 15 minutes.** The server was still skipped 5 and 10 minutes after one failure, although the install had finished, and it connected at 16. A new plugin version didn't clear it. Changing the server's entry in `.mcp.json` did. Reconnect in `/mcp` fixes the current session.
 - **Claude Code gives up after 30 seconds.** It stops the server with SIGTERM, and that counts as a failed start too.
 - **Agents stop when a reply isn't ready.** They checked `get_answer` once or twice, said they were waiting, and ended the turn. Nothing wakes them later, so `ask_human` has to tell them to start a background wait.
+- **Plan mode still prompts.** A hook's `allow` isn't enough there, so mark every Dash tool `readOnlyHint: true`.
+- **Agent types with their own `tools` list can't ask.** They have to return the question to the agent that started them.
 - **The terminal calls a redirect a "hook error".** The reason is shown after it, and agents understood it.
 - **`claude -p` doesn't offer `AskUserQuestion`,** so the redirect only matters in interactive sessions.
-- **The question's fields must match `AskUserQuestion`.** The fake tool had no `multiSelect`. 21 of 24 redirected questions were sent word for word, and two of the three that changed were multi-select.
+- **The question's fields must match `AskUserQuestion`.** The fake tool had no `multiSelect`. In the 24 runs with a ready reply, 21 sent the same questions word for word. Two of the three that changed were multi-select.
 
 The redirect reason that worked:
 
@@ -35,7 +37,7 @@ The redirect reason that worked:
 
 ## Payloads
 
-Session IDs, agent IDs, tool use IDs and paths are made up. Nothing else in a payload was changed, except three values in `00-server-environment.json` marked `<removed>`.
+Session IDs, agent IDs, tool use IDs and paths are made up. The fake server returned the same question ID every time, so give each capture its own before replaying several together. Nothing else in a payload was changed, except three values in `00-server-environment.json` marked `<removed>`.
 
 | Folder                | What it holds                                                                                                                          |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
