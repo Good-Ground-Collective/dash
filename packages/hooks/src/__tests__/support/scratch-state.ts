@@ -1,5 +1,5 @@
 import { mkdtempSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -177,6 +177,18 @@ export class ScratchState {
   /** Removes what `bench-daemon uninstall` removes. */
   async uninstallBenchService(): Promise<void> {
     await rm(this.config.benchServicePath, { force: true });
+  }
+
+  /**
+   * The relay lock reads a pid file older than the boot, by fake `Date` minus the uptime, as left over
+   * and not held. A test that moves fake time on would put a freshly booted machine past that, so the
+   * pid file is touched at the new fake time, as a relay that kept running on a real clock would.
+   */
+  async keepRelayLockRecent(): Promise<void> {
+    const now = new Date();
+    await utimes(this.config.relayPidPath, now, now).catch(() => {
+      return;
+    });
   }
 
   async relayLog(): Promise<string> {

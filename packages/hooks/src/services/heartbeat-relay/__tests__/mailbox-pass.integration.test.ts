@@ -62,6 +62,7 @@ describe('OutboxHeartbeatRelay idle exit with an artifact awaiting its verdict',
     expect(await TestRelay.exists(state.config.relayPidPath)).toBe(true);
 
     vi.setSystemTime(Date.now() + verdictLifetimeMs + 1);
+    await state.keepRelayLockRecent();
 
     expect(await FakeTimers.runUntil(running)).toBe('drained');
     expect(await RelayFixture.awaitingVerdicts()).toEqual([]);

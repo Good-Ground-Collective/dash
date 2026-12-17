@@ -44,4 +44,18 @@ describe('ToolServerConfig', () => {
     expect(config.sessionFor('hook-session')).toBe('hook-session');
     expect(config.sessionFor(undefined)).toBe('startup-session');
   });
+
+  it('refuses an environment that is missing or is not a record of optional strings', () => {
+    const hooks = HooksConfig.fromEnvironment(environment);
+
+    expect(() => Reflect.construct(ToolServerConfig, [{ hooks }])).toThrow();
+    expect(() =>
+      Reflect.construct(ToolServerConfig, [
+        { hooks, environment: { PORT: 80 } },
+      ]),
+    ).toThrow();
+    expect(
+      () => new ToolServerConfig({ hooks, environment: { PORT: undefined } }),
+    ).not.toThrow();
+  });
 });

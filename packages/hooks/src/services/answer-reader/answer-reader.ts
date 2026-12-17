@@ -31,23 +31,29 @@ export class AnswerReader {
   }
 
   private static answerFile(questionId: string) {
-    return jsonLineSchema
-      .pipe(agentAnswer.schema)
-      .refine(({ payload }) => payload.questionId === questionId, {
-        error: ({ input }) =>
-          `it settles question ${agentAnswer.schema.parse(input).payload.questionId}`,
-        params: { settlesAnother: true },
-      });
+    return jsonLineSchema.pipe(agentAnswer.schema).check((context) => {
+      const settled = context.value.payload.questionId;
+
+      if (settled !== questionId) {
+        context.issues.push({
+          code: 'custom',
+          input: context.value,
+          message: `it settles question ${settled}`,
+          params: { settlesAnother: true },
+        });
+      }
+    });
   }
 
   private static detail(issues: SchemaIssue[]): string {
     const [issue] = issues;
+    const params = issue?.code === 'custom' ? issue.params : undefined;
 
-    if (issue?.code === 'custom' && issue.params?.settlesAnother === true) {
+    if (issue && params?.settlesAnother === true) {
       return issue.message;
     }
 
-    return issue?.code === 'custom' && issue.message === 'Not a JSON line'
+    return params?.notJson === true
       ? 'it is not JSON'
       : 'it is not an agent.answer message';
   }

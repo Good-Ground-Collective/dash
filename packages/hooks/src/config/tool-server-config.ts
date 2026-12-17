@@ -21,7 +21,7 @@ const toolServerConfigPropsSchema = z.object({
   hooks: z.instanceof(HooksConfig),
   startupSessionId: z.string().min(1).optional(),
   environment: z
-    .custom<NodeJS.ProcessEnv>()
+    .record(z.string(), z.string().optional())
     .describe(
       "The environment the server was started with, which says where the relay's configuration is.",
     ),
@@ -54,7 +54,7 @@ export class ToolServerConfig {
     return new ToolServerConfig({
       hooks: HooksConfig.fromEnvironment(environment),
       startupSessionId: environmentSchema.parse(environment).startupSessionId,
-      environment,
+      environment: { ...environment },
     });
   }
 }
