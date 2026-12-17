@@ -38,6 +38,12 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "type": "string"
         },
+        "audience": {
+          "description": "Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. An open string: any other value is accepted and treated as `record`.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
         "kind": {
           "description": "What the artifact is. Each variant's `mediaType` must agree; consumers check this.",
           "enum": ["html", "image", "markdown", "document", "mermaid"],
@@ -49,6 +55,18 @@
             "branch": {
               "description": "The branch the agent is working on.",
               "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "epic": {
+              "description": "The epic, as a reference such as `owner/repo#12` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "initiative": {
+              "description": "The initiative, as a reference such as `owner/repo#12` or a URL.",
+              "maxLength": 512,
               "minLength": 1,
               "type": "string"
             },
@@ -174,7 +192,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.1"],
+      "examples": ["1.2"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

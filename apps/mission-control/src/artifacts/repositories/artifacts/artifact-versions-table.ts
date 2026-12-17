@@ -17,11 +17,12 @@ import type {
   ArtifactVariant,
   ArtifactWidth,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { artifactAudiences } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import { artifactVersionStatuses } from '#src/artifacts/definitions/artifact-version-statuses/artifact-version-statuses.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
 
 /**
- * Each version of an artifact, as the `agent.artifact` message that reported it described it, including its `title`, `kind` and `links`, which are null when it named none. It is deleted with its artifact.
+ * Each version of an artifact, as the `agent.artifact` message that reported it described it, including its `title`, `kind` and `links`, which are null when it named none, and its `audience`, which is `record` unless the message said `owner`. It is deleted with its artifact.
  *
  * `id` is that message's envelope id, so recording the same message again changes nothing. A version is `pending` until Dash has checked it; then it is `accepted` and may be shown, or `rejected` with the `problems` found, and it stays that way. `variants` name the content by hash, and the bytes live in `artifact_object`. `status_delivered_at` stays null until the verdict of a settled version has been written to the agent's inbox as an `artifact.status`. `verdict_delivered_at` stays null until the verdict has been told to whatever waits on the artifact, such as its question, so a verdict that failed to reach it is told again.
  */
@@ -36,6 +37,9 @@ export const artifactVersionTable = pgTable(
     title: text('title').notNull(),
     kind: text('kind').$type<ArtifactKind>().notNull(),
     links: jsonb('links').$type<ArtifactLinks>(),
+    audience: text('audience', { enum: artifactAudiences })
+      .notNull()
+      .default('record'),
     widths: text('widths').array().$type<ArtifactWidth[]>().notNull(),
     variants: jsonb('variants').$type<ArtifactVariant[]>().notNull(),
     addresses: uuid('addresses')
@@ -64,6 +68,10 @@ export const artifactVersionTable = pgTable(
     check(
       'artifact_version_kind_check',
       sql`${table.kind} in ('html', 'image', 'markdown', 'document', 'mermaid')`,
+    ),
+    check(
+      'artifact_version_audience_check',
+      sql`${table.audience} in ('owner', 'record')`,
     ),
     check(
       'artifact_version_status_check',

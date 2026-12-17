@@ -230,6 +230,7 @@ export class ArtifactGateWorld {
       title: props.title ?? 'Login screen',
       kind: props.kind ?? 'html',
       links: null,
+      audience: 'record',
       version,
       widths: ['compact', 'wide'],
       variants: ['a', 'b'].map((key) => ({

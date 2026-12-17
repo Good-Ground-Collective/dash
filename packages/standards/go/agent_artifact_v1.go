@@ -37,6 +37,11 @@ type AgentArtifactV1Payload struct {
 	// version.
 	ArtifactID string `json:"artifactId"`
 
+	// Who the artifact is for. `owner` means it was made for the owner to look at;
+	// `record` means it is kept as evidence. An open string: any other value is
+	// accepted and treated as `record`.
+	Audience *string `json:"audience,omitempty,omitzero"`
+
 	// What the artifact is. Each variant's `mediaType` must agree; consumers check
 	// this.
 	Kind AgentArtifactV1PayloadKind `json:"kind"`
@@ -103,6 +108,12 @@ type AgentArtifactV1PayloadLinks struct {
 	// The branch the agent is working on.
 	Branch *string `json:"branch,omitempty,omitzero"`
 
+	// The epic, as a reference such as `owner/repo#12` or a URL.
+	Epic *string `json:"epic,omitempty,omitzero"`
+
+	// The initiative, as a reference such as `owner/repo#12` or a URL.
+	Initiative *string `json:"initiative,omitempty,omitzero"`
+
 	// The pull request, as a reference such as `#34` or a URL.
 	PullRequest *string `json:"pullRequest,omitempty,omitzero"`
 
@@ -128,6 +139,18 @@ func (j *AgentArtifactV1PayloadLinks) UnmarshalJSON(value []byte) error {
 	}
 	if plain.Branch != nil && utf8.RuneCountInString(string(*plain.Branch)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "branch", 256)
+	}
+	if plain.Epic != nil && utf8.RuneCountInString(string(*plain.Epic)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "epic", 1)
+	}
+	if plain.Epic != nil && utf8.RuneCountInString(string(*plain.Epic)) > 512 {
+		return fmt.Errorf("field %s length: must be <= %d", "epic", 512)
+	}
+	if plain.Initiative != nil && utf8.RuneCountInString(string(*plain.Initiative)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "initiative", 1)
+	}
+	if plain.Initiative != nil && utf8.RuneCountInString(string(*plain.Initiative)) > 512 {
+		return fmt.Errorf("field %s length: must be <= %d", "initiative", 512)
 	}
 	if plain.PullRequest != nil && utf8.RuneCountInString(string(*plain.PullRequest)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "pullRequest", 1)
@@ -378,6 +401,12 @@ func (j *AgentArtifactV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if matched, _ := regexp.MatchString(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`, string(plain.ArtifactID)); !matched {
 		return fmt.Errorf("field %s pattern match: must match %s", "ArtifactID", `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
+	}
+	if plain.Audience != nil && utf8.RuneCountInString(string(*plain.Audience)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "audience", 1)
+	}
+	if plain.Audience != nil && utf8.RuneCountInString(string(*plain.Audience)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "audience", 64)
 	}
 	if utf8.RuneCountInString(string(plain.SessionID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "sessionId", 1)

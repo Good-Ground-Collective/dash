@@ -16,6 +16,7 @@ export class RecordCases {
   static define(subject: AgentQuestionRepositorySubject): void {
     RecordCases.storesOpenQuestion(subject);
     RecordCases.storesPermissionAskWhole(subject);
+    RecordCases.storesEpicLinksToAndKeepDecision(subject);
     RecordCases.answersStoredQuestionOnRepeat(subject);
     RecordCases.refusesOtherPrincipalsQuestion(subject);
     RecordCases.findsQuestionById(subject);
@@ -76,6 +77,31 @@ export class RecordCases {
           tool: 'Bash',
           command: 'pnpm test\n  --filter web',
           cwd: '/work/dash',
+        });
+      },
+    );
+  }
+
+  private static storesEpicLinksToAndKeepDecision(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      'stores the epic and initiative links, `to` and `keepDecision` of a 1.3 question',
+      subject,
+      async (repository) => {
+        const recording = {
+          ...AgentQuestionFixtures.recording(),
+          message: AgentQuestionFixtures.messageWithLinksAndKeepDecision(),
+        };
+        await repository().record(recording);
+
+        const stored = await repository().find(recording.id);
+
+        expect(stored?.message).toEqual(recording.message);
+        expect(stored?.message.payload).toMatchObject({
+          to: 'owner',
+          links: { epic: 'acme/widgets#978', initiative: 'acme/widgets#900' },
+          questions: [{ keepDecision: true }],
         });
       },
     );

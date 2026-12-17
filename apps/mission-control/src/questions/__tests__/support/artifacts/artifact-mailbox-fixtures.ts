@@ -128,9 +128,11 @@ export class ArtifactMailboxFixtures {
     version?: number;
     contents: VariantContent[];
     kind?: AgentArtifact['payload']['kind'];
+    audience?: string | undefined;
+    links?: AgentArtifact['payload']['links'];
   }): AgentArtifact {
-    return {
-      schemaVersion: '1.0',
+    const message: AgentArtifact = {
+      schemaVersion: '1.2',
       kind: 'agent.artifact',
       id: randomUUID(),
       emittedAt: '2026-12-05T09:30:00Z',
@@ -152,6 +154,13 @@ export class ArtifactMailboxFixtures {
         })),
       },
     };
+    if (props.audience !== undefined) {
+      message.payload.audience = props.audience;
+    }
+    if (props.links !== undefined) {
+      message.payload.links = props.links;
+    }
+    return message;
   }
 
   /** An `agent.question` 1.1 about `artifactIds`, whose two options pick the variants named by `picks`, or variants `a` and `b` of the first artifact when omitted. */

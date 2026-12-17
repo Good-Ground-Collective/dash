@@ -13,6 +13,7 @@ import type {
   ArtifactVersionRecord,
   ArtifactWidth,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import type { ArtifactAudience } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import { ArtifactHistories } from '#src/artifacts/repositories/artifacts/artifact-histories.ts';
 import { ArtifactStatuses } from '#src/artifacts/repositories/artifacts/artifact-statuses.ts';
 import { ArtifactVerdictDeliveries } from '#src/artifacts/repositories/artifacts/artifact-verdict-deliveries.ts';
@@ -37,6 +38,7 @@ export interface ArtifactVersionInput {
   title: string;
   kind: ArtifactKind;
   links: ArtifactLinks | null;
+  audience: ArtifactAudience;
   version: number;
   widths: ArtifactWidth[];
   variants: ArtifactVariant[];

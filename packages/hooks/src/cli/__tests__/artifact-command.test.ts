@@ -95,6 +95,48 @@ describe('dash-hooks artifact revisions', () => {
   });
 });
 
+describe('dash-hooks artifact epic and initiative links', () => {
+  it('carries --epic and --initiative into links, and leaves them out when not given', async () => {
+    const file = await scratch.mockup('e.html');
+    const run = async (extra: string[]) =>
+      JSON.parse(
+        (
+          await scratch.runCommand({
+            sessionId: 'session-a',
+            args: [
+              file,
+              ...single,
+              '--repository',
+              'x/y',
+              '--branch',
+              'main',
+              ...extra,
+            ],
+          })
+        ).stdout,
+      );
+
+    const given = await run([
+      '--epic',
+      'acme/widgets#978',
+      '--initiative',
+      'acme/widgets#900',
+    ]);
+    const omitted = await run([]);
+
+    expect((await scratch.envelope(given.envelopeId)).payload.links).toEqual({
+      repository: 'x/y',
+      branch: 'main',
+      epic: 'acme/widgets#978',
+      initiative: 'acme/widgets#900',
+    });
+    expect((await scratch.envelope(omitted.envelopeId)).payload.links).toEqual({
+      repository: 'x/y',
+      branch: 'main',
+    });
+  });
+});
+
 describe('dash-hooks artifact links and session', () => {
   it('fills repository and branch from git, and lets flags override them', async () => {
     const repo = path.join(scratch.directory, 'work');

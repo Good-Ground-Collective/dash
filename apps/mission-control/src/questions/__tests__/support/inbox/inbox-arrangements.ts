@@ -83,6 +83,7 @@ export class InboxArrangements {
       title: 'Login screen',
       kind: 'html',
       links: null,
+      audience: 'record',
       version: 1,
       widths: ['compact'],
       variants: [

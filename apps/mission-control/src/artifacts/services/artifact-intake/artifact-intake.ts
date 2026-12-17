@@ -9,6 +9,7 @@ import type {
   ArtifactVariant,
   ArtifactVersionRecord,
 } from '#src/artifacts/contracts/artifact-records.ts';
+import { ArtifactAudiences } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
 import { scannedArtifactMediaTypes } from '#src/artifacts/definitions/artifact-kind-media-types/artifact-kind-media-types.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type {
@@ -270,6 +271,7 @@ export class StoredArtifactIntake implements ArtifactIntake {
       title: payload.title,
       kind: payload.kind,
       links: payload.links ?? null,
+      audience: ArtifactAudiences.of(payload.audience),
       version: payload.version,
       widths: payload.widths,
       variants: payload.variants.map((variant) =>

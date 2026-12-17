@@ -91,6 +91,8 @@ export const needsYouAskSchema = z.object({
       repository: z.string().optional(),
       branch: z.string().optional(),
       ticket: z.string().optional(),
+      epic: z.string().optional(),
+      initiative: z.string().optional(),
       pullRequest: z.string().optional(),
     })
     .optional()

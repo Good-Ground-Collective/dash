@@ -219,8 +219,8 @@ type MissionStatusV1PayloadStatusAwaitingHumanElemPr struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 type MissionStatusV1PayloadStatusAwaitingHumanElemPr_0 struct {
@@ -239,8 +239,8 @@ type MissionStatusV1PayloadStatusAwaitingHumanElemPr_0 struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -299,10 +299,10 @@ func (j *MissionStatusV1PayloadStatusAwaitingHumanElemPr_0) UnmarshalJSON(value 
 	if utf8.RuneCountInString(string(plain.State)) > 32 {
 		return fmt.Errorf("field %s length: must be <= %d", "state", 32)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) < 1 {
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) > 512 {
+	if utf8.RuneCountInString(string(plain.URL)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 512)
 	}
 	*j = MissionStatusV1PayloadStatusAwaitingHumanElemPr_0(plain)
@@ -577,8 +577,8 @@ type MissionStatusV1PayloadStatusBlockedElemPr struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 type MissionStatusV1PayloadStatusBlockedElemPr_0 struct {
@@ -597,8 +597,8 @@ type MissionStatusV1PayloadStatusBlockedElemPr_0 struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -657,10 +657,10 @@ func (j *MissionStatusV1PayloadStatusBlockedElemPr_0) UnmarshalJSON(value []byte
 	if utf8.RuneCountInString(string(plain.State)) > 32 {
 		return fmt.Errorf("field %s length: must be <= %d", "state", 32)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) < 1 {
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) > 512 {
+	if utf8.RuneCountInString(string(plain.URL)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 512)
 	}
 	*j = MissionStatusV1PayloadStatusBlockedElemPr_0(plain)
@@ -1099,8 +1099,8 @@ type MissionStatusV1PayloadStatusDoneElemPr struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 type MissionStatusV1PayloadStatusDoneElemPr_0 struct {
@@ -1119,8 +1119,8 @@ type MissionStatusV1PayloadStatusDoneElemPr_0 struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -1179,10 +1179,10 @@ func (j *MissionStatusV1PayloadStatusDoneElemPr_0) UnmarshalJSON(value []byte) e
 	if utf8.RuneCountInString(string(plain.State)) > 32 {
 		return fmt.Errorf("field %s length: must be <= %d", "state", 32)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) < 1 {
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) > 512 {
+	if utf8.RuneCountInString(string(plain.URL)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 512)
 	}
 	*j = MissionStatusV1PayloadStatusDoneElemPr_0(plain)
@@ -1460,8 +1460,8 @@ type MissionStatusV1PayloadStatusInFlightElemPr struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 type MissionStatusV1PayloadStatusInFlightElemPr_0 struct {
@@ -1480,8 +1480,8 @@ type MissionStatusV1PayloadStatusInFlightElemPr_0 struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -1540,10 +1540,10 @@ func (j *MissionStatusV1PayloadStatusInFlightElemPr_0) UnmarshalJSON(value []byt
 	if utf8.RuneCountInString(string(plain.State)) > 32 {
 		return fmt.Errorf("field %s length: must be <= %d", "state", 32)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) < 1 {
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) > 512 {
+	if utf8.RuneCountInString(string(plain.URL)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 512)
 	}
 	*j = MissionStatusV1PayloadStatusInFlightElemPr_0(plain)
@@ -1818,8 +1818,8 @@ type MissionStatusV1PayloadStatusMergeableElemPr struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 type MissionStatusV1PayloadStatusMergeableElemPr_0 struct {
@@ -1838,8 +1838,8 @@ type MissionStatusV1PayloadStatusMergeableElemPr_0 struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -1898,10 +1898,10 @@ func (j *MissionStatusV1PayloadStatusMergeableElemPr_0) UnmarshalJSON(value []by
 	if utf8.RuneCountInString(string(plain.State)) > 32 {
 		return fmt.Errorf("field %s length: must be <= %d", "state", 32)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) < 1 {
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) > 512 {
+	if utf8.RuneCountInString(string(plain.URL)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 512)
 	}
 	*j = MissionStatusV1PayloadStatusMergeableElemPr_0(plain)
@@ -2546,8 +2546,8 @@ type MissionStatusV1PayloadStatusStartableElemPr struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 type MissionStatusV1PayloadStatusStartableElemPr_0 struct {
@@ -2566,8 +2566,8 @@ type MissionStatusV1PayloadStatusStartableElemPr_0 struct {
 	// State corresponds to the JSON schema field "state".
 	State string `json:"state"`
 
-	// Url corresponds to the JSON schema field "url".
-	Url string `json:"url"`
+	// URL corresponds to the JSON schema field "url".
+	URL string `json:"url"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -2626,10 +2626,10 @@ func (j *MissionStatusV1PayloadStatusStartableElemPr_0) UnmarshalJSON(value []by
 	if utf8.RuneCountInString(string(plain.State)) > 32 {
 		return fmt.Errorf("field %s length: must be <= %d", "state", 32)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) < 1 {
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
 	}
-	if utf8.RuneCountInString(string(plain.Url)) > 512 {
+	if utf8.RuneCountInString(string(plain.URL)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 512)
 	}
 	*j = MissionStatusV1PayloadStatusStartableElemPr_0(plain)
