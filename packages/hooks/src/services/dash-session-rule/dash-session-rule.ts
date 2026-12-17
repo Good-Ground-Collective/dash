@@ -28,11 +28,10 @@ const dashSessionRulePropsSchema = z.object({
 export type DashSessionRuleProps = z.input<typeof dashSessionRulePropsSchema>;
 
 /**
- * Which Claude Code sessions have their questions taken in Dash rather than the terminal. An
- * orchestrator session, and any session while the owner is away, are taken in Dash wherever they
- * run. A session running a mission is taken there too, but a caller that acts on that only
- * where the Dash tool server runs has to check `toolServerRunning` itself or use
- * `runsMissionInDash`, since the agent has nowhere else to send its question.
+ * Which Claude Code sessions have their questions taken in Dash rather than the terminal.
+ * Orchestrator sessions and sessions while the owner is away always count. A session running a
+ * mission counts only while the Dash tool server is running. `asksInDash` leaves that
+ * tool-server check to its caller, and `runsMissionInDash` makes it itself.
  */
 export class DashSessionRule {
   private readonly config: HooksConfig;

@@ -1,7 +1,7 @@
 import { ClaudeSettingsConfig } from '#src/config/claude-settings-config.js';
 import type { HooksConfig } from '#src/config/hooks-config.js';
-import type { HookCall } from '#src/contracts/hook-call.js';
 import type { RelayConfig } from '#src/config/relay-config.js';
+import type { HookCall } from '#src/contracts/hook-call.js';
 import { AskRedirect } from '#src/services/ask-redirect/ask-redirect.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { SessionStartNote } from '#src/services/session-start-note/session-start-note.js';

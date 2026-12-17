@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
-import { FailingChecks } from '#src/__tests__/support/failing-checks/failing-checks.js';
+import { CheckFailedError } from '#src/__tests__/support/failing-checks/check-failed-error.js';
 import { InProcessHook } from '#src/__tests__/support/in-process-hook/in-process-hook.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
-import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
+import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 let scenario: RedirectScenario;
@@ -17,7 +17,6 @@ beforeEach(async () => {
   scenario.registerToolServer();
   await scenario.startMission();
   await scenario.state.installBenchService();
-  vi.stubEnv('XDG_CONFIG_HOME', scenario.state.directory);
 });
 
 afterEach(async () => {
@@ -76,14 +75,16 @@ describe('dash-hooks turning AskUserQuestion away, in this process', () => {
 
   it('still prints the refusal, and only it, when the relay cannot be started', async () => {
     const write = Printed.capture();
-    vi.spyOn(RelayLauncher, 'startIfNeeded').mockImplementation(
-      FailingChecks.throwing('spawn failed'),
+    vi.spyOn(RelayLauncher, 'startIfNeeded').mockThrow(
+      new CheckFailedError('spawn failed'),
     );
 
     await InProcessHook.execute({ scenario, stdin: scenario.stdin() });
 
     expect(write.mock.calls).toEqual([[Printed.REFUSAL]]);
-    expect(await scenario.state.log()).toContain('spawn failed');
+    expect(await scenario.state.log()).toMatch(
+      / pre-tool-use pid=\d+ CheckFailedError/,
+    );
     expect(process.exitCode).toBe(0);
   });
 });

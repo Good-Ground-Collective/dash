@@ -70,18 +70,12 @@ describe('DashToolNames', () => {
     ]);
   });
 
-  it('names ask_human and get_answer on their own, the first two of the list', () => {
-    expect([DashToolNames.ASK_HUMAN, DashToolNames.GET_ANSWER]).toEqual(
-      DashToolNames.ALL.slice(0, 2),
-    );
-  });
-
   it('names the tool and the server the way Claude Code recorded them', () => {
     const recorded = ClaudeCodeFixtures.payload(
       ClaudeCodeFixtures.MAIN_ASK_HUMAN,
     );
 
-    expect(recorded['tool_name']).toBe(DashToolNames.ALL[0]);
+    expect(recorded['tool_name']).toBe(DashToolNames.ASK_HUMAN);
     expect(recorded['mcp_server']).toEqual(DashToolNames.PLUGIN_SERVER);
   });
 

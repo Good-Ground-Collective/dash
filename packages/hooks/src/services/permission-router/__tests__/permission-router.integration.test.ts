@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FailingMissionFinder } from '#src/__tests__/support/failing-checks/failing-checks.js';
+import { FailingMissionFinder } from '#src/__tests__/support/failing-checks/failing-mission-finder.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
 import type { DashSessionRule } from '#src/services/dash-session-rule/dash-session-rule.js';

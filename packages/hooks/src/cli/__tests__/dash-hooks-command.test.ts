@@ -6,10 +6,11 @@ import { ReaderLeases } from '@good-ground-collective/agentic-communication-stan
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { HookEnvironment } from '#src/__tests__/support/hook-environment/hook-environment.js';
 import { InProcessHook } from '#src/__tests__/support/in-process-hook/in-process-hook.js';
-import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { ModuleLoadRecorder } from '#src/__tests__/support/module-load-recorder/module-load-recorder.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
+import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
 import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
@@ -22,9 +23,11 @@ let scenario: RedirectScenario;
 beforeEach(async () => {
   scenario = new RedirectScenario();
   await scenario.setUp();
+  HookEnvironment.isolate(scenario.state.directory);
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await scenario.remove();
 });
 

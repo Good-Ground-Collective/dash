@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
+import { CheckFailedError } from '#src/__tests__/support/failing-checks/check-failed-error.js';
+import { FailingMissionFinder } from '#src/__tests__/support/failing-checks/failing-mission-finder.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 
 let scenario: RedirectScenario;
@@ -48,11 +50,11 @@ describe('DashSessionRule.asksInDash', () => {
 
   it('fails when the mission check fails and neither role nor away already answers', async () => {
     const rule = scenario.rule({
-      missions: { find: () => Promise.reject(new Error('markers failed')) },
+      missions: new FailingMissionFinder(),
     });
 
-    await expect(rule.asksInDash(AskScenario.SESSION)).rejects.toThrow(
-      'markers failed',
+    await expect(rule.asksInDash(AskScenario.SESSION)).rejects.toBeInstanceOf(
+      CheckFailedError,
     );
   });
 });
@@ -92,7 +94,7 @@ describe('DashSessionRule.runsMissionInDash', () => {
   it('logs a failing mission check and answers false', async () => {
     scenario.registerToolServer();
     const rule = scenario.rule({
-      missions: { find: () => Promise.reject(new Error('markers failed')) },
+      missions: new FailingMissionFinder(),
     });
 
     expect(await rule.runsMissionInDash(AskScenario.SESSION)).toBe(false);

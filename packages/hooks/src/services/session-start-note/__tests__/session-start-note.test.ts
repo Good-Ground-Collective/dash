@@ -1,14 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FailingChecks } from '#src/__tests__/support/failing-checks/failing-checks.js';
+import { CheckFailedError } from '#src/__tests__/support/failing-checks/check-failed-error.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { ClaudeSettingsConfig } from '#src/config/claude-settings-config.js';
 import { DashToolNames } from '#src/services/dash-tool-call/dash-tool-names.js';
 import { SessionStartNote } from '#src/services/session-start-note/session-start-note.js';
-
-class UnlistableSettings extends ClaudeSettingsConfig {
-  override files = FailingChecks.throwing('settings cannot be listed');
-}
 
 let scenario: RedirectScenario;
 
@@ -18,6 +14,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await scenario.remove();
 });
 
@@ -132,9 +129,12 @@ describe('SessionStartNote when it is not to be printed', () => {
   });
 
   it('prints no note and logs one failure when the note cannot be built', async () => {
-    const output = await Note.output({
-      settings: new UnlistableSettings({ userDirectory: '/scratch' }),
-    });
+    const settings = new ClaudeSettingsConfig({ userDirectory: '/scratch' });
+    vi.spyOn(settings, 'files').mockThrow(
+      new CheckFailedError('settings cannot be listed'),
+    );
+
+    const output = await Note.output({ settings });
 
     expect(output).toBeUndefined();
     expect(scenario.log.failures.map(({ event }) => event)).toEqual([

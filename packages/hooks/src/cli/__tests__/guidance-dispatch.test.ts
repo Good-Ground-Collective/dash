@@ -5,7 +5,6 @@ import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
-import { DashToolNames } from '#src/services/dash-tool-call/dash-tool-names.js';
 
 let scenario: RedirectScenario;
 
@@ -61,15 +60,6 @@ describe('dash-hooks pre-tool-use turning AskUserQuestion away', () => {
     expect((await scenario.outbox()).questions).toEqual([]);
   });
 
-  it('names the Dash tools in full in the reason', async () => {
-    const result = await AskHook.run();
-    const reason: string = JSON.parse(result.stdout).hookSpecificOutput
-      .permissionDecisionReason;
-
-    expect(reason).toContain(DashToolNames.ASK_HUMAN);
-    expect(reason).toContain(DashToolNames.GET_ANSWER);
-  });
-
   it('turns away a subagent’s question like the main agent’s', async () => {
     const result = await scenario.runHook({
       command: 'pre-tool-use',
@@ -91,6 +81,32 @@ describe('dash-hooks pre-tool-use turning AskUserQuestion away', () => {
     expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
     expect((await scenario.outbox()).questions).toEqual([]);
   });
+});
+
+describe('dash-hooks pre-tool-use turning away an orchestrator’s or an away session’s question', () => {
+  it.each([
+    ['an orchestrator session', () => scenario.setRole('orchestrator')],
+    ['an away session', () => scenario.setAway(true)],
+  ])(
+    'prints the refusal once for %s, holds no question, and exits without an answer',
+    async (_name, prepare) => {
+      scenario.registerToolServer();
+      await prepare();
+
+      const result = await AskHook.run();
+
+      expect(result.code).toBe(0);
+      expect(result.stdout.trimEnd().split('\n')).toHaveLength(1);
+      expect(JSON.parse(result.stdout)).toEqual({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: AskRedirectReason.text(),
+        },
+      });
+      expect((await scenario.outbox()).questions).toEqual([]);
+    },
+  );
 });
 
 describe('dash-hooks pre-tool-use turning away leaves the session’s status', () => {

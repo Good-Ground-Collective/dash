@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  CheckFailedError,
-  FailingChecks,
-  FailingMissionFinder,
-  FailingToolServerRegistry,
-} from '#src/__tests__/support/failing-checks/failing-checks.js';
+import { CheckFailedError } from '#src/__tests__/support/failing-checks/check-failed-error.js';
+import { FailingMissionFinder } from '#src/__tests__/support/failing-checks/failing-mission-finder.js';
+import { FailingToolServerRegistry } from '#src/__tests__/support/failing-checks/failing-tool-server-registry.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
@@ -179,8 +176,8 @@ describe('AskRedirect when a check fails', () => {
   });
 
   it('leaves the terminal dialog and logs it when the delivery check fails', async () => {
-    vi.spyOn(RelayLauncher, 'canDeliver').mockImplementation(
-      FailingChecks.throwing('relay check failed'),
+    vi.spyOn(RelayLauncher, 'canDeliver').mockThrow(
+      new CheckFailedError('relay check failed'),
     );
 
     expect(
