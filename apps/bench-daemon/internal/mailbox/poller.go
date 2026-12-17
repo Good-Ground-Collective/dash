@@ -42,7 +42,8 @@ type Link interface {
 // Timing says how often the Poller asks. A zero value takes its default.
 type Timing struct {
 	// BusyPoll is how often answers are fetched while a delivered question has
-	// no answer yet or an acknowledgement is pending. Default 2 seconds.
+	// no answer yet, a delivered artifact has no verdict yet (for up to two
+	// minutes) or an acknowledgement is pending. Default 2 seconds.
 	BusyPoll time.Duration
 
 	// IdlePoll is how often answers are fetched otherwise. Default 30 seconds.
@@ -85,10 +86,11 @@ type Poller struct {
 	// AwayCache is the file the owner's "I'm away" flag is kept in.
 	AwayCache string
 
-	// Questions is the set the Forwarder opens as it delivers questions, kept
-	// in the file the hooks' relay keeps. The Poller moves a question to its
-	// pending acknowledgements once its answer is written, and forgets it once
-	// Dash has taken the acknowledgement. Nil means none is ever open.
+	// Questions is the set the Forwarder opens as it delivers questions and
+	// artifacts, kept in the file the hooks' relay keeps. The Poller moves a
+	// question to its pending acknowledgements once its answer is written, and
+	// forgets it once Dash has taken the acknowledgement; it stops awaiting an
+	// artifact once its verdict is handled. Nil means none is ever open.
 	Questions *OpenQuestions
 
 	// Out receives a line when asking Dash starts failing and when it recovers,

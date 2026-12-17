@@ -28,27 +28,41 @@ const (
 	openQuestionLifetime = awaitTimeout + awaitMargin
 )
 
+// verdictLifetime is how long an artifact is awaited for its verdict. Most
+// verdicts take seconds, so waiting any longer would mean asking quickly for
+// an hour after one verdict was lost. A verdict that comes later is still
+// written and acknowledged like any other.
+const verdictLifetime = 2 * time.Minute
+
 // settledMemory is how many settled question ids are remembered; the oldest
 // is forgotten first.
 const settledMemory = 1024
 
 // OpenQuestions is the questions the sender has delivered to Dash whose answer
-// is not yet written, and the questions whose answer is written but not yet
-// acknowledged to Dash. It is kept in the file the hooks' relay keeps, as
+// is not yet written, the questions whose answer is written but not yet
+// acknowledged to Dash, and the artifact versions delivered to Dash whose
+// verdict has not arrived. It is kept in the file the hooks' relay keeps, as
 // {"questionIds": [...], "pendingAckIds": [...], "openedAtMs": {"<id>": <epoch
-// ms>}}, so whichever sender runs next carries on from the other. A question
-// with no openedAtMs entry, as in a file written before they were kept, counts
-// as opened when the file was loaded.
+// ms>}, "awaitingVerdicts": {"<artifactId>.v<version>": <epoch ms>}}, so
+// whichever sender runs next carries on from the other. A question with no
+// openedAtMs entry, as in a file written before they were kept, counts as
+// opened when the file was loaded. awaitingVerdicts is left out while no
+// verdict is awaited, and a sender that predates it ignores it, which only
+// gives that sender's own pace.
 //
 // A question still open after the await timeout plus a margin is dropped by
 // Expire, as no agent is still waiting for it; an answer that arrives for it
-// afterwards is written and acknowledged like any other.
+// afterwards is written and acknowledged like any other. An artifact version
+// is dropped by Expire once it has been awaited for verdictLifetime, and a
+// verdict that arrives for it afterwards is written and acknowledged like any
+// other.
 //
-// The ids settled in this process are also remembered, up to settledMemory of
-// them, so a delivery of a question that completes after its answer was dealt
-// with does not open it again. That memory is not kept in the file and does not
-// survive a restart: a question delivered late after a restart can still open
-// and then stay open, since Dash no longer returns an acknowledged answer.
+// The ids and verdict keys settled in this process are also remembered, up to
+// settledMemory of them, so a delivery that completes after its answer or
+// verdict was dealt with does not open it again. That memory is not kept in the
+// file and does not survive a restart: a question delivered late after a
+// restart can still open and then stay open, since Dash no longer returns an
+// acknowledged answer.
 //
 // It is safe for concurrent use, and a nil *OpenQuestions holds nothing and
 // ignores every change.
@@ -59,23 +73,25 @@ type OpenQuestions struct {
 	// Now is the current time. A nil Now means time.Now.
 	Now func() time.Time
 
-	mu      sync.Mutex
-	ids     []string
-	opened  map[string]time.Time
-	pending []string
-	settled []string
-	unsaved bool
+	mu            sync.Mutex
+	ids           []string
+	opened        map[string]time.Time
+	pending       []string
+	settled       []string
+	awaitingSince map[string]time.Time
+	unsaved       bool
 
 	once sync.Once
 	wake chan struct{}
 }
 
 // openQuestionsFile is the content of the file. A file without pendingAckIds
-// has none pending.
+// has none pending, and one without awaitingVerdicts awaits no verdict.
 type openQuestionsFile struct {
-	QuestionIDs   *[]string        `json:"questionIds"`
-	PendingAckIDs []string         `json:"pendingAckIds"`
-	OpenedAtMs    map[string]int64 `json:"openedAtMs"`
+	QuestionIDs      *[]string        `json:"questionIds"`
+	PendingAckIDs    []string         `json:"pendingAckIds"`
+	OpenedAtMs       map[string]int64 `json:"openedAtMs"`
+	AwaitingVerdicts map[string]int64 `json:"awaitingVerdicts,omitempty"`
 }
 
 func (q *OpenQuestions) signal() chan struct{} {
@@ -84,8 +100,8 @@ func (q *OpenQuestions) signal() chan struct{} {
 }
 
 // Wake receives a value when the set goes from holding nothing to holding a
-// question or an acknowledgement, so a waiting Poller asks at the busy pace at
-// once. A nil *OpenQuestions never wakes.
+// question, an acknowledgement or an awaited verdict, so a waiting Poller asks
+// at the busy pace at once. A nil *OpenQuestions never wakes.
 func (q *OpenQuestions) Wake() <-chan struct{} {
 	if q == nil {
 		return nil
@@ -94,7 +110,9 @@ func (q *OpenQuestions) Wake() <-chan struct{} {
 }
 
 // Load replaces what is held with what was last saved. A missing or damaged
-// file, or one with an id that is not a UUID, means nothing is held.
+// file, or one with an id that is not a UUID, means nothing is held. A verdict
+// key that is not <artifact UUID>.v<version> is skipped alone, so questions and
+// acknowledgements in the same file are kept.
 func (q *OpenQuestions) Load() {
 	if q == nil {
 		return
@@ -103,7 +121,7 @@ func (q *OpenQuestions) Load() {
 	defer q.mu.Unlock()
 
 	wasEmpty := q.emptyLocked()
-	q.ids, q.pending, q.opened, q.unsaved = nil, nil, nil, false
+	q.ids, q.pending, q.opened, q.awaitingSince, q.unsaved = nil, nil, nil, nil, false
 
 	raw, err := os.ReadFile(q.Path)
 	if err != nil {
@@ -129,6 +147,15 @@ func (q *OpenQuestions) Load() {
 			continue
 		}
 		q.opened[id] = time.UnixMilli(ms)
+	}
+	for key, ms := range saved.AwaitingVerdicts {
+		if !validVerdictKey(key) {
+			continue
+		}
+		if q.awaitingSince == nil {
+			q.awaitingSince = map[string]time.Time{}
+		}
+		q.awaitingSince[key] = time.UnixMilli(ms)
 	}
 	q.wakeLocked(wasEmpty)
 }
@@ -156,14 +183,17 @@ func (q *OpenQuestions) Open(questionID string) {
 }
 
 // Expire drops the questions open longer than the await timeout plus its
-// margin, and answers with their ids, oldest first. A nil *OpenQuestions
-// expires nothing.
+// margin, and answers with their ids, oldest first. It also drops, without
+// reporting them, the artifact versions awaited longer than verdictLifetime. A
+// nil *OpenQuestions expires nothing.
 func (q *OpenQuestions) Expire() []string {
 	if q == nil {
 		return nil
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
+
+	q.expireVerdictsLocked()
 
 	expiredBefore := q.now().Add(-openQuestionLifetime)
 	var expired []string
@@ -238,7 +268,8 @@ func (q *OpenQuestions) PendingAck() []string {
 	return slices.Clone(q.pending)
 }
 
-// Any is true while a question is open or an acknowledgement is pending.
+// Any is true while a question is open, an acknowledgement is pending or an
+// artifact is awaiting its verdict.
 func (q *OpenQuestions) Any() bool {
 	if q == nil {
 		return false
@@ -264,11 +295,17 @@ func (q *OpenQuestions) Save() error {
 	for _, id := range q.ids {
 		openedAt[id] = q.opened[id].UnixMilli()
 	}
-	content, err := json.Marshal(struct {
-		QuestionIDs   []string         `json:"questionIds"`
-		PendingAckIDs []string         `json:"pendingAckIds"`
-		OpenedAtMs    map[string]int64 `json:"openedAtMs"`
-	}{nonNil(q.ids), nonNil(q.pending), openedAt})
+	awaitingVerdicts := make(map[string]int64, len(q.awaitingSince))
+	for key, since := range q.awaitingSince {
+		awaitingVerdicts[key] = since.UnixMilli()
+	}
+	questionIDs := nonNil(q.ids)
+	content, err := json.Marshal(openQuestionsFile{
+		QuestionIDs:      &questionIDs,
+		PendingAckIDs:    nonNil(q.pending),
+		OpenedAtMs:       openedAt,
+		AwaitingVerdicts: awaitingVerdicts,
+	})
 	if err != nil {
 		return fmt.Errorf("encode the open questions: %w", err)
 	}
@@ -279,13 +316,18 @@ func (q *OpenQuestions) Save() error {
 	return nil
 }
 
-func (q *OpenQuestions) settleLocked(questionID string) {
-	if !slices.Contains(q.settled, questionID) {
-		q.settled = append(q.settled, questionID)
-		if len(q.settled) > settledMemory {
-			q.settled = slices.Clone(q.settled[len(q.settled)-settledMemory:])
-		}
+func (q *OpenQuestions) rememberSettledLocked(id string) {
+	if slices.Contains(q.settled, id) {
+		return
 	}
+	q.settled = append(q.settled, id)
+	if len(q.settled) > settledMemory {
+		q.settled = slices.Clone(q.settled[len(q.settled)-settledMemory:])
+	}
+}
+
+func (q *OpenQuestions) settleLocked(questionID string) {
+	q.rememberSettledLocked(questionID)
 	before := len(q.ids)
 	q.ids = slices.DeleteFunc(q.ids, func(id string) bool { return id == questionID })
 	if len(q.ids) != before {
@@ -308,7 +350,9 @@ func (q *OpenQuestions) now() time.Time {
 	return q.Now()
 }
 
-func (q *OpenQuestions) emptyLocked() bool { return len(q.ids) == 0 && len(q.pending) == 0 }
+func (q *OpenQuestions) emptyLocked() bool {
+	return len(q.ids) == 0 && len(q.pending) == 0 && len(q.awaitingSince) == 0
+}
 
 func (q *OpenQuestions) wakeLocked(wasEmpty bool) {
 	if !wasEmpty || q.emptyLocked() {

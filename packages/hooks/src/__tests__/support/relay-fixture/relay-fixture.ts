@@ -61,6 +61,54 @@ export class RelayFixture {
     );
   }
 
+  /** Saves each artifact version as awaiting its verdict for that many milliseconds, as a relay that delivered it then would have. */
+  static async saveAwaitingVerdicts(
+    ageByKey: Record<string, number>,
+  ): Promise<void> {
+    const now = Date.now();
+    await writeFile(
+      RelayFixture.state().config.openQuestionsPath,
+      JSON.stringify({
+        questionIds: [],
+        pendingAckIds: [],
+        openedAtMs: {},
+        awaitingVerdicts: Object.fromEntries(
+          Object.entries(ageByKey).map(([key, ageMs]) => [key, now - ageMs]),
+        ),
+      }),
+    );
+  }
+
+  /** The artifact versions the saved state awaits a verdict for. */
+  static async awaitingVerdicts(): Promise<string[]> {
+    const text = await readFile(
+      RelayFixture.state().config.openQuestionsPath,
+      'utf8',
+    );
+    return Object.keys(JSON.parse(text).awaitingVerdicts ?? {});
+  }
+
+  /** The verdict Mission Control hands over for the artifact version, as a feed item for the fixture's session. */
+  static verdictItem(artifactId: string, version: number) {
+    return {
+      sessionId: RelayFixture.SESSION,
+      fileName: `${artifactId}.v${version}.status.json`,
+      envelope: {
+        schemaVersion: '1.0',
+        kind: 'artifact.status',
+        id: '0198f3c2-7d5e-7a41-9b0c-3f2a6d1e8a02',
+        emittedAt: '2026-12-05T10:00:00.000Z',
+        payload: {
+          sessionId: RelayFixture.SESSION,
+          artifactId,
+          artifactVersion: version,
+          state: 'accepted',
+          problems: [],
+        },
+      },
+    };
+  }
+
   /** Until the returned spy is restored, Mission Control answers every acknowledgement with no ids at all. */
   static confirmNothing() {
     return vi

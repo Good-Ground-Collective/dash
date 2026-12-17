@@ -107,7 +107,8 @@ func (f *Forwarder) outboxFiles(ignored map[string]struct{}) ([]string, error) {
 
 // deliver sends one batch and deletes the files Dash answered for, logging the
 // envelopes it refused; a refused agent.question is also answered in its
-// session's inbox, so the agent waiting on it stops waiting.
+// session's inbox, so the agent waiting on it stops waiting, and a refused
+// agent.artifact leaves its reason in a record (see refuseArtifact).
 //
 // When Dash says the batch is too large it sends the envelopes one at a time,
 // and sets aside one that is too large on its own, so the envelopes batched
@@ -211,6 +212,7 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 			f.track(batch[i].raw)
 			if artifact, ok := readArtifact(batch[i].raw); ok {
 				f.forgetRejected(sessionOf(batch[i].path), artifact.artifactID)
+				f.forgetRefusal(batch[i], artifact)
 			}
 		}
 	}
@@ -231,10 +233,11 @@ func (f *Forwarder) deliverBatch(ctx context.Context, batch []envelopeFile, igno
 	return nil
 }
 
-// track notes an envelope Dash took: a question is now open, and an answer the
-// agent itself sent settles its question. Only envelopes whose ids are UUIDs
-// count, as in the hooks' relay. The caller saves the set before it deletes
-// the envelopes' files, so a crash in between records them again.
+// track notes an envelope Dash took: a question is now open, an answer the
+// agent itself sent settles its question, and an artifact is awaiting its
+// verdict. Only envelopes whose ids are UUIDs count, as in the hooks' relay.
+// The caller saves the set before it deletes the envelopes' files, so a crash
+// in between records them again.
 func (f *Forwarder) track(raw json.RawMessage) {
 	var envelope struct {
 		Kind    string `json:"kind"`
@@ -252,6 +255,10 @@ func (f *Forwarder) track(raw json.RawMessage) {
 		f.Questions.Open(envelope.ID)
 	case envelope.Kind == "agent.answer" && dash.IsUUID(envelope.Payload.QuestionID):
 		f.Questions.Settle(envelope.Payload.QuestionID)
+	case envelope.Kind == artifactKind:
+		if artifact, ok := readArtifact(raw); ok && artifact.addressable() {
+			f.Questions.AwaitVerdict(VerdictKey(artifact.artifactID, artifact.version))
+		}
 	}
 }
 

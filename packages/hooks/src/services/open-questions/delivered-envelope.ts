@@ -1,11 +1,18 @@
 import { z } from 'zod';
 
-/** The two envelope kinds that open or close a question: the part of an `agent.question` or an agent's own `agent.answer` the relay looks at. */
+/** The envelope kinds the relay tracks once Mission Control took them: the part of an `agent.question`, an agent's own `agent.answer` or an `agent.artifact` the relay looks at. */
 export const deliveredEnvelopeSchema = z.discriminatedUnion('kind', [
   z.looseObject({ kind: z.literal('agent.question'), id: z.uuid() }),
   z.looseObject({
     kind: z.literal('agent.answer'),
     payload: z.looseObject({ questionId: z.uuid() }),
+  }),
+  z.looseObject({
+    kind: z.literal('agent.artifact'),
+    payload: z.looseObject({
+      artifactId: z.uuid(),
+      version: z.int().min(1).max(999),
+    }),
   }),
 ]);
 

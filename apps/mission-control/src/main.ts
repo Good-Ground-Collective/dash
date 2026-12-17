@@ -209,6 +209,7 @@ const artifacts = ArtifactsModule.on({
   settings: config.artifactStorage,
   auth,
   liveEvents,
+  webOrigin: config.webOrigin,
 });
 
 const questions = QuestionsModule.on({ database, auth, liveEvents, artifacts });

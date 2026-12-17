@@ -37,6 +37,7 @@ const pathCasesSchema = z.object({
       stopFile: z.string(),
       commentFile: z.string(),
       statusFile: z.string(),
+      refusedArtifactFile: z.string(),
       artifactsDirectory: z.string(),
       artifactFile: z.string(),
       sessionDescriptorFile: z.string(),
@@ -86,11 +87,19 @@ describe('SessionMailbox', () => {
     expect(
       mailbox.statusFile(expected.artifactId, expected.artifactVersion),
     ).toBe(expected.statusFile);
+    expect(
+      mailbox.refusedArtifactFile(
+        expected.artifactId,
+        expected.artifactVersion,
+      ),
+    ).toBe(expected.refusedArtifactFile);
     expect(mailbox.artifactsDirectory).toBe(expected.artifactsDirectory);
     expect(mailbox.artifactFile(expected.sha256)).toBe(expected.artifactFile);
     expect(mailbox.sessionDescriptorFile).toBe(expected.sessionDescriptorFile);
   });
+});
 
+describe('SessionMailbox refusals', () => {
   it('has no root when neither the environment nor home is absolute', () => {
     expect(() => SessionMailbox.root({}, '')).toThrow(MailboxPathError);
   });
@@ -106,6 +115,10 @@ describe('SessionMailbox', () => {
     expect(() => mailbox.commentFile('../escape')).toThrow(MailboxPathError);
     expect(() => mailbox.statusFile('../escape', 1)).toThrow(MailboxPathError);
     expect(() => mailbox.statusFile('a', 0)).toThrow(MailboxPathError);
+    expect(() => mailbox.refusedArtifactFile('../escape', 1)).toThrow(
+      MailboxPathError,
+    );
+    expect(() => mailbox.refusedArtifactFile('a', 0)).toThrow(MailboxPathError);
     expect(() => mailbox.artifactFile('../escape')).toThrow(MailboxPathError);
     expect(() => mailbox.artifactFile('A'.repeat(64))).toThrow(
       MailboxPathError,

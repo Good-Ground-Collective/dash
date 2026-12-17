@@ -44,6 +44,7 @@ import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { ArtifactStorageSettings } from '#src/platform/definitions/artifact-storage/artifact-storage-environment.ts';
+import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const artifactsModulePropsSchema = z.object({
@@ -68,6 +69,9 @@ const artifactsModulePropsSchema = z.object({
     .describe(
       'The origin that serves artifact content to browsers. Null while artifact storage is not configured.',
     ),
+  webOrigin: webOriginSchema.describe(
+    "The web app's origin, where every artifact has a page at `/artifacts/<artifactId>`.",
+  ),
 });
 
 /**
@@ -81,6 +85,7 @@ export class ArtifactsModule implements HttpModule {
   readonly comments: ArtifactComments;
   readonly store: ObjectStore | null;
   readonly origin: string | null;
+  readonly webOrigin: string;
 
   constructor(input: z.input<typeof artifactsModulePropsSchema>) {
     const props = artifactsModulePropsSchema.parse(input);
@@ -90,6 +95,7 @@ export class ArtifactsModule implements HttpModule {
     this.comments = props.comments;
     this.store = props.store;
     this.origin = props.origin;
+    this.webOrigin = props.webOrigin;
     const store = props.store;
     const uploadRoutes =
       store === null
@@ -123,12 +129,13 @@ export class ArtifactsModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. Comments are announced to their owner on `liveEvents`. */
+  /** Wires the module from what the composition root already holds, storing content in the bucket when `settings` is set. Comments are announced to their owner on `liveEvents`. Every artifact has a page under `webOrigin`. */
   static on(props: {
     database: Database;
     settings: ArtifactStorageSettings | null;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
+    webOrigin: string;
   }): ArtifactsModule {
     const { database, settings, liveEvents } = props;
     const comments = new DrizzleArtifactComments({ database });
@@ -148,6 +155,7 @@ export class ArtifactsModule implements HttpModule {
       identity: props.auth.identity,
       store: settings === null ? null : new S3ObjectStore(settings),
       origin: settings?.origin ?? null,
+      webOrigin: props.webOrigin,
     });
   }
 }

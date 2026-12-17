@@ -47,10 +47,14 @@ export class MailboxPass {
     return this.failures > 0;
   }
 
-  /** Whether a question is open or its answer unacknowledged, so the relay must keep running to poll for it. */
+  /** Whether a question is open, its answer unacknowledged or an artifact awaits its verdict, so the relay must keep running to poll for it. */
   hasOutstandingAnswers(): boolean {
     const { openQuestions } = this.props;
-    return openQuestions.size > 0 || openQuestions.pendingAckSize > 0;
+    return (
+      openQuestions.size > 0 ||
+      openQuestions.pendingAckSize > 0 ||
+      openQuestions.awaitingVerdictSize > 0
+    );
   }
 
   /** `true` when envelopes, answers or stops moved. */

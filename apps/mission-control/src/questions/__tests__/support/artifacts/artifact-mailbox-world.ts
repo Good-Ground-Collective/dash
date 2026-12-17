@@ -4,6 +4,7 @@ import { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memor
 import { InMemoryObjectStore } from '#src/artifacts/__tests__/support/in-memory-object-store.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PublishingArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
+import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
@@ -41,6 +42,7 @@ export class ArtifactMailboxWorld {
       library: this.world.library,
       store: this.store,
       origin: ArtifactMailboxWorld.ORIGIN,
+      webOrigin: harnessWebOrigin,
     });
   }
 

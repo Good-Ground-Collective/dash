@@ -12,7 +12,10 @@ import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-mem
 import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PublishingArtifactCommenting } from '#src/artifacts/services/artifact-commenting/artifact-commenting.ts';
-import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import {
+  harnessWebOrigin,
+  ServiceAccountHarness,
+} from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -120,6 +123,7 @@ export class ArtifactOriginHarness {
           library: new InMemoryArtifactLibrary({ artifacts }),
           store: null,
           origin: null,
+          webOrigin: harnessWebOrigin,
         }),
       ],
     }).build();

@@ -22,10 +22,15 @@ import {
   type WaitingEnvelope,
 } from '#src/services/mailbox-delivery/waiting-artifacts.js';
 import {
+  MailboxArtifactRefusals,
+  type ArtifactRefusals,
+} from '#src/services/artifact-refusals/artifact-refusals.js';
+import {
   MailboxQuestionRefusals,
   type QuestionRefusals,
 } from '#src/services/question-refusals/question-refusals.js';
 import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
+import { VerdictKey } from '#src/services/open-questions/verdict-key.js';
 import { deliveredEnvelopeSchema } from '#src/services/open-questions/delivered-envelope.js';
 import type { OpenQuestions } from '#src/services/open-questions/open-questions.js';
 
@@ -49,8 +54,9 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * tries it again. When Mission Control can't take a batch it throws and every file of that batch stays.
  * When it answers 413, the batch is sent again one envelope at a time, and an envelope it refuses even
  * alone is renamed aside and logged like an unreadable file, so the envelopes batched with it still go.
- * A taken `agent.question` opens its question and a taken `agent.answer` closes it, recorded before
- * the files are deleted so a crash in between sends the batch again and records it again.
+ * A taken `agent.question` opens its question, a taken `agent.answer` closes it and a taken
+ * `agent.artifact` starts awaiting its verdict and clears an earlier refusal record of that version,
+ * recorded before the files are deleted so a crash in between sends the batch again and records it again.
  * Within a pass every `agent.artifact` envelope goes ahead of the other envelopes, whatever their file
  * names sort to, so a question is never posted before the artifact it names, even across batches.
  * Before a batch is posted, the content its `agent.artifact` envelopes name is uploaded (see
@@ -62,7 +68,8 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * `QuestionArtifactMissingError`, and the rest of the batch is sent again. A question is never set aside
  * before Mission Control has answered 409 for it, since it may hold an accepted earlier version of an
  * artifact whose newer version was rejected locally.
- * An `agent.question` refused or set aside is answered in its inbox as `QuestionRefusals` says.
+ * An `agent.question` refused or set aside is answered in its inbox as `QuestionRefusals` says; an
+ * `agent.artifact` refused leaves its reason in a record as `ArtifactRefusals` says and is no longer awaited.
  */
 export class MailboxDelivery {
   private readonly config: HooksConfig;
@@ -72,6 +79,7 @@ export class MailboxDelivery {
   private readonly uploader: ArtifactUploader;
   private readonly batchSize: number;
   private readonly refusals: QuestionRefusals;
+  private readonly artifactRefusals: ArtifactRefusals;
   private readonly outbox: OutboxSetAside;
 
   constructor(props: MailboxDeliveryProps) {
@@ -83,6 +91,10 @@ export class MailboxDelivery {
     this.openQuestions = valid.openQuestions;
     this.uploader = valid.uploader;
     this.batchSize = valid.batchSize;
+    this.artifactRefusals = new MailboxArtifactRefusals({
+      mailboxRoot: valid.config.mailboxRoot,
+      log: valid.log,
+    });
     this.outbox = new OutboxSetAside({ log: valid.log });
     this.refusals = new MailboxQuestionRefusals({
       mailboxRoot: valid.config.mailboxRoot,
@@ -213,15 +225,22 @@ export class MailboxDelivery {
     await this.outbox.setAside(props.entry.file, props.describe);
   }
 
-  /** Writes the refusal. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: an inbox that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
+  /** Writes the refusal of a question or an artifact. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: a session folder that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
   private async refuseOrLog(props: {
     file: string;
     envelope: unknown;
     reason: string;
     issues: QuestionIssue[];
   }): Promise<void> {
+    const delivered = deliveredEnvelopeSchema.safeParse(props.envelope);
+    if (delivered.success && delivered.data.kind === 'agent.artifact') {
+      const { artifactId, version } = delivered.data.payload;
+      this.openQuestions.artifactRefused(VerdictKey.of(artifactId, version));
+    }
+
     try {
       await this.refusals.refuse(props);
+      await this.artifactRefusals.refuse(props);
     } catch (cause) {
       this.log.failure({ event: 'relay', cause, now: new Date() });
     }
@@ -310,6 +329,10 @@ export class MailboxDelivery {
       );
       if (result.outcome !== 'invalid' && delivered.success) {
         this.openQuestions.noteDelivered(delivered.data);
+        await this.artifactRefusals.forget({
+          file: batch[index]?.file ?? '',
+          envelope: batch[index]?.envelope,
+        });
       }
     }
     await this.openQuestions.save();

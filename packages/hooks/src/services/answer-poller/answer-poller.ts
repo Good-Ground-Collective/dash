@@ -13,6 +13,7 @@ import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
 import type { PendingInboxItem } from '#src/services/mission-control-mailbox/inbox-exchange.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import type { OpenQuestions } from '#src/services/open-questions/open-questions.js';
+import { VerdictKey } from '#src/services/open-questions/verdict-key.js';
 
 const ackBatchSize = 100;
 
@@ -46,7 +47,9 @@ export interface AnswerPoller {
  * and skipped, not written, and acknowledged so it can't block the items behind it; one that is not a valid
  * item is logged and, when it names its id, acknowledged too. A file that can't be written, or a session
  * folder or existing file that can't be checked for any reason but not existing, is logged and left
- * unacknowledged for the next poll. The item's content is data and is never interpreted.
+ * unacknowledged for the next poll. The item's content is data and is never interpreted. A verdict
+ * that has been handled, also one skipped because its session folder is gone, ends the wait for it
+ * (see `OpenQuestions`).
  */
 export class MailboxAnswerPoller implements AnswerPoller {
   private readonly config: HooksConfig;
@@ -75,6 +78,7 @@ export class MailboxAnswerPoller implements AnswerPoller {
       const ackId = await this.settle(item);
       if (ackId !== undefined) {
         this.openQuestions.moveToPendingAck(ackId);
+        this.endVerdictWait(item);
       }
     }
     await this.openQuestions.save();
@@ -93,6 +97,18 @@ export class MailboxAnswerPoller implements AnswerPoller {
       await this.openQuestions.save();
     }
     return owed.length > 0;
+  }
+
+  /** A verdict that has been handled, also one for a session whose folder is gone, ends the wait for it. */
+  private endVerdictWait(item: PendingInboxItem): void {
+    const key =
+      item.status === 'valid'
+        ? VerdictKey.ofStatusFile(item.fileName)
+        : undefined;
+
+    if (key !== undefined) {
+      this.openQuestions.verdictArrived(key);
+    }
   }
 
   private fail(cause: unknown): void {
