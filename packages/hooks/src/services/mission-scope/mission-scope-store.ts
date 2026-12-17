@@ -28,11 +28,19 @@ export type FileMissionScopeStoreProps = z.input<
 
 const missionScopeFileSchema = jsonLineSchema.pipe(missionScopeRecordSchema);
 
+/** What looking for one session's record found, telling an absent file from a damaged one. */
+export type MissionScopeLookup =
+  | { outcome: 'absent' }
+  | { outcome: 'found'; scope: MissionScopeRecord }
+  | { outcome: 'unreadable'; cause: unknown };
+
 /** Remembers which mission, if any, each session is running, so the forwarders know what to report. */
 export interface MissionScopeStore {
   /** Replaces the session's record, so a second mission started in the same session supersedes the first. */
   record(scope: MissionScopeRecord): Promise<void>;
   clear(sessionId: string): Promise<void>;
+  /** The session's record, saying whether a missing answer means no file or a file that is unreadable, not valid, or another session's. */
+  lookup(sessionId: string): Promise<MissionScopeLookup>;
   /** Every readable record; a damaged file is skipped. */
   list(): Promise<MissionScopeRecord[]>;
 }
@@ -64,6 +72,20 @@ export class FileMissionScopeStore implements MissionScopeStore {
     await rm(this.recordPath(sessionId), { force: true });
   }
 
+  async lookup(sessionId: string): Promise<MissionScopeLookup> {
+    const file = this.recordPath(sessionId);
+    const result = await this.load(file);
+
+    if (result.outcome === 'found' && result.scope.sessionId !== sessionId) {
+      return {
+        outcome: 'unreadable',
+        cause: new Error(`${file} names another session`),
+      };
+    }
+
+    return result;
+  }
+
   async list(): Promise<MissionScopeRecord[]> {
     const names = await readdir(this.directory).catch(() => []);
     const records = await Promise.all(
@@ -76,10 +98,29 @@ export class FileMissionScopeStore implements MissionScopeStore {
   }
 
   private async read(file: string): Promise<MissionScopeRecord | undefined> {
-    const text = await readFile(file, 'utf8').catch(() => undefined);
+    const result = await this.load(file);
+
+    return result.outcome === 'found' ? result.scope : undefined;
+  }
+
+  private async load(file: string): Promise<MissionScopeLookup> {
+    let text: string;
+
+    try {
+      text = await readFile(file, 'utf8');
+    } catch (cause) {
+      return cause instanceof Error &&
+        'code' in cause &&
+        cause.code === 'ENOENT'
+        ? { outcome: 'absent' }
+        : { outcome: 'unreadable', cause };
+    }
+
     const parsed = missionScopeFileSchema.safeParse(text);
 
-    return parsed.success ? parsed.data : undefined;
+    return parsed.success
+      ? { outcome: 'found', scope: parsed.data }
+      : { outcome: 'unreadable', cause: parsed.error };
   }
 
   private recordPath(sessionId: string): string {

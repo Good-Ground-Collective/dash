@@ -39,7 +39,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion",
+        "matcher": "AskUserQuestion|mcp__plugin_dash-heartbeats_dash__ask_human|mcp__plugin_dash-heartbeats_dash__get_answer|mcp__plugin_dash-heartbeats_dash__publish_artifact",
         "hooks": [
           {
             "type": "command",

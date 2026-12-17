@@ -10,7 +10,7 @@ import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.j
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
-import { dashFilledFields } from '#src/services/tool-server/tool-input/dash-filled-fields.js';
+import { dashFilledFields } from '#src/contracts/dash-filled-fields.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
 import {

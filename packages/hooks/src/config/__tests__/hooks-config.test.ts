@@ -16,6 +16,7 @@ describe('HooksConfig.fromEnvironment state directory', () => {
 
     expect(config.stateDirectory).toBe('/var/dash');
     expect(config.outboxDirectory).toBe('/var/dash/outbox');
+    expect(config.toolServersDirectory).toBe('/var/dash/tool-servers');
   });
 
   it('puts the directory under an absolute XDG_STATE_HOME', () => {

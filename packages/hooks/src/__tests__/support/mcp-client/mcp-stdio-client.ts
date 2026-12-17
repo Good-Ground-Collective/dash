@@ -40,6 +40,11 @@ export class McpStdioClient extends McpClient {
     });
   }
 
+  /** The server's process ID. */
+  get pid(): number | undefined {
+    return this.child.pid;
+  }
+
   /** Closes the server's input, as Claude Code does when a session ends, and waits for it to exit. */
   async stop(): Promise<number | null> {
     this.child.stdin?.end();
@@ -47,8 +52,14 @@ export class McpStdioClient extends McpClient {
   }
 
   /** Ends the server if a test failed before it stopped it. Only this client's own process is signalled. */
-  kill(): void {
-    this.child.kill();
+  kill(signal: NodeJS.Signals = 'SIGTERM'): void {
+    this.child.kill(signal);
+  }
+
+  /** Sends the server `signal` and waits for it to exit; the code is `null` when the signal killed it. */
+  async endWith(signal: NodeJS.Signals): Promise<number | null> {
+    this.kill(signal);
+    return this.exited;
   }
 
   protected send(message: McpMessage): void {

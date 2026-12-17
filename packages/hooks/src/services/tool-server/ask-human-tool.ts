@@ -10,14 +10,16 @@ import { z } from 'zod';
 import { RelayConfig } from '#src/config/relay-config.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
+import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { MailboxQuestionPublisher } from '#src/services/question-publisher/question-publisher.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
+import { AgentLinkFiller } from '#src/services/tool-server/agent-link-filler.js';
 import {
   AskHumanReply,
   type UndeliveredReason,
 } from '#src/services/tool-server/ask-human-reply.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
-import { dashFilledFields } from '#src/services/tool-server/tool-input/dash-filled-fields.js';
+import { dashFilledFields } from '#src/contracts/dash-filled-fields.js';
 import { QuestionCheckSalvage } from '#src/services/tool-server/tool-input/question-check-salvage.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
@@ -26,7 +28,6 @@ import {
   ToolReplies,
 } from '#src/services/tool-server/tool-replies.js';
 import { UnknownSessionError } from '#src/services/tool-server/tool-server-errors.js';
-import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 /** The input `ask_human` is advertised with: the standards definition and the fields a hook fills in. */
 export const askHumanCallSchema = askHuman.input.extend(dashFilledFields);
@@ -53,6 +54,7 @@ export class AskHumanTool {
   private readonly log: HookLog;
   private readonly guard: ToolCallGuard;
   private readonly publisher = new MailboxQuestionPublisher();
+  private readonly links: AgentLinkFiller;
 
   constructor(props: AskHumanToolProps) {
     const valid = askHumanToolPropsSchema.parse(props);
@@ -60,6 +62,10 @@ export class AskHumanTool {
     this.config = valid.config;
     this.log = valid.log;
     this.guard = new ToolCallGuard({ log: valid.log });
+    this.links = new AgentLinkFiller({
+      missions: new FileMissionScopeStore({ config: valid.config.hooks }),
+      log: valid.log,
+    });
   }
 
   async call(args: ToolArguments): Promise<ToolReply<AskHumanOutput>> {
@@ -94,7 +100,7 @@ export class AskHumanTool {
         sessionId,
         agentId,
         harness: 'claude-code',
-        links: AskHumanTool.links({ cwd, given: question.links }),
+        links: await this.links.fill({ sessionId, cwd, given: question.links }),
       },
       now: new Date(),
     });
@@ -169,27 +175,5 @@ export class AskHumanTool {
       ...inputProblems.in(args),
       ...QuestionCheck.problems(QuestionCheckSalvage.from(args)),
     ];
-  }
-
-  /** The repository and branch of the agent's folder, under whatever links the agent gave. The folder's branch only goes with the folder's own repository. */
-  private static links(props: {
-    cwd: string | undefined;
-    given: AskHumanCall['links'];
-  }): AskHumanCall['links'] {
-    const workspace = WorkspaceProbe.describe(props.cwd);
-    const given = props.given ?? {};
-    const inFolderRepository =
-      given.repository === undefined ||
-      given.repository === workspace?.repository;
-    const links = {
-      ...given,
-      repository: given.repository ?? workspace?.repository,
-      branch:
-        given.branch ?? (inFolderRepository ? workspace?.branch : undefined),
-    };
-
-    return Object.values(links).some((value) => value !== undefined)
-      ? links
-      : undefined;
   }
 }
