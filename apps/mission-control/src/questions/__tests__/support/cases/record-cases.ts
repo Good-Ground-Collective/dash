@@ -16,7 +16,7 @@ export class RecordCases {
   static define(subject: AgentQuestionRepositorySubject): void {
     RecordCases.storesOpenQuestion(subject);
     RecordCases.storesPermissionAskWhole(subject);
-    RecordCases.storesFieldsAddedIn13Whole(subject);
+    RecordCases.storesEpicLinksToAndKeepDecision(subject);
     RecordCases.answersStoredQuestionOnRepeat(subject);
     RecordCases.refusesOtherPrincipalsQuestion(subject);
     RecordCases.findsQuestionById(subject);
@@ -82,7 +82,7 @@ export class RecordCases {
     );
   }
 
-  private static storesFieldsAddedIn13Whole(
+  private static storesEpicLinksToAndKeepDecision(
     subject: AgentQuestionRepositorySubject,
   ): void {
     AgentQuestionCaseSuite.case(
@@ -91,7 +91,7 @@ export class RecordCases {
       async (repository) => {
         const recording = {
           ...AgentQuestionFixtures.recording(),
-          message: AgentQuestionFixtures.versionedMessage(),
+          message: AgentQuestionFixtures.messageWithLinksAndKeepDecision(),
         };
         await repository().record(recording);
 

@@ -274,7 +274,7 @@ describe('an agent.question 1.1 sent again after a failure part way', () => {
 
 describe('an agent.question 1.3', () => {
   it('keeps the epic and initiative links, `to` and `keepDecision` it was sent with', async () => {
-    const message = AgentQuestionFixtures.versionedMessage();
+    const message = AgentQuestionFixtures.messageWithLinksAndKeepDecision();
 
     const response = await served.deliverAsBench([message]);
 

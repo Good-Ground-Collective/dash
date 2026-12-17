@@ -38,7 +38,6 @@ export interface ArtifactVersionInput {
   title: string;
   kind: ArtifactKind;
   links: ArtifactLinks | null;
-  /** Who the artifact is for. */
   audience: ArtifactAudience;
   version: number;
   widths: ArtifactWidth[];

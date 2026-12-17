@@ -40,6 +40,7 @@ for schema in "$root"/schemas/*.json; do
     --package standards \
     --tags json \
     --capitalization ID \
+    --capitalization URL \
     --schema-root-type "=$type" \
     --output "$out/${name//./_}.go" \
     "$scratch/$name.json"

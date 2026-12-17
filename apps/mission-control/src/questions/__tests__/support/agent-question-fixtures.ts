@@ -55,7 +55,7 @@ export class AgentQuestionFixtures {
   }
 
   /** The 1.3 question with every field 1.3 added: the epic and initiative links, a reserved `to`, and `keepDecision` on the question. */
-  static versionedMessage(): AgentQuestion {
+  static messageWithLinksAndKeepDecision(): AgentQuestion {
     const message = AgentQuestionFixtures.message();
     const [first] = message.payload.questions;
     if (first === undefined) throw new Error('The fixture asks a question');

@@ -44,7 +44,7 @@ type ArtifactStatusV1Payload struct {
 	State ArtifactStatusV1PayloadState `json:"state"`
 
 	// A link to the artifact's page in Dash, when there is one.
-	Url *string `json:"url,omitempty,omitzero"`
+	URL *string `json:"url,omitempty,omitzero"`
 }
 
 type ArtifactStatusV1PayloadProblemsElem struct {
@@ -237,12 +237,12 @@ func (j *ArtifactStatusV1Payload) UnmarshalJSON(value []byte) error {
 	if utf8.RuneCountInString(string(plain.SessionID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "sessionId", 256)
 	}
-	if plain.Url != nil {
-		if matched, _ := regexp.MatchString(`^https?:\/\/[!-~]+$`, string(*plain.Url)); !matched {
-			return fmt.Errorf("field %s pattern match: must match %s", "Url", `^https?:\/\/[!-~]+$`)
+	if plain.URL != nil {
+		if matched, _ := regexp.MatchString(`^https?:\/\/[!-~]+$`, string(*plain.URL)); !matched {
+			return fmt.Errorf("field %s pattern match: must match %s", "URL", `^https?:\/\/[!-~]+$`)
 		}
 	}
-	if plain.Url != nil && utf8.RuneCountInString(string(*plain.Url)) > 2048 {
+	if plain.URL != nil && utf8.RuneCountInString(string(*plain.URL)) > 2048 {
 		return fmt.Errorf("field %s length: must be <= %d", "url", 2048)
 	}
 	*j = ArtifactStatusV1Payload(plain)
