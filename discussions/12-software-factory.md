@@ -30,7 +30,7 @@ Two more parts came out of a scoping session on 2026-12-16. Both also help the s
 - **Decided (owner, 2026-12-16): mission memory needs no approval before recall.** An agent can recall notes only inside the epic or initiative they were written for. #319's rule that only approved records are injected still applies to long-term memory. See Mission memory.
 - **Decided (owner, 2026-12-16): the epics live in the "Software factory v1" project (GitHub Project 2), tasks first.** Its November notes describe many pipelines, each with its own steps, triggers and gates. That stays the long-term direction. A task is the simplest pipeline, with one step, and the task format leaves room for more.
 - **Decided (owner, 2026-12-16): the first tasks run directly on the engineer's own bench, without a container, and are limited to research.** Tasks that change code wait for epic 5.
-- **Decided (owner, 2026-12-16): a running mission always asks in Dash,** even when the owner is at the terminal. Other sessions use the terminal dialog unless "I'm away" is on.
+- **Decided (owner, 2026-12-16): a running mission always asks in Dash,** even when the owner is at the terminal. Its permission prompts go there too. Other sessions use the terminal dialog unless "I'm away" is on.
 - **More to build on, and gaps, found while scoping:**
   - Permission prompts can already be answered from Dash (#904–#907), which is a base for question 10.
   - `TokenCipher` (`apps/mission-control/src/connections/services/token-cipher`) already seals provider tokens before they reach Postgres. Its key is derived from an app secret, and rotating that secret makes the sealed tokens unreadable. It bears on question 15.
@@ -147,7 +147,7 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 ### The Dash agent
 27. **Where it runs:** inside Mission Control (allowed, see What we know), on a bench, or both? Whose token does it use, and can it act for more than one engineer?
 28. **Tools:** an MCP server over Dash's API (heartbeats, mission status, questions, tasks, benches). Read-only first, then queueing and steering tasks?
-29. **Proactive updates:** a briefing cadence, push notifications, or only when asked? How does it relate to the existing briefing and summaries modules?
+29. **Proactive updates:** a briefing cadence, push notifications, or only when asked? Until this agent exists, a mission asks each question as soon as it comes up (owner, 2026-12-16). Later, this agent should decide whether to batch questions or notify right away. How does it relate to the existing briefing and summaries modules?
 30. **Authority:** what may it do without asking (queue research? answer agent questions? stop a session?) and what always goes to Needs you?
 
 ### Rollout
@@ -173,7 +173,7 @@ Consolidation, search and repository-wide memory. #319 and #320 become the later
 44. **Credentials:** how does a runner clone, push and open pull requests, and how are its commits signed? #135 suggests a short-lived, repository-scoped token and leaves signing open.
 
 ## Draft breakdown
-One initiative with seven epics. Epics 1 and 2 are written up as #978 and #979. The edges of 3 to 7 depend on the questions still open.
+One initiative with seven epics. Epics 1 and 2 are written up as #978 and #979, and epic 1 is split into tickets #981 to #997. The edges of 3 to 7 depend on the questions still open.
 
 | # | Epic | What it delivers | Needs |
 |---|---|---|---|
@@ -190,4 +190,4 @@ Epics 1 and 3 can start in parallel. Mission memory isn't required for the Dash 
 Decided (owner, 2026-12-16) to leave out for now: long-term memory (#319, #320), AskPM and AskEng, tasks started by a schedule or an event, and a Codex runner.
 
 ## Done when
-The agent tools and their standards types, the mission memory model, the task model and claiming flow, the runner shape and protocol, token storage and delivery, the chat transport and the Dash agent's first scope are agreed and written up as issues in the Dash project. The decisions marked "Decided (owner)" above are recorded in issues, and #9 and #100, which hold the "no provider secrets in Dash" rule, are updated or linked to say Claude OAuth tokens are now an exception. #135's Auth section is updated. #222, #319 and #320 already link to the epics that change them.
+The agent tools and their standards types, the mission memory model, the task model and claiming flow, the runner shape and protocol, token storage and delivery, the chat transport and the Dash agent's first scope are agreed and written up as issues in the "Software factory v1" project (GitHub Project 2). The decisions marked "Decided (owner)" above are recorded in issues, and #9 and #100, which hold the "no provider secrets in Dash" rule, are updated or linked to say Claude OAuth tokens are now an exception. #135's Auth section is updated. #222, #319 and #320 already link to the epics that change them.
