@@ -2,18 +2,25 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
+  type AgentArtifact,
   type AgentQuestion,
+  agentArtifact,
   agentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { McpStdioClient } from '#src/__tests__/support/mcp-client/mcp-stdio-client.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 import { GetAnswerTool } from '#src/services/tool-server/get-answer-tool.js';
+import {
+  PublishArtifactTool,
+  type PublishArtifactToolProps,
+} from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
 
 /** A throwaway state directory and a tool server configuration that can reach nothing outside it: the relay's configuration is looked for in the scratch folder only. */
 export class ToolServerScratch {
@@ -51,6 +58,22 @@ export class ToolServerScratch {
     });
   }
 
+  publishTool(
+    props: Parameters<ToolServerScratch['config']>[0] &
+      Pick<PublishArtifactToolProps, 'waitLimitMs'> = {},
+  ): PublishArtifactTool {
+    const { waitLimitMs, ...settings } = props;
+    const toolProps: PublishArtifactToolProps = {
+      config: this.config(settings),
+      log: this.log,
+    };
+
+    if (waitLimitMs !== undefined) {
+      toolProps.waitLimitMs = waitLimitMs;
+    }
+    return new PublishArtifactTool(toolProps);
+  }
+
   /** A real `dash-hooks mcp` process in the scratch environment. `remove` ends it if the test did not. */
   startServer(environment: Record<string, string> = {}): McpStdioClient {
     const server = McpStdioClient.start({
@@ -85,6 +108,44 @@ export class ToolServerScratch {
 
   async outboxFiles(sessionId: string): Promise<string[]> {
     return readdir(this.mailbox(sessionId).outboxDirectory).catch(() => []);
+  }
+
+  /** A page with the viewport tag Dash checks for, written into the scratch folder, and its path. */
+  async page(name: string, body = name): Promise<string> {
+    const file = path.join(this.state.directory, name);
+
+    await writeFile(
+      file,
+      `<meta name="viewport" content="width=device-width"><p>${body}`,
+    );
+    return file;
+  }
+
+  async artifacts(sessionId: string): Promise<AgentArtifact[]> {
+    const mailbox = this.mailbox(sessionId);
+
+    return Promise.all(
+      (await this.outboxFiles(sessionId)).map(async (file) =>
+        agentArtifact.schema.parse(
+          JSON.parse(
+            await readFile(path.join(mailbox.outboxDirectory, file), 'utf8'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /** The `agent.artifact` a tool writes to the session's outbox, once it is there. */
+  async untilArtifact(sessionId: string): Promise<AgentArtifact> {
+    return RealWait.untilFound(async () => {
+      const [first] = await this.artifacts(sessionId);
+      return first;
+    }, `an agent.artifact in the outbox of ${sessionId}`);
+  }
+
+  /** Every file in the session's `artifacts/` folder, content and records alike. */
+  async artifactFiles(sessionId: string): Promise<string[]> {
+    return readdir(this.mailbox(sessionId).artifactsDirectory).catch(() => []);
   }
 
   async questions(sessionId: string): Promise<AgentQuestion[]> {

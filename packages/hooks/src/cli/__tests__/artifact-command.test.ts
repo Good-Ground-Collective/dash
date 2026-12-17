@@ -137,6 +137,44 @@ describe('dash-hooks artifact epic and initiative links', () => {
   });
 });
 
+describe('dash-hooks artifact audience', () => {
+  it.each([
+    ['owner', ['--audience', 'owner'], 'owner'],
+    ['record', ['--audience', 'record'], 'record'],
+    ['nothing when the option is left out', [], undefined],
+  ])('puts %s in the envelope', async (_name, extra, audience) => {
+    const result = await scratch.runCommand({
+      sessionId: 'session-a',
+      args: [await scratch.mockup('a.html'), ...single, ...extra],
+    });
+
+    const envelope = await scratch.envelope(
+      JSON.parse(result.stdout).envelopeId,
+    );
+    expect(envelope.payload.audience).toBe(audience);
+  });
+
+  it.each([
+    [
+      'an audience that is neither owner nor record',
+      ['--audience', 'all'],
+      'audience',
+    ],
+    ['--timeout without --wait', ['--timeout', '5'], '--timeout needs --wait'],
+  ])('exits 3 for %s, and writes nothing', async (_name, extra, message) => {
+    const result = await scratch.runCommand({
+      sessionId: 'session-a',
+      args: [await scratch.mockup('a.html'), ...single, ...extra],
+    });
+
+    expect(result.code).toBe(3);
+    expect(result.stderr).toContain(message);
+    await expect(
+      readdir(scratch.mailbox('session-a').sessionDirectory),
+    ).rejects.toThrow();
+  });
+});
+
 describe('dash-hooks artifact links and session', () => {
   it('fills repository and branch from git, and lets flags override them', async () => {
     const repo = path.join(scratch.directory, 'work');
@@ -240,5 +278,7 @@ describe('dash-hooks --help', () => {
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('dash-hooks artifact');
     expect(result.stdout).toContain('--variant');
+    expect(result.stdout).toContain('--audience owner|record');
+    expect(result.stdout).toContain('--wait [--timeout <seconds>]');
   });
 });

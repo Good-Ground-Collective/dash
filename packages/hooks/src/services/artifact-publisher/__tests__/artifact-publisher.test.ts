@@ -1,13 +1,15 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ArtifactScratch } from '#src/__tests__/support/artifact-scratch/artifact-scratch.js';
 import {
   ArtifactContentError,
+  ArtifactRecordError,
   UnknownArtifactError,
 } from '#src/services/artifact-publisher/artifact-errors.js';
+import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import { MailboxArtifactPublisher } from '#src/services/artifact-publisher/artifact-publisher.js';
 import {
   FileMailboxWriter,
@@ -21,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await scratch.remove();
 });
 
@@ -74,6 +77,46 @@ describe('MailboxArtifactPublisher publishing a pair', () => {
     );
 
     expect(modes).toEqual([0o700, 0o700, 0o600, 0o600]);
+  });
+});
+
+describe('MailboxArtifactPublisher what the envelope says about the agent and the audience', () => {
+  it('carries the agent, the audience and each variant description', async () => {
+    const published = await scratch.publish(
+      await scratch.request({
+        agentId: 'agent-1',
+        audience: 'owner',
+        variants: [
+          {
+            key: 'A',
+            label: 'Dense table',
+            description: 'Fits more rows',
+            file: await scratch.mockup('a.html'),
+          },
+          { key: 'B', label: 'Grouped', file: await scratch.mockup('b.html') },
+        ],
+      }),
+    );
+
+    const { payload } = await scratch.envelope(published.envelopeId);
+
+    expect({
+      agentId: payload.agentId,
+      audience: payload.audience,
+      descriptions: payload.variants.map(({ description }) => description),
+    }).toEqual({
+      agentId: 'agent-1',
+      audience: 'owner',
+      descriptions: ['Fits more rows', undefined],
+    });
+  });
+
+  it('leaves the agent and the audience out when none is given', async () => {
+    const published = await scratch.publish(await scratch.request());
+
+    const { payload } = await scratch.envelope(published.envelopeId);
+
+    expect([payload.agentId, payload.audience]).toEqual([undefined, undefined]);
   });
 });
 
@@ -210,5 +253,35 @@ describe('MailboxArtifactPublisher ordering and failure', () => {
       path.join(scratch.mailbox().sessionDirectory, 'artifacts'),
     );
     expect(names.filter((name) => name.endsWith('.json'))).toEqual([]);
+  });
+});
+
+describe('MailboxArtifactPublisher when only the record of the version fails', () => {
+  it('throws what was published, since the artifact is out', async () => {
+    vi.spyOn(FileArtifactFolder.prototype, 'recordPublished').mockRejectedValue(
+      new Error('disk full'),
+    );
+
+    const failure = await scratch.publish(await scratch.request()).then(
+      () => undefined,
+      (cause: unknown) => cause,
+    );
+
+    const [envelopeFile] = await readdir(scratch.mailbox().outboxDirectory);
+    const envelope = await scratch.envelope(
+      (envelopeFile ?? '').replace('.json', ''),
+    );
+    expect(failure).toBeInstanceOf(ArtifactRecordError);
+    expect(
+      failure instanceof ArtifactRecordError ? failure.published : undefined,
+    ).toEqual({
+      artifactId: envelope.payload.artifactId,
+      version: 1,
+      envelopeId: envelope.id,
+      variants: envelope.payload.variants.map(({ key, content }) => ({
+        key,
+        sha256: content.sha256,
+      })),
+    });
   });
 });

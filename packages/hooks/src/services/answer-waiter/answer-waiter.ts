@@ -39,8 +39,8 @@ export interface AnswerWaiter {
 
 /**
  * An `AnswerWaiter` that watches the mailbox root and re-checks every poll interval. It answers at
- * once when the file already exists and never deletes the file, because the asking agent reads
- * and deletes it.
+ * once when the file already exists and never deletes the file: `get_answer` reads it again, so an answer stays until the seven-day
+ * clean-up of a session's mailbox folder removes it.
  */
 export class MailboxAnswerWaiter implements AnswerWaiter {
   private readonly mailboxRoot: string;

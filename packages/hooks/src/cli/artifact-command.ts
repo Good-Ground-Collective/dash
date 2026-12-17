@@ -1,8 +1,14 @@
 import { parseArgs } from 'node:util';
 
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
-import { ZodError } from 'zod';
+import { type z, ZodError } from 'zod';
 
+import { ArtifactArguments } from '#src/cli/artifact-arguments.js';
+import {
+  ArtifactWait,
+  artifactWaitArgumentsSchema,
+} from '#src/cli/artifact-wait.js';
+import { ArtifactWaitConfig } from '#src/config/artifact-wait-config.js';
 import { AwaitConfig } from '#src/config/await-config.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
 import {
@@ -16,15 +22,35 @@ import { MailboxArtifactPublisher } from '#src/services/artifact-publisher/artif
 import {
   type ArtifactRequest,
   artifactRequestSchema,
-  variantArgumentSchema,
 } from '#src/services/artifact-publisher/artifact-request.js';
 import { GitRemoteLinks } from '#src/services/artifact-publisher/git-remote-links.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+
+const artifactOptions = {
+  help: { type: 'boolean', short: 'h' },
+  session: { type: 'string' },
+  kind: { type: 'string' },
+  widths: { type: 'string' },
+  title: { type: 'string' },
+  variant: { type: 'string', multiple: true },
+  artifact: { type: 'string' },
+  addresses: { type: 'string' },
+  audience: { type: 'string' },
+  wait: { type: 'boolean' },
+  timeout: { type: 'string' },
+  repository: { type: 'string' },
+  branch: { type: 'string' },
+  ticket: { type: 'string' },
+  'pull-request': { type: 'string' },
+  epic: { type: 'string' },
+  initiative: { type: 'string' },
+} as const;
 
 /** The `dash-hooks artifact` usage, printed by `--help` and listed in `dash-hooks --help`. */
 export const artifactUsage = `dash-hooks artifact [<file>] --kind html|image|markdown|document|mermaid --widths compact,wide --title <title>
                      [--variant <key>=<label>=<file> ...]
                      [--artifact <artifactId>] [--addresses <commentId,...>]
+                     [--audience owner|record] [--wait [--timeout <seconds>]]
                      [--repository <owner/name>] [--branch <name>] [--ticket <ref>] [--pull-request <ref>]
                      [--epic <ref>] [--initiative <ref>]
                      [--session <id>]
@@ -33,14 +59,21 @@ Hands a file to Dash. Give one <file>, or up to four --variant options to compar
 Prints { artifactId, version, envelopeId, variants: [{ key, sha256 }] } as JSON; refer to the
 artifactId in an agent.question. --artifact publishes the next version of an artifact this
 session published. Repository and branch default to the working directory's git remote and branch.
-The session defaults to CLAUDE_CODE_SESSION_ID.`;
+--audience says who the artifact is for: owner when it was made for the owner to look at, record for
+evidence such as QA; leave it out for record. The session defaults to CLAUDE_CODE_SESSION_ID.
+Published means written to this machine, not accepted by Dash. --wait then starts the relay and waits
+for Dash's verdict, 20 seconds by default and at most 300 with --timeout, printing it after the JSON.
+Its exit code: 0 accepted, 2 no verdict in time or nothing here will deliver the artifact (it is queued
+and not visible), 5 Dash refused the version (the reasons are printed; publish a corrected version with
+--artifact), 1 waiting failed. Without --wait the command prints and exits as described above.`;
 
 /**
  * `dash-hooks artifact`: copies a file into the session mailbox's `artifacts/` folder, named by its
  * content hash, and then writes the `agent.artifact` envelope that refers to it. Every file is checked
  * first and a failed check writes nothing. It prints the artifact ID, version, envelope ID and
  * content hashes as JSON and exits 0; 3 means bad arguments or no session, 4 a file failed its
- * check, 1 anything else, which goes to `hooks.log`.
+ * check, 1 anything else, which goes to `hooks.log`. With `--wait` it goes on to wait for Dash's
+ * verdict, prints it after that JSON and exits with the code `ArtifactWait` gives.
  */
 export class ArtifactCommand {
   static readonly EXIT_FAILED = 1;
@@ -66,18 +99,38 @@ export class ArtifactCommand {
         throw new ArtifactSessionMissingError();
       }
 
+      const waitConfig =
+        parsed.wait === undefined
+          ? undefined
+          : ArtifactWaitConfig.fromEnvironment();
+
       const request = await ArtifactCommand.withGitLinks(
         parsed.request,
         directory,
       );
+      const mailbox = new SessionMailbox({
+        root: config.mailboxRoot,
+        sessionId,
+      });
       const published = await new MailboxArtifactPublisher().publish({
-        mailbox: new SessionMailbox({ root: config.mailboxRoot, sessionId }),
+        mailbox,
         sessionId,
         request,
         now: new Date(),
       });
 
       process.stdout.write(`${JSON.stringify(published)}\n`);
+
+      if (waitConfig !== undefined && parsed.wait !== undefined) {
+        process.exitCode = await ArtifactWait.run({
+          config: waitConfig,
+          mailbox,
+          sessionId,
+          published,
+          timeoutSeconds: parsed.wait.timeoutSeconds,
+          hadAddresses: request.addresses !== undefined,
+        });
+      }
     } catch (cause) {
       ArtifactCommand.fail(cause);
     }
@@ -106,29 +159,18 @@ export class ArtifactCommand {
     };
   }
 
-  private static parse(
-    args: readonly string[],
-  ): 'help' | { request: ArtifactRequest; sessionId: string | undefined } {
+  private static parse(args: readonly string[]):
+    | 'help'
+    | {
+        request: ArtifactRequest;
+        sessionId: string | undefined;
+        wait: z.output<typeof artifactWaitArgumentsSchema>;
+      } {
     try {
       const { values, positionals } = parseArgs({
         args: args.slice(1),
         allowPositionals: true,
-        options: {
-          help: { type: 'boolean', short: 'h' },
-          session: { type: 'string' },
-          kind: { type: 'string' },
-          widths: { type: 'string' },
-          title: { type: 'string' },
-          variant: { type: 'string', multiple: true },
-          artifact: { type: 'string' },
-          addresses: { type: 'string' },
-          repository: { type: 'string' },
-          branch: { type: 'string' },
-          ticket: { type: 'string' },
-          'pull-request': { type: 'string' },
-          epic: { type: 'string' },
-          initiative: { type: 'string' },
-        },
+        options: artifactOptions,
       });
 
       if (values.help === true) {
@@ -137,18 +179,23 @@ export class ArtifactCommand {
 
       return {
         sessionId: values.session,
+        wait: artifactWaitArgumentsSchema.parse({
+          wait: values.wait,
+          timeout: values.timeout,
+        }),
         request: artifactRequestSchema.parse({
           kind: values.kind,
           widths: values.widths,
           title: values.title,
-          variants: ArtifactCommand.variants({
+          variants: ArtifactArguments.variants({
             variants: values.variant,
             positionals,
             title: values.title,
           }),
           artifactId: values.artifact,
           addresses: values.addresses,
-          links: ArtifactCommand.links(values),
+          audience: values.audience,
+          links: ArtifactArguments.links(values),
         }),
       };
     } catch (cause) {
@@ -158,66 +205,10 @@ export class ArtifactCommand {
       throw new ArtifactUsageError({
         detail:
           cause instanceof ZodError
-            ? ArtifactCommand.describeIssues(cause)
+            ? ArtifactArguments.describeIssues(cause)
             : 'Unrecognised arguments',
       });
     }
-  }
-
-  private static links(values: {
-    repository?: string;
-    branch?: string;
-    ticket?: string;
-    epic?: string;
-    initiative?: string;
-    'pull-request'?: string;
-  }) {
-    return {
-      repository: values.repository,
-      branch: values.branch,
-      ticket: values.ticket,
-      epic: values.epic,
-      initiative: values.initiative,
-      pullRequest: values['pull-request'],
-    };
-  }
-
-  private static variants(props: {
-    variants: string[] | undefined;
-    positionals: string[];
-    title: string | undefined;
-  }): { key: string; label: string; file: string }[] {
-    const { variants, positionals, title } = props;
-
-    if (positionals.length > 0 && variants !== undefined) {
-      throw new ArtifactUsageError({
-        detail: 'Give either one file or --variant options, not both',
-      });
-    }
-    if (positionals.length > 1) {
-      throw new ArtifactUsageError({
-        detail: 'Give one file; use --variant for several',
-      });
-    }
-    if (variants === undefined) {
-      return positionals.map((file) => ({
-        key: 'A',
-        label: title ?? '',
-        file,
-      }));
-    }
-
-    return variants.map((entry) => variantArgumentSchema.parse(entry));
-  }
-
-  private static describeIssues(error: ZodError): string {
-    return error.issues
-      .map(({ path, message }) =>
-        path.length === 0
-          ? message
-          : `${path.map(String).join('.')}: ${message}`,
-      )
-      .join('; ');
   }
 
   private static fail(cause: unknown): void {

@@ -4,27 +4,15 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
-import { HooksConfig } from '#src/config/hooks-config.js';
-import { RelayConfig } from '#src/config/relay-config.js';
-import { ToolServerConfig } from '#src/config/tool-server-config.js';
+import type { UndeliveredReason } from '#src/services/delivery-relay/delivery-relay.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
-import { RelayHaltRecord } from '#src/services/relay-halt-record/relay-halt-record.js';
-import {
-  AskHumanReply,
-  type UndeliveredReason,
-} from '#src/services/tool-server/ask-human-reply.js';
-import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
+import { AskHumanReply } from '#src/services/tool-server/ask-human-reply.js';
+import type { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 
 const call = {
   context: 'Choosing the settings layout.',
   blocking: true,
   questions: ToolServerScratch.QUESTIONS,
-};
-
-const relaySettings = {
-  DASH_API_URL: 'http://127.0.0.1:9',
-  DASH_API_KEY: 'dash_test-key',
-  DASH_REPORTER_NAME: 'test-reporter',
 };
 
 const asking = { startupSessionId: 'startup-session' };
@@ -226,76 +214,5 @@ describe('AskHumanTool telling the agent whether Dash will get the question', ()
       tool: scratch.askTool(asking),
       undelivered: undefined,
     });
-  });
-
-  it('says nothing is wrong when the bench daemon carries the mailbox, whatever the relay configuration', async () => {
-    await scratch.state.installBenchService();
-
-    await DeliveryReply.expectFor({
-      tool: scratch.askTool({
-        ...asking,
-        environment: { ...relaySettings, DASH_API_KEY: 'not-a-dash-key' },
-      }),
-      undelivered: undefined,
-    });
-  });
-});
-
-describe('AskHumanTool when Dash refused the key', () => {
-  it('says the key was refused when the relay is halted', async () => {
-    await RelayHaltRecord.record({
-      haltPath: scratch.state.config.relayHaltPath,
-      fingerprint: new RelayConfig({
-        apiUrl: relaySettings.DASH_API_URL,
-        apiKey: relaySettings.DASH_API_KEY,
-        reporterName: relaySettings.DASH_REPORTER_NAME,
-      }).fingerprint,
-      status: 401,
-      now: new Date(),
-    });
-
-    await DeliveryReply.expectFor({
-      tool: scratch.askTool({ ...asking, environment: relaySettings }),
-      undelivered: 'halted',
-    });
-  });
-});
-
-describe('AskHumanTool when the relay configuration is invalid', () => {
-  it('still returns the question ID, and logs why', async () => {
-    await DeliveryReply.expectFor({
-      tool: scratch.askTool({
-        ...asking,
-        environment: { ...relaySettings, DASH_API_KEY: 'not-a-dash-key' },
-      }),
-      undelivered: 'invalid-configuration',
-    });
-
-    expect(await scratch.state.log()).toMatch(
-      /mcp-relay pid=\d+ RelayConfigInvalidError/,
-    );
-  });
-});
-
-describe('AskHumanTool when starting the relay fails', () => {
-  it('says the relay could not be started when the state folder is unusable', async () => {
-    const blocker = path.join(scratch.state.directory, 'blocker');
-    await writeFile(blocker, 'a file where the state folder should be');
-    const tool = new AskHumanTool({
-      config: new ToolServerConfig({
-        hooks: new HooksConfig({
-          stateDirectory: path.join(blocker, 'state'),
-          mailboxRoot: scratch.state.config.mailboxRoot,
-        }),
-        startupSessionId: 'startup-session',
-        environment: {
-          XDG_CONFIG_HOME: scratch.state.directory,
-          ...relaySettings,
-        },
-      }),
-      log: scratch.log,
-    });
-
-    await DeliveryReply.expectFor({ tool, undelivered: 'relay-not-started' });
   });
 });

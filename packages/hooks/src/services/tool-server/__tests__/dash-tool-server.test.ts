@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('DashToolServer', () => {
-  it('offers ask_human and get_answer, read-only and always loaded', async () => {
+  it('offers ask_human, get_answer and publish_artifact, read-only and always loaded', async () => {
     await client.initialize();
 
     const tools = await client.listTools();
@@ -35,14 +35,16 @@ describe('DashToolServer', () => {
         _meta,
       })),
     ).toEqual(
-      ['ask_human', 'get_answer'].map((name) => ({
+      ['ask_human', 'get_answer', 'publish_artifact'].map((name) => ({
         name,
         annotations: { readOnlyHint: true },
         _meta: { 'anthropic/alwaysLoad': true },
       })),
     );
   });
+});
 
+describe('DashToolServer advertising the inputs', () => {
   it('advertises the fields a hook fills in beside each tool input from the standards package', async () => {
     await client.initialize();
 
@@ -70,6 +72,23 @@ describe('DashToolServer', () => {
       {
         name: 'get_answer',
         fields: ['questionId', 'sessionId', 'agentId', 'cwd'],
+      },
+      {
+        name: 'publish_artifact',
+        fields: [
+          'title',
+          'widths',
+          'links',
+          'addresses',
+          'kind',
+          'audience',
+          'path',
+          'variants',
+          'artifactId',
+          'sessionId',
+          'agentId',
+          'cwd',
+        ],
       },
     ]);
   });

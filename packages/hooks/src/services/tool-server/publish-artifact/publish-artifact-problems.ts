@@ -1,0 +1,164 @@
+import {
+  type FieldProblem,
+  PublishArtifactCheck,
+} from '@good-ground-collective/agentic-communication-standards';
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
+import { z } from 'zod';
+
+import { ArtifactContentError } from '#src/services/artifact-publisher/artifact-errors.js';
+import { ArtifactContentCheck } from '#src/services/artifact-publisher/artifact-content-check.js';
+import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
+import { artifactAudiences } from '#src/services/artifact-publisher/artifact-request.js';
+import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
+import { PublishArtifactPaths } from '#src/services/tool-server/publish-artifact/publish-artifact-paths.js';
+import type { SalvagedCall } from '#src/services/tool-server/publish-artifact/publish-artifact-salvage.js';
+import { RelativeArtifactPathError } from '#src/services/tool-server/tool-server-errors.js';
+import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
+import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
+
+const publishArtifactProblemsPropsSchema = z.object({
+  mailboxRoot: z.string().startsWith('/'),
+});
+
+export type PublishArtifactProblemsProps = z.input<
+  typeof publishArtifactProblemsPropsSchema
+>;
+
+const inputProblems = new ToolInputProblems({
+  schema: publishArtifactCallSchema,
+});
+
+/**
+ * Every problem with a `publish_artifact` call that can be found without sending anything, so
+ * the agent fixes them in one pass: what the input schema finds, the rules across fields, an
+ * audience that is neither `owner` nor `record`, each file that is missing, unreadable for its
+ * kind or over the size limit, a relative path with no working directory to resolve it against,
+ * and a revision of an artifact this session did not publish. A field that can't be read does
+ * not hide the checks on the others. Nothing is written.
+ */
+export class PublishArtifactProblems {
+  private readonly mailboxRoot: string;
+
+  constructor(props: PublishArtifactProblemsProps) {
+    this.mailboxRoot =
+      publishArtifactProblemsPropsSchema.parse(props).mailboxRoot;
+  }
+
+  async in(props: {
+    args: ToolArguments;
+    parsed: ReturnType<typeof publishArtifactCallSchema.safeParse>;
+    salvaged: SalvagedCall;
+    sessionId: string | undefined;
+  }): Promise<FieldProblem[]> {
+    const { args, parsed, salvaged, sessionId } = props;
+
+    return [
+      ...(parsed.success ? [] : inputProblems.in(args)),
+      ...PublishArtifactProblems.crossFieldProblems(salvaged),
+      ...PublishArtifactProblems.audienceProblems(salvaged),
+      ...(await this.fileProblems(salvaged)),
+      ...(await this.revisionProblems({ salvaged, sessionId })),
+    ];
+  }
+
+  private async fileProblems({
+    readable,
+  }: SalvagedCall): Promise<FieldProblem[]> {
+    const { kind, cwd } = readable;
+    const files = [
+      ...(readable.path === undefined
+        ? []
+        : [{ at: 'path', file: readable.path }]),
+      ...(readable.variants ?? []).map(({ path: file }, index) => ({
+        at: `variants.${index}.path`,
+        file,
+      })),
+    ];
+
+    const found = await Promise.all(
+      files.map(({ at, file }) => this.fileProblem({ at, file, kind, cwd })),
+    );
+
+    return found.flat();
+  }
+
+  private async fileProblem(props: {
+    at: string;
+    file: string;
+    kind: SalvagedCall['readable']['kind'];
+    cwd: string | undefined;
+  }): Promise<FieldProblem[]> {
+    const { at, file, kind, cwd } = props;
+
+    try {
+      const resolved = PublishArtifactPaths.resolve({ path: file, cwd });
+      if (kind !== undefined) {
+        await ArtifactContentCheck.load({ file: resolved, kind });
+      }
+      return [];
+    } catch (cause) {
+      if (
+        cause instanceof ArtifactContentError ||
+        cause instanceof RelativeArtifactPathError
+      ) {
+        return [{ path: at, message: cause.message }];
+      }
+      throw cause;
+    }
+  }
+
+  private async revisionProblems(props: {
+    salvaged: SalvagedCall;
+    sessionId: string | undefined;
+  }): Promise<FieldProblem[]> {
+    const { artifactId } = props.salvaged.readable;
+    const { sessionId } = props;
+    if (artifactId === undefined || sessionId === undefined) {
+      return [];
+    }
+
+    const mailbox = new SessionMailbox({ root: this.mailboxRoot, sessionId });
+    const last = await new FileArtifactFolder({
+      directory: mailbox.artifactsDirectory,
+    }).lastPublished(artifactId);
+
+    return last === undefined
+      ? [
+          {
+            path: 'artifactId',
+            message: `This session has not published artifact ${artifactId}, and only the session that published an artifact can revise it. Leave artifactId out to publish a new artifact.`,
+          },
+        ]
+      : [];
+  }
+
+  private static crossFieldProblems({
+    readable,
+    sourceReadable,
+  }: SalvagedCall): FieldProblem[] {
+    return PublishArtifactCheck.problems({
+      path: readable.path,
+      variants: readable.variants,
+      widths: readable.widths ?? [],
+    }).filter(
+      ({ path }) => sourceReadable || (path !== 'path' && path !== 'variants'),
+    );
+  }
+
+  private static audienceProblems({ readable }: SalvagedCall): FieldProblem[] {
+    const { audience } = readable;
+    if (
+      audience === undefined ||
+      artifactAudiences.some((known) => known === audience)
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        path: 'audience',
+        message: `Use \`owner\` or \`record\`, or leave it out for \`record\`. Got ${JSON.stringify(audience)}.`,
+      },
+    ];
+  }
+}

@@ -7,18 +7,14 @@ import {
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
-import { RelayConfig } from '#src/config/relay-config.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { dashFilledFields } from '#src/contracts/dash-filled-fields.js';
+import { DeliveryRelay } from '#src/services/delivery-relay/delivery-relay.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { MailboxQuestionPublisher } from '#src/services/question-publisher/question-publisher.js';
-import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 import { AgentLinkFiller } from '#src/services/tool-server/agent-link-filler.js';
-import {
-  AskHumanReply,
-  type UndeliveredReason,
-} from '#src/services/tool-server/ask-human-reply.js';
+import { AskHumanReply } from '#src/services/tool-server/ask-human-reply.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
 import { QuestionCheckSalvage } from '#src/services/tool-server/tool-input/question-check-salvage.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
@@ -51,8 +47,8 @@ const inputProblems = new ToolInputProblems({ schema: askHumanCallSchema });
  */
 export class AskHumanTool {
   private readonly config: ToolServerConfig;
-  private readonly log: HookLog;
   private readonly guard: ToolCallGuard;
+  private readonly relay: DeliveryRelay;
   private readonly publisher = new MailboxQuestionPublisher();
   private readonly links: AgentLinkFiller;
 
@@ -60,8 +56,12 @@ export class AskHumanTool {
     const valid = askHumanToolPropsSchema.parse(props);
 
     this.config = valid.config;
-    this.log = valid.log;
     this.guard = new ToolCallGuard({ log: valid.log });
+    this.relay = new DeliveryRelay({
+      config: valid.config.hooks,
+      environment: valid.config.environment,
+      log: valid.log,
+    });
     this.links = new AgentLinkFiller({
       missions: new FileMissionScopeStore({ config: valid.config.hooks }),
       log: valid.log,
@@ -104,62 +104,12 @@ export class AskHumanTool {
       },
       now: new Date(),
     });
-    const undelivered = await this.startRelay();
+    const undelivered = await this.relay.start();
 
     return ToolReplies.ok({
       text: AskHumanReply.text({ questionId: published.id, undelivered }),
       output: { questionId: published.id },
     });
-  }
-
-  /**
-   * Starts the relay when one has to run, and says why nothing will deliver the question when
-   * that is so. A failure here is logged and never fails the call, since the question is already
-   * written.
-   */
-  private async startRelay(): Promise<UndeliveredReason> {
-    const loaded = await this.loadRelayConfig();
-    const props = {
-      config: this.config.hooks,
-      relayConfig: loaded.relayConfig,
-    };
-
-    try {
-      RelayLauncher.startIfNeeded({
-        ...props,
-        executable: process.execPath,
-        args: [...process.execArgv, process.argv[1] ?? ''],
-      });
-    } catch (cause) {
-      this.log.failure({ event: 'mcp-relay', cause, now: new Date() });
-      return 'relay-not-started';
-    }
-    if (RelayLauncher.canDeliver(props)) {
-      return undefined;
-    }
-    if (loaded.invalid) {
-      return 'invalid-configuration';
-    }
-
-    return RelayLauncher.readiness(props) === 'halted'
-      ? 'halted'
-      : 'unconfigured';
-  }
-
-  /** The relay's configuration, or none when it is missing or invalid; an invalid one is logged, as the hooks do. */
-  private async loadRelayConfig(): Promise<{
-    relayConfig: RelayConfig | undefined;
-    invalid: boolean;
-  }> {
-    try {
-      return {
-        relayConfig: await RelayConfig.load(this.config.environment),
-        invalid: false,
-      };
-    } catch (cause) {
-      this.log.failure({ event: 'mcp-relay', cause, now: new Date() });
-      return { relayConfig: undefined, invalid: true };
-    }
   }
 
   /** The schema's problems, and the cross-field problems of whatever the malformed call still says, so one call reports everything wrong with it. */

@@ -8,3 +8,14 @@ export class UnknownSessionError extends Error {
     );
   }
 }
+
+/** A file path in a `publish_artifact` call is relative, and the call carries no absolute working directory to resolve it against. */
+export class RelativeArtifactPathError extends Error {
+  override name = 'RelativeArtifactPathError';
+
+  constructor(props: { path: string }) {
+    super(
+      `${props.path} is a relative path, and this call carries no working directory to resolve it against. Give an absolute path.`,
+    );
+  }
+}

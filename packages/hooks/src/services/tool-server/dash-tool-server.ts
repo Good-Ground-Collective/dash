@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import {
   askHuman,
   getAnswer,
+  publishArtifact,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -11,11 +12,13 @@ import {
   AskHumanTool,
   askHumanCallSchema,
 } from '#src/services/tool-server/ask-human-tool.js';
-import { AdvertisedToolInput } from '#src/services/tool-server/tool-input/advertised-tool-input.js';
 import {
   GetAnswerTool,
   getAnswerCallSchema,
 } from '#src/services/tool-server/get-answer-tool.js';
+import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
+import { PublishArtifactTool } from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
+import { AdvertisedToolInput } from '#src/services/tool-server/tool-input/advertised-tool-input.js';
 import { toolServerInstructions } from '#src/services/tool-server/tool-server-instructions.js';
 
 const dashToolServerPropsSchema = z.object({
@@ -25,17 +28,18 @@ const dashToolServerPropsSchema = z.object({
 
 export type DashToolServerProps = z.input<typeof dashToolServerPropsSchema>;
 
-/** Both tools are marked read-only so plan mode does not prompt for them, and always loaded so they are there on the first turn. */
+/** Every tool is marked read-only so plan mode does not prompt for them, and always loaded so they are there on the first turn. */
 const toolMetadata = {
   annotations: { readOnlyHint: true },
   _meta: { 'anthropic/alwaysLoad': true },
 };
 
-/** Builds the MCP server that offers `ask_human` and `get_answer`, with the definitions from the standards package. */
+/** Builds the MCP server that offers `ask_human`, `get_answer` and `publish_artifact`, with the definitions from the standards package. */
 export class DashToolServer {
   private readonly log: HookLog;
   private readonly askHumanTool: AskHumanTool;
   private readonly getAnswerTool: GetAnswerTool;
+  private readonly publishArtifactTool: PublishArtifactTool;
 
   constructor(props: DashToolServerProps) {
     const valid = dashToolServerPropsSchema.parse(props);
@@ -43,6 +47,7 @@ export class DashToolServer {
     this.log = valid.log;
     this.askHumanTool = new AskHumanTool(valid);
     this.getAnswerTool = new GetAnswerTool(valid);
+    this.publishArtifactTool = new PublishArtifactTool(valid);
   }
 
   /** A new server each time, since an MCP connection owns the server it is served by. */
@@ -87,6 +92,20 @@ export class DashToolServer {
         ...toolMetadata,
       },
       (args) => this.getAnswerTool.call(args),
+    );
+    server.registerTool(
+      publishArtifact.name,
+      {
+        title: 'Publish an artifact to Dash',
+        description:
+          'Puts a file in Dash, such as a page, an image, a note or a diagram, and waits up to 20 seconds for Dash to accept or refuse it. Returns accepted with the artifactId, version and a link to its page, rejected with the reasons, or queued when Dash has not decided yet; queued means it is not visible and may still be refused, so never say it is available. Problems with the call are all listed at once and nothing is sent. audience says who it is for: owner when you made it for the owner to look at, record for evidence such as QA, which is the default. To fix a refused version or revise one from this session, call again with its artifactId and every variant you want to keep. A refused version still leaves the comments in addresses marked as answered.',
+        inputSchema: new AdvertisedToolInput({
+          schema: publishArtifactCallSchema,
+        }),
+        outputSchema: publishArtifact.output,
+        ...toolMetadata,
+      },
+      (args, ctx) => this.publishArtifactTool.call(args, ctx.mcpReq.signal),
     );
 
     return server;

@@ -8,8 +8,8 @@ import { ToolServerRegistration } from '#src/services/tool-server-registry/tool-
 import { FileToolServerRegistry } from '#src/services/tool-server-registry/tool-server-registry.js';
 
 /**
- * `dash-hooks mcp`: the local tool server Claude Code starts, offering `ask_human` and
- * `get_answer` over stdio. Stdout carries protocol messages only; every failure goes to
+ * `dash-hooks mcp`: the local tool server Claude Code starts, offering `ask_human`,
+ * `get_answer` and `publish_artifact` over stdio. Stdout carries protocol messages only; every failure goes to
  * `hooks.log`, including a failure to read its own configuration. Everything it needs is loaded
  * before the first message, because a server can run for days after the install it started from
  * has been replaced. Once it is serving, it tries to record itself in

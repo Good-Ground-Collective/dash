@@ -1,3 +1,5 @@
+import type { PublishedArtifact } from '#src/services/artifact-publisher/artifact-publisher.js';
+
 /** `dash-hooks artifact` was run with arguments it cannot use. */
 export class ArtifactUsageError extends Error {
   override name = 'ArtifactUsageError';
@@ -13,6 +15,20 @@ export class ArtifactContentError extends Error {
 
   constructor(props: { file: string; detail: string }) {
     super(`${props.file}: ${props.detail}`);
+  }
+}
+
+/** The artifact is in the outbox, but the record of its version could not be saved, so a later revision of it will not find it. Carries what was published, because the artifact is out whether or not the record is. */
+export class ArtifactRecordError extends Error {
+  override name = 'ArtifactRecordError';
+  readonly published: PublishedArtifact;
+
+  constructor(props: { published: PublishedArtifact; cause: unknown }) {
+    super(
+      `Version ${props.published.version} of artifact ${props.published.artifactId} was published, but its record could not be saved`,
+      { cause: props.cause },
+    );
+    this.published = props.published;
   }
 }
 

@@ -33,7 +33,11 @@ describe('dash-hooks mcp offering the tools', () => {
     const tools = await server.listTools();
 
     expect(serverInfo.name).toBe('dash');
-    expect(tools.map(({ name }) => name)).toEqual(['ask_human', 'get_answer']);
+    expect(tools.map(({ name }) => name)).toEqual([
+      'ask_human',
+      'get_answer',
+      'publish_artifact',
+    ]);
     expect(await server.stop()).toBe(0);
   });
 
