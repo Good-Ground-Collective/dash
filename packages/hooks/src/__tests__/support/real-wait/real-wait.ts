@@ -4,6 +4,7 @@
  * in real time and leaves the processor to the thing it awaits.
  */
 export class RealWait {
+  private static readonly DEFAULT_TIMEOUT_MS = 15_000;
   private static readonly PAUSE_MS = 10;
   private static readonly REAL_SET_TIMEOUT = globalThis.setTimeout;
   private static readonly REAL_CLEAR_TIMEOUT = globalThis.clearTimeout;
@@ -13,7 +14,7 @@ export class RealWait {
   static async until(
     condition: () => boolean | Promise<boolean>,
     awaited: string,
-    timeoutMs = 15_000,
+    timeoutMs = RealWait.DEFAULT_TIMEOUT_MS,
   ): Promise<void> {
     await RealWait.untilFound(
       async () => ((await condition()) ? true : undefined),
@@ -29,26 +30,22 @@ export class RealWait {
   static async untilFound<T>(
     read: () => T | undefined | Promise<T | undefined>,
     awaited: string,
-    timeoutMs = 15_000,
+    timeoutMs = RealWait.DEFAULT_TIMEOUT_MS,
   ): Promise<T> {
     const startedAt = RealWait.REAL_NOW();
 
     for (;;) {
-      const remainingMs = Math.max(
-        timeoutMs - (RealWait.REAL_NOW() - startedAt),
-        0,
-      );
-      const found = await RealWait.within(
-        (async () => read())(),
+      const found = await RealWait.race({
+        promise: RealWait.readOnce(read),
         awaited,
-        remainingMs,
-        timeoutMs,
-      );
+        remainingMs: Math.max(timeoutMs - (RealWait.REAL_NOW() - startedAt), 0),
+        limitMs: timeoutMs,
+      });
       if (found !== undefined) {
         return found;
       }
       if (RealWait.REAL_NOW() - startedAt >= timeoutMs) {
-        throw new Error(RealWait.gaveUp(timeoutMs, awaited));
+        throw new Error(RealWait.gaveUpMessage(timeoutMs, awaited));
       }
       await RealWait.pause();
     }
@@ -59,28 +56,49 @@ export class RealWait {
    * passed. The promise's own rejection passes on unchanged, and a promise that settles late
    * leaves nothing unhandled.
    */
-  static async within<T>(
+  static within<T>(
     promise: Promise<T>,
     awaited: string,
-    timeoutMs = 15_000,
-    reportedMs = timeoutMs,
+    timeoutMs = RealWait.DEFAULT_TIMEOUT_MS,
   ): Promise<T> {
+    return RealWait.race({
+      promise,
+      awaited,
+      remainingMs: timeoutMs,
+      limitMs: timeoutMs,
+    });
+  }
+
+  /** Races `promise` against a real timer of `remainingMs`, and clears the timer once either is done. */
+  private static async race<T>(props: {
+    promise: Promise<T>;
+    awaited: string;
+    remainingMs: number;
+    limitMs: number;
+  }): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const gaveUp = new Promise<never>((_resolve, reject) => {
       timer = RealWait.REAL_SET_TIMEOUT(() => {
-        reject(new Error(RealWait.gaveUp(reportedMs, awaited)));
-      }, timeoutMs);
+        reject(new Error(RealWait.gaveUpMessage(props.limitMs, props.awaited)));
+      }, props.remainingMs);
     });
 
     try {
-      return await Promise.race([promise, gaveUp]);
+      return await Promise.race([props.promise, gaveUp]);
     } finally {
       RealWait.REAL_CLEAR_TIMEOUT(timer);
     }
   }
 
-  private static gaveUp(timeoutMs: number, awaited: string): string {
-    return `Gave up after ${timeoutMs} ms waiting for ${awaited}`;
+  /** Runs `read` as an async call, so one that throws at once rejects like one that rejects later. */
+  private static async readOnce<T>(
+    read: () => T | undefined | Promise<T | undefined>,
+  ): Promise<T | undefined> {
+    return read();
+  }
+
+  private static gaveUpMessage(limitMs: number, awaited: string): string {
+    return `Gave up after ${limitMs} ms waiting for ${awaited}`;
   }
 
   private static pause(): Promise<void> {
