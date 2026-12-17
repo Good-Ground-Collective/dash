@@ -1,16 +1,16 @@
+import type { FieldProblem } from '#src/messages/field-problem.js';
 import type { PublishArtifactInput } from '#src/tools/publish-artifact.js';
-import type { ToolProblem } from '#src/tools/tool-problem.js';
 
 /** The parts of a `publish_artifact` input the rules read. */
-export type CheckedPublication = Pick<
+export type PublicationCheckInput = Pick<
   PublishArtifactInput,
   'path' | 'variants' | 'widths'
 >;
 
-/** The rules across the fields of a `publish_artifact` input that its schema can't state. */
+/** The rules across the fields of a `publish_artifact` input that its schema can't state. Paths are relative to the tool's input. */
 export class PublishArtifactCheck {
   /** Every problem with the input, so a writer can fix them in one pass. */
-  static problems(content: CheckedPublication): ToolProblem[] {
+  static problems(content: PublicationCheckInput): FieldProblem[] {
     return [
       ...PublishArtifactCheck.sourceProblems(content),
       ...PublishArtifactCheck.repeatedWidths(content),
@@ -18,7 +18,9 @@ export class PublishArtifactCheck {
     ];
   }
 
-  private static sourceProblems(content: CheckedPublication): ToolProblem[] {
+  private static sourceProblems(
+    content: PublicationCheckInput,
+  ): FieldProblem[] {
     const hasPath = content.path !== undefined;
     const hasVariants = content.variants !== undefined;
     if (hasPath === hasVariants) {
@@ -35,13 +37,15 @@ export class PublishArtifactCheck {
     return [];
   }
 
-  private static repeatedWidths(content: CheckedPublication): ToolProblem[] {
+  private static repeatedWidths(
+    content: PublicationCheckInput,
+  ): FieldProblem[] {
     if (new Set(content.widths).size === content.widths.length) return [];
 
     return [{ path: 'widths', message: 'Give each width once.' }];
   }
 
-  private static repeatedKeys(content: CheckedPublication): ToolProblem[] {
+  private static repeatedKeys(content: PublicationCheckInput): FieldProblem[] {
     const keys = content.variants?.map(({ key }) => key) ?? [];
     if (new Set(keys).size === keys.length) return [];
 

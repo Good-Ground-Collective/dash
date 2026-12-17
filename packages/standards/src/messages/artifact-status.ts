@@ -4,6 +4,14 @@ import { MessageDefinition } from '#src/envelope/message-definition.js';
 import { agentArtifactWidths } from '#src/messages/agent/agent-artifact.js';
 import { identifier } from '#src/messages/agent/agent-identifiers.js';
 
+/** The link to an artifact's page in Dash, shared by every definition that reports one. */
+export const artifactPageUrl = z
+  .string()
+  .max(2048)
+  .regex(/^https?:\/\/[!-~]+$/)
+  .optional()
+  .describe("A link to the artifact's page in Dash, when there is one.");
+
 /** The verdicts on an artifact version: it passed every check, or it was refused. */
 export const artifactStatusStates = ['accepted', 'rejected'] as const;
 
@@ -60,12 +68,7 @@ export const artifactStatus = new MessageDefinition({
       .describe(
         '`accepted` when the version passed every check. `rejected` when it did not; Dash does not show it and `problems` says why.',
       ),
-    url: z
-      .string()
-      .max(2048)
-      .regex(/^https?:\/\/[!-~]+$/)
-      .optional()
-      .describe("A link to the artifact's page in Dash, when there is one."),
+    url: artifactPageUrl,
     problems: z
       .array(artifactProblem)
       .max(20)

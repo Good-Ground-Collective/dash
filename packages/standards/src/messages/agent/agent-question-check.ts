@@ -1,58 +1,64 @@
 import type { z } from 'zod';
 
 import type { agentQuestion } from '#src/messages/agent/agent-question.js';
-import type { ToolProblem } from '#src/tools/tool-problem.js';
+import type { FieldProblem } from '#src/messages/field-problem.js';
 
 /** The parts of an `agent.question` payload the rules read, so the same check judges a whole payload and the input of `ask_human`. */
-export type CheckedQuestions = Pick<
+export type QuestionCheckInput = Pick<
   z.input<typeof agentQuestion.payload>,
   'questions' | 'artifacts'
 >;
 
-type CheckedQuestion = CheckedQuestions['questions'][number];
+type CheckedQuestion = QuestionCheckInput['questions'][number];
 
-/** The rules across the fields of a question that its schema can't state. Paths are relative to the payload. */
-export class QuestionCheck {
+/** The rules across the fields of a question that its schema can't state. Paths are relative to the `agent.question` payload. */
+export class AgentQuestionCheck {
   private static readonly OTHER_LABEL = 'other';
 
   /** Every problem with the question, so a writer can fix them in one pass. */
-  static problems(content: CheckedQuestions): ToolProblem[] {
+  static problems(content: QuestionCheckInput): FieldProblem[] {
     return [
-      ...QuestionCheck.crossReferenceProblems(content),
-      ...QuestionCheck.uniquenessProblems(content),
+      ...AgentQuestionCheck.recommendedAndArtifactProblems(content),
+      ...AgentQuestionCheck.repeatsAndOtherOptionProblems(content),
     ];
   }
 
-  /** A recommended answer that isn't an option, an artifact listed twice and an option variant that names an artifact not listed. Mission Control has always enforced these. */
-  static crossReferenceProblems(content: CheckedQuestions): ToolProblem[] {
+  /** A recommended answer that isn't an option, an artifact listed twice and an option variant that names an artifact not listed. Mission Control applies these to every question it receives. */
+  static recommendedAndArtifactProblems(
+    content: QuestionCheckInput,
+  ): FieldProblem[] {
     const listed = new Set(
       content.artifacts?.map(({ artifactId }) => artifactId),
     );
 
     return [
-      ...QuestionCheck.repeatedArtifacts(content),
+      ...AgentQuestionCheck.repeatedArtifacts(content),
       ...content.questions.flatMap((question, index) => [
-        ...QuestionCheck.recommendedProblems(question, index),
-        ...QuestionCheck.variantProblems(question, index, listed),
+        ...AgentQuestionCheck.recommendedProblems(question, index),
+        ...AgentQuestionCheck.variantProblems(question, index, listed),
       ]),
     ];
   }
 
   /** Repeated question texts, repeated option labels and an option called "Other". */
-  static uniquenessProblems(content: CheckedQuestions): ToolProblem[] {
+  static repeatsAndOtherOptionProblems(
+    content: QuestionCheckInput,
+  ): FieldProblem[] {
     return [
-      ...QuestionCheck.repeatedQuestions(content),
+      ...AgentQuestionCheck.repeatedQuestions(content),
       ...content.questions.flatMap((question, index) => [
-        ...QuestionCheck.repeatedLabels(question, index),
-        ...QuestionCheck.otherOptions(question, index),
+        ...AgentQuestionCheck.repeatedLabels(question, index),
+        ...AgentQuestionCheck.otherOptions(question, index),
       ]),
     ];
   }
 
-  private static repeatedArtifacts(content: CheckedQuestions): ToolProblem[] {
+  private static repeatedArtifacts(
+    content: QuestionCheckInput,
+  ): FieldProblem[] {
     const seen = new Set<string>();
     const reported = new Set<string>();
-    const problems: ToolProblem[] = [];
+    const problems: FieldProblem[] = [];
 
     for (const { artifactId } of content.artifacts ?? []) {
       if (seen.has(artifactId) && !reported.has(artifactId)) {
@@ -71,7 +77,7 @@ export class QuestionCheck {
   private static recommendedProblems(
     question: CheckedQuestion,
     index: number,
-  ): ToolProblem[] {
+  ): FieldProblem[] {
     const { recommended, options } = question;
     if (
       recommended === undefined ||
@@ -82,7 +88,7 @@ export class QuestionCheck {
 
     return [
       {
-        path: 'questions',
+        path: `questions.${index}.recommended`,
         message: `Question ${index + 1}: the recommended answer “${recommended}” is not one of its options.`,
       },
     ];
@@ -92,22 +98,24 @@ export class QuestionCheck {
     question: CheckedQuestion,
     index: number,
     listed: ReadonlySet<string>,
-  ): ToolProblem[] {
-    return question.options.flatMap(({ label, variant }) =>
+  ): FieldProblem[] {
+    return question.options.flatMap(({ label, variant }, optionIndex) =>
       variant === undefined || listed.has(variant.artifactId)
         ? []
         : [
             {
-              path: 'questions',
+              path: `questions.${index}.options.${optionIndex}.variant.artifactId`,
               message: `Question ${index + 1}: the variant of option “${label}” names artifact ${variant.artifactId}, which is not listed in \`artifacts\`.`,
             },
           ],
     );
   }
 
-  private static repeatedQuestions(content: CheckedQuestions): ToolProblem[] {
+  private static repeatedQuestions(
+    content: QuestionCheckInput,
+  ): FieldProblem[] {
     const firstSeen = new Map<string, number>();
-    const problems: ToolProblem[] = [];
+    const problems: FieldProblem[] = [];
 
     content.questions.forEach(({ question }, index) => {
       const first = firstSeen.get(question);
@@ -117,7 +125,7 @@ export class QuestionCheck {
         return;
       }
       problems.push({
-        path: 'questions',
+        path: `questions.${index}.question`,
         message: `Question ${index + 1} repeats the text of question ${first + 1}.`,
       });
     });
@@ -128,10 +136,10 @@ export class QuestionCheck {
   private static repeatedLabels(
     question: CheckedQuestion,
     index: number,
-  ): ToolProblem[] {
+  ): FieldProblem[] {
     const seen = new Set<string>();
     const reported = new Set<string>();
-    const problems: ToolProblem[] = [];
+    const problems: FieldProblem[] = [];
 
     for (const { label } of question.options) {
       if (seen.has(label) && !reported.has(label)) {
@@ -150,10 +158,11 @@ export class QuestionCheck {
   private static otherOptions(
     question: CheckedQuestion,
     index: number,
-  ): ToolProblem[] {
+  ): FieldProblem[] {
     return question.options
       .filter(
-        ({ label }) => label.trim().toLowerCase() === QuestionCheck.OTHER_LABEL,
+        ({ label }) =>
+          label.trim().toLowerCase() === AgentQuestionCheck.OTHER_LABEL,
       )
       .map(({ label }) => ({
         path: `questions.${index}.options`,

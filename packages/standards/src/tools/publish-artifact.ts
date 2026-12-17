@@ -2,11 +2,13 @@ import { z } from 'zod';
 
 import {
   agentArtifact,
+  agentArtifactAudience,
+  agentArtifactKinds,
   agentArtifactVariant,
 } from '#src/messages/agent/agent-artifact.js';
 import {
+  artifactPageUrl,
   artifactProblem,
-  artifactStatus,
 } from '#src/messages/artifact-status.js';
 import { ToolDefinition } from '#src/tools/tool-definition.js';
 
@@ -32,17 +34,23 @@ export const publishArtifact = new ToolDefinition({
   input: agentArtifact.payload
     .pick({
       title: true,
-      kind: true,
       widths: true,
-      audience: true,
       links: true,
       addresses: true,
     })
     .extend({
+      kind: z
+        .enum(agentArtifactKinds)
+        .describe(
+          'What the artifact is: a web page, an image, a markdown note, a document or a diagram.',
+        ),
+      audience: agentArtifactAudience.describe(
+        'Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. Leave it out for `record`.',
+      ),
       path: filePath
         .optional()
         .describe(
-          'The one file to publish. Give either `path` or `variants`, not both; consumers check this.',
+          'The one file to publish. A relative path is resolved against the working directory. Give either `path` or `variants`, not both; consumers check this.',
         ),
       variants: z
         .array(
@@ -78,8 +86,8 @@ export const publishArtifact = new ToolDefinition({
         .describe(
           'Why Dash refused the version. Set when `status` is `rejected`.',
         ),
-    })
-    .merge(artifactStatus.payload.pick({ url: true })),
+      url: artifactPageUrl,
+    }),
 });
 
 export type PublishArtifactInput = z.input<typeof publishArtifact.input>;

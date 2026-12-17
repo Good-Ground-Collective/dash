@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { z, ZodError } from 'zod';
 
 import { ToolDefinition } from '#src/tools/tool-definition.js';
 
@@ -41,14 +41,14 @@ describe('ToolDefinition', () => {
   it.each(['ask-human', 'Ask_human', 'ask__human', '_ask', ''])(
     'refuses the name %j',
     (name) => {
-      expect(() => Definitions.of({ name })).toThrow();
+      expect(() => Definitions.of({ name })).toThrow(ZodError);
     },
   );
 
   it.each(['1', '1.0.0', 'v1.0', '01.0'])(
     'refuses the version %j',
     (version) => {
-      expect(() => Definitions.of({ version })).toThrow();
+      expect(() => Definitions.of({ version })).toThrow(ZodError);
     },
   );
 });

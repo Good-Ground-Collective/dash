@@ -10,7 +10,7 @@ export {
   getAnswerStatuses,
 } from '#src/tools/get-answer.js';
 export {
-  type CheckedPublication,
+  type PublicationCheckInput,
   PublishArtifactCheck,
 } from '#src/tools/publish-artifact-check.js';
 export {
@@ -19,10 +19,5 @@ export {
   publishArtifact,
   publishArtifactStatuses,
 } from '#src/tools/publish-artifact.js';
-export {
-  type CheckedQuestions,
-  QuestionCheck,
-} from '#src/tools/question-check.js';
 export { type RegisteredTool, toolRegistry } from '#src/tools/registry.js';
 export { ToolDefinition } from '#src/tools/tool-definition.js';
-export { type ToolProblem } from '#src/tools/tool-problem.js';

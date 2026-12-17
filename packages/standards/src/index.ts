@@ -14,7 +14,6 @@ export {
   agentArtifact,
   agentArtifactKinds,
   agentArtifactMediaTypes,
-  agentArtifactVariant,
   agentArtifactWidths,
 } from '#src/messages/agent/agent-artifact.js';
 export {
@@ -27,6 +26,10 @@ export {
   type AgentQuestion,
   agentQuestion,
 } from '#src/messages/agent/agent-question.js';
+export {
+  AgentQuestionCheck as QuestionCheck,
+  type QuestionCheckInput,
+} from '#src/messages/agent/agent-question-check.js';
 export { type AgentStop, agentStop } from '#src/messages/agent/agent-stop.js';
 export {
   type ArtifactComment,
@@ -36,11 +39,11 @@ export {
 } from '#src/messages/artifact-comment.js';
 export {
   type ArtifactStatus,
-  artifactProblem,
   artifactProblemCodes,
   artifactStatus,
   artifactStatusStates,
 } from '#src/messages/artifact-status.js';
+export { type FieldProblem } from '#src/messages/field-problem.js';
 export {
   type BenchCommand,
   benchCommand,

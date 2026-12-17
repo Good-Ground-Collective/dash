@@ -18,13 +18,13 @@
       "type": "string"
     },
     "audience": {
-      "description": "Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. An open string: any other value is accepted and treated as `record`.",
+      "description": "Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. Leave it out for `record`.",
       "maxLength": 64,
       "minLength": 1,
       "type": "string"
     },
     "kind": {
-      "description": "What the artifact is. Each variant's `mediaType` must agree; consumers check this.",
+      "description": "What the artifact is: a web page, an image, a markdown note, a document or a diagram.",
       "enum": ["html", "image", "markdown", "document", "mermaid"],
       "type": "string"
     },
@@ -71,7 +71,7 @@
       "type": "object"
     },
     "path": {
-      "description": "The one file to publish. Give either `path` or `variants`, not both; consumers check this.",
+      "description": "The one file to publish. A relative path is resolved against the working directory. Give either `path` or `variants`, not both; consumers check this.",
       "maxLength": 4096,
       "minLength": 1,
       "type": "string"
@@ -127,6 +127,6 @@
       "type": "array"
     }
   },
-  "required": ["title", "kind", "widths"],
+  "required": ["title", "widths", "kind"],
   "type": "object"
 }

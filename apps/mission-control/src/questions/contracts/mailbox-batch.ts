@@ -23,9 +23,10 @@ export const maxMailboxMessages = 100;
 /** An `agent.question` whose recommended label is, for every question, one of that question's options, whose artifacts are listed once each, whose option variants name a listed artifact, and whose permission block, when it has one, sits on a single question offering exactly "Allow once" and "Deny" and expires at most 16 minutes after it was emitted. */
 export const mailboxQuestionSchema = agentQuestion.schema
   .check(({ value, issues }) => {
-    for (const { path, message } of QuestionCheck.crossReferenceProblems(
-      value.payload,
-    )) {
+    for (const {
+      path,
+      message,
+    } of QuestionCheck.recommendedAndArtifactProblems(value.payload)) {
       issues.push({
         code: 'custom',
         input: value,

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type CheckedPublication,
+  type PublicationCheckInput,
   PublishArtifactCheck,
 } from '#src/tools/publish-artifact-check.js';
 
 class Publications {
-  static of(changes: Partial<CheckedPublication> = {}): CheckedPublication {
+  static of(
+    changes: Partial<PublicationCheckInput> = {},
+  ): PublicationCheckInput {
     return { widths: ['compact'], path: '/work/page.html', ...changes };
   }
 }

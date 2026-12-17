@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { askHuman } from '#src/tools/ask-human.js';
 import {
-  type CheckedQuestions,
-  QuestionCheck,
-} from '#src/tools/question-check.js';
+  AgentQuestionCheck,
+  type QuestionCheckInput,
+} from '#src/messages/agent/agent-question-check.js';
 
 const firstArtifact = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
 const secondArtifact = '8d2e3f40-5b6c-4d7e-9f80-0b1c2d3e4f50';
 
-type Question = CheckedQuestions['questions'][number];
+type Question = QuestionCheckInput['questions'][number];
 
 class Questions {
   static question(changes: Partial<Question> = {}): Question {
@@ -21,11 +20,11 @@ class Questions {
     };
   }
 
-  static of(changes: Partial<CheckedQuestions> = {}): CheckedQuestions {
+  static of(changes: Partial<QuestionCheckInput> = {}): QuestionCheckInput {
     return { questions: [Questions.question()], ...changes };
   }
 
-  static labelled(...labels: string[]): CheckedQuestions {
+  static labelled(...labels: string[]): QuestionCheckInput {
     return Questions.of({
       questions: [
         Questions.question({ options: labels.map((label) => ({ label })) }),
@@ -36,7 +35,7 @@ class Questions {
 
 describe('QuestionCheck recommended answers', () => {
   it('reports nothing for a sound question', () => {
-    expect(QuestionCheck.problems(Questions.of())).toEqual([]);
+    expect(AgentQuestionCheck.problems(Questions.of())).toEqual([]);
   });
 
   it('reports a recommended answer that is not an option', () => {
@@ -44,9 +43,9 @@ describe('QuestionCheck recommended answers', () => {
       questions: [Questions.question({ recommended: 'Somewhere else' })],
     });
 
-    expect(QuestionCheck.problems(content)).toEqual([
+    expect(AgentQuestionCheck.problems(content)).toEqual([
       {
-        path: 'questions',
+        path: 'questions.0.recommended',
         message:
           'Question 1: the recommended answer “Somewhere else” is not one of its options.',
       },
@@ -58,7 +57,7 @@ describe('QuestionCheck recommended answers', () => {
       questions: [Questions.question({ recommended: 'Tabs' })],
     });
 
-    expect(QuestionCheck.problems(content)).toEqual([]);
+    expect(AgentQuestionCheck.problems(content)).toEqual([]);
   });
 });
 
@@ -72,7 +71,7 @@ describe('QuestionCheck artifacts', () => {
       ],
     });
 
-    expect(QuestionCheck.problems(content)).toEqual([
+    expect(AgentQuestionCheck.problems(content)).toEqual([
       {
         path: 'artifacts',
         message: `Artifact ${firstArtifact} is listed more than once.`,
@@ -99,14 +98,16 @@ describe('QuestionCheck artifacts', () => {
       ],
     });
 
-    expect(QuestionCheck.problems(content)).toEqual([
+    expect(AgentQuestionCheck.problems(content)).toEqual([
       {
-        path: 'questions',
+        path: 'questions.0.options.1.variant.artifactId',
         message: `Question 1: the variant of option “Sidebar” names artifact ${secondArtifact}, which is not listed in \`artifacts\`.`,
       },
     ]);
   });
+});
 
+describe('QuestionCheck variants', () => {
   it('reports a variant when no artifacts are listed', () => {
     const content = Questions.of({
       questions: [
@@ -122,9 +123,12 @@ describe('QuestionCheck artifacts', () => {
       ],
     });
 
-    expect(
-      QuestionCheck.crossReferenceProblems(content).map(({ path }) => path),
-    ).toEqual(['questions']);
+    expect(AgentQuestionCheck.recommendedAndArtifactProblems(content)).toEqual([
+      {
+        path: 'questions.0.options.0.variant.artifactId',
+        message: `Question 1: the variant of option “Tabs” names artifact ${firstArtifact}, which is not listed in \`artifacts\`.`,
+      },
+    ]);
   });
 });
 
@@ -137,9 +141,9 @@ describe('QuestionCheck repeats and "Other"', () => {
       ],
     });
 
-    expect(QuestionCheck.problems(content)).toEqual([
+    expect(AgentQuestionCheck.problems(content)).toEqual([
       {
-        path: 'questions',
+        path: 'questions.1.question',
         message: 'Question 2 repeats the text of question 1.',
       },
     ]);
@@ -147,7 +151,7 @@ describe('QuestionCheck repeats and "Other"', () => {
 
   it('reports a repeated label once, in the question that repeats it', () => {
     expect(
-      QuestionCheck.problems(Questions.labelled('Tabs', 'Tabs', 'Tabs')),
+      AgentQuestionCheck.problems(Questions.labelled('Tabs', 'Tabs', 'Tabs')),
     ).toEqual([
       {
         path: 'questions.0.options',
@@ -164,20 +168,20 @@ describe('QuestionCheck repeats and "Other"', () => {
       ],
     });
 
-    expect(QuestionCheck.problems(content)).toEqual([]);
+    expect(AgentQuestionCheck.problems(content)).toEqual([]);
   });
 
   it.each(['Other', 'other', ' OTHER '])(
     'reports an option called %j',
     (label) => {
-      expect(QuestionCheck.problems(Questions.labelled('Tabs', label))).toEqual(
-        [
-          {
-            path: 'questions.0.options',
-            message: `Question 1: the option “${label}” is not allowed, because free text is always offered as “Other”.`,
-          },
-        ],
-      );
+      expect(
+        AgentQuestionCheck.problems(Questions.labelled('Tabs', label)),
+      ).toEqual([
+        {
+          path: 'questions.0.options',
+          message: `Question 1: the option “${label}” is not allowed, because free text is always offered as “Other”.`,
+        },
+      ]);
     },
   );
 });
@@ -194,29 +198,54 @@ describe('QuestionCheck reporting', () => {
       ],
     });
 
-    expect(QuestionCheck.problems(content).map(({ path }) => path)).toEqual([
-      'artifacts',
-      'questions',
-      'questions.0.options',
-      'questions.0.options',
-      'questions.0.options',
+    expect(AgentQuestionCheck.problems(content)).toEqual([
+      {
+        path: 'artifacts',
+        message: `Artifact ${firstArtifact} is listed more than once.`,
+      },
+      {
+        path: 'questions.0.recommended',
+        message:
+          'Question 1: the recommended answer “Nothing” is not one of its options.',
+      },
+      {
+        path: 'questions.0.options',
+        message: 'Question 1: the option “Other” is listed more than once.',
+      },
+      {
+        path: 'questions.0.options',
+        message:
+          'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
+      },
+      {
+        path: 'questions.0.options',
+        message:
+          'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
+      },
     ]);
   });
 
-  it('keeps the rules Mission Control enforces apart from the stricter ones', () => {
+  it('keeps the rules Mission Control enforces apart from the repeat and "Other" rules', () => {
     const content = Questions.labelled('Other', 'Other');
 
-    expect(QuestionCheck.crossReferenceProblems(content)).toEqual([]);
-    expect(QuestionCheck.uniquenessProblems(content)).toHaveLength(3);
-  });
-
-  it('judges the input of ask_human', () => {
-    const input = askHuman.input.parse({
-      context: 'Choosing.',
-      blocking: true,
-      questions: [Questions.question({ recommended: 'Nothing' })],
-    });
-
-    expect(QuestionCheck.problems(input)).toHaveLength(1);
+    expect(AgentQuestionCheck.recommendedAndArtifactProblems(content)).toEqual(
+      [],
+    );
+    expect(AgentQuestionCheck.repeatsAndOtherOptionProblems(content)).toEqual([
+      {
+        path: 'questions.0.options',
+        message: 'Question 1: the option “Other” is listed more than once.',
+      },
+      {
+        path: 'questions.0.options',
+        message:
+          'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
+      },
+      {
+        path: 'questions.0.options',
+        message:
+          'Question 1: the option “Other” is not allowed, because free text is always offered as “Other”.',
+      },
+    ]);
   });
 });

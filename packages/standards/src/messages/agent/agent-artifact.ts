@@ -13,6 +13,9 @@ export const agentArtifactKinds = [
   'mermaid',
 ] as const;
 
+/** Who an artifact is for: an open string, so a value Dash doesn't know yet is accepted. */
+export const agentArtifactAudience = z.string().min(1).max(64).optional();
+
 /** The widths an artifact is designed for: a phone-width column or a full-width pane. */
 export const agentArtifactWidths = ['compact', 'wide'] as const;
 
@@ -119,14 +122,9 @@ export const agentArtifact = new MessageDefinition({
       .describe(
         'Where the artifact comes from, so a reader can join it to a ticket or pull request.',
       ),
-    audience: z
-      .string()
-      .min(1)
-      .max(64)
-      .optional()
-      .describe(
-        'Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. An open string: any other value is accepted and treated as `record`.',
-      ),
+    audience: agentArtifactAudience.describe(
+      'Who the artifact is for. `owner` means it was made for the owner to look at; `record` means it is kept as evidence. An open string: any other value is accepted and treated as `record`.',
+    ),
     variants: z
       .array(agentArtifactVariant)
       .min(1)

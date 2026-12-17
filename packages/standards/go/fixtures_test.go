@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -80,9 +81,17 @@ func TestFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	skipped := []string{
+		mailboxFixturesDirectory,
+		bodiesFixturesDirectory,
+		contractsFixturesDirectory,
+		toolsFixturesDirectory,
+		localPathsFixturesDirectory,
+	}
+
 	for _, directory := range directories {
 		name := directory.Name()
-		if name == mailboxFixturesDirectory || name == bodiesFixturesDirectory || name == contractsFixturesDirectory || name == toolsFixturesDirectory || name == localPathsFixturesDirectory {
+		if slices.Contains(skipped, name) {
 			continue
 		}
 		decoder, ok := decoders()[name]
