@@ -1,0 +1,35 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-000000000002",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__plugin_dash-heartbeats_dash__get_answer",
+  "tool_input": {
+    "questionId": "5b0f6a52-3c1e-4a0e-9d0b-2f7c1a9e4d10",
+    "sessionId": "5e551010-0000-4000-8000-000000000001",
+    "agentId": "main",
+    "cwd": "/Users/dev/scratch/claude-demo"
+  },
+  "tool_response": [
+    {
+      "type": "text",
+      "text": "{\"status\":\"closed\",\"answer\":\"The person chose the first option.\"}"
+    }
+  ],
+  "tool_use_id": "toolu_000000000000000000000003",
+  "duration_ms": 2,
+  "mcp_server": {
+    "name": "plugin:dash-heartbeats:dash",
+    "source": "plugin"
+  }
+}

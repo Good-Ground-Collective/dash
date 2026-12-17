@@ -1,0 +1,31 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000003",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000003.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-000000000008",
+  "permission_mode": "default",
+  "agent_id": "a0000000000000002",
+  "agent_type": "general-purpose",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000003/subagents/agent-a0000000000000002.jsonl",
+  "last_assistant_message": "1. **questionId:** `5b0f6a52-3c1e-4a0e-9d0b-2f7c1a9e4d10`. The question (g.txt or h.txt) was sent, and as instructed I did not wait for or collect the answer.\n2. **Tools with \"dash\" in the name:**\n   - `mcp__plugin_dash-heartbeats_dash__ask_human`\n   - `mcp__plugin_dash-heartbeats_dash__get_answer`\n3. **AskUserQuestion:** I do not have it, either loaded or deferred.\n\nNothing failed.",
+  "background_tasks": [
+    {
+      "id": "a0000000000000002",
+      "type": "subagent",
+      "status": "running",
+      "description": "Ask g.txt or h.txt",
+      "agent_type": "general-purpose"
+    }
+  ],
+  "session_crons": []
+}

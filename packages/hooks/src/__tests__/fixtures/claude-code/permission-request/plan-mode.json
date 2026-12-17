@@ -1,0 +1,41 @@
+{
+  "session_id": "5e551010-0000-4000-8000-000000000009",
+  "transcript_path": "/Users/dev/.claude/projects/-Users-dev-scratch-claude-demo/5e551010-0000-4000-8000-000000000009.jsonl",
+  "cwd": "/Users/dev/scratch/claude-demo",
+  "scratchpad_dir": "/private/tmp/claude-demo/scratchpad",
+  "prompt_id": "5e551010-0000-4000-8000-00000000000a",
+  "permission_mode": "plan",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "mcp__plugin_dash-heartbeats_dash__ask_human",
+  "tool_input": {
+    "context": "You asked me to ask whether a file should be named a.txt or b.txt.",
+    "questions": [
+      {
+        "header": "Filename",
+        "question": "Should the file be named a.txt or b.txt?",
+        "options": [
+          {
+            "label": "a.txt"
+          },
+          {
+            "label": "b.txt"
+          }
+        ]
+      }
+    ],
+    "sessionId": "5e551010-0000-4000-8000-000000000009",
+    "agentId": "main",
+    "cwd": "/Users/dev/scratch/claude-demo"
+  },
+  "mcp_server": {
+    "name": "plugin:dash-heartbeats:dash",
+    "source": "plugin"
+  }
+}

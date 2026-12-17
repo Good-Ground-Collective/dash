@@ -1,0 +1,11 @@
+{
+  "CLAUDE_CODE_ENTRYPOINT": "sdk-cli",
+  "CLAUDE_CODE_MESSAGING_SOCKET": "<removed>",
+  "CLAUDE_PROJECT_DIR": "/Users/dev/scratch/claude-demo",
+  "CLAUDE_CODE_SESSION_ID": "5e551010-0000-4000-8000-00000000000b",
+  "CLAUDECODE": "1",
+  "CLAUDE_PLUGIN_ROOT": "/Users/dev/plugins/wrongid",
+  "CLAUDE_PLUGIN_DATA": "/Users/dev/.claude/plugins/data/dash-heartbeats-inline",
+  "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS": "<removed>",
+  "CLAUDE_CODE_CHILD_NOTES_DIR": "<removed>"
+}
