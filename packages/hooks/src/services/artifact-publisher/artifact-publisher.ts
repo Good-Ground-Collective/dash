@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 import {
+  ArtifactRecordError,
   InvalidArtifactEnvelopeError,
   UnknownArtifactError,
 } from '#src/services/artifact-publisher/artifact-errors.js';
@@ -17,6 +18,7 @@ import {
 } from '#src/services/artifact-publisher/artifact-content-check.js';
 import { FileArtifactFolder } from '#src/services/artifact-publisher/artifact-folder.js';
 import type { ArtifactRequest } from '#src/services/artifact-publisher/artifact-request.js';
+import { ArtifactRevision } from '#src/services/artifact-publisher/artifact-revision.js';
 import {
   FileLock,
   type ProcessLock,
@@ -46,6 +48,13 @@ export type ArtifactPublisherProps = z.input<
   typeof artifactPublisherPropsSchema
 >;
 
+interface CheckedVariant {
+  key: string;
+  label: string;
+  description: string | undefined;
+  content: ArtifactContent;
+}
+
 /** What was published: enough for the agent to refer to the artifact in an `agent.question`. */
 export interface PublishedArtifact {
   artifactId: string;
@@ -67,9 +76,12 @@ export interface ArtifactPublisher {
 /**
  * An `ArtifactPublisher` on the local disk. Every file is checked and the envelope validated
  * before anything is written; then the content files are written, then the envelope, so Dash
- * never sees an envelope whose content is missing; the record of the version comes last. A
+ * never sees an envelope whose content is missing; the record of the version comes last, and a
+ * failure to save it throws an `ArtifactRecordError` that carries what was published. A
  * revision holds a per-artifact lock from reading the previous version to recording the new one,
- * so overlapping revisions of one artifact get consecutive versions.
+ * so overlapping revisions of one artifact get consecutive versions. Once the envelope is
+ * written, every later failure reaches the caller as a `PublishedArtifactError`, never as the bare
+ * cause (see `ArtifactRevision` for the lock of a revision).
  */
 export class MailboxArtifactPublisher implements ArtifactPublisher {
   private readonly writer: MailboxWriter;
@@ -94,11 +106,18 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
     });
 
     const checked = await Promise.all(
-      request.variants.map(async ({ key, label, file }) => ({
-        key,
-        label,
-        content: await ArtifactContentCheck.load({ file, kind: request.kind }),
-      })),
+      request.variants.map(
+        async ({ key, label, description, file, readFrom }) => ({
+          key,
+          label,
+          description,
+          content: await ArtifactContentCheck.load({
+            file,
+            readFrom,
+            kind: request.kind,
+          }),
+        }),
+      ),
     );
     const revising = request.artifactId;
 
@@ -107,11 +126,13 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
     }
 
     await mkdir(folder.directory, { recursive: true, mode: 0o700 });
-    return this.lockFor(
-      path.join(folder.directory, `.${z.uuid().parse(revising)}.lock`),
-    ).hold(() =>
-      this.write({ mailbox, sessionId, request, now, checked, folder }),
-    );
+    return ArtifactRevision.hold({
+      lock: this.lockFor(
+        path.join(folder.directory, `.${z.uuid().parse(revising)}.lock`),
+      ),
+      write: () =>
+        this.write({ mailbox, sessionId, request, now, checked, folder }),
+    });
   }
 
   private async write(props: {
@@ -119,7 +140,7 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
     sessionId: string;
     request: ArtifactRequest;
     now: Date;
-    checked: { key: string; label: string; content: ArtifactContent }[];
+    checked: CheckedVariant[];
     folder: FileArtifactFolder;
   }): Promise<PublishedArtifact> {
     const { mailbox, sessionId, request, now, checked, folder } = props;
@@ -142,12 +163,8 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
     }
     await mkdir(mailbox.outboxDirectory, { recursive: true, mode: 0o700 });
     await this.writer.publish({ mailbox, envelope });
-    await folder.recordPublished(artifactId, {
-      version,
-      envelopeId: envelope.id,
-    });
 
-    return {
+    const published = {
       artifactId,
       version,
       envelopeId: envelope.id,
@@ -156,6 +173,17 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
         sha256: content.sha256,
       })),
     };
+
+    try {
+      await folder.recordPublished(artifactId, {
+        version,
+        envelopeId: envelope.id,
+      });
+    } catch (cause) {
+      throw new ArtifactRecordError({ published, cause });
+    }
+
+    return published;
   }
 
   private async next(props: {
@@ -181,7 +209,7 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
   private static envelope(props: {
     sessionId: string;
     request: ArtifactRequest;
-    checked: { key: string; label: string; content: ArtifactContent }[];
+    checked: CheckedVariant[];
     artifactId: string;
     version: number;
     now: Date;
@@ -197,15 +225,18 @@ export class MailboxArtifactPublisher implements ArtifactPublisher {
       emittedAt: props.now.toISOString(),
       payload: {
         sessionId: props.sessionId,
+        agentId: request.agentId,
         artifactId: props.artifactId,
         version: props.version,
         title: request.title,
         kind: request.kind,
         widths: request.widths,
         links: hasLinks ? request.links : undefined,
-        variants: props.checked.map(({ key, label, content }) => ({
+        audience: request.audience,
+        variants: props.checked.map(({ key, label, description, content }) => ({
           key,
           label,
+          description,
           content: {
             sha256: content.sha256,
             bytes: content.bytes.length,

@@ -32,20 +32,40 @@ export class WorkspaceProbe {
     };
   }
 
+  /**
+   * The top folder of the checkout `directory` is in, found by the nearest `.git` folder or
+   * file above it. A linked worktree or submodule is its own checkout. `undefined` when there
+   * is none.
+   */
+  static checkoutRoot(directory: string): string | undefined {
+    return WorkspaceProbe.findCheckout(directory)?.root;
+  }
+
   /** The git directory for `start`, following the `gitdir:` file a worktree or submodule has instead of a folder. */
   private static findGitDirectory(start: string): string | undefined {
+    const checkout = WorkspaceProbe.findCheckout(start);
+    if (checkout === undefined) {
+      return undefined;
+    }
+    if (checkout.kind === 'directory') {
+      return checkout.dotGit;
+    }
+
+    const pointer = /^gitdir:\s*(.+)$/m.exec(
+      WorkspaceProbe.read(checkout.dotGit) ?? '',
+    );
+    const target = pointer?.[1]?.trim();
+    return target ? path.resolve(checkout.root, target) : undefined;
+  }
+
+  private static findCheckout(
+    start: string,
+  ): { root: string; dotGit: string; kind: 'directory' | 'file' } | undefined {
     for (let current = start; ; current = path.dirname(current)) {
-      const candidate = path.join(current, '.git');
-      const kind = WorkspaceProbe.kindOf(candidate);
-      if (kind === 'directory') {
-        return candidate;
-      }
-      if (kind === 'file') {
-        const pointer = /^gitdir:\s*(.+)$/m.exec(
-          WorkspaceProbe.read(candidate) ?? '',
-        );
-        const target = pointer?.[1]?.trim();
-        return target ? path.resolve(current, target) : undefined;
+      const dotGit = path.join(current, '.git');
+      const kind = WorkspaceProbe.kindOf(dotGit);
+      if (kind !== undefined) {
+        return { root: current, dotGit, kind };
       }
       if (path.dirname(current) === current) {
         return undefined;

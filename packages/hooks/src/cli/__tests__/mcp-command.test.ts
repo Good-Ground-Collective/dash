@@ -26,14 +26,18 @@ afterEach(async () => {
 });
 
 describe('dash-hooks mcp offering the tools', () => {
-  it('serves ask_human and get_answer to a client over stdio', async () => {
+  it('serves ask_human, get_answer and publish_artifact to a client over stdio', async () => {
     const server = scratch.startServer();
 
     const { serverInfo } = await server.initialize();
     const tools = await server.listTools();
 
     expect(serverInfo.name).toBe('dash');
-    expect(tools.map(({ name }) => name)).toEqual(['ask_human', 'get_answer']);
+    expect(tools.map(({ name }) => name)).toEqual([
+      'ask_human',
+      'get_answer',
+      'publish_artifact',
+    ]);
     expect(await server.stop()).toBe(0);
   });
 
@@ -122,7 +126,7 @@ describe('dash-hooks mcp refusing and failing', () => {
         ],
       }),
     );
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 
   it('writes nothing but protocol messages to stdout, and failures to hooks.log', async () => {
@@ -224,7 +228,7 @@ describe('dash-hooks mcp refusing a call with lists over their limits', () => {
         ],
       }),
     );
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 });
 

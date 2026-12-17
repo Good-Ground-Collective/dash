@@ -55,7 +55,7 @@ describe('AskHumanTool running the checks on a malformed call', () => {
         ],
       }),
     );
-    expect(await scratch.outboxFiles('startup-session')).toEqual([]);
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const filledInByDash = 'Filled in by Dash. Leave it out.';
+const filledInByDash = "Filled in by Dash's hook when it runs. Leave it out.";
 
 /** The fields a Dash hook adds to every call, so a call is filed under the session, agent and folder it came from. The tool schemas would otherwise drop them. */
 export const dashFilledFields = {

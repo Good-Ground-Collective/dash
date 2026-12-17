@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -8,6 +8,8 @@ import { agentArtifact } from '@good-ground-collective/agentic-communication-sta
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 
 import { HookProcess } from '#src/__tests__/support/hook-process/hook-process.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
+import { HooksConfig } from '#src/config/hooks-config.js';
 import {
   MailboxArtifactPublisher,
   type PublishedArtifact,
@@ -72,6 +74,34 @@ export class ArtifactScratch {
     );
 
     return agentArtifact.schema.parse(JSON.parse(text));
+  }
+
+  /** Records the bench daemon's service as installed in the state folder `runCommand` gives the command, so something is known to deliver. */
+  async installBenchService(): Promise<void> {
+    const serviceUnit = path.join(this.directory, 'bench-daemon.service');
+
+    await writeFile(serviceUnit, '');
+    await writeFile(
+      new HooksConfig({
+        stateDirectory: this.directory,
+        mailboxRoot: this.directory,
+      }).benchServicePath,
+      JSON.stringify({ serviceUnit }),
+    );
+  }
+
+  /** The envelope id of the one artifact in the session's outbox, once it is there. */
+  async untilPublished(sessionId: string): Promise<string> {
+    return RealWait.untilFound(async () => {
+      const files = await readdir(
+        this.mailbox(sessionId).outboxDirectory,
+      ).catch(() => []);
+      const published = files.find(
+        (name) => name.endsWith('.json') && !name.startsWith('.'),
+      );
+
+      return published?.slice(0, -'.json'.length);
+    }, `the artifact in the outbox of ${sessionId}`);
   }
 
   git(args: string[], directory: string = this.directory): void {

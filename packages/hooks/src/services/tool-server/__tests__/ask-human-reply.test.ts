@@ -41,7 +41,7 @@ describe('AskHumanReply', () => {
     expect(
       AskHumanReply.text({ questionId, undelivered: 'relay-not-started' }),
     ).toBe(
-      `Question ${questionId} is saved on this machine, but the Dash relay that delivers it could not be started (the details are in hooks.log). The owner will not see it until a relay runs. If you need the answer now, ask in the terminal instead.\n\n${howToWait}`,
+      `Question ${questionId} is saved on this machine, but nothing here will deliver it to Dash: the Dash relay that delivers it could not be started (the details are in hooks.log). The owner will not see it until a relay runs. If you need the answer now, ask in the terminal instead.\n\n${howToWait}`,
     );
   });
 });

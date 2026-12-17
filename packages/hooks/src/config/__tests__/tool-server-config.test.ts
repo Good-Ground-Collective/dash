@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { homedir, tmpdir } from 'node:os';
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
@@ -57,5 +59,28 @@ describe('ToolServerConfig', () => {
     expect(
       () => new ToolServerConfig({ hooks, environment: { PORT: undefined } }),
     ).not.toThrow();
+  });
+});
+
+describe('ToolServerConfig folders for publish_artifact', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('takes the system home and temporary folders', () => {
+    const config = ToolServerConfig.fromEnvironment(environment);
+
+    expect(config.homeFolder).toBe(homedir());
+    expect(config.temporaryFolders).toEqual([tmpdir(), '/tmp']);
+  });
+
+  it('still builds when HOME and TMPDIR are relative, so the other tools keep running', () => {
+    vi.stubEnv('HOME', 'relative-home');
+    vi.stubEnv('TMPDIR', 'relative-tmp');
+
+    const config = ToolServerConfig.fromEnvironment(environment);
+
+    expect(config.homeFolder).toBe('relative-home');
+    expect(config.temporaryFolders).toEqual(['relative-tmp', '/tmp']);
   });
 });

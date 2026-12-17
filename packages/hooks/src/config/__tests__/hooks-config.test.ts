@@ -89,6 +89,24 @@ describe('HooksConfig.fromEnvironment flight-rules marker folders', () => {
   });
 });
 
+describe('HooksConfig.fromEnvironment with a relative HOME', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('builds, and reads no flight-rules marker folder', () => {
+    vi.stubEnv('HOME', 'relative-home');
+
+    const config = HooksConfig.fromEnvironment({
+      DASH_STATE_DIR: '/var/dash',
+      AGENTIC_STATE_DIR: '/var/mailbox',
+    });
+
+    expect(config.flightRulesMarkersDirectory).toBeUndefined();
+    expect(config.flightRulesLegacyMarkersDirectory).toBeUndefined();
+  });
+});
+
 describe('HooksConfig.fromEnvironment outbox retention', () => {
   it.each([
     ['3', 3],

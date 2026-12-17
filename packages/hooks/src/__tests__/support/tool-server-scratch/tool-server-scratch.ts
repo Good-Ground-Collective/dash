@@ -1,19 +1,27 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
+  type AgentArtifact,
   type AgentQuestion,
+  agentArtifact,
   agentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
 
 import { McpStdioClient } from '#src/__tests__/support/mcp-client/mcp-stdio-client.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 import { GetAnswerTool } from '#src/services/tool-server/get-answer-tool.js';
+import {
+  PublishArtifactTool,
+  type PublishArtifactToolProps,
+} from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
 
 /** A throwaway state directory and a tool server configuration that can reach nothing outside it: the relay's configuration is looked for in the scratch folder only. */
 export class ToolServerScratch {
@@ -26,11 +34,15 @@ export class ToolServerScratch {
     props: {
       startupSessionId?: string | undefined;
       environment?: Record<string, string>;
+      homeFolder?: string;
+      temporaryFolders?: string[];
     } = {},
   ): ToolServerConfig {
     return new ToolServerConfig({
       hooks: this.state.config,
       startupSessionId: props.startupSessionId,
+      homeFolder: props.homeFolder ?? ToolServerScratch.HOME_FOLDER,
+      temporaryFolders: props.temporaryFolders ?? [tmpdir()],
       environment: {
         XDG_CONFIG_HOME: this.state.directory,
         ...props.environment,
@@ -51,12 +63,35 @@ export class ToolServerScratch {
     });
   }
 
-  /** A real `dash-hooks mcp` process in the scratch environment. `remove` ends it if the test did not. */
+  publishTool(
+    props: Parameters<ToolServerScratch['config']>[0] &
+      Pick<PublishArtifactToolProps, 'waitLimitMs'> = {},
+  ): PublishArtifactTool {
+    const { waitLimitMs, ...settings } = props;
+    const toolProps: PublishArtifactToolProps = {
+      config: this.config(settings),
+      log: this.log,
+    };
+
+    if (waitLimitMs !== undefined) {
+      toolProps.waitLimitMs = waitLimitMs;
+    }
+    return new PublishArtifactTool(toolProps);
+  }
+
+  /**
+   * A real `dash-hooks mcp` process in the scratch environment. Its own home folder and
+   * temporary folder are set in its environment only. `remove` ends it if the test did not.
+   */
   startServer(environment: Record<string, string> = {}): McpStdioClient {
     const server = McpStdioClient.start({
       stateDirectory: this.state.directory,
       mailboxRoot: this.state.config.mailboxRoot,
-      env: environment,
+      env: {
+        HOME: ToolServerScratch.HOME_FOLDER,
+        TMPDIR: tmpdir(),
+        ...environment,
+      },
     });
 
     this.servers.push(server);
@@ -83,8 +118,54 @@ export class ToolServerScratch {
     return directory;
   }
 
-  async outboxFiles(sessionId: string): Promise<string[]> {
+  /**
+   * Every name in the session's outbox, finished or not, so a test that expects nothing was
+   * written is not fooled by a file it hides.
+   */
+  async outboxNames(sessionId: string): Promise<string[]> {
     return readdir(this.mailbox(sessionId).outboxDirectory).catch(() => []);
+  }
+
+  /** The records in the session's outbox. A dot-prefixed file is a record still being written, so it is not listed. */
+  async outboxFiles(sessionId: string): Promise<string[]> {
+    const names = await this.outboxNames(sessionId);
+
+    return names.filter(
+      (name) => name.endsWith('.json') && !name.startsWith('.'),
+    );
+  }
+
+  /** A page with the viewport tag Dash checks for, written into the scratch folder, and its path. */
+  async page(name: string): Promise<string> {
+    const file = path.join(this.state.directory, name);
+
+    await writeFile(
+      file,
+      `<meta name="viewport" content="width=device-width"><p>${name}`,
+    );
+    return file;
+  }
+
+  async artifacts(sessionId: string): Promise<AgentArtifact[]> {
+    const mailbox = this.mailbox(sessionId);
+
+    return Promise.all(
+      (await this.outboxFiles(sessionId)).map(async (file) =>
+        agentArtifact.schema.parse(
+          JSON.parse(
+            await readFile(path.join(mailbox.outboxDirectory, file), 'utf8'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /** The `agent.artifact` a tool writes to the session's outbox, once it is there. */
+  async untilArtifact(sessionId: string): Promise<AgentArtifact> {
+    return RealWait.untilFound(async () => {
+      const [first] = await this.artifacts(sessionId);
+      return first;
+    }, `an agent.artifact in the outbox of ${sessionId}`);
   }
 
   async questions(sessionId: string): Promise<AgentQuestion[]> {
@@ -134,6 +215,12 @@ export class ToolServerScratch {
       }
     }
   }
+
+  /**
+   * A home folder that is nobody's and outside every temporary folder, so no test reads the
+   * real one and the scratch folders still count as temporary.
+   */
+  static readonly HOME_FOLDER = '/nonexistent/dash-home';
 
   static readonly QUESTIONS = [
     {

@@ -259,9 +259,12 @@ export class HooksConfig {
       outboxRetentionDays: env.outboxRetentionDays,
       machine: hostname().slice(0, 256) || undefined,
       pluginRoot: env.pluginRoot,
-      flightRulesHome:
+      flightRulesHome: HooksConfig.absoluteOrUndefined(
         env.flightRulesHome ?? path.join(homedir(), '.flight-rules'),
-      flightRulesLegacyStateHome: HooksConfig.resolveStateHome(env),
+      ),
+      flightRulesLegacyStateHome: HooksConfig.absoluteOrUndefined(
+        HooksConfig.resolveStateHome(env),
+      ),
     });
   }
 
@@ -288,6 +291,14 @@ export class HooksConfig {
     return (
       env.stateDirectory ?? path.join(HooksConfig.resolveStateHome(env), 'dash')
     );
+  }
+
+  /**
+   * The folder, or `undefined` when it is relative, which happens when `HOME` is. flight-rules'
+   * state is then not read, and the hooks still start.
+   */
+  private static absoluteOrUndefined(folder: string): string | undefined {
+    return path.isAbsolute(folder) ? folder : undefined;
   }
 
   private static resolveStateHome(

@@ -96,7 +96,7 @@ dash-hooks artifact --kind html --widths compact,wide --title "Order status layo
 - One file: `dash-hooks artifact ./mockup.html --kind html --widths compact --title "Order summary"`.
 - `--variant KEY=LABEL=FILE`, up to four, keys unique, made of letters, digits, `_` or `-` (at most 32).
 - It prints one line of JSON: `{"artifactId":"…","version":1,"envelopeId":"…","variants":[{"key":"A","sha256":"…"}]}`. Keep `artifactId`.
-- Optional: `--ticket`, `--pull-request`, `--repository`, `--branch`. Repository and branch default to the working directory's git remote and branch.
+- Optional: `--ticket`, `--pull-request`, `--epic`, `--initiative`, `--repository`, `--branch`. Repository and branch default to the working directory's git remote and branch.
 - It checks every file first and writes nothing on failure. Exit codes: 0 published, 3 bad arguments or no session, 4 a file failed its check (message says which), 1 anything else (see `hooks.log`).
 
 ## Asking the question
