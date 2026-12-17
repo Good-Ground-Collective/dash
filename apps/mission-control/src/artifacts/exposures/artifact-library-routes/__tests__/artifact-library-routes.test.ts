@@ -5,6 +5,7 @@ import {
   ArtifactFixtures,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { ArtifactLibraryCursor } from '#src/artifacts/definitions/artifact-library-cursors/artifact-library-cursor.ts';
 import { ArtifactLibraryHarness } from '#src/artifacts/exposures/artifact-library-routes/__tests__/support/artifact-library-harness.ts';
 
 const first = ArtifactFixtures.ARTIFACT_ID;
@@ -103,14 +104,61 @@ it('GET /api/artifacts filters by kind and by title', async () => {
   expect(titled.body).toMatchObject({ artifacts: [{ artifactId: first }] });
 });
 
-it('GET /api/artifacts refuses a limit outside 1 to 100 and a cursor it did not give out', async () => {
+it('GET /api/artifacts refuses a limit outside 1 to 100, a search holding a NUL, and a cursor it did not give out', async () => {
+  const cursorAt = (reportedAt: string): string =>
+    ArtifactLibraryCursor.encode({ reportedAt, artifactId: first });
+  const queries = [
+    'limit=0',
+    'limit=101',
+    'cursor=nonsense',
+    'query=a%00b',
+    `cursor=${cursorAt('0000-01-01T00:00:00Z')}`,
+    `cursor=${cursorAt('2026-01-01T00:00:00+23:00')}`,
+  ];
+
   const statuses = await Promise.all(
-    ['limit=0', 'limit=101', 'cursor=nonsense'].map(
+    queries.map(
       async (query) => (await served.get(`/api/artifacts?${query}`)).statusCode,
     ),
   );
 
-  expect(statuses).toEqual([400, 400, 400]);
+  expect(statuses).toEqual([400, 400, 400, 400, 400, 400]);
+});
+
+it('shows the title of the newest accepted version on the list and on the read, even when a later version is pending or rejected', async () => {
+  await served.accept({ n: 1, artifactId: first, title: 'Accepted first' });
+  await served.accept({ n: 2, artifactId: second, title: 'Accepted second' });
+  await served.artifacts.recordVersion(
+    ArtifactFixtures.version(ArtifactFixtures.envelope(3), {
+      artifactId: first,
+      version: 2,
+      title: 'Pending first',
+    }),
+  );
+  await served.artifacts.recordVersion(
+    ArtifactFixtures.version(ArtifactFixtures.envelope(4), {
+      artifactId: second,
+      version: 2,
+      title: 'Rejected second',
+    }),
+  );
+  await served.artifacts.markRejected({
+    versionId: ArtifactFixtures.envelope(4),
+    problems: [{ code: 'bad', message: 'No' }],
+  });
+
+  const list = await served.get('/api/artifacts');
+  const readFirst = await served.get(`/api/artifacts/${first}`);
+  const readSecond = await served.get(`/api/artifacts/${second}`);
+
+  const titles = z
+    .object({ artifacts: z.array(z.object({ title: z.string() })) })
+    .parse(list.body)
+    .artifacts.map(({ title }) => title)
+    .toSorted();
+  expect(titles).toEqual(['Accepted first', 'Accepted second']);
+  expect(readFirst.body).toMatchObject({ title: 'Accepted first' });
+  expect(readSecond.body).toMatchObject({ title: 'Accepted second' });
 });
 
 it('GET /api/artifacts answers 401 when signed out', async () => {

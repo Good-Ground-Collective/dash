@@ -25,37 +25,35 @@ export class ArtifactLibraryPresenter {
     entry: ArtifactLibraryEntry;
     openComments: number;
     thumbnailOrigin: string | null;
-  }): ArtifactLibraryItem[] {
+  }): ArtifactLibraryItem | null {
     const { history } = props.entry;
     const accepted = ArtifactLibraryPresenter.acceptedOf(history.versions);
     const shown = accepted.at(-1);
     if (shown === undefined) {
-      return [];
+      return null;
     }
 
     const [first] = shown.variants;
-    return [
-      {
-        artifactId: history.artifact.id,
-        versionId: shown.id,
-        title: shown.title,
-        kind: shown.kind,
-        widths: shown.widths,
-        version: shown.version,
-        versions: accepted.length,
-        reportedAt: props.entry.reportedAt,
-        openComments: props.openComments,
-        thumbnails:
-          first === undefined
-            ? {}
-            : ArtifactLibraryPresenter.variantOf({
-                variant: first,
-                renders: history.renders,
-                versionId: shown.id,
-                thumbnailOrigin: props.thumbnailOrigin,
-              }).thumbnails,
-      },
-    ];
+    return {
+      artifactId: history.artifact.id,
+      versionId: shown.id,
+      title: shown.title,
+      kind: shown.kind,
+      widths: shown.widths,
+      version: shown.version,
+      versions: accepted.length,
+      reportedAt: props.entry.reportedAt,
+      openComments: props.openComments,
+      thumbnails:
+        first === undefined
+          ? {}
+          : ArtifactLibraryPresenter.variantOf({
+              variant: first,
+              renders: history.renders,
+              versionId: shown.id,
+              thumbnailOrigin: props.thumbnailOrigin,
+            }).thumbnails,
+    };
   }
 
   /** The artifact with its accepted versions, oldest first, or nothing when it has none. */
@@ -63,40 +61,38 @@ export class ArtifactLibraryPresenter {
     detail: ArtifactLibraryDetail;
     openComments: number;
     thumbnailOrigin: string | null;
-  }): ArtifactLibraryDetailResponse[] {
+  }): ArtifactLibraryDetailResponse | null {
     const { history } = props.detail;
     const accepted = ArtifactLibraryPresenter.acceptedOf(history.versions);
     const shown = accepted.at(-1);
     if (shown === undefined) {
-      return [];
+      return null;
     }
 
-    return [
-      {
-        artifactId: history.artifact.id,
-        title: shown.title,
-        kind: shown.kind,
-        openComments: props.openComments,
-        openQuestionId: props.detail.openQuestionId,
-        versions: accepted.map((version) => ({
-          versionId: version.id,
-          version: version.version,
-          title: version.title,
-          kind: version.kind,
-          widths: version.widths,
-          links: version.links,
-          reportedAt: version.createdAt.toISOString(),
-          variants: version.variants.map((variant) =>
-            ArtifactLibraryPresenter.variantOf({
-              variant,
-              renders: history.renders,
-              versionId: version.id,
-              thumbnailOrigin: props.thumbnailOrigin,
-            }),
-          ),
-        })),
-      },
-    ];
+    return {
+      artifactId: history.artifact.id,
+      title: shown.title,
+      kind: shown.kind,
+      openComments: props.openComments,
+      openQuestionId: props.detail.openQuestionId,
+      versions: accepted.map((version) => ({
+        versionId: version.id,
+        version: version.version,
+        title: version.title,
+        kind: version.kind,
+        widths: version.widths,
+        links: version.links,
+        reportedAt: version.createdAt.toISOString(),
+        variants: version.variants.map((variant) =>
+          ArtifactLibraryPresenter.variantOf({
+            variant,
+            renders: history.renders,
+            versionId: version.id,
+            thumbnailOrigin: props.thumbnailOrigin,
+          }),
+        ),
+      })),
+    };
   }
 
   private static acceptedOf(
@@ -111,7 +107,7 @@ export class ArtifactLibraryPresenter {
     versionId: string;
     thumbnailOrigin: string | null;
   }): Variant {
-    const { variant, thumbnailOrigin } = props;
+    const { variant } = props;
     const shown: Variant = {
       key: variant.key,
       label: variant.label,
@@ -120,23 +116,14 @@ export class ArtifactLibraryPresenter {
     if (variant.description !== undefined) {
       shown.description = variant.description;
     }
-    if (thumbnailOrigin === null) {
-      return shown;
-    }
-
-    for (const render of props.renders) {
-      if (
-        render.versionId === props.versionId &&
-        render.variantKey === variant.key &&
-        render.status === 'ok' &&
-        render.thumbnailSha256 !== null
-      ) {
-        shown.thumbnails[render.width] = ArtifactThumbnailUrls.of({
-          origin: thumbnailOrigin,
-          sha256: render.thumbnailSha256,
-        });
-      }
-    }
+    shown.thumbnails = ArtifactThumbnailUrls.ofRenders({
+      origin: props.thumbnailOrigin,
+      renders: props.renders.filter(
+        (render) =>
+          render.versionId === props.versionId &&
+          render.variantKey === variant.key,
+      ),
+    });
     return shown;
   }
 }

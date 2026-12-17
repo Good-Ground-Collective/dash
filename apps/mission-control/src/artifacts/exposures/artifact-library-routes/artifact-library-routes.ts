@@ -76,13 +76,14 @@ export class ArtifactLibraryRoutes {
         });
 
         return {
-          artifacts: page.entries.flatMap((entry) =>
-            ArtifactLibraryPresenter.item({
+          artifacts: page.entries.flatMap((entry) => {
+            const item = ArtifactLibraryPresenter.item({
               entry,
               openComments: counts.get(entry.history.artifact.id) ?? 0,
               thumbnailOrigin: this.thumbnailOrigin,
-            }),
-          ),
+            });
+            return item === null ? [] : [item];
+          }),
           next:
             page.next === null ? null : ArtifactLibraryCursor.encode(page.next),
         };
@@ -110,12 +111,12 @@ export class ArtifactLibraryRoutes {
         const counts = await this.comments.openCounts({
           artifactIds: [artifactId],
         });
-        const [shown] = ArtifactLibraryPresenter.detail({
+        const shown = ArtifactLibraryPresenter.detail({
           detail,
           openComments: counts.get(artifactId) ?? 0,
           thumbnailOrigin: this.thumbnailOrigin,
         });
-        if (shown === undefined) {
+        if (shown === null) {
           throw new ArtifactNotFoundError();
         }
         return shown;

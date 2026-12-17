@@ -23,6 +23,9 @@ export const artifactLibraryQuerySchema = z.object({
     .trim()
     .min(1)
     .max(200)
+    .refine((text) => !text.includes('\u0000'), {
+      error: 'A search cannot hold a NUL character.',
+    })
     .optional()
     .describe('Only artifacts whose title contains this text, in any case.'),
 });

@@ -86,37 +86,16 @@ export class NeedsYouItemAskArtifacts {
     const shown: NeedsYouAskArtifact['variants'][number] = {
       key: variant.key,
       label: variant.label,
-      thumbnails: NeedsYouItemAskArtifacts.thumbnailsOf(props),
+      thumbnails: ArtifactThumbnailUrls.ofRenders({
+        origin: props.thumbnailOrigin,
+        renders: props.renders.filter(
+          ({ variantKey }) => variantKey === variant.key,
+        ),
+      }),
     };
     if (variant.description !== undefined) {
       shown.description = variant.description;
     }
     return shown;
-  }
-
-  private static thumbnailsOf(props: {
-    variant: ArtifactVariant;
-    renders: ArtifactRenderRecord[];
-    thumbnailOrigin: string | null;
-  }): NeedsYouAskArtifact['variants'][number]['thumbnails'] {
-    const thumbnails: NeedsYouAskArtifact['variants'][number]['thumbnails'] =
-      {};
-    const { thumbnailOrigin } = props;
-    if (thumbnailOrigin === null) {
-      return thumbnails;
-    }
-    for (const render of props.renders) {
-      if (
-        render.variantKey === props.variant.key &&
-        render.status === 'ok' &&
-        render.thumbnailSha256 !== null
-      ) {
-        thumbnails[render.width] = ArtifactThumbnailUrls.of({
-          origin: thumbnailOrigin,
-          sha256: render.thumbnailSha256,
-        });
-      }
-    }
-    return thumbnails;
   }
 }
