@@ -2,6 +2,7 @@ import type { z } from 'zod';
 
 import type { agentQuestion } from '#src/messages/agent/agent-question.js';
 import type { FieldProblem } from '#src/messages/field-problem.js';
+import { RepeatedValues } from '#src/checks/repeated-values.js';
 
 /** The parts of an `agent.question` payload the rules read, so the same check judges a whole payload and the input of `ask_human`. */
 export type QuestionCheckInput = Pick<
@@ -56,22 +57,12 @@ export class AgentQuestionCheck {
   private static repeatedArtifacts(
     content: QuestionCheckInput,
   ): FieldProblem[] {
-    const seen = new Set<string>();
-    const reported = new Set<string>();
-    const problems: FieldProblem[] = [];
+    const ids = (content.artifacts ?? []).map(({ artifactId }) => artifactId);
 
-    (content.artifacts ?? []).forEach(({ artifactId }, artifactIndex) => {
-      if (seen.has(artifactId) && !reported.has(artifactId)) {
-        reported.add(artifactId);
-        problems.push({
-          path: `artifacts.${artifactIndex}.artifactId`,
-          message: `Artifact ${artifactId} is listed more than once.`,
-        });
-      }
-      seen.add(artifactId);
-    });
-
-    return problems;
+    return RepeatedValues.in(ids).map(({ index }) => ({
+      path: `artifacts.${index}.artifactId`,
+      message: `Artifact ${ids[index]} is listed more than once.`,
+    }));
   }
 
   private static recommendedProblems(
@@ -114,45 +105,24 @@ export class AgentQuestionCheck {
   private static repeatedQuestions(
     content: QuestionCheckInput,
   ): FieldProblem[] {
-    const firstSeen = new Map<string, number>();
-    const problems: FieldProblem[] = [];
-
-    content.questions.forEach(({ question }, index) => {
-      const first = firstSeen.get(question);
-      if (first === undefined) {
-        firstSeen.set(question, index);
-
-        return;
-      }
-      problems.push({
-        path: `questions.${index}.question`,
-        message: `Question ${index + 1} repeats the text of question ${first + 1}.`,
-      });
-    });
-
-    return problems;
+    return RepeatedValues.in(
+      content.questions.map(({ question }) => question),
+    ).map(({ index, first }) => ({
+      path: `questions.${index}.question`,
+      message: `Question ${index + 1} repeats the text of question ${first + 1}.`,
+    }));
   }
 
   private static repeatedLabels(
     question: QuestionToCheck,
     index: number,
   ): FieldProblem[] {
-    const seen = new Set<string>();
-    const reported = new Set<string>();
-    const problems: FieldProblem[] = [];
+    const labels = question.options.map(({ label }) => label);
 
-    question.options.forEach(({ label }, optionIndex) => {
-      if (seen.has(label) && !reported.has(label)) {
-        reported.add(label);
-        problems.push({
-          path: `questions.${index}.options.${optionIndex}.label`,
-          message: `Question ${index + 1}: the option “${label}” is listed more than once.`,
-        });
-      }
-      seen.add(label);
-    });
-
-    return problems;
+    return RepeatedValues.in(labels).map(({ index: optionIndex }) => ({
+      path: `questions.${index}.options.${optionIndex}.label`,
+      message: `Question ${index + 1}: the option “${labels[optionIndex]}” is listed more than once.`,
+    }));
   }
 
   private static otherOptions(

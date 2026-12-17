@@ -706,11 +706,11 @@ The JSON Schema files are generated into `schemas/tools/<name>.input.v<major>.js
 
 ### Checks across fields
 
-A schema can't state the rules that span fields, so they live in checks that a tool server and Mission Control both call. Each returns a list of `{ path, message }` and never throws, so a writer sees every problem at once. Paths are relative to the `agent.question` payload for `QuestionCheck` and to the tool's input for `PublishArtifactCheck`, and name the field at fault, such as `questions.0.recommended`. A repeat is reported at the first entry that repeats an earlier one, such as `artifacts.1.artifactId` or `questions.0.options.1.label`.
+A schema can't state the rules that span fields, so they live in checks that a tool server and Mission Control both call. Each returns a list of `{ path, message }` and never throws, so a writer sees every problem at once. Paths are relative to the `agent.question` payload for `QuestionCheck` and to the tool's input for `PublishArtifactCheck`, and name the field at fault, such as `questions.0.recommended`. Each repeated value is reported once, at the first entry that repeats an earlier one, such as `artifacts.1.artifactId`, `questions.1.question`, `questions.0.options.1.label`, `widths.1` or `variants.1.key`. A value that appears three times still gives one problem.
 
 - `QuestionCheck.problems` reports a recommended answer that isn't one of its question's options, an artifact listed twice, a variant that names an artifact not listed in `artifacts`, repeated question texts, repeated option labels in one question and an option called "Other".
 - `QuestionCheck.recommendedAndArtifactProblems` is the first three, which Mission Control enforces on every question it receives. `QuestionCheck.repeatsAndOtherOptionProblems` is the last three: two rules about repeats and one reserving the label "Other". Mission Control does not apply them, so it keeps accepting what it accepted before.
-- `PublishArtifactCheck.problems` reports a call with both or neither of `path` and `variants`, a width given twice and a variant key given twice.
+- `PublishArtifactCheck.problems` reports a call with both or neither of `path` and `variants`, a repeated width, reported at `widths.<i>`, and a repeated variant key, reported at `variants.<i>.key`.
 
 ### Adding a tool
 

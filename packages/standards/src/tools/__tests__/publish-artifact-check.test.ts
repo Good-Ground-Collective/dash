@@ -48,26 +48,42 @@ describe('PublishArtifactCheck', () => {
       },
     ]);
   });
+});
 
-  it('reports a width given twice', () => {
-    expect(
-      PublishArtifactCheck.problems(
-        Publications.of({ widths: ['wide', 'wide'] }),
-      ),
-    ).toEqual([{ path: 'widths', message: 'Give each width once.' }]);
+describe('PublishArtifactCheck repeats', () => {
+  it.each([
+    [['wide', 'wide'], ['widths.1']],
+    [['compact', 'wide', 'compact'], ['widths.2']],
+    [['wide', 'wide', 'wide'], ['widths.1']],
+  ] as const)('reports widths %j at %j', (widths, paths) => {
+    const problems = PublishArtifactCheck.problems(
+      Publications.of({ widths: [...widths] }),
+    );
+
+    expect(problems).toEqual(
+      paths.map((path) => ({ path, message: 'Give each width once.' })),
+    );
   });
 
-  it('reports a variant key given twice', () => {
+  it.each([
+    [['a', 'a'], ['variants.1.key']],
+    [['a', 'b', 'a', 'a'], ['variants.2.key']],
+    [
+      ['a', 'b', 'a', 'b'],
+      ['variants.2.key', 'variants.3.key'],
+    ],
+  ] as const)('reports variant keys %j at %j', (keys, paths) => {
     const content = Publications.of({
       path: undefined,
-      variants: [
-        { key: 'a', label: 'A', path: '/work/a.html' },
-        { key: 'a', label: 'B', path: '/work/b.html' },
-      ],
+      variants: keys.map((key) => ({
+        key,
+        label: key,
+        path: `/work/${key}.html`,
+      })),
     });
 
-    expect(PublishArtifactCheck.problems(content)).toEqual([
-      { path: 'variants', message: 'Give each variant key once.' },
-    ]);
+    expect(PublishArtifactCheck.problems(content)).toEqual(
+      paths.map((path) => ({ path, message: 'Give each variant key once.' })),
+    );
   });
 });

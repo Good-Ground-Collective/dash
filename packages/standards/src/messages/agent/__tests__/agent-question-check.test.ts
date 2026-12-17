@@ -148,7 +148,30 @@ describe('QuestionCheck repeats and "Other"', () => {
       },
     ]);
   });
+});
 
+describe('QuestionCheck repeated question texts', () => {
+  it('reports a repeated question text once, at the first entry that repeats it', () => {
+    const texts = (...list: string[]) =>
+      Questions.of({
+        questions: list.map((question) => Questions.question({ question })),
+      });
+
+    expect(AgentQuestionCheck.problems(texts('Q', 'Q', 'Q'))).toEqual([
+      {
+        path: 'questions.1.question',
+        message: 'Question 2 repeats the text of question 1.',
+      },
+    ]);
+    expect(
+      AgentQuestionCheck.problems(texts('Q', 'R', 'Q', 'R')).map(
+        ({ path }) => path,
+      ),
+    ).toEqual(['questions.2.question', 'questions.3.question']);
+  });
+});
+
+describe('QuestionCheck repeated labels and "Other"', () => {
   it('reports a repeated label once, in the question that repeats it', () => {
     expect(
       AgentQuestionCheck.problems(Questions.labelled('Tabs', 'Tabs', 'Tabs')),
