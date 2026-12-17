@@ -10,8 +10,9 @@ import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-wor
 import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
 
-/** Item kinds that reach people on a page they already check, and so are never pushed. `jira_due_issue` stays silent because the retired kind can still appear on leftover rows and events. */
+/** Item kinds that reach people on a page they already check, or that ask nothing of them, and so are never pushed. `jira_due_issue` stays silent because the retired kind can still appear on leftover rows and events. `artifact_to_look_at` is the quiet card for something an agent made without a question. */
 const silentKinds: ReadonlySet<string> = new Set([
+  'artifact_to_look_at',
   'jira_due_issue',
   'stopped_responding',
 ]);

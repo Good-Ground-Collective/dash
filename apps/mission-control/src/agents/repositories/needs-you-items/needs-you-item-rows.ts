@@ -140,7 +140,8 @@ export class NeedsYouItemRows {
       row.kind === 'orphaned_objective' ||
       row.kind === 'jira_due_issue' ||
       row.kind === 'major_break' ||
-      row.kind === 'mention'
+      row.kind === 'mention' ||
+      row.kind === 'artifact_to_look_at'
     ) {
       throw new NeedsYouItemRowMismatchError(row);
     }

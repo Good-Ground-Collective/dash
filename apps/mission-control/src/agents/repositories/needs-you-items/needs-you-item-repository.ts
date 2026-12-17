@@ -19,6 +19,10 @@ import {
   NeedsYouItemDiagnostics,
   type RetiredItemCounts,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-diagnostics.ts';
+import {
+  type ArtifactCardDismissal,
+  DrizzleNeedsYouItemArtifactCards,
+} from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
 import { NeedsYouItemListing } from '#src/agents/repositories/needs-you-items/needs-you-item-listing.ts';
 import { NeedsYouItemLookup } from '#src/agents/repositories/needs-you-items/needs-you-item-lookup.ts';
 import {
@@ -27,12 +31,7 @@ import {
   NeedsYouItemMajorBreaks,
 } from '#src/agents/repositories/needs-you-items/needs-you-item-major-breaks.ts';
 import { NeedsYouItemResolving } from '#src/agents/repositories/needs-you-items/needs-you-item-resolving.ts';
-import { NeedsYouItemRows } from '#src/agents/repositories/needs-you-items/needs-you-item-rows.ts';
 import { NeedsYouItemSessions } from '#src/agents/repositories/needs-you-items/needs-you-item-sessions.ts';
-import {
-  needsYouItemTable,
-  openAgentItem,
-} from '#src/agents/repositories/needs-you-items/needs-you-items-table.ts';
 import type {
   Database,
   DatabaseExecutor,
@@ -113,7 +112,12 @@ export interface NeedsYouItemRepository {
   replaceMajorBreaks(
     props: MajorBreakRead & { transaction?: DatabaseExecutor | undefined },
   ): Promise<MajorBreakReplacement>;
-  /** The 100 newest open items, newest first: every agent item, and only `userId`'s own major break items, leaving out the agent items `userId` dismissed unless an open mailbox question is linked to them. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
+  /** Closes the artifact to look at card for `userId` when it is theirs, and answers the card, or `notYours` for another person's and `notFound` for an id that is no such card. A card already closed is answered as it is. */
+  dismissArtifactCard(props: {
+    id: string;
+    userId: string;
+  }): Promise<ArtifactCardDismissal>;
+  /** The 100 newest open items of each group, newest first: every agent item, and only `userId`'s own major break and mention items, leaving out the agent items `userId` dismissed unless an open mailbox question is linked to them; and separately the 100 newest lost agents and the 100 newest of `userId`'s own artifacts to look at. Each agent item carries `where` from its session as it is now, as do the items `open` and the resolve methods answer. */
   listOpen(props: { userId: string }): Promise<NeedsYouItem[]>;
   /** The person's open major break items for the connection, newest first. */
   openMajorBreaks(props: {
@@ -137,11 +141,16 @@ type Props<Method extends keyof NeedsYouItemRepository> = Parameters<
 export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
   private readonly database: Database;
   private readonly thumbnailOrigin: string | null;
+  private readonly artifactCards: DrizzleNeedsYouItemArtifactCards;
 
   constructor(props: z.input<typeof drizzleNeedsYouItemPropsSchema>) {
     const parsed = drizzleNeedsYouItemPropsSchema.parse(props);
     this.database = parsed.database;
     this.thumbnailOrigin = parsed.thumbnailOrigin;
+    this.artifactCards = new DrizzleNeedsYouItemArtifactCards({
+      database: parsed.database,
+      thumbnailOrigin: parsed.thumbnailOrigin,
+    });
   }
 
   async open(props: {
@@ -152,43 +161,10 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
     kind: AgentNeedsYouKind;
     transaction?: DatabaseExecutor | undefined;
   }): Promise<AgentNeedsYouItem | null> {
-    const executor = props.transaction ?? this.database.orm;
-    if (
-      props.agentId !== null &&
-      (await NeedsYouItemSessions.parentEnded({
-        executor,
-        reportedBy: props.reportedBy,
-        sessionId: props.sessionId,
-      }))
-    ) {
-      return null;
-    }
-
-    const [row] = await executor
-      .insert(needsYouItemTable)
-      .values({
-        reportedBy: props.reportedBy,
-        sessionId: props.sessionId,
-        agentId: NeedsYouItemRows.agentId(props.agentId),
-        question: props.question,
-        kind: props.kind,
-      })
-      .onConflictDoNothing({
-        target: [
-          needsYouItemTable.reportedBy,
-          needsYouItemTable.sessionId,
-          needsYouItemTable.agentId,
-        ],
-        where: openAgentItem,
-      })
-      .returning();
-    if (row === undefined) return null;
-
-    const [item] = await NeedsYouItemSessions.itemsOf({
-      executor,
-      rows: [row],
+    return NeedsYouItemSessions.openItem({
+      executor: props.transaction ?? this.database.orm,
+      ...props,
     });
-    return item ?? null;
   }
 
   async replaceMajorBreaks(
@@ -277,6 +253,12 @@ export class DrizzleNeedsYouItemRepository implements NeedsYouItemRepository {
       ...props,
       executor: props.transaction ?? this.database.orm,
     });
+  }
+
+  async dismissArtifactCard(
+    props: Props<'dismissArtifactCard'>,
+  ): Promise<ArtifactCardDismissal> {
+    return this.artifactCards.dismiss(props);
   }
 
   async listOpen(props: { userId: string }): Promise<NeedsYouItem[]> {

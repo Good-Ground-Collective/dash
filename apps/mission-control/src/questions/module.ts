@@ -1,6 +1,10 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import {
+  PublishingNeedsYouArtifactAttention,
+  type NeedsYouArtifactAttention,
+} from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
 import type { ArtifactObjects } from '#src/artifacts/repositories/artifact-objects/artifact-objects.ts';
 import type { ArtifactComments } from '#src/artifacts/repositories/artifact-comments/artifact-comments.ts';
@@ -10,6 +14,7 @@ import {
   type ArtifactRenderPlanning,
   StoredArtifactRenderPlanning,
 } from '#src/artifacts/services/artifact-render-planning/artifact-render-planning.ts';
+import { FanOutArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/fan-out-artifact-verdicts.ts';
 import type { ArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/artifact-verdicts.ts';
 import { SharpImageThumbnails } from '#src/artifacts/services/image-thumbnails/sharp-image-thumbnails.ts';
 import { ObjectThumbnailStore } from '#src/artifacts/services/thumbnail-store/object-thumbnail-store.ts';
@@ -93,6 +98,7 @@ const questionsModulePropsSchema = z.object({
       Pick<ArtifactComments, 'openCounts' | 'undelivered' | 'markDelivered'>
     >(),
   artifactObjects: z.custom<ArtifactObjects>(),
+  artifactAttention: z.custom<NeedsYouArtifactAttention>(),
   artifactPlanning: z.custom<ArtifactRenderPlanning>(),
   thumbnailOrigin: z
     .url()
@@ -124,6 +130,7 @@ const questionsModulePropsSchema = z.object({
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
  * `GET /api/agents/:reporterName/inbox` and acknowledges it at `POST /api/agents/:reporterName/inbox/ack`.
+ * A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -145,8 +152,11 @@ export class QuestionsModule implements HttpModule {
       intake: props.intake,
       items: props.items,
       announcements,
+      cards: props.artifactAttention,
     });
-    this.artifactVerdicts = artifactGate;
+    this.artifactVerdicts = new FanOutArtifactVerdicts({
+      listeners: [artifactGate, props.artifactAttention],
+    });
     const handoff = new PrincipalAgentAnswerHandoff({
       questions: props.questions,
     });
@@ -157,13 +167,9 @@ export class QuestionsModule implements HttpModule {
         closing: props.closing,
         announcements,
         artifactGate,
-        artifactIntake: new StoredArtifactIntake({
-          objects: props.artifactObjects,
-          artifacts: props.artifacts,
-          store: props.artifactStore,
-          validation: new StaticArtifactValidation(),
-          planning: props.artifactPlanning,
-          verdicts: artifactGate,
+        artifactIntake: QuestionsModule.artifactIntake({
+          props,
+          verdicts: this.artifactVerdicts,
         }),
       }),
       handoff,
@@ -204,6 +210,7 @@ export class QuestionsModule implements HttpModule {
     const items = new DrizzleNeedsYouItemRepository({ database });
     const questionItems = new DrizzleNeedsYouItemQuestions({ database });
     const links = new DrizzleAgentQuestionLinkRepository({ database });
+    const principals = new DrizzleServicePrincipalRepository({ database });
     return new QuestionsModule({
       authentication: props.auth.agentAuthentication,
       intake: new DrizzleAgentQuestionIntakeRepository({
@@ -230,14 +237,36 @@ export class QuestionsModule implements HttpModule {
       }),
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
-      principals: new DrizzleServicePrincipalRepository({ database }),
+      principals,
       artifacts: props.artifacts.artifacts,
       artifactComments: props.artifacts.comments,
       artifactObjects: props.artifacts.objects,
+      artifactAttention: PublishingNeedsYouArtifactAttention.on({
+        database,
+        artifacts: props.artifacts.artifacts,
+        principals,
+        liveEvents: props.liveEvents,
+        thumbnailOrigin: props.artifacts.origin,
+      }),
       artifactPlanning: QuestionsModule.planningOver(props.artifacts),
       thumbnailOrigin: props.artifacts.origin,
       artifactStore: props.artifacts.store,
       webOrigin: props.webOrigin,
+    });
+  }
+
+  private static artifactIntake(args: {
+    props: z.output<typeof questionsModulePropsSchema>;
+    verdicts: ArtifactVerdicts;
+  }): StoredArtifactIntake {
+    const { props } = args;
+    return new StoredArtifactIntake({
+      objects: props.artifactObjects,
+      artifacts: props.artifacts,
+      store: props.artifactStore,
+      validation: new StaticArtifactValidation(),
+      planning: props.artifactPlanning,
+      verdicts: args.verdicts,
     });
   }
 

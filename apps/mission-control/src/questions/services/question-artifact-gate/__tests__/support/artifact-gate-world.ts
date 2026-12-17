@@ -2,10 +2,15 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { PublishingNeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
+import type { NeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
+import { DrizzleNeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { InMemoryNeedsYouItems } from '#src/agents/__tests__/support/in-memory-needs-you-items.ts';
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryArtifactWorld } from '#src/artifacts/__tests__/support/in-memory-artifact-world.ts';
+import type { ArtifactAudience } from '#src/artifacts/definitions/artifact-audiences/artifact-audiences.ts';
+import { FanOutArtifactVerdicts } from '#src/artifacts/services/artifact-verdicts/fan-out-artifact-verdicts.ts';
 import type {
   ArtifactKind,
   ArtifactRecord,
@@ -26,12 +31,10 @@ import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-yo
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import {
-  AgentQuestionFixtures,
-  questionIds,
-} from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { AgentQuestionIntakeWorld } from '#src/questions/__tests__/support/agent-question-intake-world.ts';
 import type { AgentQuestionsDatabase } from '#src/questions/__tests__/support/agent-questions-database.ts';
+import { GateArtifactVersions } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-artifact-versions.ts';
 import { GateThumbnails } from '#src/questions/services/question-artifact-gate/__tests__/support/gate-thumbnails.ts';
 import { ArtifactMailboxFixtures } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-fixtures.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
@@ -47,6 +50,7 @@ const artifactGateWorldPropsSchema = z.object({
   intake: z.custom<AgentQuestionIntakeRepository>(),
   items: z.custom<NeedsYouItemRepository>(),
   artifacts: z.custom<Artifacts>(),
+  cards: z.custom<NeedsYouItemArtifactCards>(),
   renders: z.custom<ArtifactRenders>(),
   comments: z.custom<Pick<ArtifactComments, 'openCounts'>>(),
   liveEvents: z.custom<InProcessLiveEvents>(),
@@ -71,7 +75,9 @@ export class ArtifactGateWorld {
   readonly renders: ArtifactRenders;
   readonly published: LiveEvent[] = [];
   readonly gate: PublishingQuestionArtifactGate;
+  readonly attention: PublishingNeedsYouArtifactAttention;
   readonly intake: AgentQuestionIntakeRepository;
+  private readonly verdicts: FanOutArtifactVerdicts;
 
   private constructor(props: z.input<typeof artifactGateWorldPropsSchema>) {
     const parsed = artifactGateWorldPropsSchema.parse(props);
@@ -82,7 +88,14 @@ export class ArtifactGateWorld {
     this.renders = parsed.renders;
     this.intake = parsed.intake;
     parsed.liveEvents.subscribe((event) => this.published.push(event));
+    this.attention = new PublishingNeedsYouArtifactAttention({
+      cards: parsed.cards,
+      artifacts: parsed.artifacts,
+      principals: parsed.principals,
+      liveEvents: parsed.liveEvents,
+    });
     this.gate = new PublishingQuestionArtifactGate({
+      cards: this.attention,
       artifacts: parsed.artifacts,
       questions: parsed.questions,
       intake: parsed.intake,
@@ -96,17 +109,22 @@ export class ArtifactGateWorld {
         thumbnailOrigin: GateThumbnails.ORIGIN,
       }),
     });
+    this.verdicts = new FanOutArtifactVerdicts({
+      listeners: [this.gate, this.attention],
+    });
   }
 
   /** Records a version of a new artifact, with variants `a` and `b`, that has not been checked. */
-  async pending(props: { title?: string } = {}): Promise<PendingArtifact> {
+  async pending(
+    props: { title?: string; audience?: ArtifactAudience } = {},
+  ): Promise<PendingArtifact> {
     return this.record({ artifactId: randomUUID(), version: 1, ...props });
   }
 
   /** Records the next version of the artifact, titled and of a kind of its own, that has not been checked. */
   async revise(
     previous: PendingArtifact,
-    props: { title: string; kind: ArtifactKind },
+    props: { title: string; kind: ArtifactKind; audience?: ArtifactAudience },
   ): Promise<PendingArtifact> {
     const latest = await this.artifacts.latest({
       artifactId: previous.artifactId,
@@ -218,31 +236,17 @@ export class ArtifactGateWorld {
     version: number;
     title?: string;
     kind?: ArtifactKind;
+    audience?: ArtifactAudience;
   }): Promise<PendingArtifact> {
-    const { artifactId, version } = props;
     const versionId = randomUUID();
-    await this.artifacts.recordVersion({
-      principalId: this.principalId,
-      versionId,
-      artifactId,
-      sessionId: AgentQuestionFixtures.SESSION,
-      agentId: null,
-      title: props.title ?? 'Login screen',
-      kind: props.kind ?? 'html',
-      links: null,
-      audience: 'record',
-      version,
-      widths: ['compact', 'wide'],
-      variants: ['a', 'b'].map((key) => ({
-        key,
-        label: `Option ${key}`,
-        sha256: key.repeat(64),
-        bytes: 10,
-        mediaType: 'text/html' as const,
-      })),
-      addresses: [],
-    });
-    return { artifactId, versionId };
+    await this.artifacts.recordVersion(
+      GateArtifactVersions.input({
+        principalId: this.principalId,
+        versionId,
+        ...props,
+      }),
+    );
+    return { artifactId: props.artifactId, versionId };
   }
 
   private async settled(
@@ -258,7 +262,7 @@ export class ArtifactGateWorld {
     if (artifact === null || version === null) {
       throw new TypeError('The artifact was not recorded');
     }
-    await this.gate.settled({
+    await this.verdicts.settled({
       principalId: this.principalId,
       artifact,
       version,
@@ -277,6 +281,7 @@ export class ArtifactGateWorld {
     const world = new InMemoryArtifactWorld();
     const items = new InMemoryNeedsYouItems({
       records: new InMemoryAgentRecords(),
+      artifacts: world.artifacts,
       asks: {
         questions,
         artifacts: world.artifacts,
@@ -290,6 +295,7 @@ export class ArtifactGateWorld {
       intake: new InMemoryAgentQuestionIntake({ questions, items }),
       items,
       artifacts: world.artifacts,
+      cards: items.cards,
       renders: world.renders,
       comments: world.comments,
       liveEvents: new InProcessLiveEvents(),
@@ -310,6 +316,10 @@ export class ArtifactGateWorld {
         thumbnailOrigin: GateThumbnails.ORIGIN,
       }),
       artifacts: new DrizzleArtifacts({ database }),
+      cards: new DrizzleNeedsYouItemArtifactCards({
+        database,
+        thumbnailOrigin: GateThumbnails.ORIGIN,
+      }),
       renders: new DrizzleArtifactRenders({ database }),
       comments: new DrizzleArtifactComments({ database }),
       liveEvents: new InProcessLiveEvents(),
