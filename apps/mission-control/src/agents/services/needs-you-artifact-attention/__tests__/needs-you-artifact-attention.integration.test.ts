@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 
 import { DrizzleNeedsYouItemArtifactCards } from '#src/agents/repositories/needs-you-item-artifact-cards/needs-you-item-artifact-cards.ts';
+import { BulkArtifactCards } from '#src/agents/services/needs-you-artifact-attention/__tests__/support/bulk-artifact-cards.ts';
 import { LinkingAfterRaise } from '#src/agents/services/needs-you-artifact-attention/__tests__/support/linking-after-raise.ts';
 import { PublishingNeedsYouArtifactAttention } from '#src/agents/services/needs-you-artifact-attention/needs-you-artifact-attention.ts';
 import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-table.ts';
@@ -291,9 +292,17 @@ describe.skipIf(databaseUrl === null)(
       const asked = await world.pending();
       await world.hold([asked]);
       await world.accept(asked);
-      for (let count = 0; count < 101; count += 1) {
-        await world.accept(await world.pending({ audience: 'owner' }));
+      const [question] = await world.items.listOpen({
+        userId: questionIds.ada,
+      });
+      await world.accept(await world.pending({ audience: 'owner' }));
+      if (store === undefined || question === undefined) {
+        throw new TypeError('The question is open');
       }
+      await new BulkArtifactCards({
+        database: store.database,
+        principalId: world.principalId,
+      }).open({ count: 100, after: new Date(question.openedAt) });
 
       const items = await world.items.listOpen({ userId: questionIds.ada });
 
