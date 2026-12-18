@@ -28,7 +28,8 @@ const memoryModulePropsSchema = z.object({
  * What a mission remembers: the decisions, problems, observations and handoffs agents write for an
  * epic or initiative, filed by owner and scope key. `notes` takes them in from the mailbox,
  * refusing a note over 500 characters, a fourth observation for one ticket, and a `replaces` that
- * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps what the owner decided by answering a question.
+ * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps
+ * what the owner decided by answering a question.
  */
 export class MemoryModule {
   readonly notes: MissionNoteIntake;

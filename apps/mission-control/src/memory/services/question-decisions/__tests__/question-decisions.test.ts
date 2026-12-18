@@ -145,6 +145,49 @@ describe('what a decision keeps', () => {
   });
 });
 
+describe('matching answers to the parts they answer', () => {
+  it('keeps each answer for two parts that ask the same question', async () => {
+    const message = fixtures.question();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    message.payload.questions = [first, { ...first }];
+
+    await decisions.fromAnswer(
+      fixtures.request(message, [
+        { question: first.question, selected: ['In memory'] },
+        { question: first.question, selected: ['On disk'] },
+      ]),
+    );
+
+    const notesStored = await notes.listForScope(epic);
+    const choiceAt = (index: number) =>
+      notesStored.find((note) => note.questionIndex === index)?.fields;
+    expect(notesStored).toHaveLength(2);
+    expect(choiceAt(0)).toMatchObject({ choice: 'In memory' });
+    expect(choiceAt(1)).toMatchObject({ choice: 'On disk' });
+  });
+
+  it('keeps free text alone as the choice, with no reason', async () => {
+    const message = fixtures.question();
+
+    await decisions.fromAnswer(
+      fixtures.request(message, [
+        {
+          question: fixtures.CACHE_QUESTION,
+          selected: [],
+          other: 'Use Redis',
+        },
+      ]),
+    );
+
+    const [note] = await notes.listForScope(epic);
+    expect(note?.fields).toEqual({
+      question: fixtures.CACHE_QUESTION,
+      choice: 'Use Redis',
+    });
+  });
+});
+
 describe('answers that make no decision', () => {
   it('skips a part without keepDecision', async () => {
     const message = fixtures.question();

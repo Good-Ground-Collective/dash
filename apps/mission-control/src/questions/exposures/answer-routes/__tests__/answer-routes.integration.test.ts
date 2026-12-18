@@ -148,6 +148,9 @@ describe('POST /api/needs-you/:id/answer keeping decisions', () => {
     expect(response.statusCode).toBe(200);
     expect((await served.questions.find(kept.id))?.status).toBe('answered');
     expect(await decisions()).toEqual([]);
+    expect(served.eventsOf('question.closed')).toMatchObject([
+      { data: { questionId: kept.id, outcome: 'answered' } },
+    ]);
   });
 
   it('stores no decision for a question without keepDecision', async () => {

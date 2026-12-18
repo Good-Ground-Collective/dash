@@ -110,9 +110,12 @@ export class StoredQuestionDecisions implements QuestionDecisions {
     index: number,
     answers: GivenAnswer[],
   ): GivenAnswer | undefined {
+    const atIndex = answers[index];
+    if (atIndex?.question === part.question) {
+      return atIndex;
+    }
     return (
-      answers.find((answer) => answer.question === part.question) ??
-      answers[index]
+      answers.find((answer) => answer.question === part.question) ?? atIndex
     );
   }
 

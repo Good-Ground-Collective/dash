@@ -325,4 +325,16 @@ describe('an agent.question 1.3 that is closed without an answer in Dash', () =>
     });
     expect(served.missionNotes.size()).toBe(0);
   });
+
+  it('stores exactly one decision when the owner answers it in Dash', async () => {
+    const itemId = await served.itemOf(message.id);
+
+    const response = await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.answerBody(message.id),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(served.missionNotes.size()).toBe(1);
+  });
 });
