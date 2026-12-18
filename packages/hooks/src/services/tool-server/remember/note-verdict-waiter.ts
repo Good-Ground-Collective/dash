@@ -9,12 +9,7 @@ import type { SessionMailbox } from '@good-ground-collective/agentic-communicati
 import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
 import { jsonLineSchema } from '#src/contracts/json-line.js';
 import { MailboxChanges } from '#src/services/mailbox-changes/mailbox-changes.js';
-
-/** What happened to a note while a call waited. */
-export type NoteVerdict =
-  | { status: 'saved' }
-  | { status: 'refused'; reason: string; issues: string[] }
-  | { status: 'queued' };
+import type { NoteVerdict } from '#src/services/tool-server/remember/note-verdict.js';
 
 /**
  * Waits for the outbox file of a note to be taken. A note is taken once its outbox file is gone

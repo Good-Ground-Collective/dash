@@ -30,6 +30,24 @@ func TestForwarderLeavesTheReasonDashRefusedANoteBeforeDeletingItsFile(t *testin
 	}
 }
 
+func TestForwarderLeavesTheReasonAsTheOneIssueWhenDashNamedNone(t *testing.T) {
+	r := newRig(t)
+	r.server.RefuseMailboxIDWithoutIssues(refusedNoteID, "id-in-use")
+	path := r.write(t, "s1", refusedNoteID+".json", noteEnvelope("mission.observation"))
+	r.start(t, r.forwarder())
+
+	waitFor(t, "the file to be deleted", func() bool { return !fileExists(path) })
+
+	raw, err := os.ReadFile(filepath.Join(r.root, "s1", "notes", "."+refusedNoteID+".refused.json"))
+	if err != nil {
+		t.Fatalf("the refusal record was not written: %v", err)
+	}
+	want := `{"noteId":"` + refusedNoteID + `","reason":"id-in-use","issues":["id-in-use"]}`
+	if string(raw) != want {
+		t.Errorf("refusal record = %s, want %s", raw, want)
+	}
+}
+
 func TestForwarderLeavesNoNoteRecordForAnotherKindDashRefused(t *testing.T) {
 	r := newRig(t)
 	r.server.RefuseMailboxID(refusedNoteID, "malformed")

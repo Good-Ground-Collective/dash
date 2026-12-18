@@ -15,24 +15,21 @@ import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-env
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
 import type { ToolArguments } from '#src/services/tool-server/tool-input/tool-arguments.js';
-import {
-  type NoteVerdict,
-  NoteVerdictWaiter,
-} from '#src/services/tool-server/remember/note-verdict-waiter.js';
+import type { NoteVerdict } from '#src/services/tool-server/remember/note-verdict.js';
+import { NoteVerdictWaiter } from '#src/services/tool-server/remember/note-verdict-waiter.js';
 import {
   type RememberCall,
   rememberCallSchema,
 } from '#src/services/tool-server/remember/remember-call.js';
-import {
-  RememberNote,
-  type RememberEnvelope,
-} from '#src/services/tool-server/remember/remember-note.js';
+import type { RememberEnvelope } from '#src/services/tool-server/remember/remember-envelope.js';
+import { RememberNote } from '#src/services/tool-server/remember/remember-note.js';
 import { RememberProblems } from '#src/services/tool-server/remember/remember-problems.js';
 import {
   type ToolReply,
   ToolReplies,
 } from '#src/services/tool-server/tool-replies.js';
 import { UnknownSessionError } from '#src/services/tool-server/tool-server-errors.js';
+import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 export const rememberToolPropsSchema = z.object({
   config: z.instanceof(ToolServerConfig),
@@ -154,7 +151,8 @@ export class RememberTool {
         sessionId,
         harness: mission?.harness ?? 'claude-code',
         scope: { kind: scope.kind, id: scope.id },
-        repository: mission?.repository,
+        repository:
+          mission?.repository ?? WorkspaceProbe.describe(call.cwd)?.repository,
       },
     });
 

@@ -8,19 +8,8 @@ import {
 
 import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 import type { RememberCall } from '#src/services/tool-server/remember/remember-call.js';
-
-/** Where a note is filed and who wrote it, beside what the call itself carries. */
-export interface RememberWriter {
-  sessionId: string;
-  harness: string;
-  scope: NonNullable<RememberCall['scope']>;
-  repository: string | undefined;
-}
-
-/** A `mission.*` envelope ready for the outbox, with its id, which is the note's id. */
-export interface RememberEnvelope {
-  id: string;
-}
+import type { RememberEnvelope } from '#src/services/tool-server/remember/remember-envelope.js';
+import type { RememberWriter } from '#src/services/tool-server/remember/remember-writer.js';
 
 const definitions = {
   decision: missionDecision,

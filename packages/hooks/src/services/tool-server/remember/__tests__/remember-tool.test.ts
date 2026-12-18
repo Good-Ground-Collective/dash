@@ -48,7 +48,9 @@ describe('RememberTool checking a note', () => {
     );
     expect(await scratch.outboxNames(RememberFixtures.SESSION)).toEqual([]);
   });
+});
 
+describe('RememberTool refusing a note that is too long or has no scope', () => {
   it('refuses a 501-character note before writing', async () => {
     await RememberFixtures.mission(scratch);
 
@@ -73,6 +75,24 @@ describe('RememberTool checking a note', () => {
     expect(reply).toMatchObject({
       structuredContent: { status: 'refused', reason: 'note-too-long' },
     });
+    expect(await scratch.outboxNames(RememberFixtures.SESSION)).toEqual([]);
+  });
+
+  it('lists the missing field alone for a call that is also over 500 characters in all', async () => {
+    await RememberFixtures.mission(scratch);
+
+    const reply = await Calls.remember({
+      kind: 'observation',
+      note: 'n'.repeat(300),
+      ...RememberFixtures.HOOKED,
+    });
+
+    expect(reply).toEqual(
+      ToolServerScratch.refusal({
+        tool: 'remember',
+        problems: ['usefulWhen: A observation note needs usefulWhen.'],
+      }),
+    );
     expect(await scratch.outboxNames(RememberFixtures.SESSION)).toEqual([]);
   });
 
@@ -107,7 +127,9 @@ describe('RememberTool filing a note', () => {
       },
     ]);
   });
+});
 
+describe('RememberTool filling in what the call leaves out', () => {
   it('fills the scope and repository from the mission', async () => {
     await RememberFixtures.mission(scratch);
 
@@ -130,5 +152,28 @@ describe('RememberTool filing a note', () => {
       },
     ]);
     expect(reply).toMatchObject({ structuredContent: { status: 'queued' } });
+  });
+
+  it('fills the repository from the folder when there is no mission', async () => {
+    const cwd = await scratch.repository({
+      name: 'checkout',
+      branch: 'main',
+      remote: 'https://github.com/owner/name.git',
+    });
+
+    await Calls.remember(
+      RememberFixtures.observation({ scope: { kind: 'epic', id: '12' }, cwd }),
+    );
+
+    expect(
+      await scratch.outboxEnvelopes(RememberFixtures.SESSION),
+    ).toMatchObject([
+      {
+        payload: {
+          scope: { kind: 'epic', id: '12' },
+          repository: 'owner/name',
+        },
+      },
+    ]);
   });
 });

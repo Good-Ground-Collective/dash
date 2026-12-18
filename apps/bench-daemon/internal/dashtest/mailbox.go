@@ -24,6 +24,7 @@ type mailboxStore struct {
 	deliveries  int
 	owners      map[string]string
 	refusals    map[string]string
+	unexplained map[string]bool
 	stored      map[string]bool
 	questions   []string
 	artifacts   []string
@@ -134,6 +135,18 @@ func (s *Server) RefuseMailboxID(id, reason string) {
 		s.mailbox.refusals = map[string]string{}
 	}
 	s.mailbox.refusals[id] = reason
+}
+
+// RefuseMailboxIDWithoutIssues is RefuseMailboxID for an envelope Mission
+// Control refuses without naming an issue, as it does for `id-in-use`.
+func (s *Server) RefuseMailboxIDWithoutIssues(id, reason string) {
+	s.RefuseMailboxID(id, reason)
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	if s.mailbox.unexplained == nil {
+		s.mailbox.unexplained = map[string]bool{}
+	}
+	s.mailbox.unexplained[id] = true
 }
 
 // SetMailboxAcceptsAnswers makes the mailbox route store an agent.answer, and
@@ -308,6 +321,9 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 	}
 
 	if reason, refused := m.refusals[envelope.ID]; refused {
+		if m.unexplained[envelope.ID] {
+			return fmt.Sprintf(`{"outcome":"invalid","reason":%q,"issues":[]}`, reason)
+		}
 		return fmt.Sprintf(`{"outcome":"invalid","reason":%q,"issues":[{"path":"payload","message":"refused by the test"}]}`, reason)
 	}
 

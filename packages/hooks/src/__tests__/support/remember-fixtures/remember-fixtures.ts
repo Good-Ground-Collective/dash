@@ -16,6 +16,7 @@ export type HookedRememberInput = Partial<RememberInput> & {
   sessionId?: string;
   agentId?: string;
   agentType?: string;
+  cwd?: string;
 };
 
 /** Calls of `remember` and the mission records they run under. */

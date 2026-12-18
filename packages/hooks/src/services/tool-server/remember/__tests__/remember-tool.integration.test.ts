@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,6 @@ let scratch: ToolServerScratch;
 
 beforeEach(async () => {
   scratch = new ToolServerScratch();
-  await scratch.state.installBenchService();
   await RememberFixtures.mission(scratch);
 });
 
@@ -40,6 +39,10 @@ class Outbox {
 }
 
 describe('RememberTool waiting for Dash', () => {
+  beforeEach(async () => {
+    await scratch.state.installBenchService();
+  });
+
   it('answers saved once the outbox file is gone', async () => {
     const replying = scratch
       .rememberTool()
@@ -91,6 +94,12 @@ describe('RememberTool waiting for Dash', () => {
     expect(reply).toMatchObject({ structuredContent: { status: 'queued' } });
     expect(await scratch.outboxFiles(RememberFixtures.SESSION)).toHaveLength(1);
   });
+});
+
+describe('RememberTool reading a refusal record', () => {
+  beforeEach(async () => {
+    await scratch.state.installBenchService();
+  });
 
   it('answers refused for a record that does not follow the contract', async () => {
     const replying = scratch
@@ -107,5 +116,37 @@ describe('RememberTool waiting for Dash', () => {
     expect(await RealWait.within(replying, 'the tool reply')).toMatchObject({
       structuredContent: { status: 'refused', noteId, reason: 'refused' },
     });
+  });
+});
+
+describe('RememberTool answering queued', () => {
+  it('answers queued and keeps the file when nothing on the machine will deliver the note', async () => {
+    const reply = await scratch
+      .rememberTool()
+      .call(RememberFixtures.args(RememberFixtures.observation()), undefined);
+
+    expect(reply).toMatchObject({ structuredContent: { status: 'queued' } });
+    expect(await scratch.outboxFiles(RememberFixtures.SESSION)).toHaveLength(1);
+  });
+
+  it('answers queued, not an error, and logs it when a step after the write fails', async () => {
+    await scratch.state.installBenchService();
+    const replying = scratch
+      .rememberTool()
+      .call(RememberFixtures.args(RememberFixtures.observation()), undefined);
+    const { noteId } = await Outbox.written();
+
+    await mkdir(
+      scratch.mailbox(RememberFixtures.SESSION).refusedNoteFile(noteId),
+      { recursive: true },
+    );
+
+    expect(await RealWait.within(replying, 'the tool reply')).toMatchObject({
+      structuredContent: { status: 'queued', noteId },
+    });
+    expect(await scratch.outboxFiles(RememberFixtures.SESSION)).toHaveLength(1);
+    expect(await readFile(scratch.state.config.logPath, 'utf8')).toContain(
+      'EISDIR',
+    );
   });
 });

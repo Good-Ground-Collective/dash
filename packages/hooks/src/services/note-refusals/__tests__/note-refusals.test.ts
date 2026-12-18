@@ -35,11 +35,12 @@ class Refusal {
   static refuse(
     envelope: NoteEnvelope,
     issues = [{ path: 'payload.note', message: 'Too long.' }],
+    reason = 'malformed',
   ): Promise<void> {
     return refusals.refuse({
       file: path.join(mailbox.outboxDirectory, `${noteId}.json`),
       envelope,
-      reason: 'malformed',
+      reason,
       issues,
     });
   }
@@ -72,6 +73,18 @@ describe('MailboxNoteRefusals', () => {
     await Refusal.refuse({ kind: 'agent.question', id: noteId });
 
     expect(await TestRelay.exists(mailbox.refusedNoteFile(noteId))).toBe(false);
+  });
+
+  it('writes the reason as the one issue when the server named none', async () => {
+    await Refusal.refuse(
+      { kind: 'mission.handoff', id: noteId },
+      [],
+      'too-large',
+    );
+
+    expect(
+      JSON.parse(await readFile(mailbox.refusedNoteFile(noteId), 'utf8')),
+    ).toEqual({ noteId, reason: 'too-large', issues: ['too-large'] });
   });
 
   it('keeps the record within the limits of the contract', async () => {

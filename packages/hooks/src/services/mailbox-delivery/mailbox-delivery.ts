@@ -1,31 +1,32 @@
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { OutboxSetAside } from '#src/services/mailbox-delivery/outbox-set-aside.js';
-import { jsonLineSchema } from '#src/contracts/json-line.js';
 import {
   MailboxContentMissingError,
   MailboxEnvelopeRejectedError,
   MailboxRequestTooLargeError,
   OversizedMailboxFileError,
-  UnreadableMailboxFileError,
 } from '#src/errors.js';
 import type { ArtifactUploader } from '#src/services/artifact-uploader/mailbox-artifact-uploader.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
-import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
 import { MissionControlMailbox } from '#src/services/mission-control-mailbox/mission-control-mailbox.js';
 import { QuestionArtifactMissingError } from '#src/services/mailbox-delivery/question-artifact-missing-error.js';
 import {
   WaitingArtifacts,
   type WaitingEnvelope,
 } from '#src/services/mailbox-delivery/waiting-artifacts.js';
+import { WaitingReader } from '#src/services/mailbox-delivery/waiting-reader.js';
 import {
   MailboxArtifactRefusals,
   type ArtifactRefusals,
 } from '#src/services/artifact-refusals/artifact-refusals.js';
-import { MailboxNoteRefusals } from '#src/services/note-refusals/note-refusals.js';
+import {
+  MailboxNoteRefusals,
+  type NoteRefusals,
+} from '#src/services/note-refusals/note-refusals.js';
 import {
   MailboxQuestionRefusals,
   type QuestionRefusals,
@@ -74,7 +75,6 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * and a refused `mission.*` note does the same as `MailboxNoteRefusals` says, before its file is deleted.
  */
 export class MailboxDelivery {
-  private readonly config: HooksConfig;
   private readonly mailbox: MissionControlMailbox;
   private readonly log: HookLog;
   private readonly openQuestions: OpenQuestions;
@@ -82,12 +82,13 @@ export class MailboxDelivery {
   private readonly batchSize: number;
   private readonly refusals: QuestionRefusals;
   private readonly artifactRefusals: ArtifactRefusals;
+  private readonly noteRefusals: NoteRefusals;
   private readonly outbox: OutboxSetAside;
+  private readonly reader: WaitingReader;
 
   constructor(props: MailboxDeliveryProps) {
     const valid = mailboxDeliveryPropsSchema.parse(props);
 
-    this.config = valid.config;
     this.mailbox = valid.mailbox;
     this.log = valid.log;
     this.openQuestions = valid.openQuestions;
@@ -97,7 +98,12 @@ export class MailboxDelivery {
       mailboxRoot: valid.config.mailboxRoot,
       log: valid.log,
     });
+    this.noteRefusals = new MailboxNoteRefusals({ config: valid.config });
     this.outbox = new OutboxSetAside({ log: valid.log });
+    this.reader = new WaitingReader({
+      mailboxRoot: valid.config.mailboxRoot,
+      outbox: this.outbox,
+    });
     this.refusals = new MailboxQuestionRefusals({
       mailboxRoot: valid.config.mailboxRoot,
     });
@@ -105,7 +111,7 @@ export class MailboxDelivery {
 
   /** Delivers everything currently waiting; `true` when it sent or set aside any file. Throws when Mission Control can't take a batch. */
   async deliverAll(): Promise<boolean> {
-    const { waiting: unordered, setAside } = await this.readWaiting();
+    const { waiting: unordered, setAside } = await this.reader.read();
     const waiting = WaitingArtifacts.suppliersFirst(unordered);
 
     let progressed = setAside > 0;
@@ -132,7 +138,7 @@ export class MailboxDelivery {
   /** Whether any envelope file is waiting in any session's outbox, or any artifact content is waiting to upload. */
   async hasUndelivered(): Promise<boolean> {
     return (
-      (await this.waitingFiles()).length > 0 ||
+      (await this.reader.files()).length > 0 ||
       (await this.uploader.hasWaiting())
     );
   }
@@ -144,62 +150,6 @@ export class MailboxDelivery {
     } catch (cause) {
       this.log.failure({ event: 'relay', cause, now: new Date() });
     }
-  }
-
-  private async waitingFiles(): Promise<string[]> {
-    return (await MailboxOutbox.waiting(this.config.mailboxRoot)).filter(
-      (file) => !this.outbox.isStuck(file),
-    );
-  }
-
-  private async readWaiting(): Promise<{
-    waiting: WaitingEnvelope[];
-    setAside: number;
-  }> {
-    const waiting: WaitingEnvelope[] = [];
-    let setAside = 0;
-
-    for (const file of await this.waitingFiles()) {
-      let text: string;
-      try {
-        text = await readFile(file, 'utf8');
-      } catch (cause) {
-        if (
-          cause instanceof Error &&
-          'code' in cause &&
-          cause.code === 'ENOENT'
-        ) {
-          continue;
-        }
-        if (
-          await this.outbox.setAside(
-            file,
-            (movedTo) =>
-              new UnreadableMailboxFileError({
-                file,
-                movedTo,
-                reason: String(cause),
-              }),
-          )
-        ) {
-          setAside += 1;
-        }
-        continue;
-      }
-      const parsed = jsonLineSchema.safeParse(text);
-      if (parsed.success) {
-        waiting.push({ file, envelope: parsed.data });
-      } else if (
-        await this.outbox.setAside(
-          file,
-          (movedTo) => new UnreadableMailboxFileError({ file, movedTo }),
-        )
-      ) {
-        setAside += 1;
-      }
-    }
-
-    return { waiting, setAside };
   }
 
   private async setAsideQuestion(
@@ -227,7 +177,7 @@ export class MailboxDelivery {
     await this.outbox.setAside(props.entry.file, props.describe);
   }
 
-  /** Writes the refusal of a question, an artifact or a note. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: a session folder that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
+  /** Writes the refusal of a question, an artifact or a note, each on its own so one that fails does not skip the others. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: a session folder that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
   private async refuseOrLog(props: {
     file: string;
     envelope: unknown;
@@ -240,12 +190,16 @@ export class MailboxDelivery {
       this.openQuestions.artifactRefused(VerdictKey.of(artifactId, version));
     }
 
-    try {
-      await this.refusals.refuse(props);
-      await this.artifactRefusals.refuse(props);
-      await new MailboxNoteRefusals({ config: this.config }).refuse(props);
-    } catch (cause) {
-      this.log.failure({ event: 'relay', cause, now: new Date() });
+    for (const refuse of [
+      () => this.refusals.refuse(props),
+      () => this.artifactRefusals.refuse(props),
+      () => this.noteRefusals.refuse(props),
+    ]) {
+      try {
+        await refuse();
+      } catch (cause) {
+        this.log.failure({ event: 'relay', cause, now: new Date() });
+      }
     }
   }
 

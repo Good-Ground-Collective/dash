@@ -5,8 +5,6 @@ import {
   missionHandoff,
   missionObservation,
   missionProblem,
-  refusalIssueLimit,
-  refusalTextLimit,
   type RefusedNote,
 } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
@@ -14,6 +12,7 @@ import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
 import { InboxFile } from '#src/services/inbox-file/inbox-file.js';
+import { RefusalIssues } from '#src/services/question-refusals/refusal-issues.js';
 import type { QuestionIssue } from '#src/services/question-refusals/question-issue.js';
 
 const mailboxNoteRefusalsPropsSchema = z.object({
@@ -66,12 +65,13 @@ export class MailboxNoteRefusals implements NoteRefusals {
 
     const record: RefusedNote = {
       noteId: note.data.id,
-      reason: MailboxNoteRefusals.clip(props.reason || 'refused'),
-      issues: props.issues
-        .slice(0, refusalIssueLimit)
-        .map(({ path: at, message }) =>
-          MailboxNoteRefusals.clip(at === '' ? message : `${at}: ${message}`),
-        ),
+      reason: RefusalIssues.clip(props.reason || 'refused'),
+      issues: RefusalIssues.of({
+        reason: props.reason,
+        issues: props.issues,
+      }).map(({ path: at, message }) =>
+        RefusalIssues.clip(at === '' ? message : `${at}: ${message}`),
+      ),
     };
 
     await InboxFile.replace(
@@ -81,15 +81,5 @@ export class MailboxNoteRefusals implements NoteRefusals {
       }).refusedNoteFile(note.data.id),
       JSON.stringify(record),
     );
-  }
-
-  /** The text cut to the refusal limit, dropping a character the cut would split in half. */
-  private static clip(text: string): string {
-    const cut = text.slice(0, refusalTextLimit);
-    const last = cut.charCodeAt(cut.length - 1);
-    const splitsPair =
-      last >= 0xd800 && last <= 0xdbff && text.length > cut.length;
-
-    return splitsPair ? cut.slice(0, -1) : cut;
   }
 }
