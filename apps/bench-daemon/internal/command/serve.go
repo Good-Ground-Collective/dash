@@ -198,8 +198,8 @@ func (d *Daemon) forwardOutboxes(ctx context.Context, bench pairedBench, out io.
 // forward. The answers and presence are asked for only while this process holds
 // that claim, as the hooks' relay does, so a bench is served by one sender; the
 // answers' trouble with Dash never stops the forwarding. Mission status is
-// reported under the same claim, and so is the reader lease that tells writers
-// the mailbox is read.
+// reported and mission memory is kept under the same claim, and so is the
+// reader lease that tells writers the mailbox is read.
 func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.Writer, tracker *activity.Tracker) error {
 	if d.HooksState.Root == "" || d.MailboxRoot == "" {
 		return nil
@@ -224,10 +224,11 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 	if timing.MaxBackoff == 0 {
 		timing.MaxBackoff = d.Timing.MaxBackoff
 	}
+	link := benchLink{daemon: d, client: client, benchID: bench.settings.BenchID}
 	lease := &mailbox.ReaderLeaseKeeper{Root: d.MailboxRoot, Holding: holding, Out: out}
 	poller := &mailbox.Poller{
 		Lease:     lease,
-		Link:      benchLink{daemon: d, client: client, benchID: bench.settings.BenchID},
+		Link:      link,
 		Root:      d.MailboxRoot,
 		AwayCache: d.HooksState.AwayCache(),
 		Questions: questions,
@@ -247,6 +248,10 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 
 	if missionReporter := d.missionReporter(client, reporter, tracker, holding, out); missionReporter != nil {
 		polled.Go(func() { missionReporter.Run(running) })
+	}
+
+	if keeper := d.missionMemoryKeeper(link, tracker, holding, out); keeper != nil {
+		polled.Go(func() { keeper.Run(running) })
 	}
 
 	forwarder := &mailbox.Forwarder{

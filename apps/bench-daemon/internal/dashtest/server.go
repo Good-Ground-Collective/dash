@@ -97,6 +97,7 @@ type Server struct {
 	artifacts      artifactStore
 	stops          stopStore
 	missions       missionStore
+	memory         memoryStore
 	deliveries     []ReceivedHeartbeat
 	stored         map[storedHeartbeat]bool
 	rows           []ReceivedHeartbeat
@@ -141,6 +142,7 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("POST /api/agents/{reporterName}/mailbox/stops/ack", server.handleStopAck)
 	mux.HandleFunc("GET /api/agents/{reporterName}/presence", server.handlePresence)
 	mux.HandleFunc("POST /api/agents/{reporterName}/missions", server.handleMission)
+	mux.HandleFunc("GET /api/agents/{reporterName}/missions/memory", server.handleMissionMemory)
 
 	server.Server = httptest.NewServer(mux)
 	t.Cleanup(server.Close)

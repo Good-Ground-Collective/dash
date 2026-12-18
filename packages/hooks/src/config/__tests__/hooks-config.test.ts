@@ -150,6 +150,29 @@ describe('HooksConfig.fromEnvironment mailbox root', () => {
   });
 });
 
+describe('HooksConfig.missionMemoryDirectory', () => {
+  it('follows an absolute DASH_STATE_DIR', () => {
+    const config = HooksConfig.fromEnvironment({
+      DASH_STATE_DIR: '/var/dash',
+      XDG_STATE_HOME: '/xdg',
+    });
+
+    expect(config.missionMemoryDirectory).toBe('/var/dash/mission-memory');
+  });
+
+  it('follows an absolute XDG_STATE_HOME', () => {
+    const config = HooksConfig.fromEnvironment({ XDG_STATE_HOME: '/xdg' });
+
+    expect(config.missionMemoryDirectory).toBe('/xdg/dash/mission-memory');
+  });
+
+  it('falls back to ~/.local/state/dash/mission-memory', () => {
+    expect(HooksConfig.fromEnvironment({}).missionMemoryDirectory).toBe(
+      path.join(defaultDirectory, 'mission-memory'),
+    );
+  });
+});
+
 describe('HooksConfig.logPathFromEnvironment', () => {
   afterEach(() => {
     vi.unstubAllEnvs();

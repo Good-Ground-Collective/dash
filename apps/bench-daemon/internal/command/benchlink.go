@@ -114,6 +114,14 @@ func (l benchLink) FetchPresence(ctx context.Context, etag string) (dash.Presenc
 	return l.client.FetchPresence(ctx, l.reporter(), key, etag)
 }
 
+func (l benchLink) FetchMissionMemory(ctx context.Context, repository, kind, id, etag string) (dash.MissionMemory, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.MissionMemory{}, err
+	}
+	return l.client.FetchMissionMemory(ctx, l.reporter(), key, repository, kind, id, etag)
+}
+
 func (l benchLink) ReportResult(ctx context.Context, message standards.BenchCommandResultV2) error {
 	key, err := l.key(ctx)
 	if err != nil {

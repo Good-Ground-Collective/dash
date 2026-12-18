@@ -71,6 +71,10 @@ func (d Dir) OpenQuestions() string { return filepath.Join(d.Root, "relay-open-q
 // the hooks write and a forwarder reads to know what to report on.
 func (d Dir) Missions() string { return filepath.Join(d.Root, "missions") }
 
+// MissionMemory holds one file per running mission with the copy of its notes
+// that agents on this bench read. Its presence marks a bench with a daemon.
+func (d Dir) MissionMemory() string { return filepath.Join(d.Root, "mission-memory") }
+
 func (d Dir) outboxFile(stem string) string {
 	return filepath.Join(d.Outbox(), stem+".jsonl")
 }
