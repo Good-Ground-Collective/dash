@@ -23,8 +23,9 @@ const bareNumber = /^\d+$/;
  * Completes the `links` of a question or artifact with what Dash knows about where the agent works:
  * the repository and branch of its folder, and the epic or initiative of the mission its session
  * is running. A value the agent gave is never replaced. The folder's branch only goes with the
- * folder's own repository. A mission's bare issue number becomes `owner/name#number` when the
- * mission record names its repository, and any other ID is used as it is. A mission record that is
+ * folder's own repository. A mission's bare epic number becomes `owner/name#number` and a bare
+ * initiative number becomes `owner/projects/number` when the mission record names its repository,
+ * and any other ID is used as it is. A mission record that is
  * missing, damaged or holds an ID too long for a link adds nothing and never fails the call.
  */
 export class AgentLinkFiller {
@@ -84,12 +85,7 @@ export class AgentLinkFiller {
 
       const { kind, id, repository } = found.scope;
       const reference = linkedSchema.safeParse({
-        links: {
-          [kind]:
-            bareNumber.test(id) && repository !== undefined
-              ? `${repository}#${id}`
-              : id,
-        },
+        links: { [kind]: AgentLinkFiller.qualified({ kind, id, repository }) },
       });
 
       return reference.success ? (reference.data.links ?? {}) : {};
@@ -97,5 +93,22 @@ export class AgentLinkFiller {
       this.log.failure({ event: 'mcp-links', cause, now: new Date() });
       return {};
     }
+  }
+
+  /** A bare number placed by the mission's repository: an epic is `owner/name#number`, and an initiative, a GitHub Project of the owner, is `owner/projects/number`. */
+  private static qualified(props: {
+    kind: 'epic' | 'initiative';
+    id: string;
+    repository: string | undefined;
+  }): string {
+    const { kind, id, repository } = props;
+
+    if (!bareNumber.test(id) || repository === undefined) {
+      return id;
+    }
+
+    return kind === 'initiative'
+      ? `${repository.split('/')[0] ?? ''}/projects/${id}`
+      : `${repository}#${id}`;
   }
 }
