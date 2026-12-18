@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { noteIds } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { QuestionDecisionFixtures as fixtures } from '#src/memory/__tests__/support/question-decision-fixtures.ts';
@@ -7,6 +9,7 @@ import { StoredQuestionDecisions } from '#src/memory/services/question-decisions
 
 let notes: InMemoryMissionNotes;
 let decisions: StoredQuestionDecisions;
+let published: LiveEvent[];
 
 const epic = {
   ownerUserId: noteIds.ada,
@@ -17,7 +20,10 @@ const epic = {
 
 beforeEach(() => {
   notes = new InMemoryMissionNotes();
-  decisions = new StoredQuestionDecisions({ notes });
+  published = [];
+  const liveEvents = new InProcessLiveEvents();
+  liveEvents.subscribe((event) => published.push(event));
+  decisions = new StoredQuestionDecisions({ notes, liveEvents });
 });
 
 describe('filing a decision from an answer', () => {
@@ -245,5 +251,34 @@ describe('answers that make no decision', () => {
     );
 
     expect(notes.size()).toBe(0);
+  });
+});
+
+describe('announcing a kept decision', () => {
+  it('announces mission.notes-changed to the owner with the scope key', async () => {
+    await decisions.keepFromAnswer(
+      fixtures.request(fixtures.question(), fixtures.answers(['In memory'])),
+    );
+
+    expect(published).toEqual([
+      {
+        type: 'mission.notes-changed',
+        audience: { kind: 'person', userId: noteIds.ada },
+        data: { repository: 'acme/widgets', kind: 'epic', id: '978' },
+      },
+    ]);
+  });
+
+  it('announces nothing when the same answer is made again', async () => {
+    const request = fixtures.request(
+      fixtures.question(),
+      fixtures.answers(['In memory']),
+    );
+    await decisions.keepFromAnswer(request);
+    published.length = 0;
+
+    await decisions.keepFromAnswer(request);
+
+    expect(published).toEqual([]);
   });
 });

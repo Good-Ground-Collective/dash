@@ -9,8 +9,9 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
-import { StoredQuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
+import type { MemoryModule } from '#src/memory/module.ts';
 import { StoredMissionNoteIntake } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
+import { StoredQuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/in-memory-agent-question-closing.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
@@ -48,14 +49,7 @@ export class InMemoryQuestionsModule {
         questions,
         items: needsYouItems,
       }),
-      memory: {
-        notes: new StoredMissionNoteIntake({
-          notes: props.missionNotes,
-          principals: accounts.repository,
-          liveEvents: props.liveEvents,
-        }),
-        decisions: new StoredQuestionDecisions({ notes: props.missionNotes }),
-      },
+      memory: InMemoryQuestionsModule.memory(props),
       identity: accounts.auth.identity,
       artifacts: artifactMailbox.world.artifacts,
       artifactComments: artifactMailbox.world.comments,
@@ -80,5 +74,23 @@ export class InMemoryQuestionsModule {
       artifactStore: artifactMailbox.store,
       webOrigin: harnessWebOrigin,
     });
+  }
+
+  private static memory(props: {
+    accounts: ServiceAccountHarness;
+    liveEvents: InProcessLiveEvents;
+    missionNotes: InMemoryMissionNotes;
+  }): Pick<MemoryModule, 'notes' | 'decisions'> {
+    return {
+      notes: new StoredMissionNoteIntake({
+        notes: props.missionNotes,
+        principals: props.accounts.repository,
+        liveEvents: props.liveEvents,
+      }),
+      decisions: new StoredQuestionDecisions({
+        notes: props.missionNotes,
+        liveEvents: props.liveEvents,
+      }),
+    };
   }
 }

@@ -23,12 +23,12 @@ import {
   type MissionNoteIntake,
   StoredMissionNoteIntake,
 } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
+import { StoredMissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
+import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import {
   type QuestionDecisions,
   StoredQuestionDecisions,
 } from '#src/memory/services/question-decisions/question-decisions.ts';
-import { StoredMissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
-import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import {
   DrizzleObjectiveRecordReader,
   type ObjectiveRecordReader,
@@ -82,7 +82,10 @@ export class MemoryModule implements HttpModule {
       principals: props.principals,
       liveEvents: props.liveEvents,
     });
-    this.decisions = new StoredQuestionDecisions({ notes: props.notes });
+    this.decisions = new StoredQuestionDecisions({
+      notes: props.notes,
+      liveEvents: props.liveEvents,
+    });
     const objectiveNoteRoutes = new ObjectiveNoteRoutes({
       identity: props.identity,
       notes: new StoredObjectiveNotes({

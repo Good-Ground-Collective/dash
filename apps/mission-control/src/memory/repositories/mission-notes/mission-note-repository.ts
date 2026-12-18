@@ -14,6 +14,7 @@ import type {
   QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
 import { MissionNoteInsertError } from '#src/memory/errors.ts';
+import { DrizzleMissionNoteOwnerChanges } from '#src/memory/repositories/mission-notes/mission-note-owner-changes.ts';
 import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import type {
@@ -67,10 +68,14 @@ export interface MissionNoteRepository {
 
 export class DrizzleMissionNoteRepository implements MissionNoteRepository {
   private readonly database: Database;
+  private readonly ownerChanges: DrizzleMissionNoteOwnerChanges;
 
   constructor(props: z.input<typeof drizzleMissionNoteRepositoryPropsSchema>) {
     this.database =
       drizzleMissionNoteRepositoryPropsSchema.parse(props).database;
+    this.ownerChanges = new DrizzleMissionNoteOwnerChanges({
+      database: this.database,
+    });
   }
 
   async store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult> {
@@ -176,49 +181,11 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     fields: MissionNoteFields;
     editedAt: Date;
   }): Promise<MissionNoteRecord | null> {
-    const [row] = await this.database.orm
-      .update(missionNoteTable)
-      .set({
-        fields: sql`${missionNoteTable.fields} || ${JSON.stringify(props.fields)}::jsonb`,
-        editedAt: props.editedAt,
-      })
-      .where(
-        and(
-          eq(missionNoteTable.ownerUserId, props.ownerUserId),
-          eq(missionNoteTable.id, props.id),
-        ),
-      )
-      .returning();
-    return row === undefined ? null : MissionNoteRows.record(row);
+    return this.ownerChanges.edit(props);
   }
 
   async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
-    return this.database.orm.transaction(async (transaction) => {
-      const [note] = await transaction
-        .select({ replacedBy: missionNoteTable.replacedBy })
-        .from(missionNoteTable)
-        .where(
-          and(
-            eq(missionNoteTable.ownerUserId, props.ownerUserId),
-            eq(missionNoteTable.id, props.id),
-          ),
-        )
-        .limit(1);
-      if (note === undefined) {
-        return false;
-      }
-
-      if (note.replacedBy !== null) {
-        await transaction
-          .update(missionNoteTable)
-          .set({ replacedBy: note.replacedBy })
-          .where(eq(missionNoteTable.replacedBy, props.id));
-      }
-      await transaction
-        .delete(missionNoteTable)
-        .where(eq(missionNoteTable.id, props.id));
-      return true;
-    });
+    return this.ownerChanges.delete(props);
   }
 
   async currentFor(props: {
