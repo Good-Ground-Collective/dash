@@ -283,8 +283,8 @@ const platform = new PlatformModule({
     PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
     questions,
     renderer,
-    MissionsModule.on({ database, auth, liveEvents }),
     memory,
+    MissionsModule.on({ database, auth, liveEvents }),
   ],
   workflowModules: [
     agents,

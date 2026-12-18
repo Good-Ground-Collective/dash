@@ -263,11 +263,6 @@ export class MissionControlHttpModules {
       webOrigin: this.config.webOrigin,
       memory,
     });
-    const renderer = RendererModule.on({
-      auth,
-      artifacts,
-      verdicts: questions.artifactVerdicts,
-    });
     return [
       new HealthModule({
         probes: [this.database],
@@ -295,9 +290,13 @@ export class MissionControlHttpModules {
       this.reviewPicks,
       PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
       questions,
-      renderer,
-      MissionsModule.on({ database, auth, liveEvents }),
+      RendererModule.on({
+        auth,
+        artifacts,
+        verdicts: questions.artifactVerdicts,
+      }),
       memory,
+      MissionsModule.on({ database, auth, liveEvents }),
     ];
   }
 }

@@ -1,5 +1,8 @@
-import { missionObservationsPerTicket } from '@good-ground-collective/agentic-communication-standards';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import {
+  type MissionScopeKeyValue,
+  missionObservationsPerTicket,
+} from '@good-ground-collective/agentic-communication-standards';
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -50,6 +53,11 @@ export interface MissionNoteRepository {
   }): Promise<MissionNoteRecord | null>;
   /** Deletes the owner's note with this id and answers whether there was one. A note it had replaced becomes current again, unless the deleted note was itself replaced, in which case that later note takes over. */
   delete(props: { ownerUserId: string; id: string }): Promise<boolean>;
+  /** The owner's current notes filed under any of `scopes`, newest first: those not replaced, leaving out problems marked fixed. */
+  currentFor(props: {
+    ownerUserId: string;
+    scopes: readonly MissionScopeKeyValue[];
+  }): Promise<MissionNoteRecord[]>;
 }
 
 export class DrizzleMissionNoteRepository implements MissionNoteRepository {
@@ -194,6 +202,36 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
         .where(eq(missionNoteTable.id, props.id));
       return true;
     });
+  }
+
+  async currentFor(props: {
+    ownerUserId: string;
+    scopes: readonly MissionScopeKeyValue[];
+  }): Promise<MissionNoteRecord[]> {
+    if (props.scopes.length === 0) {
+      return [];
+    }
+    const rows = await this.database.orm
+      .select()
+      .from(missionNoteTable)
+      .where(
+        and(
+          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          or(
+            ...props.scopes.map((scope) =>
+              and(
+                eq(missionNoteTable.repository, scope.repository),
+                eq(missionNoteTable.scopeKind, scope.kind),
+                eq(missionNoteTable.scopeId, scope.id),
+              ),
+            ),
+          ),
+          isNull(missionNoteTable.replacedBy),
+          sql`not (${missionNoteTable.kind} = 'problem' and ${missionNoteTable.fields} ->> 'fixed' = 'true')`,
+        ),
+      )
+      .orderBy(desc(missionNoteTable.writtenAt), asc(missionNoteTable.id));
+    return rows.map((row) => MissionNoteRows.record(row));
   }
 
   private static inScope(key: MissionNoteKey) {

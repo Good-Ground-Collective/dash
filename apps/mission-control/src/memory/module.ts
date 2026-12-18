@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import {
   DrizzleServicePrincipalRepository,
@@ -8,6 +9,7 @@ import {
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { MissionMemoryRoutes } from '#src/memory/exposures/mission-memory-routes/mission-memory-routes.ts';
 import { ObjectiveNoteRoutes } from '#src/memory/exposures/objective-note-routes/objective-note-routes.ts';
 import {
   DrizzleMissionNoteMarkRepository,
@@ -21,6 +23,7 @@ import {
   type MissionNoteIntake,
   StoredMissionNoteIntake,
 } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
+import { StoredMissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
 import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import {
   DrizzleObjectiveRecordReader,
@@ -30,16 +33,18 @@ import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
 const memoryModulePropsSchema = z.object({
+  authentication: z.custom<AgentAuthentication>(),
   notes:
     z.custom<
       Pick<
         MissionNoteRepository,
-        'store' | 'find' | 'listFor' | 'edit' | 'delete'
+        'store' | 'find' | 'listFor' | 'edit' | 'delete' | 'currentFor'
       >
     >(),
   marks: z.custom<Pick<MissionNoteMarkRepository, 'find' | 'recordSeen'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
-  objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
+  objectives:
+    z.custom<Pick<ObjectiveRecordReader, 'recordsFor' | 'placementsFor'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
@@ -51,6 +56,8 @@ const memoryModulePropsSchema = z.object({
  * names no current note. Notes stay when the key that wrote them is deleted. The owner reads,
  * edits and deletes them, and marks them seen, at `/objectives/:id/notes`; every change is
  * announced to the owner as `mission.notes-changed`.
+ * `GET /api/agents/:reporterName/missions/memory` answers a key with `heartbeat:write` the recall
+ * set of one epic or initiative, which the bench keeps a copy of for its agents.
  */
 export class MemoryModule implements HttpModule {
   readonly notes: MissionNoteIntake;
@@ -63,7 +70,7 @@ export class MemoryModule implements HttpModule {
       principals: props.principals,
       liveEvents: props.liveEvents,
     });
-    const routes = new ObjectiveNoteRoutes({
+    const objectiveNoteRoutes = new ObjectiveNoteRoutes({
       identity: props.identity,
       notes: new StoredObjectiveNotes({
         objectives: props.objectives,
@@ -72,19 +79,29 @@ export class MemoryModule implements HttpModule {
         liveEvents: props.liveEvents,
       }),
     });
+    const missionMemoryRoutes = new MissionMemoryRoutes({
+      authentication: props.authentication,
+      principals: props.principals,
+      recall: new StoredMissionRecall({
+        notes: props.notes,
+        objectives: props.objectives,
+      }),
+    });
     this.plugin = async (app) => {
-      routes.register(app);
+      objectiveNoteRoutes.register(app);
+      missionMemoryRoutes.register(app);
     };
   }
 
   /** Wires the module from what the composition root already holds. Notes are stored in `database`, and objectives are read from it. */
   static on(props: {
     database: Database;
-    auth: Pick<AuthModule, 'identity'>;
+    auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
   }): MemoryModule {
     const { database } = props;
     return new MemoryModule({
+      authentication: props.auth.agentAuthentication,
       notes: new DrizzleMissionNoteRepository({ database }),
       marks: new DrizzleMissionNoteMarkRepository({ database }),
       principals: new DrizzleServicePrincipalRepository({ database }),

@@ -145,6 +145,7 @@ export class ObjectiveNotesHarness {
       modules: [
         accounts.auth,
         new MemoryModule({
+          authentication: accounts.auth.agentAuthentication,
           notes,
           marks,
           principals: accounts.repository,
