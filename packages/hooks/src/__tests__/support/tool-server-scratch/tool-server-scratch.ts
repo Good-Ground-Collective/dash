@@ -18,6 +18,7 @@ import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 import { GetAnswerTool } from '#src/services/tool-server/get-answer-tool.js';
+import { RecallTool } from '#src/services/tool-server/recall/recall-tool.js';
 import {
   RememberTool,
   type RememberToolProps,
@@ -81,6 +82,12 @@ export class ToolServerScratch {
       toolProps.waitLimitMs = waitLimitMs;
     }
     return new PublishArtifactTool(toolProps);
+  }
+
+  recallTool(
+    props: Parameters<ToolServerScratch['config']>[0] = {},
+  ): RecallTool {
+    return new RecallTool({ config: this.config(props), log: this.log });
   }
 
   rememberTool(

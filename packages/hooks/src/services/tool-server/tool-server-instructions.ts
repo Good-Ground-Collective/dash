@@ -16,6 +16,9 @@ Put a file in Dash: a page, an image, a note, a document or a diagram. Give one 
 remember
 Keep a note for the mission: a decision, a problem, an observation or a handoff, with the fields its kind needs. The text fields hold 500 characters together: one field over 500 is reported as an input problem, and a complete note over 500 in all is refused with note-too-long. Missing fields are all listed first. It returns saved, refused with the reason and every issue, or queued; queued means Dash has not decided, so do not send the note again. The note is filed under the mission this session runs. Give scope only when it runs none.
 
+recall
+Read the notes kept for the mission, from the copy the bench daemon holds on this machine; it does not call Dash. kind limits the answer to one kind of note. It returns found with when the copy was fetched, or unavailable with no-bench, no-mission or not-fetched-yet. Not fetched yet is not the same as no notes.
+
 Heartbeats
 Dash follows what you do through hooks. Heartbeats, progress and mission status need nothing from you, so never call a tool to report them.
 

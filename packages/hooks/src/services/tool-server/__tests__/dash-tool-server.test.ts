@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('DashToolServer', () => {
-  it('offers ask_human, get_answer, publish_artifact and remember, read-only and always loaded', async () => {
+  it('offers ask_human, get_answer, publish_artifact, remember and recall, read-only and always loaded', async () => {
     await client.initialize();
 
     const tools = await client.listTools();
@@ -35,7 +35,7 @@ describe('DashToolServer', () => {
         _meta,
       })),
     ).toEqual(
-      ['ask_human', 'get_answer', 'publish_artifact', 'remember'].map(
+      ['ask_human', 'get_answer', 'publish_artifact', 'remember', 'recall'].map(
         (name) => ({
           name,
           annotations: { readOnlyHint: true },
@@ -85,6 +85,7 @@ const advertised: [string, string[]][] = [
       'scope',
     ],
   ],
+  ['recall', ['kind']],
 ];
 
 describe('DashToolServer advertising the inputs', () => {
