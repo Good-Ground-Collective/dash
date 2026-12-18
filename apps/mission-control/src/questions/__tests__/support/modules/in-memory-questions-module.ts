@@ -13,6 +13,8 @@ import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/i
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import type { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
+import { StoredMissionNoteIntake } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 
 /** The questions module wired over in-memory records. */
@@ -23,6 +25,7 @@ export class InMemoryQuestionsModule {
     needsYouItems: InMemoryNeedsYouItems;
     liveEvents: InProcessLiveEvents;
     artifactMailbox: ArtifactMailboxWorld;
+    missionNotes: InMemoryMissionNotes;
   }): QuestionsModule {
     const { accounts, questions, needsYouItems, artifactMailbox } = props;
     return new QuestionsModule({
@@ -43,6 +46,10 @@ export class InMemoryQuestionsModule {
       settlement: new InMemoryAgentQuestionSettlement({
         questions,
         items: needsYouItems,
+      }),
+      notes: new StoredMissionNoteIntake({
+        notes: props.missionNotes,
+        principals: accounts.repository,
       }),
       identity: accounts.auth.identity,
       artifacts: artifactMailbox.world.artifacts,

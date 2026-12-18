@@ -2,6 +2,10 @@ import {
   agentAnswer,
   agentArtifact,
   agentQuestion,
+  missionDecision,
+  missionHandoff,
+  missionObservation,
+  missionProblem,
 } from '@good-ground-collective/agentic-communication-standards';
 import type { z } from 'zod';
 
@@ -17,7 +21,7 @@ export const maxMailboxUnknownBytes = 64 * 1024;
 
 /**
  * The most bytes one envelope of any kind may take as JSON: the largest of the biggest
- * `agent.question`, `agent.artifact` and `agent.answer` the standards accept, rounded up to the next
+ * `agent.question`, `agent.artifact`, `agent.answer` and mission note the standards accept, rounded up to the next
  * 64 KiB. The route's body limit is computed from this, so raising it raises the accepted body size.
  */
 export const maxMailboxEnvelopeBytes =
@@ -26,6 +30,10 @@ export const maxMailboxEnvelopeBytes =
       JsonSizeBound.maxBytes(agentQuestion.schema),
       JsonSizeBound.maxBytes(agentArtifact.schema),
       JsonSizeBound.maxBytes(agentAnswer.schema),
+      JsonSizeBound.maxBytes(missionDecision.schema),
+      JsonSizeBound.maxBytes(missionProblem.schema),
+      JsonSizeBound.maxBytes(missionObservation.schema),
+      JsonSizeBound.maxBytes(missionHandoff.schema),
     ) / envelopeCapStepBytes,
   ) * envelopeCapStepBytes;
 

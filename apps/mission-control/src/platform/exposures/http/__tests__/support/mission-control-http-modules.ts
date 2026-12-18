@@ -32,6 +32,7 @@ import { IntegrationsModule } from '#src/integrations/module.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
+import { MemoryModule } from '#src/memory/module.ts';
 import { MissionsModule } from '#src/missions/module.ts';
 import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -273,6 +274,7 @@ export class MissionControlHttpModules {
       liveEvents,
       artifacts,
       webOrigin: this.config.webOrigin,
+      memory: MemoryModule.on({ database }),
     });
     const renderer = RendererModule.on({
       auth,

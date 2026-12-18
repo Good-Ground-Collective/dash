@@ -1,0 +1,110 @@
+import { missionObservationsPerTicket } from '@good-ground-collective/agentic-communication-standards';
+
+import type {
+  MissionNoteDraft,
+  MissionNoteKey,
+  MissionNoteRecord,
+  MissionNoteStoreResult,
+} from '#src/memory/contracts/mission-note.ts';
+import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
+
+/** Mission notes held in memory, with the same rules as the Postgres repository. */
+export class InMemoryMissionNotes implements MissionNoteRepository {
+  private readonly stored = new Map<string, MissionNoteRecord>();
+
+  size(): number {
+    return this.stored.size;
+  }
+
+  /** Forgets the key that wrote its notes, as deleting its service account does. */
+  deleteKey(principalId: string): void {
+    for (const note of this.stored.values()) {
+      if (note.reportedBy === principalId) {
+        note.reportedBy = null;
+      }
+    }
+  }
+
+  async store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult> {
+    const existing = this.stored.get(draft.id);
+    if (existing !== undefined) {
+      return existing.ownerUserId === draft.ownerUserId
+        ? { kind: 'duplicate', note: structuredClone(existing) }
+        : { kind: 'id-in-use' };
+    }
+
+    const inScope = this.filed(draft);
+    if (
+      draft.kind === 'observation' &&
+      inScope.filter(
+        (note) =>
+          note.kind === 'observation' && note.ticketRef === draft.ticketRef,
+      ).length >= missionObservationsPerTicket
+    ) {
+      return { kind: 'observation-limit' };
+    }
+
+    const replaced = inScope.filter(
+      (note) =>
+        note.replacedBy === null &&
+        note.kind === draft.kind &&
+        (note.id === draft.replaces || draft.kind === 'handoff'),
+    );
+    if (draft.replaces !== null && replaced.length === 0) {
+      return { kind: 'unknown-replaces' };
+    }
+
+    for (const note of replaced) {
+      note.replacedBy = draft.id;
+    }
+    const note: MissionNoteRecord = {
+      id: draft.id,
+      ownerUserId: draft.ownerUserId,
+      reportedBy: draft.reportedBy,
+      repository: draft.repository,
+      scopeKind: draft.scopeKind,
+      scopeId: draft.scopeId,
+      ticketRef: draft.ticketRef,
+      kind: draft.kind,
+      fields: structuredClone(draft.fields),
+      author: structuredClone(draft.author),
+      replacedBy: null,
+      questionId: null,
+      questionIndex: null,
+      writtenAt: draft.writtenAt,
+      editedAt: null,
+    };
+    this.stored.set(note.id, note);
+    return { kind: 'created', note: structuredClone(note) };
+  }
+
+  async find(props: {
+    ownerUserId: string;
+    id: string;
+  }): Promise<MissionNoteRecord | null> {
+    const note = this.stored.get(props.id);
+    return note?.ownerUserId === props.ownerUserId
+      ? structuredClone(note)
+      : null;
+  }
+
+  async listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+    return this.filed(key)
+      .toSorted(
+        (left, right) =>
+          left.writtenAt.getTime() - right.writtenAt.getTime() ||
+          left.id.localeCompare(right.id),
+      )
+      .map((note) => structuredClone(note));
+  }
+
+  private filed(key: MissionNoteKey): MissionNoteRecord[] {
+    return [...this.stored.values()].filter(
+      (note) =>
+        note.ownerUserId === key.ownerUserId &&
+        note.repository === key.repository &&
+        note.scopeKind === key.scopeKind &&
+        note.scopeId === key.scopeId,
+    );
+  }
+}

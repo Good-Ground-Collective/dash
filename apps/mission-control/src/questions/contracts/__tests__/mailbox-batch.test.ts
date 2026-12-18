@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
-import { mailboxQuestionSchema } from '#src/questions/contracts/mailbox-batch.ts';
+import {
+  mailboxBatchSchema,
+  mailboxInvalidReasonSchema,
+  mailboxQuestionSchema,
+} from '#src/questions/contracts/mailbox-batch.ts';
 
 const permission = AgentQuestionFixtures.permissionMessage;
 
@@ -190,4 +195,50 @@ describe('mailboxQuestionSchema still taking what it always took', () => {
 
     expect(mailboxQuestionSchema.safeParse(message).success).toBe(true);
   });
+});
+
+describe('mailboxBatchSchema sorting mission notes', () => {
+  it('sorts the four kinds of note into note items', () => {
+    const notes = [
+      MissionNoteFixtures.decision(),
+      MissionNoteFixtures.problem(),
+      MissionNoteFixtures.observation(),
+      MissionNoteFixtures.handoff(),
+    ];
+
+    const { messages } = mailboxBatchSchema.parse({ messages: notes });
+
+    expect(
+      messages.map((item) => item.valid && [item.kind, item.message.kind]),
+    ).toEqual([
+      ['note', 'mission.decision'],
+      ['note', 'mission.problem'],
+      ['note', 'mission.observation'],
+      ['note', 'mission.handoff'],
+    ]);
+  });
+
+  it('reports a note without its required text as malformed', () => {
+    const note = MissionNoteFixtures.handoff();
+    const { next: _next, ...payload } = note.payload;
+
+    const { messages } = mailboxBatchSchema.parse({
+      messages: [{ ...note, payload }],
+    });
+
+    expect(messages).toMatchObject([
+      {
+        valid: false,
+        reason: 'malformed',
+        issues: [{ path: 'payload.next' }],
+      },
+    ]);
+  });
+
+  it.each(['note-too-long', 'observation-limit', 'unknown-replaces'])(
+    'parses the reason %s',
+    (reason) => {
+      expect(mailboxInvalidReasonSchema.parse(reason)).toBe(reason);
+    },
+  );
 });

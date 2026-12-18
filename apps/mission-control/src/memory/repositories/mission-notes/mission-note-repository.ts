@@ -1,0 +1,229 @@
+import { missionObservationsPerTicket } from '@good-ground-collective/agentic-communication-standards';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type {
+  MissionNoteDraft,
+  MissionNoteKey,
+  MissionNoteRecord,
+  MissionNoteStoreResult,
+} from '#src/memory/contracts/mission-note.ts';
+import { MissionNoteInsertError } from '#src/memory/errors.ts';
+import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
+import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
+import type {
+  Database,
+  DatabaseExecutor,
+} from '#src/platform/services/database/database.ts';
+
+const drizzleMissionNoteRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+export interface MissionNoteRepository {
+  /**
+   * Files the note under its owner and scope. A note whose id is already stored for the owner is a
+   * `duplicate`, and for another owner `id-in-use`. A fourth observation for the same scope and
+   * ticket is refused as `observation-limit`, and a `replaces` that names no current note of the
+   * same kind, owner and scope as `unknown-replaces`; nothing is stored then. A decision or problem
+   * marks the note it replaces as replaced by it. A handoff replaces the scope's current one, so a
+   * scope has at most one.
+   */
+  store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult>;
+  /** The owner's note with this id, or `null` when there is none. */
+  find(props: {
+    ownerUserId: string;
+    id: string;
+  }): Promise<MissionNoteRecord | null>;
+  /** Every note filed under the key, replaced ones included, oldest first. */
+  listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
+}
+
+export class DrizzleMissionNoteRepository implements MissionNoteRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleMissionNoteRepositoryPropsSchema>) {
+    this.database =
+      drizzleMissionNoteRepositoryPropsSchema.parse(props).database;
+  }
+
+  async store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult> {
+    return this.database.orm.transaction(
+      async (transaction): Promise<MissionNoteStoreResult> => {
+        await transaction.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([draft.ownerUserId, draft.repository, draft.scopeKind, draft.scopeId])}, 0))`,
+        );
+
+        const [existing] = await transaction
+          .select()
+          .from(missionNoteTable)
+          .where(eq(missionNoteTable.id, draft.id))
+          .limit(1);
+        if (existing !== undefined) {
+          return existing.ownerUserId === draft.ownerUserId
+            ? { kind: 'duplicate', note: MissionNoteRows.record(existing) }
+            : { kind: 'id-in-use' };
+        }
+
+        if (
+          draft.kind === 'observation' &&
+          (await DrizzleMissionNoteRepository.observationCount({
+            transaction,
+            draft,
+          })) >= missionObservationsPerTicket
+        ) {
+          return { kind: 'observation-limit' };
+        }
+
+        if (
+          draft.replaces !== null &&
+          !(await DrizzleMissionNoteRepository.isCurrent({
+            transaction,
+            draft,
+            replaces: draft.replaces,
+          }))
+        ) {
+          return { kind: 'unknown-replaces' };
+        }
+
+        return {
+          kind: 'created',
+          note: await DrizzleMissionNoteRepository.insert({
+            transaction,
+            draft,
+          }),
+        };
+      },
+    );
+  }
+
+  async find(props: {
+    ownerUserId: string;
+    id: string;
+  }): Promise<MissionNoteRecord | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(missionNoteTable)
+      .where(
+        and(
+          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.id, props.id),
+        ),
+      )
+      .limit(1);
+    return row === undefined ? null : MissionNoteRows.record(row);
+  }
+
+  async listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(missionNoteTable)
+      .where(DrizzleMissionNoteRepository.inScope(key))
+      .orderBy(asc(missionNoteTable.writtenAt), asc(missionNoteTable.id));
+    return rows.map((row) => MissionNoteRows.record(row));
+  }
+
+  private static inScope(key: MissionNoteKey) {
+    return and(
+      eq(missionNoteTable.ownerUserId, key.ownerUserId),
+      eq(missionNoteTable.repository, key.repository),
+      eq(missionNoteTable.scopeKind, key.scopeKind),
+      eq(missionNoteTable.scopeId, key.scopeId),
+    );
+  }
+
+  private static async observationCount(props: {
+    transaction: DatabaseExecutor;
+    draft: MissionNoteDraft;
+  }): Promise<number> {
+    const { draft } = props;
+    const rows = await props.transaction
+      .select({ id: missionNoteTable.id })
+      .from(missionNoteTable)
+      .where(
+        and(
+          DrizzleMissionNoteRepository.inScope(draft),
+          eq(missionNoteTable.kind, 'observation'),
+          draft.ticketRef === null
+            ? isNull(missionNoteTable.ticketRef)
+            : eq(missionNoteTable.ticketRef, draft.ticketRef),
+        ),
+      );
+    return rows.length;
+  }
+
+  private static async isCurrent(props: {
+    transaction: DatabaseExecutor;
+    draft: MissionNoteDraft;
+    replaces: string;
+  }): Promise<boolean> {
+    const { draft, replaces } = props;
+    const rows = await props.transaction
+      .select({ id: missionNoteTable.id })
+      .from(missionNoteTable)
+      .where(
+        and(
+          DrizzleMissionNoteRepository.inScope(draft),
+          eq(missionNoteTable.id, replaces),
+          eq(missionNoteTable.kind, draft.kind),
+          isNull(missionNoteTable.replacedBy),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  /**
+   * Inserts the note and marks what it replaces. A new handoff goes in already marked as replaced
+   * by itself, because the index of current handoffs would refuse a second current one; the
+   * handoff it takes over from is marked, and only then does the new one become current.
+   */
+  private static async insert(props: {
+    transaction: DatabaseExecutor;
+    draft: MissionNoteDraft;
+  }): Promise<MissionNoteRecord> {
+    const { transaction, draft } = props;
+    const currentHandoffs =
+      draft.kind === 'handoff'
+        ? await transaction
+            .select({ id: missionNoteTable.id })
+            .from(missionNoteTable)
+            .where(
+              and(
+                DrizzleMissionNoteRepository.inScope(draft),
+                eq(missionNoteTable.kind, 'handoff'),
+                isNull(missionNoteTable.replacedBy),
+              ),
+            )
+        : [];
+    const takesOver = currentHandoffs.length > 0;
+
+    const [inserted] = await transaction
+      .insert(missionNoteTable)
+      .values({ ...draft, replacedBy: takesOver ? draft.id : null })
+      .returning();
+    if (inserted === undefined) {
+      throw new MissionNoteInsertError();
+    }
+
+    const replacedIds = [
+      ...(draft.replaces === null ? [] : [draft.replaces]),
+      ...currentHandoffs.map(({ id }) => id),
+    ];
+    for (const id of replacedIds) {
+      await transaction
+        .update(missionNoteTable)
+        .set({ replacedBy: draft.id })
+        .where(eq(missionNoteTable.id, id));
+    }
+    if (!takesOver) {
+      return MissionNoteRows.record(inserted);
+    }
+
+    const [current] = await transaction
+      .update(missionNoteTable)
+      .set({ replacedBy: null })
+      .where(eq(missionNoteTable.id, draft.id))
+      .returning();
+    return MissionNoteRows.record(current ?? inserted);
+  }
+}

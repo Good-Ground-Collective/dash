@@ -16,14 +16,13 @@ import {
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { FakeRenderer } from '#src/renderer/__tests__/support/fake-renderer.ts';
-import { RendererModule } from '#src/renderer/module.ts';
-import { InMemoryAgentsModule } from '#src/questions/__tests__/support/modules/in-memory-agents-module.ts';
+import { QuestionsHttpApp } from '#src/questions/__tests__/support/modules/questions-http-app.ts';
 import { InMemoryQuestionsModule } from '#src/questions/__tests__/support/modules/in-memory-questions-module.ts';
+import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());
@@ -32,6 +31,7 @@ const questionsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   needsYouItems: z.instanceof(InMemoryNeedsYouItems),
   questions: z.instanceof(InMemoryAgentQuestions),
+  missionNotes: z.instanceof(InMemoryMissionNotes),
   artifactMailbox: z.instanceof(ArtifactMailboxWorld),
   renderer: z.instanceof(FakeRenderer),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
@@ -50,6 +50,7 @@ export class QuestionsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly needsYouItems: InMemoryNeedsYouItems;
   readonly questions: InMemoryAgentQuestions;
+  readonly missionNotes: InMemoryMissionNotes;
   readonly artifactWorld: InMemoryArtifactWorld;
   readonly store: InMemoryObjectStore;
   readonly renderer: FakeRenderer;
@@ -65,6 +66,7 @@ export class QuestionsHarness {
     this.accounts = parsed.accounts;
     this.needsYouItems = parsed.needsYouItems;
     this.questions = parsed.questions;
+    this.missionNotes = parsed.missionNotes;
     this.artifactWorld = parsed.artifactMailbox.world;
     this.store = parsed.artifactMailbox.store;
     this.renderer = parsed.renderer;
@@ -279,6 +281,7 @@ export class QuestionsHarness {
     const accounts = new ServiceAccountHarness();
     const records = new InMemoryAgentRecords();
     const questions = new InMemoryAgentQuestions();
+    const missionNotes = new InMemoryMissionNotes();
     const artifactMailbox = new ArtifactMailboxWorld();
     const needsYouItems = new InMemoryNeedsYouItems({
       records,
@@ -299,36 +302,23 @@ export class QuestionsHarness {
       needsYouItems,
       liveEvents,
       artifactMailbox,
+      missionNotes,
     });
-    const app = await new HttpServer({
-      config: {
-        corsOrigins: [harnessWebOrigin],
-        environment: 'test',
-        logLevel: 'silent',
-      },
-      modules: [
-        accounts.auth,
-        InMemoryAgentsModule.of({
-          accounts,
-          records,
-          questions,
-          needsYouItems,
-          liveEvents,
-        }),
-        artifactsModule,
-        questionsModule,
-        RendererModule.on({
-          auth: accounts.auth,
-          artifacts: artifactsModule,
-          verdicts: questionsModule.artifactVerdicts,
-        }),
-      ],
-    }).build();
+    const app = await QuestionsHttpApp.build({
+      accounts,
+      records,
+      questions,
+      needsYouItems,
+      liveEvents,
+      artifactsModule,
+      questionsModule,
+    });
     const cookie = await accounts.signIn();
     return new QuestionsHarness({
       accounts,
       needsYouItems,
       questions,
+      missionNotes,
       artifactMailbox,
       renderer: await FakeRenderer.registered({ accounts, cookie, app }),
       published,

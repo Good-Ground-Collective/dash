@@ -32,6 +32,7 @@ import {
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { MemoryModule } from '#src/memory/module.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { webOriginSchema } from '#src/platform/definitions/config/app-config.ts';
@@ -91,6 +92,7 @@ const questionsModulePropsSchema = z.object({
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
+  notes: z.custom<MemoryModule['notes']>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   artifacts: z.custom<Artifacts>(),
   artifactComments:
@@ -130,7 +132,7 @@ const questionsModulePropsSchema = z.object({
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
  * `GET /api/agents/:reporterName/inbox` and acknowledges it at `POST /api/agents/:reporterName/inbox/ack`.
- * A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
+ * Mission notes sent through the same route go to the memory module's note intake. A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -167,6 +169,7 @@ export class QuestionsModule implements HttpModule {
         closing: props.closing,
         announcements,
         artifactGate,
+        notes: props.notes,
         artifactIntake: QuestionsModule.artifactIntake({
           props,
           verdicts: this.artifactVerdicts,
@@ -204,6 +207,7 @@ export class QuestionsModule implements HttpModule {
       'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
     >;
     webOrigin: string;
+    memory: Pick<MemoryModule, 'notes'>;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -235,23 +239,32 @@ export class QuestionsModule implements HttpModule {
         items,
         questionItems,
       }),
+      notes: props.memory.notes,
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       principals,
       artifacts: props.artifacts.artifacts,
       artifactComments: props.artifacts.comments,
       artifactObjects: props.artifacts.objects,
-      artifactAttention: PublishingNeedsYouArtifactAttention.on({
-        database,
-        artifacts: props.artifacts.artifacts,
-        principals,
-        liveEvents: props.liveEvents,
-        thumbnailOrigin: props.artifacts.origin,
-      }),
+      artifactAttention: QuestionsModule.attentionOn({ props, principals }),
       artifactPlanning: QuestionsModule.planningOver(props.artifacts),
       thumbnailOrigin: props.artifacts.origin,
       artifactStore: props.artifacts.store,
       webOrigin: props.webOrigin,
+    });
+  }
+
+  private static attentionOn(args: {
+    props: Parameters<typeof QuestionsModule.on>[0];
+    principals: ServicePrincipalRepository;
+  }): NeedsYouArtifactAttention {
+    const { props, principals } = args;
+    return PublishingNeedsYouArtifactAttention.on({
+      database: props.database,
+      artifacts: props.artifacts.artifacts,
+      principals,
+      liveEvents: props.liveEvents,
+      thumbnailOrigin: props.artifacts.origin,
     });
   }
 

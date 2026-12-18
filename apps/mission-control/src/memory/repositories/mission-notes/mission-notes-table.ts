@@ -1,0 +1,91 @@
+import {
+  missionNoteKinds,
+  missionScopeKinds,
+  type MissionNoteAuthor,
+} from '@good-ground-collective/agentic-communication-standards';
+import { sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import type { MissionNoteFields } from '#src/memory/contracts/mission-note.ts';
+
+/**
+ * The notes kept for each epic and initiative: decisions, problems, observations and handoffs.
+ * They are deleted with the person who owns them, and stay when the key that wrote them is
+ * deleted. `id` is the envelope id of an agent's note.
+ *
+ * `repository`, `scope_kind` and `scope_id` are the key of the epic or initiative, with an empty
+ * repository when there is none. There is no foreign key to the objectives: they are replaced on
+ * every sync and hold tracker ids, so a reader matches the objective by that key when it reads.
+ * `replaced_by` is the note that took the place of this one. A scope has one current handoff, and
+ * `question_id` with `question_index` is unique when set.
+ */
+export const missionNoteTable = pgTable(
+  'mission_note',
+  {
+    id: uuid('id').primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => userTable.id, { onDelete: 'cascade' }),
+    reportedBy: uuid('reported_by').references(
+      () => serviceProfileTable.principalId,
+      { onDelete: 'set null' },
+    ),
+    repository: text('repository').notNull().default(''),
+    scopeKind: text('scope_kind', { enum: missionScopeKinds }).notNull(),
+    scopeId: text('scope_id').notNull(),
+    ticketRef: text('ticket_ref'),
+    kind: text('kind', { enum: missionNoteKinds }).notNull(),
+    fields: jsonb('fields').$type<MissionNoteFields>().notNull(),
+    author: jsonb('author').$type<MissionNoteAuthor>().notNull(),
+    replacedBy: uuid('replaced_by').references(
+      (): AnyPgColumn => missionNoteTable.id,
+      { onDelete: 'set null' },
+    ),
+    questionId: uuid('question_id'),
+    questionIndex: integer('question_index'),
+    writtenAt: timestamp('written_at', { withTimezone: true }).notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('mission_note_scope_idx').on(
+      table.ownerUserId,
+      table.repository,
+      table.scopeKind,
+      table.scopeId,
+    ),
+    uniqueIndex('mission_note_current_handoff_idx')
+      .on(table.ownerUserId, table.repository, table.scopeKind, table.scopeId)
+      .where(sql`${table.kind} = 'handoff' and ${table.replacedBy} is null`),
+    uniqueIndex('mission_note_question_idx')
+      .on(table.questionId, table.questionIndex)
+      .where(sql`${table.questionId} is not null`),
+    index('mission_note_reported_by_idx').on(table.reportedBy),
+    check(
+      'mission_note_scope_kind_check',
+      sql`${table.scopeKind} in (${sql.join(
+        missionScopeKinds.map((kind) => sql.raw(`'${kind}'`)),
+        sql`, `,
+      )})`,
+    ),
+    check(
+      'mission_note_kind_check',
+      sql`${table.kind} in (${sql.join(
+        missionNoteKinds.map((kind) => sql.raw(`'${kind}'`)),
+        sql`, `,
+      )})`,
+    ),
+  ],
+);

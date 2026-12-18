@@ -4,6 +4,7 @@ import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/ag
 import type { ArtifactIntakeResult } from '#src/artifacts/services/artifact-intake/artifact-intake-result.ts';
 import type { ArtifactIntake } from '#src/artifacts/services/artifact-intake/artifact-intake.ts';
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
+import type { MissionNoteIntake } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
 import type {
   MailboxAnswer,
   MailboxArtifact,
@@ -25,10 +26,11 @@ const publishingAgentQuestionIngestPropsSchema = z.object({
   announcements: z.custom<QuestionAnnouncements>(),
   artifactIntake: z.custom<ArtifactIntake>(),
   artifactGate: z.custom<QuestionArtifactGate>(),
+  notes: z.custom<MissionNoteIntake>(),
 });
 
 export interface AgentQuestionIngest {
-  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A question already stored is a duplicate and announces nothing, except that a held question the first try left unfinished, still without its Needs you item, is tied to its artifacts and reconsidered again. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; for a question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
+  /** Takes in each valid envelope and answers one result per envelope, in order. The caller check applies to the whole batch. Throws `MailboxContentMissingError` before anything is stored when an `agent.artifact` names content the caller has not uploaded, and when a question names an artifact that has not arrived, which stops the batch there: what came before is stored and comes back as a duplicate when the batch is sent again. Artifacts are taken in before the other envelopes, so a question may name an artifact sent in the same batch. A mission note is handed to `MissionNoteIntake`, which answers it as that describes. A question already stored is a duplicate and announces nothing, except that a held question the first try left unfinished, still without its Needs you item, is tied to its artifacts and reconsidered again. A question that names artifacts is held back from the person until all of them are accepted, and is withdrawn if one is rejected. An `agent.answer` closes the caller's open question and is `created`; for a question already closed it is a `duplicate`, and for one that does not exist or is another principal's it is `invalid`, the same either way. */
   ingest(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -43,6 +45,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
   private readonly announcements: QuestionAnnouncements;
   private readonly artifactIntake: ArtifactIntake;
   private readonly artifactGate: QuestionArtifactGate;
+  private readonly notes: MissionNoteIntake;
 
   constructor(props: z.input<typeof publishingAgentQuestionIngestPropsSchema>) {
     const parsed = publishingAgentQuestionIngestPropsSchema.parse(props);
@@ -51,6 +54,7 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     this.announcements = parsed.announcements;
     this.artifactIntake = parsed.artifactIntake;
     this.artifactGate = parsed.artifactGate;
+    this.notes = parsed.notes;
   }
 
   async ingest(props: {
@@ -83,17 +87,23 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
     for (const index of artifactsFirst) {
       const item = props.items[index];
       if (item !== undefined) {
-        results[index] = await this.handle({ principalId, item });
+        results[index] = await this.handle({
+          caller: props.caller,
+          reporterName: props.reporterName,
+          item,
+        });
       }
     }
     return results;
   }
 
   private async handle(props: {
-    principalId: string;
+    caller: AgentCaller;
+    reporterName: string;
     item: MailboxItem;
   }): Promise<MailboxResult> {
-    const { principalId, item } = props;
+    const { item } = props;
+    const { principalId } = props.caller;
     if (!item.valid) {
       return { outcome: 'invalid', reason: item.reason, issues: item.issues };
     }
@@ -102,6 +112,13 @@ export class PublishingAgentQuestionIngest implements AgentQuestionIngest {
         await this.artifactIntake.take({ principalId, message: item.message }),
         item.message,
       );
+    }
+    if (item.kind === 'note') {
+      return this.notes.take({
+        caller: props.caller,
+        reporterName: props.reporterName,
+        message: item.message,
+      });
     }
     return item.kind === 'question'
       ? this.store({ principalId, message: item.message })
