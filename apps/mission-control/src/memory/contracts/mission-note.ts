@@ -1,0 +1,65 @@
+import type {
+  MissionNoteAuthor,
+  MissionDecision,
+  MissionHandoff,
+  MissionObservation,
+  MissionProblem,
+  missionNoteKinds,
+} from '@good-ground-collective/agentic-communication-standards';
+
+import type { MissionScopeKind } from '#src/missions/contracts/mission-status-record.ts';
+
+export type MissionNoteKind = (typeof missionNoteKinds)[number];
+
+/** A note an agent sent, whichever of the four kinds it is. */
+export type MissionNoteMessage =
+  MissionDecision | MissionProblem | MissionObservation | MissionHandoff;
+
+/** The text and flags a kind keeps of its own; a field the note left out is absent. */
+export type MissionNoteFields = Record<string, string | boolean>;
+
+/** The place notes are filed: the owner's, for one repository and scope. `repository` is an empty string when the scope has none. */
+export interface MissionNoteKey {
+  ownerUserId: string;
+  repository: string;
+  scopeKind: MissionScopeKind;
+  scopeId: string;
+}
+
+/** A note ready to be stored. `replaces` names the earlier note of the same kind and scope that this one takes the place of. */
+export interface MissionNoteDraft extends MissionNoteKey {
+  id: string;
+  reportedBy: string | null;
+  ticketRef: string | null;
+  kind: MissionNoteKind;
+  fields: MissionNoteFields;
+  author: MissionNoteAuthor;
+  replaces: string | null;
+  writtenAt: Date;
+}
+
+/** A stored note. `replacedBy` is the note that took its place, and `reportedBy` is the key that wrote it, which is null once that key is deleted. */
+export interface MissionNoteRecord extends MissionNoteKey {
+  id: string;
+  reportedBy: string | null;
+  ticketRef: string | null;
+  kind: MissionNoteKind;
+  fields: MissionNoteFields;
+  author: MissionNoteAuthor;
+  replacedBy: string | null;
+  questionId: string | null;
+  questionIndex: number | null;
+  writtenAt: Date;
+  editedAt: Date | null;
+}
+
+/**
+ * What storing a note did. `duplicate` is a note with that id already stored for the same owner,
+ * `id-in-use` one stored for another owner, and the last two refusals leave nothing stored.
+ */
+export type MissionNoteStoreResult =
+  | { kind: 'created'; note: MissionNoteRecord }
+  | { kind: 'duplicate'; note: MissionNoteRecord }
+  | { kind: 'id-in-use' }
+  | { kind: 'observation-limit' }
+  | { kind: 'unknown-replaces' };

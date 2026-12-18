@@ -638,6 +638,13 @@
       "when": 1797499827378,
       "tag": "0091_artifact_to_look_at",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797627005615,
+      "tag": "0092_mission_notes",
+      "breakpoints": true
     }
   ]
 }

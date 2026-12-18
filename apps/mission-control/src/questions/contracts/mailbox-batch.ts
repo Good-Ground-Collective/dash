@@ -2,6 +2,10 @@ import {
   agentAnswer,
   agentArtifact,
   agentQuestion,
+  missionDecision,
+  missionHandoff,
+  missionObservation,
+  missionProblem,
   QuestionCheck,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
@@ -81,6 +85,23 @@ export const mailboxAnswerSchema = agentAnswer.schema.extend({
 
 export type MailboxAnswer = z.output<typeof mailboxAnswerSchema>;
 
+/** A `mission.decision`, `mission.problem`, `mission.observation` or `mission.handoff` an agent sends to be kept for its epic or initiative. */
+export const mailboxNoteSchema = z.discriminatedUnion('kind', [
+  missionDecision.schema,
+  missionProblem.schema,
+  missionObservation.schema,
+  missionHandoff.schema,
+]);
+
+export type MailboxNote = z.output<typeof mailboxNoteSchema>;
+
+const noteKinds: ReadonlySet<string> = new Set([
+  missionDecision.kind,
+  missionProblem.kind,
+  missionObservation.kind,
+  missionHandoff.kind,
+]);
+
 export const mailboxInvalidReasonSchema = z
   .enum([
     'malformed',
@@ -88,18 +109,22 @@ export const mailboxInvalidReasonSchema = z
     'unknown-question',
     'id-in-use',
     'too-large',
+    'note-too-long',
+    'observation-limit',
+    'unknown-replaces',
   ])
   .describe(
-    '`malformed` is not a valid `agent.question`, `agent.artifact` or an `agent.answer` an agent may send, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, `id-in-use` is a question or artifact id another key already stored, and `too-large` is an envelope over the per-envelope cap (the largest of the biggest `agent.question`, `agent.artifact` and `agent.answer` the standards accept, rounded up to the next 64 KiB) or one whose unknown fields add more than 64 KiB to what the schema keeps.',
+    '`malformed` is not a valid `agent.question`, `agent.artifact`, an `agent.answer` an agent may send or a mission note, or a question that names an artifact its session did not make or a variant it does not have. `unknown-kind` is a kind this route does not take, `unknown-question` is an answer for a question this key never asked, `id-in-use` is a question or artifact id another key already stored, or a note id another person stored, and `too-large` is an envelope over the per-envelope cap (the largest of the biggest `agent.question`, `agent.artifact`, `agent.answer` and mission note the standards accept, rounded up to the next 64 KiB) or one whose unknown fields add more than 64 KiB to what the schema keeps. `note-too-long` is a note whose text fields add up to more than 500 characters, `observation-limit` is a fourth observation for the same scope and ticket, and `unknown-replaces` is a note whose `replaces` names no current note of the same kind and scope.',
   );
 
 export type MailboxInvalidReason = z.infer<typeof mailboxInvalidReasonSchema>;
 
-/** One envelope of a batch, sorted into a question to store, an artifact to take in, an answer to apply, or the reason it can't be. */
+/** One envelope of a batch, sorted into a question to store, an artifact to take in, an answer to apply, a note to keep, or the reason it can't be. */
 export type MailboxItem =
   | { valid: true; kind: 'question'; message: MailboxQuestion }
   | { valid: true; kind: 'artifact'; message: MailboxArtifact }
   | { valid: true; kind: 'answer'; message: MailboxAnswer }
+  | { valid: true; kind: 'note'; message: MailboxNote }
   | {
       valid: false;
       reason: MailboxInvalidReason;
@@ -160,6 +185,14 @@ const mailboxItemSchema = z.json().transform((envelope): MailboxItem => {
     return KnownKindEnvelope.item(mailboxAnswerSchema, envelope, (message) => ({
       valid: true,
       kind: 'answer',
+      message,
+    }));
+  }
+
+  if (noteKinds.has(kind.data.kind)) {
+    return KnownKindEnvelope.item(mailboxNoteSchema, envelope, (message) => ({
+      valid: true,
+      kind: 'note',
       message,
     }));
   }
@@ -228,9 +261,19 @@ const artifactResultSchema = z
     'An `agent.artifact` stored for the first time, or one this key already stored.',
   );
 
+const noteResultSchema = z
+  .object({
+    outcome: z.enum(['created', 'duplicate']),
+    noteId: z.uuid(),
+  })
+  .describe(
+    'A note stored for the first time, or one its owner already stored.',
+  );
+
 export const mailboxResultSchema = z.union([
   questionResultSchema,
   artifactResultSchema,
+  noteResultSchema,
 ]);
 
 export type MailboxResult = z.infer<typeof mailboxResultSchema>;

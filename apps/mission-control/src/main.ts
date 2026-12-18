@@ -32,6 +32,7 @@ import { HealthModule } from '#src/health/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
 import { LiveModule } from '#src/live/module.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
+import { MemoryModule } from '#src/memory/module.ts';
 import { MissionsModule } from '#src/missions/module.ts';
 import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
@@ -211,12 +212,15 @@ const artifacts = ArtifactsModule.on({
   liveEvents,
 });
 
+const memory = MemoryModule.on({ database });
+
 const questions = QuestionsModule.on({
   database,
   auth,
   liveEvents,
   artifacts,
   webOrigin: config.webOrigin,
+  memory,
 });
 const renderer = RendererModule.on({
   auth,
