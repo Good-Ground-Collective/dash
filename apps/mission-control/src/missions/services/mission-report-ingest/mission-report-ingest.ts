@@ -45,7 +45,7 @@ export interface MissionReportIngest {
  * Stores mission reports and, once a newer one has committed, announces `mission.updated`
  * to the key's owner. A failed announcement is logged and never fails the report. A report
  * from another session than the kept snapshot's also records a resume for its scope, which
- * marks the notes written since as new; a failure to record it is logged the same way.
+ * marks the notes received since as new; a failure to record it is logged the same way.
  *
  * Every local path in the free text of a report is replaced before it is stored: reason
  * details, repository warnings, warnings, settle reasons and cross-epic justifications.

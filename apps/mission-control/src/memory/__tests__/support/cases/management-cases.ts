@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   MissionNoteCaseSuite,
@@ -8,6 +8,7 @@ import {
   MissionNoteFixtures,
   noteIds,
 } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { ObjectiveNoteViews } from '#src/memory/services/objective-notes/objective-note-views.ts';
 
 const key = {
   ownerUserId: noteIds.ada,
@@ -20,6 +21,7 @@ const key = {
 export class ManagementCases {
   static define(subject: MissionNoteRepositorySubject): void {
     ManagementCases.stampsReceivedAt(subject);
+    ManagementCases.stampsFromOneClock(subject);
     ManagementCases.listsReplacedAndFixed(subject);
     ManagementCases.editsKeepingAuthor(subject);
     ManagementCases.refusesEditOfAnotherOwnersNote(subject);
@@ -56,6 +58,53 @@ export class ManagementCases {
           .repository()
           .find({ ownerUserId: noteIds.ada, id: draft.id });
         expect(found?.receivedAt).toEqual(stored.note.receivedAt);
+      },
+    );
+  }
+
+  private static stampsFromOneClock(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'a note stored after a sighting is new, by the same clock as the sighting',
+      subject,
+      async () => {
+        const start = new Date('2040-01-01T00:00:00Z');
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+          vi.setSystemTime(start);
+          const first = MissionNoteFixtures.draft('decision');
+          await subject.repository().store(first);
+          const seenAt = new Date();
+          const mark = { resumedAt: start, seenAt };
+
+          vi.setSystemTime(new Date(start.getTime() + 1000));
+          const second = MissionNoteFixtures.draft('decision');
+          await subject.repository().store(second);
+          vi.setSystemTime(new Date(start.getTime() + 2000));
+          const fromQuestion = {
+            ...MissionNoteFixtures.draft('decision'),
+            kind: 'decision',
+            questionId: crypto.randomUUID(),
+            questionIndex: 0,
+          } as const;
+          await subject.repository().insertFromQuestion(fromQuestion);
+
+          for (const id of [second.id, fromQuestion.id]) {
+            const record = await subject
+              .repository()
+              .find({ ownerUserId: noteIds.ada, id });
+            if (record === null) {
+              throw new Error('The note was not stored');
+            }
+            expect(record.receivedAt.getTime()).toBeGreaterThan(
+              seenAt.getTime(),
+            );
+            expect(ObjectiveNoteViews.isNew({ record, mark })).toBe(true);
+          }
+        } finally {
+          vi.useRealTimers();
+        }
       },
     );
   }

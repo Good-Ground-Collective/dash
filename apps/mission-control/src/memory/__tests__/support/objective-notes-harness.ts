@@ -19,7 +19,7 @@ import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-m
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
-/** A JSON answer from Mission Control, or `null` when it had no body. */
+/** The status code and JSON body of an answer from Mission Control; `body` is `null` when it had none. */
 export interface ObjectiveNotesResponse {
   statusCode: number;
   body: unknown;

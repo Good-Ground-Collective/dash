@@ -41,7 +41,7 @@ export interface ObjectiveNotes {
     objectiveId: string;
     noteId: string;
   }): Promise<void>;
-  /** Records that the owner has seen the objective's notes, so none is new until the mission resumes again or a later note is written. Throws `ObjectiveNotFoundError` as `list` does. */
+  /** Records that the owner has seen the objective's notes, so none is new until the mission resumes again or Mission Control receives a later note. Throws `ObjectiveNotFoundError` as `list` does. */
   markSeen(props: { userId: string; objectiveId: string }): Promise<void>;
 }
 

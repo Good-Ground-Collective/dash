@@ -14,7 +14,7 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 /**
  * What the owner and the mission have each done with the notes of one epic or initiative last:
  * when the mission resumed in a new session, and when the owner saw the notes on the objective
- * page. A note is new when it was written since the resume and after the owner last saw them.
+ * page. A note is new when Mission Control received it at or after the resume and after the owner last saw them.
  * They are deleted with the person who owns them. The scope key is filed as it is for the notes
  * themselves, with no link to the objectives.
  */

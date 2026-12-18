@@ -134,7 +134,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     const { replaces: _replaces, ...values } = draft;
     const [inserted] = await this.database.orm
       .insert(missionNoteTable)
-      .values({ ...values, replacedBy: null })
+      .values({ ...values, replacedBy: null, receivedAt: new Date() })
       .onConflictDoNothing()
       .returning();
     return inserted === undefined ? null : MissionNoteRows.record(inserted);
@@ -294,7 +294,11 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
 
     const [inserted] = await transaction
       .insert(missionNoteTable)
-      .values({ ...draft, replacedBy: takesOver ? draft.id : null })
+      .values({
+        ...draft,
+        replacedBy: takesOver ? draft.id : null,
+        receivedAt: new Date(),
+      })
       .returning();
     if (inserted === undefined) {
       throw new MissionNoteInsertError();
