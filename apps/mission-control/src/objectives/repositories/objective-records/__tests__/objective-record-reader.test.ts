@@ -8,6 +8,7 @@ import {
   it,
 } from 'vitest';
 
+import { PlacementCases } from '#src/objectives/__tests__/support/cases/placement-cases.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
@@ -142,6 +143,39 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe('DrizzleObjectiveRecordReader placements', () => {
+  PlacementCases.register({
+    label: 'postgres',
+    skip: databaseUrl === null,
+    reset: async () => {
+      await store?.reset();
+    },
+    reader: () => ObjectiveRecordsDatabase.required(store).reader,
+    writer: () => ObjectiveRecordsDatabase.required(store).writer,
+  });
+
+  it.skipIf(databaseUrl === null)(
+    'postgres: lists a read connection with no stored records as empty groups',
+    async () => {
+      const { reader, writer } = ObjectiveRecordsDatabase.required(store);
+      expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([]);
+
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Reading the tracker failed.',
+        attemptedAt: fixedNow,
+      });
+
+      expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([
+        {
+          connectionId: ownedId,
+          records: { initiatives: [], epics: [], placements: [] },
+        },
+      ]);
+    },
+  );
+});
 
 describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordReader personal accounts',

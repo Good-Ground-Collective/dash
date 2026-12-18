@@ -10,6 +10,7 @@ import type {
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type {
   ConnectionObjectives,
+  ConnectionPlacements,
   ObjectiveRecordReader,
   StoredObjectiveRecords,
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
@@ -94,6 +95,19 @@ export class InMemoryObjectiveRecords
             },
           ];
     });
+  }
+
+  async placementsFor(props: {
+    connectedBy: string;
+  }): Promise<ConnectionPlacements[]> {
+    return (await this.recordsFor(props)).map(({ connectionId, records }) => ({
+      connectionId,
+      records: {
+        initiatives: records.initiatives,
+        epics: records.epics,
+        placements: records.placements,
+      },
+    }));
   }
 
   async detailFor(props: {
