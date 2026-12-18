@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -31,10 +32,11 @@ type memoryBench struct {
 	holding  *mailbox.Holding
 	out      *syncBuffer
 
-	mu    sync.Mutex
-	now   time.Time
-	calls []fetchCall
-	fetch func(call fetchCall) (dash.MissionMemory, error)
+	mu           sync.Mutex
+	now          time.Time
+	calls        []fetchCall
+	rejectedWait time.Duration
+	fetch        func(call fetchCall) (dash.MissionMemory, error)
 }
 
 type fetchCall struct {
@@ -80,7 +82,7 @@ func (b *memoryBench) advance(by time.Duration) {
 func (b *memoryBench) fetched() []fetchCall {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return append([]fetchCall(nil), b.calls...)
+	return slices.Clone(b.calls)
 }
 
 func (b *memoryBench) setFetch(fetch func(call fetchCall) (dash.MissionMemory, error)) {
@@ -93,6 +95,14 @@ func (b *memoryBench) setFetch(fetch func(call fetchCall) (dash.MissionMemory, e
 func (b *memoryBench) mission(session, id, repository string) {
 	b.t.Helper()
 
+	b.record(session, id, repository)
+	b.heartbeat(session)
+}
+
+// record writes the scope record the hooks leave for a session.
+func (b *memoryBench) record(session, id, repository string) {
+	b.t.Helper()
+
 	record, err := json.Marshal(map[string]string{
 		"sessionId": session, "harness": "claude-code", "kind": "epic", "id": id,
 		"cwd": b.records, "repository": repository, "startedAt": "2026-12-05T10:00:00.000Z",
@@ -103,6 +113,12 @@ func (b *memoryBench) mission(session, id, repository string) {
 	if err := os.WriteFile(filepath.Join(b.records, session+".json"), record, 0o600); err != nil {
 		b.t.Fatal(err)
 	}
+}
+
+// heartbeat makes the session count as working.
+func (b *memoryBench) heartbeat(session string) {
+	b.t.Helper()
+
 	beat := fmt.Sprintf(`{"emittedAt":%q,"payload":{"sessionId":%q,"harness":"claude-code","status":"working"}}`, clockStart.Format(time.RFC3339), session)
 	b.sessions.Observe([]json.RawMessage{json.RawMessage(beat)})
 }
@@ -111,14 +127,15 @@ func (b *memoryBench) run() {
 	b.t.Helper()
 
 	keeper := &missions.MemoryKeeper{
-		Records:  b.records,
-		Dir:      b.dir,
-		Sessions: b.sessions,
-		Holding:  b.holding,
-		Out:      b.out,
-		Interval: 5 * time.Second,
-		Tick:     2 * time.Millisecond,
-		Now:      b.clock,
+		Records:      b.records,
+		Dir:          b.dir,
+		Sessions:     b.sessions,
+		Holding:      b.holding,
+		Out:          b.out,
+		Interval:     5 * time.Second,
+		RejectedWait: b.rejectedWait,
+		Tick:         2 * time.Millisecond,
+		Now:          b.clock,
 		Fetch: func(_ context.Context, repository, kind, id, etag string) (dash.MissionMemory, error) {
 			call := fetchCall{repository, kind, id, etag}
 			b.mu.Lock()
@@ -159,6 +176,8 @@ type copyOnDisk struct {
 }
 
 func (b *memoryBench) read(path string) (copyOnDisk, bool) {
+	b.t.Helper()
+
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return copyOnDisk{}, false
@@ -269,6 +288,9 @@ func TestMemoryKeeperKeepsTheLastCopyWhenAFetchFails(t *testing.T) {
 	b.setFetch(func(fetchCall) (dash.MissionMemory, error) { return dash.MissionMemory{}, errors.New("Dash is down") })
 	b.advance(6 * time.Second)
 	b.waitUntil("the failure to be logged", func() bool { return strings.Contains(b.out.String(), "Dash is down") })
+	if !strings.Contains(b.out.String(), "acme/widgets") {
+		t.Errorf("log = %q, want it to name the repository acme/widgets", b.out.String())
+	}
 
 	got, ok := b.read(b.path())
 	if !ok || got.FetchedAt != clockStart.Format(time.RFC3339) || string(got.Memory) != `{"notes":[]}` {
@@ -283,7 +305,7 @@ func TestMemoryKeeperDeletesTheCopyOfAScopeNoLiveSessionRuns(t *testing.T) {
 	if err := os.MkdirAll(b.dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(stray, []byte("{}"), 0o600); err != nil {
+	if err := os.WriteFile(stray, []byte("not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	b.run()
@@ -332,4 +354,82 @@ func TestMemoryKeeperCreatesItsFolderWithNoMissions(t *testing.T) {
 	b.run()
 
 	b.waitUntil("the folder", func() bool { info, err := os.Stat(b.dir); return err == nil && info.IsDir() })
+}
+
+func TestMemoryKeeperKeepsAFormerRunsCopyUntilItsSessionIsSeen(t *testing.T) {
+	b := newMemoryBench(t)
+	if err := os.MkdirAll(b.dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	key := standards.MissionScopeKey{Repository: "acme/widgets", Kind: "epic", ID: "352"}
+	former, err := json.Marshal(copyOnDisk{
+		FetchedAt: clockStart.Format(time.RFC3339), Scope: key, ETag: `"stored"`, Memory: json.RawMessage(`{"notes":[7]}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(b.path(), former, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.record("s1", "352", "acme/widgets")
+	b.run()
+
+	time.Sleep(100 * time.Millisecond)
+	if _, ok := b.read(b.path()); !ok {
+		t.Fatal("the former run's copy was deleted before its session was seen")
+	}
+	if got := len(b.fetched()); got != 0 {
+		t.Fatalf("fetched %d times before the session was seen, want none", got)
+	}
+
+	b.heartbeat("s1")
+	b.waitUntil("the first fetch", func() bool { return len(b.fetched()) > 0 })
+	if first := b.fetched()[0]; first.etag != `"stored"` {
+		t.Errorf("first fetch = %+v, want it to present the stored tag", first)
+	}
+}
+
+func TestMemoryKeeperDeletesAFormerRunsCopyOlderThanTheTrackerWindow(t *testing.T) {
+	b := newMemoryBench(t)
+	if err := os.MkdirAll(b.dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := clockStart.Add(-time.Hour).Format(time.RFC3339)
+	stale := filepath.Join(b.dir, "epic-1111.json")
+	if err := os.WriteFile(stale, []byte(`{"fetchedAt":"`+old+`","etag":"x","memory":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.run()
+
+	b.waitUntil("the stale copy to go", func() bool { _, err := os.Stat(stale); return errors.Is(err, os.ErrNotExist) })
+}
+
+func TestMemoryKeeperPausesAfterDashRejectsTheKey(t *testing.T) {
+	b := newMemoryBench(t)
+	b.rejectedWait = time.Minute
+	b.mission("s1", "352", "acme/widgets")
+	b.run()
+	want := b.waitForCopy(b.path(), anyCopy)
+
+	b.setFetch(func(fetchCall) (dash.MissionMemory, error) { return dash.MissionMemory{}, dash.ErrKeyRejected })
+	b.advance(6 * time.Second)
+	b.waitUntil("the rejection to be logged", func() bool { return strings.Contains(b.out.String(), "rejected") })
+	before := len(b.fetched())
+
+	for range 3 {
+		b.advance(6 * time.Second)
+		time.Sleep(30 * time.Millisecond)
+	}
+	if got := len(b.fetched()); got != before {
+		t.Errorf("fetched %d more times during RejectedWait, want none", got-before)
+	}
+	if got, ok := b.read(b.path()); !ok || got.FetchedAt != want.FetchedAt || string(got.Memory) != string(want.Memory) {
+		t.Errorf("copy after the rejection = %+v (found %v), want it untouched", got, ok)
+	}
+	if got := strings.Count(b.out.String(), "\n"); got != 1 {
+		t.Errorf("logged %d lines, want one: %q", got, b.out.String())
+	}
+
+	b.advance(time.Minute)
+	b.waitUntil("fetching to resume", func() bool { return len(b.fetched()) > before })
 }
