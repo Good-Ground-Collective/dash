@@ -1,0 +1,144 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  type AgentAnswer,
+  type AgentQuestion,
+  MissionScopeKey,
+  type MissionScopeKeyValue,
+} from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
+
+import type {
+  MissionNoteFields,
+  QuestionDecisionDraft,
+} from '#src/memory/contracts/mission-note.ts';
+import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
+
+const storedQuestionDecisionsPropsSchema = z.object({
+  notes: z.custom<Pick<MissionNoteRepository, 'insertFromQuestion'>>(),
+});
+
+type AskedPart = AgentQuestion['payload']['questions'][number];
+type GivenAnswer = AgentAnswer['payload']['answers'][number];
+
+export interface QuestionDecisions {
+  /** Files a `decision` for each part of the question marked `keepDecision` that the owner answered, under the epic the question links to, or its initiative when it names no epic, with the question's ticket. The decision keeps the question, the labels chosen joined with ", ", and the free text as the reason. Its author is the owner, answered in `answeredIn`. Nothing is filed for a permission ask, a question with neither link, or a part the owner skipped. A part that already has a decision is left as it is, so answering again files nothing new. */
+  keepFromAnswer(props: {
+    questionId: string;
+    message: AgentQuestion;
+    answers: AgentAnswer['payload']['answers'];
+    ownerUserId: string;
+    answeredIn: 'dash' | 'terminal';
+  }): Promise<void>;
+}
+
+/** Keeps the decisions the owner makes by answering questions in the notes of the mission. */
+export class StoredQuestionDecisions implements QuestionDecisions {
+  private readonly notes: Pick<MissionNoteRepository, 'insertFromQuestion'>;
+
+  constructor(props: z.input<typeof storedQuestionDecisionsPropsSchema>) {
+    this.notes = storedQuestionDecisionsPropsSchema.parse(props).notes;
+  }
+
+  async keepFromAnswer(props: {
+    questionId: string;
+    message: AgentQuestion;
+    answers: AgentAnswer['payload']['answers'];
+    ownerUserId: string;
+    answeredIn: 'dash' | 'terminal';
+  }): Promise<void> {
+    const { payload } = props.message;
+    if (payload.permission !== undefined) {
+      return;
+    }
+    const scope = StoredQuestionDecisions.scope(payload.links);
+    if (scope === null) {
+      return;
+    }
+
+    for (const [index, part] of payload.questions.entries()) {
+      const fields =
+        part.keepDecision === true
+          ? StoredQuestionDecisions.fields(
+              part,
+              StoredQuestionDecisions.answerTo(part, index, props.answers),
+            )
+          : null;
+      if (fields === null) {
+        continue;
+      }
+
+      const draft: QuestionDecisionDraft = {
+        id: randomUUID(),
+        ownerUserId: props.ownerUserId,
+        reportedBy: null,
+        repository: scope.repository,
+        scopeKind: scope.kind,
+        scopeId: scope.id,
+        ticketRef: TicketRef.of(payload.links?.ticket),
+        kind: 'decision',
+        fields,
+        author: {
+          kind: 'owner',
+          answeredIn: props.answeredIn,
+          questionId: props.questionId,
+        },
+        replaces: null,
+        questionId: props.questionId,
+        questionIndex: index,
+        writtenAt: new Date(),
+      };
+      await this.notes.insertFromQuestion(draft);
+    }
+  }
+
+  private static scope(
+    links: AgentQuestion['payload']['links'],
+  ): MissionScopeKeyValue | null {
+    if (links?.epic !== undefined) {
+      return MissionScopeKey.of({ kind: 'epic', id: links.epic });
+    }
+    if (links?.initiative !== undefined) {
+      return MissionScopeKey.of({ kind: 'initiative', id: links.initiative });
+    }
+    return null;
+  }
+
+  private static answerTo(
+    part: AskedPart,
+    index: number,
+    answers: GivenAnswer[],
+  ): GivenAnswer | undefined {
+    const atIndex = answers[index];
+    if (atIndex?.question === part.question) {
+      return atIndex;
+    }
+    return (
+      answers.find((answer) => answer.question === part.question) ?? atIndex
+    );
+  }
+
+  private static fields(
+    part: AskedPart,
+    answer: GivenAnswer | undefined,
+  ): MissionNoteFields | null {
+    if (answer === undefined) {
+      return null;
+    }
+    if (answer.selected.length === 0) {
+      return answer.other === undefined
+        ? null
+        : { question: part.question, choice: answer.other };
+    }
+
+    const fields: MissionNoteFields = {
+      question: part.question,
+      choice: answer.selected.join(', '),
+    };
+    if (answer.other !== undefined) {
+      fields['reason'] = answer.other;
+    }
+    return fields;
+  }
+}

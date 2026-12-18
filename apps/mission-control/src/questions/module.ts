@@ -92,7 +92,7 @@ const questionsModulePropsSchema = z.object({
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
-  notes: z.custom<MemoryModule['notes']>(),
+  memory: z.custom<Pick<MemoryModule, 'notes' | 'decisions'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   artifacts: z.custom<Artifacts>(),
   artifactComments:
@@ -169,7 +169,7 @@ export class QuestionsModule implements HttpModule {
         closing: props.closing,
         announcements,
         artifactGate,
-        notes: props.notes,
+        notes: props.memory.notes,
         artifactIntake: QuestionsModule.artifactIntake({
           props,
           verdicts: this.artifactVerdicts,
@@ -185,15 +185,15 @@ export class QuestionsModule implements HttpModule {
         settlement: props.settlement,
         principals: props.principals,
         liveEvents: props.liveEvents,
+        decisions: props.memory.decisions,
       }),
       identity: props.identity,
     });
-    const questionRoutes = QuestionsModule.questionRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
       QuestionsModule.inboxRoutes({ props, handoff }).register(app);
       answerRoutes.register(app);
-      questionRoutes.register(app);
+      QuestionsModule.questionRoutes(props).register(app);
     };
   }
 
@@ -207,7 +207,7 @@ export class QuestionsModule implements HttpModule {
       'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
     >;
     webOrigin: string;
-    memory: Pick<MemoryModule, 'notes'>;
+    memory: Pick<MemoryModule, 'notes' | 'decisions'>;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -239,7 +239,7 @@ export class QuestionsModule implements HttpModule {
         items,
         questionItems,
       }),
-      notes: props.memory.notes,
+      memory: props.memory,
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       principals,
