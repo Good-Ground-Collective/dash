@@ -9,8 +9,8 @@ import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import { DeliveryRelay } from '#src/services/delivery-relay/delivery-relay.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import { FileMailboxWriter } from '#src/services/mailbox-writer/mailbox-writer.js';
-import type { MissionScopeRecord } from '#src/services/mission-scope/mission-scope-record.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import { SessionMission } from '#src/services/mission-scope/session-mission.js';
 import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
 import { ToolCallGuard } from '#src/services/tool-server/tool-call-guard.js';
 import { ToolInputProblems } from '#src/services/tool-server/tool-input/tool-input-problems.js';
@@ -61,7 +61,7 @@ export class RememberTool {
   private readonly waitLimitMs: number;
   private readonly guard: ToolCallGuard;
   private readonly relay: DeliveryRelay;
-  private readonly missions: FileMissionScopeStore;
+  private readonly missions: SessionMission;
   private readonly writer = new FileMailboxWriter();
   private readonly waiter = new NoteVerdictWaiter();
 
@@ -78,7 +78,10 @@ export class RememberTool {
       log: valid.log,
       event: 'mcp-relay',
     });
-    this.missions = new FileMissionScopeStore({ config: valid.config.hooks });
+    this.missions = new SessionMission({
+      store: new FileMissionScopeStore({ config: valid.config.hooks }),
+      log: valid.log,
+    });
   }
 
   async call(
@@ -131,7 +134,10 @@ export class RememberTool {
       });
     }
 
-    const mission = await this.mission(sessionId);
+    const mission = await this.missions.current({
+      sessionId,
+      event: remember.name,
+    });
     const scope =
       call.scope ?? (mission && { kind: mission.kind, id: mission.id });
 
@@ -209,23 +215,6 @@ export class RememberTool {
     }
 
     return this.waiter.wait({ ...props, timeoutMs: this.waitLimitMs });
-  }
-
-  /** The session's mission record, or `undefined` when there is none. One that cannot be read is logged and counts as none. */
-  private async mission(
-    sessionId: string,
-  ): Promise<MissionScopeRecord | undefined> {
-    const found = await this.missions.lookup(sessionId);
-
-    if (found.outcome === 'unreadable') {
-      this.log.failure({
-        event: remember.name,
-        cause: found.cause,
-        now: new Date(),
-      });
-    }
-
-    return found.outcome === 'found' ? found.scope : undefined;
   }
 
   private static refused(props: {

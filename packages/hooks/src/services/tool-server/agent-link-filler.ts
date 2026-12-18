@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import type { MissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import { SessionMission } from '#src/services/mission-scope/session-mission.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const agentLinkFillerPropsSchema = z.object({
@@ -29,13 +30,16 @@ const bareNumber = /^\d+$/;
  * missing, damaged or holds an ID too long for a link adds nothing and never fails the call.
  */
 export class AgentLinkFiller {
-  private readonly missions: MissionScopeStore;
+  private readonly mission: SessionMission;
   private readonly log: HookLog;
 
   constructor(props: AgentLinkFillerProps) {
     const valid = agentLinkFillerPropsSchema.parse(props);
 
-    this.missions = valid.missions;
+    this.mission = new SessionMission({
+      store: valid.missions,
+      log: valid.log,
+    });
     this.log = valid.log;
   }
 
@@ -70,20 +74,16 @@ export class AgentLinkFiller {
     sessionId: string,
   ): Promise<{ epic?: string | undefined; initiative?: string | undefined }> {
     try {
-      const found = await this.missions.lookup(sessionId);
+      const scope = await this.mission.current({
+        sessionId,
+        event: 'mcp-links',
+      });
 
-      if (found.outcome === 'unreadable') {
-        this.log.failure({
-          event: 'mcp-links',
-          cause: found.cause,
-          now: new Date(),
-        });
-      }
-      if (found.outcome !== 'found') {
+      if (scope === undefined) {
         return {};
       }
 
-      const { kind, id, repository } = found.scope;
+      const { kind, id, repository } = scope;
       const reference = linkedSchema.safeParse({
         links: { [kind]: AgentLinkFiller.qualified({ kind, id, repository }) },
       });

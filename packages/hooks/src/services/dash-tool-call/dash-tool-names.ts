@@ -2,6 +2,7 @@ import {
   askHuman,
   getAnswer,
   publishArtifact,
+  recall,
   remember,
 } from '@good-ground-collective/agentic-communication-standards';
 
@@ -27,5 +28,6 @@ export class DashToolNames {
     DashToolNames.GET_ANSWER,
     `${pluginToolPrefix}${publishArtifact.name}`,
     `${pluginToolPrefix}${remember.name}`,
+    `${pluginToolPrefix}${recall.name}`,
   ];
 }

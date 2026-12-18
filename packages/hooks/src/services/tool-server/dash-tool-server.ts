@@ -3,6 +3,7 @@ import {
   askHuman,
   getAnswer,
   publishArtifact,
+  recall,
   remember,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
@@ -19,6 +20,8 @@ import {
 } from '#src/services/tool-server/get-answer-tool.js';
 import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactTool } from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
+import { recallCallSchema } from '#src/services/tool-server/recall/recall-call.js';
+import { RecallTool } from '#src/services/tool-server/recall/recall-tool.js';
 import { rememberCallSchema } from '#src/services/tool-server/remember/remember-call.js';
 import { RememberTool } from '#src/services/tool-server/remember/remember-tool.js';
 import { AdvertisedToolInput } from '#src/services/tool-server/tool-input/advertised-tool-input.js';
@@ -37,13 +40,14 @@ const toolMetadata = {
   _meta: { 'anthropic/alwaysLoad': true },
 };
 
-/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact` and `remember`, with the definitions from the standards package. */
+/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact`, `remember` and `recall`, with the definitions from the standards package. */
 export class DashToolServer {
   private readonly log: HookLog;
   private readonly askHumanTool: AskHumanTool;
   private readonly getAnswerTool: GetAnswerTool;
   private readonly publishArtifactTool: PublishArtifactTool;
   private readonly rememberTool: RememberTool;
+  private readonly recallTool: RecallTool;
 
   constructor(props: DashToolServerProps) {
     const valid = dashToolServerPropsSchema.parse(props);
@@ -53,6 +57,7 @@ export class DashToolServer {
     this.getAnswerTool = new GetAnswerTool(valid);
     this.publishArtifactTool = new PublishArtifactTool(valid);
     this.rememberTool = new RememberTool(valid);
+    this.recallTool = new RecallTool(valid);
   }
 
   /** A new server each time, since an MCP connection owns the server it is served by. */
@@ -133,6 +138,18 @@ export class DashToolServer {
         ...toolMetadata,
       },
       (args, ctx) => this.rememberTool.call(args, ctx.mcpReq.signal),
+    );
+    server.registerTool(
+      recall.name,
+      {
+        title: 'Read the mission notes',
+        description:
+          'Reads the notes kept for the mission you are working on, from the copy the bench daemon holds on this machine. It does not call Dash, so the copy can be a few seconds behind. Give kind to read only decisions, problems, observations or handoffs. Returns found with fetchedAt and the notes, or unavailable with a reason: no-bench when this machine has no bench daemon, no-mission when the session runs no mission, or not-fetched-yet when the bench has not fetched the notes yet. Not fetched yet does not mean there are no notes; a found answer with no notes does.',
+        inputSchema: new AdvertisedToolInput({ schema: recallCallSchema }),
+        outputSchema: recall.output,
+        ...toolMetadata,
+      },
+      (args) => this.recallTool.call(args),
     );
   }
 }
