@@ -23,7 +23,7 @@ export const refusalIssues = z
 /**
  * The record of Mission Control's refusal of a note, kept at `notes/.<noteId>.refused.json` in
  * the session mailbox. Whoever writes the file writes this shape; readers such as the `remember`
- * tool (#1023) check it with `validateRefusedNote`. Go code checks it against
+ * tool check it with `validateRefusedNote`. Go code checks it against
  * `schemas/contracts/refused-note.v1.json`.
  */
 export const refusedNote = new ContractDefinition({
