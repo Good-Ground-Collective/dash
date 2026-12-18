@@ -270,7 +270,7 @@ describe('dash-heartbeats launcher leaves the previous install in use when a ref
     );
     expect(await sandbox.hookCalls()).toEqual(['session-start', 'session-end']);
 
-    await sandbox.lockAged(11);
+    await sandbox.installLock.backdate(11);
     await sandbox.stampDue();
     await sandbox.run(['session-start'], { DASH_HOOKS_RETIRE_MINUTES: '0' });
     await sandbox.settle();
@@ -415,6 +415,155 @@ describe('dash-heartbeats launcher checks the pin on every hook call', () => {
 
     expect(await sandbox.npmCalls()).toEqual([]);
     expect(await sandbox.hooksLogLines()).toEqual([]);
+  });
+});
+
+describe('dash-heartbeats launcher makes a session start wait for an install that is running', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('runs the pinned version after waiting for the install another hook started, with one npm call', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
+
+    const session = sandbox.run(['session-start'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.sleeps.waitForHookWaiting();
+    expect(await sandbox.hookCalls()).toEqual(['pre-tool-use']);
+
+    await sandbox.releaseNpm();
+    await session;
+
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+    const invoked = await sandbox.invokedPaths();
+    expect(invoked).toHaveLength(2);
+    expect(invoked[1]).toContain('/installs/');
+    expect(await sandbox.hookCalls()).toEqual([
+      'pre-tool-use',
+      'session-start',
+    ]);
+  });
+
+  it('stops waiting after the lock wait limit and runs the install it has, starting no install of its own', async () => {
+    await sandbox.installDashHooks('1.1.0');
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'hold' });
+    await sandbox.waitForNpmCalls(1);
+
+    await sandbox.run(['session-start'], { DASH_HOOKS_LOCK_WAIT_SECONDS: '1' });
+
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+    expect(await sandbox.hookCalls()).toEqual([
+      'pre-tool-use',
+      'session-start',
+    ]);
+    expect(await sandbox.invokedPaths()).toEqual([
+      expect.stringContaining(sandbox.seedInstall),
+      expect.stringContaining(sandbox.seedInstall),
+    ]);
+  });
+});
+
+describe('dash-heartbeats launcher keeps a session start inside its time limit after waiting for a failed install', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('starts the install that is still needed in the background and carries on, when the install it waited for failed', async () => {
+    await sandbox.installDashHooks('1.1.0');
+    await sandbox.run(['pre-tool-use'], { STUB_NPM_MODE: 'holdfail' });
+    await sandbox.waitForNpmCalls(1);
+    const secondRelease = path.join(sandbox.directory, 'release-second');
+
+    try {
+      const session = sandbox.run(['session-start'], {
+        STUB_NPM_MODE: 'hold',
+        STUB_RELEASE: secondRelease,
+        DASH_HOOKS_LOCK_WAIT_SECONDS: '60',
+      });
+      await sandbox.sleeps.waitForHookWaiting();
+      await sandbox.releaseNpm();
+      await session;
+
+      await sandbox.waitForNpmCalls(2);
+      expect(await sandbox.installLock.exists()).toBe(true);
+      expect(await sandbox.hookCalls()).toEqual([
+        'pre-tool-use',
+        'session-start',
+      ]);
+      expect(await sandbox.invokedPaths()).toEqual([
+        expect.stringContaining(sandbox.seedInstall),
+        expect.stringContaining(sandbox.seedInstall),
+      ]);
+    } finally {
+      await writeFile(secondRelease, '');
+    }
+    await sandbox.settle();
+    expect(await sandbox.installedVersion(await sandbox.currentInstall())).toBe(
+      await sandbox.pinnedVersion(),
+    );
+  });
+});
+
+describe('dash-heartbeats launcher takes over locks that are no longer held, and never makes other hooks wait', () => {
+  let sandbox: PluginLauncherSandbox;
+
+  beforeEach(async () => {
+    sandbox = new PluginLauncherSandbox();
+    await sandbox.prepare();
+  });
+
+  afterEach(async () => {
+    await sandbox.remove();
+  });
+
+  it('takes over a lock whose holder has died and installs at once', async () => {
+    await sandbox.installDashHooks('1.1.0');
+    await sandbox.installLock.leaveHeldByDeadProcess();
+
+    await sandbox.run(['session-start']);
+
+    expect(await sandbox.npmCalls()).toHaveLength(1);
+    expect(await sandbox.stagingEntries()).toEqual([]);
+    expect(await sandbox.installedVersion(await sandbox.currentInstall())).toBe(
+      await sandbox.pinnedVersion(),
+    );
+    expect(await sandbox.installLock.exists()).toBe(false);
+  });
+
+  it('makes no wait and no npm call when the install already meets the pin', async () => {
+    await sandbox.installDashHooks(await sandbox.pinnedVersion());
+    await sandbox.stampAged(0);
+    await sandbox.installLock.leaveWithoutOwner();
+
+    await sandbox.run(['session-start']);
+
+    expect(await sandbox.npmCalls()).toEqual([]);
+    expect(await sandbox.hookCalls()).toEqual(['session-start']);
+  });
+
+  it('starts no wait for the hooks that check the pin, which carry on while an install runs', async () => {
+    await sandbox.installLegacy('1.6.1', '^1.3.0');
+    await sandbox.installLock.leaveWithoutOwner();
+
+    await sandbox.run(['pre-tool-use']);
+
+    expect(await sandbox.hookCalls()).toEqual(['pre-tool-use']);
+    expect(await sandbox.npmCalls()).toEqual([]);
   });
 });
 

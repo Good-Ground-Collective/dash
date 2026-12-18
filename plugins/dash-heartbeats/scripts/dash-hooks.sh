@@ -12,97 +12,40 @@ mkdir -p "$data" && data=$(cd "$data" && pwd -P) || exit 0
 refresh_minutes=${DASH_HOOKS_REFRESH_MINUTES:-1440}
 retire_minutes=${DASH_HOOKS_RETIRE_MINUTES:-1440}
 pin_retry_minutes=${DASH_HOOKS_PIN_RETRY_MINUTES:-5}
+lock_wait_seconds=${DASH_HOOKS_LOCK_WAIT_SECONDS:-120}
+case "$lock_wait_seconds" in
+  '' | *[!0-9]*) lock_wait_seconds=120 ;;
+esac
 pin_attempt="$data/pin-install.attempt"
 stamp="$data/refresh.stamp"
 installs="$data/installs"
 current="$data/current"
 
-run_npm() {
-  npm install --prefix "$1" --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
-}
+# shellcheck source-path=SCRIPTDIR source=plugin-install.sh
+. "$(dirname "$0")/plugin-install.sh"
 
-take_lock() {
-  find "$data" -maxdepth 1 -name install.lock -mmin +10 -exec rmdir {} \; 2>/dev/null
-  mkdir "$data/install.lock" 2>/dev/null
-}
-
-is_recent() {
-  [ "$2" -gt 0 ] && [ -n "$(find "$1" -maxdepth 0 -mmin "-$2" 2>/dev/null)" ]
-}
-
-complete_install() {
-  [ -x "$1/node_modules/.bin/dash-hooks" ] && satisfies_pin "$root" "$1"
-}
-
-point_current_at() {
-  node -e '
-    const fs = require("fs");
-    const [target, link] = process.argv.slice(1);
-    const pending = link + ".pending-" + process.pid;
-    try {
-      fs.symlinkSync(target, pending);
-      fs.renameSync(pending, link);
-    } catch (error) {
-      fs.rmSync(pending, { force: true });
-      process.exit(1);
-    }
-  ' "$1" "$current" 2>/dev/null
-}
-
-remove_abandoned_and_retired_installs() {
-  live=$(active_install "$current" "$data")
-  rm -rf "$installs"/.staging-*
-  for dir in "$installs"/*; do
-    [ -d "$dir" ] || continue
-    [ "$dir" = "$live" ] && continue
-    is_recent "$dir" "$retire_minutes" && continue
-    rm -rf "$dir"
-  done
-  if [ -d "$current/node_modules" ] && [ -d "$data/node_modules" ] && ! is_recent "$data/node_modules" "$retire_minutes"; then
-    rm -rf "$data/node_modules" "$data/package.json" "$data/package-lock.json" "$data/.npmrc"
-  fi
-}
-
-mark_retired() {
-  if [ "$1" = "$data" ]; then
-    touch "$data/node_modules"
-  elif [ -n "$1" ]; then
-    touch "$1"
-  fi
-}
-
-stage_and_swap() {
-  previous=$(active_install "$current" "$data")
-  id="$(date +%s)-$$"
-  stage="$installs/.staging-$id"
-  remove_abandoned_and_retired_installs
-  if mkdir -p "$stage" &&
-    cp "$root/package.json" "$root/.npmrc" "$stage/" &&
-    true >"$data/install.log" &&
-    run_npm "$stage" >>"$data/install.log" 2>&1 &&
-    complete_install "$stage" &&
-    mv "$stage" "$installs/$id" &&
-    point_current_at "installs/$id"; then
-    touch "$stamp"
-    mark_retired "$previous"
-    remove_abandoned_and_retired_installs
-    return 0
-  fi
-  rm -rf "${stage:?}" "${installs:?}/${id:?}"
-  return 1
+install_is_needed() {
+  active=$(active_install "$current" "$data")
+  [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$root" "$active"
 }
 
 install_pinned() {
-  take_lock || return 0
-  stage_and_swap
-  rmdir "$data/install.lock"
-}
+  deadline=$(($(date +%s) + lock_wait_seconds))
+  waited=0
+  until take_lock; do
+    [ "$(date +%s)" -lt "$deadline" ] || return 0
+    waited=1
+    sleep 0.2
+  done
 
-run_held_install_in_background() {
-  (
+  if install_is_needed; then
+    if [ "$waited" = 1 ]; then
+      run_held_install_in_background
+      return 0
+    fi
     stage_and_swap
-    rmdir "$data/install.lock"
-  ) </dev/null >/dev/null 2>&1 &
+  fi
+  release_lock
 }
 
 install_in_background() {
@@ -156,8 +99,7 @@ refresh_is_due() {
 }
 
 start_session() {
-  active=$(active_install "$current" "$data")
-  if [ -z "$active" ] || ! cmp -s "$root/package.json" "$active/package.json" || ! satisfies_pin "$root" "$active"; then
+  if install_is_needed; then
     install_pinned
   elif [ "$active" = "$data" ] || refresh_is_due; then
     refresh_in_background
@@ -173,7 +115,7 @@ check_pin_in_background() {
   pin_is_met_by_staged_install "$active" && return 0
   take_lock || return 0
   if is_recent "$pin_attempt" "$pin_retry_minutes"; then
-    rmdir "$data/install.lock"
+    release_lock
     return 0
   fi
   touch "$pin_attempt"

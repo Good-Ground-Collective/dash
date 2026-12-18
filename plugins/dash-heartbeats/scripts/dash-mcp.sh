@@ -22,9 +22,16 @@ case "$wait_seconds" in
   [0-9] | 1[0-9] | 2[0-5]) ;;
   *) wait_seconds=25 ;;
 esac
+retire_minutes=${DASH_HOOKS_RETIRE_MINUTES:-1440}
+stamp="$data/refresh.stamp"
+installs="$data/installs"
 current="$data/current"
 
+# shellcheck source-path=SCRIPTDIR source=plugin-install.sh
+. "$(dirname "$0")/plugin-install.sh"
+
 failed_install=
+install_started=
 
 find_ready_install() {
   active=$(active_install "$current" "$data")
@@ -36,9 +43,23 @@ find_ready_install() {
 }
 
 report_install_not_ready() {
-  message="dash-mcp: the Dash tools did not start because the plugin's dash-hooks install was not ready after $wait_seconds seconds. Reconnect in /mcp starts them once an install has succeeded. install.log in $data says how the install went."
+  message="dash-mcp: the Dash tools did not start because the plugin's dash-hooks install failed or was not ready. $data/install.log says how the install went. Reconnect in /mcp tries the install again."
   printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$message" >>"$data/install.log" 2>/dev/null
   echo "$message" >&2
+}
+
+start_install_when_nothing_is_installing() {
+  take_lock || return 0
+  if find_ready_install; then
+    release_lock
+  else
+    install_started=1
+    run_held_install_in_background
+  fi
+}
+
+install_ended_without_a_ready_install() {
+  [ -n "$install_started" ] && ! lock_is_held && ! find_ready_install
 }
 
 trap 'exit 143' TERM
@@ -46,7 +67,8 @@ trap 'exit 130' INT
 trap 'exit 129' HUP
 deadline=$(($(date +%s) + wait_seconds))
 until find_ready_install; do
-  if [ "$(date +%s)" -ge "$deadline" ]; then
+  [ -n "$install_started" ] || start_install_when_nothing_is_installing
+  if install_ended_without_a_ready_install || [ "$(date +%s)" -ge "$deadline" ]; then
     report_install_not_ready
     exit 1
   fi

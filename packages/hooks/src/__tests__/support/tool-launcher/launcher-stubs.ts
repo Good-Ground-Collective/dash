@@ -20,9 +20,10 @@ printf '%s %s\\n' "$$" "$PPID" >> "$STUB_RECORD.sleeps"
 exec /bin/sleep "$@"
 `;
 
-  /** An `npm install` that records its call and leaves a stub `dash-hooks` and package manifest in its `--prefix`, ending as `STUB_NPM_MODE` says. */
+  /** An `npm install` that records its call and leaves a stub `dash-hooks` and package manifest in its `--prefix`, ending as `STUB_NPM_MODE` says. With `STUB_NPM_READS_STDIN` set it first reads all of its stdin, as a careless install would. */
   static readonly NPM = `#!/bin/sh
 printf 'npm %s\\n' "$*" >> "$STUB_RECORD"
+[ -n "$STUB_NPM_READS_STDIN" ] && cat > /dev/null
 while [ $# -gt 0 ]; do
   [ "$1" = --prefix ] && prefix=$2
   shift
@@ -33,6 +34,7 @@ case "\${STUB_NPM_MODE:-success}" in
   fail) echo 'npm error the registry could not be reached' >&2; exit 1 ;;
   partial) exit 0 ;;
   kill) kill -9 "$PPID"; exit 137 ;;
+  holdfail) while [ ! -e "$STUB_RELEASE" ]; do /bin/sleep 0.05; done; echo 'npm error the registry could not be reached' >&2; exit 1 ;;
   hold) while [ ! -e "$STUB_RELEASE" ]; do /bin/sleep 0.05; done ;;
 esac
 package="$prefix/node_modules/@good-ground-collective/dash-hooks"
