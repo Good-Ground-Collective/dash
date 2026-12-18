@@ -7,9 +7,9 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 
 import { OrderedEnvelopeId } from '#src/services/ordered-envelope-id/ordered-envelope-id.js';
+import type { NoteFiling } from '#src/services/tool-server/remember/note-filing.js';
 import type { RememberCall } from '#src/services/tool-server/remember/remember-call.js';
 import type { RememberEnvelope } from '#src/services/tool-server/remember/remember-envelope.js';
-import type { RememberWriter } from '#src/services/tool-server/remember/remember-writer.js';
 
 const definitions = {
   decision: missionDecision,
@@ -23,10 +23,10 @@ export class RememberNote {
   /** The envelope, or the problems the kind's schema finds. A call that passed the field checks does not have any. */
   static envelope(props: {
     call: RememberCall;
-    writer: RememberWriter;
+    filing: NoteFiling;
     now: Date;
   }): { envelope: RememberEnvelope } | { problems: FieldProblem[] } {
-    const { call, writer, now } = props;
+    const { call, filing, now } = props;
     const definition = definitions[call.kind];
     const parsed = definition.schema.safeParse({
       schemaVersion: definition.version,
@@ -34,12 +34,12 @@ export class RememberNote {
       id: OrderedEnvelopeId.at(now.getTime()),
       emittedAt: now.toISOString(),
       payload: {
-        sessionId: writer.sessionId,
-        harness: writer.harness,
+        sessionId: filing.sessionId,
+        harness: filing.harness,
         agentId: call.agentId,
         agentType: call.agentType,
-        scope: writer.scope,
-        repository: writer.repository,
+        scope: filing.scope,
+        repository: filing.repository,
         ticket: call.ticket,
         replaces: call.replaces,
         question: call.question,

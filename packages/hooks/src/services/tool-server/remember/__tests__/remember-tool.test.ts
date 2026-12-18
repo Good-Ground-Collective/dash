@@ -84,6 +84,7 @@ describe('RememberTool refusing a note that is too long or has no scope', () => 
     const reply = await Calls.remember({
       kind: 'observation',
       note: 'n'.repeat(300),
+      reason: 'r'.repeat(250),
       ...RememberFixtures.HOOKED,
     });
 

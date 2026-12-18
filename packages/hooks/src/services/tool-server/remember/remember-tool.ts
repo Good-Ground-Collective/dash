@@ -147,7 +147,7 @@ export class RememberTool {
     const built = RememberNote.envelope({
       call,
       now: new Date(),
-      writer: {
+      filing: {
         sessionId,
         harness: mission?.harness ?? 'claude-code',
         scope: { kind: scope.kind, id: scope.id },
