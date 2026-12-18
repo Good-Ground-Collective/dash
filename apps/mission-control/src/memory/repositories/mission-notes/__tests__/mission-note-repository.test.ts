@@ -3,6 +3,7 @@ import { afterAll, beforeAll, inject } from 'vitest';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { MissionNoteRepositorySubject } from '#src/memory/__tests__/support/cases/mission-note-case-suite.ts';
+import { CurrentCases } from '#src/memory/__tests__/support/cases/current-cases.ts';
 import { QuestionCases } from '#src/memory/__tests__/support/cases/question-cases.ts';
 import { ReplacementCases } from '#src/memory/__tests__/support/cases/replacement-cases.ts';
 import { StoreCases } from '#src/memory/__tests__/support/cases/store-cases.ts';
@@ -51,6 +52,7 @@ const inMemory: MissionNoteRepositorySubject = {
 };
 
 for (const subject of [postgres, inMemory]) {
+  CurrentCases.define(subject);
   StoreCases.define(subject);
   ReplacementCases.define(subject);
   QuestionCases.define(subject);
