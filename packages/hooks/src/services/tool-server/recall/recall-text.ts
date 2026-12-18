@@ -12,13 +12,14 @@ export class RecallText {
     memory: MissionMemory;
     fetchedAt: string;
     now: Date;
+    kind?: Note['kind'] | undefined;
   }): string {
-    const { memory, fetchedAt, now } = props;
+    const { memory, fetchedAt, now, kind } = props;
     const place = RecallText.place(memory.scope);
     const age = RecallText.age({ fetchedAt, now });
 
     if (memory.notes.length === 0) {
-      return `No notes are kept for ${place}, fetched ${age}.`;
+      return `No ${kind === undefined ? '' : `${kind} `}notes are kept for ${place}, fetched ${age}.`;
     }
 
     return [
@@ -40,7 +41,7 @@ export class RecallText {
   }
 
   /** The scope as people write it: `acme/tracker#978` for an epic, `acme/projects/3` for an initiative. */
-  static place(scope: MissionScopeKeyValue): string {
+  private static place(scope: MissionScopeKeyValue): string {
     if (scope.repository === '') {
       return `${scope.kind} ${scope.id}`;
     }

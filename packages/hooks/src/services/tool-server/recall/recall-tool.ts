@@ -7,8 +7,12 @@ import { z } from 'zod';
 
 import { ToolServerConfig } from '#src/config/tool-server-config.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
-import { FileMissionMemoryCopy } from '#src/services/mission-memory/mission-memory-copy.js';
+import {
+  FileMissionMemoryCopyReader,
+  type MissionMemoryCopyReader,
+} from '#src/services/mission-memory/mission-memory-copy-reader.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import { SessionMission } from '#src/services/mission-scope/session-mission.js';
 import {
   type RecallCall,
   recallCallSchema,
@@ -40,19 +44,20 @@ const inputProblems = new ToolInputProblems({ schema: recallCallSchema });
  */
 export class RecallTool {
   private readonly config: ToolServerConfig;
-  private readonly log: HookLog;
   private readonly guard: ToolCallGuard;
-  private readonly missions: FileMissionScopeStore;
-  private readonly copies: FileMissionMemoryCopy;
+  private readonly missions: SessionMission;
+  private readonly copies: MissionMemoryCopyReader;
 
   constructor(props: RecallToolProps) {
     const valid = recallToolPropsSchema.parse(props);
 
     this.config = valid.config;
-    this.log = valid.log;
     this.guard = new ToolCallGuard({ log: valid.log });
-    this.missions = new FileMissionScopeStore({ config: valid.config.hooks });
-    this.copies = new FileMissionMemoryCopy({
+    this.missions = new SessionMission({
+      store: new FileMissionScopeStore({ config: valid.config.hooks }),
+      log: valid.log,
+    });
+    this.copies = new FileMissionMemoryCopyReader({
       config: valid.config.hooks,
       log: valid.log,
     });
@@ -83,18 +88,11 @@ export class RecallTool {
       throw new UnknownSessionError();
     }
 
-    const found = await this.missions.lookup(sessionId);
-
-    if (found.outcome === 'unreadable') {
-      this.log.failure({
-        event: recall.name,
-        cause: found.cause,
-        now: new Date(),
-      });
-    }
-
-    const key =
-      found.outcome === 'found' ? MissionScopeKey.of(found.scope) : null;
+    const mission = await this.missions.current({
+      sessionId,
+      event: recall.name,
+    });
+    const key = mission === undefined ? null : MissionScopeKey.of(mission);
 
     if (key === null) {
       return RecallTool.unavailable({
@@ -124,7 +122,12 @@ export class RecallTool {
     };
 
     return ToolReplies.ok({
-      text: RecallText.found({ memory: kept, fetchedAt, now: new Date() }),
+      text: RecallText.found({
+        memory: kept,
+        fetchedAt,
+        now: new Date(),
+        kind: call.kind,
+      }),
       output: { status: 'found', fetchedAt, memory: kept },
     });
   }

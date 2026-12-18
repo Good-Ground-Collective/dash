@@ -17,7 +17,7 @@ const scope = {
 } as const;
 
 const base = {
-  scope: scope,
+  scope,
   ticket: '1026',
   writtenAt: '2026-12-05T10:00:00.000Z',
   editedAt: null,
@@ -52,7 +52,7 @@ export class RecallFixtures {
   } as const;
 
   /** The call as the tool server hands it to `recall`, with what the hook adds. */
-  static args(kind?: 'handoff' | 'observation'): ToolArguments {
+  static args(kind?: string): ToolArguments {
     return toolArgumentsSchema.parse(
       kind === undefined
         ? RememberFixtures.HOOKED
