@@ -1,5 +1,5 @@
 {
-  "id": "ae6e2372-97ad-4e5d-8685-76f89704d13a",
+  "id": "8e4be3c2-293b-418e-9522-c64d13534ce9",
   "prevId": "66337feb-07e6-4387-a490-1e8e7a3e7827",
   "version": "7",
   "dialect": "postgresql",
@@ -6781,6 +6781,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "edited_at": {
           "name": "edited_at",
