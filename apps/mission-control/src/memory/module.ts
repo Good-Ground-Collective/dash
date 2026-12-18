@@ -23,6 +23,10 @@ import {
   type MissionNoteIntake,
   StoredMissionNoteIntake,
 } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
+import {
+  type QuestionDecisions,
+  StoredQuestionDecisions,
+} from '#src/memory/services/question-decisions/question-decisions.ts';
 import { StoredMissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
 import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import {
@@ -38,7 +42,13 @@ const memoryModulePropsSchema = z.object({
     z.custom<
       Pick<
         MissionNoteRepository,
-        'store' | 'find' | 'listFor' | 'edit' | 'delete' | 'currentFor'
+        | 'store'
+        | 'find'
+        | 'listFor'
+        | 'edit'
+        | 'delete'
+        | 'currentFor'
+        | 'insertFromQuestion'
       >
     >(),
   marks: z.custom<Pick<MissionNoteMarkRepository, 'find' | 'recordSeen'>>(),
@@ -53,14 +63,16 @@ const memoryModulePropsSchema = z.object({
  * What a mission remembers: the decisions, problems, observations and handoffs agents write for an
  * epic or initiative, filed by owner and scope key. `notes` takes them in from the mailbox,
  * refusing a note over 500 characters, a fourth observation for one ticket, and a `replaces` that
- * names no current note. Notes stay when the key that wrote them is deleted. The owner reads,
- * edits and deletes them, and marks them seen, at `/objectives/:id/notes`; every change is
- * announced to the owner as `mission.notes-changed`.
+ * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps
+ * what the owner decided by answering a question. The owner reads, edits and deletes notes, and
+ * marks them seen, at `/objectives/:id/notes`; every change is announced to the owner as
+ * `mission.notes-changed`.
  * `GET /api/agents/:reporterName/missions/memory` answers a key with `heartbeat:write` the recall
  * set of one epic or initiative, which the bench keeps a copy of for its agents.
  */
 export class MemoryModule implements HttpModule {
   readonly notes: MissionNoteIntake;
+  readonly decisions: QuestionDecisions;
   readonly plugin: FastifyPluginAsyncZod;
 
   constructor(input: z.input<typeof memoryModulePropsSchema>) {
@@ -70,6 +82,7 @@ export class MemoryModule implements HttpModule {
       principals: props.principals,
       liveEvents: props.liveEvents,
     });
+    this.decisions = new StoredQuestionDecisions({ notes: props.notes });
     const objectiveNoteRoutes = new ObjectiveNoteRoutes({
       identity: props.identity,
       notes: new StoredObjectiveNotes({

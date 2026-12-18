@@ -38,6 +38,13 @@ export interface MissionNoteDraft extends MissionNoteKey {
   writtenAt: Date;
 }
 
+/** A decision made from an answered question. `questionIndex` is the position of the part it came from, and the pair is stored at most once. */
+export interface QuestionDecisionDraft extends MissionNoteDraft {
+  kind: 'decision';
+  questionId: string;
+  questionIndex: number;
+}
+
 /** A stored note. `writtenAt` is the agent's clock and `receivedAt` is when Mission Control took the note in. `replacedBy` is the note that took its place, and `reportedBy` is the key that wrote it, which is null once that key is deleted. */
 export interface MissionNoteRecord extends MissionNoteKey {
   id: string;

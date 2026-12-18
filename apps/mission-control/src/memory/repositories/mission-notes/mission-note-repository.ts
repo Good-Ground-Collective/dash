@@ -11,6 +11,7 @@ import type {
   MissionNoteKey,
   MissionNoteRecord,
   MissionNoteStoreResult,
+  QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
 import { MissionNoteInsertError } from '#src/memory/errors.ts';
 import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
@@ -35,6 +36,10 @@ export interface MissionNoteRepository {
    * scope has at most one.
    */
   store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult>;
+  /** Files a decision made from an answered question, and answers it. Answers `null` and stores nothing when the question part already has a decision. */
+  insertFromQuestion(
+    draft: QuestionDecisionDraft,
+  ): Promise<MissionNoteRecord | null>;
   /** The owner's note with this id, or `null` when there is none. */
   find(props: {
     ownerUserId: string;
@@ -116,6 +121,18 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
         };
       },
     );
+  }
+
+  async insertFromQuestion(
+    draft: QuestionDecisionDraft,
+  ): Promise<MissionNoteRecord | null> {
+    const { replaces: _replaces, ...values } = draft;
+    const [inserted] = await this.database.orm
+      .insert(missionNoteTable)
+      .values({ ...values, replacedBy: null })
+      .onConflictDoNothing()
+      .returning();
+    return inserted === undefined ? null : MissionNoteRows.record(inserted);
   }
 
   async find(props: {

@@ -5,6 +5,7 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import type { MissionNoteRepositorySubject } from '#src/memory/__tests__/support/cases/mission-note-case-suite.ts';
 import { CurrentCases } from '#src/memory/__tests__/support/cases/current-cases.ts';
 import { ManagementCases } from '#src/memory/__tests__/support/cases/management-cases.ts';
+import { QuestionCases } from '#src/memory/__tests__/support/cases/question-cases.ts';
 import { ReplacementCases } from '#src/memory/__tests__/support/cases/replacement-cases.ts';
 import { StoreCases } from '#src/memory/__tests__/support/cases/store-cases.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
@@ -56,4 +57,5 @@ for (const subject of [postgres, inMemory]) {
   StoreCases.define(subject);
   ReplacementCases.define(subject);
   ManagementCases.define(subject);
+  QuestionCases.define(subject);
 }

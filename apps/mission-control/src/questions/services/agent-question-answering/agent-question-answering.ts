@@ -6,7 +6,9 @@ import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts'
 import type { NeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { QuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
 import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
+import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type { QuestionAnswerRequest } from '#src/questions/contracts/question-answer-request.ts';
 import { PermissionAsk } from '#src/questions/definitions/permission-ask/permission-ask.ts';
 import {
@@ -27,10 +29,11 @@ const publishingAgentQuestionAnsweringPropsSchema = z.object({
   settlement: z.custom<AgentQuestionSettlementRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  decisions: z.custom<QuestionDecisions>(),
 });
 
 export interface AgentQuestionAnswering {
-  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner. Rejects with `QuestionNotFoundError` for an item that does not exist or does not ask that question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
+  /** Answers the question the person saw, `request.questionId`, asked under the Needs you item for the person whose service account reported it, and answers the `agent.answer` that was stored. The first answer wins: the question moves to `answered` in Dash, its item resolves, and `needs-you.resolved` and `question.closed` go to the owner, and each part marked `keepDecision` is kept as a decision. Rejects with `QuestionNotFoundError` for an item that does not exist or does not ask that question, `QuestionNotYoursError` for anyone but the owner, `QuestionClosedError` when the question is no longer open, `QuestionExpiredError` when a permission ask is past its `expiresAt`, `AnswerDecisionRequiredError` or `AnswerDecisionNotAskedError` when a permission ask has no decision or another question has one, and `AnswerCountMismatchError`, `AnswerLabelNotOfferedError` or `AnswerTooManyLabelsError` when the choices do not fit what was asked. */
   answer(props: {
     itemId: string;
     userId: string;
@@ -45,6 +48,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
   private readonly settlement: AgentQuestionSettlementRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly liveEvents: LiveEvents;
+  private readonly decisions: QuestionDecisions;
 
   constructor(
     props: z.input<typeof publishingAgentQuestionAnsweringPropsSchema>,
@@ -56,6 +60,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     this.settlement = parsed.settlement;
     this.principals = parsed.principals;
     this.liveEvents = parsed.liveEvents;
+    this.decisions = parsed.decisions;
   }
 
   async answer(props: {
@@ -104,8 +109,34 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
       throw new QuestionClosedError(result.question);
     }
 
+    await this.keepDecisions({
+      question: result.question,
+      envelope,
+      userId: props.userId,
+    });
     await this.settle({ item, userId: props.userId, envelope });
     return envelope;
+  }
+
+  /** Keeps the parts marked `keepDecision` as decisions. The answer is already stored, so a failure here is logged and not raised, and answering again is not possible, so a part that failed is not retried. */
+  private async keepDecisions(props: {
+    question: AgentQuestionRecord;
+    envelope: AgentAnswer;
+    userId: string;
+  }): Promise<void> {
+    try {
+      await this.decisions.keepFromAnswer({
+        questionId: props.question.id,
+        message: props.question.message,
+        answers: props.envelope.payload.answers,
+        ownerUserId: props.userId,
+        answeredIn: 'dash',
+      });
+    } catch (error) {
+      DBOS.logger.warn(
+        `Could not keep the decisions of an answered question: ${String(error)}`,
+      );
+    }
   }
 
   /** Tells the owner the question closed, and resolves the item the answer was given under once it is still unresolved and no other question linked to it is open. The answer is already stored, so a failure here is logged and not raised. */
