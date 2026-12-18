@@ -49,11 +49,12 @@ Claude Code puts the plugin's `bin/` last on `PATH` and sets neither `CLAUDE_PLU
 
 ## Tools for Dash
 
-`.mcp.json` declares one tool server, `dash`, that Claude Code starts with every session. It runs `dash-hooks mcp` (see [Giving an agent tools to ask in Dash](../../packages/hooks/README.md#giving-an-agent-tools-to-ask-in-dash)), so an agent can use three tools, each named with the prefix `mcp__plugin_dash-heartbeats_dash__`:
+`.mcp.json` declares one tool server, `dash`, that Claude Code starts with every session. It runs `dash-hooks mcp` (see [Giving an agent tools to ask in Dash](../../packages/hooks/README.md#giving-an-agent-tools-to-ask-in-dash)), so an agent can use four tools, each named with the prefix `mcp__plugin_dash-heartbeats_dash__`:
 
 - `ask_human` asks the owner a question and returns at once.
 - `get_answer` reads the reply.
 - `publish_artifact` gives Dash a file to show, and waits up to 20 seconds for Dash's decision. The package README section named above also says which folders it may publish from.
+- `remember` keeps a decision, problem, observation or handoff for the mission the session runs, and waits up to 10 seconds to say whether Dash saved it, refused it with a reason, or has not decided yet.
 
 The server is marked `alwaysLoad`, which makes session startup wait for it. Startup only waits for a server that starts quickly. With a 3 second start the tools were there on the first turn. With an 8 second start Claude Code did not wait, and the agent found the tools through `ToolSearch`. So on a first install, or when the pin goes up, the tools may arrive a turn or two late. The server key has to stay `dash`, because the `PreToolUse` matcher names the tools after it.
 
@@ -79,7 +80,7 @@ The `PreToolUse` hook for `AskUserQuestion` can send the question to Dash. The [
 
 Permission prompts go to Dash for the same sessions when something can deliver them, and a mission's only while the tool server is running. See [Answering a Claude Code permission prompt from Dash](../../packages/hooks/README.md#answering-a-claude-code-permission-prompt-from-dash).
 
-The same `PreToolUse` hook also answers calls of the Dash tools (`ask_human`, `get_answer` and `publish_artifact` from the plugin's `dash` server): it allows them without a permission prompt, though a person's own `deny` rule still wins, and adds the current session, agent and folder to the input so a question is filed under the right session after `/clear` and from a subagent. It does nothing else for those calls. See [Giving an agent tools to ask in Dash](../../packages/hooks/README.md#giving-an-agent-tools-to-ask-in-dash).
+The same `PreToolUse` hook also answers calls of the Dash tools (`ask_human`, `get_answer`, `publish_artifact` and `remember` from the plugin's `dash` server): it allows them without a permission prompt, though a person's own `deny` rule still wins, and adds the current session, agent, agent type and folder to the input so a question is filed under the right session after `/clear` and from a subagent. It does nothing else for those calls. See [Giving an agent tools to ask in Dash](../../packages/hooks/README.md#giving-an-agent-tools-to-ask-in-dash).
 
 On every `SessionStart` (start, resume, `/clear` and compaction), the same hook gives Claude Code a short note about the Dash tools. It says to ask with `ask_human` instead of `AskUserQuestion` while a mission is running, in an orchestrator session, or while the owner is away. When the flight-rules plugin is enabled, the note adds that the same holds for its missions. Codex gets no note. See [Telling a session about the Dash tools](../../packages/hooks/README.md#telling-a-session-about-the-dash-tools).
 

@@ -24,6 +24,7 @@ type mailboxStore struct {
 	deliveries  int
 	owners      map[string]string
 	refusals    map[string]string
+	unexplained map[string]bool
 	stored      map[string]bool
 	questions   []string
 	artifacts   []string
@@ -134,6 +135,18 @@ func (s *Server) RefuseMailboxID(id, reason string) {
 		s.mailbox.refusals = map[string]string{}
 	}
 	s.mailbox.refusals[id] = reason
+}
+
+// RefuseMailboxIDWithoutIssues is RefuseMailboxID for an envelope Mission
+// Control refuses without naming an issue, as it does for `id-in-use`.
+func (s *Server) RefuseMailboxIDWithoutIssues(id, reason string) {
+	s.RefuseMailboxID(id, reason)
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	if s.mailbox.unexplained == nil {
+		s.mailbox.unexplained = map[string]bool{}
+	}
+	s.mailbox.unexplained[id] = true
 }
 
 // SetMailboxAcceptsAnswers makes the mailbox route store an agent.answer, and
@@ -299,7 +312,7 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 			return `{"outcome":"created"}`
 		}
 		return `{"outcome":"invalid","reason":"not-yet-supported","issues":[]}`
-	case "agent.question", "agent.artifact":
+	case "agent.question", "agent.artifact", "mission.decision", "mission.problem", "mission.observation", "mission.handoff":
 	default:
 		return `{"outcome":"invalid","reason":"unknown-kind","issues":[]}`
 	}
@@ -308,6 +321,9 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 	}
 
 	if reason, refused := m.refusals[envelope.ID]; refused {
+		if m.unexplained[envelope.ID] {
+			return fmt.Sprintf(`{"outcome":"invalid","reason":%q,"issues":[]}`, reason)
+		}
 		return fmt.Sprintf(`{"outcome":"invalid","reason":%q,"issues":[{"path":"payload","message":"refused by the test"}]}`, reason)
 	}
 
@@ -323,6 +339,9 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 		m.storeArtifact(message)
 		m.artifacts = append(m.artifacts, envelope.ID)
 		return fmt.Sprintf(`{"outcome":"created","artifactId":%q}`, envelope.ID)
+	}
+	if strings.HasPrefix(envelope.Kind, "mission.") {
+		return `{"outcome":"created"}`
 	}
 	m.questions = append(m.questions, envelope.ID)
 	return fmt.Sprintf(`{"outcome":"created","questionId":%q}`, envelope.ID)

@@ -19,6 +19,10 @@ import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { AskHumanTool } from '#src/services/tool-server/ask-human-tool.js';
 import { GetAnswerTool } from '#src/services/tool-server/get-answer-tool.js';
 import {
+  RememberTool,
+  type RememberToolProps,
+} from '#src/services/tool-server/remember/remember-tool.js';
+import {
   PublishArtifactTool,
   type PublishArtifactToolProps,
 } from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
@@ -79,6 +83,22 @@ export class ToolServerScratch {
     return new PublishArtifactTool(toolProps);
   }
 
+  rememberTool(
+    props: Parameters<ToolServerScratch['config']>[0] &
+      Pick<RememberToolProps, 'waitLimitMs'> = {},
+  ): RememberTool {
+    const { waitLimitMs, ...settings } = props;
+    const toolProps: RememberToolProps = {
+      config: this.config(settings),
+      log: this.log,
+    };
+
+    if (waitLimitMs !== undefined) {
+      toolProps.waitLimitMs = waitLimitMs;
+    }
+    return new RememberTool(toolProps);
+  }
+
   /**
    * A real `dash-hooks mcp` process in the scratch environment. Its own home folder and
    * temporary folder are set in its environment only. `remove` ends it if the test did not.
@@ -132,6 +152,19 @@ export class ToolServerScratch {
 
     return names.filter(
       (name) => name.endsWith('.json') && !name.startsWith('.'),
+    );
+  }
+
+  /** The envelopes in the session's outbox, as written. */
+  async outboxEnvelopes(sessionId: string): Promise<unknown[]> {
+    const mailbox = this.mailbox(sessionId);
+
+    return Promise.all(
+      (await this.outboxFiles(sessionId)).map(async (file) =>
+        JSON.parse(
+          await readFile(path.join(mailbox.outboxDirectory, file), 'utf8'),
+        ),
+      ),
     );
   }
 

@@ -21,7 +21,7 @@ export class RefusalIssues {
   }
 
   /** The text cut to 500 code units, dropping a character the cut would split in half. */
-  private static clip(text: string): string {
+  static clip(text: string): string {
     const cut = text.slice(0, 500);
     const last = cut.charCodeAt(cut.length - 1);
     const splitsPair =

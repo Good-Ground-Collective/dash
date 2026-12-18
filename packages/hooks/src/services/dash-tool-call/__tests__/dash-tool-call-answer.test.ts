@@ -50,6 +50,7 @@ class Calls {
         ...ClaudeCodeFixtures.toolInput(main),
         sessionId: 'a',
         agentId: 'b',
+        agentType: 'c',
         cwd: '/elsewhere',
       },
     });
@@ -70,13 +71,14 @@ describe('DashToolCallAnswer for the captured calls', () => {
     );
   });
 
-  it('adds the parent’s session and the subagent’s own agent ID for a subagent', () => {
+  it('adds the parent’s session and the subagent’s own agent ID and type for a subagent', () => {
     const file = ClaudeCodeFixtures.SUBAGENT_ASK_HUMAN;
 
     expect(Calls.updatedInput(Calls.invocation(file))).toEqual({
       ...ClaudeCodeFixtures.toolInput(file),
       sessionId: '5e551010-0000-4000-8000-000000000003',
       agentId: 'a0000000000000002',
+      agentType: 'general-purpose',
       cwd: mainFolder,
     });
   });
@@ -118,6 +120,19 @@ describe('DashToolCallAnswer replacing what the model sent', () => {
       sessionId: mainSession,
       agentId: 'sub-1',
       cwd: '/hook-folder',
+    });
+  });
+
+  it('uses the hook’s agent type over the model’s', () => {
+    const updated = Calls.updatedInput(
+      Calls.withModelValues({ agent_type: 'Explore' }),
+    );
+
+    expect(updated).toEqual({
+      ...ClaudeCodeFixtures.toolInput(main),
+      sessionId: mainSession,
+      agentType: 'Explore',
+      cwd: mainFolder,
     });
   });
 

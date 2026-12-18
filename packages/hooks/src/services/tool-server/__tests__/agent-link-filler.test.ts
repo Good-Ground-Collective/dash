@@ -92,12 +92,12 @@ describe('AgentLinkFiller linking to the mission', () => {
     ).toEqual({ epic: 'acme/tracker#978' });
   });
 
-  it('adds the initiative of an initiative mission', async () => {
+  it('adds the initiative of an initiative mission as owner/projects/N', async () => {
     await store.record({ ...mission, kind: 'initiative', id: '4' });
 
     expect(
       await filler.fill({ sessionId, cwd: undefined, given: undefined }),
-    ).toEqual({ initiative: 'acme/tracker#4' });
+    ).toEqual({ initiative: 'acme/projects/4' });
   });
 
   it('uses the mission’s ID as it is when it names no repository', async () => {
