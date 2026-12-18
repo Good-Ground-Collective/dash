@@ -118,16 +118,17 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
     message: MissionNoteMessage,
   ): MissionNoteIntakeResult {
     const limit = String(missionObservationsPerTicket);
-    const fold = 'Fold what you noticed into an existing note or the handoff.';
+    const foldAdvice =
+      'Fold what you noticed into an existing note or the handoff.';
     if (TicketRef.of(message.payload.ticket) === null) {
       return StoredMissionNoteIntake.invalid('observation-limit', {
         path: 'payload',
-        message: `At most ${limit} observations are kept for an epic or initiative without a ticket, and this one has them. ${fold}`,
+        message: `At most ${limit} observations are kept for an epic or initiative without a ticket, and this one has them. ${foldAdvice}`,
       });
     }
     return StoredMissionNoteIntake.invalid('observation-limit', {
       path: 'payload.ticket',
-      message: `At most ${limit} observations are kept for one ticket, and this one has them. ${fold}`,
+      message: `At most ${limit} observations are kept for one ticket, and this one has them. ${foldAdvice}`,
     });
   }
 

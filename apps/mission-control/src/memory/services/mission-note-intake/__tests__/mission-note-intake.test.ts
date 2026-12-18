@@ -36,16 +36,16 @@ const deskBench: ServicePrincipal = {
 };
 
 let notes: InMemoryMissionNotes;
-let owned: StoredMissionNoteIntake;
+let intake: StoredMissionNoteIntake;
 let desk: DeskBenchAgent;
 
 beforeEach(() => {
   notes = new InMemoryMissionNotes();
-  owned = new StoredMissionNoteIntake({
+  intake = new StoredMissionNoteIntake({
     notes,
     principals: { find: async () => deskBench },
   });
-  desk = new DeskBenchAgent(owned);
+  desk = new DeskBenchAgent(intake);
 });
 
 class DeskBenchAgent {
@@ -191,6 +191,28 @@ describe('StoredMissionNoteIntake limiting observations', () => {
     }
 
     const refused = await desk.take(MissionNoteFixtures.observation());
+
+    expect(refused).toMatchObject({
+      outcome: 'invalid',
+      reason: 'observation-limit',
+      issues: [
+        {
+          path: 'payload',
+          message: expect.stringContaining('without a ticket'),
+        },
+      ],
+    });
+    expect(notes.size()).toBe(3);
+  });
+
+  it('answers observation-limit for the scope when the ticket is a bare number no ticket can be placed from', async () => {
+    const observation = () =>
+      MissionNoteFixtures.observation({ ticket: '#12' });
+    for (let count = 0; count < 3; count += 1) {
+      await desk.take(observation());
+    }
+
+    const refused = await desk.take(observation());
 
     expect(refused).toMatchObject({
       outcome: 'invalid',
