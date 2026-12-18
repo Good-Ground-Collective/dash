@@ -5,6 +5,7 @@ import type {
   MissionNoteKey,
   MissionNoteRecord,
   MissionNoteStoreResult,
+  QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
 import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
 
@@ -77,6 +78,28 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
     };
     this.stored.set(note.id, note);
     return { kind: 'created', note: structuredClone(note) };
+  }
+
+  async insertFromQuestion(
+    draft: QuestionDecisionDraft,
+  ): Promise<MissionNoteRecord | null> {
+    const taken = [...this.stored.values()].some(
+      (note) =>
+        note.questionId === draft.questionId &&
+        note.questionIndex === draft.questionIndex,
+    );
+    if (taken) {
+      return null;
+    }
+
+    const { replaces: _replaces, ...values } = draft;
+    const note: MissionNoteRecord = {
+      ...structuredClone(values),
+      replacedBy: null,
+      editedAt: null,
+    };
+    this.stored.set(note.id, note);
+    return structuredClone(note);
   }
 
   async find(props: {

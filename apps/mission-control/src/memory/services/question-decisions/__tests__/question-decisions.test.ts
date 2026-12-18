@@ -1,0 +1,206 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
+import { noteIds } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { QuestionDecisionFixtures as fixtures } from '#src/memory/__tests__/support/question-decision-fixtures.ts';
+import { StoredQuestionDecisions } from '#src/memory/services/question-decisions/question-decisions.ts';
+
+let notes: InMemoryMissionNotes;
+let decisions: StoredQuestionDecisions;
+
+const epic = {
+  ownerUserId: noteIds.ada,
+  repository: 'acme/widgets',
+  scopeKind: 'epic',
+  scopeId: '978',
+} as const;
+
+beforeEach(() => {
+  notes = new InMemoryMissionNotes();
+  decisions = new StoredQuestionDecisions({ notes });
+});
+
+describe('filing a decision from an answer', () => {
+  it('stores a decision for a keepDecision part', async () => {
+    const message = fixtures.question();
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['In memory'])),
+    );
+
+    const [note] = await notes.listForScope(epic);
+    expect(note).toMatchObject({
+      kind: 'decision',
+      fields: {
+        question: fixtures.CACHE_QUESTION,
+        choice: 'In memory',
+      },
+      author: { kind: 'owner', answeredIn: 'dash', questionId: message.id },
+      questionId: message.id,
+      questionIndex: 0,
+      reportedBy: null,
+    });
+  });
+
+  it('files under the epic link with the question ticket', async () => {
+    const message = fixtures.question();
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['On disk'])),
+    );
+
+    expect(await notes.listForScope(epic)).toMatchObject([
+      { ticketRef: 'acme/widgets#12' },
+    ]);
+    expect(notes.size()).toBe(1);
+  });
+
+  it('files under the initiative when there is no epic', async () => {
+    const message = fixtures.question({ initiative: 'acme/projects/900' });
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['On disk'])),
+    );
+
+    expect(
+      await notes.listForScope({
+        ownerUserId: noteIds.ada,
+        repository: 'acme',
+        scopeKind: 'initiative',
+        scopeId: '900',
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('reads an old owner/repo#N initiative link as a Project', async () => {
+    const message = fixtures.question({ initiative: 'acme/widgets#900' });
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['On disk'])),
+    );
+
+    expect(
+      await notes.listForScope({
+        ownerUserId: noteIds.ada,
+        repository: 'acme',
+        scopeKind: 'initiative',
+        scopeId: '900',
+      }),
+    ).toHaveLength(1);
+  });
+});
+
+describe('what a decision keeps', () => {
+  it('joins multi-select labels', async () => {
+    const message = fixtures.question();
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['In memory', 'On disk'])),
+    );
+
+    expect(await notes.listForScope(epic)).toMatchObject([
+      { fields: { choice: 'In memory, On disk' } },
+    ]);
+  });
+
+  it('keeps the free text as the reason', async () => {
+    const message = fixtures.question();
+
+    await decisions.fromAnswer(
+      fixtures.request(
+        message,
+        fixtures.answers(['In memory'], 'Restarts are rare.'),
+      ),
+    );
+
+    expect(await notes.listForScope(epic)).toMatchObject([
+      { fields: { choice: 'In memory', reason: 'Restarts are rare.' } },
+    ]);
+  });
+
+  it('matches an answer by position when its question text differs', async () => {
+    const message = fixtures.question();
+
+    await decisions.fromAnswer(
+      fixtures.request(message, [
+        { question: 'Reworded', selected: ['On disk'] },
+      ]),
+    );
+
+    expect(await notes.listForScope(epic)).toMatchObject([
+      { fields: { choice: 'On disk' } },
+    ]);
+  });
+
+  it('stores nothing new when the same answer is made again', async () => {
+    const request = fixtures.request(
+      fixtures.question(),
+      fixtures.answers(['In memory']),
+    );
+
+    await decisions.fromAnswer(request);
+    await decisions.fromAnswer(request);
+
+    expect(notes.size()).toBe(1);
+  });
+});
+
+describe('answers that make no decision', () => {
+  it('skips a part without keepDecision', async () => {
+    const message = fixtures.question();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.keepDecision = false;
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['In memory'])),
+    );
+
+    expect(notes.size()).toBe(0);
+  });
+
+  it('skips a skipped part and keeps the part after it', async () => {
+    const message = fixtures.withUnkeptPart(fixtures.question());
+    const [, second] = message.payload.questions;
+    if (second === undefined) throw new Error('The fixture asks two parts');
+    second.keepDecision = true;
+
+    await decisions.fromAnswer(
+      fixtures.request(message, [
+        { question: fixtures.CACHE_QUESTION, selected: [] },
+        { question: second.question, selected: ['On disk'] },
+      ]),
+    );
+
+    expect(await notes.listForScope(epic)).toMatchObject([
+      { questionIndex: 1 },
+    ]);
+    expect(notes.size()).toBe(1);
+  });
+
+  it('skips a question with no epic or initiative', async () => {
+    const message = fixtures.question({ ticket: 'acme/widgets#12' });
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['In memory'])),
+    );
+
+    expect(notes.size()).toBe(0);
+  });
+
+  it('skips a permission ask', async () => {
+    const message = fixtures.question();
+    message.payload.permission = {
+      tool: 'Bash',
+      command: 'ls',
+      cwd: '/tmp',
+      expiresAt: '2026-12-04T09:40:00Z',
+    };
+
+    await decisions.fromAnswer(
+      fixtures.request(message, fixtures.answers(['In memory'])),
+    );
+
+    expect(notes.size()).toBe(0);
+  });
+});

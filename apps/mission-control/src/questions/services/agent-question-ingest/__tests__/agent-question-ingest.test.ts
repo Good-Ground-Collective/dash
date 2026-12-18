@@ -287,3 +287,42 @@ describe('an agent.question 1.3', () => {
     });
   });
 });
+
+describe('an agent.question 1.3 that is closed without an answer in Dash', () => {
+  const message = AgentQuestionFixtures.messageWithLinksAndKeepDecision();
+
+  beforeEach(async () => {
+    await served.deliverAsBench([message]);
+  });
+
+  it('stores no decision when the agent withdraws it', async () => {
+    await served.deliverAsBench([
+      AgentQuestionFixtures.terminalMessage(message.id, {
+        outcome: 'withdrawn',
+      }),
+    ]);
+
+    expect((await served.questions.find(message.id))?.status).toBe('withdrawn');
+    expect(served.missionNotes.size()).toBe(0);
+  });
+
+  it('stores no decision when the session ends and cancels it', async () => {
+    await served.questions.close(message.id, 'cancelled', null);
+
+    expect(served.missionNotes.size()).toBe(0);
+  });
+
+  it('stores no decision when an agent.answer says refused', async () => {
+    const response = await served.deliverAsBench([
+      AgentQuestionFixtures.terminalMessage(message.id, {
+        outcome: 'refused',
+        issues: [],
+      }),
+    ]);
+
+    expect(response.body).toMatchObject({
+      results: [{ outcome: 'invalid', reason: 'malformed' }],
+    });
+    expect(served.missionNotes.size()).toBe(0);
+  });
+});

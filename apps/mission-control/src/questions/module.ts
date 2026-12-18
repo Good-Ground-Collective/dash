@@ -92,7 +92,7 @@ const questionsModulePropsSchema = z.object({
   links: z.custom<Pick<AgentQuestionLinkRepository, 'findLinked'>>(),
   items: z.custom<Pick<NeedsYouItemRepository, 'findAgentItem'>>(),
   settlement: z.custom<AgentQuestionSettlementRepository>(),
-  notes: z.custom<MemoryModule['notes']>(),
+  memory: z.custom<Pick<MemoryModule, 'notes' | 'decisions'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   artifacts: z.custom<Artifacts>(),
   artifactComments:
@@ -131,8 +131,7 @@ const questionsModulePropsSchema = z.object({
  * and the same forwarder key fetches the answer from `GET /api/agents/:reporterName/mailbox/answers`
  * and acknowledges it at `POST /api/agents/:reporterName/mailbox/answers/ack`. The same key also fetches
  * everything waiting for its agents, answers, `artifact.status` verdicts and `artifact.comment` comments, from
- * `GET /api/agents/:reporterName/inbox` and acknowledges it at `POST /api/agents/:reporterName/inbox/ack`.
- * Mission notes sent through the same route go to the memory module's note intake. A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
+ * `GET /api/agents/:reporterName/inbox` and acknowledges it at `POST /api/agents/:reporterName/inbox/ack`. Mission notes sent through the same route go to the memory module's note intake. A version of an artifact accepted for the owner, with no question attached to the artifact, opens a quiet Needs you card, and a question that names the artifact closes it.
  */
 export class QuestionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -169,7 +168,7 @@ export class QuestionsModule implements HttpModule {
         closing: props.closing,
         announcements,
         artifactGate,
-        notes: props.notes,
+        notes: props.memory.notes,
         artifactIntake: QuestionsModule.artifactIntake({
           props,
           verdicts: this.artifactVerdicts,
@@ -185,15 +184,15 @@ export class QuestionsModule implements HttpModule {
         settlement: props.settlement,
         principals: props.principals,
         liveEvents: props.liveEvents,
+        decisions: props.memory.decisions,
       }),
       identity: props.identity,
     });
-    const questionRoutes = QuestionsModule.questionRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
       QuestionsModule.inboxRoutes({ props, handoff }).register(app);
       answerRoutes.register(app);
-      questionRoutes.register(app);
+      QuestionsModule.questionRoutes(props).register(app);
     };
   }
 
@@ -207,7 +206,7 @@ export class QuestionsModule implements HttpModule {
       'artifacts' | 'comments' | 'objects' | 'renders' | 'store' | 'origin'
     >;
     webOrigin: string;
-    memory: Pick<MemoryModule, 'notes'>;
+    memory: Pick<MemoryModule, 'notes' | 'decisions'>;
   }): QuestionsModule {
     const { database } = props;
     const questions = new DrizzleAgentQuestionRepository({ database });
@@ -239,7 +238,7 @@ export class QuestionsModule implements HttpModule {
         items,
         questionItems,
       }),
-      notes: props.memory.notes,
+      memory: props.memory,
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       principals,

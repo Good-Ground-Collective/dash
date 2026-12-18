@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
@@ -93,5 +93,69 @@ describe('POST /api/needs-you/:id/answer a stale submission', () => {
     expect(fresh.body).toMatchObject({
       payload: { questionId: second.id, answers: [{ selected: ['On disk'] }] },
     });
+  });
+});
+
+describe('POST /api/needs-you/:id/answer keeping decisions', () => {
+  const kept = AgentQuestionFixtures.messageWithLinksAndKeepDecision();
+  let keptItemId: string;
+  let payload: string;
+
+  const decisions = () =>
+    served.missionNotes.listForScope({
+      ownerUserId: served.ownerId(),
+      repository: 'acme/widgets',
+      scopeKind: 'epic',
+      scopeId: '978',
+    });
+
+  beforeEach(async () => {
+    await served.deliverAsBench([kept]);
+    keptItemId = await served.itemOf(kept.id);
+    payload = AgentQuestionFixtures.answerBody(kept.id);
+  });
+
+  it('stores a decision authored by the owner, answered in Dash', async () => {
+    const response = await served.answer({ itemId: keptItemId, payload });
+
+    expect(response.statusCode).toBe(200);
+    expect(await decisions()).toMatchObject([
+      {
+        kind: 'decision',
+        fields: { choice: 'In memory' },
+        author: { kind: 'owner', answeredIn: 'dash', questionId: kept.id },
+        questionId: kept.id,
+        questionIndex: 0,
+      },
+    ]);
+  });
+
+  it('stores one decision when the same answer is sent twice', async () => {
+    await served.answer({ itemId: keptItemId, payload });
+    const again = await served.answer({ itemId: keptItemId, payload });
+
+    expect(again.statusCode).toBe(409);
+    expect(await decisions()).toHaveLength(1);
+  });
+
+  it('settles the answer when the decision cannot be stored', async () => {
+    vi.spyOn(served.missionNotes, 'insertFromQuestion').mockRejectedValue(
+      new Error('The store is down'),
+    );
+
+    const response = await served.answer({ itemId: keptItemId, payload });
+
+    expect(response.statusCode).toBe(200);
+    expect((await served.questions.find(kept.id))?.status).toBe('answered');
+    expect(await decisions()).toEqual([]);
+  });
+
+  it('stores no decision for a question without keepDecision', async () => {
+    await served.answer({
+      itemId,
+      payload: AgentQuestionFixtures.answerBody(questionId),
+    });
+
+    expect(served.missionNotes.size()).toBe(0);
   });
 });
