@@ -268,18 +268,14 @@ export class MissionControlHttpModules {
       auth,
       liveEvents,
     });
+    const memory = MemoryModule.on({ database, auth });
     const questions = QuestionsModule.on({
       database,
       auth,
       liveEvents,
       artifacts,
       webOrigin: this.config.webOrigin,
-      memory: MemoryModule.on({ database }),
-    });
-    const renderer = RendererModule.on({
-      auth,
-      artifacts,
-      verdicts: questions.artifactVerdicts,
+      memory,
     });
     return [
       new HealthModule({
@@ -308,7 +304,12 @@ export class MissionControlHttpModules {
       this.reviewPicks,
       PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
       questions,
-      renderer,
+      RendererModule.on({
+        auth,
+        artifacts,
+        verdicts: questions.artifactVerdicts,
+      }),
+      memory,
       MissionsModule.on({ database, auth, liveEvents }),
     ];
   }

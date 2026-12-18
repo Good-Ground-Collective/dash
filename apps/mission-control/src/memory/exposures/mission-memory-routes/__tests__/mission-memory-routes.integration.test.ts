@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { MemoryHarness } from '#src/memory/__tests__/support/memory-harness.ts';
+
+const query = 'repository=example%2Fwidgets&kind=epic&id=979';
+const reporterName = 'desk-bench';
+
+let served: MemoryHarness;
+let authorization: string;
+
+beforeEach(async () => {
+  served = await MemoryHarness.start();
+  authorization = await served.keyFor(bench);
+});
+
+afterEach(async () => {
+  await served.stop();
+});
+
+describe('GET /api/agents/:reporterName/missions/memory', () => {
+  it('answers the recall set with an ETag', async () => {
+    const draft = await served.keepNote('decision');
+
+    const response = await served.recall({
+      reporterName,
+      authorization,
+      query,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.etag).toMatch(/^"[0-9a-f]{32}"$/u);
+    expect(response.body).toMatchObject({
+      scope: { repository: 'example/widgets', kind: 'epic', id: '979' },
+      notes: [{ kind: 'decision', noteId: draft.id }],
+    });
+  });
+
+  it('answers 304 for a matching If-None-Match', async () => {
+    await served.keepNote('decision');
+    const first = await served.recall({ reporterName, authorization, query });
+
+    const again = await served.recall({
+      reporterName,
+      authorization,
+      query,
+      ifNoneMatch: first.etag ?? '',
+    });
+
+    expect(again).toMatchObject({ statusCode: 304, etag: first.etag });
+  });
+
+  it('answers 200 after a note changes', async () => {
+    await served.keepNote('decision');
+    const first = await served.recall({ reporterName, authorization, query });
+    await served.keepNote('handoff');
+
+    const again = await served.recall({
+      reporterName,
+      authorization,
+      query,
+      ifNoneMatch: first.etag ?? '',
+    });
+
+    expect(again.statusCode).toBe(200);
+    expect(again.etag).not.toBe(first.etag);
+  });
+});
+
+describe('GET /api/agents/:reporterName/missions/memory refusals', () => {
+  it('answers 403 without heartbeat:write', async () => {
+    const quiet = await served.keyFor({
+      kind: 'bench',
+      name: 'Quiet Mac',
+      description: 'A bench that cannot report',
+      benchId: 'quiet-mac',
+      scopes: ['telemetry:write'],
+    });
+
+    const response = await served.recall({
+      reporterName: 'quiet-mac',
+      authorization: quiet,
+      query,
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('answers 400 without kind or id', async () => {
+    const answers = await Promise.all(
+      ['id=979', 'kind=epic', 'kind=epic&id=%20'].map((missing) =>
+        served.recall({ reporterName, authorization, query: missing }),
+      ),
+    );
+
+    expect(answers.map(({ statusCode }) => statusCode)).toEqual([
+      400, 400, 400,
+    ]);
+  });
+});

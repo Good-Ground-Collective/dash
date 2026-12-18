@@ -1,4 +1,7 @@
-import { missionObservationsPerTicket } from '@good-ground-collective/agentic-communication-standards';
+import {
+  type MissionScopeKeyValue,
+  missionObservationsPerTicket,
+} from '@good-ground-collective/agentic-communication-standards';
 
 import type {
   MissionNoteDraft,
@@ -94,6 +97,31 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
       .toSorted(
         (left, right) =>
           left.writtenAt.getTime() - right.writtenAt.getTime() ||
+          left.id.localeCompare(right.id),
+      )
+      .map((note) => structuredClone(note));
+  }
+
+  async currentFor(props: {
+    ownerUserId: string;
+    scopes: readonly MissionScopeKeyValue[];
+  }): Promise<MissionNoteRecord[]> {
+    return [...this.stored.values()]
+      .filter(
+        (note) =>
+          note.ownerUserId === props.ownerUserId &&
+          props.scopes.some(
+            (scope) =>
+              note.repository === scope.repository &&
+              note.scopeKind === scope.kind &&
+              note.scopeId === scope.id,
+          ) &&
+          note.replacedBy === null &&
+          !(note.kind === 'problem' && note.fields['fixed'] === true),
+      )
+      .toSorted(
+        (left, right) =>
+          right.writtenAt.getTime() - left.writtenAt.getTime() ||
           left.id.localeCompare(right.id),
       )
       .map((note) => structuredClone(note));
