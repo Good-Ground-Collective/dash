@@ -33,8 +33,12 @@ export const missionMemory = new ContractDefinition({
           kind: z.literal('decision'),
           question: fields.question,
           choice: fields.choice,
-          reason: fields.reason,
-          replaces: fields.replaces,
+          reason: fields.reason.describe(
+            'Omitted when the decision gave no reason.',
+          ),
+          replaces: fields.replaces.describe(
+            'Omitted when the note replaces none.',
+          ),
         }),
         z.object({
           ...storedNote,
@@ -43,7 +47,9 @@ export const missionMemory = new ContractDefinition({
           tried: fields.tried,
           fixed: fields.fixed,
           area: fields.area,
-          replaces: fields.replaces,
+          replaces: fields.replaces.describe(
+            'Omitted when the note replaces none.',
+          ),
         }),
         z.object({
           ...storedNote,

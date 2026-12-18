@@ -43,6 +43,14 @@ export {
   missionOwnerChannels,
 } from '#src/contracts/mission-memory/mission-note-authors.js';
 export {
+  type RefusedNote,
+  refusalIssueLimit,
+  refusalIssues,
+  refusalReason,
+  refusalTextLimit,
+  refusedNote,
+} from '#src/contracts/mission-memory/refused-note.js';
+export {
   type SubagentStatus,
   subagentHarnesses,
   subagentStatus,
@@ -57,10 +65,12 @@ export {
   codeReviewValidator,
   evidenceManifestValidator,
   missionMemoryValidator,
+  refusedNoteValidator,
   subagentStatusValidator,
   validateCodeReview,
   validateCodeReviewTransport,
   validateEvidenceManifest,
   validateMissionMemory,
+  validateRefusedNote,
   validateSubagentStatus,
 } from '#src/contracts/validators.js';

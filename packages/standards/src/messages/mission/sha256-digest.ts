@@ -99,30 +99,27 @@ export class Sha256Digest {
   }
 
   private static mixRound(work: Uint32Array, addend: number): void {
-    const [a, b, c, d, e, f, g, h] = Array.from(work);
+    const a = Sha256Digest.at(work, 0);
+    const b = Sha256Digest.at(work, 1);
+    const c = Sha256Digest.at(work, 2);
+    const d = Sha256Digest.at(work, 3);
+    const e = Sha256Digest.at(work, 4);
+    const f = Sha256Digest.at(work, 5);
+    const g = Sha256Digest.at(work, 6);
+    const h = Sha256Digest.at(work, 7);
     const sumE =
-      Sha256Digest.rotate(e ?? 0, 6) ^
-      Sha256Digest.rotate(e ?? 0, 11) ^
-      Sha256Digest.rotate(e ?? 0, 25);
-    const choice = ((e ?? 0) & (f ?? 0)) ^ (~(e ?? 0) & (g ?? 0));
-    const first = (h ?? 0) + sumE + choice + addend;
+      Sha256Digest.rotate(e, 6) ^
+      Sha256Digest.rotate(e, 11) ^
+      Sha256Digest.rotate(e, 25);
+    const choice = (e & f) ^ (~e & g);
+    const first = h + sumE + choice + addend;
     const sumA =
-      Sha256Digest.rotate(a ?? 0, 2) ^
-      Sha256Digest.rotate(a ?? 0, 13) ^
-      Sha256Digest.rotate(a ?? 0, 22);
-    const majority =
-      ((a ?? 0) & (b ?? 0)) ^ ((a ?? 0) & (c ?? 0)) ^ ((b ?? 0) & (c ?? 0));
+      Sha256Digest.rotate(a, 2) ^
+      Sha256Digest.rotate(a, 13) ^
+      Sha256Digest.rotate(a, 22);
+    const majority = (a & b) ^ (a & c) ^ (b & c);
 
-    work.set([
-      first + sumA + majority,
-      a ?? 0,
-      b ?? 0,
-      c ?? 0,
-      (d ?? 0) + first,
-      e ?? 0,
-      f ?? 0,
-      g ?? 0,
-    ]);
+    work.set([first + sumA + majority, a, b, c, d + first, e, f, g]);
   }
 
   private static at(array: Uint32Array, index: number): number {

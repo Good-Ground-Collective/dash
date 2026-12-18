@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import {
+  refusalIssues,
+  refusalReason,
+} from '#src/contracts/mission-memory/refused-note.js';
 import { missionNoteFields as fields } from '#src/messages/mission/mission-note-fields.js';
 import { missionNoteKinds } from '#src/messages/mission/mission-vocabulary.js';
 import { ToolDefinition } from '#src/tools/tool-definition.js';
@@ -41,14 +45,10 @@ export const remember = new ToolDefinition({
         '`saved` when the note is filed. `refused` when Mission Control would not take it, with the `reason`. `queued` when it waits to be sent.',
       ),
     noteId: z.uuid().describe('The id the note has, or would have had.'),
-    reason: z
-      .string()
-      .max(500)
+    reason: refusalReason
       .optional()
       .describe('Set when `status` is `refused`; why.'),
-    issues: z
-      .array(z.string().max(500))
-      .max(50)
+    issues: refusalIssues
       .optional()
       .describe('Set when `status` is `refused`; every problem found.'),
   }),

@@ -33,17 +33,15 @@ const cases = z
   );
 
 describe('MissionScopeKey', () => {
-  it('matches the shared cases', () => {
+  it('has shared cases', () => {
     expect(cases.length).toBeGreaterThan(0);
+  });
 
-    for (const { description, kind, id, repository, key, fileName } of cases) {
-      const got = MissionScopeKey.of({ kind, id, repository });
+  it.each(cases)('$description', ({ kind, id, repository, key, fileName }) => {
+    const got = MissionScopeKey.of({ kind, id, repository });
 
-      expect(got, description).toEqual(key);
-      expect(got && `${MissionScopeKey.name(got)}.json`, description).toBe(
-        fileName,
-      );
-    }
+    expect(got).toEqual(key);
+    expect(got && `${MissionScopeKey.name(got)}.json`).toBe(fileName);
   });
 
   it('names a key by its kind and a hash of its parts', () => {

@@ -43,3 +43,13 @@ func TestMissionScopeKeyMatchesTheSharedCases(t *testing.T) {
 		})
 	}
 }
+
+func TestMissionScopeKeyOfRefusesAnUnknownKind(t *testing.T) {
+	for _, kind := range []string{"", "Epic", "INITIATIVE", "project"} {
+		t.Run(kind, func(t *testing.T) {
+			if key, ok := MissionScopeKeyOf(kind, "12", "acme/api"); ok {
+				t.Errorf("MissionScopeKeyOf(%q, \"12\", \"acme/api\") = %+v, want no key", kind, key)
+			}
+		})
+	}
+}

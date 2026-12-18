@@ -27,20 +27,15 @@ export type MissionScopeReference = {
 const ownerOrRepository = '[A-Za-z0-9_.-]+';
 const githubIssueUrl = new RegExp(
   `^https?://github\\.com/(${ownerOrRepository})/(${ownerOrRepository})/issues/(\\d+)(?:[/?#]|$)`,
-  'i',
 );
 const githubProjectUrl = new RegExp(
   `^https?://github\\.com/(?:orgs|users)/(${ownerOrRepository})/projects/(\\d+)(?:[/?#]|$)`,
-  'i',
 );
-const jiraBrowseUrl = /^https?:\/\/[^/]+\/browse\/([^/?#]+)(?:[/?#]|$)/i;
+const jiraBrowseUrl = /^https?:\/\/[^/]+\/browse\/([^/?#]+)(?:[/?#]|$)/;
 const qualifiedIssue = new RegExp(
   `^(${ownerOrRepository})/(${ownerOrRepository})#(\\d+)$`,
 );
-const qualifiedProject = new RegExp(
-  `^(${ownerOrRepository})/projects/(\\d+)$`,
-  'i',
-);
+const qualifiedProject = new RegExp(`^(${ownerOrRepository})/projects/(\\d+)$`);
 const bareNumber = /^\d+$/;
 
 /**
@@ -48,7 +43,7 @@ const bareNumber = /^\d+$/;
  * daemon file notes under, so all of them find the same notes. An epic is filed under its
  * repository and issue number. An initiative is a GitHub Project, which belongs to an owner,
  * so its repository is the owner. Anything else, such as a Jira key, has no repository and is
- * upper-cased. Trimming and case changes touch ASCII only, so both languages agree. The Go twin, `MissionScopeKeyOf`, reads the same `fixtures/mission-scope-keys/cases.json`.
+ * upper-cased. Trimming and case changes touch ASCII only, and the patterns match the ASCII-lowercased id, so both languages agree. The Go twin, `MissionScopeKeyOf`, reads the same `fixtures/mission-scope-keys/cases.json`.
  */
 export class MissionScopeKey {
   /** The key for a reference, or null when its id is empty. */
@@ -80,7 +75,7 @@ export class MissionScopeKey {
   }
 
   private static placeEpic(id: string, repository: string): MissionScopePlace {
-    const url = githubIssueUrl.exec(id);
+    const url = githubIssueUrl.exec(MissionScopeKey.lower(id));
     const qualified = qualifiedIssue.exec(id);
 
     if (url?.[1] !== undefined && url[2] !== undefined) {
@@ -106,8 +101,9 @@ export class MissionScopeKey {
     id: string,
     repository: string,
   ): MissionScopePlace {
-    const url = githubProjectUrl.exec(id);
-    const project = qualifiedProject.exec(id);
+    const lowered = MissionScopeKey.lower(id);
+    const url = githubProjectUrl.exec(lowered);
+    const project = qualifiedProject.exec(lowered);
     const qualified = qualifiedIssue.exec(id);
 
     if (url?.[1] !== undefined) {
@@ -133,7 +129,7 @@ export class MissionScopeKey {
   }
 
   private static placeTrackerKey(id: string): MissionScopePlace {
-    const browse = jiraBrowseUrl.exec(id);
+    const browse = jiraBrowseUrl.exec(MissionScopeKey.lower(id));
 
     return { repository: '', id: MissionScopeKey.upper(browse?.[1] ?? id) };
   }

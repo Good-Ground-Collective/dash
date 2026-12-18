@@ -194,5 +194,17 @@
     "repository": "",
     "key": null,
     "fileName": null
+  },
+  {
+    "description": "a Kelvin sign in a GitHub issue URL does not fold into the owner",
+    "kind": "epic",
+    "id": "https://github.com/Kcme/api/issues/12",
+    "repository": "",
+    "key": {
+      "repository": "",
+      "kind": "epic",
+      "id": "HTTPS://GITHUB.COM/KCME/API/ISSUES/12"
+    },
+    "fileName": "epic-31e51e49a696ccef740c24f495fa6dc0cf78f6d252bdfc609639fcd338c440ae.json"
   }
 ]

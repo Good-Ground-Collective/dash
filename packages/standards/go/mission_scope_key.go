@@ -18,11 +18,11 @@ type MissionScopeKey struct {
 const ownerOrRepository = `[A-Za-z0-9_.-]+`
 
 var (
-	githubIssueURL   = regexp.MustCompile(`(?i)^https?://github\.com/(` + ownerOrRepository + `)/(` + ownerOrRepository + `)/issues/(\d+)(?:[/?#]|$)`)
-	githubProjectURL = regexp.MustCompile(`(?i)^https?://github\.com/(?:orgs|users)/(` + ownerOrRepository + `)/projects/(\d+)(?:[/?#]|$)`)
-	jiraBrowseURL    = regexp.MustCompile(`(?i)^https?://[^/]+/browse/([^/?#]+)(?:[/?#]|$)`)
+	githubIssueURL   = regexp.MustCompile(`^https?://github\.com/(` + ownerOrRepository + `)/(` + ownerOrRepository + `)/issues/(\d+)(?:[/?#]|$)`)
+	githubProjectURL = regexp.MustCompile(`^https?://github\.com/(?:orgs|users)/(` + ownerOrRepository + `)/projects/(\d+)(?:[/?#]|$)`)
+	jiraBrowseURL    = regexp.MustCompile(`^https?://[^/]+/browse/([^/?#]+)(?:[/?#]|$)`)
 	qualifiedIssue   = regexp.MustCompile(`^(` + ownerOrRepository + `)/(` + ownerOrRepository + `)#(\d+)$`)
-	qualifiedProject = regexp.MustCompile(`(?i)^(` + ownerOrRepository + `)/projects/(\d+)$`)
+	qualifiedProject = regexp.MustCompile(`^(` + ownerOrRepository + `)/projects/(\d+)$`)
 	bareNumber       = regexp.MustCompile(`^\d+$`)
 )
 
@@ -31,9 +31,11 @@ var (
 // under its repository and issue number. An initiative is a GitHub Project,
 // which belongs to an owner, so its repository is the owner. Anything else,
 // such as a Jira key, has no repository and is upper-cased. Trimming and case
-// changes touch ASCII only. The TypeScript twin, MissionScopeKey in
+// changes touch ASCII only, and the patterns match the ASCII-lowercased id so no
+// non-ASCII letter folds into [A-Za-z]. The TypeScript twin, MissionScopeKey in
 // mission-scope-key.ts, follows the same rules, and both read
 // fixtures/mission-scope-keys/cases.json.
+// The kind must be "epic" or "initiative"; any other kind reports false.
 func MissionScopeKeyOf(kind, id, repository string) (MissionScopeKey, bool) {
 	id = strings.Trim(id, " \t\n\r")
 	repository = asciiLower(strings.Trim(repository, " \t\n\r"))
@@ -42,10 +44,13 @@ func MissionScopeKeyOf(kind, id, repository string) (MissionScopeKey, bool) {
 	}
 
 	key := MissionScopeKey{Kind: kind}
-	if kind == "epic" {
+	switch kind {
+	case "epic":
 		key.Repository, key.ID = placeEpic(id, repository)
-	} else {
+	case "initiative":
 		key.Repository, key.ID = placeInitiative(id, repository)
+	default:
+		return MissionScopeKey{}, false
 	}
 
 	return key, true
@@ -60,7 +65,8 @@ func (k MissionScopeKey) Name() string {
 }
 
 func placeEpic(id, repository string) (string, string) {
-	if match := githubIssueURL.FindStringSubmatch(id); match != nil {
+	lowered := asciiLower(id)
+	if match := githubIssueURL.FindStringSubmatch(lowered); match != nil {
 		return asciiLower(match[1] + "/" + match[2]), match[3]
 	}
 	if match := qualifiedIssue.FindStringSubmatch(id); match != nil {
@@ -74,10 +80,11 @@ func placeEpic(id, repository string) (string, string) {
 }
 
 func placeInitiative(id, repository string) (string, string) {
-	if match := githubProjectURL.FindStringSubmatch(id); match != nil {
+	lowered := asciiLower(id)
+	if match := githubProjectURL.FindStringSubmatch(lowered); match != nil {
 		return asciiLower(match[1]), match[2]
 	}
-	if match := qualifiedProject.FindStringSubmatch(id); match != nil {
+	if match := qualifiedProject.FindStringSubmatch(lowered); match != nil {
 		return asciiLower(match[1]), match[2]
 	}
 	if match := qualifiedIssue.FindStringSubmatch(id); match != nil {
@@ -93,7 +100,7 @@ func placeInitiative(id, repository string) (string, string) {
 }
 
 func placeTrackerKey(id string) (string, string) {
-	if match := jiraBrowseURL.FindStringSubmatch(id); match != nil {
+	if match := jiraBrowseURL.FindStringSubmatch(asciiLower(id)); match != nil {
 		id = match[1]
 	}
 

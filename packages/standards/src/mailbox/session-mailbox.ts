@@ -106,7 +106,7 @@ export class SessionMailbox {
     );
   }
 
-  /** The record Mission Control's refusal of one note is written to, a dot-file in `notes/` so nothing reads it as a note. It holds `{ noteId, reason, issues }`. */
+  /** The record Mission Control's refusal of one note is written to, a dot-file in `notes/` so nothing reads it as a note. It holds a `refused-note` contract record, `{ noteId, reason, issues }`. */
   refusedNoteFile(noteId: string): string {
     return path.join(
       this.sessionDirectory,

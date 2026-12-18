@@ -548,7 +548,7 @@ Mission memory is the notes the agents of a mission leave for each other. Four m
 
 A decision from an agent has no "decided by" field: only Mission Control records the owner's decisions, from answered questions. `area` is open, with `missionProblemAreas` as the known values.
 
-Each text field holds at most `missionNoteTextLimit` (500) characters, and the text fields of one note hold that many together. The schema can't state the second rule, so `MissionNoteText.length(note)` adds them up in code units, as JavaScript counts a string, and `MissionNoteText.tooLong(note)` is true past the limit. Mission Control enforces it, and `missionObservationsPerTicket` (3).
+Each text field holds at most `missionNoteTextLimit` (500) characters, and the text fields of one note hold that many together. The schema can't state the second rule, so `MissionNoteText.length(note)` adds them up in code units, as JavaScript counts a string, and `MissionNoteText.tooLong(note)` is true past the limit. Mission Control enforces it, and keeps at most `missionObservationsPerTicket` (3) observations per ticket.
 
 **The scope key.** `MissionScopeKey.of({ kind, id, repository })` turns an epic or initiative reference into the `{ repository, kind, id }` notes are filed under, or `null` for an empty id. `MissionScopeKey.name(key)` is `<kind>-<sha256 hex of "<repository>\n<kind>\n<id>">`, and the bench stores a mission's recall set as `<name>.json`. The Go twin is `MissionScopeKeyOf` with `MissionScopeKey.Name()`. Both read `fixtures/mission-scope-keys/cases.json`, one case per rule:
 
@@ -562,7 +562,7 @@ Each text field holds at most `missionNoteTextLimit` (500) characters, and the t
 
 The tools `remember` and `recall` write and read notes (see [Tools](#tools)). `recall` returns a `mission-memory` contract: `{ scope, notes }`, each note with its `noteId`, `kind`, the `scope` key it is filed under, `ticket`, `writtenAt`, `editedAt`, an `author` and the kind's own fields. An author is an agent (`reporterName`, `harness`, `sessionId`, `agentId`, `agentType`) or the owner (`answeredIn` `dash` or `terminal`, and the `questionId`). `MissionNoteAuthors.label(author)` names an author the same way everywhere: `<agentType or "agent"> on <reporterName>`, `the owner, in Dash` or `the owner, in the terminal`.
 
-When Mission Control refuses a note, the session's mailbox keeps the reason in `notes/.<noteId>.refused.json` as `{ noteId, reason, issues }`.
+When Mission Control refuses a note, the session's mailbox keeps the reason in `notes/.<noteId>.refused.json` as `{ noteId, reason, issues }`, the `refused-note` contract (`refusedNote`, `validateRefusedNote`, `schemas/contracts/refused-note.v1.json`). The Node relay and the Go bench daemon write that shape, and the `remember` tool reads the file through `validateRefusedNote`. `reason` and `issues` carry the same limits as the `remember` output.
 
 ## Adding a message
 
@@ -717,6 +717,7 @@ if (result.ok) {
 | Code review transport | `codeReviewTransport` | `validateCodeReviewTransport` | `schemas/contracts/code-review-transport.v1.json` | The model-facing superset of the review, with the fields that depend on a finding's type or a prior finding's status optional. It authorizes nothing until checked against `code-review`. |
 | Sub-agent status      | `subagentStatus`      | `validateSubagentStatus`      | `schemas/contracts/subagent-status.v1.json`       | The record the plugin's hooks keep for one sub-agent run. Readers ignore unknown fields.                                                                                                  |
 | Evidence manifest     | `evidenceManifest`    | `validateEvidenceManifest`    | `schemas/contracts/evidence-manifest.v1.json`     | The `manifest.json` the QA lane's capture skill writes. Readers ignore unknown fields.                                                                                                    |
+| Refused note          | `refusedNote`         | `validateRefusedNote`         | `schemas/contracts/refused-note.v1.json`          | The record of a note Mission Control refused. See [Mission memory](#mission-memory).                                                                                                      |
 | Mission memory        | `missionMemory`       | `validateMissionMemory`       | `schemas/contracts/mission-memory.v1.json`        | The notes kept for one mission, which `recall` returns. See [Mission memory](#mission-memory).                                                                                            |
 
 A validator returns `{ ok: true, value }` or `{ ok: false, problems }`, each problem naming the dotted `path` of the field at fault, and never throws. The JSON Schema files are generated into `schemas/contracts/<name>.v<major>.json` and resolve through the `./schemas/*` export. Contract schemas do not generate Go types: `scripts/generate-go.sh` reads `schemas/*.json` only, and `fixtures/contracts/` is skipped by the Go fixture test.

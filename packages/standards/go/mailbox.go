@@ -124,7 +124,8 @@ func RefusedArtifactFile(sessionDirectory, artifactID string, version int) (stri
 
 // RefusedNoteFile is the record of Mission Control's refusal of one note, a
 // dot-file in the notes folder so nothing reads it as a note. It holds
-// `{ noteId, reason, issues }`.
+// `{ noteId, reason, issues }`, the `refused-note` contract defined by
+// schemas/contracts/refused-note.v1.json.
 func RefusedNoteFile(sessionDirectory, noteID string) (string, error) {
 	if !fileIDPattern.MatchString(noteID) {
 		return "", fmt.Errorf("%w: note id %q", ErrInvalidMailboxID, noteID)
