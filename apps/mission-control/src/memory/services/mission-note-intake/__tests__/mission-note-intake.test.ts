@@ -205,7 +205,7 @@ describe('StoredMissionNoteIntake limiting observations', () => {
     expect(notes.size()).toBe(3);
   });
 
-  it('answers observation-limit for the scope when the ticket is a bare number no ticket can be placed from', async () => {
+  it('answers observation-limit for the scope when the ticket is a bare #12 Dash cannot place', async () => {
     const observation = () =>
       MissionNoteFixtures.observation({ ticket: '#12' });
     for (let count = 0; count < 3; count += 1) {
