@@ -1,0 +1,7 @@
+{
+  "kind": "decision",
+  "question": "Which store holds the notes?",
+  "choice": "Mission Control keeps them.",
+  "reason": "Every part talks to it.",
+  "ticket": "DASH-12"
+}

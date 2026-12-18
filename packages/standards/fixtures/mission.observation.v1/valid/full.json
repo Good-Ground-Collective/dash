@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.observation",
+  "id": "3a7c1e52-9d4b-4f68-a0b2-5c8e7d9f1a23",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "session-1",
+    "harness": "claude-code",
+    "scope": {
+      "kind": "epic",
+      "id": "979"
+    },
+    "agentId": "agent-7",
+    "agentType": "code-reviewer",
+    "repository": "good-ground-collective/dash",
+    "ticket": "Good-Ground-Collective/dash#1018",
+    "note": "The daemon restarts after a config change.",
+    "usefulWhen": "Debugging a missing recall set."
+  }
+}

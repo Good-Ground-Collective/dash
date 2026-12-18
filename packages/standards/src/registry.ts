@@ -13,6 +13,12 @@ import { benchInfo } from '#src/messages/bench-info.js';
 import { benchMetrics } from '#src/messages/bench-metrics.js';
 import { benchProcesses } from '#src/messages/bench-processes.js';
 import { examplePing } from '#src/messages/example.js';
+import {
+  missionDecision,
+  missionHandoff,
+  missionObservation,
+  missionProblem,
+} from '#src/messages/mission/mission-notes.js';
 import { missionStatus } from '#src/messages/mission/mission-status.js';
 
 /** Every message kind with its current schema and version. The JSON Schema generator walks this list. */
@@ -26,6 +32,10 @@ export const messageRegistry = [
   artifactComment,
   artifactStatus,
   missionStatus,
+  missionDecision,
+  missionProblem,
+  missionObservation,
+  missionHandoff,
   benchInfo,
   benchMetrics,
   benchProcesses,

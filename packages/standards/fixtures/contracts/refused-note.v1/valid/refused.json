@@ -1,0 +1,5 @@
+{
+  "noteId": "5d2c1a40-8b7e-4f3a-9c61-2e0f4a7b8d13",
+  "reason": "The note is too long.",
+  "issues": ["The text fields add up to 612 characters; the limit is 500."]
+}

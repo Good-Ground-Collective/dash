@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "issues": {
+      "description": "Set when `status` is `refused`; every problem found.",
+      "items": { "maxLength": 500, "type": "string" },
+      "maxItems": 50,
+      "type": "array"
+    },
+    "noteId": {
+      "description": "The id the note has, or would have had.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Set when `status` is `refused`; why.",
+      "maxLength": 500,
+      "type": "string"
+    },
+    "status": {
+      "description": "`saved` when the note is filed. `refused` when Mission Control would not take it, with the `reason`. `queued` when it waits to be sent.",
+      "enum": ["saved", "refused", "queued"],
+      "type": "string"
+    }
+  },
+  "required": ["status", "noteId"],
+  "type": "object"
+}

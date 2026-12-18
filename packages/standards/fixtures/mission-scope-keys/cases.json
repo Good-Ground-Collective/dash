@@ -1,0 +1,210 @@
+[
+  {
+    "description": "an epic written as owner/repo#N",
+    "kind": "epic",
+    "id": "Acme/Api#12",
+    "repository": "",
+    "key": {
+      "repository": "acme/api",
+      "kind": "epic",
+      "id": "12"
+    },
+    "fileName": "epic-9810da6a4b7d99dc12fb2781ae5759c900b9a6defcd09651c16c97b51226ef75.json"
+  },
+  {
+    "description": "a GitHub issue URL",
+    "kind": "epic",
+    "id": "https://github.com/Acme/Api/issues/12",
+    "repository": "other/repo",
+    "key": {
+      "repository": "acme/api",
+      "kind": "epic",
+      "id": "12"
+    },
+    "fileName": "epic-9810da6a4b7d99dc12fb2781ae5759c900b9a6defcd09651c16c97b51226ef75.json"
+  },
+  {
+    "description": "a GitHub issue URL with a fragment",
+    "kind": "epic",
+    "id": "https://github.com/acme/api/issues/12#issuecomment-5",
+    "repository": "",
+    "key": {
+      "repository": "acme/api",
+      "kind": "epic",
+      "id": "12"
+    },
+    "fileName": "epic-9810da6a4b7d99dc12fb2781ae5759c900b9a6defcd09651c16c97b51226ef75.json"
+  },
+  {
+    "description": "a bare epic number keeps the given repository",
+    "kind": "epic",
+    "id": "12",
+    "repository": "Acme/Api",
+    "key": {
+      "repository": "acme/api",
+      "kind": "epic",
+      "id": "12"
+    },
+    "fileName": "epic-9810da6a4b7d99dc12fb2781ae5759c900b9a6defcd09651c16c97b51226ef75.json"
+  },
+  {
+    "description": "a bare epic number with no repository",
+    "kind": "epic",
+    "id": "12",
+    "repository": "",
+    "key": {
+      "repository": "",
+      "kind": "epic",
+      "id": "12"
+    },
+    "fileName": "epic-c47706f760b438f4f1ab92a3ce3be29525db3babe677f6a84ec03cc7f255078a.json"
+  },
+  {
+    "description": "an initiative written as owner/projects/N",
+    "kind": "initiative",
+    "id": "Acme/projects/3",
+    "repository": "other/repo",
+    "key": {
+      "repository": "acme",
+      "kind": "initiative",
+      "id": "3"
+    },
+    "fileName": "initiative-12f10fa8fb60fd87bfab4e1a29f89fdff1870371c418a8189c8b19eaff60ec11.json"
+  },
+  {
+    "description": "a GitHub organization Project URL",
+    "kind": "initiative",
+    "id": "https://github.com/orgs/Acme/projects/3/views/1",
+    "repository": "",
+    "key": {
+      "repository": "acme",
+      "kind": "initiative",
+      "id": "3"
+    },
+    "fileName": "initiative-12f10fa8fb60fd87bfab4e1a29f89fdff1870371c418a8189c8b19eaff60ec11.json"
+  },
+  {
+    "description": "a GitHub user Project URL",
+    "kind": "initiative",
+    "id": "https://github.com/users/ada/projects/7",
+    "repository": "",
+    "key": {
+      "repository": "ada",
+      "kind": "initiative",
+      "id": "7"
+    },
+    "fileName": "initiative-9764383d6e9ac2a83543c382857167712b56bf159ee203f52f7409d2e20cb6be.json"
+  },
+  {
+    "description": "a bare initiative number gives the owner of the repository",
+    "kind": "initiative",
+    "id": "3",
+    "repository": "Acme/Api",
+    "key": {
+      "repository": "acme",
+      "kind": "initiative",
+      "id": "3"
+    },
+    "fileName": "initiative-12f10fa8fb60fd87bfab4e1a29f89fdff1870371c418a8189c8b19eaff60ec11.json"
+  },
+  {
+    "description": "a bare initiative number with no repository",
+    "kind": "initiative",
+    "id": "3",
+    "repository": "",
+    "key": {
+      "repository": "",
+      "kind": "initiative",
+      "id": "3"
+    },
+    "fileName": "initiative-ec98e03d533108261c72dfd615b11f81ed97ee50df5a7105ffd5c65c67859d92.json"
+  },
+  {
+    "description": "an initiative written as owner/repo#N, the older hook form",
+    "kind": "initiative",
+    "id": "Acme/api#3",
+    "repository": "other/repo",
+    "key": {
+      "repository": "acme",
+      "kind": "initiative",
+      "id": "3"
+    },
+    "fileName": "initiative-12f10fa8fb60fd87bfab4e1a29f89fdff1870371c418a8189c8b19eaff60ec11.json"
+  },
+  {
+    "description": "a Jira epic key is upper-cased",
+    "kind": "epic",
+    "id": "dash-12",
+    "repository": "Acme/Api",
+    "key": {
+      "repository": "",
+      "kind": "epic",
+      "id": "DASH-12"
+    },
+    "fileName": "epic-d3d2601a54a4d3f274370a38149139389bcc2c06611a0c170d8ee195f5ae6251.json"
+  },
+  {
+    "description": "a Jira browse URL",
+    "kind": "epic",
+    "id": "https://acme.atlassian.net/browse/dash-12",
+    "repository": "",
+    "key": {
+      "repository": "",
+      "kind": "epic",
+      "id": "DASH-12"
+    },
+    "fileName": "epic-d3d2601a54a4d3f274370a38149139389bcc2c06611a0c170d8ee195f5ae6251.json"
+  },
+  {
+    "description": "a Jira initiative key",
+    "kind": "initiative",
+    "id": "plat-4",
+    "repository": "",
+    "key": {
+      "repository": "",
+      "kind": "initiative",
+      "id": "PLAT-4"
+    },
+    "fileName": "initiative-9482d7eba43b53ce7bc5b3483428cf84735e8b615ba9fb5cf6770fe515db9663.json"
+  },
+  {
+    "description": "surrounding whitespace is dropped",
+    "kind": "epic",
+    "id": "  12\n",
+    "repository": "Acme/Api ",
+    "key": {
+      "repository": "acme/api",
+      "kind": "epic",
+      "id": "12"
+    },
+    "fileName": "epic-9810da6a4b7d99dc12fb2781ae5759c900b9a6defcd09651c16c97b51226ef75.json"
+  },
+  {
+    "description": "an empty id has no key",
+    "kind": "epic",
+    "id": "",
+    "repository": "Acme/Api",
+    "key": null,
+    "fileName": null
+  },
+  {
+    "description": "a blank id has no key",
+    "kind": "initiative",
+    "id": "  ",
+    "repository": "",
+    "key": null,
+    "fileName": null
+  },
+  {
+    "description": "a Kelvin sign in a GitHub issue URL does not fold into the owner",
+    "kind": "epic",
+    "id": "https://github.com/Kcme/api/issues/12",
+    "repository": "",
+    "key": {
+      "repository": "",
+      "kind": "epic",
+      "id": "HTTPS://GITHUB.COM/KCME/API/ISSUES/12"
+    },
+    "fileName": "epic-31e51e49a696ccef740c24f495fa6dc0cf78f6d252bdfc609639fcd338c440ae.json"
+  }
+]

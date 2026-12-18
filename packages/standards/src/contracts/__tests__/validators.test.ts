@@ -6,12 +6,16 @@ import { contractDocumentSchema } from '#src/contracts/contract-document.js';
 import { codeReview } from '#src/contracts/code-review/code-review.js';
 import { codeReviewTransport } from '#src/contracts/code-review/code-review-transport.js';
 import { evidenceManifest } from '#src/contracts/evidence-manifest.js';
+import { missionMemory } from '#src/contracts/mission-memory/mission-memory.js';
+import { refusedNote } from '#src/contracts/mission-memory/refused-note.js';
 import { contractRegistry } from '#src/contracts/registry.js';
 import { subagentStatus } from '#src/contracts/subagent-status.js';
 import {
   validateCodeReview,
   validateCodeReviewTransport,
   validateEvidenceManifest,
+  validateMissionMemory,
+  validateRefusedNote,
   validateSubagentStatus,
 } from '#src/contracts/validators.js';
 
@@ -23,6 +27,8 @@ const validators = new Map<
   [codeReviewTransport.name, validateCodeReviewTransport],
   [subagentStatus.name, validateSubagentStatus],
   [evidenceManifest.name, validateEvidenceManifest],
+  [missionMemory.name, validateMissionMemory],
+  [refusedNote.name, validateRefusedNote],
 ]);
 
 describe('contract registry', () => {
@@ -32,6 +38,8 @@ describe('contract registry', () => {
       'code-review-transport',
       'subagent-status',
       'evidence-manifest',
+      'mission-memory',
+      'refused-note',
     ]);
     expect(contractRegistry.every(({ version }) => version === '1.0')).toBe(
       true,

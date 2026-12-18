@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "mission.observation", "type": "string" },
+    "payload": {
+      "properties": {
+        "agentId": {
+          "description": "The sub-agent that wrote the note; absent for the main agent.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "agentType": {
+          "description": "The sub-agent type, when a sub-agent wrote the note.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "harness": {
+          "description": "The harness the session runs in.",
+          "examples": ["claude-code", "codex"],
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+          "type": "string"
+        },
+        "note": {
+          "description": "An observation: what was noticed.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "repository": {
+          "description": "The repository of the session's checkout, as `owner/name`. The scope key needs it to place a bare number.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[^/\\s]+\\/[^/\\s]+$",
+          "type": "string"
+        },
+        "scope": {
+          "description": "The epic or initiative the note is filed under.",
+          "properties": {
+            "id": { "maxLength": 200, "minLength": 1, "type": "string" },
+            "kind": { "enum": ["epic", "initiative"], "type": "string" }
+          },
+          "required": ["kind", "id"],
+          "type": "object"
+        },
+        "sessionId": {
+          "description": "The harness session that wrote the note.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "ticket": {
+          "description": "The ticket the note is about, such as `acme/tracker#981` or a Jira key.",
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
+        "usefulWhen": {
+          "description": "An observation: when knowing it helps.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "harness", "scope", "note", "usefulWhen"],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "examples": ["1.0"],
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

@@ -29,6 +29,10 @@ func decoders() map[string]func([]byte) (any, error) {
 		"bench.metrics.v1":        decode[BenchMetricsV1],
 		"bench.processes.v1":      decode[BenchProcessesV1],
 		"example.ping.v1":         decode[ExamplePingV1],
+		"mission.decision.v1":     decode[MissionDecisionV1],
+		"mission.handoff.v1":      decode[MissionHandoffV1],
+		"mission.observation.v1":  decode[MissionObservationV1],
+		"mission.problem.v1":      decode[MissionProblemV1],
 		"mission.status.v1":       decode[MissionStatusV1],
 	}
 }
@@ -47,6 +51,9 @@ const toolsFixturesDirectory = "tools"
 
 // localPathsFixturesDirectory holds the text cases mission_local_paths_test.go reads, not messages.
 const localPathsFixturesDirectory = "local-paths"
+
+// missionScopeKeysFixturesDirectory holds the key cases mission_scope_key_test.go reads, not messages.
+const missionScopeKeysFixturesDirectory = "mission-scope-keys"
 
 func decode[T any](data []byte) (any, error) {
 	var message T
@@ -87,6 +94,7 @@ func TestFixtures(t *testing.T) {
 		contractsFixturesDirectory,
 		toolsFixturesDirectory,
 		localPathsFixturesDirectory,
+		missionScopeKeysFixturesDirectory,
 	}
 
 	for _, directory := range directories {

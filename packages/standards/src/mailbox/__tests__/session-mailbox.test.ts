@@ -38,6 +38,8 @@ const pathCasesSchema = z.object({
       commentFile: z.string(),
       statusFile: z.string(),
       refusedArtifactFile: z.string(),
+      noteId: z.string(),
+      refusedNoteFile: z.string(),
       artifactsDirectory: z.string(),
       artifactFile: z.string(),
       sessionDescriptorFile: z.string(),
@@ -93,6 +95,9 @@ describe('SessionMailbox', () => {
         expected.artifactVersion,
       ),
     ).toBe(expected.refusedArtifactFile);
+    expect(mailbox.refusedNoteFile(expected.noteId)).toBe(
+      expected.refusedNoteFile,
+    );
     expect(mailbox.artifactsDirectory).toBe(expected.artifactsDirectory);
     expect(mailbox.artifactFile(expected.sha256)).toBe(expected.artifactFile);
     expect(mailbox.sessionDescriptorFile).toBe(expected.sessionDescriptorFile);
@@ -119,6 +124,9 @@ describe('SessionMailbox refusals', () => {
       MailboxPathError,
     );
     expect(() => mailbox.refusedArtifactFile('a', 0)).toThrow(MailboxPathError);
+    expect(() => mailbox.refusedNoteFile('../escape')).toThrow(
+      MailboxPathError,
+    );
     expect(() => mailbox.artifactFile('../escape')).toThrow(MailboxPathError);
     expect(() => mailbox.artifactFile('A'.repeat(64))).toThrow(
       MailboxPathError,

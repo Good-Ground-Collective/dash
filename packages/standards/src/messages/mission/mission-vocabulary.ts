@@ -175,3 +175,31 @@ export const missionRepositorySignals = [
 
 /** The merge policy modes a repository's policy file sets. */
 export const missionPolicyModes = ['never', 'when-ready'] as const;
+
+/** The most characters one mission note's text fields hold together, counted in code units, the way JavaScript counts a string's length. */
+export const missionNoteTextLimit = 500;
+
+/** The most observations Mission Control keeps for one ticket. */
+export const missionObservationsPerTicket = 3;
+
+/** The kinds of area a problem note names today. The wire accepts any other area up to `missionProblemAreaLength`. */
+export const missionProblemAreas = [
+  'harness',
+  'prompt',
+  'tooling',
+  'code',
+] as const;
+
+/** The longest problem area, in characters. */
+export const missionProblemAreaLength = 64;
+
+/** The longest ticket a note names, in characters. */
+export const missionNoteTicketLength = 512;
+
+/** The kinds of mission note, each its own message kind as `mission.<kind>`. */
+export const missionNoteKinds = [
+  'decision',
+  'problem',
+  'observation',
+  'handoff',
+] as const;

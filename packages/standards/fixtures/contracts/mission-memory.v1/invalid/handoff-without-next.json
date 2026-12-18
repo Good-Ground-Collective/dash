@@ -1,0 +1,27 @@
+{
+  "scope": {
+    "repository": "good-ground-collective/dash",
+    "kind": "epic",
+    "id": "979"
+  },
+  "notes": [
+    {
+      "noteId": "805f4d73-be01-4c6d-8f94-51327daeb046",
+      "kind": "handoff",
+      "scope": {
+        "repository": "good-ground-collective/dash",
+        "kind": "epic",
+        "id": "979"
+      },
+      "ticket": null,
+      "writtenAt": "2026-12-05T14:00:00Z",
+      "editedAt": null,
+      "author": {
+        "kind": "owner",
+        "answeredIn": "dash",
+        "questionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      },
+      "whereThingsStand": "The formats are in place."
+    }
+  ]
+}

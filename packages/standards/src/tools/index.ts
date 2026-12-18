@@ -19,5 +19,18 @@ export {
   publishArtifact,
   publishArtifactStatuses,
 } from '#src/tools/publish-artifact.js';
+export {
+  type RecallInput,
+  type RecallOutput,
+  recall,
+  recallStatuses,
+  recallUnavailableReasons,
+} from '#src/tools/recall.js';
+export {
+  type RememberInput,
+  type RememberOutput,
+  remember,
+  rememberStatuses,
+} from '#src/tools/remember.js';
 export { type RegisteredTool, toolRegistry } from '#src/tools/registry.js';
 export { ToolDefinition } from '#src/tools/tool-definition.js';

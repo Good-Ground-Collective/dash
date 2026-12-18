@@ -1,0 +1,673 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "fetchedAt": {
+      "description": "Set when `status` is `found`; when the bench fetched the notes.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "memory": {
+      "description": "Set when `status` is `found`; the notes.",
+      "properties": {
+        "notes": {
+          "items": {
+            "oneOf": [
+              {
+                "properties": {
+                  "author": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "agentId": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "Null for the main agent."
+                          },
+                          "agentType": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "The sub-agent type; null when the main agent wrote the note."
+                          },
+                          "harness": {
+                            "examples": ["claude-code", "codex"],
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+                            "type": "string"
+                          },
+                          "kind": { "const": "agent", "type": "string" },
+                          "reporterName": {
+                            "description": "The reporter the agent ran under.",
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "reporterName",
+                          "harness",
+                          "sessionId",
+                          "agentId",
+                          "agentType"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "answeredIn": {
+                            "description": "Where the owner answered the question.",
+                            "enum": ["dash", "terminal"],
+                            "type": "string"
+                          },
+                          "kind": { "const": "owner", "type": "string" },
+                          "questionId": {
+                            "description": "The question the owner answered.",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["kind", "answeredIn", "questionId"],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "choice": {
+                    "description": "A decision: what was chosen.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "When the note was last edited; null when it never was."
+                  },
+                  "kind": { "const": "decision", "type": "string" },
+                  "noteId": {
+                    "description": "The envelope `id` of the note.",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "question": {
+                    "description": "A decision: what had to be decided.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "A decision: why it was chosen. Omitted when the decision gave no reason.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "replaces": {
+                    "description": "The envelope `id` of an earlier note of the same kind and scope that this one replaces. Omitted when the note replaces none.",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "The key the note is filed under, which can be an initiative or another epic than the mission.",
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": ["epic", "initiative"],
+                        "type": "string"
+                      },
+                      "repository": { "maxLength": 256, "type": "string" }
+                    },
+                    "required": ["repository", "kind", "id"],
+                    "type": "object"
+                  },
+                  "ticket": {
+                    "anyOf": [
+                      { "maxLength": 512, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "writtenAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "noteId",
+                  "scope",
+                  "ticket",
+                  "writtenAt",
+                  "editedAt",
+                  "author",
+                  "kind",
+                  "question",
+                  "choice"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "area": {
+                    "description": "A problem: where it was. Open on the wire: a value outside `missionProblemAreas` shows as itself.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "author": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "agentId": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "Null for the main agent."
+                          },
+                          "agentType": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "The sub-agent type; null when the main agent wrote the note."
+                          },
+                          "harness": {
+                            "examples": ["claude-code", "codex"],
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+                            "type": "string"
+                          },
+                          "kind": { "const": "agent", "type": "string" },
+                          "reporterName": {
+                            "description": "The reporter the agent ran under.",
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "reporterName",
+                          "harness",
+                          "sessionId",
+                          "agentId",
+                          "agentType"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "answeredIn": {
+                            "description": "Where the owner answered the question.",
+                            "enum": ["dash", "terminal"],
+                            "type": "string"
+                          },
+                          "kind": { "const": "owner", "type": "string" },
+                          "questionId": {
+                            "description": "The question the owner answered.",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["kind", "answeredIn", "questionId"],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "When the note was last edited; null when it never was."
+                  },
+                  "fixed": {
+                    "description": "A problem: whether it is solved.",
+                    "type": "boolean"
+                  },
+                  "kind": { "const": "problem", "type": "string" },
+                  "noteId": {
+                    "description": "The envelope `id` of the note.",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "replaces": {
+                    "description": "The envelope `id` of an earlier note of the same kind and scope that this one replaces. Omitted when the note replaces none.",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "The key the note is filed under, which can be an initiative or another epic than the mission.",
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": ["epic", "initiative"],
+                        "type": "string"
+                      },
+                      "repository": { "maxLength": 256, "type": "string" }
+                    },
+                    "required": ["repository", "kind", "id"],
+                    "type": "object"
+                  },
+                  "ticket": {
+                    "anyOf": [
+                      { "maxLength": 512, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "tried": {
+                    "description": "A problem: what was tried.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "whatBroke": {
+                    "description": "A problem: what went wrong.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "writtenAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "noteId",
+                  "scope",
+                  "ticket",
+                  "writtenAt",
+                  "editedAt",
+                  "author",
+                  "kind",
+                  "whatBroke",
+                  "tried",
+                  "fixed",
+                  "area"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "author": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "agentId": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "Null for the main agent."
+                          },
+                          "agentType": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "The sub-agent type; null when the main agent wrote the note."
+                          },
+                          "harness": {
+                            "examples": ["claude-code", "codex"],
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+                            "type": "string"
+                          },
+                          "kind": { "const": "agent", "type": "string" },
+                          "reporterName": {
+                            "description": "The reporter the agent ran under.",
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "reporterName",
+                          "harness",
+                          "sessionId",
+                          "agentId",
+                          "agentType"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "answeredIn": {
+                            "description": "Where the owner answered the question.",
+                            "enum": ["dash", "terminal"],
+                            "type": "string"
+                          },
+                          "kind": { "const": "owner", "type": "string" },
+                          "questionId": {
+                            "description": "The question the owner answered.",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["kind", "answeredIn", "questionId"],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "When the note was last edited; null when it never was."
+                  },
+                  "kind": { "const": "observation", "type": "string" },
+                  "note": {
+                    "description": "An observation: what was noticed.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "noteId": {
+                    "description": "The envelope `id` of the note.",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "The key the note is filed under, which can be an initiative or another epic than the mission.",
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": ["epic", "initiative"],
+                        "type": "string"
+                      },
+                      "repository": { "maxLength": 256, "type": "string" }
+                    },
+                    "required": ["repository", "kind", "id"],
+                    "type": "object"
+                  },
+                  "ticket": {
+                    "anyOf": [
+                      { "maxLength": 512, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "usefulWhen": {
+                    "description": "An observation: when knowing it helps.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "writtenAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "noteId",
+                  "scope",
+                  "ticket",
+                  "writtenAt",
+                  "editedAt",
+                  "author",
+                  "kind",
+                  "note",
+                  "usefulWhen"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "author": {
+                    "oneOf": [
+                      {
+                        "properties": {
+                          "agentId": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "Null for the main agent."
+                          },
+                          "agentType": {
+                            "anyOf": [
+                              {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "The sub-agent type; null when the main agent wrote the note."
+                          },
+                          "harness": {
+                            "examples": ["claude-code", "codex"],
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$",
+                            "type": "string"
+                          },
+                          "kind": { "const": "agent", "type": "string" },
+                          "reporterName": {
+                            "description": "The reporter the agent ran under.",
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "sessionId": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "reporterName",
+                          "harness",
+                          "sessionId",
+                          "agentId",
+                          "agentType"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "answeredIn": {
+                            "description": "Where the owner answered the question.",
+                            "enum": ["dash", "terminal"],
+                            "type": "string"
+                          },
+                          "kind": { "const": "owner", "type": "string" },
+                          "questionId": {
+                            "description": "The question the owner answered.",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["kind", "answeredIn", "questionId"],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      { "type": "null" }
+                    ],
+                    "description": "When the note was last edited; null when it never was."
+                  },
+                  "kind": { "const": "handoff", "type": "string" },
+                  "next": {
+                    "description": "A handoff: what to do next.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "noteId": {
+                    "description": "The envelope `id` of the note.",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "scope": {
+                    "description": "The key the note is filed under, which can be an initiative or another epic than the mission.",
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": ["epic", "initiative"],
+                        "type": "string"
+                      },
+                      "repository": { "maxLength": 256, "type": "string" }
+                    },
+                    "required": ["repository", "kind", "id"],
+                    "type": "object"
+                  },
+                  "ticket": {
+                    "anyOf": [
+                      { "maxLength": 512, "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "whereThingsStand": {
+                    "description": "A handoff: the state of the work.",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "writtenAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "noteId",
+                  "scope",
+                  "ticket",
+                  "writtenAt",
+                  "editedAt",
+                  "author",
+                  "kind",
+                  "whereThingsStand",
+                  "next"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "scope": {
+          "description": "The mission the notes are for.",
+          "properties": {
+            "id": { "maxLength": 200, "minLength": 1, "type": "string" },
+            "kind": { "enum": ["epic", "initiative"], "type": "string" },
+            "repository": { "maxLength": 256, "type": "string" }
+          },
+          "required": ["repository", "kind", "id"],
+          "type": "object"
+        }
+      },
+      "required": ["scope", "notes"],
+      "type": "object"
+    },
+    "reason": {
+      "description": "Set when `status` is `unavailable`; why.",
+      "enum": ["no-bench", "no-mission", "not-fetched-yet"],
+      "type": "string"
+    },
+    "status": {
+      "description": "`found` when the notes were read. `unavailable` when they could not be, with the `reason`.",
+      "enum": ["found", "unavailable"],
+      "type": "string"
+    }
+  },
+  "required": ["status"],
+  "type": "object"
+}

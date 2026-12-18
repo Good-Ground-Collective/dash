@@ -15,6 +15,14 @@ import {
   evidenceManifest,
 } from '#src/contracts/evidence-manifest.js';
 import {
+  type MissionMemory,
+  missionMemory,
+} from '#src/contracts/mission-memory/mission-memory.js';
+import {
+  type RefusedNote,
+  refusedNote,
+} from '#src/contracts/mission-memory/refused-note.js';
+import {
   type SubagentStatus,
   subagentStatus,
 } from '#src/contracts/subagent-status.js';
@@ -39,6 +47,16 @@ export const evidenceManifestValidator: ContractValidator<EvidenceManifest> =
     contract: evidenceManifest,
   });
 
+export const missionMemoryValidator: ContractValidator<MissionMemory> =
+  new ZodContractValidator({
+    contract: missionMemory,
+  });
+
+export const refusedNoteValidator: ContractValidator<RefusedNote> =
+  new ZodContractValidator({
+    contract: refusedNote,
+  });
+
 /** Validates a value as a code review. Never throws; a review that follows the contract returns `{ ok: true, value }`. */
 export const validateCodeReview =
   codeReviewValidator.validate.bind(codeReviewValidator);
@@ -56,3 +74,12 @@ export const validateSubagentStatus = subagentStatusValidator.validate.bind(
 export const validateEvidenceManifest = evidenceManifestValidator.validate.bind(
   evidenceManifestValidator,
 );
+
+/** Validates a value as a mission recall set. Never throws. */
+export const validateMissionMemory = missionMemoryValidator.validate.bind(
+  missionMemoryValidator,
+);
+
+/** Validates a value as a refused-note record. Never throws. */
+export const validateRefusedNote =
+  refusedNoteValidator.validate.bind(refusedNoteValidator);
