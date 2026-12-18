@@ -1,8 +1,9 @@
 // Package missions reports the status of the flight-rules missions running on
-// this bench to Mission Control, for the bench daemon while it is the bench's
-// single sender. It follows the same rules as the hooks' relay: the scope comes
-// from the records the hooks write, never from flight-rules' own files, and a
-// bench without flight-rules reports nothing.
+// this bench to Mission Control, and keeps a local copy of each running
+// mission's memory for agents to read, for the bench daemon while it is the
+// bench's single sender. It follows the same rules as the hooks' relay: the
+// scope comes from the records the hooks write, never from flight-rules' own
+// files, and a bench without flight-rules reports nothing.
 package missions
 
 import (

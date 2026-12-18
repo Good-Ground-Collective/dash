@@ -97,6 +97,12 @@ type Daemon struct {
 	// `run` reports no mission status.
 	Missions *missions.Reporter
 
+	// MissionMemory keeps the local copy of each running mission's notes while
+	// `run` holds the single-sender claim: `run` fills in what it knows and
+	// keeps the MemoryKeeper's timing. A nil MissionMemory means `run` keeps no
+	// copy.
+	MissionMemory *missions.MemoryKeeper
+
 	// HooksConfigPath is the hooks' hooks.json, read for the agent name the
 	// heartbeats are reported under.
 	HooksConfigPath string

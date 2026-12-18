@@ -157,6 +157,11 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'missions');
   }
 
+  /** One JSON file per running mission holding the copy of its notes the bench daemon keeps; a missing folder means no bench daemon here. */
+  get missionMemoryDirectory(): string {
+    return path.join(this.stateDirectory, 'mission-memory');
+  }
+
   /** One owner-only JSON file per Claude Code process whose Dash tool server is running, named for that process's ID. */
   get toolServersDirectory(): string {
     return path.join(this.stateDirectory, 'tool-servers');

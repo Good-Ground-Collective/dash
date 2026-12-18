@@ -35,3 +35,23 @@ func (d *Daemon) missionReporter(client *dash.Client, reporterName string, track
 	}
 	return &reporter
 }
+
+// missionMemoryKeeper is the Daemon's MemoryKeeper connected to this run: the
+// scope records the hooks write, the sessions the tracker sees at work, the
+// claim, and Dash under the bench's key through link. It is nil when the
+// Daemon keeps no mission memory.
+func (d *Daemon) missionMemoryKeeper(link benchLink, tracker *activity.Tracker, holding *mailbox.Holding, out io.Writer) *missions.MemoryKeeper {
+	if d.MissionMemory == nil {
+		return nil
+	}
+
+	keeper := *d.MissionMemory
+	keeper.Records = d.HooksState.Missions()
+	keeper.Dir = d.HooksState.MissionMemory()
+	keeper.Sessions = tracker
+	keeper.Holding = holding
+	keeper.Fetch = link.FetchMissionMemory
+	keeper.Out = out
+	keeper.RelayLog = d.HooksState.WriteRelayLog
+	return &keeper
+}
