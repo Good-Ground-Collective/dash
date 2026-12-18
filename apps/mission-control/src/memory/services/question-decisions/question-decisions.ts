@@ -24,7 +24,7 @@ type GivenAnswer = AgentAnswer['payload']['answers'][number];
 
 export interface QuestionDecisions {
   /** Files a `decision` for each part of the question marked `keepDecision` that the owner answered, under the epic the question links to, or its initiative when it names no epic, with the question's ticket. The decision keeps the question, the labels chosen joined with ", ", and the free text as the reason. Its author is the owner, answered in `answeredIn`. Nothing is filed for a permission ask, a question with neither link, or a part the owner skipped. A part that already has a decision is left as it is, so answering again files nothing new. */
-  fromAnswer(props: {
+  keepFromAnswer(props: {
     questionId: string;
     message: AgentQuestion;
     answers: AgentAnswer['payload']['answers'];
@@ -41,7 +41,7 @@ export class StoredQuestionDecisions implements QuestionDecisions {
     this.notes = storedQuestionDecisionsPropsSchema.parse(props).notes;
   }
 
-  async fromAnswer(props: {
+  async keepFromAnswer(props: {
     questionId: string;
     message: AgentQuestion;
     answers: AgentAnswer['payload']['answers'];

@@ -31,9 +31,10 @@ import type { Database } from '#src/platform/services/database/database.ts';
 
 const memoryModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
-  notes: z.custom<
-    Pick<MissionNoteRepository, 'store' | 'currentFor' | 'insertFromQuestion'>
-  >(),
+  notes:
+    z.custom<
+      Pick<MissionNoteRepository, 'store' | 'currentFor' | 'insertFromQuestion'>
+    >(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'placementsFor'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
 });

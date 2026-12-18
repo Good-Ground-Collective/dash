@@ -24,7 +24,7 @@ describe('filing a decision from an answer', () => {
   it('stores a decision for a keepDecision part', async () => {
     const message = fixtures.question();
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['In memory'])),
     );
 
@@ -45,7 +45,7 @@ describe('filing a decision from an answer', () => {
   it('files under the epic link with the question ticket', async () => {
     const message = fixtures.question();
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['On disk'])),
     );
 
@@ -58,7 +58,7 @@ describe('filing a decision from an answer', () => {
   it('files under the initiative when there is no epic', async () => {
     const message = fixtures.question({ initiative: 'acme/projects/900' });
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['On disk'])),
     );
 
@@ -75,7 +75,7 @@ describe('filing a decision from an answer', () => {
   it('reads an old owner/repo#N initiative link as a Project', async () => {
     const message = fixtures.question({ initiative: 'acme/widgets#900' });
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['On disk'])),
     );
 
@@ -94,7 +94,7 @@ describe('what a decision keeps', () => {
   it('joins multi-select labels', async () => {
     const message = fixtures.question();
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['In memory', 'On disk'])),
     );
 
@@ -106,7 +106,7 @@ describe('what a decision keeps', () => {
   it('keeps the free text as the reason', async () => {
     const message = fixtures.question();
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(
         message,
         fixtures.answers(['In memory'], 'Restarts are rare.'),
@@ -121,7 +121,7 @@ describe('what a decision keeps', () => {
   it('matches an answer by position when its question text differs', async () => {
     const message = fixtures.question();
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, [
         { question: 'Reworded', selected: ['On disk'] },
       ]),
@@ -138,8 +138,8 @@ describe('what a decision keeps', () => {
       fixtures.answers(['In memory']),
     );
 
-    await decisions.fromAnswer(request);
-    await decisions.fromAnswer(request);
+    await decisions.keepFromAnswer(request);
+    await decisions.keepFromAnswer(request);
 
     expect(notes.size()).toBe(1);
   });
@@ -152,7 +152,7 @@ describe('matching answers to the parts they answer', () => {
     if (first === undefined) throw new Error('The fixture asks a question');
     message.payload.questions = [first, { ...first }];
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, [
         { question: first.question, selected: ['In memory'] },
         { question: first.question, selected: ['On disk'] },
@@ -170,7 +170,7 @@ describe('matching answers to the parts they answer', () => {
   it('keeps free text alone as the choice, with no reason', async () => {
     const message = fixtures.question();
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, [
         {
           question: fixtures.CACHE_QUESTION,
@@ -195,7 +195,7 @@ describe('answers that make no decision', () => {
     if (first === undefined) throw new Error('The fixture asks a question');
     first.keepDecision = false;
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['In memory'])),
     );
 
@@ -208,7 +208,7 @@ describe('answers that make no decision', () => {
     if (second === undefined) throw new Error('The fixture asks two parts');
     second.keepDecision = true;
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, [
         { question: fixtures.CACHE_QUESTION, selected: [] },
         { question: second.question, selected: ['On disk'] },
@@ -224,7 +224,7 @@ describe('answers that make no decision', () => {
   it('skips a question with no epic or initiative', async () => {
     const message = fixtures.question({ ticket: 'acme/widgets#12' });
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['In memory'])),
     );
 
@@ -240,7 +240,7 @@ describe('answers that make no decision', () => {
       expiresAt: '2026-12-04T09:40:00Z',
     };
 
-    await decisions.fromAnswer(
+    await decisions.keepFromAnswer(
       fixtures.request(message, fixtures.answers(['In memory'])),
     );
 

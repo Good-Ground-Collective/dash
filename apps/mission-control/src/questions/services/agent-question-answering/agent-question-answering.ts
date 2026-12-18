@@ -125,7 +125,7 @@ export class PublishingAgentQuestionAnswering implements AgentQuestionAnswering 
     userId: string;
   }): Promise<void> {
     try {
-      await this.decisions.fromAnswer({
+      await this.decisions.keepFromAnswer({
         questionId: props.question.id,
         message: props.question.message,
         answers: props.envelope.payload.answers,
