@@ -2,6 +2,7 @@ import {
   askHuman,
   getAnswer,
   publishArtifact,
+  remember,
 } from '@good-ground-collective/agentic-communication-standards';
 
 const pluginToolPrefix = 'mcp__plugin_dash-heartbeats_dash__';
@@ -25,5 +26,6 @@ export class DashToolNames {
     DashToolNames.ASK_HUMAN,
     DashToolNames.GET_ANSWER,
     `${pluginToolPrefix}${publishArtifact.name}`,
+    `${pluginToolPrefix}${remember.name}`,
   ];
 }

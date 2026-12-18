@@ -25,6 +25,7 @@ import {
   MailboxArtifactRefusals,
   type ArtifactRefusals,
 } from '#src/services/artifact-refusals/artifact-refusals.js';
+import { MailboxNoteRefusals } from '#src/services/note-refusals/note-refusals.js';
 import {
   MailboxQuestionRefusals,
   type QuestionRefusals,
@@ -69,7 +70,8 @@ export type MailboxDeliveryProps = z.input<typeof mailboxDeliveryPropsSchema>;
  * before Mission Control has answered 409 for it, since it may hold an accepted earlier version of an
  * artifact whose newer version was rejected locally.
  * An `agent.question` refused or set aside is answered in its inbox as `QuestionRefusals` says; an
- * `agent.artifact` refused leaves its reason in a record as `ArtifactRefusals` says and is no longer awaited.
+ * `agent.artifact` refused leaves its reason in a record as `ArtifactRefusals` says and is no longer awaited,
+ * and a refused `mission.*` note does the same as `MailboxNoteRefusals` says, before its file is deleted.
  */
 export class MailboxDelivery {
   private readonly config: HooksConfig;
@@ -225,7 +227,7 @@ export class MailboxDelivery {
     await this.outbox.setAside(props.entry.file, props.describe);
   }
 
-  /** Writes the refusal of a question or an artifact. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: a session folder that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
+  /** Writes the refusal of a question, an artifact or a note. One that cannot be written is logged, and the caller goes on to set the file aside or delete it all the same: a session folder that cannot be written cannot carry an answer either, and a lasting fault must not keep a file, and the relay, busy for ever. */
   private async refuseOrLog(props: {
     file: string;
     envelope: unknown;
@@ -241,6 +243,7 @@ export class MailboxDelivery {
     try {
       await this.refusals.refuse(props);
       await this.artifactRefusals.refuse(props);
+      await new MailboxNoteRefusals({ config: this.config }).refuse(props);
     } catch (cause) {
       this.log.failure({ event: 'relay', cause, now: new Date() });
     }

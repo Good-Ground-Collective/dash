@@ -3,6 +3,7 @@ import {
   askHuman,
   getAnswer,
   publishArtifact,
+  remember,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
@@ -18,6 +19,8 @@ import {
 } from '#src/services/tool-server/get-answer-tool.js';
 import { publishArtifactCallSchema } from '#src/services/tool-server/publish-artifact/publish-artifact-call.js';
 import { PublishArtifactTool } from '#src/services/tool-server/publish-artifact/publish-artifact-tool.js';
+import { rememberCallSchema } from '#src/services/tool-server/remember/remember-call.js';
+import { RememberTool } from '#src/services/tool-server/remember/remember-tool.js';
 import { AdvertisedToolInput } from '#src/services/tool-server/tool-input/advertised-tool-input.js';
 import { toolServerInstructions } from '#src/services/tool-server/tool-server-instructions.js';
 
@@ -34,12 +37,13 @@ const toolMetadata = {
   _meta: { 'anthropic/alwaysLoad': true },
 };
 
-/** Builds the MCP server that offers `ask_human`, `get_answer` and `publish_artifact`, with the definitions from the standards package. */
+/** Builds the MCP server that offers `ask_human`, `get_answer`, `publish_artifact` and `remember`, with the definitions from the standards package. */
 export class DashToolServer {
   private readonly log: HookLog;
   private readonly askHumanTool: AskHumanTool;
   private readonly getAnswerTool: GetAnswerTool;
   private readonly publishArtifactTool: PublishArtifactTool;
+  private readonly rememberTool: RememberTool;
 
   constructor(props: DashToolServerProps) {
     const valid = dashToolServerPropsSchema.parse(props);
@@ -48,6 +52,7 @@ export class DashToolServer {
     this.askHumanTool = new AskHumanTool(valid);
     this.getAnswerTool = new GetAnswerTool(valid);
     this.publishArtifactTool = new PublishArtifactTool(valid);
+    this.rememberTool = new RememberTool(valid);
   }
 
   /** A new server each time, since an MCP connection owns the server it is served by. */
@@ -69,6 +74,13 @@ export class DashToolServer {
       },
     );
 
+    this.registerQuestionTools(server);
+    this.registerNoteAndArtifactTools(server);
+
+    return server;
+  }
+
+  private registerQuestionTools(server: McpServer): void {
     server.registerTool(
       askHuman.name,
       {
@@ -93,6 +105,9 @@ export class DashToolServer {
       },
       (args) => this.getAnswerTool.call(args),
     );
+  }
+
+  private registerNoteAndArtifactTools(server: McpServer): void {
     server.registerTool(
       publishArtifact.name,
       {
@@ -107,7 +122,17 @@ export class DashToolServer {
       },
       (args, ctx) => this.publishArtifactTool.call(args, ctx.mcpReq.signal),
     );
-
-    return server;
+    server.registerTool(
+      remember.name,
+      {
+        title: 'Keep a note for the mission',
+        description:
+          'Keeps a note for the mission you are working on, so the agents that work on it later can read it. Give kind and the fields that kind needs: decision needs question and choice, problem needs whatBroke, tried, fixed and area, observation needs note and usefulWhen, handoff needs whereThingsStand and next. The text fields together hold at most 500 characters. The note is filed under the mission this session runs; give scope only when the session runs none. Waits up to 10 seconds. Returns saved with the noteId, refused with the reason and every issue, or queued when Dash has not decided yet; queued means it is not saved and may still be refused, so do not send it again. A call with a missing field or too much text writes nothing, and every problem is listed at once.',
+        inputSchema: new AdvertisedToolInput({ schema: rememberCallSchema }),
+        outputSchema: remember.output,
+        ...toolMetadata,
+      },
+      (args, ctx) => this.rememberTool.call(args, ctx.mcpReq.signal),
+    );
   }
 }

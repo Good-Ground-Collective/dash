@@ -37,6 +37,7 @@ describe('dash-hooks mcp offering the tools', () => {
       'ask_human',
       'get_answer',
       'publish_artifact',
+      'remember',
     ]);
     expect(await server.stop()).toBe(0);
   });

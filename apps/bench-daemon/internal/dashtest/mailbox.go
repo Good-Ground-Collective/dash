@@ -299,7 +299,7 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 			return `{"outcome":"created"}`
 		}
 		return `{"outcome":"invalid","reason":"not-yet-supported","issues":[]}`
-	case "agent.question", "agent.artifact":
+	case "agent.question", "agent.artifact", "mission.decision", "mission.problem", "mission.observation", "mission.handoff":
 	default:
 		return `{"outcome":"invalid","reason":"unknown-kind","issues":[]}`
 	}
@@ -323,6 +323,9 @@ func (m *mailboxStore) judge(key string, message json.RawMessage) string {
 		m.storeArtifact(message)
 		m.artifacts = append(m.artifacts, envelope.ID)
 		return fmt.Sprintf(`{"outcome":"created","artifactId":%q}`, envelope.ID)
+	}
+	if strings.HasPrefix(envelope.Kind, "mission.") {
+		return `{"outcome":"created"}`
 	}
 	m.questions = append(m.questions, envelope.ID)
 	return fmt.Sprintf(`{"outcome":"created","questionId":%q}`, envelope.ID)
