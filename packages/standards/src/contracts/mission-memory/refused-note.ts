@@ -21,9 +21,9 @@ export const refusalIssues = z
   .describe('Every problem found in the note.');
 
 /**
- * The record Mission Control writes to `notes/.<noteId>.refused.json` when it refuses a note.
- * The Node relay and the Go bench daemon write this shape, and the `remember` tool reads it
- * through `validateRefusedNote`. Go code reads and writes it against
+ * The record of Mission Control's refusal of a note, kept at `notes/.<noteId>.refused.json` in
+ * the session mailbox. Whoever writes the file writes this shape; readers such as the `remember`
+ * tool (#1023) check it with `validateRefusedNote`. Go code checks it against
  * `schemas/contracts/refused-note.v1.json`.
  */
 export const refusedNote = new ContractDefinition({

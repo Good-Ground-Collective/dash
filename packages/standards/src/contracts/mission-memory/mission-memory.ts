@@ -34,10 +34,10 @@ export const missionMemory = new ContractDefinition({
           question: fields.question,
           choice: fields.choice,
           reason: fields.reason.describe(
-            'Omitted when the decision gave no reason.',
+            `${fields.reason.description ?? ''} Omitted when the decision gave no reason.`.trim(),
           ),
           replaces: fields.replaces.describe(
-            'Omitted when the note replaces none.',
+            `${fields.replaces.description ?? ''} Omitted when the note replaces none.`.trim(),
           ),
         }),
         z.object({
@@ -48,7 +48,7 @@ export const missionMemory = new ContractDefinition({
           fixed: fields.fixed,
           area: fields.area,
           replaces: fields.replaces.describe(
-            'Omitted when the note replaces none.',
+            `${fields.replaces.description ?? ''} Omitted when the note replaces none.`.trim(),
           ),
         }),
         z.object({

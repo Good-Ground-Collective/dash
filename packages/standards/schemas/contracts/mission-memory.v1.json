@@ -112,13 +112,13 @@
                 "type": "string"
               },
               "reason": {
-                "description": "Omitted when the decision gave no reason.",
+                "description": "A decision: why it was chosen. Omitted when the decision gave no reason.",
                 "maxLength": 500,
                 "minLength": 1,
                 "type": "string"
               },
               "replaces": {
-                "description": "Omitted when the note replaces none.",
+                "description": "The envelope `id` of an earlier note of the same kind and scope that this one replaces. Omitted when the note replaces none.",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "type": "string"
@@ -264,7 +264,7 @@
                 "type": "string"
               },
               "replaces": {
-                "description": "Omitted when the note replaces none.",
+                "description": "The envelope `id` of an earlier note of the same kind and scope that this one replaces. Omitted when the note replaces none.",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "type": "string"

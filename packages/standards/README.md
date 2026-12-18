@@ -562,7 +562,7 @@ Each text field holds at most `missionNoteTextLimit` (500) characters, and the t
 
 The tools `remember` and `recall` write and read notes (see [Tools](#tools)). `recall` returns a `mission-memory` contract: `{ scope, notes }`, each note with its `noteId`, `kind`, the `scope` key it is filed under, `ticket`, `writtenAt`, `editedAt`, an `author` and the kind's own fields. An author is an agent (`reporterName`, `harness`, `sessionId`, `agentId`, `agentType`) or the owner (`answeredIn` `dash` or `terminal`, and the `questionId`). `MissionNoteAuthors.label(author)` names an author the same way everywhere: `<agentType or "agent"> on <reporterName>`, `the owner, in Dash` or `the owner, in the terminal`.
 
-When Mission Control refuses a note, the session's mailbox keeps the reason in `notes/.<noteId>.refused.json` as `{ noteId, reason, issues }`, the `refused-note` contract (`refusedNote`, `validateRefusedNote`, `schemas/contracts/refused-note.v1.json`). The Node relay and the Go bench daemon write that shape, and the `remember` tool reads the file through `validateRefusedNote`. `reason` and `issues` carry the same limits as the `remember` output.
+When Mission Control refuses a note, the session's mailbox keeps the reason in `notes/.<noteId>.refused.json` as `{ noteId, reason, issues }`, the `refused-note` contract (`refusedNote`, `validateRefusedNote`, `schemas/contracts/refused-note.v1.json`). Mission Control's refusal record is the one owner of the file: whoever writes it writes this shape, and readers such as the `remember` tool (#1023) check it with `validateRefusedNote`. `reason` and `issues` carry the same limits as the `remember` output.
 
 ## Adding a message
 
