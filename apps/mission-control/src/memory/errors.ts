@@ -31,7 +31,7 @@ export class MissionMemoryScopeInvalidError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. */
+/** The key asking for a mission's recall set belongs to no person, so it has no notes to read. */
 export class MissionMemoryOwnerNotFoundError extends Error {
   override name = 'MissionMemoryOwnerNotFoundError';
   readonly statusCode = 403;

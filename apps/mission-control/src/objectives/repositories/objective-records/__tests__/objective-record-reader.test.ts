@@ -8,6 +8,7 @@ import {
   it,
 } from 'vitest';
 
+import { PlacementCases } from '#src/objectives/__tests__/support/cases/placement-cases.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/objective-records-database.ts';
 import {
@@ -143,10 +144,20 @@ describe.skipIf(databaseUrl === null)(
   },
 );
 
-describe.skipIf(databaseUrl === null)(
-  'DrizzleObjectiveRecordReader placements',
-  () => {
-    it('lists the epics, initiatives and placements of a read connection, and nothing for a person without one', async () => {
+describe('DrizzleObjectiveRecordReader placements', () => {
+  PlacementCases.register({
+    label: 'postgres',
+    skip: databaseUrl === null,
+    reset: async () => {
+      await store?.reset();
+    },
+    reader: () => ObjectiveRecordsDatabase.required(store).reader,
+    writer: () => ObjectiveRecordsDatabase.required(store).writer,
+  });
+
+  it.skipIf(databaseUrl === null)(
+    'postgres: lists a read connection with no stored records as empty groups',
+    async () => {
       const { reader, writer } = ObjectiveRecordsDatabase.required(store);
       expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([]);
 
@@ -162,10 +173,9 @@ describe.skipIf(databaseUrl === null)(
           records: { initiatives: [], epics: [], placements: [] },
         },
       ]);
-      expect(await reader.placementsFor({ connectedBy: graceId })).toEqual([]);
-    });
-  },
-);
+    },
+  );
+});
 
 describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordReader personal accounts',

@@ -147,28 +147,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
   async recordsFor(props: {
     connectedBy: string;
   }): Promise<ConnectionObjectives[]> {
-    const connections = await this.database.orm
-      .select({
-        connection: connectionTable,
-        sync: objectiveSyncTable,
-        site: connectionJiraCredentialTable.site,
-      })
-      .from(connectionTable)
-      .innerJoin(
-        objectiveSyncTable,
-        eq(objectiveSyncTable.connectionId, connectionTable.id),
-      )
-      .leftJoin(
-        connectionJiraCredentialTable,
-        eq(connectionJiraCredentialTable.connectionId, connectionTable.id),
-      )
-      .where(
-        and(
-          eq(connectionTable.connectedBy, props.connectedBy),
-          readableConnection,
-        ),
-      )
-      .orderBy(asc(connectionTable.accountLogin));
+    const connections = await this.readConnections(props.connectedBy);
     if (connections.length === 0) {
       return [];
     }
@@ -202,41 +181,13 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
   async placementsFor(props: {
     connectedBy: string;
   }): Promise<ConnectionPlacements[]> {
-    const orm = this.database.orm;
-    const connections = await orm
-      .select({ id: connectionTable.id })
-      .from(connectionTable)
-      .innerJoin(
-        objectiveSyncTable,
-        eq(objectiveSyncTable.connectionId, connectionTable.id),
-      )
-      .where(
-        and(
-          eq(connectionTable.connectedBy, props.connectedBy),
-          readableConnection,
-        ),
-      )
-      .orderBy(asc(connectionTable.accountLogin));
-    if (connections.length === 0) {
+    const connections = await this.readConnections(props.connectedBy);
+    const within = connections.map(({ connection }) => connection.id);
+    if (within.length === 0) {
       return [];
     }
-    const within = connections.map(({ id }) => id);
-    const [initiatives, epics, placements] = await Promise.all([
-      orm
-        .select()
-        .from(objectiveInitiativeTable)
-        .where(inArray(objectiveInitiativeTable.connectionId, within))
-        .orderBy(asc(objectiveInitiativeTable.nodeId)),
-      orm
-        .select()
-        .from(objectiveEpicTable)
-        .where(inArray(objectiveEpicTable.connectionId, within))
-        .orderBy(asc(objectiveEpicTable.nodeId)),
-      orm
-        .select()
-        .from(objectivePlacementTable)
-        .where(inArray(objectivePlacementTable.connectionId, within)),
-    ]);
+    const { initiatives, epics, placements } =
+      await this.placementRowsWithin(within);
 
     return within.map((connectionId) => {
       const of = <T extends { connectionId: string }>(table: readonly T[]) =>
@@ -275,38 +226,69 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     return row === undefined ? null : ObjectiveDetailRows.record(row.detail);
   }
 
+  /** The readable connections `connectedBy` made that have been read, with how the last read went, ordered by account. */
+  private async readConnections(connectedBy: string) {
+    return this.database.orm
+      .select({
+        connection: connectionTable,
+        sync: objectiveSyncTable,
+        site: connectionJiraCredentialTable.site,
+      })
+      .from(connectionTable)
+      .innerJoin(
+        objectiveSyncTable,
+        eq(objectiveSyncTable.connectionId, connectionTable.id),
+      )
+      .leftJoin(
+        connectionJiraCredentialTable,
+        eq(connectionJiraCredentialTable.connectionId, connectionTable.id),
+      )
+      .where(
+        and(eq(connectionTable.connectedBy, connectedBy), readableConnection),
+      )
+      .orderBy(asc(connectionTable.accountLogin));
+  }
+
+  private async placementRowsWithin(ids: readonly string[]) {
+    const orm = this.database.orm;
+    const within = [...ids];
+    const [initiatives, epics, placements] = await Promise.all([
+      orm
+        .select()
+        .from(objectiveInitiativeTable)
+        .where(inArray(objectiveInitiativeTable.connectionId, within))
+        .orderBy(asc(objectiveInitiativeTable.nodeId)),
+      orm
+        .select()
+        .from(objectiveEpicTable)
+        .where(inArray(objectiveEpicTable.connectionId, within))
+        .orderBy(asc(objectiveEpicTable.nodeId)),
+      orm
+        .select()
+        .from(objectivePlacementTable)
+        .where(inArray(objectivePlacementTable.connectionId, within)),
+    ]);
+    return { initiatives, epics, placements };
+  }
+
   private async rowsWithin(ids: readonly string[]) {
     const orm = this.database.orm;
     const within = [...ids];
-    const [initiatives, epics, placements, tickets, activity] =
-      await Promise.all([
-        orm
-          .select()
-          .from(objectiveInitiativeTable)
-          .where(inArray(objectiveInitiativeTable.connectionId, within))
-          .orderBy(asc(objectiveInitiativeTable.nodeId)),
-        orm
-          .select()
-          .from(objectiveEpicTable)
-          .where(inArray(objectiveEpicTable.connectionId, within))
-          .orderBy(asc(objectiveEpicTable.nodeId)),
-        orm
-          .select()
-          .from(objectivePlacementTable)
-          .where(inArray(objectivePlacementTable.connectionId, within)),
-        orm
-          .select()
-          .from(objectiveTicketTable)
-          .where(inArray(objectiveTicketTable.connectionId, within))
-          .orderBy(
-            asc(objectiveTicketTable.epicNodeId),
-            asc(objectiveTicketTable.position),
-          ),
-        orm
-          .select()
-          .from(objectiveActivityTable)
-          .where(inArray(objectiveActivityTable.connectionId, within)),
-      ]);
-    return { initiatives, epics, placements, tickets, activity };
+    const [placementRows, tickets, activity] = await Promise.all([
+      this.placementRowsWithin(within),
+      orm
+        .select()
+        .from(objectiveTicketTable)
+        .where(inArray(objectiveTicketTable.connectionId, within))
+        .orderBy(
+          asc(objectiveTicketTable.epicNodeId),
+          asc(objectiveTicketTable.position),
+        ),
+      orm
+        .select()
+        .from(objectiveActivityTable)
+        .where(inArray(objectiveActivityTable.connectionId, within)),
+    ]);
+    return { ...placementRows, tickets, activity };
   }
 }
