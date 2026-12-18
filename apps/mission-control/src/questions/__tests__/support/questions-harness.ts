@@ -16,13 +16,13 @@ import {
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { FakeRenderer } from '#src/renderer/__tests__/support/fake-renderer.ts';
 import { QuestionsHttpApp } from '#src/questions/__tests__/support/modules/questions-http-app.ts';
 import { InMemoryQuestionsModule } from '#src/questions/__tests__/support/modules/in-memory-questions-module.ts';
-import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
 const responseBodySchema = z.record(z.string(), z.json());

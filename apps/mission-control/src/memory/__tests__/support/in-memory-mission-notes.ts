@@ -57,6 +57,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
     for (const note of replaced) {
       note.replacedBy = draft.id;
     }
+
     const note: MissionNoteRecord = {
       id: draft.id,
       ownerUserId: draft.ownerUserId,

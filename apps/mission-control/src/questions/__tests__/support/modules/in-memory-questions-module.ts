@@ -8,13 +8,13 @@ import {
   type ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
+import { StoredMissionNoteIntake } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
 import { ArtifactMailboxWorld } from '#src/questions/__tests__/support/artifacts/artifact-mailbox-world.ts';
 import { InMemoryAgentQuestionClosing } from '#src/questions/__tests__/support/in-memory-agent-question-closing.ts';
 import { InMemoryAgentQuestionIntake } from '#src/questions/__tests__/support/in-memory-agent-question-intake.ts';
 import { InMemoryAgentQuestionSettlement } from '#src/questions/__tests__/support/in-memory-agent-question-settlement.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
-import type { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
-import { StoredMissionNoteIntake } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 
 /** The questions module wired over in-memory records. */

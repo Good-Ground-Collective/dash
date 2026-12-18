@@ -23,6 +23,7 @@ export class StoreCases {
     StoreCases.answersDuplicate(subject);
     StoreCases.answersIdInUse(subject);
     StoreCases.limitsObservations(subject);
+    StoreCases.limitsTicketlessObservations(subject);
     StoreCases.survivesKeyDeletion(subject);
   }
 
@@ -122,6 +123,29 @@ export class StoreCases {
         expect(otherTicket.kind).toBe('created');
         expect(noTicket.kind).toBe('created');
         expect(await subject.repository().listForScope(key)).toHaveLength(5);
+      },
+    );
+  }
+
+  private static limitsTicketlessObservations(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'refuses a fourth observation with no ticket',
+      subject,
+      async () => {
+        for (let count = 0; count < 3; count += 1) {
+          await subject
+            .repository()
+            .store(MissionNoteFixtures.draft('observation'));
+        }
+
+        const fourth = await subject
+          .repository()
+          .store(MissionNoteFixtures.draft('observation'));
+
+        expect(fourth).toEqual({ kind: 'observation-limit' });
+        expect(await subject.repository().listForScope(key)).toHaveLength(3);
       },
     );
   }

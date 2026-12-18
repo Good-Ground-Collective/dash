@@ -1,12 +1,12 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, inject } from 'vitest';
 
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { MissionNoteRepositorySubject } from '#src/memory/__tests__/support/cases/mission-note-case-suite.ts';
 import { ReplacementCases } from '#src/memory/__tests__/support/cases/replacement-cases.ts';
 import { StoreCases } from '#src/memory/__tests__/support/cases/store-cases.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { MissionNotesDatabase } from '#src/memory/__tests__/support/mission-notes-database.ts';
-import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import { eq } from 'drizzle-orm';
 
 const databaseUrl = inject('databaseUrl');
 let store: MissionNotesDatabase | undefined;

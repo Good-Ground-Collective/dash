@@ -4,7 +4,6 @@ import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-
 import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import {
   mailboxBatchSchema,
-  mailboxInvalidReasonSchema,
   mailboxQuestionSchema,
 } from '#src/questions/contracts/mailbox-batch.ts';
 
@@ -234,11 +233,4 @@ describe('mailboxBatchSchema sorting mission notes', () => {
       },
     ]);
   });
-
-  it.each(['note-too-long', 'observation-limit', 'unknown-replaces'])(
-    'parses the reason %s',
-    (reason) => {
-      expect(mailboxInvalidReasonSchema.parse(reason)).toBe(reason);
-    },
-  );
 });

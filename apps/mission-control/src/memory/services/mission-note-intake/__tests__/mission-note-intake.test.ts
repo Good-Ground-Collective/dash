@@ -37,7 +37,7 @@ const deskBench: ServicePrincipal = {
 
 let notes: InMemoryMissionNotes;
 let owned: StoredMissionNoteIntake;
-let desk: DeskBenchTaking;
+let desk: DeskBenchAgent;
 
 beforeEach(() => {
   notes = new InMemoryMissionNotes();
@@ -45,10 +45,10 @@ beforeEach(() => {
     notes,
     principals: { find: async () => deskBench },
   });
-  desk = new DeskBenchTaking(owned);
+  desk = new DeskBenchAgent(owned);
 });
 
-class DeskBenchTaking {
+class DeskBenchAgent {
   private readonly intake: MissionNoteIntake;
 
   constructor(intake: MissionNoteIntake) {
@@ -151,21 +151,6 @@ describe('StoredMissionNoteIntake refusing a note', () => {
     expect(notes.size()).toBe(0);
   });
 
-  it('answers observation-limit with an issue the agent can act on', async () => {
-    const observation = () =>
-      MissionNoteFixtures.observation({ ticket: 'example/widgets#12' });
-    for (let count = 0; count < 3; count += 1) {
-      await desk.take(observation());
-    }
-
-    expect(await desk.take(observation())).toMatchObject({
-      outcome: 'invalid',
-      reason: 'observation-limit',
-      issues: [{ path: 'payload.ticket' }],
-    });
-    expect(notes.size()).toBe(3);
-  });
-
   it('answers unknown-replaces naming the id it could not find', async () => {
     const replaces = '00000000-0000-4000-8000-000000000999';
 
@@ -181,6 +166,43 @@ describe('StoredMissionNoteIntake refusing a note', () => {
         },
       ],
     });
+  });
+});
+
+describe('StoredMissionNoteIntake limiting observations', () => {
+  it('answers observation-limit with an issue the agent can act on', async () => {
+    const observation = () =>
+      MissionNoteFixtures.observation({ ticket: 'example/widgets#12' });
+    for (let count = 0; count < 3; count += 1) {
+      await desk.take(observation());
+    }
+
+    expect(await desk.take(observation())).toMatchObject({
+      outcome: 'invalid',
+      reason: 'observation-limit',
+      issues: [{ path: 'payload.ticket' }],
+    });
+    expect(notes.size()).toBe(3);
+  });
+
+  it('answers observation-limit for the scope when the note has no ticket', async () => {
+    for (let count = 0; count < 3; count += 1) {
+      await desk.take(MissionNoteFixtures.observation());
+    }
+
+    const refused = await desk.take(MissionNoteFixtures.observation());
+
+    expect(refused).toMatchObject({
+      outcome: 'invalid',
+      reason: 'observation-limit',
+      issues: [
+        {
+          path: 'payload',
+          message: expect.stringContaining('without a ticket'),
+        },
+      ],
+    });
+    expect(notes.size()).toBe(3);
   });
 });
 

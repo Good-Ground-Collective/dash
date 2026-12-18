@@ -24,8 +24,9 @@ export interface MissionNoteRepository {
   /**
    * Files the note under its owner and scope. A note whose id is already stored for the owner is a
    * `duplicate`, and for another owner `id-in-use`. A fourth observation for the same scope and
-   * ticket is refused as `observation-limit`, and a `replaces` that names no current note of the
-   * same kind, owner and scope as `unknown-replaces`; nothing is stored then. A decision or problem
+   * ticket is refused as `observation-limit`. Observations with no ticket, or one `TicketRef`
+   * cannot place, share one limit per scope. A `replaces` that names no current note of the
+   * same kind, owner and scope is refused as `unknown-replaces`. Nothing is stored then. A decision or problem
    * marks the note it replaces as replaced by it. A handoff replaces the scope's current one, so a
    * scope has at most one.
    */

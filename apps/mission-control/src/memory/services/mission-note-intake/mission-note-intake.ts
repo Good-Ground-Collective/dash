@@ -16,6 +16,7 @@ import { MissionNoteOwnerNotFoundError } from '#src/memory/errors.ts';
 import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
 import { MissionNoteDrafts } from '#src/memory/services/mission-note-intake/mission-note-drafts.ts';
 import type { MissionNoteIntakeResult } from '#src/memory/services/mission-note-intake/mission-note-intake-result.ts';
+import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
 const storedMissionNoteIntakePropsSchema = z.object({
   notes: z.custom<Pick<MissionNoteRepository, 'store'>>(),
@@ -23,7 +24,7 @@ const storedMissionNoteIntakePropsSchema = z.object({
 });
 
 export interface MissionNoteIntake {
-  /** Files the note for the person who owns the caller's key, under the scope key of the epic or initiative it names, and answers `created`, or `duplicate` when that person already stored a note with its id. Answers `invalid` with `note-too-long` for text fields over the limit together, `observation-limit` for an observation past the limit for its scope and ticket, `unknown-replaces` when `replaces` names no current note of the same kind and scope, `id-in-use` when another person stored the id, and `malformed` when the scope names nothing. Throws `MissionNoteOwnerNotFoundError` when the key belongs to no person. */
+  /** Files the note for the person who owns the caller's key, under the scope key of the epic or initiative it names, and answers `created`, or `duplicate` when that person already stored a note with its id. Answers `invalid` with `note-too-long` for text fields over the limit together, `observation-limit` for an observation past the limit for its scope and ticket (observations with no ticket, or one Dash cannot place, share one limit per scope), `unknown-replaces` when `replaces` names no current note of the same kind and scope, `id-in-use` when another person stored the id, and `malformed` when the scope names nothing. Throws `MissionNoteOwnerNotFoundError` when the key belongs to no person. */
   take(props: {
     caller: AgentCaller;
     reporterName: string;
@@ -102,10 +103,7 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
       });
     }
     if (stored.kind === 'observation-limit') {
-      return StoredMissionNoteIntake.invalid('observation-limit', {
-        path: 'payload.ticket',
-        message: `At most ${String(missionObservationsPerTicket)} observations are kept for one ticket, and this one has them. Fold what you noticed into an existing note or the handoff.`,
-      });
+      return StoredMissionNoteIntake.observationLimit(message);
     }
 
     const replaces =
@@ -113,6 +111,23 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
     return StoredMissionNoteIntake.invalid('unknown-replaces', {
       path: 'payload.replaces',
       message: `No current ${message.kind.replace('mission.', '')} of this epic or initiative has the id ${replaces ?? ''}. Leave out replaces, or name a note that was not replaced.`,
+    });
+  }
+
+  private static observationLimit(
+    message: MissionNoteMessage,
+  ): MissionNoteIntakeResult {
+    const limit = String(missionObservationsPerTicket);
+    const fold = 'Fold what you noticed into an existing note or the handoff.';
+    if (TicketRef.of(message.payload.ticket) === null) {
+      return StoredMissionNoteIntake.invalid('observation-limit', {
+        path: 'payload',
+        message: `At most ${limit} observations are kept for an epic or initiative without a ticket, and this one has them. ${fold}`,
+      });
+    }
+    return StoredMissionNoteIntake.invalid('observation-limit', {
+      path: 'payload.ticket',
+      message: `At most ${limit} observations are kept for one ticket, and this one has them. ${fold}`,
     });
   }
 
