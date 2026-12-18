@@ -38,7 +38,7 @@ export interface MissionNoteDraft extends MissionNoteKey {
   writtenAt: Date;
 }
 
-/** A stored note. `replacedBy` is the note that took its place, and `reportedBy` is the key that wrote it, which is null once that key is deleted. */
+/** A stored note. `writtenAt` is the agent's clock and `receivedAt` is when Mission Control took the note in. `replacedBy` is the note that took its place, and `reportedBy` is the key that wrote it, which is null once that key is deleted. */
 export interface MissionNoteRecord extends MissionNoteKey {
   id: string;
   reportedBy: string | null;
@@ -50,6 +50,7 @@ export interface MissionNoteRecord extends MissionNoteKey {
   questionId: string | null;
   questionIndex: number | null;
   writtenAt: Date;
+  receivedAt: Date;
   editedAt: Date | null;
 }
 

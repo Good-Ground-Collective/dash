@@ -2,11 +2,11 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { MissionScopeKeyValue } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   missionNotesChangedEventSchema,
   missionNotesChangedEventType,
 } from '#src/memory/contracts/memory-live-events.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const missionNoteUpdatesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),

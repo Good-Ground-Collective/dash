@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { missionMemory } from '@good-ground-collective/agentic-communication-standards';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
@@ -20,6 +21,11 @@ const key: MissionNoteKey = {
   scopeKind: 'epic',
   scopeId: '979',
 };
+const widgetsEpic = {
+  repository: 'example/widgets',
+  kind: 'epic',
+  id: '979',
+} as const;
 const resumedAt = new Date('2026-12-05T10:00:00Z');
 
 let notes: InMemoryMissionNotes;
@@ -47,56 +53,91 @@ const ada = {
 };
 
 describe('StoredObjectiveNotes marking notes new', () => {
-  it('a note written after the resume is new', async () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a note received after the resume is new', async () => {
     await marks.recordResume({ key, at: resumedAt });
+    vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
+
+    expect(await ada.notes()).toMatchObject([{ isNew: true }]);
+  });
+
+  it('a note the agent wrote before the resume but Mission Control received after it is new', async () => {
+    await marks.recordResume({ key, at: resumedAt });
+    vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
     await notes.store(
       MissionNoteFixtures.draft('decision', {
-        writtenAt: new Date('2026-12-05T10:30:00Z'),
+        writtenAt: new Date('2026-12-05T08:00:00Z'),
       }),
     );
 
     expect(await ada.notes()).toMatchObject([{ isNew: true }]);
   });
 
-  it('a note written before the resume is not new', async () => {
-    await marks.recordResume({ key, at: resumedAt });
+  it('a note received before the resume is not new, whatever the agent wrote', async () => {
+    vi.setSystemTime(new Date('2026-12-05T09:59:59Z'));
     await notes.store(
       MissionNoteFixtures.draft('decision', {
-        writtenAt: new Date('2026-12-05T09:59:59Z'),
+        writtenAt: new Date('2026-12-05T10:30:00Z'),
       }),
     );
+    await marks.recordResume({ key, at: resumedAt });
 
     expect(await ada.notes()).toMatchObject([{ isNew: false }]);
   });
+});
 
-  it('a note written at the resume is new', async () => {
+describe('StoredObjectiveNotes marking notes new at the edges', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a note received at the resume is new', async () => {
     await marks.recordResume({ key, at: resumedAt });
-    await notes.store(
-      MissionNoteFixtures.draft('decision', { writtenAt: resumedAt }),
-    );
+    vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
 
     expect(await ada.notes()).toMatchObject([{ isNew: true }]);
   });
 
-  it('a note seen after it was written is not new', async () => {
+  it('a note received before the owner saw the notes is not new', async () => {
     await marks.recordResume({ key, at: resumedAt });
-    await notes.store(
-      MissionNoteFixtures.draft('decision', {
-        writtenAt: new Date('2026-12-05T10:30:00Z'),
-      }),
-    );
+    vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
+    vi.setSystemTime(new Date('2026-12-05T10:45:00Z'));
 
     await service.markSeen({ userId: noteIds.ada, objectiveId: 'epicNode' });
 
     expect(await ada.notes()).toMatchObject([{ isNew: false }]);
   });
 
-  it('a note written after the owner saw the notes is new again', async () => {
+  it('a note received at the moment the owner saw the notes is not new', async () => {
+    await marks.recordResume({ key, at: resumedAt });
+    vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
+    await marks.recordSeen({ key, at: new Date('2026-12-05T10:30:00Z') });
+
+    expect(await ada.notes()).toMatchObject([{ isNew: false }]);
+  });
+
+  it('a note delivered late, after the owner last saw the notes, is new again', async () => {
     await marks.recordResume({ key, at: resumedAt });
     await marks.recordSeen({ key, at: new Date('2026-12-05T11:00:00Z') });
+    vi.setSystemTime(new Date('2026-12-05T11:30:00Z'));
     await notes.store(
       MissionNoteFixtures.draft('decision', {
-        writtenAt: new Date('2026-12-05T11:30:00Z'),
+        writtenAt: new Date('2026-12-05T10:15:00Z'),
       }),
     );
 
@@ -107,6 +148,34 @@ describe('StoredObjectiveNotes marking notes new', () => {
     await notes.store(MissionNoteFixtures.draft('decision'));
 
     expect(await ada.notes()).toMatchObject([{ isNew: false }]);
+  });
+});
+
+describe('StoredObjectiveNotes listed notes', () => {
+  it('are mission-memory notes apart from what replaced them and whether they are new', async () => {
+    const earlier = MissionNoteFixtures.draft('decision', {
+      writtenAt: new Date('2026-12-05T09:00:00Z'),
+    });
+    const later = MissionNoteFixtures.draft('decision', {
+      replaces: earlier.id,
+      ticketRef: 'example/widgets#12',
+    });
+    const handoff = MissionNoteFixtures.draft('handoff');
+    for (const draft of [earlier, later, handoff]) {
+      await notes.store(draft);
+    }
+
+    const listed = await ada.notes();
+
+    const memory = listed.map(
+      ({ replacedBy: _replacedBy, isNew: _isNew, ...note }) => note,
+    );
+    expect(() =>
+      missionMemory.schema.parse({ scope: widgetsEpic, notes: memory }),
+    ).not.toThrow();
+    expect(listed.find(({ noteId }) => noteId === later.id)).toMatchObject({
+      replaces: earlier.id,
+    });
   });
 });
 
@@ -147,7 +216,7 @@ describe('StoredObjectiveNotes listing notes', () => {
           noteId: later.id,
           kind: 'decision',
           author: { kind: 'agent', reporterName: 'desk-bench' },
-          fields: { choice: 'On disk' },
+          choice: 'On disk',
         },
       },
     ]);

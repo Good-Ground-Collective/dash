@@ -1,52 +1,59 @@
 import {
-  missionNoteAuthorSchema,
   missionNoteFields,
-  missionNoteKinds,
   missionScopeKeySchema,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-/** The objective's tracker node id, as `GET /objectives/:id/mission` takes it. */
+import { missionMemoryNoteSchema } from '#src/memory/contracts/mission-memory-note.ts';
+
 export const objectiveNotesParamsSchema = z.object({
-  id: z.string().min(1).max(200),
+  id: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe(
+      "The objective's tracker node id, as `GET /objectives/:id/mission` takes it.",
+    ),
 });
 
 export const objectiveNoteParamsSchema = objectiveNotesParamsSchema.extend({
-  noteId: z.uuid(),
+  noteId: z.uuid().describe('The note to change or delete.'),
 });
 
-const noteFieldsSchema = z
-  .record(z.string(), z.union([z.string(), z.boolean()]))
-  .describe(
-    'The text, flags and area the kind keeps; a field the note left out is absent.',
-  );
+const [decisionNote, problemNote, observationNote, handoffNote] =
+  missionMemoryNoteSchema.options;
 
-const replacingNoteSchema = z.object({
-  noteId: z.uuid(),
-  kind: z.enum(missionNoteKinds),
-  writtenAt: z.iso.datetime({ offset: true }),
-  author: missionNoteAuthorSchema,
-  fields: noteFieldsSchema,
-});
+const replacingFields = {
+  scope: true,
+  ticket: true,
+  editedAt: true,
+} as const;
 
-export const objectiveNoteSchema = replacingNoteSchema.extend({
-  ticket: z
-    .string()
-    .nullable()
-    .describe('The ticket the note is about, or null when it names none.'),
-  editedAt: z.iso
-    .datetime({ offset: true })
-    .nullable()
-    .describe('When the owner last edited the note; null when never.'),
+const replacingNoteSchema = z.discriminatedUnion('kind', [
+  decisionNote.omit(replacingFields),
+  problemNote.omit(replacingFields),
+  observationNote.omit(replacingFields),
+  handoffNote.omit(replacingFields),
+]);
+
+const listedFields = {
   replacedBy: replacingNoteSchema
     .nullable()
     .describe('The note that took the place of this one; null when current.'),
   isNew: z
     .boolean()
     .describe(
-      'Whether the note was written since the mission last resumed and after the owner last saw the notes.',
+      "Whether Mission Control received the note since the mission last resumed and after the owner last saw the notes, whatever the agent's clock said.",
     ),
-});
+};
+
+/** A `mission-memory` note with the note that replaced it and whether it is new to the owner. */
+export const objectiveNoteSchema = z.discriminatedUnion('kind', [
+  decisionNote.extend(listedFields),
+  problemNote.extend(listedFields),
+  observationNote.extend(listedFields),
+  handoffNote.extend(listedFields),
+]);
 
 /** `GET /objectives/:id/notes`. */
 export const objectiveNotesResponseSchema = z.object({

@@ -92,7 +92,9 @@ describe('PATCH /objectives/:id/notes/:noteId', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toMatchObject({
       noteId: note.id,
-      fields: { question: 'Which store?', choice: 'On disk' },
+      scope: widgetsEpic,
+      question: 'Which store?',
+      choice: 'On disk',
       author: note.author,
       editedAt: expect.any(String),
     });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { FailingLiveEvents } from '#src/live/__tests__/support/failing-live-events.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
@@ -158,6 +159,24 @@ describe('StoredMissionNoteIntake announcing changed notes', () => {
     await desk.take(message);
 
     expect(published).toEqual([]);
+  });
+
+  it('still stores the note and answers created when the live stream fails', async () => {
+    const failing = new FailingLiveEvents();
+    const brokenDesk = new DeskBenchAgent(
+      new StoredMissionNoteIntake({
+        notes,
+        principals: { find: async () => deskBench },
+        liveEvents: failing,
+      }),
+    );
+    const message = MissionNoteFixtures.decision();
+
+    const result = await brokenDesk.take(message);
+
+    expect(result).toEqual({ outcome: 'created', noteId: message.id });
+    expect(failing.attempts).toBe(1);
+    expect(notes.size()).toBe(1);
   });
 
   it('announces nothing for a refused note', async () => {

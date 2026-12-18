@@ -4,6 +4,10 @@ import {
   missionMemory,
 } from '@good-ground-collective/agentic-communication-standards';
 
+import {
+  type MissionMemoryNote,
+  missionMemoryNoteSchema,
+} from '#src/memory/contracts/mission-memory-note.ts';
 import type { MissionNoteRecord } from '#src/memory/contracts/mission-note.ts';
 
 /** Turns stored notes into the `mission-memory` the bench copies. */
@@ -15,20 +19,38 @@ export class MissionMemoryNotes {
   }): MissionMemory {
     return missionMemory.schema.parse({
       scope: props.scope,
-      notes: props.notes.map((note) => ({
-        ...note.fields,
-        noteId: note.id,
-        kind: note.kind,
-        scope: {
-          repository: note.repository,
-          kind: note.scopeKind,
-          id: note.scopeId,
-        },
-        ticket: note.ticketRef,
-        writtenAt: note.writtenAt.toISOString(),
-        editedAt: note.editedAt?.toISOString() ?? null,
-        author: note.author,
-      })),
+      notes: props.notes.map((note) =>
+        MissionMemoryNotes.note({ record: note }),
+      ),
     });
+  }
+
+  /** The note as the contract keeps it, carrying `replaces` when the note has an earlier one it took the place of. */
+  static note(props: {
+    record: MissionNoteRecord;
+    replaces?: string | undefined;
+  }): MissionMemoryNote {
+    const { record } = props;
+    const note = {
+      ...record.fields,
+      noteId: record.id,
+      kind: record.kind,
+      scope: {
+        repository: record.repository,
+        kind: record.scopeKind,
+        id: record.scopeId,
+      },
+      ticket: record.ticketRef,
+      writtenAt: record.writtenAt.toISOString(),
+      editedAt: record.editedAt?.toISOString() ?? null,
+      author: record.author,
+    };
+    if (props.replaces !== undefined) {
+      return missionMemoryNoteSchema.parse({
+        ...note,
+        replaces: props.replaces,
+      });
+    }
+    return missionMemoryNoteSchema.parse(note);
   }
 }

@@ -11,6 +11,7 @@ import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/ag
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { MissionNoteMarkRepository } from '#src/memory/repositories/mission-note-marks/mission-note-mark-repository.ts';
 import type {
   MissionReport,
   MissionReportResult,
@@ -20,7 +21,6 @@ import {
   MissionScopeMismatchError,
   MissionStatusVersionUnsupportedError,
 } from '#src/missions/errors.ts';
-import type { MissionNoteMarkRepository } from '#src/memory/repositories/mission-note-marks/mission-note-mark-repository.ts';
 import { MissionStatusKeys } from '#src/missions/repositories/mission-statuses/mission-status-keys.ts';
 import type { MissionStatusRepository } from '#src/missions/repositories/mission-statuses/mission-status-repository.ts';
 import { MissionUpdates } from '#src/missions/services/mission-updates/mission-updates.ts';

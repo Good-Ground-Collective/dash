@@ -52,7 +52,8 @@ const missionsModulePropsSchema = z.object({
 /**
  * Where missions stand: `POST /api/agents/:reporterName/missions` takes the `mission.status`
  * snapshot a forwarder carries from an orchestrating session, keeps the newest one per owner,
- * repository and scope, and announces `mission.updated` to the owner when it changes, and records a resume when the session differs from the kept one's.
+ * repository and scope, and announces `mission.updated` to the owner when it changes. A report from
+ * another session than the kept one's also records a resume of its scope.
  * `GET /objectives/:id/mission` reads the latest snapshot over one of the signed-in person's
  * objectives, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which
  * the forwarder of the key that reported the mission collects from

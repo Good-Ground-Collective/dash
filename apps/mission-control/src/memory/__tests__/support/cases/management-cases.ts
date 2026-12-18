@@ -19,12 +19,45 @@ const key = {
 /** What the owner's reading, editing and deleting of notes does. */
 export class ManagementCases {
   static define(subject: MissionNoteRepositorySubject): void {
+    ManagementCases.stampsReceivedAt(subject);
     ManagementCases.listsReplacedAndFixed(subject);
     ManagementCases.editsKeepingAuthor(subject);
     ManagementCases.refusesEditOfAnotherOwnersNote(subject);
     ManagementCases.deleteBringsBackReplaced(subject);
     ManagementCases.deleteHandsOverToLaterNote(subject);
     ManagementCases.refusesDeleteOfAnotherOwnersNote(subject);
+  }
+
+  private static stampsReceivedAt(subject: MissionNoteRepositorySubject): void {
+    MissionNoteCaseSuite.case(
+      'stamps receivedAt with the time of intake, apart from writtenAt',
+      subject,
+      async () => {
+        const draft = MissionNoteFixtures.draft('decision', {
+          writtenAt: new Date('2020-01-01T00:00:00Z'),
+        });
+        const before = Date.now();
+
+        const stored = await subject.repository().store(draft);
+
+        const after = Date.now();
+        if (stored.kind !== 'created') {
+          throw new Error(`The note was ${stored.kind}`);
+        }
+        const tolerance = 60_000;
+        expect(stored.note.writtenAt).toEqual(draft.writtenAt);
+        expect(stored.note.receivedAt.getTime()).toBeGreaterThanOrEqual(
+          before - tolerance,
+        );
+        expect(stored.note.receivedAt.getTime()).toBeLessThanOrEqual(
+          after + tolerance,
+        );
+        const found = await subject
+          .repository()
+          .find({ ownerUserId: noteIds.ada, id: draft.id });
+        expect(found?.receivedAt).toEqual(stored.note.receivedAt);
+      },
+    );
   }
 
   private static listsReplacedAndFixed(

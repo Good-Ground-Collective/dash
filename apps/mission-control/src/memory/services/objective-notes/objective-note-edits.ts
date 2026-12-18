@@ -3,7 +3,6 @@ import {
   missionNoteTextFields,
   missionNoteTextLimit,
 } from '@good-ground-collective/agentic-communication-standards';
-
 import { z } from 'zod';
 
 import type {

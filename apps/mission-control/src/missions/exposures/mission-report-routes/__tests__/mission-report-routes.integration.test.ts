@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   agent,
@@ -300,6 +300,20 @@ describe('POST /api/agents/:reporterName/missions resumes', () => {
         ...widgetsNotes,
       }),
     ).toEqual({ resumedAt: expect.any(Date), seenAt: null });
+  });
+
+  it('a failing resume record still stores the report, answers normally and announces it', async () => {
+    await reportSession('first', '2026-12-05T10:00:00Z');
+    const announced = served.eventsOf('mission.updated').length;
+    vi.spyOn(served.marks, 'recordResume').mockRejectedValue(
+      new Error('The marks table is down'),
+    );
+
+    const response = await reportSession('second', '2026-12-05T10:05:00Z');
+
+    expect(response).toEqual({ statusCode: 200, body: { outcome: 'stored' } });
+    expect(served.eventsOf('mission.updated')).toHaveLength(announced + 1);
+    expect(served.statuses.size()).toBe(1);
   });
 
   it('a report from the same session records none', async () => {

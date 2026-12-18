@@ -15,9 +15,9 @@ import type {
 } from '#src/memory/contracts/mission-note.ts';
 import { MissionNoteOwnerNotFoundError } from '#src/memory/errors.ts';
 import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
-import { MissionNoteUpdates } from '#src/memory/services/mission-note-updates/mission-note-updates.ts';
 import { MissionNoteDrafts } from '#src/memory/services/mission-note-intake/mission-note-drafts.ts';
 import type { MissionNoteIntakeResult } from '#src/memory/services/mission-note-intake/mission-note-intake-result.ts';
+import { MissionNoteUpdates } from '#src/memory/services/mission-note-updates/mission-note-updates.ts';
 import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
 const storedMissionNoteIntakePropsSchema = z.object({

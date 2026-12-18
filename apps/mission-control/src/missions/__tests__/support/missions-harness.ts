@@ -10,7 +10,7 @@ import {
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { FailingLiveEvents } from '#src/missions/__tests__/support/failing-live-events.ts';
+import { FailingLiveEvents } from '#src/live/__tests__/support/failing-live-events.ts';
 import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';

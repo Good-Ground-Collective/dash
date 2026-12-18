@@ -77,6 +77,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
       questionId: null,
       questionIndex: null,
       writtenAt: draft.writtenAt,
+      receivedAt: new Date(),
       editedAt: null,
     };
     this.stored.set(note.id, note);
