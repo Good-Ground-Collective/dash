@@ -2,6 +2,7 @@ import { missionObservationsPerTicket } from '@good-ground-collective/agentic-co
 
 import type {
   MissionNoteDraft,
+  MissionNoteFields,
   MissionNoteKey,
   MissionNoteRecord,
   MissionNoteStoreResult,
@@ -97,6 +98,39 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
           left.id.localeCompare(right.id),
       )
       .map((note) => structuredClone(note));
+  }
+
+  async listFor(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+    return (await this.listForScope(key)).reverse();
+  }
+
+  async edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null> {
+    const note = this.stored.get(props.id);
+    if (note?.ownerUserId !== props.ownerUserId) {
+      return null;
+    }
+    note.fields = { ...note.fields, ...structuredClone(props.fields) };
+    note.editedAt = props.editedAt;
+    return structuredClone(note);
+  }
+
+  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+    const note = this.stored.get(props.id);
+    if (note?.ownerUserId !== props.ownerUserId) {
+      return false;
+    }
+    for (const other of this.stored.values()) {
+      if (other.replacedBy === note.id) {
+        other.replacedBy = note.replacedBy;
+      }
+    }
+    this.stored.delete(note.id);
+    return true;
   }
 
   private filed(key: MissionNoteKey): MissionNoteRecord[] {

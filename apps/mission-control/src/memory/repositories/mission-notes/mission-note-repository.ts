@@ -1,9 +1,10 @@
 import { missionObservationsPerTicket } from '@good-ground-collective/agentic-communication-standards';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
   MissionNoteDraft,
+  MissionNoteFields,
   MissionNoteKey,
   MissionNoteRecord,
   MissionNoteStoreResult,
@@ -38,6 +39,17 @@ export interface MissionNoteRepository {
   }): Promise<MissionNoteRecord | null>;
   /** Every note filed under the key, replaced ones included, oldest first. */
   listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
+  /** Every note filed under the key, replaced ones included, newest first. */
+  listFor(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
+  /** Lays `fields` over the owner's note with this id, keeping the fields it does not name, and sets `editedAt`. Answers the changed note, or `null` when the owner has none with this id. The author stays. */
+  edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null>;
+  /** Deletes the owner's note with this id and answers whether there was one. A note it had replaced becomes current again, unless the deleted note was itself replaced, in which case that later note takes over. */
+  delete(props: { ownerUserId: string; id: string }): Promise<boolean>;
 }
 
 export class DrizzleMissionNoteRepository implements MissionNoteRepository {
@@ -122,6 +134,66 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
       .where(DrizzleMissionNoteRepository.inScope(key))
       .orderBy(asc(missionNoteTable.writtenAt), asc(missionNoteTable.id));
     return rows.map((row) => MissionNoteRows.record(row));
+  }
+
+  async listFor(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(missionNoteTable)
+      .where(DrizzleMissionNoteRepository.inScope(key))
+      .orderBy(desc(missionNoteTable.writtenAt), desc(missionNoteTable.id));
+    return rows.map((row) => MissionNoteRows.record(row));
+  }
+
+  async edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null> {
+    const [row] = await this.database.orm
+      .update(missionNoteTable)
+      .set({
+        fields: sql`${missionNoteTable.fields} || ${JSON.stringify(props.fields)}::jsonb`,
+        editedAt: props.editedAt,
+      })
+      .where(
+        and(
+          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.id, props.id),
+        ),
+      )
+      .returning();
+    return row === undefined ? null : MissionNoteRows.record(row);
+  }
+
+  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [note] = await transaction
+        .select({ replacedBy: missionNoteTable.replacedBy })
+        .from(missionNoteTable)
+        .where(
+          and(
+            eq(missionNoteTable.ownerUserId, props.ownerUserId),
+            eq(missionNoteTable.id, props.id),
+          ),
+        )
+        .limit(1);
+      if (note === undefined) {
+        return false;
+      }
+
+      if (note.replacedBy !== null) {
+        await transaction
+          .update(missionNoteTable)
+          .set({ replacedBy: note.replacedBy })
+          .where(eq(missionNoteTable.replacedBy, props.id));
+      }
+      await transaction
+        .delete(missionNoteTable)
+        .where(eq(missionNoteTable.id, props.id));
+      return true;
+    });
   }
 
   private static inScope(key: MissionNoteKey) {

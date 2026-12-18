@@ -8,12 +8,14 @@ import { z } from 'zod';
 
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type {
   MissionNoteMessage,
   MissionNoteStoreResult,
 } from '#src/memory/contracts/mission-note.ts';
 import { MissionNoteOwnerNotFoundError } from '#src/memory/errors.ts';
 import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
+import { MissionNoteUpdates } from '#src/memory/services/mission-note-updates/mission-note-updates.ts';
 import { MissionNoteDrafts } from '#src/memory/services/mission-note-intake/mission-note-drafts.ts';
 import type { MissionNoteIntakeResult } from '#src/memory/services/mission-note-intake/mission-note-intake-result.ts';
 import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
@@ -21,6 +23,7 @@ import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 const storedMissionNoteIntakePropsSchema = z.object({
   notes: z.custom<Pick<MissionNoteRepository, 'store'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 export interface MissionNoteIntake {
@@ -32,15 +35,17 @@ export interface MissionNoteIntake {
   }): Promise<MissionNoteIntakeResult>;
 }
 
-/** Keeps the notes agents write in the repository, once they are within the limits. */
+/** Keeps the notes agents write in the repository, once they are within the limits, and announces `mission.notes-changed` to the owner for each one stored. A failed announcement is logged and never fails the note. */
 export class StoredMissionNoteIntake implements MissionNoteIntake {
   private readonly notes: Pick<MissionNoteRepository, 'store'>;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
+  private readonly updates: MissionNoteUpdates;
 
   constructor(props: z.input<typeof storedMissionNoteIntakePropsSchema>) {
     const parsed = storedMissionNoteIntakePropsSchema.parse(props);
     this.notes = parsed.notes;
     this.principals = parsed.principals;
+    this.updates = new MissionNoteUpdates({ liveEvents: parsed.liveEvents });
   }
 
   async take(props: {
@@ -86,6 +91,9 @@ export class StoredMissionNoteIntake implements MissionNoteIntake {
         message,
       }),
     );
+    if (stored.kind === 'created') {
+      this.updates.announce({ userId: principal.ownerUserId, scope });
+    }
     return StoredMissionNoteIntake.result(stored, message);
   }
 

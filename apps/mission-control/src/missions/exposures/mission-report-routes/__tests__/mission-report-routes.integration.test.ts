@@ -268,3 +268,63 @@ describe('POST /api/agents/:reporterName/missions when the live stream fails', (
     }
   });
 });
+
+describe('POST /api/agents/:reporterName/missions resumes', () => {
+  const widgetsNotes = {
+    repository: 'example/widgets',
+    scopeKind: 'epic',
+    scopeId: '662',
+  } as const;
+
+  const reportSession = (sessionId: string, emittedAt: string) =>
+    served.report({
+      reporterName: 'desk-bench',
+      authorization: benchKey,
+      body: message({ sessionId, emittedAt }),
+    });
+
+  it('a report from a new session records a resume', async () => {
+    await reportSession('first', '2026-12-05T10:00:00Z');
+    expect(
+      await served.marks.find({
+        ownerUserId: served.ownerId(),
+        ...widgetsNotes,
+      }),
+    ).toBeNull();
+
+    await reportSession('second', '2026-12-05T10:05:00Z');
+
+    expect(
+      await served.marks.find({
+        ownerUserId: served.ownerId(),
+        ...widgetsNotes,
+      }),
+    ).toEqual({ resumedAt: expect.any(Date), seenAt: null });
+  });
+
+  it('a report from the same session records none', async () => {
+    await reportSession('first', '2026-12-05T10:00:00Z');
+
+    await reportSession('first', '2026-12-05T10:05:00Z');
+
+    expect(
+      await served.marks.find({
+        ownerUserId: served.ownerId(),
+        ...widgetsNotes,
+      }),
+    ).toBeNull();
+  });
+
+  it('an older report from another session records none', async () => {
+    await reportSession('first', '2026-12-05T10:05:00Z');
+
+    await reportSession('second', '2026-12-05T10:00:00Z');
+
+    expect(
+      await served.marks.find({
+        ownerUserId: served.ownerId(),
+        ...widgetsNotes,
+      }),
+    ).toBeNull();
+  });
+});

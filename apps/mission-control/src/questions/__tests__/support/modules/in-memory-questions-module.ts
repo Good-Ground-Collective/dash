@@ -50,6 +50,7 @@ export class InMemoryQuestionsModule {
       notes: new StoredMissionNoteIntake({
         notes: props.missionNotes,
         principals: accounts.repository,
+        liveEvents: props.liveEvents,
       }),
       identity: accounts.auth.identity,
       artifacts: artifactMailbox.world.artifacts,

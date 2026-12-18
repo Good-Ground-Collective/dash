@@ -1,0 +1,207 @@
+import { expect } from 'vitest';
+
+import {
+  MissionNoteCaseSuite,
+  type MissionNoteRepositorySubject,
+} from '#src/memory/__tests__/support/cases/mission-note-case-suite.ts';
+import {
+  MissionNoteFixtures,
+  noteIds,
+} from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+
+const key = {
+  ownerUserId: noteIds.ada,
+  repository: 'example/widgets',
+  scopeKind: 'epic',
+  scopeId: '979',
+} as const;
+
+/** What the owner's reading, editing and deleting of notes does. */
+export class ManagementCases {
+  static define(subject: MissionNoteRepositorySubject): void {
+    ManagementCases.listsReplacedAndFixed(subject);
+    ManagementCases.editsKeepingAuthor(subject);
+    ManagementCases.refusesEditOfAnotherOwnersNote(subject);
+    ManagementCases.deleteBringsBackReplaced(subject);
+    ManagementCases.deleteHandsOverToLaterNote(subject);
+    ManagementCases.refusesDeleteOfAnotherOwnersNote(subject);
+  }
+
+  private static listsReplacedAndFixed(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'lists replaced and fixed notes, newest first',
+      subject,
+      async () => {
+        const earlier = MissionNoteFixtures.draft('decision', {
+          writtenAt: new Date('2026-12-05T09:00:00Z'),
+        });
+        const later = MissionNoteFixtures.draft('decision', {
+          replaces: earlier.id,
+          writtenAt: new Date('2026-12-05T10:00:00Z'),
+        });
+        const fixed = MissionNoteFixtures.draft('problem', {
+          fields: {
+            whatBroke: 'Hung',
+            tried: 'Reinstall',
+            fixed: true,
+            area: 'tooling',
+          },
+          writtenAt: new Date('2026-12-05T11:00:00Z'),
+        });
+        for (const draft of [earlier, later, fixed]) {
+          await subject.repository().store(draft);
+        }
+
+        const listed = await subject.repository().listFor(key);
+
+        expect(listed.map(({ id }) => id)).toEqual([
+          fixed.id,
+          later.id,
+          earlier.id,
+        ]);
+        expect(listed[2]).toMatchObject({ replacedBy: later.id });
+        expect(listed[0]?.fields).toMatchObject({ fixed: true });
+      },
+    );
+  }
+
+  private static editsKeepingAuthor(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'edit keeps the author and sets editedAt',
+      subject,
+      async () => {
+        const draft = MissionNoteFixtures.draft('decision');
+        await subject.repository().store(draft);
+        const editedAt = new Date('2026-12-06T08:00:00Z');
+
+        const edited = await subject.repository().edit({
+          ownerUserId: noteIds.ada,
+          id: draft.id,
+          fields: { choice: 'On disk' },
+          editedAt,
+        });
+
+        expect(edited).toMatchObject({
+          id: draft.id,
+          author: draft.author,
+          reportedBy: draft.reportedBy,
+          writtenAt: draft.writtenAt,
+          editedAt,
+          fields: { question: 'Which store?', choice: 'On disk' },
+        });
+        expect(
+          await subject
+            .repository()
+            .find({ ownerUserId: noteIds.ada, id: draft.id }),
+        ).toMatchObject({ editedAt, fields: { choice: 'On disk' } });
+      },
+    );
+  }
+
+  private static refusesEditOfAnotherOwnersNote(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'edit answers null for a note of another owner',
+      subject,
+      async () => {
+        const draft = MissionNoteFixtures.draft('decision');
+        await subject.repository().store(draft);
+
+        const edited = await subject.repository().edit({
+          ownerUserId: noteIds.grace,
+          id: draft.id,
+          fields: { choice: 'On disk' },
+          editedAt: new Date(),
+        });
+
+        expect(edited).toBeNull();
+        expect(
+          await subject
+            .repository()
+            .find({ ownerUserId: noteIds.ada, id: draft.id }),
+        ).toMatchObject({ editedAt: null, fields: { choice: 'In memory' } });
+      },
+    );
+  }
+
+  private static deleteBringsBackReplaced(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'delete brings back the replaced note',
+      subject,
+      async () => {
+        const earlier = MissionNoteFixtures.draft('handoff');
+        await subject.repository().store(earlier);
+        const later = MissionNoteFixtures.draft('handoff');
+        await subject.repository().store(later);
+
+        const deleted = await subject
+          .repository()
+          .delete({ ownerUserId: noteIds.ada, id: later.id });
+
+        expect(deleted).toBe(true);
+        const listed = await subject.repository().listFor(key);
+        expect(listed.map(({ id, replacedBy }) => [id, replacedBy])).toEqual([
+          [earlier.id, null],
+        ]);
+      },
+    );
+  }
+
+  private static deleteHandsOverToLaterNote(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'deleting a replaced note leaves the one before it replaced by the one after',
+      subject,
+      async () => {
+        const first = MissionNoteFixtures.draft('handoff');
+        const second = MissionNoteFixtures.draft('handoff');
+        const third = MissionNoteFixtures.draft('handoff');
+        for (const draft of [first, second, third]) {
+          await subject.repository().store(draft);
+        }
+
+        await subject
+          .repository()
+          .delete({ ownerUserId: noteIds.ada, id: second.id });
+
+        const listed = await subject.repository().listFor(key);
+        expect(
+          listed.map(({ id, replacedBy }) => [id, replacedBy]).toSorted(),
+        ).toEqual(
+          [
+            [first.id, third.id],
+            [third.id, null],
+          ].toSorted(),
+        );
+      },
+    );
+  }
+
+  private static refusesDeleteOfAnotherOwnersNote(
+    subject: MissionNoteRepositorySubject,
+  ): void {
+    MissionNoteCaseSuite.case(
+      'delete answers false for a note of another owner',
+      subject,
+      async () => {
+        const draft = MissionNoteFixtures.draft('observation');
+        await subject.repository().store(draft);
+
+        const deleted = await subject
+          .repository()
+          .delete({ ownerUserId: noteIds.grace, id: draft.id });
+
+        expect(deleted).toBe(false);
+        expect(await subject.repository().listFor(key)).toHaveLength(1);
+      },
+    );
+  }
+}

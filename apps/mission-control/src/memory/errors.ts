@@ -19,3 +19,25 @@ export class MissionNoteInsertError extends Error {
     super('Storing the note returned no row.');
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class MissionNoteNotFoundError extends Error {
+  override name = 'MissionNoteNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'MISSION_NOTE_NOT_FOUND';
+
+  constructor(props: { id: string }) {
+    super(`No note ${props.id} of yours is filed under this objective`);
+  }
+}
+
+/** The changes to a note name a field its kind does not keep, hold a value its field refuses, or change nothing. */
+export class MissionNoteEditInvalidError extends Error {
+  override name = 'MissionNoteEditInvalidError';
+  readonly statusCode = 400;
+  readonly code = 'MISSION_NOTE_EDIT_INVALID';
+
+  constructor(props: { reason: string }) {
+    super(props.reason);
+  }
+}

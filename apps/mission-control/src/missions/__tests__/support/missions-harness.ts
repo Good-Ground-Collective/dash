@@ -9,10 +9,9 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
-import {
-  InProcessLiveEvents,
-  type LiveEvents,
-} from '#src/live/services/live-events/live-events.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { FailingLiveEvents } from '#src/missions/__tests__/support/failing-live-events.ts';
+import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
@@ -35,6 +34,7 @@ const responseBodySchema = z.record(z.string(), z.json());
 const missionsHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   statuses: z.instanceof(InMemoryMissionStatuses),
+  marks: z.instanceof(InMemoryMissionNoteMarks),
   stops: z.instanceof(InMemoryMissionStops),
   clock: z.instanceof(TestClock),
   records: z.instanceof(InMemoryObjectiveRecords),
@@ -49,28 +49,11 @@ export interface MissionReportResponse {
   body: z.infer<typeof responseBodySchema>;
 }
 
-class LiveStreamDownError extends Error {
-  override name = 'LiveStreamDownError';
-}
-
-/** Live events whose every publish throws, as a broken stream would, counting the attempts. */
-class FailingLiveEvents implements LiveEvents {
-  attempts = 0;
-
-  publish(): void {
-    this.attempts += 1;
-    throw new LiveStreamDownError('The live stream is down');
-  }
-
-  subscribe(): () => void {
-    return () => undefined;
-  }
-}
-
 /** Mission Control with auth and missions over in-memory records, a signed-in owner, and the live events it published. */
 export class MissionsHarness {
   readonly accounts: ServiceAccountHarness;
   readonly statuses: InMemoryMissionStatuses;
+  readonly marks: InMemoryMissionNoteMarks;
   readonly stops: InMemoryMissionStops;
   /** The clock stop expiry is judged by; it starts at the real time. */
   readonly clock: TestClock;
@@ -83,6 +66,7 @@ export class MissionsHarness {
     const parsed = missionsHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.statuses = parsed.statuses;
+    this.marks = parsed.marks;
     this.stops = parsed.stops;
     this.clock = parsed.clock;
     this.records = parsed.records;
@@ -298,6 +282,7 @@ export class MissionsHarness {
   ): Promise<MissionsHarness> {
     const accounts = new ServiceAccountHarness();
     const statuses = new InMemoryMissionStatuses();
+    const marks = new InMemoryMissionNoteMarks();
     const clock = new TestClock();
     const stops = new InMemoryMissionStops({ now: () => clock.now() });
     const records = new InMemoryObjectiveRecords();
@@ -319,6 +304,7 @@ export class MissionsHarness {
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
           statuses,
+          marks,
           stops,
           objectives: records,
           principals: accounts.repository,
@@ -329,6 +315,7 @@ export class MissionsHarness {
     return new MissionsHarness({
       accounts,
       statuses,
+      marks,
       stops,
       clock,
       records,

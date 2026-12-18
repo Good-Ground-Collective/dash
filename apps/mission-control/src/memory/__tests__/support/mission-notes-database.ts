@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { noteIds } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
+import { DrizzleMissionNoteMarkRepository } from '#src/memory/repositories/mission-note-marks/mission-note-mark-repository.ts';
 import { DrizzleMissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
@@ -19,6 +20,7 @@ const missionNotesDatabasePropsSchema = z.object({ url: z.url() });
 export class MissionNotesDatabase {
   readonly database: PostgresDatabase;
   readonly notes: DrizzleMissionNoteRepository;
+  readonly marks: DrizzleMissionNoteMarkRepository;
 
   private constructor(props: z.input<typeof missionNotesDatabasePropsSchema>) {
     const parsed = missionNotesDatabasePropsSchema.parse(props);
@@ -27,6 +29,9 @@ export class MissionNotesDatabase {
       queryTimeoutMilliseconds: 0,
     });
     this.notes = new DrizzleMissionNoteRepository({ database: this.database });
+    this.marks = new DrizzleMissionNoteMarkRepository({
+      database: this.database,
+    });
   }
 
   async reset(): Promise<void> {
