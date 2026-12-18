@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "mission.handoff",
+  "id": "3a7c1e52-9d4b-4f68-a0b2-5c8e7d9f1a23",
+  "emittedAt": "2026-12-05T10:00:00Z",
+  "payload": {
+    "sessionId": "session-1",
+    "harness": "claude-code",
+    "scope": {
+      "kind": "team",
+      "id": "1"
+    },
+    "whereThingsStand": "The formats are in place.",
+    "next": "Wire the store to them."
+  }
+}

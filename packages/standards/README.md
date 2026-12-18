@@ -153,6 +153,7 @@ mailbox.stopFile(envelope.id);
 mailbox.commentFile(envelope.id);
 mailbox.statusFile(artifactId, version);
 mailbox.refusedArtifactFile(artifactId, version);
+mailbox.refusedNoteFile(noteId);
 mailbox.artifactFile(sha256);
 ```
 
@@ -164,6 +165,7 @@ stop, err := standards.StopFile(directory, envelopeID)
 comment, err := standards.CommentFile(directory, envelopeID)
 status, err := standards.StatusFile(directory, artifactID, version)
 refused, err := standards.RefusedArtifactFile(directory, artifactID, version)
+refusedNote, err := standards.RefusedNoteFile(directory, noteID)
 content, err := standards.ArtifactContentFile(directory, sha256)
 lease, err := standards.ReaderFile(root, "bench-daemon")
 ```
@@ -533,6 +535,35 @@ Limits, so Mission Control can size the largest body with `JsonSizeBound`:
 | `repositories[].warning`               | 500 characters                                                                   |
 | `clonePath` (writer only)              | 4,096 characters                                                                 |
 
+## Mission memory
+
+Mission memory is the notes the agents of a mission leave for each other. Four message kinds carry them, each at version `1.0` and its own definition because the Go generator rejects `oneOf`: `mission.decision` (`missionDecision`), `mission.problem` (`missionProblem`), `mission.observation` (`missionObservation`) and `mission.handoff` (`missionHandoff`). Every note names its `sessionId`, `harness`, optional `agentId` and `agentType`, the `scope` (`{ kind, id }`, as in `mission.status`), and optionally the `repository` of the session's checkout and the `ticket` it is about. A note's id is its envelope `id`, and `replaces` names the `id` of an earlier note of the same kind and scope. Only decisions and problems can replace one: a problem is marked fixed by a new problem with `fixed: true`.
+
+| Kind                  | Fields                                             |
+| --------------------- | -------------------------------------------------- |
+| `mission.decision`    | `question`, `choice`, `reason?`, `replaces?`       |
+| `mission.problem`     | `whatBroke`, `tried`, `fixed`, `area`, `replaces?` |
+| `mission.observation` | `note`, `usefulWhen`                               |
+| `mission.handoff`     | `whereThingsStand`, `next`                         |
+
+A decision from an agent has no "decided by" field: only Mission Control records the owner's decisions, from answered questions. `area` is open, with `missionProblemAreas` as the known values.
+
+Each text field holds at most `missionNoteTextLimit` (500) characters, and the text fields of one note hold that many together. The schema can't state the second rule, so `MissionNoteText.length(note)` adds them up in code units, as JavaScript counts a string, and `MissionNoteText.tooLong(note)` is true past the limit. Mission Control enforces it, and `missionObservationsPerTicket` (3).
+
+**The scope key.** `MissionScopeKey.of({ kind, id, repository })` turns an epic or initiative reference into the `{ repository, kind, id }` notes are filed under, or `null` for an empty id. `MissionScopeKey.name(key)` is `<kind>-<sha256 hex of "<repository>\n<kind>\n<id>">`, and the bench stores a mission's recall set as `<name>.json`. The Go twin is `MissionScopeKeyOf` with `MissionScopeKey.Name()`. Both read `fixtures/mission-scope-keys/cases.json`, one case per rule:
+
+1. `repository` is lowercased, and empty when unknown.
+2. An epic `owner/repo#N` or a GitHub issue URL gives that repository and `N`.
+3. A bare epic number keeps the given repository.
+4. An initiative `owner/projects/N` or a GitHub Project URL (`/orgs/` or `/users/`) gives the owner as the repository and `N`. A Project belongs to an owner.
+5. A bare initiative number gives the owner part of the given repository.
+6. An initiative `owner/repo#N`, which older hooks wrote, is Project `N` of `owner`.
+7. Anything else, such as a Jira key or a Jira `/browse/KEY` URL, has no repository and its key is upper-cased.
+
+The tools `remember` and `recall` write and read notes (see [Tools](#tools)). `recall` returns a `mission-memory` contract: `{ scope, notes }`, each note with its `noteId`, `kind`, the `scope` key it is filed under, `ticket`, `writtenAt`, `editedAt`, an `author` and the kind's own fields. An author is an agent (`reporterName`, `harness`, `sessionId`, `agentId`, `agentType`) or the owner (`answeredIn` `dash` or `terminal`, and the `questionId`). `MissionNoteAuthors.label(author)` names an author the same way everywhere: `<agentType or "agent"> on <reporterName>`, `the owner, in Dash` or `the owner, in the terminal`.
+
+When Mission Control refuses a note, the session's mailbox keeps the reason in `notes/.<noteId>.refused.json` as `{ noteId, reason, issues }`.
+
 ## Adding a message
 
 1. Create `src/messages/<area>/<message>.ts` (or `src/messages/<message>.ts` for a single file) and construct a `MessageDefinition` with the kind, the starting version (`1.0`) and a `z.object` payload. `src/messages/example.ts` is the model.
@@ -686,6 +717,7 @@ if (result.ok) {
 | Code review transport | `codeReviewTransport` | `validateCodeReviewTransport` | `schemas/contracts/code-review-transport.v1.json` | The model-facing superset of the review, with the fields that depend on a finding's type or a prior finding's status optional. It authorizes nothing until checked against `code-review`. |
 | Sub-agent status      | `subagentStatus`      | `validateSubagentStatus`      | `schemas/contracts/subagent-status.v1.json`       | The record the plugin's hooks keep for one sub-agent run. Readers ignore unknown fields.                                                                                                  |
 | Evidence manifest     | `evidenceManifest`    | `validateEvidenceManifest`    | `schemas/contracts/evidence-manifest.v1.json`     | The `manifest.json` the QA lane's capture skill writes. Readers ignore unknown fields.                                                                                                    |
+| Mission memory        | `missionMemory`       | `validateMissionMemory`       | `schemas/contracts/mission-memory.v1.json`        | The notes kept for one mission, which `recall` returns. See [Mission memory](#mission-memory).                                                                                            |
 
 A validator returns `{ ok: true, value }` or `{ ok: false, problems }`, each problem naming the dotted `path` of the field at fault, and never throws. The JSON Schema files are generated into `schemas/contracts/<name>.v<major>.json` and resolve through the `./schemas/*` export. Contract schemas do not generate Go types: `scripts/generate-go.sh` reads `schemas/*.json` only, and `fixtures/contracts/` is skipped by the Go fixture test.
 
@@ -700,11 +732,13 @@ A validator returns `{ ok: true, value }` or `{ ok: false, problems }`, each pro
 
 A tool is something an agent calls, such as `ask_human`. A tool has no message envelope: it takes an input object and returns an output object, so it has its own `ToolDefinition` (a snake_case `name`, a `<major>.<minor>` `version`, an `input` and an `output`, both `z.object`) and its own registry, `toolRegistry`. Outputs are plain objects with a `status` field and not unions, to stay within what tool hosts accept. Inputs and outputs are built from the existing messages with `.pick()`, `.omit()` and `.extend()`, so a field has one definition.
 
-| Tool               | Definition        | Input                                                                                                                                                                                                                                                                                                   | Output                                                                                                                  |
-| ------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `ask_human`        | `askHuman`        | An `agent.question` payload without `sessionId`, `agentId`, `harness`, `toolUseId`, `permission` and `to`. `sessionId`, `agentId` and `harness` are filled in for the agent, and `permission` and `toolUseId` would let an agent make its own permission card. `to` does nothing yet.                   | `{ questionId }`                                                                                                        |
-| `get_answer`       | `getAnswer`       | `{ questionId }`                                                                                                                                                                                                                                                                                        | `{ status: 'open' }`, or `{ status: 'closed', answer }` where `answer` is an `agent.answer` payload with its `outcome`. |
-| `publish_artifact` | `publishArtifact` | `title`, `kind`, `widths`, `audience`, `links`, and either `path` or one to four `variants` of `{ key, label, description?, path }`. `artifactId` names an artifact to revise and `addresses` the comments the new version answers. No hash, size, media type or version: the publisher works them out. | `{ artifactId, version, status, problems?, url? }`, where `status` is `accepted`, `rejected` or `queued`.               |
+| Tool               | Definition        | Input                                                                                                                                                                                                                                                                                                   | Output                                                                                                                                                                                            |
+| ------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ask_human`        | `askHuman`        | An `agent.question` payload without `sessionId`, `agentId`, `harness`, `toolUseId`, `permission` and `to`. `sessionId`, `agentId` and `harness` are filled in for the agent, and `permission` and `toolUseId` would let an agent make its own permission card. `to` does nothing yet.                   | `{ questionId }`                                                                                                                                                                                  |
+| `get_answer`       | `getAnswer`       | `{ questionId }`                                                                                                                                                                                                                                                                                        | `{ status: 'open' }`, or `{ status: 'closed', answer }` where `answer` is an `agent.answer` payload with its `outcome`.                                                                           |
+| `publish_artifact` | `publishArtifact` | `title`, `kind`, `widths`, `audience`, `links`, and either `path` or one to four `variants` of `{ key, label, description?, path }`. `artifactId` names an artifact to revise and `addresses` the comments the new version answers. No hash, size, media type or version: the publisher works them out. | `{ artifactId, version, status, problems?, url? }`, where `status` is `accepted`, `rejected` or `queued`.                                                                                         |
+| `remember`         | `remember`        | `kind` and that kind's fields, all optional, with `ticket`, `replaces` and `scope` for a session that runs no mission. The hook adds `sessionId`, `agentId`, `agentType` and `cwd`; the tool checks the kind's own fields are present.                                                                  | `{ status, noteId, reason?, issues? }`, where `status` is `saved`, `refused` or `queued`; `reason` and `issues` are set when refused.                                                             |
+| `recall`           | `recall`          | `{ kind? }` to read one kind of note.                                                                                                                                                                                                                                                                   | `{ status, fetchedAt?, memory?, reason? }`, where `status` is `found` with `fetchedAt` and a `mission-memory`, or `unavailable` with a `reason` of `no-bench`, `no-mission` or `not-fetched-yet`. |
 
 The JSON Schema files are generated into `schemas/tools/<name>.input.v<major>.json` and `schemas/tools/<name>.output.v<major>.json` and resolve through the `./schemas/*` export. Tool schemas do not generate Go types, and `fixtures/tools/<name>.<input|output>.v<major>/` is skipped by the Go fixture test.
 

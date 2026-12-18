@@ -75,6 +75,28 @@ export {
   PatternMissionLocalPathRedactor,
 } from '#src/messages/mission/mission-local-path-redactor.js';
 export {
+  type MissionDecision,
+  type MissionHandoff,
+  type MissionObservation,
+  type MissionProblem,
+  missionDecision,
+  missionHandoff,
+  missionObservation,
+  missionProblem,
+} from '#src/messages/mission/mission-notes.js';
+export { missionNoteFields } from '#src/messages/mission/mission-note-fields.js';
+export {
+  MissionNoteText,
+  type MissionNoteTextSource,
+  missionNoteTextFields,
+} from '#src/messages/mission/mission-note-text.js';
+export {
+  MissionScopeKey,
+  type MissionScopeKeyValue,
+  type MissionScopeReference,
+  missionScopeKeySchema,
+} from '#src/messages/mission/mission-scope-key.js';
+export {
   type MissionStatus,
   missionStatus,
 } from '#src/messages/mission/mission-status.js';
@@ -119,6 +141,12 @@ export {
   missionDetailLimit,
   missionExclusions,
   missionIdLimit,
+  missionNoteKinds,
+  missionNoteTextLimit,
+  missionNoteTicketLength,
+  missionObservationsPerTicket,
+  missionProblemAreaLength,
+  missionProblemAreas,
   missionJustificationLength,
   missionMergeBlockerCodes,
   missionNextLimit,

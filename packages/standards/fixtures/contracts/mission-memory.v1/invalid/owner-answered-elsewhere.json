@@ -1,0 +1,28 @@
+{
+  "scope": {
+    "repository": "good-ground-collective/dash",
+    "kind": "epic",
+    "id": "979"
+  },
+  "notes": [
+    {
+      "noteId": "7f4e3c62-ad90-4b5c-9e83-40216c9daf35",
+      "kind": "observation",
+      "scope": {
+        "repository": "",
+        "kind": "epic",
+        "id": "DASH-12"
+      },
+      "ticket": null,
+      "writtenAt": "2026-12-05T13:00:00Z",
+      "editedAt": null,
+      "author": {
+        "kind": "owner",
+        "answeredIn": "phone",
+        "questionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      },
+      "note": "The daemon restarts after a config change.",
+      "usefulWhen": "Debugging a missing recall set."
+    }
+  ]
+}

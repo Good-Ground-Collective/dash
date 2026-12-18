@@ -1,0 +1,12 @@
+{
+  "kind": "problem",
+  "whatBroke": "The hook timed out.",
+  "tried": "Raised the timeout.",
+  "fixed": true,
+  "area": "harness",
+  "replaces": "8b1f4c2e-6d3a-4e7b-9a05-1c2d3e4f5a6b",
+  "scope": {
+    "kind": "initiative",
+    "id": "Acme/projects/3"
+  }
+}

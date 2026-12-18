@@ -1,0 +1,95 @@
+{
+  "scope": {
+    "repository": "good-ground-collective/dash",
+    "kind": "epic",
+    "id": "979"
+  },
+  "notes": [
+    {
+      "noteId": "5d2c1a40-8b7e-4f3a-9c61-2e0f4a7b8d13",
+      "kind": "decision",
+      "scope": {
+        "repository": "good-ground-collective/dash",
+        "kind": "epic",
+        "id": "979"
+      },
+      "ticket": "Good-Ground-Collective/dash#1018",
+      "writtenAt": "2026-12-05T10:00:00Z",
+      "editedAt": null,
+      "author": {
+        "kind": "agent",
+        "reporterName": "bench-1",
+        "harness": "claude-code",
+        "sessionId": "session-1",
+        "agentId": null,
+        "agentType": null
+      },
+      "question": "Which store holds the notes?",
+      "choice": "Mission Control keeps them.",
+      "reason": "Every part talks to it."
+    },
+    {
+      "noteId": "6e3d2b51-9c8f-4a4b-8d72-3f105b8c9e24",
+      "kind": "problem",
+      "scope": {
+        "repository": "good-ground-collective",
+        "kind": "initiative",
+        "id": "3"
+      },
+      "ticket": null,
+      "writtenAt": "2026-12-05T11:00:00Z",
+      "editedAt": "2026-12-05T12:00:00Z",
+      "author": {
+        "kind": "agent",
+        "reporterName": "bench-1",
+        "harness": "codex",
+        "sessionId": "session-2",
+        "agentId": "agent-7",
+        "agentType": "code-reviewer"
+      },
+      "whatBroke": "The hook timed out.",
+      "tried": "Raised the timeout.",
+      "fixed": true,
+      "area": "harness",
+      "replaces": "8b1f4c2e-6d3a-4e7b-9a05-1c2d3e4f5a6b"
+    },
+    {
+      "noteId": "7f4e3c62-ad90-4b5c-9e83-40216c9daf35",
+      "kind": "observation",
+      "scope": {
+        "repository": "",
+        "kind": "epic",
+        "id": "DASH-12"
+      },
+      "ticket": null,
+      "writtenAt": "2026-12-05T13:00:00Z",
+      "editedAt": null,
+      "author": {
+        "kind": "owner",
+        "answeredIn": "terminal",
+        "questionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      },
+      "note": "The daemon restarts after a config change.",
+      "usefulWhen": "Debugging a missing recall set."
+    },
+    {
+      "noteId": "805f4d73-be01-4c6d-8f94-51327daeb046",
+      "kind": "handoff",
+      "scope": {
+        "repository": "good-ground-collective/dash",
+        "kind": "epic",
+        "id": "979"
+      },
+      "ticket": null,
+      "writtenAt": "2026-12-05T14:00:00Z",
+      "editedAt": null,
+      "author": {
+        "kind": "owner",
+        "answeredIn": "dash",
+        "questionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      },
+      "whereThingsStand": "The formats are in place.",
+      "next": "Wire the store to them."
+    }
+  ]
+}

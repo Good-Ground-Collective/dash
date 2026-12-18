@@ -122,6 +122,17 @@ func RefusedArtifactFile(sessionDirectory, artifactID string, version int) (stri
 	return filepath.Join(ArtifactsDirectory(sessionDirectory), fmt.Sprintf(".%s.v%d.refused.json", artifactID, version)), nil
 }
 
+// RefusedNoteFile is the record of Mission Control's refusal of one note, a
+// dot-file in the notes folder so nothing reads it as a note. It holds
+// `{ noteId, reason, issues }`.
+func RefusedNoteFile(sessionDirectory, noteID string) (string, error) {
+	if !fileIDPattern.MatchString(noteID) {
+		return "", fmt.Errorf("%w: note id %q", ErrInvalidMailboxID, noteID)
+	}
+
+	return filepath.Join(sessionDirectory, "notes", "."+noteID+".refused.json"), nil
+}
+
 // ArtifactsDirectory is the folder holding the content files an agent.artifact
 // references.
 func ArtifactsDirectory(sessionDirectory string) string {

@@ -14,6 +14,8 @@ describe('tool registry', () => {
       ['ask_human', '1.0'],
       ['get_answer', '1.0'],
       ['publish_artifact', '1.0'],
+      ['remember', '1.0'],
+      ['recall', '1.0'],
     ]);
   });
 });

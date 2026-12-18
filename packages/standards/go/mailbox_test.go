@@ -35,6 +35,8 @@ type mailboxCases struct {
 		CommentFile           string            `json:"commentFile"`
 		StatusFile            string            `json:"statusFile"`
 		RefusedArtifactFile   string            `json:"refusedArtifactFile"`
+		NoteID                string            `json:"noteId"`
+		RefusedNoteFile       string            `json:"refusedNoteFile"`
 		ArtifactsDirectory    string            `json:"artifactsDirectory"`
 		ArtifactFile          string            `json:"artifactFile"`
 		SessionDescriptorFile string            `json:"sessionDescriptorFile"`
@@ -136,6 +138,10 @@ func TestSessionPaths(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			refusedNote, err := RefusedNoteFile(directory, c.NoteID)
+			if err != nil {
+				t.Fatal(err)
+			}
 			content, err := ArtifactContentFile(directory, c.SHA256)
 			if err != nil {
 				t.Fatal(err)
@@ -148,6 +154,9 @@ func TestSessionPaths(t *testing.T) {
 			}
 			if refused != c.RefusedArtifactFile {
 				t.Errorf("RefusedArtifactFile(%q, %q, %d) = %q, want %q", directory, c.ArtifactID, c.ArtifactVersion, refused, c.RefusedArtifactFile)
+			}
+			if refusedNote != c.RefusedNoteFile {
+				t.Errorf("RefusedNoteFile(%q, %q) = %q, want %q", directory, c.NoteID, refusedNote, c.RefusedNoteFile)
 			}
 			if got := ArtifactsDirectory(directory); got != c.ArtifactsDirectory {
 				t.Errorf("ArtifactsDirectory(%q) = %q, want %q", directory, got, c.ArtifactsDirectory)
@@ -226,6 +235,9 @@ func TestMailboxRefusesIDsThatCouldLeaveTheFolder(t *testing.T) {
 		}
 		if _, err := RefusedArtifactFile("/state/s", id, 1); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("RefusedArtifactFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
+		}
+		if _, err := RefusedNoteFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
+			t.Errorf("RefusedNoteFile(%q) error = %v, want ErrInvalidMailboxID", id, err)
 		}
 		if _, err := ArtifactContentFile("/state/s", id); !errors.Is(err, ErrInvalidMailboxID) {
 			t.Errorf("ArtifactContentFile(%q) error = %v, want ErrInvalidMailboxID", id, err)

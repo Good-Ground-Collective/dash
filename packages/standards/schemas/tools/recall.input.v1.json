@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "kind": {
+      "description": "Read only this kind of note.",
+      "enum": ["decision", "problem", "observation", "handoff"],
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

@@ -1,0 +1,35 @@
+{
+  "status": "found",
+  "memory": {
+    "scope": {
+      "repository": "good-ground-collective/dash",
+      "kind": "epic",
+      "id": "979"
+    },
+    "notes": [
+      {
+        "noteId": "5d2c1a40-8b7e-4f3a-9c61-2e0f4a7b8d13",
+        "kind": "rumour",
+        "scope": {
+          "repository": "good-ground-collective/dash",
+          "kind": "epic",
+          "id": "979"
+        },
+        "ticket": "Good-Ground-Collective/dash#1018",
+        "writtenAt": "2026-12-05T10:00:00Z",
+        "editedAt": null,
+        "author": {
+          "kind": "agent",
+          "reporterName": "bench-1",
+          "harness": "claude-code",
+          "sessionId": "session-1",
+          "agentId": null,
+          "agentType": null
+        },
+        "question": "Which store holds the notes?",
+        "choice": "Mission Control keeps them.",
+        "reason": "Every part talks to it."
+      }
+    ]
+  }
+}

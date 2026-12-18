@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "area": {
+      "description": "A problem: where it was. Open on the wire: a value outside `missionProblemAreas` shows as itself.",
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "choice": {
+      "description": "A decision: what was chosen.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "fixed": {
+      "description": "A problem: whether it is solved.",
+      "type": "boolean"
+    },
+    "kind": {
+      "description": "What the note is. The tool checks that the fields of this kind are present.",
+      "enum": ["decision", "problem", "observation", "handoff"],
+      "type": "string"
+    },
+    "next": {
+      "description": "A handoff: what to do next.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "note": {
+      "description": "An observation: what was noticed.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "question": {
+      "description": "A decision: what had to be decided.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "reason": {
+      "description": "A decision: why it was chosen.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "replaces": {
+      "description": "The envelope `id` of an earlier note of the same kind and scope that this one replaces.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "scope": {
+      "description": "Where to file the note when the session runs no mission.",
+      "properties": {
+        "id": { "maxLength": 200, "minLength": 1, "type": "string" },
+        "kind": { "enum": ["epic", "initiative"], "type": "string" }
+      },
+      "required": ["kind", "id"],
+      "type": "object"
+    },
+    "ticket": {
+      "description": "The ticket the note is about, such as `acme/tracker#981` or a Jira key.",
+      "maxLength": 512,
+      "minLength": 1,
+      "type": "string"
+    },
+    "tried": {
+      "description": "A problem: what was tried.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "usefulWhen": {
+      "description": "An observation: when knowing it helps.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "whatBroke": {
+      "description": "A problem: what went wrong.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "whereThingsStand": {
+      "description": "A handoff: the state of the work.",
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": ["kind"],
+  "type": "object"
+}

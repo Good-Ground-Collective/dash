@@ -15,6 +15,10 @@ import {
   evidenceManifest,
 } from '#src/contracts/evidence-manifest.js';
 import {
+  type MissionMemory,
+  missionMemory,
+} from '#src/contracts/mission-memory/mission-memory.js';
+import {
   type SubagentStatus,
   subagentStatus,
 } from '#src/contracts/subagent-status.js';
@@ -39,6 +43,11 @@ export const evidenceManifestValidator: ContractValidator<EvidenceManifest> =
     contract: evidenceManifest,
   });
 
+export const missionMemoryValidator: ContractValidator<MissionMemory> =
+  new ZodContractValidator({
+    contract: missionMemory,
+  });
+
 /** Validates a value as a code review. Never throws; a review that follows the contract returns `{ ok: true, value }`. */
 export const validateCodeReview =
   codeReviewValidator.validate.bind(codeReviewValidator);
@@ -55,4 +64,9 @@ export const validateSubagentStatus = subagentStatusValidator.validate.bind(
 /** Validates a value as an evidence manifest. Never throws. */
 export const validateEvidenceManifest = evidenceManifestValidator.validate.bind(
   evidenceManifestValidator,
+);
+
+/** Validates a value as a mission recall set. Never throws. */
+export const validateMissionMemory = missionMemoryValidator.validate.bind(
+  missionMemoryValidator,
 );
