@@ -6,5 +6,6 @@ const filledInByDash = "Filled in by Dash's hook when it runs. Leave it out.";
 export const dashFilledFields = {
   sessionId: z.string().min(1).max(256).optional().describe(filledInByDash),
   agentId: z.string().min(1).max(256).optional().describe(filledInByDash),
+  agentType: z.string().min(1).max(256).optional().describe(filledInByDash),
   cwd: z.string().min(1).max(1024).optional().describe(filledInByDash),
 };

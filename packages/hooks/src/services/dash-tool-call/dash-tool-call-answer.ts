@@ -14,6 +14,7 @@ export type ToolInput = z.output<typeof toolInputSchema>;
 const filledNames = [
   'sessionId',
   'agentId',
+  'agentType',
   'cwd',
 ] as const satisfies readonly (keyof typeof dashFilledFields)[];
 
@@ -55,8 +56,8 @@ export interface DashToolCallOutput {
 /**
  * The hook's answer to a Claude Code call of a Dash tool. It allows the call without a prompt;
  * Claude Code still applies a person's own deny rule, whatever the hook answers. It replaces the
- * tool's input with the model's input plus `sessionId`, `agentId` and `cwd` from the hook. The model's own values for those
- * three are never kept: when the hook has none, because it is the main agent's call (no `agent_id`) or
+ * tool's input with the model's input plus `sessionId`, `agentId`, `agentType` and `cwd` from the hook. The model's own values for those
+ * four are never kept: when the hook has none, because it is the main agent's call (no `agent_id`) or
  * carries no folder, the field is removed. A value the tool server would refuse for being empty or too
  * long, by the same limits it checks calls with, counts as none. Nothing else in the input changes,
  * whatever it holds, since the server reports what is wrong with it.

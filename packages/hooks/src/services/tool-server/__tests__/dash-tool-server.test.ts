@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe('DashToolServer', () => {
-  it('offers ask_human, get_answer and publish_artifact, read-only and always loaded', async () => {
+  it('offers ask_human, get_answer, publish_artifact and remember, read-only and always loaded', async () => {
     await client.initialize();
 
     const tools = await client.listTools();
@@ -35,63 +35,74 @@ describe('DashToolServer', () => {
         _meta,
       })),
     ).toEqual(
-      ['ask_human', 'get_answer', 'publish_artifact'].map((name) => ({
-        name,
-        annotations: { readOnlyHint: true },
-        _meta: { 'anthropic/alwaysLoad': true },
-      })),
+      ['ask_human', 'get_answer', 'publish_artifact', 'remember'].map(
+        (name) => ({
+          name,
+          annotations: { readOnlyHint: true },
+          _meta: { 'anthropic/alwaysLoad': true },
+        }),
+      ),
     );
   });
 });
 
+const hookedFields = ['sessionId', 'agentId', 'agentType', 'cwd'];
+
+const advertised: [string, string[]][] = [
+  ['ask_human', ['links', 'artifacts', 'context', 'questions', 'blocking']],
+  ['get_answer', ['questionId']],
+  [
+    'publish_artifact',
+    [
+      'title',
+      'widths',
+      'links',
+      'addresses',
+      'kind',
+      'audience',
+      'path',
+      'variants',
+      'artifactId',
+    ],
+  ],
+  [
+    'remember',
+    [
+      'kind',
+      'question',
+      'choice',
+      'reason',
+      'whatBroke',
+      'tried',
+      'fixed',
+      'area',
+      'note',
+      'usefulWhen',
+      'whereThingsStand',
+      'next',
+      'ticket',
+      'replaces',
+      'scope',
+    ],
+  ],
+];
+
 describe('DashToolServer advertising the inputs', () => {
-  it('advertises the fields a hook fills in beside each tool input from the standards package', async () => {
-    await client.initialize();
+  it.each(advertised)(
+    'advertises the fields a hook fills in beside the %s input from the standards package',
+    async (name, fields) => {
+      await client.initialize();
 
-    const tools = await client.listTools();
+      const tool = (await client.listTools()).find(
+        (offered) => offered.name === name,
+      );
 
-    expect(
-      tools.map(({ name, inputSchema }) => ({
-        name,
-        fields: Object.keys(inputSchema.properties),
-      })),
-    ).toEqual([
-      {
-        name: 'ask_human',
-        fields: [
-          'links',
-          'artifacts',
-          'context',
-          'questions',
-          'blocking',
-          'sessionId',
-          'agentId',
-          'cwd',
-        ],
-      },
-      {
-        name: 'get_answer',
-        fields: ['questionId', 'sessionId', 'agentId', 'cwd'],
-      },
-      {
-        name: 'publish_artifact',
-        fields: [
-          'title',
-          'widths',
-          'links',
-          'addresses',
-          'kind',
-          'audience',
-          'path',
-          'variants',
-          'artifactId',
-          'sessionId',
-          'agentId',
-          'cwd',
-        ],
-      },
-    ]);
-  });
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual([
+        ...fields,
+        ...hookedFields,
+      ]);
+    },
+  );
 });
 
 describe('DashToolServer instructions and refusals', () => {

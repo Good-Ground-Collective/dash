@@ -13,6 +13,9 @@ Reads the reply to a question once. status is open while nobody has settled it. 
 publish_artifact
 Put a file in Dash: a page, an image, a note, a document or a diagram. Give one path, or up to four variants to compare, each with a key, a label and a path. A relative path is read from your working folder. The call writes the file, then waits up to 20 seconds for Dash to accept or refuse it. It returns accepted with the artifactId, version and usually a link to its page, rejected with the reasons, or queued. Queued means Dash has not decided: the artifact is not visible and may still be refused, so never tell the owner it is available, and do not publish it again. If the call has problems, every one is listed and nothing is sent. audience says who it is for: owner when you made it for the owner to look at, record for evidence such as QA, which is what you get when you leave it out. To fix a refused version, or to revise an artifact you published in this session, call again with its artifactId and every variant you want to keep, since a new version replaces them all. When a version is refused, the comments named in addresses may or may not be marked as answered, so name them again in the corrected version.
 
+remember
+Keep a note for the mission: a decision, a problem, an observation or a handoff, with the fields its kind needs. The text fields hold 500 characters together: one field over 500 is reported as an input problem, and a complete note over 500 in all is refused with note-too-long. Missing fields are all listed first. It returns saved, refused with the reason and every issue, or queued; queued means Dash has not decided, so do not send the note again. The note is filed under the mission this session runs. Give scope only when it runs none.
+
 Heartbeats
 Dash follows what you do through hooks. Heartbeats, progress and mission status need nothing from you, so never call a tool to report them.
 
