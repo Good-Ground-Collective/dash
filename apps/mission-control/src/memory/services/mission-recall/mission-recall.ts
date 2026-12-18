@@ -15,7 +15,7 @@ import type { ObjectiveRecordReader } from '#src/objectives/repositories/objecti
 
 const storedMissionRecallPropsSchema = z.object({
   notes: z.custom<Pick<MissionNoteRepository, 'currentFor'>>(),
-  objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
+  objectives: z.custom<Pick<ObjectiveRecordReader, 'placementsFor'>>(),
 });
 
 const kindOrder: readonly MissionNoteKind[] = [
@@ -36,7 +36,7 @@ export interface MissionRecall {
 /** Works out a mission's recall set from the notes and the owner's objective records, which it reads on every call and never keeps. */
 export class StoredMissionRecall implements MissionRecall {
   private readonly notes: Pick<MissionNoteRepository, 'currentFor'>;
-  private readonly objectives: Pick<ObjectiveRecordReader, 'recordsFor'>;
+  private readonly objectives: Pick<ObjectiveRecordReader, 'placementsFor'>;
 
   constructor(props: z.input<typeof storedMissionRecallPropsSchema>) {
     const parsed = storedMissionRecallPropsSchema.parse(props);
@@ -50,7 +50,7 @@ export class StoredMissionRecall implements MissionRecall {
   }): Promise<MissionMemory> {
     const { ownerUserId, scope } = props;
     const placement = MissionPlacements.of({
-      connections: await this.objectives.recordsFor({
+      connections: await this.objectives.placementsFor({
         connectedBy: ownerUserId,
       }),
       scope,
@@ -59,13 +59,13 @@ export class StoredMissionRecall implements MissionRecall {
       return MissionMemoryNotes.of({ scope, notes: [] });
     }
 
-    const own = MissionPlacements.name(scope);
+    const own = MissionPlacements.identity(scope);
     const current = await this.notes.currentFor({
       ownerUserId,
       scopes: [scope, ...placement.related],
     });
     const isOwn = (note: MissionNoteRecord) =>
-      MissionPlacements.name({
+      MissionPlacements.identity({
         repository: note.repository,
         kind: note.scopeKind,
         id: note.scopeId,

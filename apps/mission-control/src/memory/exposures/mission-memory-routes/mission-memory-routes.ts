@@ -11,8 +11,8 @@ import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentica
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { EntityTag } from '#src/benches/services/entity-tag/entity-tag.ts';
 import {
+  MissionMemoryOwnerNotFoundError,
   MissionMemoryScopeInvalidError,
-  MissionNoteOwnerNotFoundError,
 } from '#src/memory/errors.ts';
 import type { MissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -83,7 +83,7 @@ export class MissionMemoryRoutes {
           id: caller.principalId,
         });
         if (principal === null) {
-          throw new MissionNoteOwnerNotFoundError();
+          throw new MissionMemoryOwnerNotFoundError();
         }
 
         const memory = await this.recall.recall({

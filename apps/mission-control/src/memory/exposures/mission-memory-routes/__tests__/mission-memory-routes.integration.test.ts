@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { bench } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import {
+  agent,
+  bench,
+} from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { MemoryHarness } from '#src/memory/__tests__/support/memory-harness.ts';
 
 const query = 'repository=example%2Fwidgets&kind=epic&id=979';
@@ -96,5 +99,45 @@ describe('GET /api/agents/:reporterName/missions/memory refusals', () => {
     expect(answers.map(({ statusCode }) => statusCode)).toEqual([
       400, 400, 400,
     ]);
+  });
+});
+
+describe('GET /api/agents/:reporterName/missions/memory owners', () => {
+  it('answers 403 when an agent key asks under another name', async () => {
+    const own = await served.keyFor(agent);
+
+    const response = await served.recall({
+      reporterName: 'someone-else',
+      authorization: own,
+      query,
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('answers 403 about reading notes when the key belongs to no person', async () => {
+    const orphaned = await MemoryHarness.start({
+      principals: { find: async () => null },
+    });
+    try {
+      const key = await orphaned.keyFor(bench);
+
+      const response = await orphaned.recall({
+        reporterName,
+        authorization: key,
+        query,
+      });
+
+      expect(response).toMatchObject({
+        statusCode: 403,
+        body: {
+          code: 'MISSION_MEMORY_OWNER_NOT_FOUND',
+          message:
+            'This key belongs to no person, so there are no notes to read for it.',
+        },
+      });
+    } finally {
+      await orphaned.stop();
+    }
   });
 });

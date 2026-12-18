@@ -3,7 +3,7 @@ import {
   MissionScopeKey,
 } from '@good-ground-collective/agentic-communication-standards';
 
-import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type { ConnectionPlacements } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
 /** What the owner's tracker says about one mission: whether it is closed, and the other scopes it is placed with. */
 export interface MissionPlacement {
@@ -25,7 +25,7 @@ export class MissionPlacements {
    * related scopes. A scope is closed only when it has records and every one is closed.
    */
   static of(props: {
-    connections: readonly ConnectionObjectives[];
+    connections: readonly ConnectionPlacements[];
     scope: MissionScopeKeyValue;
   }): MissionPlacement {
     const { scope } = props;
@@ -36,7 +36,9 @@ export class MissionPlacements {
 
     for (const { records } of props.connections) {
       const own = (ownKind === 'epic' ? records.epics : records.initiatives)
-        .filter((record) => MissionPlacements.is(ownKind, record, scope))
+        .filter((record) =>
+          MissionPlacements.matchesScope(ownKind, record, scope),
+        )
         .map((record) => {
           states.push(record.state);
           return record.nodeId;
@@ -62,7 +64,7 @@ export class MissionPlacements {
           record.state === 'open' &&
           otherIds.includes(record.nodeId)
         ) {
-          related.set(MissionPlacements.name(key), key);
+          related.set(MissionPlacements.identity(key), key);
         }
       }
     }
@@ -74,11 +76,11 @@ export class MissionPlacements {
   }
 
   /** The text two equal scope keys share. */
-  static name(key: MissionScopeKeyValue): string {
+  static identity(key: MissionScopeKeyValue): string {
     return JSON.stringify([key.repository, key.kind, key.id]);
   }
 
-  private static is(
+  private static matchesScope(
     kind: MissionScopeKeyValue['kind'],
     record: Tracked,
     scope: MissionScopeKeyValue,
@@ -86,7 +88,7 @@ export class MissionPlacements {
     const key = MissionScopeKey.of({ kind, id: record.url });
     return (
       key !== null &&
-      MissionPlacements.name(key) === MissionPlacements.name(scope)
+      MissionPlacements.identity(key) === MissionPlacements.identity(scope)
     );
   }
 }

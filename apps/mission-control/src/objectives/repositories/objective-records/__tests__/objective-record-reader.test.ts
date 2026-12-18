@@ -144,6 +144,30 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleObjectiveRecordReader placements',
+  () => {
+    it('lists the epics, initiatives and placements of a read connection, and nothing for a person without one', async () => {
+      const { reader, writer } = ObjectiveRecordsDatabase.required(store);
+      expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([]);
+
+      await writer.recordFailure({
+        connectionId: ownedId,
+        error: 'Reading the tracker failed.',
+        attemptedAt: fixedNow,
+      });
+
+      expect(await reader.placementsFor({ connectedBy: adaId })).toEqual([
+        {
+          connectionId: ownedId,
+          records: { initiatives: [], epics: [], placements: [] },
+        },
+      ]);
+      expect(await reader.placementsFor({ connectedBy: graceId })).toEqual([]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleObjectiveRecordReader personal accounts',
   () => {
     it('offers a personal account to read only once it holds a Projects token', async () => {

@@ -49,6 +49,12 @@ const readableConnection = or(
 /** What `recordsFor` returns of an objective's records: everything but the descriptions and Engineers, which `detailFor` reads one objective at a time. */
 export type StoredObjectiveRecords = Omit<ObjectiveRecords, 'details'>;
 
+/** The epics, initiatives and placements of one readable connection Dash has tried to read, with no tickets or activity. */
+export interface ConnectionPlacements {
+  connectionId: string;
+  records: Pick<StoredObjectiveRecords, 'initiatives' | 'epics' | 'placements'>;
+}
+
 /** A connection a person made whose tracker Dash has tried to read, how that went, and what the last good read found. */
 export interface ConnectionObjectives {
   connectionId: string;
@@ -74,6 +80,10 @@ export interface ObjectiveRecordReader {
   }): Promise<ObjectiveSyncTarget[]>;
   /** Every readable connection `connectedBy` made that has been read for objectives, with its stored records. The records carry no `details`; `detailFor` reads one objective's. */
   recordsFor(props: { connectedBy: string }): Promise<ConnectionObjectives[]>;
+  /** The epics, initiatives and placements of every readable connection `connectedBy` made that has been read for objectives, which is what `recordsFor` holds of them without the tickets and activity. */
+  placementsFor(props: {
+    connectedBy: string;
+  }): Promise<ConnectionPlacements[]>;
   /** The description and Engineer stored for the initiative or epic `nodeId`, if a readable connection `connectedBy` made has it. Null otherwise. */
   detailFor(props: {
     connectedBy: string;
@@ -184,6 +194,59 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
           placements: of(rows.placements).map(ObjectiveRecordRows.placement),
           tickets: of(rows.tickets).map(ObjectiveRecordRows.ticket),
           activity: of(rows.activity).map(ObjectiveRecordRows.activity),
+        },
+      };
+    });
+  }
+
+  async placementsFor(props: {
+    connectedBy: string;
+  }): Promise<ConnectionPlacements[]> {
+    const orm = this.database.orm;
+    const connections = await orm
+      .select({ id: connectionTable.id })
+      .from(connectionTable)
+      .innerJoin(
+        objectiveSyncTable,
+        eq(objectiveSyncTable.connectionId, connectionTable.id),
+      )
+      .where(
+        and(
+          eq(connectionTable.connectedBy, props.connectedBy),
+          readableConnection,
+        ),
+      )
+      .orderBy(asc(connectionTable.accountLogin));
+    if (connections.length === 0) {
+      return [];
+    }
+    const within = connections.map(({ id }) => id);
+    const [initiatives, epics, placements] = await Promise.all([
+      orm
+        .select()
+        .from(objectiveInitiativeTable)
+        .where(inArray(objectiveInitiativeTable.connectionId, within))
+        .orderBy(asc(objectiveInitiativeTable.nodeId)),
+      orm
+        .select()
+        .from(objectiveEpicTable)
+        .where(inArray(objectiveEpicTable.connectionId, within))
+        .orderBy(asc(objectiveEpicTable.nodeId)),
+      orm
+        .select()
+        .from(objectivePlacementTable)
+        .where(inArray(objectivePlacementTable.connectionId, within)),
+    ]);
+
+    return within.map((connectionId) => {
+      const of = <T extends { connectionId: string }>(table: readonly T[]) =>
+        table.filter((row) => row.connectionId === connectionId);
+      return {
+        connectionId,
+        records: {
+          initiatives: of(initiatives).map(ObjectiveRecordRows.initiative),
+          epics: of(epics).map(ObjectiveRecordRows.epic),
+          placements: of(placements).map(ObjectiveRecordRows.placement),
         },
       };
     });

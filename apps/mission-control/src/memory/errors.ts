@@ -30,3 +30,16 @@ export class MissionMemoryScopeInvalidError extends Error {
     super('The epic or initiative to recall notes for has no id.');
   }
 }
+
+/** Fastify answers with `statusCode` and `code`. */
+export class MissionMemoryOwnerNotFoundError extends Error {
+  override name = 'MissionMemoryOwnerNotFoundError';
+  readonly statusCode = 403;
+  readonly code = 'MISSION_MEMORY_OWNER_NOT_FOUND';
+
+  constructor() {
+    super(
+      'This key belongs to no person, so there are no notes to read for it.',
+    );
+  }
+}

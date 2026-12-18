@@ -5,6 +5,7 @@ import {
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { MissionNoteDraft } from '#src/memory/contracts/mission-note.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
@@ -88,7 +89,10 @@ export class MemoryHarness {
     await this.app.close();
   }
 
-  static async start(): Promise<MemoryHarness> {
+  /** Starts the harness, with `principals` in place of the accounts' own when the route should find no person for a key. */
+  static async start(
+    props: { principals?: Pick<ServicePrincipalRepository, 'find'> } = {},
+  ): Promise<MemoryHarness> {
     const accounts = new ServiceAccountHarness();
     const notes = new InMemoryMissionNotes();
     const records = new InMemoryObjectiveRecords();
@@ -104,7 +108,7 @@ export class MemoryHarness {
           authentication: accounts.auth.agentAuthentication,
           notes,
           objectives: records,
-          principals: accounts.repository,
+          principals: props.principals ?? accounts.repository,
         }),
       ],
     }).build();
