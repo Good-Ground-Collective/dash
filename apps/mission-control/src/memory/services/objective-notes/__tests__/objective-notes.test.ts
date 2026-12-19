@@ -155,6 +155,75 @@ describe('StoredObjectiveNotes marking notes new at the edges', () => {
   });
 });
 
+describe('StoredObjectiveNotes marking notes seen by read time', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a note received between the read and the mark stays new', async () => {
+    await marks.recordResume({ key, at: resumedAt });
+    vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
+    vi.setSystemTime(new Date('2026-12-05T10:40:00Z'));
+    const { readAt } = await service.list({
+      userId: noteIds.ada,
+      objectiveId: 'epicNode',
+    });
+    vi.setSystemTime(new Date('2026-12-05T10:41:00Z'));
+    await notes.store(MissionNoteFixtures.draft('observation'));
+    vi.setSystemTime(new Date('2026-12-05T10:50:00Z'));
+
+    await service.markSeen({
+      userId: noteIds.ada,
+      objectiveId: 'epicNode',
+      readAt: new Date(readAt),
+    });
+
+    const seenByKind = Object.fromEntries(
+      (await ada.notes()).map((note) => [note.kind, note.isNew]),
+    );
+    expect(seenByKind).toEqual({ observation: true, decision: false });
+  });
+
+  it('a mark with an older read time does not move an existing mark back', async () => {
+    await marks.recordResume({ key, at: resumedAt });
+    vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
+    vi.setSystemTime(new Date('2026-12-05T10:45:00Z'));
+    await service.markSeen({
+      userId: noteIds.ada,
+      objectiveId: 'epicNode',
+      readAt: new Date('2026-12-05T10:45:00Z'),
+    });
+
+    await service.markSeen({
+      userId: noteIds.ada,
+      objectiveId: 'epicNode',
+      readAt: new Date('2026-12-05T10:20:00Z'),
+    });
+
+    expect(await ada.notes()).toMatchObject([{ isNew: false }]);
+  });
+
+  it('a read time later than now counts as now, so a later note stays new', async () => {
+    await marks.recordResume({ key, at: resumedAt });
+    vi.setSystemTime(new Date('2026-12-05T10:50:00Z'));
+    await service.markSeen({
+      userId: noteIds.ada,
+      objectiveId: 'epicNode',
+      readAt: new Date('2026-12-06T10:50:00Z'),
+    });
+    vi.setSystemTime(new Date('2026-12-05T10:55:00Z'));
+    await notes.store(MissionNoteFixtures.draft('decision'));
+
+    expect(await ada.notes()).toMatchObject([{ isNew: true }]);
+  });
+});
+
 describe('StoredObjectiveNotes listed notes', () => {
   it('are mission-memory notes apart from what replaced them and whether they are new', async () => {
     const earlier = MissionNoteFixtures.draft('decision', {

@@ -1,20 +1,15 @@
 import { type ActionFailure, fail } from '@sveltejs/kit';
-import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { objectiveNoteDeleteFormSchema } from '#lib/objectives/notes/objective-note-delete-form.ts';
 import { objectiveNoteEditFormSchema } from '#lib/objectives/notes/objective-note-edit-form.ts';
 import type { ObjectiveNoteResult } from '#lib/objectives/notes/objective-note-result.ts';
+import { objectiveNotesSeenFormSchema } from '#lib/objectives/notes/seen/objective-notes-seen-form.ts';
 import type { ObjectiveNoteActionEvent } from '#lib/server/objectives/objective-note-action-event.ts';
 import {
   type ObjectiveNoteActionsProps,
   objectiveNoteActionsPropsSchema,
 } from '#lib/server/objectives/objective-note-actions-props.ts';
-
-/** The seen form: the time Mission Control read the notes the owner was shown. */
-const objectiveNotesSeenFormSchema = z.object({
-  readAt: z.iso.datetime({ offset: true }),
-});
 
 type Reply = ObjectiveNoteResult | ActionFailure<ObjectiveNoteResult>;
 

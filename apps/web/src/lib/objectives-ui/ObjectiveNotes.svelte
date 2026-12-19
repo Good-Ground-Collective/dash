@@ -11,11 +11,10 @@
 
   /**
    * What agents and the owner wrote down for the objective, grouped by kind. A note that arrived
-   * since the mission last resumed carries a “New” marker; it keeps it while the page stays open,
-   * though Mission Control counts the notes it read as seen once this section is shown, unless the
-   * area filter hides a new one. Problems can be
-   * narrowed to one area through the address's `area`, so a narrowed view can be shared and
-   * reloaded.
+   * since the mission last resumed carries a “New” marker, which it keeps while the page stays
+   * open. Once the section runs in the browser, Mission Control counts the notes it read as seen,
+   * unless the area filter hides a new one. Problems can be narrowed to one area through the
+   * address's `area`, so a narrowed view can be shared and reloaded.
    */
   let {
     notes,
