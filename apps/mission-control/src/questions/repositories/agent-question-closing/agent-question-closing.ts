@@ -11,7 +11,7 @@ import { AgentQuestionSettling } from '#src/questions/repositories/agent-questio
 
 /** Closes a question its agent reported ended in the terminal and settles the Needs you item that asked it. */
 export class AgentQuestionClosing {
-  /** Closes the principal's open question, then settles its item as an answer in Dash does: resolved unless another open question is still linked to it. The session's row is locked before the question is written, so a session ending meanwhile never meets a half-closed question; the item's row lock then comes inside `AgentQuestionSettling`, shared with intake, so closes of questions sharing an item and an intake linking one run one at a time and the last close sees every other. A question the agent itself withdrew with reason `agent` or `away-off` takes an `answered` terminal answer once, in the same transaction. Runs on `transaction` when given. */
+  /** Closes the principal's open question, then settles its item as an answer in Dash does: resolved unless another open question is still linked to it. The session's row is locked before the question is written, so a session ending meanwhile never meets a half-closed question; the item's row lock then comes inside `AgentQuestionSettling`, shared with intake, so closes of questions sharing an item and an intake linking one run one at a time and the last close sees every other. A question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) takes an `answered` terminal answer once, in the same transaction. Runs on `transaction` when given. */
   static async close(props: {
     questions: AgentQuestionRepository;
     links: Pick<AgentQuestionLinkRepository, 'hasOpenForNeedsYouItem'>;
@@ -74,7 +74,7 @@ export class AgentQuestionClosing {
     return { kind: 'closed', question: closed.question, item: item ?? null };
   }
 
-  /** A question its agent withdrew with reason `agent` or `away-off` is answered in the terminal after all when the owner then chose there. It comes back `closed` with no item, since the withdrawal already settled the item and announced it. Any other closed question is `already_closed`. */
+  /** A question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) is answered after all when the owner then chose in the terminal. It comes back `closed` with no item, since the withdrawal already settled the item and announced it. Any other closed question is `already_closed`. */
   private static async answerAfterWithdrawal(props: {
     questions: Pick<AgentQuestionRepository, 'answerWithdrawn'>;
     found: AgentQuestionRecord | null;

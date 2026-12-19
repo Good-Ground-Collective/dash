@@ -56,7 +56,7 @@ export interface AgentQuestionRepository {
     answer?: AgentAnswer,
     transaction?: DatabaseExecutor | undefined,
   ): Promise<QuestionTransitionResult>;
-  /** Turns a question its agent withdrew with reason `agent` or `away-off` into one answered in the terminal, once: the `answer` replaces the withdrawal. Any other question, whether open, cancelled, withdrawn by Dash, or already answered, is left as it is and reported as `not_open`. Runs on `transaction` when given. */
+  /** Turns a question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`) into one answered in the terminal, once: the `answer` replaces the withdrawal. Any other question, whether open, cancelled, withdrawn by Dash, or already answered, is left as it is and reported as `not_open`. Runs on `transaction` when given. */
   answerWithdrawn(
     id: string,
     answer: AgentAnswer,

@@ -54,7 +54,7 @@ export class StoredMissionLinks implements MissionLinks {
     try {
       const scope = await this.mission.current({
         sessionId,
-        event: 'mcp-links',
+        event: 'mission-links',
       });
 
       if (scope === undefined) {
@@ -70,7 +70,7 @@ export class StoredMissionLinks implements MissionLinks {
 
       return reference.success ? (reference.data.links ?? {}) : {};
     } catch (cause) {
-      this.log.failure({ event: 'mcp-links', cause, now: new Date() });
+      this.log.failure({ event: 'mission-links', cause, now: new Date() });
       return {};
     }
   }

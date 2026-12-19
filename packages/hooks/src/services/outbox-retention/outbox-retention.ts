@@ -18,7 +18,7 @@ type PruneHooks = { afterMailboxScan?: (folder: string) => Promise<void> };
 type PruneResult = { removed: string[]; failures: PruneFailure[] };
 
 /**
- * Deletes outbox and session files, and session mailbox folders, nobody has written to for longer than the configured retention.
+ * Deletes outbox and session files, and session mailbox and withdrawn-ask folders, nobody has written to for longer than the configured retention.
  * An outbox's relay cursor goes first, so a session resumed later, whose new outbox may reuse the old
  * file's inode, is relayed from its start. Both go under the session's own lock, the one the hooks and
  * the relay write under, and only if the outbox is still unwritten-to once the lock is held.
@@ -72,16 +72,29 @@ export class OutboxRetention {
         now.getTime() - config.outboxRetentionDays * OutboxRetention.DAY_MS,
     });
 
+    const withdrawnAsks = await OutboxRetention.pruneMailboxes({
+      root: config.withdrawnAsksDirectory,
+      afterScan: undefined,
+      cutoffMs:
+        now.getTime() - config.outboxRetentionDays * OutboxRetention.DAY_MS,
+    });
+
     const failures = [
       ...outbox.failures,
       ...sessions.failures,
       ...mailboxes.failures,
+      ...withdrawnAsks.failures,
     ];
     if (failures.length > 0) {
       throw new OutboxRetentionError({ failures });
     }
 
-    return [...outbox.removed, ...sessions.removed, ...mailboxes.removed];
+    return [
+      ...outbox.removed,
+      ...sessions.removed,
+      ...mailboxes.removed,
+      ...withdrawnAsks.removed,
+    ];
   }
 
   /**

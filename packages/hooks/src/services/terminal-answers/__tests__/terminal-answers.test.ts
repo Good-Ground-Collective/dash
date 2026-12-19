@@ -178,6 +178,12 @@ describe('MailboxTerminalAnswers without a withdrawn ask', () => {
   });
 });
 
+/** Hand-written, not captured: no multi-select `PostToolUse` exists, so the ", " join is assumed. */
+const handWrittenMultiSelectAnswers = {
+  'Pick toppings': 'Cheese, Olives',
+  'Pick sauces': 'Red, Garlic',
+};
+
 describe('MailboxTerminalAnswers choices', () => {
   it('keeps free text as other, not as a choice', async () => {
     await scenario.withdraw({
@@ -227,12 +233,7 @@ describe('MailboxTerminalAnswers choices', () => {
 
     await scenario.answers.send(
       TerminalScenario.postToolUse(ClaudeCodeFixtures.TERMINAL_OPTION_POST, {
-        tool_response: {
-          answers: {
-            'Pick toppings': 'Cheese, Olives',
-            'Pick sauces': 'Red, Garlic',
-          },
-        },
+        tool_response: { answers: handWrittenMultiSelectAnswers },
       }),
     );
 

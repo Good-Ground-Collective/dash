@@ -27,9 +27,10 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
  * (`dash-hooks mission-memory`, see `MissionStartNote`, which does nothing else), or answers a
  * plain `AskUserQuestion` or a Claude Code permission prompt for Dash (see `MailboxDashAskRouter`
  * and `MailboxPermissionRouter`), or sends what the owner chose in the terminal for an
- * `AskUserQuestion` it had withdrawn from Dash (see `MailboxTerminalAnswers`). After writing a heartbeat, or finding an envelope waiting in a
- * session mailbox, it starts the relay if none is running, and the metrics tee too when
- * `hooks.json` has a `tee` section. `dash-hooks relay` and `dash-hooks tee` run those themselves.
+ * `AskUserQuestion` it had withdrawn from Dash (see `MailboxTerminalAnswers`). After writing a
+ * heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
+ * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
+ * `dash-hooks tee` run those themselves.
  * `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits
  * for an answer for as long as it is asked to, so it runs before the deadline below is armed.
  * `dash-hooks artifact` hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists

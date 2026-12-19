@@ -26,7 +26,20 @@ type AskedPart = AgentQuestion['payload']['questions'][number];
 type GivenAnswer = AgentAnswer['payload']['answers'][number];
 
 export interface QuestionDecisions {
-  /** Files a `decision` for each part of the question marked `keepDecision` that the owner answered, or, for an answer given in the terminal, for each part the owner answered, marked or not, provided the question was a routed `AskUserQuestion` (it has a `toolUseId`), under the epic the question links to, or its initiative when it names no epic, with the question's ticket. The decision keeps the question, the labels chosen joined with ", ", and the free text as the reason. Its author is the owner, answered in `answeredIn`. Nothing is filed for a permission ask, a question with neither link, a terminal answer to a question that is not a routed `AskUserQuestion`, or a part the owner skipped. A part that already has a decision is left as it is, so answering again files nothing new. */
+  /**
+   * Files a `decision` for each part the owner answered, under the epic the question links to, or
+   * its initiative when it names no epic, with the question's ticket.
+   * An answer given in Dash keeps the parts marked `keepDecision`.
+   * An answer given in the terminal keeps every part, marked or not, when the question was a routed
+   * `AskUserQuestion` (it has a `toolUseId`).
+   * The origin matters because the owner answered a routed `AskUserQuestion` outside Dash, so there
+   * was no `keepDecision` to set.
+   * The decision keeps the question, the labels chosen joined with ", ", and the free text as the
+   * reason. Its author is the owner, answered in `answeredIn`.
+   * Nothing is filed for a permission ask, a question with neither link, a terminal answer to a
+   * question that is not a routed `AskUserQuestion`, or a part the owner skipped.
+   * A part that already has a decision is left as it is, so answering again files nothing new.
+   */
   keepFromAnswer(props: {
     questionId: string;
     message: AgentQuestion;

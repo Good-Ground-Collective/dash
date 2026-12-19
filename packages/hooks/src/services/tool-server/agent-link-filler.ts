@@ -3,7 +3,10 @@ import { z } from 'zod';
 
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import type { MissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
-import { StoredMissionLinks } from '#src/services/mission-scope/mission-links.js';
+import {
+  type MissionLinks,
+  StoredMissionLinks,
+} from '#src/services/mission-scope/mission-links.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const agentLinkFillerPropsSchema = z.object({
@@ -26,7 +29,7 @@ export type AgentLinks = z.output<typeof linkedSchema>['links'];
  * record that adds none never fails the call.
  */
 export class AgentLinkFiller {
-  private readonly mission: StoredMissionLinks;
+  private readonly mission: MissionLinks;
 
   constructor(props: AgentLinkFillerProps) {
     const valid = agentLinkFillerPropsSchema.parse(props);

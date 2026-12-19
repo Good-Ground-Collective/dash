@@ -162,7 +162,7 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'mission-memory');
   }
 
-  /** One owner-only JSON file per routed `AskUserQuestion` the hook withdrew, in a folder per session, kept until the owner's answer in the terminal has been sent. */
+  /** One owner-only JSON file per routed `AskUserQuestion` the hook withdrew, in a folder per session, removed once the owner's answer in the terminal has been sent, or by the SessionStart retention pass after `outboxRetentionDays` when no answer came. */
   get withdrawnAsksDirectory(): string {
     return path.join(this.stateDirectory, 'withdrawn-asks');
   }
