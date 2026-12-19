@@ -4,12 +4,14 @@ import type { RelayConfig } from '#src/config/relay-config.js';
 import type { HookCall } from '#src/contracts/hook-call.js';
 import { AskRedirect } from '#src/services/ask-redirect/ask-redirect.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
+import { MissionStartNote } from '#src/services/mission-start-note/mission-start-note.js';
 import { SessionStartNote } from '#src/services/session-start-note/session-start-note.js';
 
 /**
  * The steps of `dash-hooks` that tell a Claude Code agent about Dash: turning its `AskUserQuestion`
- * away, and the note a session starts with. Each fails open: an error is written to `hooks.log`,
- * nothing is printed, and the hook carries on as it would without them.
+ * away, the note a session starts with, and the mission's notes after a mission starts
+ * mid-session. Each fails open: an error is written to `hooks.log`, nothing is printed, and the
+ * hook carries on as it would without them.
  */
 export class GuidanceDispatch {
   /** Prints the refusal and returns true when this `AskUserQuestion` is sent to Dash; prints nothing and returns false otherwise. */
@@ -36,7 +38,10 @@ export class GuidanceDispatch {
     }
   }
 
-  /** Prints the note for a Claude Code `SessionStart`, and nothing for any other event or harness. */
+  /**
+   * Prints the note for a Claude Code `SessionStart`, and nothing for any other event or
+   * harness.
+   */
   static async announceSessionStart(props: {
     config: HooksConfig;
     invocation: HookCall;
@@ -52,6 +57,27 @@ export class GuidanceDispatch {
       }
     } catch (cause) {
       GuidanceDispatch.logFailure('session-start-note', props.config, cause);
+    }
+  }
+
+  /**
+   * Prints the mission's notes after a `flight-rules mission start` in a Claude Code session, and
+   * nothing after any other command.
+   */
+  static async announceMissionStart(props: {
+    config: HooksConfig;
+    invocation: HookCall;
+  }): Promise<void> {
+    try {
+      const output = await new MissionStartNote({
+        config: props.config,
+      }).output(props.invocation);
+
+      if (output !== undefined) {
+        process.stdout.write(`${JSON.stringify(output)}\n`);
+      }
+    } catch (cause) {
+      GuidanceDispatch.logFailure('mission-memory', props.config, cause);
     }
   }
 

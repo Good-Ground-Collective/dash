@@ -19,15 +19,20 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
 
 /**
  * The `dash-hooks <event> [--harness claude-code|codex]` command a harness runs for each hook. It
- * always exits 0 and prints nothing, except when it answers a Claude Code call of a Dash tool
- * (see `DashToolCallAnswer`, which does nothing else for that call), turns a plain `AskUserQuestion`
- * away to `ask_human`, adds the Dash note to a Claude Code session's start (see `GuidanceDispatch`), or answers a plain
- * `AskUserQuestion` or a Claude Code permission prompt for Dash (see `MailboxDashAskRouter` and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a session mailbox, it starts the relay if none is
- * running, and the metrics tee too when `hooks.json` has a `tee` section. `dash-hooks relay` and
- * `dash-hooks tee` run those themselves. `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits for an answer
- * for as long as it is asked to, so it runs before the deadline below is armed. `dash-hooks artifact`
- * hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists the commands. `dash-hooks mcp`
- * is the tool server Claude Code starts; it loads its code only for itself and likewise runs before the deadline.
+ * always exits 0 and prints nothing, except when it answers a Claude Code call of a Dash tool (see
+ * `DashToolCallAnswer`, which does nothing else for that call), turns a plain `AskUserQuestion`
+ * away to `ask_human`, adds the Dash note to a Claude Code session's start (see
+ * `GuidanceDispatch`), prints the mission's notes after a mid-session `flight-rules mission start`
+ * (`dash-hooks mission-memory`, see `MissionStartNote`, which does nothing else), or answers a
+ * plain `AskUserQuestion` or a Claude Code permission prompt for Dash (see `MailboxDashAskRouter`
+ * and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a
+ * session mailbox, it starts the relay if none is running, and the metrics tee too when
+ * `hooks.json` has a `tee` section. `dash-hooks relay` and `dash-hooks tee` run those themselves.
+ * `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits
+ * for an answer for as long as it is asked to, so it runs before the deadline below is armed.
+ * `dash-hooks artifact` hands a file to Dash as an `agent.artifact`, and `dash-hooks --help` lists
+ * the commands. `dash-hooks mcp` is the tool server Claude Code starts; it loads its code only for
+ * itself and likewise runs before the deadline.
  */
 export class DashHooksCommand {
   /** A hook that is still running after this long gives up, so a stuck disk can't hold up the agent's turn. */
@@ -76,7 +81,12 @@ export class DashHooksCommand {
       const stdin = process.stdin.isTTY ? '' : await text(process.stdin);
       const invocation = { command, harness, stdin };
 
-      if (DashToolCallAnswer.concerns(invocation)) {
+      if (command === 'mission-memory') {
+        await GuidanceDispatch.announceMissionStart({
+          config: HooksConfig.fromEnvironment(),
+          invocation,
+        });
+      } else if (DashToolCallAnswer.concerns(invocation)) {
         DashHooksCommand.answerDashToolCall(invocation);
       } else {
         await DashHooksCommand.run({ event, invocation, deadline });
