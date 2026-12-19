@@ -65,14 +65,14 @@ export class OutboxRetention {
         now.getTime() - config.sessionRetentionDays * OutboxRetention.DAY_MS,
     });
 
-    const mailboxes = await OutboxRetention.pruneMailboxes({
+    const mailboxes = await OutboxRetention.pruneSessionFolders({
       root: config.mailboxRoot,
       afterScan: hooks.afterMailboxScan,
       cutoffMs:
         now.getTime() - config.outboxRetentionDays * OutboxRetention.DAY_MS,
     });
 
-    const withdrawnAsks = await OutboxRetention.pruneMailboxes({
+    const withdrawnAsks = await OutboxRetention.pruneSessionFolders({
       root: config.withdrawnAsksDirectory,
       afterScan: undefined,
       cutoffMs:
@@ -98,23 +98,26 @@ export class OutboxRetention {
   }
 
   /**
-   * Deletes each session folder under the mailbox root whose newest entry, the folder itself, every
-   * subfolder (`outbox/`, `inbox/`, ...) and every file in them, is older than the cutoff. The reader
-   * lease folder `readers.d` is not a session folder and is never touched. A folder it can't read
-   * completely is kept. Mailbox writers hold no lock, so nothing is removed recursively:
+   * Deletes each stale per-session folder under a root, which is the mailbox root or the
+   * withdrawn-asks directory. A folder is stale when its newest entry, the folder itself, every
+   * subfolder (`outbox/`, `inbox/`, ...) and every file in them, is older than the cutoff. When the
+   * root has a reader lease folder `readers.d`, it is not a session folder and is skipped. A folder
+   * it can't read completely is kept. Writers into these folders hold no lock, so nothing is removed
+   * recursively:
    *
    * 1. Scan the folder, listing its files and subfolders and taking the newest mtime. Only a folder
    *    whose newest mtime is older than the cutoff goes on.
    * 2. Delete only the files the scan listed, one at a time, each re-statted immediately before its
    *    unlink and skipped if it is now at or past the cutoff. A file already gone is fine.
    * 3. Remove the subfolders deepest first, then the session folder, each with a non-recursive
-   *    `rmdir`. ENOTEMPTY or EEXIST (a file published after the scan) or ENOENT keeps that folder and is
-   *    not a failure; the session folder is then not reported removed.
+   *    `rmdir`. ENOTEMPTY or EEXIST (a file published after the scan) or ENOENT keeps that folder
+   *    and is not a failure; the session folder is then not reported removed.
    *
-   * A writer that publishes after the scan therefore keeps its file. The residual edge: a writer whose
-   * folder was `rmdir`'d between its `mkdir` and its `rename` gets an error, never a silent loss.
+   * A writer that publishes after the scan therefore keeps its file. The residual edge: a writer
+   * whose folder was `rmdir`'d between its `mkdir` and its `rename` gets an error, never a silent
+   * loss.
    */
-  private static async pruneMailboxes(props: {
+  private static async pruneSessionFolders(props: {
     root: string;
     cutoffMs: number;
     afterScan: ((folder: string) => Promise<void>) | undefined;
