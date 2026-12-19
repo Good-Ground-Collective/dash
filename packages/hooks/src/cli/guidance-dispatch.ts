@@ -9,8 +9,9 @@ import { SessionStartNote } from '#src/services/session-start-note/session-start
 
 /**
  * The steps of `dash-hooks` that tell a Claude Code agent about Dash: turning its `AskUserQuestion`
- * away, the note a session starts with, and the mission's notes after a mission starts mid-session. Each fails open: an error is written to `hooks.log`,
- * nothing is printed, and the hook carries on as it would without them.
+ * away, the note a session starts with, and the mission's notes after a mission starts
+ * mid-session. Each fails open: an error is written to `hooks.log`, nothing is printed, and the
+ * hook carries on as it would without them.
  */
 export class GuidanceDispatch {
   /** Prints the refusal and returns true when this `AskUserQuestion` is sent to Dash; prints nothing and returns false otherwise. */
@@ -37,7 +38,10 @@ export class GuidanceDispatch {
     }
   }
 
-  /** Prints the note for a Claude Code `SessionStart`, and nothing for any other event or harness. */
+  /**
+   * Prints the note for a Claude Code `SessionStart`, and nothing for any other event or
+   * harness.
+   */
   static async announceSessionStart(props: {
     config: HooksConfig;
     invocation: HookCall;
@@ -56,7 +60,10 @@ export class GuidanceDispatch {
     }
   }
 
-  /** Prints the mission's notes after a `flight-rules mission start` in a Claude Code session, and nothing after any other command. */
+  /**
+   * Prints the mission's notes after a `flight-rules mission start` in a Claude Code session, and
+   * nothing after any other command.
+   */
   static async announceMissionStart(props: {
     config: HooksConfig;
     invocation: HookCall;

@@ -131,7 +131,10 @@ describe('SessionStartNote with the flight-rules plugin', () => {
 const recorded = ['startup', 'resume', 'compact'] as const;
 
 class Mission {
-  /** The context of a `SessionStart` for the scratch session, whose mission notes are the ones given when there are any. */
+  /**
+   * The context of a `SessionStart` for the scratch session, whose mission notes are the ones given
+   * when there are any.
+   */
   static async context(props: {
     source: string;
     notes?: Parameters<typeof MissionNotes.install>[0]['notes'];

@@ -67,7 +67,10 @@ class Registrations {
     );
   }
 
-  /** The handler the `mission-memory` subcommand runs, which is registered on top of the one per event. */
+  /**
+   * The handler the `mission-memory` subcommand runs, which is registered on top of the one per
+   * event.
+   */
   static isMissionMemory(handler: { args: string[] }): boolean {
     return handler.args.join(' ') === 'mission-memory';
   }

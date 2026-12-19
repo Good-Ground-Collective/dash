@@ -2,7 +2,10 @@ import type { MissionScopeKeyValue } from '@good-ground-collective/agentic-commu
 
 import type { MissionMemoryCopy } from '#src/services/mission-memory/mission-memory-copy.js';
 
-/** What a session's mission notes came to: no mission, no bench daemon, no copy yet, or the copy. */
+/**
+ * What a session's mission notes came to: no mission, no bench daemon, no copy yet, or the
+ * copy.
+ */
 export type MissionNotesLookup =
   | { status: 'no-mission' }
   | { status: 'no-bench' }

@@ -1,9 +1,5 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-
-import { MissionScopeKey } from '@good-ground-collective/agentic-communication-standards';
-
 import type { ToolServerScratch } from '#src/__tests__/support/tool-server-scratch/tool-server-scratch.js';
+import { MissionNotes } from '#src/__tests__/support/mission-notes/mission-notes.js';
 import { RememberFixtures } from '#src/__tests__/support/remember-fixtures/remember-fixtures.js';
 import {
   type ToolArguments,
@@ -67,23 +63,11 @@ export class RecallFixtures {
       typeof RecallFixtures.OBSERVATION | typeof RecallFixtures.HANDOFF
     )[],
   ): Promise<void> {
-    const key = MissionScopeKey.of(RecallFixtures.SCOPE);
-
-    if (key === null) {
-      throw new Error('The scope has no key');
-    }
-
-    const directory = scratch.state.config.missionMemoryDirectory;
-
-    await mkdir(directory, { recursive: true });
-    await writeFile(
-      path.join(directory, `${MissionScopeKey.name(key)}.json`),
-      JSON.stringify({
-        fetchedAt: new Date(Date.now() - 12_000).toISOString(),
-        scope: RecallFixtures.SCOPE,
-        etag: '"abc"',
-        memory: { scope: RecallFixtures.SCOPE, notes },
-      }),
-    );
+    await MissionNotes.install({
+      directory: scratch.state.config.missionMemoryDirectory,
+      notes,
+      scope: RecallFixtures.SCOPE,
+      fetchedAt: new Date(Date.now() - 12_000).toISOString(),
+    });
   }
 }

@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { MissionScopeKey } from '@good-ground-collective/agentic-communication-standards';
+import {
+  MissionScopeKey,
+  type MissionScopeKeyValue,
+} from '@good-ground-collective/agentic-communication-standards';
 
 import type { MissionMemoryCopy } from '#src/services/mission-memory/mission-memory-copy.js';
 import type { MissionNote } from '#src/services/mission-memory/mission-note.js';
@@ -76,22 +79,29 @@ export class MissionNotes {
 
   static copy(
     notes: readonly MissionNote[],
-    fetchedAt = MissionNotes.FETCHED_AT,
+    options: { fetchedAt?: string; scope?: MissionScopeKeyValue } = {},
   ): MissionMemoryCopy {
+    const copyScope = options.scope ?? scope;
+
     return {
-      fetchedAt,
-      scope,
+      fetchedAt: options.fetchedAt ?? MissionNotes.FETCHED_AT,
+      scope: copyScope,
       etag: '"abc"',
-      memory: { scope, notes: [...notes] },
+      memory: { scope: copyScope, notes: [...notes] },
     };
   }
 
-  /** Writes the copy of the epic's notes in the bench daemon's folder, as it does. */
+  /**
+   * Writes the copy of a scope's notes (the epic's by default) in the bench daemon's folder, as
+   * it does.
+   */
   static async install(props: {
     directory: string;
     notes: readonly MissionNote[];
+    scope?: MissionScopeKeyValue;
+    fetchedAt?: string;
   }): Promise<void> {
-    const key = MissionScopeKey.of(scope);
+    const key = MissionScopeKey.of(props.scope ?? scope);
 
     if (key === null) {
       throw new Error('The scope has no key');
@@ -100,7 +110,7 @@ export class MissionNotes {
     await mkdir(props.directory, { recursive: true });
     await writeFile(
       path.join(props.directory, `${MissionScopeKey.name(key)}.json`),
-      JSON.stringify(MissionNotes.copy(props.notes)),
+      JSON.stringify(MissionNotes.copy(props.notes, props)),
     );
   }
 

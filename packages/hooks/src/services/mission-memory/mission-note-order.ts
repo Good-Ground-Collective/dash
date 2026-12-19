@@ -12,9 +12,10 @@ const kindOrder: MissionNote['kind'][] = [
 /** Which of a mission's notes are still current, and the order they are told in. */
 export class MissionNoteOrder {
   /**
-   * The handoff, then the decisions that no later decision replaces, then the problems still open,
-   * then the observations. Within a kind the notes filed under the mission's own scope come first,
-   * and the newest come before the older.
+   * The newest handoff, then the decisions that no later decision replaces, then the problems
+   * still open, then the observations. A handoff filed under the mission's own scope is preferred
+   * to one of its initiative. Within a kind the notes filed under the mission's own scope come
+   * first, and the newest come before the older.
    */
   static current(memory: MissionMemory): MissionNote[] {
     const replaced = new Set(
@@ -31,17 +32,23 @@ export class MissionNoteOrder {
         ? 0
         : 1;
 
+    const newestFirst = (a: MissionNote, b: MissionNote): number =>
+      ownScope(a) - ownScope(b) || b.writtenAt.localeCompare(a.writtenAt);
+    const handoff = memory.notes
+      .filter((note) => note.kind === 'handoff')
+      .sort(newestFirst)[0];
+
     return memory.notes
       .filter(
         (note) =>
           !replaced.has(note.noteId) &&
-          !(note.kind === 'problem' && note.fixed),
+          !(note.kind === 'problem' && note.fixed) &&
+          (note.kind !== 'handoff' || note === handoff),
       )
       .sort(
         (a, b) =>
           kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind) ||
-          ownScope(a) - ownScope(b) ||
-          b.writtenAt.localeCompare(a.writtenAt),
+          newestFirst(a, b),
       );
   }
 }

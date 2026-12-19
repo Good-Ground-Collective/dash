@@ -5,7 +5,7 @@ import type {
 
 import type { MissionNote } from '#src/services/mission-memory/mission-note.js';
 import { MissionNoteQuote } from '#src/services/mission-memory/mission-note-quote.js';
-import { MissionPlace } from '#src/services/mission-memory/mission-place.js';
+import { MissionScopeLabel } from '#src/services/mission-memory/mission-scope-label.js';
 
 /** The words of `recall`'s reply. They state what the notes are and never give the agent an instruction. */
 export class RecallText {
@@ -16,7 +16,7 @@ export class RecallText {
     kind?: MissionNote['kind'] | undefined;
   }): string {
     const { memory, fetchedAt, now, kind } = props;
-    const place = MissionPlace.label(memory.scope);
+    const place = MissionScopeLabel.label(memory.scope);
     const age = RecallText.age({ fetchedAt, now });
 
     if (memory.notes.length === 0) {
@@ -38,7 +38,7 @@ export class RecallText {
   }
 
   static notFetchedYet(scope: MissionScopeKeyValue): string {
-    return `The bench daemon has not fetched the notes kept for ${MissionPlace.label(scope)} yet. This does not mean there are none.`;
+    return `The bench daemon has not fetched the notes kept for ${MissionScopeLabel.label(scope)} yet. This does not mean there are none.`;
   }
 
   private static age(props: { fetchedAt: string; now: Date }): string {

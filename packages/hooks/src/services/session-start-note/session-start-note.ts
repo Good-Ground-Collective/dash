@@ -35,8 +35,8 @@ export interface SessionStartOutput {
 
 /**
  * The note a Claude Code session gets about the Dash tools each time it starts: at launch, on
- * resume, after `/clear` and after compaction. It is worded for tools that may not be connected yet,
- * and says when to ask in Dash by the same rule that decides when a question is turned away from
+ * resume, after `/clear` and after compaction. It is worded for tools that may not be connected
+ * yet, and says when to ask in Dash by the same rule that decides when a question is turned away from
  * the terminal. When the flight-rules plugin is enabled it adds a line about that. When the session
  * runs a mission it adds the mission's notes from the bench's local copy, within the size Claude
  * Code accepts for the whole note. It never rejects: a failure is written to `hooks.log` and the
@@ -60,7 +60,10 @@ export class SessionStartNote {
       new FileSessionMissionNotes({ config: valid.config, log: this.log });
   }
 
-  /** The note to print for this invocation, or `undefined` for anything but a Claude Code `SessionStart`. */
+  /**
+   * The note to print for this invocation, or `undefined` for anything but a Claude Code
+   * `SessionStart`.
+   */
   async output(invocation: HookCall): Promise<SessionStartOutput | undefined> {
     if (
       invocation.command !== 'session-start' ||
@@ -100,7 +103,10 @@ export class SessionStartNote {
     }
   }
 
-  /** The mission's notes, or `undefined` when the session runs no mission or they cannot be read; the latter is logged. */
+  /**
+   * The mission's notes, or `undefined` when the session runs no mission or they cannot be read;
+   * the latter is logged.
+   */
   private async missionText(props: {
     sessionId: string;
     cwd: string | undefined;

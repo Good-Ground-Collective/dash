@@ -27,7 +27,10 @@ export type FileSessionMissionNotesProps = z.input<
 
 /** Finds the notes of the mission a session runs. */
 export interface SessionMissionNotes {
-  /** `cwd` is where the session works, which names the repository when the mission record does not. */
+  /**
+   * `cwd` is where the session works, which names the repository when the mission record does
+   * not.
+   */
   find(props: {
     sessionId: string;
     cwd: string | undefined;

@@ -6,6 +6,7 @@ import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js
 import { CheckFailedError } from '#src/__tests__/support/failing-checks/check-failed-error.js';
 import { MissionNotes } from '#src/__tests__/support/mission-notes/mission-notes.js';
 import { InProcessHook } from '#src/__tests__/support/in-process-hook/in-process-hook.js';
+import { RealWait } from '#src/__tests__/support/real-wait/real-wait.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
 import { DashHooksCommand } from '#src/cli/dash-hooks-command.js';
 import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
@@ -147,8 +148,16 @@ describe('dash-hooks mission-memory after a mission start, in this process', () 
   });
 
   it('waits for a copy that arrives after the mission starts', async () => {
+    await mkdir(scenario.hooksConfig.missionMemoryDirectory, {
+      recursive: true,
+    });
     const hook = MissionStart.run(
       MissionStart.stdin('flight-rules mission start epic 978'),
+    );
+    const arrivesAt = performance.now() + 300;
+    await RealWait.until(
+      () => performance.now() >= arrivesAt,
+      'the hook to have looked for the copy',
     );
     await MissionStart.installCopy();
 

@@ -61,7 +61,10 @@ export class MissionStartNote {
     this.waitMs = valid.waitMs;
   }
 
-  /** The context to print for this invocation, or `undefined` when it is not a mission start or the session turns out to run no mission. */
+  /**
+   * The context to print for this invocation, or `undefined` when it is not a mission start or the
+   * session turns out to run no mission.
+   */
   async output(invocation: HookCall): Promise<MissionStartOutput | undefined> {
     if (
       invocation.command !== 'mission-memory' ||
@@ -100,7 +103,10 @@ export class MissionStartNote {
     }
   }
 
-  /** Looks again at each change under the state folder, and every few moments for what flight-rules writes elsewhere, until the copy is there or the wait is over. */
+  /**
+   * Looks again at each change under the state folder, and every few moments for what flight-rules
+   * writes elsewhere, until the copy is there or the wait is over.
+   */
   private async waitForNotes(props: {
     sessionId: string;
     cwd: string | undefined;
