@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ObjectiveNotesSeenMark } from '#lib/objectives/notes/objective-notes-seen-mark.ts';
+import { ObjectiveNotesSeenMark } from '#lib/objectives/notes/seen/objective-notes-seen-mark.ts';
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
-import { SampleNotes } from './support/sample-notes.ts';
+import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
 
 const scope = { repository: 'acme/app', kind: 'epic', id: '41' } as const;
 

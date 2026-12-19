@@ -5,7 +5,7 @@
   import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
   import type { ObjectiveNoteResult } from '#lib/objectives/notes/objective-note-result.ts';
   import { ObjectiveNoteRows } from '#lib/objectives/notes/objective-note-rows.ts';
-  import { ObjectiveNotesSeenMark } from '#lib/objectives/notes/objective-notes-seen-mark.ts';
+  import { ObjectiveNotesSeenMark } from '#lib/objectives/notes/seen/objective-notes-seen-mark.ts';
   import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
   import ObjectiveNoteItem from '#lib/objectives-ui/ObjectiveNoteItem.svelte';
 
