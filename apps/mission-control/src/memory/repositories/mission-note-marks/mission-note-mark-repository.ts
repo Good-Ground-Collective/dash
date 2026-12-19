@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { MissionNoteMarkRecord } from '#src/memory/contracts/mission-note-mark.ts';
@@ -13,7 +13,7 @@ const drizzleMissionNoteMarkRepositoryPropsSchema = z.object({
 export interface MissionNoteMarkRepository {
   /** Records that the mission resumed over the scope at `at`, replacing an earlier resume. */
   recordResume(props: { key: MissionNoteKey; at: Date }): Promise<void>;
-  /** Records that the owner saw the scope's notes at `at`, replacing an earlier sighting. */
+  /** Records that the owner saw the scope's notes at `at`; an earlier sighting is replaced only when `at` is later. */
   recordSeen(props: { key: MissionNoteKey; at: Date }): Promise<void>;
   /** What is recorded for the scope, or `null` when neither a resume nor a sighting is. */
   find(key: MissionNoteKey): Promise<MissionNoteMarkRecord | null>;
@@ -45,7 +45,9 @@ export class DrizzleMissionNoteMarkRepository implements MissionNoteMarkReposito
       .values({ ...props.key, seenAt: props.at })
       .onConflictDoUpdate({
         target: DrizzleMissionNoteMarkRepository.target(),
-        set: { seenAt: props.at },
+        set: {
+          seenAt: sql`greatest(${missionNoteMarkTable.seenAt}, ${props.at.toISOString()}::timestamptz)`,
+        },
       });
   }
 

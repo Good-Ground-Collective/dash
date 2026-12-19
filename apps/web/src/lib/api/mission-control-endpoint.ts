@@ -68,4 +68,16 @@ export class MissionControlEndpoint {
     }
     return props.schema.parse(body);
   }
+
+  /**
+   * Accepts a 2xx answer with no body to read, such as 204. Any other answer rejects like `read`
+   * does.
+   */
+  async readNoContent(props: {
+    path: string;
+    response: Response;
+  }): Promise<void> {
+    if (props.response.ok) return;
+    await this.read({ ...props, schema: z.never() });
+  }
 }

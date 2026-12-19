@@ -99,6 +99,21 @@ describe.each(subjects)('$label mission note marks', (subject) => {
     expect(await marks.find(key)).toEqual({ resumedAt: first, seenAt: second });
   });
 
+  it.skipIf(subject.skip)(
+    'an earlier sighting does not move a later one back',
+    async () => {
+      const marks = await subject.fresh();
+      await marks.recordSeen({ key, at: second });
+
+      await marks.recordSeen({ key, at: first });
+
+      expect(await marks.find(key)).toEqual({
+        resumedAt: null,
+        seenAt: second,
+      });
+    },
+  );
+
   it.skipIf(subject.skip)('a resume keeps an earlier seen', async () => {
     const marks = await subject.fresh();
     await marks.recordSeen({ key, at: first });

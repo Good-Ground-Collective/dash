@@ -10,6 +10,9 @@ export class StudioAnsweredWording {
   static readonly BY_LABEL = 'Answered by';
   static readonly WHEN_LABEL = 'When';
   static readonly CHOSEN_LABEL = 'Chosen';
+  static readonly YOU = 'You';
+  static readonly IN_DASH = 'In Dash';
+  static readonly IN_TERMINAL = 'In the terminal';
 
   /** “Answered”, “Withdrawn” or “Cancelled”: how the question ended, so a question the agent took back never reads as answered. */
   static heading(closed: QuestionClosedState): string {
@@ -33,7 +36,9 @@ export class StudioAnsweredWording {
   /** “You” for a question answered in Dash and “In the terminal” for one answered there. `null` when nobody answered it. */
   static answeredBy(closed: QuestionClosedState): string | null {
     if (closed.outcome !== 'answered') return null;
-    return closed.answeredIn === 'terminal' ? 'In the terminal' : 'You';
+    return closed.answeredIn === 'terminal'
+      ? StudioAnsweredWording.IN_TERMINAL
+      : StudioAnsweredWording.YOU;
   }
 
   /** “5 minutes ago”, from when the person answered it or else when it stopped waiting. `null` when neither is known. */

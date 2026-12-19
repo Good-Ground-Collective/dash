@@ -41,8 +41,12 @@ export interface ObjectiveNotes {
     objectiveId: string;
     noteId: string;
   }): Promise<void>;
-  /** Records that the owner has seen the objective's notes, so none is new until the mission resumes again or Mission Control receives a later note. Throws `ObjectiveNotFoundError` as `list` does. */
-  markSeen(props: { userId: string; objectiveId: string }): Promise<void>;
+  /** Records that the owner has seen the notes Mission Control held at `readAt`, the time `list` answered, so none of those is new until the mission resumes again; a note received after `readAt` stays new. A `readAt` later than now counts as now. An earlier sighting is never moved back. Throws `ObjectiveNotFoundError` as `list` does. */
+  markSeen(props: {
+    userId: string;
+    objectiveId: string;
+    readAt: Date;
+  }): Promise<void>;
 }
 
 const storedObjectiveNotesPropsSchema = z.object({
@@ -84,9 +88,11 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
     objectiveId: string;
   }): Promise<ObjectiveNotesResponse> {
     const key = await this.keyOf(props);
+    const readAt = new Date();
     return {
       scope: StoredObjectiveNotes.scopeOf(key),
       notes: await this.read(key),
+      readAt: readAt.toISOString(),
     };
   }
 
@@ -139,10 +145,14 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
   async markSeen(props: {
     userId: string;
     objectiveId: string;
+    readAt: Date;
   }): Promise<void> {
     const key = await this.keyOf(props);
 
-    await this.marks.recordSeen({ key, at: new Date() });
+    await this.marks.recordSeen({
+      key,
+      at: new Date(Math.min(props.readAt.getTime(), Date.now())),
+    });
     this.updates.announce({
       userId: props.userId,
       scope: StoredObjectiveNotes.scopeOf(key),

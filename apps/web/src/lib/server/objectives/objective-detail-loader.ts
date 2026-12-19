@@ -10,6 +10,8 @@ import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-ac
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
+import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
+import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
 import {
   type AuthPageLoadEvent,
@@ -59,6 +61,13 @@ export interface ObjectiveDetailPageData {
   activity: ObjectiveActivity;
   /** The engineer and description Mission Control stored for the objective. `null` when the read failed, so the page can tell an unknown engineer from none. */
   profile: ObjectiveProfile | null;
+  /**
+   * What agents and the owner wrote down for the objective, `failed` when Mission Control didn't
+   * send it. Reading does not record the notes as seen; the Notes section does once it is shown.
+   */
+  notes: ObjectiveNotesState;
+  /** The area of problems the address asks to see, `null` for all of them. */
+  area: string | null;
 }
 
 const noActivity: ObjectiveActivity = { artifacts: [], waiting: [] };
@@ -95,14 +104,23 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const [read, mission, activity, profile] = await Promise.all([
+    const [read, mission, activity, profile, notes] = await Promise.all([
       this.reads.everyObjective(event),
       this.mission(event, id),
       this.activity(event, id),
       this.profile(event, id),
+      this.notes(event, id),
     ]);
+    const area = ObjectiveNoteArea.of(event.url);
     if (read.status === 'failed') {
-      return { detail: { status: 'failed' }, mission: null, activity, profile };
+      return {
+        detail: { status: 'failed' },
+        mission: null,
+        activity,
+        profile,
+        notes,
+        area,
+      };
     }
 
     const objective = ObjectiveDetail.find({
@@ -115,8 +133,29 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
       activity,
       profile,
+      notes,
+      area,
     };
   };
+
+  private async notes(
+    event: ObjectiveDetailPageEvent,
+    id: string,
+  ): Promise<ObjectiveNotesState> {
+    const objectives = new HttpObjectives({
+      baseUrl: this.apiBaseUrl,
+      fetch: event.fetch,
+    });
+    try {
+      const { scope, notes, readAt } = await objectives.notes({ id });
+      return { status: 'loaded', scope, notes, readAt };
+    } catch (error) {
+      console.warn(
+        `Mission Control did not send the notes of ${id}: ${String(error)}`,
+      );
+      return { status: 'failed' };
+    }
+  }
 
   private async profile(
     event: ObjectiveDetailPageEvent,

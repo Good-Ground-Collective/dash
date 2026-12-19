@@ -61,6 +61,18 @@ export const objectiveNotesResponseSchema = z.object({
   notes: z
     .array(objectiveNoteSchema)
     .describe('Every note filed under the scope, newest first.'),
+  readAt: z.iso
+    .datetime({ offset: true })
+    .describe(
+      'When Mission Control read the notes. Sending it back to `POST /objectives/:id/notes/seen` marks only the notes received up to this time as seen.',
+    ),
+});
+
+/** `POST /objectives/:id/notes/seen`. */
+export const objectiveNotesSeenBodySchema = z.strictObject({
+  readAt: z.iso
+    .datetime({ offset: true })
+    .describe('The `readAt` of the notes the owner was shown.'),
 });
 
 /** The fields a `PATCH` may change, each as the note kind keeps it. Which of them a note takes depends on its kind. */

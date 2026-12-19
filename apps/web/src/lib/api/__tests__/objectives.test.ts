@@ -241,3 +241,66 @@ describe('HttpObjectives activity of later kinds', () => {
     expect(activity.artifacts[0]?.kind).toBe('html');
   });
 });
+
+describe('HttpObjectives notes', () => {
+  const noteId = '30000000-0000-4000-8000-000000000001';
+  const client = (recording: RecordingFetch) =>
+    new HttpObjectives({
+      baseUrl: 'https://api.example.test',
+      fetch: recording.fetch,
+    });
+
+  it('reads an objective’s notes from its own path', async () => {
+    const recording = new RecordingFetch({
+      response: () =>
+        Response.json({
+          scope: { repository: 'acme/app', kind: 'epic', id: '41' },
+          notes: [],
+          readAt: '2026-12-05T10:00:00.000Z',
+        }),
+    });
+
+    await expect(client(recording).notes({ id: 'E_1' })).resolves.toEqual({
+      scope: { repository: 'acme/app', kind: 'epic', id: '41' },
+      notes: [],
+      readAt: '2026-12-05T10:00:00.000Z',
+    });
+    expect(recording.calls[0]?.url).toBe(
+      'https://api.example.test/objectives/E_1/notes',
+    );
+  });
+
+  it('posts that the notes were seen and takes an answer with no body', async () => {
+    const recording = new RecordingFetch({
+      response: () => new Response(null, { status: 204 }),
+    });
+
+    await client(recording).markNotesSeen({
+      id: 'E_1',
+      readAt: '2026-12-05T10:00:00.000Z',
+    });
+
+    expect(recording.calls[0]?.url).toBe(
+      'https://api.example.test/objectives/E_1/notes/seen',
+    );
+    expect(recording.calls[0]?.init?.method).toBe('POST');
+    expect(recording.calls[0]?.init?.body).toBe(
+      JSON.stringify({ readAt: '2026-12-05T10:00:00.000Z' }),
+    );
+  });
+
+  it('deletes a note at its address and rejects with Mission Control’s code when it is gone', async () => {
+    const recording = new RecordingFetch({
+      response: () =>
+        Response.json({ code: 'MISSION_NOTE_NOT_FOUND' }, { status: 404 }),
+    });
+
+    await expect(
+      client(recording).deleteNote({ id: 'E_1', noteId }),
+    ).rejects.toMatchObject({ status: 404, code: 'MISSION_NOTE_NOT_FOUND' });
+    expect(recording.calls[0]?.url).toBe(
+      `https://api.example.test/objectives/E_1/notes/${noteId}`,
+    );
+    expect(recording.calls[0]?.init?.method).toBe('DELETE');
+  });
+});
