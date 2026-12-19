@@ -1,4 +1,5 @@
 import { type ActionFailure, fail } from '@sveltejs/kit';
+import { z } from 'zod';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { objectiveNoteDeleteFormSchema } from '#lib/objectives/notes/objective-note-delete-form.ts';
@@ -9,6 +10,11 @@ import {
   type ObjectiveNoteActionsProps,
   objectiveNoteActionsPropsSchema,
 } from '#lib/server/objectives/objective-note-actions-props.ts';
+
+/** The seen form: the time Mission Control read the notes the owner was shown. */
+const objectiveNotesSeenFormSchema = z.object({
+  readAt: z.iso.datetime({ offset: true }),
+});
 
 type Reply = ObjectiveNoteResult | ActionFailure<ObjectiveNoteResult>;
 
@@ -46,7 +52,7 @@ export class MissionControlObjectiveNoteActions implements ObjectiveNoteActions 
     const posted = Object.fromEntries(await event.request.formData());
     const form = objectiveNoteEditFormSchema.safeParse(posted);
     if (id === undefined || !form.success) {
-      return this.unreadable({ posted, blankFieldsToo: true });
+      return this.unreadable({ posted, explainBlankFields: true });
     }
 
     const { noteId, changes } = form.data;
@@ -65,7 +71,7 @@ export class MissionControlObjectiveNoteActions implements ObjectiveNoteActions 
     const posted = Object.fromEntries(await event.request.formData());
     const form = objectiveNoteDeleteFormSchema.safeParse(posted);
     if (id === undefined || !form.success) {
-      return this.unreadable({ posted, blankFieldsToo: false });
+      return this.unreadable({ posted, explainBlankFields: false });
     }
 
     const { noteId } = form.data;
@@ -81,9 +87,11 @@ export class MissionControlObjectiveNoteActions implements ObjectiveNoteActions 
     event: ObjectiveNoteActionEvent,
   ): Promise<Reply> => {
     const id = event.params['id'];
-    if (id === undefined) return this.unreadable({ posted: {} });
+    const posted = Object.fromEntries(await event.request.formData());
+    const form = objectiveNotesSeenFormSchema.safeParse(posted);
+    if (id === undefined || !form.success) return this.unreadable({ posted });
     try {
-      await this.client(event).markNotesSeen({ id });
+      await this.client(event).markNotesSeen({ id, readAt: form.data.readAt });
       return { note: { id: null, message: null } };
     } catch (error) {
       console.warn(
@@ -105,13 +113,13 @@ export class MissionControlObjectiveNoteActions implements ObjectiveNoteActions 
   /** Refuses a form Dash can't act on, naming the note it was posted for when it names one. */
   private unreadable(props: {
     posted: Record<string, FormDataEntryValue>;
-    blankFieldsToo?: boolean;
+    explainBlankFields?: boolean;
   }): Reply {
     const noteId =
       objectiveNoteDeleteFormSchema.safeParse(props.posted).data?.noteId ??
       null;
     const blank =
-      props.blankFieldsToo === true
+      props.explainBlankFields === true
         ? ' Mission Control can’t clear a field, so leave at least one with words.'
         : '';
     return fail(400, {

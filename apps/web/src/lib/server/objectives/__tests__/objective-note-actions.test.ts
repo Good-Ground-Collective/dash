@@ -4,6 +4,7 @@ import { MissionControlObjectiveNoteActions } from '#lib/server/objectives/objec
 import type { ObjectiveNoteActionEvent } from '#lib/server/objectives/objective-note-action-event.ts';
 
 const noteId = '30000000-0000-4000-8000-000000000001';
+const readAt = '2026-12-05T10:00:00.000Z';
 
 /**
  * One form post on an objective's page, with Mission Control taking the change or refusing it with
@@ -220,22 +221,41 @@ describe('MissionControlObjectiveNoteActions deleteNote', () => {
 
 describe('MissionControlObjectiveNoteActions markNotesSeen', () => {
   it('records the objective’s notes as seen at its address', async () => {
-    const post = new Post({ fields: {} });
+    const post = new Post({ fields: { readAt } });
 
     await expect(actions.markNotesSeen(post.event)).resolves.toEqual({
       note: { id: null, message: null },
     });
     expect(post.sent).toEqual([
-      { url: '/objectives/E_passkeys/notes/seen', method: 'POST', body: '' },
+      {
+        url: '/objectives/E_passkeys/notes/seen',
+        method: 'POST',
+        body: JSON.stringify({ readAt }),
+      },
     ]);
   });
+
+  it.each([
+    ['no read time', {}],
+    ['a malformed read time', { readAt: 'yesterday' }],
+  ])(
+    'refuses a form with %s without calling Mission Control',
+    async (_why, fields) => {
+      const post = new Post({ fields });
+
+      const reply = await actions.markNotesSeen(post.event);
+
+      expect(reply).toMatchObject({ status: 400 });
+      expect(post.sent).toEqual([]);
+    },
+  );
 
   it('answers a failure when Mission Control does not take it', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const reply = await actions.markNotesSeen(
       new Post({
-        fields: {},
+        fields: { readAt },
         refusal: { status: 503, code: 'UNAVAILABLE' },
       }).event,
     );

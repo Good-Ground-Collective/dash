@@ -147,7 +147,7 @@ for (const viewport of [
     await expect(
       notes.note(noteIds.handoff).locator('[data-part="note-new"]'),
     ).toHaveText('New');
-    await marked;
+    expect((await marked).request().postData()).toContain('readAt');
 
     await page.goto(notesEpicPath);
 

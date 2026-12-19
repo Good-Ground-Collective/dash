@@ -56,9 +56,16 @@ const fixedProblem = {
 };
 
 describe('objectiveNotesSchema', () => {
+  it('needs the time Mission Control read the notes', () => {
+    expect(
+      objectiveNotesSchema.safeParse({ scope: filed.scope, notes: [] }).success,
+    ).toBe(false);
+  });
+
   it('reads replaced, fixed, new and owner notes as Mission Control sends them', () => {
     const read = objectiveNotesSchema.parse({
       scope: filed.scope,
+      readAt: '2026-12-05T10:00:00.000Z',
       notes: [
         { ...decision, replacedBy: replacement },
         fixedProblem,
@@ -80,6 +87,7 @@ describe('objectiveNotesSchema', () => {
     const [bare, filedToo] = ['bare', 'filed'].map((form) =>
       objectiveNotesSchema.parse({
         scope: filed.scope,
+        readAt: '2026-12-05T10:00:00.000Z',
         notes: [
           {
             ...decision,

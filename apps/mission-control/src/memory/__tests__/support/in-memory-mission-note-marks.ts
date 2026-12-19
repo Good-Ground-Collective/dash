@@ -18,7 +18,8 @@ export class InMemoryMissionNoteMarks implements MissionNoteMarkRepository {
     const mark = this.marks.get(InMemoryMissionNoteMarks.addressOf(props.key));
     this.marks.set(InMemoryMissionNoteMarks.addressOf(props.key), {
       resumedAt: mark?.resumedAt ?? null,
-      seenAt: props.at,
+      seenAt:
+        mark?.seenAt != null && mark.seenAt > props.at ? mark.seenAt : props.at,
     });
   }
 

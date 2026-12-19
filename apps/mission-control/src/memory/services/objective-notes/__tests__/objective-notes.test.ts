@@ -117,7 +117,11 @@ describe('StoredObjectiveNotes marking notes new at the edges', () => {
     await notes.store(MissionNoteFixtures.draft('decision'));
     vi.setSystemTime(new Date('2026-12-05T10:45:00Z'));
 
-    await service.markSeen({ userId: noteIds.ada, objectiveId: 'epicNode' });
+    await service.markSeen({
+      userId: noteIds.ada,
+      objectiveId: 'epicNode',
+      readAt: new Date('2026-12-05T10:45:00Z'),
+    });
 
     expect(await ada.notes()).toMatchObject([{ isNew: false }]);
   });

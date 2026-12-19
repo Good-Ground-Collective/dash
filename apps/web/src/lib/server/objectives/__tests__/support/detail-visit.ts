@@ -5,6 +5,9 @@ import type { ObjectiveDetailPageEvent } from '#lib/server/objectives/objective-
 /** The scope the stub's notes are filed under. */
 export const noteScope = { repository: 'acme/app', kind: 'epic', id: '41' };
 
+/** The time the stub says it read the notes. */
+export const noteReadAt = '2026-12-05T10:00:00.000Z';
+
 /**
  * One visit to an objective's page, with Mission Control's reads answered by the given responses
  * and each request recorded.
@@ -40,7 +43,12 @@ export class DetailVisit {
         if (url.pathname.endsWith('/notes')) {
           return (
             this.props.notes ??
-            (() => Response.json({ scope: noteScope, notes: [] }))
+            (() =>
+              Response.json({
+                scope: noteScope,
+                notes: [],
+                readAt: noteReadAt,
+              }))
           )();
         }
         if (url.pathname.endsWith('/activity')) {

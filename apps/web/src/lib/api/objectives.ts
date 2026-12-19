@@ -72,8 +72,11 @@ export interface ObjectivesClient {
    * `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections.
    */
   notes(props: { id: string }): Promise<ObjectiveNotes>;
-  /** Records that the owner has seen the objective's notes, so none is new on the next read. */
-  markNotesSeen(props: { id: string }): Promise<void>;
+  /**
+   * Records that the owner has seen the notes Mission Control read at `readAt`, so none of those is
+   * new on the next read; a note received after `readAt` stays new.
+   */
+  markNotesSeen(props: { id: string; readAt: string }): Promise<void>;
   /**
    * Changes the fields of one note. Rejects with code `MISSION_NOTE_NOT_FOUND` (404) for a note
    * that is not the person's, `MISSION_NOTE_EDIT_INVALID` (400) for a change its kind does not
@@ -207,12 +210,16 @@ export class HttpObjectives implements ObjectivesClient {
     });
   }
 
-  async markNotesSeen(props: { id: string }): Promise<void> {
+  async markNotesSeen(props: { id: string; readAt: string }): Promise<void> {
     const path = `objectives/${encodeURIComponent(props.id)}/notes/seen`;
     const response = await this.fetcher(this.endpoint.url(path), {
       method: 'POST',
       credentials: 'include',
-      headers: { accept: 'application/json' },
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ readAt: props.readAt }),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     await this.endpoint.readNoContent({ path, response });

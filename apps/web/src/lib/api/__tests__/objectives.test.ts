@@ -256,12 +256,14 @@ describe('HttpObjectives notes', () => {
         Response.json({
           scope: { repository: 'acme/app', kind: 'epic', id: '41' },
           notes: [],
+          readAt: '2026-12-05T10:00:00.000Z',
         }),
     });
 
     await expect(client(recording).notes({ id: 'E_1' })).resolves.toEqual({
       scope: { repository: 'acme/app', kind: 'epic', id: '41' },
       notes: [],
+      readAt: '2026-12-05T10:00:00.000Z',
     });
     expect(recording.calls[0]?.url).toBe(
       'https://api.example.test/objectives/E_1/notes',
@@ -273,12 +275,18 @@ describe('HttpObjectives notes', () => {
       response: () => new Response(null, { status: 204 }),
     });
 
-    await client(recording).markNotesSeen({ id: 'E_1' });
+    await client(recording).markNotesSeen({
+      id: 'E_1',
+      readAt: '2026-12-05T10:00:00.000Z',
+    });
 
     expect(recording.calls[0]?.url).toBe(
       'https://api.example.test/objectives/E_1/notes/seen',
     );
     expect(recording.calls[0]?.init?.method).toBe('POST');
+    expect(recording.calls[0]?.init?.body).toBe(
+      JSON.stringify({ readAt: '2026-12-05T10:00:00.000Z' }),
+    );
   });
 
   it('deletes a note at its address and rejects with Mission Control’s code when it is gone', async () => {

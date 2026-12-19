@@ -1,4 +1,5 @@
 import { missionScopeKeySchema } from '@good-ground-collective/agentic-communication-standards';
+import { z } from 'zod';
 import {
   type ObjectiveNote,
   objectiveNoteChangesSchema,
@@ -10,6 +11,8 @@ import {
   notesEpicId,
   notesEpicScope,
 } from './notes-stub-items.ts';
+
+const seenBodySchema = z.object({ readAt: z.iso.datetime({ offset: true }) });
 
 interface NotesStubReply {
   status: number;
@@ -76,7 +79,7 @@ export class ObjectivesNotesStub {
     if (id === undefined || !props.signedIn) return null;
     const rest = route?.groups?.['rest'];
     if (rest === undefined) return this.read(id);
-    if (rest === 'seen') return this.markSeen(id);
+    if (rest === 'seen') return this.markSeen({ id, body: props.body });
     return props.method === 'DELETE'
       ? this.remove({ id, noteId: rest })
       : this.edit({ id, noteId: rest, body: props.body });
@@ -90,11 +93,19 @@ export class ObjectivesNotesStub {
     const notes = this.listOf(id);
     return {
       status: 200,
-      body: { scope: notes[0]?.scope ?? notesEpicScope, notes },
+      body: {
+        scope: notes[0]?.scope ?? notesEpicScope,
+        notes,
+        readAt: new Date().toISOString(),
+      },
     };
   }
 
-  private markSeen(id: string): NotesStubReply {
+  private markSeen(props: { id: string; body: string }): NotesStubReply {
+    const { id } = props;
+    if (!ObjectivesNotesStub.isSeenBody(props.body)) {
+      return { status: 400, body: { code: 'VALIDATION_FAILED' } };
+    }
     this.notes.set(
       id,
       this.listOf(id).map((note) => ({ ...note, isNew: false })),
@@ -137,6 +148,15 @@ export class ObjectivesNotesStub {
 
   private listOf(id: string): ObjectiveNote[] {
     return this.notes.get(id) ?? [];
+  }
+
+  /** Whether the posted JSON is a body Mission Control's seen route would take. */
+  private static isSeenBody(raw: string): boolean {
+    try {
+      return seenBodySchema.safeParse(JSON.parse(raw)).success;
+    } catch {
+      return false;
+    }
   }
 
   private static seeded(): Map<string, ObjectiveNote[]> {

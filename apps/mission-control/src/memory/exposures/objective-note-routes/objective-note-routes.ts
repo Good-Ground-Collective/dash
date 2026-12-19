@@ -10,6 +10,7 @@ import {
   objectiveNotesParamsSchema,
   objectiveNotesResponseSchema,
 } from '#src/memory/contracts/objective-note.ts';
+import { ObjectiveNoteSeenRoutes } from '#src/memory/exposures/objective-note-routes/objective-note-seen-routes.ts';
 import type { ObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -23,24 +24,26 @@ const objectiveNoteRoutesPropsSchema = z.object({
 /**
  * The notes of one of a signed-in person's objectives: `GET /objectives/:id/notes` lists them,
  * `PATCH` and `DELETE /objectives/:id/notes/:noteId` change and remove one, and
- * `POST /objectives/:id/notes/seen` records that the person has seen them. Writes come from a Dash
- * web origin only. Every address answers 401 without a session and 404 for an objective or note
- * that is not the person's.
+ * `POST /objectives/:id/notes/seen` records that the person has seen the notes read at the
+ * `readAt` the listing gave. Writes come from a Dash web origin only. Every address answers 401
+ * without a session and 404 for an objective or note that is not the person's.
  */
 export class ObjectiveNoteRoutes {
   private readonly person: SignedInPerson;
   private readonly notes: ObjectiveNotes;
+  private readonly seen: ObjectiveNoteSeenRoutes;
 
   constructor(props: z.input<typeof objectiveNoteRoutesPropsSchema>) {
     const parsed = objectiveNoteRoutesPropsSchema.parse(props);
     this.person = new SignedInPerson({ identity: parsed.identity });
     this.notes = parsed.notes;
+    this.seen = new ObjectiveNoteSeenRoutes(parsed);
   }
 
   register(app: ZodFastifyInstance): void {
     this.registerReading(app);
     this.registerChanges(app);
-    this.registerSeen(app);
+    this.seen.register(app);
   }
 
   private registerReading(app: ZodFastifyInstance): void {
@@ -91,23 +94,6 @@ export class ObjectiveNoteRoutes {
           userId: await this.signedIn(request),
           objectiveId: request.params.id,
           noteId: request.params.noteId,
-        });
-        return reply.code(204).send();
-      },
-    );
-  }
-
-  private registerSeen(app: ZodFastifyInstance): void {
-    app.post(
-      '/objectives/:id/notes/seen',
-      {
-        config: RouteWrites.browser(),
-        schema: { params: objectiveNotesParamsSchema },
-      },
-      async (request, reply) => {
-        await this.notes.markSeen({
-          userId: await this.signedIn(request),
-          objectiveId: request.params.id,
         });
         return reply.code(204).send();
       },

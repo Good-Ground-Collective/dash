@@ -147,8 +147,8 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       fetch: event.fetch,
     });
     try {
-      const { scope, notes } = await objectives.notes({ id });
-      return { status: 'loaded', scope, notes };
+      const { scope, notes, readAt } = await objectives.notes({ id });
+      return { status: 'loaded', scope, notes, readAt };
     } catch (error) {
       console.warn(
         `Mission Control did not send the notes of ${id}: ${String(error)}`,

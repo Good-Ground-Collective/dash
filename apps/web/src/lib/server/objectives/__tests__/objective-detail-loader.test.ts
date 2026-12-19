@@ -4,7 +4,7 @@ import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activit
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
 import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
-import { DetailVisit, noteScope } from './support/detail-visit.ts';
+import { DetailVisit, noteReadAt, noteScope } from './support/detail-visit.ts';
 
 const ada: Viewer = {
   id: 'u1',
@@ -70,7 +70,12 @@ describe('MissionControlObjectiveDetailLoader', () => {
       mission: null,
       activity: { artifacts: [], waiting: [] },
       profile: { description: null, engineer: null },
-      notes: { status: 'loaded', scope: noteScope, notes: [] },
+      notes: {
+        status: 'loaded',
+        scope: noteScope,
+        notes: [],
+        readAt: noteReadAt,
+      },
       area: null,
     });
   });
@@ -241,12 +246,13 @@ describe('MissionControlObjectiveDetailLoader notes', () => {
   const wireNotes = () =>
     Response.json({
       scope: noteScope,
+      readAt: noteReadAt,
       notes: [
         JSON.parse(JSON.stringify(SampleNotes.decision({ isNew: true }))),
       ],
     });
 
-  it('reads the notes with their scope and leaves marking them seen to the Notes section', async () => {
+  it('reads the notes with their scope and read time and leaves marking them seen to the Notes section', async () => {
     const visit = new DetailVisit({ id: 'E_1', viewer: ada, notes: wireNotes });
 
     const data = await loader.load(visit.event);
@@ -254,6 +260,7 @@ describe('MissionControlObjectiveDetailLoader notes', () => {
     expect(data.notes).toMatchObject({
       status: 'loaded',
       scope: noteScope,
+      readAt: noteReadAt,
       notes: [{ kind: 'decision', isNew: true }],
     });
     expect(visit.queries).toContain('GET /objectives/E_1/notes');

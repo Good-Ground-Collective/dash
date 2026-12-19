@@ -45,6 +45,9 @@ export const objectiveNotesSchema = z.object({
   notes: z
     .array(objectiveNoteSchema)
     .describe('Every note filed under the scope, newest first.'),
+  readAt: z.iso
+    .datetime({ offset: true })
+    .describe('When Mission Control read the notes.'),
 });
 
 /**
