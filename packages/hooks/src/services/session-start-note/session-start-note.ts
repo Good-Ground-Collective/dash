@@ -13,6 +13,7 @@ import {
   FileSessionMissionNotes,
   type SessionMissionNotes,
 } from '#src/services/mission-memory/session-mission-notes.js';
+import type { SessionStartOutput } from '#src/services/session-start-note/session-start-output.js';
 
 const sessionStartNotePropsSchema = z.object({
   config: z.instanceof(HooksConfig),
@@ -24,14 +25,6 @@ const sessionStartNotePropsSchema = z.object({
 export type SessionStartNoteProps = z.input<typeof sessionStartNotePropsSchema>;
 
 const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
-
-/** What the hook prints so Claude Code adds a note to the session's context. */
-export interface SessionStartOutput {
-  hookSpecificOutput: {
-    hookEventName: 'SessionStart';
-    additionalContext: string;
-  };
-}
 
 /**
  * The note a Claude Code session gets about the Dash tools each time it starts: at launch, on

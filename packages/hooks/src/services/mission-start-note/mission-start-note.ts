@@ -15,6 +15,7 @@ import {
   type SessionMissionNotes,
 } from '#src/services/mission-memory/session-mission-notes.js';
 import { MissionCommand } from '#src/services/mission-scope/mission-command.js';
+import type { MissionStartOutput } from '#src/services/mission-start-note/mission-start-output.js';
 
 const missionStartNotePropsSchema = z.object({
   config: z.instanceof(HooksConfig),
@@ -28,14 +29,6 @@ export type MissionStartNoteProps = z.input<typeof missionStartNotePropsSchema>;
 const recheckMs = 250;
 
 const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
-
-/** What the hook prints so Claude Code adds the mission's notes to the context of the turn. */
-export interface MissionStartOutput {
-  hookSpecificOutput: {
-    hookEventName: 'PostToolUse';
-    additionalContext: string;
-  };
-}
 
 /**
  * The mission's notes for a session that has just run `flight-rules mission start`. The mission
