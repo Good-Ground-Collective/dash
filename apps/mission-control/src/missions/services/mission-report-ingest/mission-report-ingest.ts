@@ -1,8 +1,6 @@
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import {
   type MissionLocalPathRedactor,
   missionLocalPathRedactor,
-  MissionScopeKey,
   type MissionStatus,
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
@@ -11,7 +9,7 @@ import { AgentReporterGuard } from '#src/agents/services/agent-reporter-guard/ag
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import type { MissionNoteMarkRepository } from '#src/memory/repositories/mission-note-marks/mission-note-mark-repository.ts';
+import type { MissionResumes } from '#src/memory/services/mission-resumes/mission-resumes.ts';
 import type {
   MissionReport,
   MissionReportResult,
@@ -27,7 +25,7 @@ import { MissionUpdates } from '#src/missions/services/mission-updates/mission-u
 
 const publishingMissionReportIngestPropsSchema = z.object({
   statuses: z.custom<Pick<MissionStatusRepository, 'upsert' | 'find'>>(),
-  marks: z.custom<Pick<MissionNoteMarkRepository, 'recordResume'>>(),
+  resumes: z.custom<MissionResumes>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
@@ -54,7 +52,7 @@ export interface MissionReportIngest {
  */
 export class PublishingMissionReportIngest implements MissionReportIngest {
   private readonly statuses: Pick<MissionStatusRepository, 'upsert' | 'find'>;
-  private readonly marks: Pick<MissionNoteMarkRepository, 'recordResume'>;
+  private readonly resumes: MissionResumes;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly updates: MissionUpdates;
   private readonly pathRedactor: MissionLocalPathRedactor =
@@ -63,7 +61,7 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
   constructor(props: z.input<typeof publishingMissionReportIngestPropsSchema>) {
     const parsed = publishingMissionReportIngestPropsSchema.parse(props);
     this.statuses = parsed.statuses;
-    this.marks = parsed.marks;
+    this.resumes = parsed.resumes;
     this.principals = parsed.principals;
     this.updates = new MissionUpdates({ liveEvents: parsed.liveEvents });
   }
@@ -97,7 +95,7 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
 
     const { status } = stored;
     if (kept !== null && kept.sessionId !== status.sessionId) {
-      await this.recordResume({ ownerUserId: status.ownerUserId, message });
+      await this.resumes.record({ ownerUserId: status.ownerUserId, message });
     }
     this.updates.announce({
       userId: status.ownerUserId,
@@ -107,35 +105,6 @@ export class PublishingMissionReportIngest implements MissionReportIngest {
       what: 'a committed mission status',
     });
     return { outcome: 'stored' };
-  }
-
-  private async recordResume(props: {
-    ownerUserId: string;
-    message: MissionStatus;
-  }): Promise<void> {
-    const { payload } = props.message;
-    const scope = MissionScopeKey.of({
-      kind: payload.scope.kind,
-      id: payload.scope.id,
-      repository: payload.repository,
-    });
-    if (scope === null) {
-      return;
-    }
-
-    try {
-      await this.marks.recordResume({
-        key: {
-          ownerUserId: props.ownerUserId,
-          repository: scope.repository,
-          scopeKind: scope.kind,
-          scopeId: scope.id,
-        },
-        at: new Date(),
-      });
-    } catch (error) {
-      DBOS.logger.warn(`Could not record a mission resume: ${String(error)}`);
-    }
   }
 
   private supported(report: MissionReport): MissionStatus {

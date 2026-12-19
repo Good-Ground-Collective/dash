@@ -284,7 +284,7 @@ const platform = new PlatformModule({
     questions,
     renderer,
     memory,
-    MissionsModule.on({ database, auth, liveEvents }),
+    MissionsModule.on({ database, auth, liveEvents, memory }),
   ],
   workflowModules: [
     agents,

@@ -49,7 +49,10 @@ const storedObjectiveNotesPropsSchema = z.object({
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
   notes:
     z.custom<
-      Pick<MissionNoteRepository, 'find' | 'listFor' | 'edit' | 'delete'>
+      Pick<
+        MissionNoteRepository,
+        'find' | 'listNewestFirst' | 'edit' | 'delete'
+      >
     >(),
   marks: z.custom<Pick<MissionNoteMarkRepository, 'find' | 'recordSeen'>>(),
   liveEvents: z.custom<LiveEvents>(),
@@ -60,7 +63,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
   private readonly objectives: Pick<ObjectiveRecordReader, 'recordsFor'>;
   private readonly notes: Pick<
     MissionNoteRepository,
-    'find' | 'listFor' | 'edit' | 'delete'
+    'find' | 'listNewestFirst' | 'edit' | 'delete'
   >;
   private readonly marks: Pick<
     MissionNoteMarkRepository,
@@ -148,7 +151,7 @@ export class StoredObjectiveNotes implements ObjectiveNotes {
 
   private async read(key: MissionNoteKey): Promise<ObjectiveNote[]> {
     return ObjectiveNoteViews.of({
-      records: await this.notes.listFor(key),
+      records: await this.notes.listNewestFirst(key),
       mark: await this.marks.find(key),
     });
   }

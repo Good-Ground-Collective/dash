@@ -136,7 +136,7 @@ export class ManagementCases {
           await subject.repository().store(draft);
         }
 
-        const listed = await subject.repository().listFor(key);
+        const listed = await subject.repository().listNewestFirst(key);
 
         expect(listed.map(({ id }) => id)).toEqual([
           fixed.id,
@@ -228,7 +228,7 @@ export class ManagementCases {
           .delete({ ownerUserId: noteIds.ada, id: later.id });
 
         expect(deleted).toBe(true);
-        const listed = await subject.repository().listFor(key);
+        const listed = await subject.repository().listNewestFirst(key);
         expect(listed.map(({ id, replacedBy }) => [id, replacedBy])).toEqual([
           [earlier.id, null],
         ]);
@@ -254,7 +254,7 @@ export class ManagementCases {
           .repository()
           .delete({ ownerUserId: noteIds.ada, id: second.id });
 
-        const listed = await subject.repository().listFor(key);
+        const listed = await subject.repository().listNewestFirst(key);
         expect(
           listed.map(({ id, replacedBy }) => [id, replacedBy]).toSorted(),
         ).toEqual(
@@ -282,7 +282,7 @@ export class ManagementCases {
           .delete({ ownerUserId: noteIds.grace, id: draft.id });
 
         expect(deleted).toBe(false);
-        expect(await subject.repository().listFor(key)).toHaveLength(1);
+        expect(await subject.repository().listNewestFirst(key)).toHaveLength(1);
       },
     );
   }

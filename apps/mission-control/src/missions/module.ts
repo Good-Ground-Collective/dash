@@ -9,10 +9,7 @@ import {
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
-import {
-  DrizzleMissionNoteMarkRepository,
-  type MissionNoteMarkRepository,
-} from '#src/memory/repositories/mission-note-marks/mission-note-mark-repository.ts';
+import type { MemoryModule } from '#src/memory/module.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { MissionReportRoutes } from '#src/missions/exposures/mission-report-routes/mission-report-routes.ts';
 import { MissionStopRoutes } from '#src/missions/exposures/mission-stop-routes/mission-stop-routes.ts';
@@ -42,7 +39,7 @@ const missionsModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   statuses:
     z.custom<Pick<MissionStatusRepository, 'upsert' | 'find' | 'latestFor'>>(),
-  marks: z.custom<Pick<MissionNoteMarkRepository, 'recordResume'>>(),
+  resumes: z.custom<MemoryModule['resumes']>(),
   stops: z.custom<MissionStopRepository>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
@@ -68,7 +65,7 @@ export class MissionsModule implements HttpModule {
       authentication: props.authentication,
       ingest: new PublishingMissionReportIngest({
         statuses: props.statuses,
-        marks: props.marks,
+        resumes: props.resumes,
         principals: props.principals,
         liveEvents: props.liveEvents,
       }),
@@ -111,13 +108,14 @@ export class MissionsModule implements HttpModule {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
+    memory: Pick<MemoryModule, 'resumes'>;
   }): MissionsModule {
     const { database } = props;
     return new MissionsModule({
       authentication: props.auth.agentAuthentication,
       identity: props.auth.identity,
       statuses: new DrizzleMissionStatusRepository({ database }),
-      marks: new DrizzleMissionNoteMarkRepository({ database }),
+      resumes: props.memory.resumes,
       stops: new DrizzleMissionStopRepository({ database }),
       objectives: new DrizzleObjectiveRecordReader({ database }),
       principals: new DrizzleServicePrincipalRepository({ database }),

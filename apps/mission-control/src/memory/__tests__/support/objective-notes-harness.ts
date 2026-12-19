@@ -20,7 +20,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
 /** The status code and JSON body of an answer from Mission Control; `body` is `null` when it had none. */
-export interface ObjectiveNotesResponse {
+export interface NotesHttpAnswer {
   statusCode: number;
   body: unknown;
 }
@@ -100,7 +100,7 @@ export class ObjectiveNotesHarness {
     payload?: object;
     cookie?: string | null;
     headers?: Record<string, string>;
-  }): Promise<ObjectiveNotesResponse> {
+  }): Promise<NotesHttpAnswer> {
     const cookie = props.cookie === undefined ? this.cookie : props.cookie;
     const response = await this.app.inject({
       method: props.method,

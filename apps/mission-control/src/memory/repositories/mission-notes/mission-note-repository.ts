@@ -49,7 +49,7 @@ export interface MissionNoteRepository {
   /** Every note filed under the key, replaced ones included, oldest first. */
   listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
   /** Every note filed under the key, replaced ones included, newest first. */
-  listFor(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
+  listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
   /** Lays `fields` over the owner's note with this id, keeping the fields it does not name, and sets `editedAt`. Answers the changed note, or `null` when the owner has none with this id. The author stays. */
   edit(props: {
     ownerUserId: string;
@@ -166,7 +166,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     return rows.map((row) => MissionNoteRows.record(row));
   }
 
-  async listFor(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+  async listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
     const rows = await this.database.orm
       .select()
       .from(missionNoteTable)

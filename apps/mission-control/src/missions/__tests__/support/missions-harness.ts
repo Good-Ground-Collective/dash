@@ -25,6 +25,7 @@ import {
   type MissionStopRequestResponse,
   missionStopRequestResponseSchema,
 } from '#src/missions/contracts/mission-stop.ts';
+import { MarkedMissionResumes } from '#src/memory/services/mission-resumes/mission-resumes.ts';
 import { MissionsModule } from '#src/missions/module.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -304,7 +305,7 @@ export class MissionsHarness {
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
           statuses,
-          marks,
+          resumes: new MarkedMissionResumes({ marks }),
           stops,
           objectives: records,
           principals: accounts.repository,

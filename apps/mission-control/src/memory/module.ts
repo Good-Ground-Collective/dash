@@ -23,6 +23,10 @@ import {
   type MissionNoteIntake,
   StoredMissionNoteIntake,
 } from '#src/memory/services/mission-note-intake/mission-note-intake.ts';
+import {
+  MarkedMissionResumes,
+  type MissionResumes,
+} from '#src/memory/services/mission-resumes/mission-resumes.ts';
 import { StoredMissionRecall } from '#src/memory/services/mission-recall/mission-recall.ts';
 import { StoredObjectiveNotes } from '#src/memory/services/objective-notes/objective-notes.ts';
 import {
@@ -44,14 +48,17 @@ const memoryModulePropsSchema = z.object({
         MissionNoteRepository,
         | 'store'
         | 'find'
-        | 'listFor'
+        | 'listNewestFirst'
         | 'edit'
         | 'delete'
         | 'currentFor'
         | 'insertFromQuestion'
       >
     >(),
-  marks: z.custom<Pick<MissionNoteMarkRepository, 'find' | 'recordSeen'>>(),
+  marks:
+    z.custom<
+      Pick<MissionNoteMarkRepository, 'find' | 'recordSeen' | 'recordResume'>
+    >(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   objectives:
     z.custom<Pick<ObjectiveRecordReader, 'recordsFor' | 'placementsFor'>>(),
@@ -64,7 +71,7 @@ const memoryModulePropsSchema = z.object({
  * epic or initiative, filed by owner and scope key. `notes` takes them in from the mailbox,
  * refusing a note over 500 characters, a fourth observation for one ticket, and a `replaces` that
  * names no current note. Notes stay when the key that wrote them is deleted. `decisions` keeps
- * what the owner decided by answering a question. The owner reads, edits and deletes notes, and
+ * what the owner decided by answering a question. `resumes` records that a mission resumed over a scope, which marks the notes received since as new. The owner reads, edits and deletes notes, and
  * marks them seen, at `/objectives/:id/notes`; every change is announced to the owner as
  * `mission.notes-changed`.
  * `GET /api/agents/:reporterName/missions/memory` answers a key with `heartbeat:write` the recall
@@ -73,6 +80,7 @@ const memoryModulePropsSchema = z.object({
 export class MemoryModule implements HttpModule {
   readonly notes: MissionNoteIntake;
   readonly decisions: QuestionDecisions;
+  readonly resumes: MissionResumes;
   readonly plugin: FastifyPluginAsyncZod;
 
   constructor(input: z.input<typeof memoryModulePropsSchema>) {
@@ -86,6 +94,7 @@ export class MemoryModule implements HttpModule {
       notes: props.notes,
       liveEvents: props.liveEvents,
     });
+    this.resumes = new MarkedMissionResumes({ marks: props.marks });
     const objectiveNoteRoutes = new ObjectiveNoteRoutes({
       identity: props.identity,
       notes: new StoredObjectiveNotes({

@@ -296,7 +296,7 @@ export class MissionControlHttpModules {
         verdicts: questions.artifactVerdicts,
       }),
       memory,
-      MissionsModule.on({ database, auth, liveEvents }),
+      MissionsModule.on({ database, auth, liveEvents, memory }),
     ];
   }
 }

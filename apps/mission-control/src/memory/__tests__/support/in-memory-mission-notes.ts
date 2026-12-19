@@ -128,7 +128,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
       .map((note) => structuredClone(note));
   }
 
-  async listFor(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+  async listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
     return (await this.listForScope(key)).reverse();
   }
 
