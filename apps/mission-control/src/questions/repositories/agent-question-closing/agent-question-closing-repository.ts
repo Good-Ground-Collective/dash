@@ -19,7 +19,7 @@ const drizzleAgentQuestionClosingPropsSchema = z.object({
 });
 
 export interface AgentQuestionClosingRepository {
-  /** Closes the principal's open question as its agent reported it from the terminal, answered there or withdrawn, and resolves the Needs you item that asked it unless another open question is still linked to that item, all in one transaction so a closed question never leaves its item waiting. Settling the item is the same locked check-and-resolve an answer in Dash runs. A question already closed, whoever closed it, is left as it is: the first writer wins. */
+  /** Closes the principal's open question as its agent reported it from the terminal, answered there or withdrawn, and resolves the Needs you item that asked it unless another open question is still linked to that item, all in one transaction so a closed question never leaves its item waiting. Settling the item is the same locked check-and-resolve an answer in Dash runs. A question already closed, whoever closed it, is left as it is: the first writer wins. The one exception is a question withdrawn by its agent (see `AgentQuestionWithdrawal.byAgent`), which a terminal answer turns into an answered one, once. */
   closeFromTerminal(props: {
     principalId: string;
     answer: MailboxAnswer;

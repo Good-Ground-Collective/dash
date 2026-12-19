@@ -71,6 +71,47 @@ export class AgentQuestionFixtures {
     };
   }
 
+  /** A routed `AskUserQuestion` of a session running a mission: two parts, none marked `keepDecision`, a `toolUseId`, and the mission's epic unless `links` says otherwise. */
+  static routedAskMessage(
+    changes: { links?: AgentQuestion['payload']['links'] } = {},
+  ): AgentQuestion {
+    const message = AgentQuestionFixtures.message();
+    return {
+      ...message,
+      schemaVersion: '1.3',
+      payload: {
+        ...message.payload,
+        toolUseId: 'toolu_01ABC123',
+        links:
+          'links' in changes ? changes.links : { epic: 'acme/widgets#978' },
+        questions: [
+          ...message.payload.questions,
+          {
+            question: 'Where should the cache live?',
+            header: 'Location',
+            multiSelect: false,
+            options: [{ label: 'Next to the widget' }, { label: 'Shared' }],
+          },
+        ],
+      },
+    };
+  }
+
+  /** The owner's choices for both parts of `routedAskMessage`: a label for the first and free text for the second. */
+  static routedAskAnswers(): AgentAnswer['payload']['answers'] {
+    return [
+      {
+        question: 'Which approach should the widget cache use?',
+        selected: ['On disk'],
+      },
+      {
+        question: 'Where should the cache live?',
+        selected: [],
+        other: 'Behind the API',
+      },
+    ];
+  }
+
   /** The question as the subagent `agentId` asks it. */
   static subagentMessage(agentId: string): AgentQuestion {
     const message = AgentQuestionFixtures.message();

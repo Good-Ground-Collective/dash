@@ -186,7 +186,7 @@ describe('AgentLinkFiller with a mission record it can’t use', () => {
     expect(
       await filler.fill({ sessionId, cwd: undefined, given: undefined }),
     ).toBeUndefined();
-    expect(await scratch.state.log()).toMatch(/mcp-links pid=\d+ /);
+    expect(await scratch.state.log()).toMatch(/mission-links pid=\d+ /);
   });
 
   it('adds nothing for a record that is a folder, and logs why', async () => {
@@ -198,7 +198,7 @@ describe('AgentLinkFiller with a mission record it can’t use', () => {
     expect(
       await filler.fill({ sessionId, cwd: undefined, given: undefined }),
     ).toBeUndefined();
-    expect(await scratch.state.log()).toMatch(/mcp-links pid=\d+ /);
+    expect(await scratch.state.log()).toMatch(/mission-links pid=\d+ /);
   });
 
   it('adds nothing, and logs nothing, when there is no record', async () => {

@@ -33,6 +33,22 @@ export class ClaudeCodeFixtures {
   static readonly WRONG_IDS_ASK_HUMAN =
     'wrong-session-id/01-PreToolUse-ask_human.json';
 
+  /** The `PreToolUse` of an `AskUserQuestion` the owner answered in the terminal by picking an option. */
+  static readonly TERMINAL_OPTION_PRE =
+    'terminal-answer/pre-tool-use-option.json';
+
+  /** The `PostToolUse` of that call, `tool_response.answers` holding the label picked. */
+  static readonly TERMINAL_OPTION_POST =
+    'terminal-answer/post-tool-use-option.json';
+
+  /** The `PreToolUse` of an `AskUserQuestion` the owner answered in the terminal with free text. */
+  static readonly TERMINAL_FREE_TEXT_PRE =
+    'terminal-answer/pre-tool-use-free-text.json';
+
+  /** The `PostToolUse` of that call, `tool_response.answers` holding the text typed. */
+  static readonly TERMINAL_FREE_TEXT_POST =
+    'terminal-answer/post-tool-use-free-text.json';
+
   /** A payload with its fields as Claude Code sent them, optionally changed by `overrides`. */
   static payload(
     file: string,

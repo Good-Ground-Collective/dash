@@ -232,6 +232,32 @@ describe('OutboxRetention in mailboxes', () => {
   });
 });
 
+describe('OutboxRetention of withdrawn asks', () => {
+  const askFolder = (name: string) =>
+    path.join(state.config.withdrawnAsksDirectory, name);
+
+  it('deletes the withdrawn-ask folder of a session that never got an answer and keeps a fresh one', async () => {
+    const oldFile = path.join(askFolder('session-old'), 'toolu_1.json');
+    const freshFile = path.join(askFolder('session-new'), 'toolu_2.json');
+    await mkdir(askFolder('session-old'), { recursive: true });
+    await mkdir(askFolder('session-new'), { recursive: true });
+    await writeFile(oldFile, '{}');
+    await writeFile(freshFile, '{}');
+    for (const entry of [oldFile, askFolder('session-old')]) {
+      await utimes(entry, longAgo, longAgo);
+    }
+    for (const entry of [freshFile, askFolder('session-new')]) {
+      await utimes(entry, now, now);
+    }
+
+    const removed = await OutboxRetention.prune(state.config, now);
+
+    expect(removed).toEqual([askFolder('session-old')]);
+    expect(await RetentionFixture.exists(askFolder('session-old'))).toBe(false);
+    expect(await RetentionFixture.exists(freshFile)).toBe(true);
+  });
+});
+
 describe('OutboxRetention of artifact content', () => {
   const sessionFolder = (name: string) =>
     path.join(state.config.mailboxRoot, name);

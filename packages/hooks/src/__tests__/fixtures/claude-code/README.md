@@ -39,10 +39,11 @@ The redirect reason that worked:
 
 Session IDs, agent IDs, tool use IDs and paths are made up. The fake server returned the same question ID every time, so give each capture its own before replaying several together. Nothing else in a payload was changed, except three values in `00-server-environment.json` marked `<removed>`.
 
-| Folder                | What it holds                                                                                                                          |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `redirect/`           | One Opus session: `AskUserQuestion` denied, then `ask_human` and `get_answer`. The last file is from Claude Code's own internal agent. |
-| `session-start/`      | SessionStart after `/clear`, compaction and resume, and the SessionEnd that comes before a `/clear`.                                   |
-| `subagent/`           | A general-purpose subagent calling `ask_human`.                                                                                        |
-| `permission-request/` | The prompt in plan mode. It has no `tool_use_id`.                                                                                      |
-| `wrong-session-id/`   | The server's environment, the model's wrong IDs, and the call the server received.                                                     |
+| Folder                | What it holds                                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `redirect/`           | One Opus session: `AskUserQuestion` denied, then `ask_human` and `get_answer`. The last file is from Claude Code's own internal agent.                                         |
+| `session-start/`      | SessionStart after `/clear`, compaction and resume, and the SessionEnd that comes before a `/clear`.                                                                           |
+| `subagent/`           | A general-purpose subagent calling `ask_human`.                                                                                                                                |
+| `permission-request/` | The prompt in plan mode. It has no `tool_use_id`.                                                                                                                              |
+| `terminal-answer/`    | An `AskUserQuestion` answered in the terminal, one question by picking an option and one with free text, each as `PreToolUse` and `PostToolUse`. No multi-select was captured. |
+| `wrong-session-id/`   | The server's environment, the model's wrong IDs, and the call the server received.                                                                                             |

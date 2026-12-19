@@ -19,15 +19,25 @@ import {
   AnswerMapper,
   type DashAskOutput,
 } from '#src/services/answer-mapper/answer-mapper.js';
+import { AskQuestionPayload } from '#src/services/dash-ask-router/ask-question-payload.js';
 import {
   type AskedQuestions,
   askedQuestionsSchema,
 } from '#src/services/dash-ask-router/asked-questions-schema.js';
+import {
+  type MissionLinks,
+  StoredMissionLinks,
+} from '#src/services/mission-scope/mission-links.js';
 import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
+import { FileHookLog, type HookLog } from '#src/services/hook-log/hook-log.js';
+import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import {
+  FileWithdrawnAsks,
+  type WithdrawnAsks,
+} from '#src/services/withdrawn-asks/withdrawn-asks.js';
 import { MailboxQuestionPublisher } from '#src/services/question-publisher/question-publisher.js';
 import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
 import { SessionRole } from '#src/services/session-role/session-role.js';
-import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const dashAskRouterPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
@@ -109,6 +119,9 @@ export class MailboxDashAskRouter implements DashAskRouter {
   private readonly publisher: MailboxQuestionPublisher;
   private readonly closing: QuestionClosing;
   private readonly away: AwayWatcher;
+  private readonly missionLinks: MissionLinks;
+  private readonly withdrawnAsks: WithdrawnAsks;
+  private readonly log: HookLog;
 
   constructor(props: DashAskRouterProps) {
     const valid = dashAskRouterPropsSchema.parse(props);
@@ -122,6 +135,12 @@ export class MailboxDashAskRouter implements DashAskRouter {
       presence: new PresenceFile({ config: valid.config }),
       intervalMs: valid.pollIntervalMs,
     });
+    this.log = new FileHookLog({ logPath: valid.config.logPath });
+    this.missionLinks = new StoredMissionLinks({
+      missions: new FileMissionScopeStore({ config: valid.config }),
+      log: this.log,
+    });
+    this.withdrawnAsks = new FileWithdrawnAsks({ config: valid.config });
   }
 
   async routes(invocation: DashAskInvocation): Promise<boolean> {
@@ -163,7 +182,11 @@ export class MailboxDashAskRouter implements DashAskRouter {
 
     const question = await this.publisher.publish({
       mailbox,
-      payload: MailboxDashAskRouter.payload(input, asked),
+      payload: AskQuestionPayload.of({
+        input,
+        asked,
+        mission: await this.missionLinks.forSession(input.sessionId),
+      }),
       now: invocation.now,
     });
 
@@ -180,7 +203,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
         watchAway: !(await SessionRole.isOrchestrator(mailbox)),
       });
     } catch (cause) {
-      await this.withdraw({ mailbox, question, reason: 'agent' }).catch(
+      await this.withdraw({ mailbox, question, asked, reason: 'agent' }).catch(
         () => undefined,
       );
       throw cause;
@@ -220,14 +243,25 @@ export class MailboxDashAskRouter implements DashAskRouter {
 
       const interrupted = props.interrupt?.aborted === true;
       if (interrupted || outcome.status !== 'answered') {
-        await this.giveUp({ mailbox, question, outcome, interrupted });
+        await this.giveUp({
+          mailbox,
+          question,
+          asked: props.asked,
+          outcome,
+          interrupted,
+        });
         return undefined;
       }
 
       const answer = AnswerMapper.read(question.id, outcome);
       await rm(outcome.file, { force: true });
       if (answer.outcome !== 'answered') {
-        await this.withdraw({ mailbox, question, reason: 'agent' });
+        await this.withdraw({
+          mailbox,
+          question,
+          asked: props.asked,
+          reason: 'agent',
+        });
         return undefined;
       }
 
@@ -244,6 +278,7 @@ export class MailboxDashAskRouter implements DashAskRouter {
   private async giveUp(props: {
     mailbox: SessionMailbox;
     question: z.output<typeof agentQuestion.schema>;
+    asked: AskedQuestions;
     outcome: AnswerOutcome;
     interrupted: boolean;
   }): Promise<void> {
@@ -257,15 +292,19 @@ export class MailboxDashAskRouter implements DashAskRouter {
     await this.withdraw({
       mailbox: props.mailbox,
       question: props.question,
+      asked: props.asked,
       reason: awayOff ? 'away-off' : 'agent',
     });
   }
 
+  /** Withdraws the question and keeps the ask, so the owner's answer in the terminal can still reach Dash. A failure to keep it is logged and never stops the withdrawal. */
   private async withdraw(props: {
     mailbox: SessionMailbox;
     question: z.output<typeof agentQuestion.schema>;
+    asked: AskedQuestions;
     reason: 'away-off' | 'agent';
   }): Promise<void> {
+    await this.keepAsk(props);
     await this.closing.withdraw({
       mailbox: props.mailbox,
       questionId: props.question.id,
@@ -274,44 +313,31 @@ export class MailboxDashAskRouter implements DashAskRouter {
     });
   }
 
+  private async keepAsk(props: {
+    question: z.output<typeof agentQuestion.schema>;
+    asked: AskedQuestions;
+  }): Promise<void> {
+    const { question } = props;
+    if (question.payload.toolUseId === undefined) {
+      return;
+    }
+
+    try {
+      await this.withdrawnAsks.record({
+        sessionId: question.payload.sessionId,
+        toolUseId: question.payload.toolUseId,
+        questionId: question.id,
+        questions: props.asked,
+      });
+    } catch (cause) {
+      this.log.failure({ event: 'withdrawn-ask', cause, now: new Date() });
+    }
+  }
+
   private mailbox(sessionId: string): SessionMailbox {
     return new SessionMailbox({
       root: this.config.mailboxRoot,
       sessionId,
     });
-  }
-
-  private static payload(
-    input: z.output<typeof hookInputSchema>,
-    asked: AskedQuestions,
-  ) {
-    const workspace = WorkspaceProbe.describe(input.cwd);
-    const where =
-      workspace?.repository === undefined
-        ? ''
-        : ` in ${workspace.repository}${workspace.branch === undefined ? '' : ` on branch ${workspace.branch}`}`;
-
-    return {
-      sessionId: input.sessionId,
-      agentId: input.agentId,
-      harness: 'claude-code',
-      links:
-        workspace?.repository === undefined
-          ? undefined
-          : { repository: workspace.repository, branch: workspace.branch },
-      context: `A Claude Code session working${where} is stopped on this question and continues as soon as it is answered.`,
-      questions: asked.map((item) => ({
-        question: item.question,
-        header: item.header,
-        multiSelect: item.multiSelect,
-        options: item.options.map((option) => ({
-          label: option.label,
-          description: option.description,
-          preview: option.preview,
-        })),
-      })),
-      blocking: true,
-      toolUseId: input.toolUseId,
-    };
   }
 }

@@ -57,10 +57,8 @@ import {
   type AgentQuestionLinkRepository,
   DrizzleAgentQuestionLinkRepository,
 } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
-import {
-  type AgentQuestionRepository,
-  DrizzleAgentQuestionRepository,
-} from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import type { AgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
 import type { AgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
 import { PrincipalAgentInbox } from '#src/questions/services/agent-inbox/agent-inbox.ts';
 import { PrincipalAgentAnswerHandoff } from '#src/questions/services/agent-answer-handoff/agent-answer-handoff.ts';
@@ -170,6 +168,8 @@ export class QuestionsModule implements HttpModule {
         announcements,
         artifactGate,
         notes: props.memory.notes,
+        principals: props.principals,
+        decisions: props.memory.decisions,
         artifactIntake: QuestionsModule.artifactIntake({
           props,
           verdicts: this.artifactVerdicts,

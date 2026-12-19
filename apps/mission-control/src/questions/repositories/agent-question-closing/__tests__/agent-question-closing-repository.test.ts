@@ -44,7 +44,10 @@ class ClosingWorld {
   /** A terminal `agent.answer` for the question. */
   static answer(
     questionId: string,
-    changes: { outcome: 'answered' | 'withdrawn'; reason?: 'away-off' },
+    changes: {
+      outcome: 'answered' | 'withdrawn';
+      reason?: 'away-off' | 'agent';
+    },
   ): MailboxAnswer {
     const message = AgentQuestionFixtures.terminalMessage(questionId);
     return {
@@ -115,6 +118,42 @@ describe.skipIf(databaseUrl === null)('Postgres terminal close', () => {
     expect(result).toMatchObject({ kind: 'closed', item: null });
   });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'Postgres terminal answer after a withdrawal',
+  () => {
+    it('answers a question withdrawn by the agent, once, and leaves its resolved item alone', async () => {
+      const world = await ClosingWorld.open();
+      const needsYouItemId = await world.database.needsYouItemId();
+      const recording = AgentQuestionFixtures.recording({ needsYouItemId });
+      await world.database.questions.record(recording);
+      await world.closing.closeFromTerminal({
+        principalId: questionIds.studioMac,
+        answer: ClosingWorld.answer(recording.id, {
+          outcome: 'withdrawn',
+          reason: 'agent',
+        }),
+      });
+      const answer = ClosingWorld.answer(recording.id, { outcome: 'answered' });
+
+      const first = await world.closing.closeFromTerminal({
+        principalId: questionIds.studioMac,
+        answer,
+      });
+      const second = await world.closing.closeFromTerminal({
+        principalId: questionIds.studioMac,
+        answer,
+      });
+
+      expect(first).toMatchObject({
+        kind: 'closed',
+        question: { status: 'answered', answeredIn: 'terminal' },
+        item: null,
+      });
+      expect(second).toEqual({ kind: 'already_closed' });
+    });
+  },
+);
 
 describe.skipIf(databaseUrl === null)(
   'Postgres terminal close refusals',

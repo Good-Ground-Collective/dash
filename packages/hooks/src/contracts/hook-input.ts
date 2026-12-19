@@ -96,6 +96,13 @@ export const hookInputSchema = z
         exitCode: exitCodeSchema,
         is_error: flagSchema,
         isError: flagSchema,
+        answers: z
+          .record(z.string(), z.string())
+          .optional()
+          .catch(undefined)
+          .describe(
+            'What an `AskUserQuestion` was answered with: each question text to the label chosen or the free text typed, which look alike.',
+          ),
       })
       .optional()
       .catch(undefined),
@@ -122,6 +129,7 @@ export const hookInputSchema = z
     errorDetails: input.error_details,
     toolResponseStatus: input.tool_response?.status,
     toolFailed: ToolOutcome.failed(input.tool_response),
+    toolAnswers: input.tool_response?.answers,
     launchedAgentId: input.tool_response?.agentId,
     backgroundTaskCount: input.background_tasks?.length,
   }));

@@ -162,6 +162,11 @@ export class HooksConfig {
     return path.join(this.stateDirectory, 'mission-memory');
   }
 
+  /** One owner-only JSON file per routed `AskUserQuestion` the hook withdrew, in a folder per session, removed once the owner's answer in the terminal has been sent, or by the SessionStart retention pass after `outboxRetentionDays` when no answer came. */
+  get withdrawnAsksDirectory(): string {
+    return path.join(this.stateDirectory, 'withdrawn-asks');
+  }
+
   /** One owner-only JSON file per Claude Code process whose Dash tool server is running, named for that process's ID. */
   get toolServersDirectory(): string {
     return path.join(this.stateDirectory, 'tool-servers');

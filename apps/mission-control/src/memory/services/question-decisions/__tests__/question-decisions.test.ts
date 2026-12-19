@@ -254,6 +254,56 @@ describe('answers that make no decision', () => {
   });
 });
 
+describe('filing a decision from an answer given in the terminal', () => {
+  const routed = () => {
+    const message = fixtures.question();
+    const [first] = message.payload.questions;
+    if (first === undefined) throw new Error('The fixture asks a question');
+    first.keepDecision = false;
+    message.payload.toolUseId = 'toolu_01ABC123';
+    return message;
+  };
+  const inTerminal = (message: ReturnType<typeof routed>) => ({
+    ...fixtures.request(message, fixtures.answers(['On disk'])),
+    answeredIn: 'terminal' as const,
+  });
+
+  it('keeps a part that is not marked keepDecision, authored in the terminal', async () => {
+    const message = routed();
+
+    await decisions.keepFromAnswer(inTerminal(message));
+
+    expect(await notes.listForScope(epic)).toMatchObject([
+      {
+        fields: { choice: 'On disk' },
+        author: {
+          kind: 'owner',
+          answeredIn: 'terminal',
+          questionId: message.id,
+        },
+      },
+    ]);
+  });
+
+  it('keeps nothing for a question that was not a routed AskUserQuestion', async () => {
+    const message = routed();
+    delete message.payload.toolUseId;
+
+    await decisions.keepFromAnswer(inTerminal(message));
+
+    expect(notes.size()).toBe(0);
+  });
+
+  it('keeps nothing for a part not marked keepDecision when the answer came in Dash', async () => {
+    await decisions.keepFromAnswer({
+      ...inTerminal(routed()),
+      answeredIn: 'dash',
+    });
+
+    expect(notes.size()).toBe(0);
+  });
+});
+
 describe('announcing a kept decision', () => {
   it('announces mission.notes-changed to the owner with the scope key', async () => {
     await decisions.keepFromAnswer(
