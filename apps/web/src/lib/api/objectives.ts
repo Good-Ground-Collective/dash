@@ -27,6 +27,14 @@ import {
   objectiveDetailSchema,
 } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import {
+  type ObjectiveNote,
+  type ObjectiveNoteChanges,
+  objectiveNoteChangesSchema,
+  objectiveNoteSchema,
+  type ObjectiveNotes,
+  objectiveNotesSchema,
+} from '#lib/api/objective-notes/objective-notes-contracts.ts';
+import {
   type MissionStopRequested,
   missionStopRequestedSchema,
   type ObjectiveMissionReport,
@@ -59,6 +67,25 @@ export interface ObjectivesClient {
   activity(props: { id: string }): Promise<ObjectiveActivity>;
   /** The description and Engineer of an objective. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   detail(props: { id: string }): Promise<ObjectiveDetail>;
+  /**
+   * The notes agents and the owner wrote for an epic or initiative, newest first. Rejects with code
+   * `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections.
+   */
+  notes(props: { id: string }): Promise<ObjectiveNotes>;
+  /** Records that the owner has seen the objective's notes, so none is new on the next read. */
+  markNotesSeen(props: { id: string }): Promise<void>;
+  /**
+   * Changes the fields of one note. Rejects with code `MISSION_NOTE_NOT_FOUND` (404) for a note
+   * that is not the person's, `MISSION_NOTE_EDIT_INVALID` (400) for a change its kind does not
+   * take.
+   */
+  editNote(props: {
+    id: string;
+    noteId: string;
+    changes: ObjectiveNoteChanges;
+  }): Promise<ObjectiveNote>;
+  /** Removes one note, so no agent recalls it again. */
+  deleteNote(props: { id: string; noteId: string }): Promise<void>;
   /** Asks Mission Control to queue a stop for the mission's session. Rejects with code `MISSION_NOT_FOUND` (404) when no mission has reported, `MISSION_COMPLETE` (409) once every ticket is done. */
   stopMission(props: { id: string }): Promise<MissionStopRequested>;
   /** The filter the person last chose on /objectives, empty for a person who never chose. */
@@ -74,7 +101,11 @@ export interface ObjectivesClient {
   }): Promise<OrphanResolved>;
 }
 
-/** Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `GET /objectives/:id/activity`, `GET /objectives/:id/detail`, `/objectives/settings` and the orphan routes with credentials, from the web server. */
+/**
+ * Calls Mission Control's `GET /objectives`, `PATCH /objectives/:id/overlay`, `GET
+ * /objectives/:id/activity`, `GET /objectives/:id/detail`, the `/objectives/:id/notes` routes,
+ * `/objectives/settings` and the orphan routes with credentials, from the web server.
+ */
 export class HttpObjectives implements ObjectivesClient {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -160,6 +191,61 @@ export class HttpObjectives implements ObjectivesClient {
       response,
       schema: objectiveDetailSchema,
     });
+  }
+
+  async notes(props: { id: string }): Promise<ObjectiveNotes> {
+    const path = `objectives/${encodeURIComponent(props.id)}/notes`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path,
+      response,
+      schema: objectiveNotesSchema,
+    });
+  }
+
+  async markNotesSeen(props: { id: string }): Promise<void> {
+    const path = `objectives/${encodeURIComponent(props.id)}/notes/seen`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    await this.endpoint.readNoContent({ path, response });
+  }
+
+  async editNote(props: {
+    id: string;
+    noteId: string;
+    changes: ObjectiveNoteChanges;
+  }): Promise<ObjectiveNote> {
+    const path = `objectives/${encodeURIComponent(props.id)}/notes/${encodeURIComponent(props.noteId)}`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(objectiveNoteChangesSchema.parse(props.changes)),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({ path, response, schema: objectiveNoteSchema });
+  }
+
+  async deleteNote(props: { id: string; noteId: string }): Promise<void> {
+    const path = `objectives/${encodeURIComponent(props.id)}/notes/${encodeURIComponent(props.noteId)}`;
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    await this.endpoint.readNoContent({ path, response });
   }
 
   async stopMission(props: { id: string }): Promise<MissionStopRequested> {

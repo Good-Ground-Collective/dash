@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '#lib/api/mission-control.ts';
-import {
-  MissionControlObjectiveDetailLoader,
-  type ObjectiveDetailPageEvent,
-} from '#lib/server/objectives/objective-detail-loader.ts';
+import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
+import { DetailVisit, noteScope } from './support/detail-visit.ts';
+import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
 import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activity.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
-import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 
 const ada: Viewer = {
   id: 'u1',
@@ -20,54 +18,6 @@ const ada: Viewer = {
 const loader = new MissionControlObjectiveDetailLoader({
   apiBaseUrl: 'https://api.example.test',
 });
-
-class DetailVisit {
-  readonly queries: string[] = [];
-
-  constructor(
-    private readonly props: {
-      id: string;
-      viewer: Viewer | null;
-      answer?: () => Response;
-      mission?: () => Response;
-      activity?: () => Response;
-      profile?: () => Response;
-    },
-  ) {}
-
-  get event(): ObjectiveDetailPageEvent {
-    return {
-      url: new URL(`http://localhost/objectives/${this.props.id}`),
-      params: { id: this.props.id },
-      parent: async () => ({ viewer: this.props.viewer, recoveryCodes: null }),
-      fetch: async (input) => {
-        const url = new URL(String(input));
-        this.queries.push(`${url.pathname}${url.search}`);
-        if (url.pathname.endsWith('/activity')) {
-          return (
-            this.props.activity ??
-            (() => Response.json({ artifacts: [], waiting: [] }))
-          )();
-        }
-        if (url.pathname.endsWith('/detail')) {
-          return (
-            this.props.profile ??
-            (() => Response.json({ description: null, engineer: null }))
-          )();
-        }
-        if (url.pathname.endsWith('/mission')) {
-          return (
-            this.props.mission ?? (() => Response.json({ mission: null }))
-          )();
-        }
-        return (
-          this.props.answer ??
-          (() => Response.json(SampleObjectives.objectives()))
-        )();
-      },
-    };
-  }
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -84,7 +34,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
       data.detail.status === 'loaded' ? data.detail.objective.id : null,
     ).toBe('PVT_1');
     expect(visit.queries).toContain(
-      '/objectives?status=active%2Cparked%2Cdone',
+      'GET /objectives?status=active%2Cparked%2Cdone',
     );
   });
 
@@ -120,6 +70,8 @@ describe('MissionControlObjectiveDetailLoader', () => {
       mission: null,
       activity: { artifacts: [], waiting: [] },
       profile: { description: null, engineer: null },
+      notes: { status: 'loaded', notes: [] },
+      area: null,
     });
   });
 
@@ -145,7 +97,7 @@ describe('MissionControlObjectiveDetailLoader mission', () => {
 
     expect(data.mission?.status.scope.title).toBe('Sync queue');
     expect(data.mission?.reportedAt).toEqual(new Date('2026-12-05T10:00:00Z'));
-    expect(visit.queries).toContain('/objectives/E_1/mission');
+    expect(visit.queries).toContain('GET /objectives/E_1/mission');
   });
 
   it('has no mission for an epic no mission has run over', async () => {
@@ -227,7 +179,7 @@ describe('MissionControlObjectiveDetailLoader activity', () => {
       'Empty states',
     ]);
     expect(data.activity.waiting).toHaveLength(1);
-    expect(visit.queries).toContain('/objectives/E_1/activity');
+    expect(visit.queries).toContain('GET /objectives/E_1/activity');
   });
 
   it('shows the empty state when the activity read fails, without failing the page', async () => {
@@ -265,7 +217,7 @@ describe('MissionControlObjectiveDetailLoader profile', () => {
     const data = await loader.load(visit.event);
 
     expect(data.profile).toEqual({ description: '# Why', engineer });
-    expect(visit.queries).toContain('/objectives/E_1/detail');
+    expect(visit.queries).toContain('GET /objectives/E_1/detail');
   });
 
   it('marks the profile unread when the detail read fails, without failing the page', async () => {
@@ -282,5 +234,67 @@ describe('MissionControlObjectiveDetailLoader profile', () => {
     expect(data.detail.status).toBe('loaded');
     expect(data.profile).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader notes', () => {
+  const wireNotes = () =>
+    Response.json({
+      scope: noteScope,
+      notes: [
+        JSON.parse(JSON.stringify(SampleNotes.decision({ isNew: true }))),
+      ],
+    });
+
+  it('reads the notes and marks them seen', async () => {
+    const visit = new DetailVisit({ id: 'E_1', viewer: ada, notes: wireNotes });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.notes).toMatchObject({
+      status: 'loaded',
+      notes: [{ kind: 'decision', isNew: true }],
+    });
+    expect(visit.queries).toContain('GET /objectives/E_1/notes');
+    expect(visit.queries).toContain('POST /objectives/E_1/notes/seen');
+  });
+
+  it('a failed notes read leaves the page working and is not marked seen', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      notes: () => new Response('down', { status: 503 }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.detail.status).toBe('loaded');
+    expect(data.notes).toEqual({ status: 'failed' });
+    expect(visit.queries).not.toContain('POST /objectives/E_1/notes/seen');
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('still shows the notes when recording them as seen fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      notes: wireNotes,
+      seen: () => new Response('down', { status: 503 }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.notes.status).toBe('loaded');
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('passes on the area the address asks for', async () => {
+    const data = await loader.load(
+      new DetailVisit({ id: 'E_1', viewer: ada, query: '?area=tooling' }).event,
+    );
+
+    expect(data.area).toBe('tooling');
   });
 });

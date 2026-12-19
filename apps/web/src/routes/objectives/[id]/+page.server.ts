@@ -7,6 +7,10 @@ import {
   type MissionStopAction,
   MissionControlMissionStopAction,
 } from '#lib/server/objectives/mission-stop-action.ts';
+import {
+  MissionControlObjectiveNoteActions,
+  type ObjectiveNoteActions,
+} from '#lib/server/objectives/objective-note-actions.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const detailLoader: ObjectiveDetailLoader =
@@ -15,8 +19,13 @@ const detailLoader: ObjectiveDetailLoader =
 const missionStopAction: MissionStopAction =
   new MissionControlMissionStopAction({ apiBaseUrl: API_BASE_URL });
 
+const noteActions: ObjectiveNoteActions =
+  new MissionControlObjectiveNoteActions({ apiBaseUrl: API_BASE_URL });
+
 export const load: PageServerLoad = detailLoader.load;
 
 export const actions = {
   stopMission: missionStopAction.stopMission,
+  editNote: noteActions.editNote,
+  deleteNote: noteActions.deleteNote,
 } satisfies Actions;

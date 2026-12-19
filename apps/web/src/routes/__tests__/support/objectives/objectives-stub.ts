@@ -15,6 +15,7 @@ import { StatusStagesStub } from '#support/objectives/status-stages/status-stage
 import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
 import { ScenarioObjectivesItems } from './scenario-objectives-items.ts';
+import type { StubRouteRequest } from './stub-base/stub-route-request.ts';
 
 const scenarioSchema = z.enum([
   'not-connected',
@@ -58,7 +59,7 @@ interface StubJson {
  * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
- * out, `ObjectivesAgentWorkStub` serves its mission over the passkeys epic and its artifacts and waiting questions over
+ * out, `ObjectivesAgentWorkStub` serves its mission and notes over the passkeys epic, the notes of the closed Private beta initiative, and its artifacts and waiting questions over
  * the Public launch initiative, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
  * answers 404, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
  */
@@ -115,12 +116,7 @@ export class ObjectivesStub {
     props.response.end(JSON.stringify(reply.body));
   }
 
-  private route(props: {
-    method: string;
-    body: string;
-    url: URL;
-    signedIn: boolean;
-  }): StubJson {
+  private route(props: StubRouteRequest): StubJson {
     const { url } = props;
     const filter = this.filter.answer({
       pathname: url.pathname,
@@ -142,7 +138,7 @@ export class ObjectivesStub {
       this.claimed.add(url.searchParams.get('id') ?? '');
       return { status: 200, body: { claimed: [...this.claimed] } };
     }
-    const hooked = this.hook({ url, signedIn: props.signedIn });
+    const hooked = this.hook(props);
     if (hooked !== null) return hooked;
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
@@ -177,7 +173,7 @@ export class ObjectivesStub {
     return { status: 200, body: this.list(statuses) };
   }
 
-  private hook(props: { url: URL; signedIn: boolean }): StubJson | null {
+  private hook(props: StubRouteRequest): StubJson | null {
     return (
       ObjectivesDetailItems.answer(props.url) ??
       this.orphans.hook(props.url) ??

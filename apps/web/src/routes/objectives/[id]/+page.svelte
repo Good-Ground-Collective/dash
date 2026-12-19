@@ -7,12 +7,14 @@
   import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
   import { QuestionLiveEvents } from '#lib/questions/answering/closing/question-live-events.ts';
   import { NeedsYouLiveEvents } from '#lib/needs-you/needs-you-live-events.ts';
+  import { NotesLiveEvents } from '#lib/objectives/notes/notes-live-events.ts';
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
+  import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
   import type { PageProps } from './$types';
@@ -27,6 +29,7 @@
       definitions: [
         ObjectivesLiveEvents.SYNCED,
         MissionLiveEvents.UPDATED,
+        NotesLiveEvents.CHANGED,
         ArtifactLiveEvents.COMMENTS_CHANGED,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,
@@ -91,6 +94,11 @@
         />
       </div>
     </div>
+    <ObjectiveNotes
+      notes={data.notes}
+      area={data.area}
+      result={form?.note ?? null}
+    />
   {/if}
 </section>
 

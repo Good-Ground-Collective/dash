@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { objectiveNotesSchema } from '#lib/api/objective-notes/objective-notes-contracts.ts';
+
+const agent = {
+  kind: 'agent',
+  reporterName: 'juniper',
+  harness: 'claude-code',
+  sessionId: 'session-1',
+  agentId: null,
+  agentType: null,
+};
+
+const owner = {
+  kind: 'owner',
+  answeredIn: 'terminal',
+  questionId: '40000000-0000-4000-8000-000000000001',
+};
+
+const filed = {
+  scope: { repository: 'acme/app', kind: 'epic', id: '41' },
+  ticket: null,
+  writtenAt: '2026-12-05T10:00:00.000Z',
+  editedAt: null,
+  author: agent,
+  replacedBy: null,
+  isNew: false,
+};
+
+const decision = {
+  ...filed,
+  noteId: '30000000-0000-4000-8000-000000000001',
+  kind: 'decision',
+  question: 'Which store?',
+  choice: 'On disk',
+};
+
+const replacement = {
+  noteId: '30000000-0000-4000-8000-000000000009',
+  kind: 'decision',
+  question: 'Which store?',
+  choice: 'In memory',
+  replaces: decision.noteId,
+  writtenAt: '2026-12-06T10:00:00.000Z',
+  author: owner,
+};
+
+const fixedProblem = {
+  ...filed,
+  noteId: '30000000-0000-4000-8000-000000000002',
+  kind: 'problem',
+  whatBroke: 'The hook timed out',
+  tried: 'A longer timeout',
+  fixed: true,
+  area: 'tooling',
+  isNew: true,
+};
+
+describe('objectiveNotesSchema', () => {
+  it('reads replaced, fixed, new and owner notes as Mission Control sends them', () => {
+    const read = objectiveNotesSchema.parse({
+      scope: filed.scope,
+      notes: [
+        { ...decision, replacedBy: replacement },
+        fixedProblem,
+        { ...decision, noteId: replacement.noteId, author: owner },
+      ],
+    });
+
+    expect(read.notes.map(({ kind }) => kind)).toEqual([
+      'decision',
+      'problem',
+      'decision',
+    ]);
+    expect(read.notes[0]?.replacedBy?.author).toEqual(owner);
+    expect(read.notes[1]).toMatchObject({ fixed: true, isNew: true });
+    expect(read.notes[2]?.author).toEqual(owner);
+  });
+
+  it('refuses a note of a kind it was not written for', () => {
+    const parsed = objectiveNotesSchema.safeParse({
+      scope: filed.scope,
+      notes: [{ ...decision, kind: 'rumour' }],
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+});
