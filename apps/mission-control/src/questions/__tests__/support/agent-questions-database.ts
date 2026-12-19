@@ -10,7 +10,7 @@ import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { questionIds } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
 import { DrizzleAgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import { DrizzleAgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
-import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/agent-question-repository.ts';
+import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
 import { agentQuestionTable } from '#src/questions/repositories/agent-questions/agent-questions-table.ts';
 
 const agentQuestionsDatabasePropsSchema = z.object({ url: z.url() });

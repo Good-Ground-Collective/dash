@@ -1,0 +1,65 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/example-project/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/home/user/example-project",
+  "scratchpad_dir": "/tmp/claude-scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000002",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "Are you planning to build something new in this project today?",
+        "header": "New build",
+        "options": [
+          {
+            "label": "Yes",
+            "description": "You have something new in mind to build."
+          },
+          {
+            "label": "No",
+            "description": "You're here for something else, or just looking around."
+          }
+        ],
+        "multiSelect": false
+      }
+    ],
+    "answers": {
+      "Are you planning to build something new in this project today?": "Yes"
+    },
+    "annotations": {}
+  },
+  "tool_response": {
+    "questions": [
+      {
+        "question": "Are you planning to build something new in this project today?",
+        "header": "New build",
+        "options": [
+          {
+            "label": "Yes",
+            "description": "You have something new in mind to build."
+          },
+          {
+            "label": "No",
+            "description": "You're here for something else, or just looking around."
+          }
+        ],
+        "multiSelect": false
+      }
+    ],
+    "answers": {
+      "Are you planning to build something new in this project today?": "Yes"
+    },
+    "annotations": {}
+  },
+  "tool_use_id": "toolu_fixture_option",
+  "duration_ms": 1
+}

@@ -21,6 +21,118 @@ export class CloseCases {
     CloseCases.leavesDashAnswerAlone(subject);
     CloseCases.reportsUnknownQuestion(subject);
     CloseCases.rejectsForbiddenPairsAtCompileTime(subject);
+    CloseCases.answersQuestionWithdrawnFor('agent', subject);
+    CloseCases.answersQuestionWithdrawnFor('away-off', subject);
+    CloseCases.leavesOtherClosedQuestionsAlone(subject);
+  }
+
+  private static answersQuestionWithdrawnFor(
+    reason: 'agent' | 'away-off',
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      reason === 'agent'
+        ? 'answers a question withdrawn by the agent'
+        : 'answers a question withdrawn because away was switched off',
+      subject,
+      async (repository) => {
+        const recording = AgentQuestionFixtures.recording();
+        await repository().record(recording);
+        await repository().close(
+          recording.id,
+          'withdrawn',
+          'terminal',
+          AgentQuestionFixtures.terminalMessage(recording.id, {
+            outcome: 'withdrawn',
+            reason,
+          }),
+        );
+        const answer = CloseCases.terminalChoice(recording.id);
+
+        const first = await repository().answerWithdrawn(recording.id, answer);
+        const second = await repository().answerWithdrawn(recording.id, answer);
+
+        expect(first).toMatchObject({
+          kind: 'changed',
+          question: { status: 'answered', answeredIn: 'terminal', answer },
+        });
+        expect(
+          first.kind === 'changed' && first.question.answeredAt,
+        ).toBeInstanceOf(Date);
+        expect(second).toMatchObject({
+          kind: 'not_open',
+          question: { status: 'answered' },
+        });
+        expect(await repository().claimAnswered(questionIds.studioMac)).toEqual(
+          [],
+        );
+      },
+    );
+  }
+
+  private static leavesOtherClosedQuestionsAlone(
+    subject: AgentQuestionRepositorySubject,
+  ): void {
+    AgentQuestionCaseSuite.case(
+      'leaves a cancelled, refused or answered question alone',
+      subject,
+      async (repository) => {
+        const cancelled = AgentQuestionFixtures.recording();
+        const refused = AgentQuestionFixtures.recording();
+        const answeredInDash = AgentQuestionFixtures.recording();
+        const answeredInTerminal = AgentQuestionFixtures.recording();
+        const open = AgentQuestionFixtures.recording();
+        for (const recording of [
+          cancelled,
+          refused,
+          answeredInDash,
+          answeredInTerminal,
+          open,
+        ]) {
+          await repository().record(recording);
+        }
+        await repository().close(cancelled.id, 'cancelled', null);
+        await repository().close(refused.id, 'withdrawn', null);
+        await repository().answer(
+          answeredInDash.id,
+          AgentQuestionFixtures.answerMessage(answeredInDash.id),
+          questionIds.ada,
+        );
+        await repository().close(answeredInTerminal.id, 'answered', 'terminal');
+
+        const results = await Promise.all(
+          [cancelled, refused, answeredInDash, answeredInTerminal, open].map(
+            ({ id }) =>
+              repository().answerWithdrawn(id, CloseCases.terminalChoice(id)),
+          ),
+        );
+
+        expect(results.map(({ kind }) => kind)).toEqual(
+          Array.from({ length: 5 }, () => 'not_open'),
+        );
+        expect(
+          await Promise.all(
+            [cancelled, refused, answeredInDash, answeredInTerminal, open].map(
+              async ({ id }) => (await repository().find(id))?.status,
+            ),
+          ),
+        ).toEqual(['cancelled', 'withdrawn', 'answered', 'answered', 'open']);
+        expect(await repository().find(answeredInDash.id)).toMatchObject({
+          answeredIn: 'dash',
+        });
+      },
+    );
+  }
+
+  private static terminalChoice(questionId: string) {
+    return AgentQuestionFixtures.terminalMessage(questionId, {
+      answers: [
+        {
+          question: 'Which approach should the widget cache use?',
+          selected: ['On disk'],
+        },
+      ],
+    });
   }
 
   private static closesTerminalAnswerWithoutDelivery(

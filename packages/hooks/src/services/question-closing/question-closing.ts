@@ -1,4 +1,7 @@
-import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
+import {
+  type AgentAnswer,
+  agentAnswer,
+} from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
 import type { ClosedQuestion } from '#src/services/question-closing/closed-question.js';
@@ -36,12 +39,20 @@ export class QuestionClosing {
     await this.publish(props, { outcome: 'answered' });
   }
 
+  /** The question was settled in the terminal after Dash gave up on it, and the person's choices were read from the tool's result. */
+  async answeredInTerminalWithChoices(
+    props: ClosedQuestion & { answers: AgentAnswer['payload']['answers'] },
+  ): Promise<void> {
+    await this.publish(props, { outcome: 'answered' }, props.answers);
+  }
+
   private async publish(
     question: ClosedQuestion,
     settled: {
       outcome: 'answered' | 'withdrawn';
       reason?: 'away-off' | 'agent';
     },
+    answers: AgentAnswer['payload']['answers'] = [],
   ): Promise<string> {
     const envelope = agentAnswer.schema.parse({
       schemaVersion: agentAnswer.version,
@@ -53,7 +64,7 @@ export class QuestionClosing {
         sessionId: question.sessionId,
         ...settled,
         answeredIn: 'terminal',
-        answers: [],
+        answers,
       },
     });
 

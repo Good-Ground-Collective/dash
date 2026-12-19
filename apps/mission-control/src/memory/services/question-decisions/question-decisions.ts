@@ -26,7 +26,7 @@ type AskedPart = AgentQuestion['payload']['questions'][number];
 type GivenAnswer = AgentAnswer['payload']['answers'][number];
 
 export interface QuestionDecisions {
-  /** Files a `decision` for each part of the question marked `keepDecision` that the owner answered, under the epic the question links to, or its initiative when it names no epic, with the question's ticket. The decision keeps the question, the labels chosen joined with ", ", and the free text as the reason. Its author is the owner, answered in `answeredIn`. Nothing is filed for a permission ask, a question with neither link, or a part the owner skipped. A part that already has a decision is left as it is, so answering again files nothing new. */
+  /** Files a `decision` for each part of the question marked `keepDecision` that the owner answered, or, for an answer given in the terminal, for each part the owner answered, marked or not, provided the question was a routed `AskUserQuestion` (it has a `toolUseId`), under the epic the question links to, or its initiative when it names no epic, with the question's ticket. The decision keeps the question, the labels chosen joined with ", ", and the free text as the reason. Its author is the owner, answered in `answeredIn`. Nothing is filed for a permission ask, a question with neither link, a terminal answer to a question that is not a routed `AskUserQuestion`, or a part the owner skipped. A part that already has a decision is left as it is, so answering again files nothing new. */
   keepFromAnswer(props: {
     questionId: string;
     message: AgentQuestion;
@@ -56,7 +56,11 @@ export class StoredQuestionDecisions implements QuestionDecisions {
     answeredIn: 'dash' | 'terminal';
   }): Promise<void> {
     const { payload } = props.message;
-    if (payload.permission !== undefined) {
+    const inTerminal = props.answeredIn === 'terminal';
+    if (
+      payload.permission !== undefined ||
+      (inTerminal && payload.toolUseId === undefined)
+    ) {
       return;
     }
     const scope = StoredQuestionDecisions.scope(payload.links);
@@ -66,7 +70,7 @@ export class StoredQuestionDecisions implements QuestionDecisions {
 
     for (const [index, part] of payload.questions.entries()) {
       const fields =
-        part.keepDecision === true
+        inTerminal || part.keepDecision === true
           ? StoredQuestionDecisions.fields(
               part,
               StoredQuestionDecisions.answerTo(part, index, props.answers),

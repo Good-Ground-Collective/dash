@@ -48,6 +48,8 @@ export class ArtifactGateRetry {
       artifactIntake: { missingContent: async () => [], take: vi.fn() },
       artifactGate: this.world.gate,
       notes: { take: vi.fn() },
+      principals: { find: vi.fn() },
+      decisions: { keepFromAnswer: vi.fn() },
     });
     return ingest.ingest({
       caller: {

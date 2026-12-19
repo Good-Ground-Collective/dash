@@ -1,0 +1,81 @@
+{
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/user/.claude/projects/example-project/00000000-0000-4000-8000-000000000001.jsonl",
+  "cwd": "/home/user/example-project",
+  "scratchpad_dir": "/tmp/claude-scratchpad",
+  "prompt_id": "00000000-0000-4000-8000-000000000002",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-opus-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "What kind of thing do you want to build?",
+        "header": "Project type",
+        "options": [
+          {
+            "label": "Web app or site",
+            "description": "Something that runs in the browser, such as a dashboard, tool or landing page."
+          },
+          {
+            "label": "CLI or script",
+            "description": "A command-line tool or an automation you run from the terminal."
+          },
+          {
+            "label": "API or backend",
+            "description": "A server, service or data pipeline without much of an interface."
+          },
+          {
+            "label": "Mobile or desktop app",
+            "description": "A native or cross-platform app for a phone or computer."
+          }
+        ],
+        "multiSelect": false
+      }
+    ],
+    "answers": {
+      "What kind of thing do you want to build?": "A vr app"
+    },
+    "annotations": {}
+  },
+  "tool_response": {
+    "questions": [
+      {
+        "question": "What kind of thing do you want to build?",
+        "header": "Project type",
+        "options": [
+          {
+            "label": "Web app or site",
+            "description": "Something that runs in the browser, such as a dashboard, tool or landing page."
+          },
+          {
+            "label": "CLI or script",
+            "description": "A command-line tool or an automation you run from the terminal."
+          },
+          {
+            "label": "API or backend",
+            "description": "A server, service or data pipeline without much of an interface."
+          },
+          {
+            "label": "Mobile or desktop app",
+            "description": "A native or cross-platform app for a phone or computer."
+          }
+        ],
+        "multiSelect": false
+      }
+    ],
+    "answers": {
+      "What kind of thing do you want to build?": "A vr app"
+    },
+    "annotations": {}
+  },
+  "tool_use_id": "toolu_fixture_free_text",
+  "duration_ms": 1
+}

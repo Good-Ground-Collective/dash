@@ -13,6 +13,7 @@ import { DashToolCallAnswer } from '#src/services/dash-tool-call/dash-tool-call-
 import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { MailboxOutbox } from '#src/services/mailbox-outbox/mailbox-outbox.js';
+import { MailboxTerminalAnswers } from '#src/services/terminal-answers/terminal-answers.js';
 import { MetricsTeeLauncher } from '#src/services/metrics-tee-launcher/metrics-tee-launcher.js';
 import { HookReaderLease } from '#src/services/reader-lease/hook-reader-lease.js';
 import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
@@ -25,7 +26,8 @@ import { RelayLauncher } from '#src/services/relay-launcher/relay-launcher.js';
  * `GuidanceDispatch`), prints the mission's notes after a mid-session `flight-rules mission start`
  * (`dash-hooks mission-memory`, see `MissionStartNote`, which does nothing else), or answers a
  * plain `AskUserQuestion` or a Claude Code permission prompt for Dash (see `MailboxDashAskRouter`
- * and `MailboxPermissionRouter`). After writing a heartbeat, or finding an envelope waiting in a
+ * and `MailboxPermissionRouter`), or sends what the owner chose in the terminal for an
+ * `AskUserQuestion` it had withdrawn from Dash (see `MailboxTerminalAnswers`). After writing a heartbeat, or finding an envelope waiting in a
  * session mailbox, it starts the relay if none is running, and the metrics tee too when
  * `hooks.json` has a `tee` section. `dash-hooks relay` and `dash-hooks tee` run those themselves.
  * `dash-hooks away [on|off]` shows or sets "I'm away". `dash-hooks await` is not a hook: it waits
@@ -147,6 +149,13 @@ export class DashHooksCommand {
     }).catch((cause: unknown) => {
       DashHooksCommand.logFailure(event, cause);
     });
+    await DashHooksCommand.sendTerminalAnswer({
+      config,
+      invocation,
+      startRelay,
+    }).catch((cause: unknown) => {
+      DashHooksCommand.logFailure(event, cause);
+    });
     await DashHooksCommand.serveRelay({
       config,
       relayConfig,
@@ -169,6 +178,21 @@ export class DashHooksCommand {
       invocation,
       deadline,
     });
+  }
+
+  /** Sends what the owner chose in the terminal for a question Dash did not answer in time, and starts the relay to forward it. */
+  private static async sendTerminalAnswer(props: {
+    config: HooksConfig;
+    invocation: HookCall;
+    startRelay: () => void;
+  }): Promise<void> {
+    const sent = await new MailboxTerminalAnswers({
+      config: props.config,
+    }).send(props.invocation);
+
+    if (sent) {
+      props.startRelay();
+    }
   }
 
   /** Runs `artifact` or `--help`, which a person or agent types rather than a harness; false for anything else. */

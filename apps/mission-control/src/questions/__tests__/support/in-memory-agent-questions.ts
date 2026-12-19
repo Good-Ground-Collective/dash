@@ -3,7 +3,6 @@ import type {
   AgentQuestion,
 } from '@good-ground-collective/agentic-communication-standards';
 
-import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 import type { DatabaseExecutor } from '#src/platform/services/database/database.ts';
 import type { AgentQuestionRecord } from '#src/questions/contracts/agent-question-record.ts';
 import type {
@@ -11,8 +10,13 @@ import type {
   QuestionTransitionResult,
   RecordQuestionResult,
 } from '#src/questions/contracts/agent-question-results.ts';
+import { InMemoryTicketMatches } from '#src/questions/__tests__/support/tickets/in-memory-ticket-matches.ts';
 import type { AgentQuestionTicketMatch } from '#src/questions/contracts/agent-question-ticket-match.ts';
-import type { AgentQuestionOutcome } from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
+import { AgentQuestionWithdrawal } from '#src/questions/definitions/agent-question-withdrawal/agent-question-withdrawal.ts';
+import type {
+  AgentQuestionOutcome,
+  AgentQuestionStatus,
+} from '#src/questions/definitions/agent-question-status/agent-question-status.ts';
 import type { AgentQuestionTickets } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { AgentQuestionLinkRepository } from '#src/questions/repositories/agent-question-links/agent-question-link-repository.ts';
 import {
@@ -136,32 +140,11 @@ export class InMemoryAgentQuestions
     ownerUserId: string;
     refs: ReadonlySet<string>;
   }): Promise<AgentQuestionTicketMatch[]> {
-    const candidates = [...this.stored.values()]
-      .filter(
-        (question) =>
-          question.status === 'open' && question.needsYouItemId !== null,
-      )
-      .toSorted(
-        (left, right) =>
-          right.openedAt.getTime() - left.openedAt.getTime() ||
-          right.id.localeCompare(left.id),
-      )
-      .flatMap((question) => {
-        const reporter = this.reporters.get(question.principalId);
-        return reporter?.ownerUserId === props.ownerUserId
-          ? [
-              {
-                question,
-                reporterName: reporter.name,
-                ticket: question.message.payload.links?.ticket ?? null,
-              },
-            ]
-          : [];
-      });
-
-    return TicketRef.matching(candidates, props.refs).map(
-      ({ question, ref, reporterName }) => ({ question, ref, reporterName }),
-    );
+    return InMemoryTicketMatches.openFor({
+      questions: this.stored.values(),
+      reporters: this.reporters,
+      ...props,
+    });
   }
 
   async openAmong(props: {
@@ -194,7 +177,7 @@ export class InMemoryAgentQuestions
     answer: AgentAnswer,
     userId: string,
   ): Promise<QuestionTransitionResult> {
-    return this.changeOpen(id, {
+    return this.change(id, 'open', {
       status: 'answered',
       answer,
       answeredIn: 'dash',
@@ -203,17 +186,6 @@ export class InMemoryAgentQuestions
     });
   }
 
-  close(
-    id: string,
-    outcome: 'answered' | 'withdrawn',
-    answeredIn: 'terminal',
-    answer?: AgentAnswer,
-  ): Promise<QuestionTransitionResult>;
-  close(
-    id: string,
-    outcome: 'cancelled' | 'withdrawn',
-    answeredIn: null,
-  ): Promise<QuestionTransitionResult>;
   async close(
     id: string,
     outcome: AgentQuestionOutcome,
@@ -221,11 +193,29 @@ export class InMemoryAgentQuestions
     answer?: AgentAnswer,
   ): Promise<QuestionTransitionResult> {
     const now = new Date();
-    return this.changeOpen(id, {
+    return this.change(id, 'open', {
       status: outcome,
       answeredIn,
       answer: answer ?? null,
       answeredAt: outcome === 'answered' ? now : null,
+      closedAt: now,
+    });
+  }
+
+  async answerWithdrawn(
+    id: string,
+    answer: AgentAnswer,
+  ): Promise<QuestionTransitionResult> {
+    const question = this.stored.get(id);
+    if (question !== undefined && !AgentQuestionWithdrawal.byAgent(question)) {
+      return { kind: 'not_open', question };
+    }
+
+    const now = new Date();
+    return this.change(id, 'withdrawn', {
+      status: 'answered',
+      answer,
+      answeredAt: now,
       closedAt: now,
     });
   }
@@ -238,19 +228,18 @@ export class InMemoryAgentQuestions
   ): Promise<AgentQuestionRecord[]> {
     const cancelled: AgentQuestionRecord[] = [];
     for (const question of this.stored.values()) {
-      if (
+      const spared = sparing.includes(question.needsYouItemId ?? '');
+      const result =
         question.principalId === principalId &&
         question.sessionId === sessionId &&
-        question.status === 'open' &&
-        !sparing.includes(question.needsYouItemId ?? '')
-      ) {
-        const changed = {
-          ...question,
-          status: 'cancelled' as const,
-          closedAt: new Date(),
-        };
-        this.stored.set(question.id, changed);
-        cancelled.push(changed);
+        !spared
+          ? this.change(question.id, 'open', {
+              status: 'cancelled',
+              closedAt: new Date(),
+            })
+          : undefined;
+      if (result?.kind === 'changed') {
+        cancelled.push(result.question);
       }
     }
     return cancelled;
@@ -303,15 +292,16 @@ export class InMemoryAgentQuestions
     return { delivered, ignoredIds };
   }
 
-  private changeOpen(
+  private change(
     id: string,
+    from: AgentQuestionStatus,
     changes: Partial<AgentQuestionRecord>,
   ): QuestionTransitionResult {
     const question = this.stored.get(id);
     if (question === undefined) {
       return { kind: 'not_found' };
     }
-    if (question.status !== 'open') {
+    if (question.status !== from) {
       return { kind: 'not_open', question };
     }
 
