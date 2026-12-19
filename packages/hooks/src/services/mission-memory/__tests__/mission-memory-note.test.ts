@@ -179,6 +179,25 @@ describe('MissionMemoryNote chooses and orders', () => {
   });
 });
 
+describe('MissionMemoryNote chooses the handoff by scope', () => {
+  it('tells the epic handoff, not a newer initiative handoff', () => {
+    const text = Told.text([
+      MissionNotes.handoff({
+        whereThingsStand: 'Epic handoff.',
+        writtenAt: '2026-12-10T10:00:00.000Z',
+      }),
+      MissionNotes.handoff({
+        scope: { repository: 'acme', kind: 'initiative', id: '3' },
+        whereThingsStand: 'Initiative handoff.',
+        writtenAt: '2026-12-17T10:00:00.000Z',
+      }),
+    ]);
+
+    expect(text).toContain('Epic handoff.');
+    expect(text).not.toContain('Initiative handoff.');
+  });
+});
+
 describe('MissionMemoryNote told briefly', () => {
   it('shows an observation as one quoted line', () => {
     const text = Told.text([
