@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '#lib/api/mission-control.ts';
-import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
-import { DetailVisit, noteScope } from './support/detail-visit.ts';
-import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
 import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activity.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
+import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
+import { DetailVisit, noteScope } from './support/detail-visit.ts';
 
 const ada: Viewer = {
   id: 'u1',
@@ -70,7 +70,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
       mission: null,
       activity: { artifacts: [], waiting: [] },
       profile: { description: null, engineer: null },
-      notes: { status: 'loaded', notes: [] },
+      notes: { status: 'loaded', scope: noteScope, notes: [] },
       area: null,
     });
   });
@@ -246,20 +246,21 @@ describe('MissionControlObjectiveDetailLoader notes', () => {
       ],
     });
 
-  it('reads the notes and marks them seen', async () => {
+  it('reads the notes with their scope and leaves marking them seen to the Notes section', async () => {
     const visit = new DetailVisit({ id: 'E_1', viewer: ada, notes: wireNotes });
 
     const data = await loader.load(visit.event);
 
     expect(data.notes).toMatchObject({
       status: 'loaded',
+      scope: noteScope,
       notes: [{ kind: 'decision', isNew: true }],
     });
     expect(visit.queries).toContain('GET /objectives/E_1/notes');
-    expect(visit.queries).toContain('POST /objectives/E_1/notes/seen');
+    expect(visit.queries).not.toContain('POST /objectives/E_1/notes/seen');
   });
 
-  it('a failed notes read leaves the page working and is not marked seen', async () => {
+  it('a failed notes read leaves the page working', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const visit = new DetailVisit({
       id: 'E_1',
@@ -271,22 +272,6 @@ describe('MissionControlObjectiveDetailLoader notes', () => {
 
     expect(data.detail.status).toBe('loaded');
     expect(data.notes).toEqual({ status: 'failed' });
-    expect(visit.queries).not.toContain('POST /objectives/E_1/notes/seen');
-    expect(warn).toHaveBeenCalledOnce();
-  });
-
-  it('still shows the notes when recording them as seen fails', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const visit = new DetailVisit({
-      id: 'E_1',
-      viewer: ada,
-      notes: wireNotes,
-      seen: () => new Response('down', { status: 503 }),
-    });
-
-    const data = await loader.load(visit.event);
-
-    expect(data.notes.status).toBe('loaded');
     expect(warn).toHaveBeenCalledOnce();
   });
 

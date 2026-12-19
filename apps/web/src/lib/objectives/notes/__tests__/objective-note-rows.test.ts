@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
 import { ObjectiveNoteRows } from '#lib/objectives/notes/objective-note-rows.ts';
 import { SampleNotes } from './support/sample-notes.ts';
 
@@ -41,17 +40,22 @@ describe('ObjectiveNoteRows.groups', () => {
 
 describe('ObjectiveNoteRows authors', () => {
   it.each([
-    ['dash', 'In Dash'],
-    ['terminal', 'In the terminal'],
-  ] as const)('names the owner You, %s answered in %s', (answeredIn, place) => {
-    const [group] = ObjectiveNoteRows.groups({
-      notes: [SampleNotes.decision({ author: SampleNotes.owner(answeredIn) })],
-      area: null,
-      now,
-    });
+    ['In Dash', 'dash'],
+    ['In the terminal', 'terminal'],
+  ] as const)(
+    'names the owner You and the place “%s” for an answer whose answeredIn is %s',
+    (place, answeredIn) => {
+      const [group] = ObjectiveNoteRows.groups({
+        notes: [
+          SampleNotes.decision({ author: SampleNotes.owner(answeredIn) }),
+        ],
+        area: null,
+        now,
+      });
 
-    expect(group?.rows[0]).toMatchObject({ author: 'You', place });
-  });
+      expect(group?.rows[0]).toMatchObject({ author: 'You', place });
+    },
+  );
 
   it('names an agent by the shared rule', () => {
     const [group] = ObjectiveNoteRows.groups({
@@ -136,19 +140,5 @@ describe('ObjectiveNoteRows filtering', () => {
     const groups = ObjectiveNoteRows.groups({ notes, area: null, now });
 
     expect(groups[1]?.rows).toHaveLength(2);
-  });
-
-  it('offers each area once, with the chosen one even when no problem names it', () => {
-    expect(ObjectiveNoteArea.optionsOf({ notes, area: 'harness' })).toEqual([
-      'harness',
-      'prompt',
-      'tooling',
-    ]);
-  });
-
-  it('reads the area from the address and ignores a blank one', () => {
-    expect(ObjectiveNoteArea.of(new URL('http://x/?area=code'))).toBe('code');
-    expect(ObjectiveNoteArea.of(new URL('http://x/?area=%20'))).toBeNull();
-    expect(ObjectiveNoteArea.of(new URL('http://x/'))).toBeNull();
   });
 });

@@ -29,18 +29,41 @@ export class NotesPageDriver {
     return this.region().locator(`[data-note="${noteId}"]`);
   }
 
-  /** Starts the notes over, sets the viewport and opens `path`. */
+  /**
+   * Starts the notes over, sets the viewport and opens `path`. With `notesUnavailable`, Mission
+   * Control fails the first read of notes, which is the one the page makes.
+   */
   async open(props: {
     path: string;
     size: { width: number; height: number };
+    notesUnavailable?: boolean;
   }): Promise<void> {
-    await this.post('/objectives/__stub/notes-reset');
+    await this.reset();
+    if (props.notesUnavailable === true) {
+      await this.post('/objectives/__stub/notes-fail');
+    }
     await this.page.setViewportSize(props.size);
     await this.page.goto(props.path);
   }
 
+  async reset(): Promise<void> {
+    await this.post('/objectives/__stub/notes-reset');
+  }
+
   async announceArrival(): Promise<void> {
     await this.post('/objectives/__stub/notes-arrived');
+  }
+
+  /** Publishes `mission.notes-changed` for `scope` without changing any note. */
+  async announceChangeIn(scope: {
+    repository: string;
+    kind: string;
+    id: string;
+  }): Promise<void> {
+    await this.page.request.post(
+      `${this.missionControl}/objectives/__stub/notes-changed`,
+      { data: scope },
+    );
   }
 
   async horizontalOverflow(): Promise<number> {

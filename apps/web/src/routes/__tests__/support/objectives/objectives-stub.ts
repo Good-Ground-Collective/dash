@@ -50,18 +50,23 @@ interface StubJson {
 
 /**
  * Mission Control's `GET /objectives` and `PATCH /objectives/:id/overlay` for `MissionControlStub`.
- * `GET` and `PUT /objectives/settings` keep the one filter the page last saved, and `POST /objectives/__stub/clear-filter` clears it.
+ * `GET` and `PUT /objectives/settings` keep the one filter the page last saved, and
+ * `POST /objectives/__stub/clear-filter` clears it.
  * Until a scenario is picked, objectives follow GitHub: none while it isn't connected, the
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
- * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`, `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
+ * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`,
+ * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
  * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
- * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
+ * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone
+ * set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
- * out, `ObjectivesAgentWorkStub` serves its mission and notes over the passkeys epic, the notes of the closed Private beta initiative, and its artifacts and waiting questions over
- * the Public launch initiative, `POST /objectives/__stub/vanish?id=…` drops one without the page knowing, so resolving it
- * answers 404, and `GET`/`POST /objectives/orphans` list and resolve them like Mission Control.
+ * out, `ObjectivesAgentWorkStub` serves its mission and notes over the passkeys epic, the notes of
+ * the closed Private beta initiative, and its artifacts and waiting questions over
+ * the Public launch initiative, `POST /objectives/__stub/vanish?id=…` drops one without the page
+ * knowing, so resolving it answers 404, and `GET`/`POST /objectives/orphans` list and resolve them
+ * like Mission Control.
  */
 export class ObjectivesStub {
   private readonly githubConnected: () => boolean;

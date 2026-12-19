@@ -8,12 +8,10 @@ import type { ObjectiveNote } from '#lib/api/objective-notes/objective-notes-con
 import { StudioAnsweredWording } from '#lib/artifacts/studio/studio-answered-wording.ts';
 import { RelativeTime } from '#lib/github-feed/relative-time.ts';
 import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
-import type {
-  ObjectiveNoteFieldRow,
-  ObjectiveNoteGroup,
-  ObjectiveNoteReplacementRow,
-  ObjectiveNoteRow,
-} from '#lib/objectives/notes/objective-note-row.ts';
+import type { ObjectiveNoteFieldRow } from '#lib/objectives/notes/objective-note-field-row.ts';
+import type { ObjectiveNoteGroup } from '#lib/objectives/notes/objective-note-group.ts';
+import type { ObjectiveNoteReplacementRow } from '#lib/objectives/notes/objective-note-replacement-row.ts';
+import type { ObjectiveNoteRow } from '#lib/objectives/notes/objective-note-row.ts';
 
 type NoteKind = ObjectiveNote['kind'];
 type Replacement = NonNullable<ObjectiveNote['replacedBy']>;

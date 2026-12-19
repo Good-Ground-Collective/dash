@@ -72,6 +72,12 @@ for (const viewport of [
     await expect(observation.locator('[data-part="note-time"]')).toHaveText(
       /\S/u,
     );
+    await expect(observation.locator('[data-part="note-ticket"]')).toHaveText(
+      'orchard/sync#41',
+    );
+    await expect(
+      notes.note(noteIds.handoff).locator('[data-part="note-ticket"]'),
+    ).toHaveCount(0);
   });
 
   test(`names the owner You with where they answered, and every other author by the agent, at ${viewport.name} pixels`, async () => {
@@ -130,6 +136,9 @@ for (const viewport of [
   });
 
   test(`shows the new marker once at ${viewport.name} pixels`, async () => {
+    const marked = page.waitForResponse((response) =>
+      response.url().includes('markNotesSeen'),
+    );
     await open();
 
     await expect(notes.region().locator('[data-part="note-new"]')).toHaveCount(
@@ -138,6 +147,7 @@ for (const viewport of [
     await expect(
       notes.note(noteIds.handoff).locator('[data-part="note-new"]'),
     ).toHaveText('New');
+    await marked;
 
     await page.goto(notesEpicPath);
 
@@ -224,6 +234,60 @@ for (const viewport of [
     ).toBe(true);
   });
 
+  test(`ignores mission.notes-changed for another scope without a reload at ${viewport.name} pixels`, async () => {
+    await open();
+    await events.listening();
+    await page.evaluate(() => {
+      Object.assign(window, { stayedOnThisPage: true });
+    });
+    const reloads: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('__data.json')) reloads.push(request.url());
+    });
+
+    await notes.announceChangeIn({
+      repository: 'orchard/sync',
+      kind: 'epic',
+      id: '99',
+    });
+    await notes.announceArrival();
+
+    await expect(notes.region()).toContainText(arrivedText);
+    expect(
+      reloads,
+      'only the epic’s own change reloaded the page',
+    ).toHaveLength(1);
+  });
+
+  test(`shows a short error and keeps the page when the notes cannot be read at ${viewport.name} pixels`, async () => {
+    await notes.open({
+      path: notesEpicPath,
+      size: viewport.size,
+      notesUnavailable: true,
+    });
+
+    await expect(
+      notes.region().locator('[data-part="notes-failed"]'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sign-in with passkeys' }),
+    ).toBeVisible();
+  });
+
+  test(`says why saving with every field blank changed nothing at ${viewport.name} pixels`, async () => {
+    await open();
+
+    const note = notes.note(noteIds.toolingProblem);
+    await note.getByText('Edit', { exact: true }).click();
+    for (const label of ['What broke', 'What was tried', 'Area']) {
+      await note.getByLabel(label).fill('');
+    }
+    await note.getByRole('button', { name: 'Save' }).click();
+
+    await expect(note.getByRole('alert')).toContainText('can’t clear a field');
+    await expect(note).toContainText('The sign-in hook timed out');
+  });
+
   test(`does not scroll sideways and has controls 44 px tall at ${viewport.name} pixels`, async () => {
     await open();
 
@@ -236,3 +300,23 @@ for (const viewport of [
     }
   });
 }
+
+test('shows the new marker of notes the server sent when JavaScript is off', async ({
+  browser,
+  baseURL,
+}) => {
+  await notes.reset();
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '',
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plain = await context.newPage();
+
+  await plain.goto(notesEpicPath);
+
+  await expect(
+    plain.locator('[data-part="objective-notes"] [data-part="note-new"]'),
+  ).toHaveCount(2);
+  await context.close();
+});

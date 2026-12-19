@@ -1,6 +1,6 @@
 import type { Viewer } from '#lib/api/mission-control.ts';
-import type { ObjectiveDetailPageEvent } from '#lib/server/objectives/objective-detail-loader.ts';
 import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
+import type { ObjectiveDetailPageEvent } from '#lib/server/objectives/objective-detail-loader.ts';
 
 /** The scope the stub's notes are filed under. */
 export const noteScope = { repository: 'acme/app', kind: 'epic', id: '41' };
@@ -21,7 +21,6 @@ export class DetailVisit {
       activity?: () => Response;
       profile?: () => Response;
       notes?: () => Response;
-      seen?: () => Response;
       query?: string;
     },
   ) {}
@@ -38,11 +37,6 @@ export class DetailVisit {
         this.queries.push(
           `${init?.method ?? 'GET'} ${url.pathname}${url.search}`,
         );
-        if (url.pathname.endsWith('/notes/seen')) {
-          return (
-            this.props.seen ?? (() => new Response(null, { status: 204 }))
-          )();
-        }
         if (url.pathname.endsWith('/notes')) {
           return (
             this.props.notes ??

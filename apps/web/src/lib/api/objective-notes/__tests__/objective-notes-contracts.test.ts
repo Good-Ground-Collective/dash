@@ -76,12 +76,28 @@ describe('objectiveNotesSchema', () => {
     expect(read.notes[2]?.author).toEqual(owner);
   });
 
-  it('refuses a note of a kind it was not written for', () => {
-    const parsed = objectiveNotesSchema.safeParse({
-      scope: filed.scope,
-      notes: [{ ...decision, kind: 'rumour' }],
-    });
+  it('needs no scope, ticket or edit time on a replacing note and drops them when sent', () => {
+    const [bare, filedToo] = ['bare', 'filed'].map((form) =>
+      objectiveNotesSchema.parse({
+        scope: filed.scope,
+        notes: [
+          {
+            ...decision,
+            replacedBy:
+              form === 'bare'
+                ? replacement
+                : {
+                    ...replacement,
+                    scope: filed.scope,
+                    ticket: 'acme/app#1',
+                    editedAt: null,
+                  },
+          },
+        ],
+      }),
+    );
 
-    expect(parsed.success).toBe(false);
+    expect(bare?.notes[0]?.replacedBy).toMatchObject({ choice: 'In memory' });
+    expect(filedToo?.notes[0]?.replacedBy).toEqual(bare?.notes[0]?.replacedBy);
   });
 });

@@ -1,3 +1,4 @@
+import { missionScopeKeySchema } from '@good-ground-collective/agentic-communication-standards';
 import {
   type ObjectiveNote,
   objectiveNoteChangesSchema,
@@ -22,13 +23,16 @@ interface NotesStubReply {
  * `POST /objectives/__stub/notes-reset` restores the first notes,
  * `POST /objectives/__stub/notes-arrived` adds a new note to the epic and publishes
  * `mission.notes-changed`, and `POST /objectives/__stub/notes-changed` publishes it alone, as a
- * change made somewhere else would.
+ * change made somewhere else would, for the scope in its JSON body or the epic's without one.
+ * `POST /objectives/__stub/notes-fail` makes the next read of any notes answer 503.
  */
 export class ObjectivesNotesStub {
   private notes = ObjectivesNotesStub.seeded();
+  private failNextRead = false;
 
   reset(): void {
     this.notes = ObjectivesNotesStub.seeded();
+    this.failNextRead = false;
   }
 
   /**
@@ -53,8 +57,16 @@ export class ObjectivesNotesStub {
       return { status: 200, body: { published: true } };
     }
     if (url.pathname === '/objectives/__stub/notes-changed') {
-      props.publish({ type: 'mission.notes-changed', data: notesEpicScope });
+      const scope =
+        props.body === ''
+          ? notesEpicScope
+          : missionScopeKeySchema.parse(JSON.parse(props.body));
+      props.publish({ type: 'mission.notes-changed', data: scope });
       return { status: 200, body: { published: true } };
+    }
+    if (url.pathname === '/objectives/__stub/notes-fail') {
+      this.failNextRead = true;
+      return { status: 200, body: { failing: true } };
     }
     const route =
       /^\/objectives\/(?<id>[^/]+)\/notes(?:\/(?<rest>[^/]+))?$/u.exec(
@@ -71,6 +83,10 @@ export class ObjectivesNotesStub {
   }
 
   private read(id: string): NotesStubReply {
+    if (this.failNextRead) {
+      this.failNextRead = false;
+      return { status: 503, body: { code: 'UNAVAILABLE' } };
+    }
     const notes = this.listOf(id);
     return {
       status: 200,

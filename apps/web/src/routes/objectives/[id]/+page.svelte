@@ -29,7 +29,9 @@
       definitions: [
         ObjectivesLiveEvents.SYNCED,
         MissionLiveEvents.UPDATED,
-        NotesLiveEvents.CHANGED,
+        NotesLiveEvents.changedIn(() =>
+          data.notes.status === 'loaded' ? data.notes.scope : null,
+        ),
         ArtifactLiveEvents.COMMENTS_CHANGED,
         NeedsYouLiveEvents.OPENED,
         NeedsYouLiveEvents.RESOLVED,

@@ -28,4 +28,5 @@ export const actions = {
   stopMission: missionStopAction.stopMission,
   editNote: noteActions.editNote,
   deleteNote: noteActions.deleteNote,
+  markNotesSeen: noteActions.markNotesSeen,
 } satisfies Actions;

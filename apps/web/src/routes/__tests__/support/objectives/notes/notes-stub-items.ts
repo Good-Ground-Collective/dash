@@ -183,6 +183,7 @@ export class NotesStubItems {
         kind: 'observation',
         note: 'Cold builds take four minutes',
         usefulWhen: 'Planning a wave',
+        ticket: 'orchard/sync#41',
         writtenAt: '2026-12-05T08:50:00.000Z',
         author: agent,
         isNew: false,

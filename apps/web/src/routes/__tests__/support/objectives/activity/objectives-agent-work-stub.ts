@@ -2,7 +2,10 @@ import { ObjectivesActivityStub } from '#support/objectives/activity/objectives-
 import { ObjectivesNotesStub } from '#support/objectives/notes/objectives-notes-stub.ts';
 import { ObjectivesMissionStub } from '#support/objectives/mission/objectives-mission-stub.ts';
 
-/** What the person's agents did for an objective, as `ObjectivesStub` serves it: the mission and the notes over the passkeys epic and the artifacts and questions over the Public launch initiative. */
+/**
+ * What the person's agents did for an objective, as `ObjectivesStub` serves it: the mission and the
+ * notes over the passkeys epic and the artifacts and questions over the Public launch initiative.
+ */
 export class ObjectivesAgentWorkStub {
   private readonly missions = new ObjectivesMissionStub();
   private readonly activity = new ObjectivesActivityStub();
@@ -14,7 +17,10 @@ export class ObjectivesAgentWorkStub {
     this.notes.reset();
   }
 
-  /** The stub's answer when `url` is a mission, activity or notes route or hook, `null` for any other. */
+  /**
+   * The stub's answer when `url` is a mission, activity or notes route or hook, `null` for any
+   * other.
+   */
   answer(props: {
     url: URL;
     method: string;

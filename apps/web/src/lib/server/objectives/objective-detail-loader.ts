@@ -10,9 +10,9 @@ import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-ac
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
-import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
 import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
+import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
@@ -63,7 +63,7 @@ export interface ObjectiveDetailPageData {
   profile: ObjectiveProfile | null;
   /**
    * What agents and the owner wrote down for the objective, `failed` when Mission Control didn't
-   * send it. A read that succeeds also records the notes as seen, so the next visit finds none new.
+   * send it. Reading does not record the notes as seen; the Notes section does once it is shown.
    */
   notes: ObjectiveNotesState;
   /** The area of problems the address asks to see, `null` for all of them. */
@@ -147,27 +147,13 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       fetch: event.fetch,
     });
     try {
-      const { notes } = await objectives.notes({ id });
-      await this.markSeen({ objectives, id });
-      return { status: 'loaded', notes };
+      const { scope, notes } = await objectives.notes({ id });
+      return { status: 'loaded', scope, notes };
     } catch (error) {
       console.warn(
         `Mission Control did not send the notes of ${id}: ${String(error)}`,
       );
       return { status: 'failed' };
-    }
-  }
-
-  private async markSeen(props: {
-    objectives: HttpObjectives;
-    id: string;
-  }): Promise<void> {
-    try {
-      await props.objectives.markNotesSeen({ id: props.id });
-    } catch (error) {
-      console.warn(
-        `Mission Control did not record the notes of ${props.id} as seen: ${String(error)}`,
-      );
     }
   }
 

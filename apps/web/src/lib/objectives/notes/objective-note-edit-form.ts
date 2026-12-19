@@ -14,6 +14,3 @@ export const objectiveNoteEditFormSchema = z
     ),
   }))
   .refine(({ changes }) => Object.keys(changes).length > 0);
-
-/** The delete form: the id of the note the owner confirmed removing. */
-export const objectiveNoteDeleteFormSchema = z.object({ noteId: z.uuid() });

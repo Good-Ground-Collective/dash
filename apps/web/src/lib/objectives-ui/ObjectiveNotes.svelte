@@ -5,13 +5,14 @@
   import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
   import type { ObjectiveNoteResult } from '#lib/objectives/notes/objective-note-result.ts';
   import { ObjectiveNoteRows } from '#lib/objectives/notes/objective-note-rows.ts';
+  import { ObjectiveNotesSeenMark } from '#lib/objectives/notes/objective-notes-seen-mark.ts';
   import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
   import ObjectiveNoteItem from '#lib/objectives-ui/ObjectiveNoteItem.svelte';
 
   /**
    * What agents and the owner wrote down for the objective, grouped by kind. A note that arrived
    * since the mission last resumed carries a “New” marker; it keeps it while the page stays open,
-   * though Mission Control counts it as seen as soon as the page has read it. Problems can be
+   * though Mission Control counts it as seen as soon as this section is shown. Problems can be
    * narrowed to one area through the address's `area`, so a narrowed view can be shared and
    * reloaded.
    */
@@ -28,6 +29,13 @@
 
   const seenAsNew = new SvelteSet<string>();
   let now = $state(new Date());
+
+  $effect(() => {
+    void ObjectiveNotesSeenMark.postIfDue({
+      notes,
+      fetch: (input, init) => fetch(input, init),
+    });
+  });
 
   $effect(() => {
     if (notes.status !== 'loaded') return;
@@ -49,7 +57,7 @@
       ? ObjectiveNoteRows.groups({
           notes: notes.notes.map((note) => ({
             ...note,
-            isNew: seenAsNew.has(note.noteId),
+            isNew: note.isNew || seenAsNew.has(note.noteId),
           })),
           area,
           now,
