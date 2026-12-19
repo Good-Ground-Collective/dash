@@ -1,5 +1,3 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
-
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
@@ -43,7 +41,6 @@ import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/o
 import { OnboardingModule } from '#src/onboarding/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
 import { PresenceModule } from '#src/presence/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
@@ -52,20 +49,9 @@ import { RendererModule } from '#src/renderer/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/support/inventory-environment.ts';
+import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
-
-/** A database that has never been connected to: the modules only keep it until a request reaches a repository. */
-class UnconnectedDatabase implements Database {
-  readonly name = 'database';
-  readonly orm = drizzle.mock();
-
-  async check(): Promise<void> {}
-
-  async close(): Promise<void> {}
-
-  async migrate(): Promise<void> {}
-}
 
 /**
  * Every HTTP module `apps/mission-control/src/main.ts` serves, built the way it builds them, with
@@ -268,7 +254,7 @@ export class MissionControlHttpModules {
       auth,
       liveEvents,
     });
-    const memory = MemoryModule.on({ database, auth });
+    const memory = MemoryModule.on({ database, auth, liveEvents });
     const questions = QuestionsModule.on({
       database,
       auth,
@@ -310,7 +296,7 @@ export class MissionControlHttpModules {
         verdicts: questions.artifactVerdicts,
       }),
       memory,
-      MissionsModule.on({ database, auth, liveEvents }),
+      MissionsModule.on({ database, auth, liveEvents, memory }),
     ];
   }
 }

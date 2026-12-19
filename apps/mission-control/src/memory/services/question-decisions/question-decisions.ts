@@ -8,15 +8,18 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type {
   MissionNoteFields,
   QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
 import type { MissionNoteRepository } from '#src/memory/repositories/mission-notes/mission-note-repository.ts';
+import { MissionNoteUpdates } from '#src/memory/services/mission-note-updates/mission-note-updates.ts';
 import { TicketRef } from '#src/tickets/definitions/ticket-refs/ticket-ref.ts';
 
 const storedQuestionDecisionsPropsSchema = z.object({
   notes: z.custom<Pick<MissionNoteRepository, 'insertFromQuestion'>>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 type AskedPart = AgentQuestion['payload']['questions'][number];
@@ -33,12 +36,16 @@ export interface QuestionDecisions {
   }): Promise<void>;
 }
 
-/** Keeps the decisions the owner makes by answering questions in the notes of the mission. */
+/** Keeps the decisions the owner makes by answering questions in the notes of the mission, and announces `mission.notes-changed` to the owner for each one stored. A failed announcement is logged and never fails the decision. */
 export class StoredQuestionDecisions implements QuestionDecisions {
   private readonly notes: Pick<MissionNoteRepository, 'insertFromQuestion'>;
 
+  private readonly updates: MissionNoteUpdates;
+
   constructor(props: z.input<typeof storedQuestionDecisionsPropsSchema>) {
-    this.notes = storedQuestionDecisionsPropsSchema.parse(props).notes;
+    const parsed = storedQuestionDecisionsPropsSchema.parse(props);
+    this.notes = parsed.notes;
+    this.updates = new MissionNoteUpdates({ liveEvents: parsed.liveEvents });
   }
 
   async keepFromAnswer(props: {
@@ -89,7 +96,9 @@ export class StoredQuestionDecisions implements QuestionDecisions {
         questionIndex: index,
         writtenAt: new Date(),
       };
-      await this.notes.insertFromQuestion(draft);
+      if ((await this.notes.insertFromQuestion(draft)) !== null) {
+        this.updates.announce({ userId: props.ownerUserId, scope });
+      }
     }
   }
 

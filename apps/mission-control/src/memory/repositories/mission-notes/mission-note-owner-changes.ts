@@ -1,0 +1,77 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type {
+  MissionNoteFields,
+  MissionNoteRecord,
+} from '#src/memory/contracts/mission-note.ts';
+import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
+import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const drizzleMissionNoteOwnerChangesPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+/** The changes an owner makes to a note already stored: editing its fields and deleting it. */
+export class DrizzleMissionNoteOwnerChanges {
+  private readonly database: Database;
+
+  constructor(
+    props: z.input<typeof drizzleMissionNoteOwnerChangesPropsSchema>,
+  ) {
+    this.database =
+      drizzleMissionNoteOwnerChangesPropsSchema.parse(props).database;
+  }
+
+  async edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null> {
+    const [row] = await this.database.orm
+      .update(missionNoteTable)
+      .set({
+        fields: sql`${missionNoteTable.fields} || ${JSON.stringify(props.fields)}::jsonb`,
+        editedAt: props.editedAt,
+      })
+      .where(
+        and(
+          eq(missionNoteTable.ownerUserId, props.ownerUserId),
+          eq(missionNoteTable.id, props.id),
+        ),
+      )
+      .returning();
+    return row === undefined ? null : MissionNoteRows.record(row);
+  }
+
+  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [note] = await transaction
+        .select({ replacedBy: missionNoteTable.replacedBy })
+        .from(missionNoteTable)
+        .where(
+          and(
+            eq(missionNoteTable.ownerUserId, props.ownerUserId),
+            eq(missionNoteTable.id, props.id),
+          ),
+        )
+        .limit(1);
+      if (note === undefined) {
+        return false;
+      }
+
+      if (note.replacedBy !== null) {
+        await transaction
+          .update(missionNoteTable)
+          .set({ replacedBy: note.replacedBy })
+          .where(eq(missionNoteTable.replacedBy, props.id));
+      }
+      await transaction
+        .delete(missionNoteTable)
+        .where(eq(missionNoteTable.id, props.id));
+      return true;
+    });
+  }
+}

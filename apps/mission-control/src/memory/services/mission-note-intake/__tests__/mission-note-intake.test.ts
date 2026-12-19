@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { AgentCaller } from '#src/auth/contracts/service-account.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { FailingLiveEvents } from '#src/live/__tests__/support/failing-live-events.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import {
@@ -36,14 +39,20 @@ const deskBench: ServicePrincipal = {
 };
 
 let notes: InMemoryMissionNotes;
+let published: LiveEvent[];
+let liveEvents: InProcessLiveEvents;
 let intake: StoredMissionNoteIntake;
 let desk: DeskBenchAgent;
 
 beforeEach(() => {
   notes = new InMemoryMissionNotes();
+  published = [];
+  liveEvents = new InProcessLiveEvents();
+  liveEvents.subscribe((event) => published.push(event));
   intake = new StoredMissionNoteIntake({
     notes,
     principals: { find: async () => deskBench },
+    liveEvents,
   });
   desk = new DeskBenchAgent(intake);
 });
@@ -126,6 +135,56 @@ describe('StoredMissionNoteIntake filing a note', () => {
       outcome: 'duplicate',
       noteId: message.id,
     });
+  });
+});
+
+describe('StoredMissionNoteIntake announcing changed notes', () => {
+  it('announces the scope key to the owner for a stored note', async () => {
+    await desk.take(MissionNoteFixtures.decision());
+
+    expect(published).toEqual([
+      {
+        type: 'mission.notes-changed',
+        audience: { kind: 'person', userId: noteIds.ada },
+        data: { repository: 'example/widgets', kind: 'epic', id: '979' },
+      },
+    ]);
+  });
+
+  it('announces nothing for a note sent again', async () => {
+    const message = MissionNoteFixtures.decision();
+    await desk.take(message);
+    published.length = 0;
+
+    await desk.take(message);
+
+    expect(published).toEqual([]);
+  });
+
+  it('still stores the note and answers created when the live stream fails', async () => {
+    const failing = new FailingLiveEvents();
+    const brokenDesk = new DeskBenchAgent(
+      new StoredMissionNoteIntake({
+        notes,
+        principals: { find: async () => deskBench },
+        liveEvents: failing,
+      }),
+    );
+    const message = MissionNoteFixtures.decision();
+
+    const result = await brokenDesk.take(message);
+
+    expect(result).toEqual({ outcome: 'created', noteId: message.id });
+    expect(failing.attempts).toBe(1);
+    expect(notes.size()).toBe(1);
+  });
+
+  it('announces nothing for a refused note', async () => {
+    await desk.take(
+      MissionNoteFixtures.decision({ question: 'q'.repeat(501) }),
+    );
+
+    expect(published).toEqual([]);
   });
 });
 
@@ -233,6 +292,7 @@ describe('StoredMissionNoteIntake for a key that belongs to no person', () => {
     const orphan = new StoredMissionNoteIntake({
       notes,
       principals: { find: async () => null },
+      liveEvents,
     });
 
     await expect(

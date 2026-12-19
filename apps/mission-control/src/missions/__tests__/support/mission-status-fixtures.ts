@@ -32,6 +32,7 @@ export class MissionStatusFixtures {
       emittedAt?: string;
       repository?: string | null;
       scopeId?: string;
+      sessionId?: string;
       scopeKind?: 'epic' | 'initiative';
       title?: string;
     } = {},
@@ -48,7 +49,7 @@ export class MissionStatusFixtures {
       id: randomUUID(),
       emittedAt: changes.emittedAt ?? '2026-12-05T10:00:00Z',
       payload: {
-        sessionId: MissionStatusFixtures.SESSION,
+        sessionId: changes.sessionId ?? MissionStatusFixtures.SESSION,
         harness: 'claude-code',
         ...repository,
         scope: { kind: scopeKind, id: scopeId },

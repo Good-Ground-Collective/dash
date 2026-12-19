@@ -5,6 +5,7 @@ import {
 
 import type {
   MissionNoteDraft,
+  MissionNoteFields,
   MissionNoteKey,
   MissionNoteRecord,
   MissionNoteStoreResult,
@@ -77,6 +78,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
       questionId: null,
       questionIndex: null,
       writtenAt: draft.writtenAt,
+      receivedAt: new Date(),
       editedAt: null,
     };
     this.stored.set(note.id, note);
@@ -100,6 +102,7 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
       ...structuredClone(values),
       replacedBy: null,
       editedAt: null,
+      receivedAt: new Date(),
     };
     this.stored.set(note.id, note);
     return structuredClone(note);
@@ -123,6 +126,39 @@ export class InMemoryMissionNotes implements MissionNoteRepository {
           left.id.localeCompare(right.id),
       )
       .map((note) => structuredClone(note));
+  }
+
+  async listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+    return (await this.listForScope(key)).reverse();
+  }
+
+  async edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null> {
+    const note = this.stored.get(props.id);
+    if (note?.ownerUserId !== props.ownerUserId) {
+      return null;
+    }
+    note.fields = { ...note.fields, ...structuredClone(props.fields) };
+    note.editedAt = props.editedAt;
+    return structuredClone(note);
+  }
+
+  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+    const note = this.stored.get(props.id);
+    if (note?.ownerUserId !== props.ownerUserId) {
+      return false;
+    }
+    for (const other of this.stored.values()) {
+      if (other.replacedBy === note.id) {
+        other.replacedBy = note.replacedBy;
+      }
+    }
+    this.stored.delete(note.id);
+    return true;
   }
 
   async currentFor(props: {

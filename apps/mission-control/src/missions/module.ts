@@ -9,6 +9,7 @@ import {
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { MemoryModule } from '#src/memory/module.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { MissionReportRoutes } from '#src/missions/exposures/mission-report-routes/mission-report-routes.ts';
 import { MissionStopRoutes } from '#src/missions/exposures/mission-stop-routes/mission-stop-routes.ts';
@@ -36,7 +37,9 @@ import type { Database } from '#src/platform/services/database/database.ts';
 const missionsModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  statuses: z.custom<Pick<MissionStatusRepository, 'upsert' | 'latestFor'>>(),
+  statuses:
+    z.custom<Pick<MissionStatusRepository, 'upsert' | 'find' | 'latestFor'>>(),
+  resumes: z.custom<MemoryModule['resumes']>(),
   stops: z.custom<MissionStopRepository>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
@@ -46,7 +49,8 @@ const missionsModulePropsSchema = z.object({
 /**
  * Where missions stand: `POST /api/agents/:reporterName/missions` takes the `mission.status`
  * snapshot a forwarder carries from an orchestrating session, keeps the newest one per owner,
- * repository and scope, and announces `mission.updated` to the owner when it changes.
+ * repository and scope, and announces `mission.updated` to the owner when it changes. A report from
+ * another session than the kept one's also records a resume of its scope.
  * `GET /objectives/:id/mission` reads the latest snapshot over one of the signed-in person's
  * objectives, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which
  * the forwarder of the key that reported the mission collects from
@@ -61,6 +65,7 @@ export class MissionsModule implements HttpModule {
       authentication: props.authentication,
       ingest: new PublishingMissionReportIngest({
         statuses: props.statuses,
+        resumes: props.resumes,
         principals: props.principals,
         liveEvents: props.liveEvents,
       }),
@@ -103,12 +108,14 @@ export class MissionsModule implements HttpModule {
     database: Database;
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
+    memory: Pick<MemoryModule, 'resumes'>;
   }): MissionsModule {
     const { database } = props;
     return new MissionsModule({
       authentication: props.auth.agentAuthentication,
       identity: props.auth.identity,
       statuses: new DrizzleMissionStatusRepository({ database }),
+      resumes: props.memory.resumes,
       stops: new DrizzleMissionStopRepository({ database }),
       objectives: new DrizzleObjectiveRecordReader({ database }),
       principals: new DrizzleServicePrincipalRepository({ database }),

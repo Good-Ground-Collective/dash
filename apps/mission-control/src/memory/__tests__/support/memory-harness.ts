@@ -5,8 +5,10 @@ import {
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { MissionNoteDraft } from '#src/memory/contracts/mission-note.ts';
+import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { InMemoryMissionNotes } from '#src/memory/__tests__/support/in-memory-mission-notes.ts';
 import { MissionNoteFixtures } from '#src/memory/__tests__/support/mission-note-fixtures.ts';
 import { MemoryModule } from '#src/memory/module.ts';
@@ -107,8 +109,11 @@ export class MemoryHarness {
         new MemoryModule({
           authentication: accounts.auth.agentAuthentication,
           notes,
+          marks: new InMemoryMissionNoteMarks(),
           objectives: records,
           principals: props.principals ?? accounts.repository,
+          identity: accounts.auth.identity,
+          liveEvents: new InProcessLiveEvents(),
         }),
       ],
     }).build();

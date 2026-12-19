@@ -7,12 +7,14 @@ import { z } from 'zod';
 
 import type {
   MissionNoteDraft,
+  MissionNoteFields,
   MissionNoteKey,
   MissionNoteRecord,
   MissionNoteStoreResult,
   QuestionDecisionDraft,
 } from '#src/memory/contracts/mission-note.ts';
 import { MissionNoteInsertError } from '#src/memory/errors.ts';
+import { DrizzleMissionNoteOwnerChanges } from '#src/memory/repositories/mission-notes/mission-note-owner-changes.ts';
 import { MissionNoteRows } from '#src/memory/repositories/mission-notes/mission-note-rows.ts';
 import { missionNoteTable } from '#src/memory/repositories/mission-notes/mission-notes-table.ts';
 import type {
@@ -46,6 +48,17 @@ export interface MissionNoteRepository {
   }): Promise<MissionNoteRecord | null>;
   /** Every note filed under the key, replaced ones included, oldest first. */
   listForScope(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
+  /** Every note filed under the key, replaced ones included, newest first. */
+  listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]>;
+  /** Lays `fields` over the owner's note with this id, keeping the fields it does not name, and sets `editedAt`. Answers the changed note, or `null` when the owner has none with this id. The author stays. */
+  edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null>;
+  /** Deletes the owner's note with this id and answers whether there was one. A note it had replaced becomes current again, unless the deleted note was itself replaced, in which case that later note takes over. */
+  delete(props: { ownerUserId: string; id: string }): Promise<boolean>;
   /** The owner's current notes filed under any of `scopes`, newest first: those not replaced, leaving out problems marked fixed. */
   currentFor(props: {
     ownerUserId: string;
@@ -55,10 +68,14 @@ export interface MissionNoteRepository {
 
 export class DrizzleMissionNoteRepository implements MissionNoteRepository {
   private readonly database: Database;
+  private readonly ownerChanges: DrizzleMissionNoteOwnerChanges;
 
   constructor(props: z.input<typeof drizzleMissionNoteRepositoryPropsSchema>) {
     this.database =
       drizzleMissionNoteRepositoryPropsSchema.parse(props).database;
+    this.ownerChanges = new DrizzleMissionNoteOwnerChanges({
+      database: this.database,
+    });
   }
 
   async store(draft: MissionNoteDraft): Promise<MissionNoteStoreResult> {
@@ -117,7 +134,7 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
     const { replaces: _replaces, ...values } = draft;
     const [inserted] = await this.database.orm
       .insert(missionNoteTable)
-      .values({ ...values, replacedBy: null })
+      .values({ ...values, replacedBy: null, receivedAt: new Date() })
       .onConflictDoNothing()
       .returning();
     return inserted === undefined ? null : MissionNoteRows.record(inserted);
@@ -147,6 +164,28 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
       .where(DrizzleMissionNoteRepository.inScope(key))
       .orderBy(asc(missionNoteTable.writtenAt), asc(missionNoteTable.id));
     return rows.map((row) => MissionNoteRows.record(row));
+  }
+
+  async listNewestFirst(key: MissionNoteKey): Promise<MissionNoteRecord[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(missionNoteTable)
+      .where(DrizzleMissionNoteRepository.inScope(key))
+      .orderBy(desc(missionNoteTable.writtenAt), desc(missionNoteTable.id));
+    return rows.map((row) => MissionNoteRows.record(row));
+  }
+
+  async edit(props: {
+    ownerUserId: string;
+    id: string;
+    fields: MissionNoteFields;
+    editedAt: Date;
+  }): Promise<MissionNoteRecord | null> {
+    return this.ownerChanges.edit(props);
+  }
+
+  async delete(props: { ownerUserId: string; id: string }): Promise<boolean> {
+    return this.ownerChanges.delete(props);
   }
 
   async currentFor(props: {
@@ -255,7 +294,11 @@ export class DrizzleMissionNoteRepository implements MissionNoteRepository {
 
     const [inserted] = await transaction
       .insert(missionNoteTable)
-      .values({ ...draft, replacedBy: takesOver ? draft.id : null })
+      .values({
+        ...draft,
+        replacedBy: takesOver ? draft.id : null,
+        receivedAt: new Date(),
+      })
       .returning();
     if (inserted === undefined) {
       throw new MissionNoteInsertError();

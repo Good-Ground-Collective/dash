@@ -212,7 +212,7 @@ const artifacts = ArtifactsModule.on({
   liveEvents,
 });
 
-const memory = MemoryModule.on({ database, auth });
+const memory = MemoryModule.on({ database, auth, liveEvents });
 
 const questions = QuestionsModule.on({
   database,
@@ -284,7 +284,7 @@ const platform = new PlatformModule({
     questions,
     renderer,
     memory,
-    MissionsModule.on({ database, auth, liveEvents }),
+    MissionsModule.on({ database, auth, liveEvents, memory }),
   ],
   workflowModules: [
     agents,

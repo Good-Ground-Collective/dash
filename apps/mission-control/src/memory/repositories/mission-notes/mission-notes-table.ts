@@ -30,7 +30,8 @@ import type { MissionNoteFields } from '#src/memory/contracts/mission-note.ts';
  * repository when there is none. There is no foreign key to the objectives: they are replaced on
  * every sync and hold tracker ids, so a reader matches the objective by that key when it reads.
  * `replaced_by` is the note that took the place of this one. A scope has one current handoff, and
- * `question_id` with `question_index` is unique when set.
+ * `question_id` with `question_index` is unique when set. `written_at` is the agent's clock and
+ * `received_at` is when Mission Control took the note in.
  */
 export const missionNoteTable = pgTable(
   'mission_note',
@@ -57,6 +58,9 @@ export const missionNoteTable = pgTable(
     questionId: uuid('question_id'),
     questionIndex: integer('question_index'),
     writtenAt: timestamp('written_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     editedAt: timestamp('edited_at', { withTimezone: true }),
   },
   (table) => [
