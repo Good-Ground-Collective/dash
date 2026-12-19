@@ -9,6 +9,7 @@ import {
   PluginLauncherSandbox,
   pluginRoot,
 } from '#src/__tests__/support/plugin-launcher-sandbox.js';
+import { DashHeartbeatsPlugin } from '#src/__tests__/support/dash-heartbeats-plugin/dash-heartbeats-plugin.js';
 import { hookCommands } from '#src/contracts/hook-event.js';
 
 const hooksFileSchema = z.object({
@@ -24,65 +25,13 @@ const hooksFileSchema = z.object({
             args: z.array(z.string()),
             timeout: z.number(),
             async: z.boolean().optional(),
+            if: z.string().optional(),
           }),
         ),
       }),
     ),
   ),
 });
-
-const versionSchema = z
-  .string()
-  .regex(/^\d+\.\d+\.\d+$/)
-  .transform((version) => version.split('.').map(Number));
-
-const pluginManifestSchema = z.object({ version: versionSchema });
-
-const pluginPackageSchema = z.object({
-  dependencies: z.object({
-    '@good-ground-collective/dash-hooks': z
-      .string()
-      .regex(/^\^\d+\.\d+\.\d+$/)
-      .transform((range) => range.slice(1))
-      .pipe(versionSchema),
-  }),
-});
-
-/**
- * The dash-heartbeats plugin's own version and the dash-hooks version it pins. Claude Code keeps
- * an installed plugin on its cached copy until `plugin.json`'s version changes, so a raised pin
- * only reaches users alongside a version bump.
- */
-class DashHeartbeatsPlugin {
-  static readonly DIRECTORY = new URL(
-    '../../../../../plugins/dash-heartbeats/',
-    import.meta.url,
-  );
-
-  static async version(): Promise<number[]> {
-    const manifest = await DashHeartbeatsPlugin.read(
-      '.claude-plugin/plugin.json',
-      pluginManifestSchema,
-    );
-    return manifest.version;
-  }
-
-  static async pinnedHooksVersion(): Promise<number[]> {
-    const pkg = await DashHeartbeatsPlugin.read(
-      'package.json',
-      pluginPackageSchema,
-    );
-    return pkg.dependencies['@good-ground-collective/dash-hooks'];
-  }
-
-  private static async read<T extends z.ZodType>(
-    file: string,
-    schema: T,
-  ): Promise<z.output<T>> {
-    const url = new URL(file, DashHeartbeatsPlugin.DIRECTORY);
-    return schema.parse(JSON.parse(await readFile(url, 'utf8')));
-  }
-}
 
 const claudeCodeCommands = Object.entries(hookCommands);
 
@@ -118,12 +67,24 @@ class Registrations {
     );
   }
 
+  /** The handler the `mission-memory` subcommand runs, which is registered on top of the one per event. */
+  static isMissionMemory(handler: { args: string[] }): boolean {
+    return handler.args.join(' ') === 'mission-memory';
+  }
+
   /** Each registered event with its matcher and the dash-hooks subcommand it runs. */
   static async read(file: URL): Promise<{
     command: string;
     entries: string[];
     invocations: { command: string; args: string[] }[];
     handlers: Map<string, { timeout: number; async: boolean }>;
+    missionMemory: {
+      event: string;
+      matcher: string;
+      if: string | undefined;
+      async: boolean;
+      timeout: number;
+    }[];
   }> {
     const { hooks } = hooksFileSchema.parse(
       JSON.parse(await readFile(file, 'utf8')),
@@ -143,12 +104,24 @@ class Registrations {
         ...new Set(handlers.map(({ handler }) => handler.command)),
       ].join(','),
       entries: handlers
+        .filter(({ handler }) => !Registrations.isMissionMemory(handler))
         .map(
           ({ event, matcher, handler }) =>
             `${event} ${matcher} ${handler.args.join(' ')}`,
         )
         .sort(),
-      invocations: handlers.map(({ handler }) => handler),
+      invocations: handlers
+        .map(({ handler }) => handler)
+        .filter((handler) => !Registrations.isMissionMemory(handler)),
+      missionMemory: handlers
+        .filter(({ handler }) => Registrations.isMissionMemory(handler))
+        .map(({ event, matcher, handler }) => ({
+          event,
+          matcher,
+          if: handler.if,
+          async: handler.async === true,
+          timeout: handler.timeout,
+        })),
       handlers: new Map(
         handlers.map(({ handler }) => [
           handler.args.join(' '),
@@ -264,6 +237,23 @@ describe('Claude Code permission request registration', () => {
     (_name, { handlers }) => {
       expect(handlers.get('post-tool-use')?.async).toBe(true);
       expect(handlers.get('post-tool-use-failure')?.async).toBe(true);
+    },
+  );
+});
+
+describe('mission memory hook registration', () => {
+  it.each(registrations)(
+    'runs mission-memory synchronously after a Bash command that mentions flight-rules, in %s',
+    (_name, { missionMemory }) => {
+      expect(missionMemory).toEqual([
+        {
+          event: 'PostToolUse',
+          matcher: 'Bash',
+          if: 'Bash(*flight-rules*)',
+          async: false,
+          timeout: 10,
+        },
+      ]);
     },
   );
 });

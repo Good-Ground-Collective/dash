@@ -61,6 +61,18 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/dash-hooks.sh",
+            "args": ["mission-memory"],
+            "if": "Bash(*flight-rules*)",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
