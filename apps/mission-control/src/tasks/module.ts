@@ -1,7 +1,10 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -26,9 +29,11 @@ import {
   EndingTaskSweep,
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
 
 const tasksModulePropsSchema = z.object({
+  authentication: z.custom<AgentAuthentication>(),
   queue: z.custom<TaskQueue>(),
   benchQueue: z.custom<BenchTaskQueue>(),
   sweep: z.custom<TaskSweep>(),
@@ -51,7 +56,13 @@ export class TasksModule implements HttpModule, WorkflowModule {
     this.benchQueue = props.benchQueue;
     this.changes = props.changes;
     this.workflows = new DbosTaskSweepWorkflows({ sweep: props.sweep });
-    this.plugin = async () => {};
+    const benchRoutes = new BenchTaskRoutes({
+      authentication: props.authentication,
+      queue: props.benchQueue,
+    });
+    this.plugin = async (app) => {
+      benchRoutes.register(app);
+    };
   }
 
   registerWorkflows(): void {
@@ -62,17 +73,23 @@ export class TasksModule implements HttpModule, WorkflowModule {
     await this.workflows.activate();
   }
 
-  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, and benches are read from their service accounts. */
-  static on(props: { database: Database }): TasksModule {
-    const { database } = props;
+  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `authentication` checks, and `sessionQuestions` closes the prompts of a task that ended. */
+  static on(props: {
+    database: Database;
+    authentication: AgentAuthentication;
+    sessionQuestions: SessionQuestions;
+  }): TasksModule {
+    const { database, authentication, sessionQuestions } = props;
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
+    changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
     return new TasksModule({
+      authentication,
       queue: new OwnedTaskQueue({
         benches: new PrincipalOwnedTaskBenches({
           principals,

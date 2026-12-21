@@ -193,6 +193,7 @@ export class InMemoryTasks implements TaskRepository {
     found.answer = props.answer ?? null;
     found.costUsd = props.costUsd ?? null;
     found.numTurns = props.numTurns ?? null;
+    found.sessionId = props.sessionId ?? found.sessionId;
     found.questionId = null;
     found.leaseExpiresAt = null;
     return { kind: 'ended', task: structuredClone(found), transitioned: true };

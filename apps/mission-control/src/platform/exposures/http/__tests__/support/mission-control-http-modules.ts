@@ -85,6 +85,10 @@ export class MissionControlHttpModules {
     database: this.database,
   });
   private readonly liveEvents = new InProcessLiveEvents();
+  private readonly sessionQuestions = StoredSessionQuestions.on({
+    database: this.database,
+    liveEvents: this.liveEvents,
+  });
   private readonly githubFeed = new GithubFeedModule({
     registry: this.integrations.registry,
     identity: this.auth.identity,
@@ -173,10 +177,7 @@ export class MissionControlHttpModules {
     liveEvents: this.liveEvents,
     principals: this.servicePrincipals,
     summaries: this.summaries.requests,
-    sessionQuestions: StoredSessionQuestions.on({
-      database: this.database,
-      liveEvents: this.liveEvents,
-    }),
+    sessionQuestions: this.sessionQuestions,
   });
   private readonly benches = new BenchesModule({
     authentication: this.auth.agentAuthentication,
@@ -294,7 +295,11 @@ export class MissionControlHttpModules {
         verdicts: this.questions.artifactVerdicts,
       }),
       memory: this.memory,
-      tasks: TasksModule.on({ database: this.database }),
+      tasks: TasksModule.on({
+        database: this.database,
+        authentication: this.auth.agentAuthentication,
+        sessionQuestions: this.sessionQuestions,
+      }),
     });
   }
 

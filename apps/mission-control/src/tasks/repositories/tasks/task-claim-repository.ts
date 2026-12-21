@@ -202,6 +202,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           answer: props.answer ?? null,
           costUsd: props.costUsd ?? null,
           numTurns: props.numTurns ?? null,
+          sessionId: props.sessionId ?? current.sessionId,
           questionId: null,
           leaseExpiresAt: null,
         })

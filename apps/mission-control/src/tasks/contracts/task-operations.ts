@@ -34,6 +34,7 @@ export interface TaskFinishProps {
   taskId: string;
   claimId: string;
   outcome: TaskOutcome;
+  sessionId?: string;
   failure?: { code: string; message: string };
   artifact?: { id: string; version: number };
   answer?: string;
