@@ -10,7 +10,7 @@
     refusal = null,
   }: {
     benches: TaskBenchChoices | null;
-    /** The bench of the thread's latest task, which a follow-up starts on. */
+    /** Preselected in the bench choice: where the thread's latest task ran. */
     sameBenchId: string | null;
     refusal?: TaskFormOutcome | null;
   } = $props();

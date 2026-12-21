@@ -18,7 +18,7 @@ export const thread = {
 };
 
 /** One page load, with Mission Control answering each path from `answers` and the person signed in unless `signedOut`. */
-export class Visit {
+export class TaskVisit {
   readonly asked: string[] = [];
 
   constructor(

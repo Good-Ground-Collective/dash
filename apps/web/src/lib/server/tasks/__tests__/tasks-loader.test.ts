@@ -5,7 +5,7 @@ import {
   benchId,
   thread,
   threadId,
-  Visit,
+  TaskVisit,
 } from '#lib/server/tasks/__tests__/support/task-visit.ts';
 import { MissionControlTasksLoader } from '#lib/server/tasks/tasks-loader.ts';
 
@@ -19,7 +19,7 @@ describe('MissionControlTasksLoader', () => {
   const loader = new MissionControlTasksLoader({ apiBaseUrl });
 
   it('lists open threads with the benches and the default bench', async () => {
-    const visit = new Visit({
+    const visit = new TaskVisit({
       path: '/tasks',
       answers: {
         ...benches,
@@ -44,7 +44,7 @@ describe('MissionControlTasksLoader', () => {
   });
 
   it('lists the answered threads when the Answered filter is on', async () => {
-    const visit = new Visit({
+    const visit = new TaskVisit({
       path: '/tasks?status=answered',
       answers: {
         ...benches,
@@ -65,7 +65,7 @@ describe('MissionControlTasksLoader', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const data = await loader.load(
-      new Visit({ path: '/tasks', answers: benches }).event,
+      new TaskVisit({ path: '/tasks', answers: benches }).event,
     );
 
     expect(data.threads).toEqual({ status: 'failed' });
@@ -74,7 +74,7 @@ describe('MissionControlTasksLoader', () => {
   it('sends a signed-out visitor to sign in', async () => {
     await expect(
       loader.load(
-        new Visit({ path: '/tasks', answers: {}, signedOut: true }).event,
+        new TaskVisit({ path: '/tasks', answers: {}, signedOut: true }).event,
       ),
     ).rejects.toMatchObject({ status: 303 });
   });

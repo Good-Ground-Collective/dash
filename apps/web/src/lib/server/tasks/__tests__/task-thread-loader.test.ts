@@ -4,7 +4,7 @@ import {
   benches,
   thread,
   threadId,
-  Visit,
+  TaskVisit,
 } from '#lib/server/tasks/__tests__/support/task-visit.ts';
 import { MissionControlTaskThreadLoader } from '#lib/server/tasks/task-thread-loader.ts';
 
@@ -14,7 +14,7 @@ describe('MissionControlTaskThreadLoader', () => {
   const loader = new MissionControlTaskThreadLoader({ apiBaseUrl });
 
   it('reads the thread with its tasks and the benches', async () => {
-    const visit = new Visit({
+    const visit = new TaskVisit({
       path: `/tasks/${threadId}`,
       answers: {
         ...benches,
@@ -32,7 +32,7 @@ describe('MissionControlTaskThreadLoader', () => {
   });
 
   it('answers 404 for a thread that is not the person’s', async () => {
-    const visit = new Visit({
+    const visit = new TaskVisit({
       path: `/tasks/${threadId}`,
       answers: {
         ...benches,

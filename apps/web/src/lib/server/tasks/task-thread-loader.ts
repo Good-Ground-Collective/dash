@@ -1,6 +1,6 @@
 import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
-import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
+import { HttpTasks, type TaskClient } from '#lib/api/tasks/http-tasks.ts';
 import type { ThreadDetail } from '#lib/api/tasks/task-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
@@ -71,7 +71,7 @@ export class MissionControlTaskThreadLoader implements TaskThreadLoader {
   };
 
   private async thread(props: {
-    client: HttpTasks;
+    client: TaskClient;
     threadId: string;
   }): Promise<TaskThreadState> {
     try {

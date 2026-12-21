@@ -13,16 +13,10 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
 
 /** How the Tasks pages word what Mission Control reports about a task. */
 export class TaskWording {
-  /** A sentence for why a task failed, from the reason Mission Control stored. */
-  static failureReason(code: string | null): string {
-    if (code === null) return 'Failed';
-    return failureReasons.get(code) ?? 'Failed';
-  }
-
   /** “Failed: Ran past 30 minutes”, or just “Failed” when the reason has no wording. */
   static failedLabel(code: string | null): string {
     const reason = TaskWording.failureReason(code);
-    return reason === 'Failed' ? reason : `Failed: ${reason}`;
+    return reason === null ? 'Failed' : `Failed: ${reason}`;
   }
 
   /** “Waiting for Studio Mac”: a queued task whose bench is offline. */
@@ -44,5 +38,10 @@ export class TaskWording {
   /** A time as UTC, such as “Jan 5, 2026, 3:04 PM UTC”. */
   static time(iso: string): string {
     return `${dateTime.format(new Date(iso))} UTC`;
+  }
+
+  private static failureReason(code: string | null): string | null {
+    if (code === null) return null;
+    return failureReasons.get(code) ?? null;
   }
 }

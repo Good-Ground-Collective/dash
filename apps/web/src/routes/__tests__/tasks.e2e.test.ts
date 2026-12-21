@@ -241,14 +241,18 @@ test('following up adds a task, cancelling ends it, and retrying queues it again
 test('a cancel that Mission Control refuses says why on that task', async () => {
   await Tasks.openThread(atticThread);
   const task = Tasks.task('attic bench');
-  await page.route(/\?(%2F|\/)cancel/u, async (route) => {
-    await Tasks.advanceLatest('done');
-    await route.continue();
-  });
+  await page.route(
+    /\?(%2F|\/)cancel/u,
+    async (route) => {
+      await Tasks.advanceLatest('done');
+      await route.continue();
+    },
+    { times: 1 },
+  );
 
   await task.getByRole('button', { name: 'Cancel' }).click();
 
-  await expect(task.getByRole('alert')).toBeVisible();
+  await expect(task.getByRole('alert')).toContainText('already ended');
 });
 
 test('marking answered closes the thread, and a follow-up reopens it', async () => {

@@ -1,6 +1,6 @@
 import { redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
-import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
+import { HttpTasks, type TaskClient } from '#lib/api/tasks/http-tasks.ts';
 import type {
   ThreadStatus,
   ThreadSummary,
@@ -70,7 +70,7 @@ export class MissionControlTasksLoader implements TasksLoader {
   };
 
   private async threads(props: {
-    client: HttpTasks;
+    client: TaskClient;
     showing: ThreadStatus;
   }): Promise<ThreadListState> {
     try {
