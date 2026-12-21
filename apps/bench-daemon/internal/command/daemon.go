@@ -164,8 +164,9 @@ type Daemon struct {
 	HarnessUpdater *harnessupdate.Updater
 
 	// Toolchain records and rechecks the Node, claude and git that tasks need.
-	// Install checks them before it installs the service. A nil Toolchain means
-	// the daemon checks nothing and reports no tasks field.
+	// Install checks them before it installs the service. A nil Toolchain makes
+	// install check nothing and status print no Tasks line. The tasks field of
+	// bench.info comes from Host.Tasks, which is set separately.
 	Toolchain *toolchain.Checker
 
 	restart func()

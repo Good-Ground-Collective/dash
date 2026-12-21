@@ -67,7 +67,6 @@ type Status struct {
 // Problem is one tool that is missing or too old, with a sentence that says how
 // to fix it.
 type Problem struct {
-	Tool    string
 	Message string
 }
 
@@ -80,10 +79,6 @@ type Runner interface {
 	// Run runs the program, which may be an absolute path, and answers what it
 	// printed.
 	Run(ctx context.Context, program string, args ...string) (string, error)
-
-	// WithDirs answers a Runner that searches dirs before any directory this
-	// one searches, and puts them first on the PATH of what it runs.
-	WithDirs(dirs ...string) Runner
 }
 
 type minimum struct {
@@ -117,6 +112,21 @@ func ParseVersion(printed string) (string, error) {
 		return "", fmt.Errorf("no version in %q", strings.TrimSpace(printed))
 	}
 	return found, nil
+}
+
+// outlivingPath follows path through its symlinks when it runs through one of
+// fnm's per-shell directories, which fnm removes when the shell ends, to the
+// version directory fnm keeps. Any other path is kept as found, so Homebrew's
+// bin/node is not pinned to a Cellar path that changes on every upgrade.
+func outlivingPath(path string) string {
+	if !slices.Contains(strings.Split(path, string(filepath.Separator)), "fnm_multishells") {
+		return path
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	return resolved
 }
 
 func (m minimum) allows(version string) bool {
@@ -155,18 +165,19 @@ func Resolve(ctx context.Context, runner Runner, now time.Time) (Record, []Probl
 	record := Record{Tasks: true, CheckedAt: now}
 	var problems []Problem
 	for _, need := range requirements() {
-		path, err := runner.Locate(need.program)
+		found, err := runner.Locate(need.program)
 		if err != nil {
-			problems = append(problems, Problem{Tool: need.name, Message: fmt.Sprintf("%s is missing: %s, or run install with --no-tasks", need.name, need.fix)})
+			problems = append(problems, Problem{Message: fmt.Sprintf("%s is missing: %s, or run install with --no-tasks", need.name, need.fix)})
 			continue
 		}
+		path := outlivingPath(found)
 		version, err := need.readVersion(ctx, runner, path)
 		if err != nil {
-			problems = append(problems, Problem{Tool: need.name, Message: fmt.Sprintf("%s at %s printed no version (%v): %s, or run install with --no-tasks", need.name, path, err, need.fix)})
+			problems = append(problems, Problem{Message: fmt.Sprintf("%s at %s printed no version (%v): %s, or run install with --no-tasks", need.name, path, err, need.fix)})
 			continue
 		}
 		if need.tooOld(version) {
-			problems = append(problems, Problem{Tool: need.name, Message: fmt.Sprintf("%s %s is too old: %s, or run install with --no-tasks", need.name, version, need.fix)})
+			problems = append(problems, Problem{Message: fmt.Sprintf("%s %s is too old: %s, or run install with --no-tasks", need.name, version, need.fix)})
 			continue
 		}
 		*need.tool(&record) = Tool{Path: path, Version: version}
@@ -175,14 +186,14 @@ func Resolve(ctx context.Context, runner Runner, now time.Time) (Record, []Probl
 }
 
 // Recheck confirms that every tool in record is still where it was and still
-// runs at a version that is good enough, and says why not when one is not. A
+// runs at a version that is good enough, and says why not when one is not. It
+// expects runner to put record.Dirs() first on the PATH of what it runs. A
 // record made with --no-tasks is never ready.
 func Recheck(ctx context.Context, runner Runner, record Record) Status {
 	if !record.Tasks {
 		return Status{Reason: "Tasks are turned off on this bench (installed with --no-tasks)", Record: record}
 	}
 
-	runner = runner.WithDirs(record.Dirs()...)
 	current := record
 	var reasons []string
 	for _, need := range requirements() {

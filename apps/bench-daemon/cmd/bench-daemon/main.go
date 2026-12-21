@@ -77,7 +77,13 @@ func run(ctx context.Context) error {
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
-	tasksReader := toolchain.Checker{Store: toolchain.NewStore(configDir), Runner: harnessRunner}
+	tasksReader := toolchain.Checker{
+		Store:  toolchain.NewStore(configDir),
+		Runner: harnessRunner,
+		RunnerWith: func(dirs []string) toolchain.Runner {
+			return harnessRunner.WithDirs(dirs...)
+		},
+	}
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(configDir),

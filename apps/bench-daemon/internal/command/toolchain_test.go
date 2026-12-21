@@ -1,7 +1,6 @@
 package command_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,54 +8,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/command"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain/toolchaintest"
 )
-
-var errNoSuchTool = errors.New("no such tool")
-
-type fakeTools struct {
-	paths    map[string]string
-	versions map[string]string
-}
-
-func (f fakeTools) Locate(program string) (string, error) {
-	if path, ok := f.paths[program]; ok {
-		return path, nil
-	}
-	return "", errNoSuchTool
-}
-
-func (f fakeTools) WithDirs(...string) toolchain.Runner { return f }
-
-func (f fakeTools) Run(_ context.Context, program string, _ ...string) (string, error) {
-	if printed, ok := f.versions[program]; ok {
-		return printed, nil
-	}
-	return "", errNoSuchTool
-}
-
-func toolsOnPath(t *testing.T, versions map[string]string) fakeTools {
-	t.Helper()
-	dir := t.TempDir()
-	tools := fakeTools{paths: map[string]string{}, versions: map[string]string{}}
-	for program, printed := range versions {
-		path := filepath.Join(dir, program)
-		if err := os.WriteFile(path, nil, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		tools.paths[program] = path
-		tools.versions[path] = printed
-	}
-	return tools
-}
 
 func allTools() map[string]string {
 	return map[string]string{"node": "v24.15.0", "claude": "2.1.0 (Claude Code)", "git": "git version 2.50.1 (Apple Git-155)"}
 }
 
-func pairedWithTools(t *testing.T, tools fakeTools) bench {
+func pairedWithTools(t *testing.T, tools toolchaintest.Runner) bench {
 	t.Helper()
 	server := newServer(t, dashtest.Options{})
 	b := newBench(t, server)
@@ -69,7 +34,7 @@ func pairedWithTools(t *testing.T, tools fakeTools) bench {
 }
 
 func TestInstallRecordsTheToolchainAndInstalls(t *testing.T) {
-	tools := toolsOnPath(t, allTools())
+	tools := toolchaintest.Installed(t, allTools())
 	b := pairedWithTools(t, tools)
 
 	if err := b.daemon.Execute(t.Context(), []string{"install"}); err != nil {
@@ -80,10 +45,14 @@ func TestInstallRecordsTheToolchainAndInstalls(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() failed: %v", err)
 	}
-	if !record.Tasks || record.Node.Path != tools.paths["node"] || record.Node.Version != "24.15.0" ||
-		record.Claude.Path != tools.paths["claude"] || record.Claude.Version != "2.1.0" ||
-		record.Git.Path != tools.paths["git"] || record.Git.Version != "2.50.1" {
-		t.Errorf("recorded toolchain = %+v, want the three tools' absolute paths and versions", record)
+	want := toolchain.Record{
+		Tasks:  true,
+		Node:   toolchain.Tool{Path: tools.Paths["node"], Version: "24.15.0"},
+		Claude: toolchain.Tool{Path: tools.Paths["claude"], Version: "2.1.0"},
+		Git:    toolchain.Tool{Path: tools.Paths["git"], Version: "2.50.1"},
+	}
+	if diff := cmp.Diff(want, record, cmpopts.IgnoreFields(toolchain.Record{}, "CheckedAt")); diff != "" {
+		t.Errorf("recorded toolchain (-want +got):\n%s", diff)
 	}
 	if !b.daemon.Service.Installed() {
 		t.Error("install did not write the service file")
@@ -91,7 +60,7 @@ func TestInstallRecordsTheToolchainAndInstalls(t *testing.T) {
 }
 
 func TestInstallStampsTheToolchainWithTheDaemonClock(t *testing.T) {
-	b := pairedWithTools(t, toolsOnPath(t, allTools()))
+	b := pairedWithTools(t, toolchaintest.Installed(t, allTools()))
 	fixed := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	b.daemon.Clock = func() time.Time { return fixed }
 
@@ -109,7 +78,7 @@ func TestInstallStampsTheToolchainWithTheDaemonClock(t *testing.T) {
 }
 
 func TestInstallFailsNamingEachMissingToolBeforeInstalling(t *testing.T) {
-	b := pairedWithTools(t, toolsOnPath(t, map[string]string{"git": "git version 2.50.1"}))
+	b := pairedWithTools(t, toolchaintest.Installed(t, map[string]string{"git": "git version 2.50.1"}))
 
 	err := b.daemon.Execute(t.Context(), []string{"install"})
 
@@ -139,7 +108,7 @@ func TestInstallFailsForOldNodeAndGitNamingTheVersions(t *testing.T) {
 	versions := allTools()
 	versions["node"] = "v18.20.1"
 	versions["git"] = "git version 2.16.0"
-	b := pairedWithTools(t, toolsOnPath(t, versions))
+	b := pairedWithTools(t, toolchaintest.Installed(t, versions))
 
 	err := b.daemon.Execute(t.Context(), []string{"install"})
 
@@ -155,7 +124,7 @@ func TestInstallFailsForOldNodeAndGitNamingTheVersions(t *testing.T) {
 }
 
 func TestInstallDryRunReportsMissingToolsAndWritesNothing(t *testing.T) {
-	b := pairedWithTools(t, toolsOnPath(t, map[string]string{}))
+	b := pairedWithTools(t, toolchaintest.Installed(t, map[string]string{}))
 
 	err := b.daemon.Execute(t.Context(), []string{"install", "--dry-run"})
 
@@ -168,7 +137,7 @@ func TestInstallDryRunReportsMissingToolsAndWritesNothing(t *testing.T) {
 }
 
 func TestInstallDryRunWithToolsRecordsNothing(t *testing.T) {
-	b := pairedWithTools(t, toolsOnPath(t, allTools()))
+	b := pairedWithTools(t, toolchaintest.Installed(t, allTools()))
 
 	if err := b.daemon.Execute(t.Context(), []string{"install", "--dry-run"}); err != nil {
 		t.Fatalf("Execute(install --dry-run) failed: %v", err)
@@ -183,7 +152,7 @@ func TestInstallDryRunWithToolsRecordsNothing(t *testing.T) {
 }
 
 func TestInstallWithNoTasksSkipsTheCheckAndRecordsTasksFalse(t *testing.T) {
-	b := pairedWithTools(t, toolsOnPath(t, map[string]string{}))
+	b := pairedWithTools(t, toolchaintest.Installed(t, map[string]string{}))
 
 	if err := b.daemon.Execute(t.Context(), []string{"install", "--no-tasks"}); err != nil {
 		t.Fatalf("Execute(install --no-tasks) failed: %v", err)
@@ -202,7 +171,7 @@ func TestInstallWithNoTasksSkipsTheCheckAndRecordsTasksFalse(t *testing.T) {
 }
 
 func TestStatusPrintsTheTasksLine(t *testing.T) {
-	tools := toolsOnPath(t, allTools())
+	tools := toolchaintest.Installed(t, allTools())
 	b := pairedWithTools(t, tools)
 	if err := b.daemon.Execute(t.Context(), []string{"install"}); err != nil {
 		t.Fatalf("Execute(install) failed: %v", err)
@@ -213,7 +182,7 @@ func TestStatusPrintsTheTasksLine(t *testing.T) {
 		t.Errorf("Status() output = %q, want Tasks: ready", b.out.String())
 	}
 
-	if err := os.Remove(tools.paths["node"]); err != nil {
+	if err := os.Remove(tools.Paths["node"]); err != nil {
 		t.Fatal(err)
 	}
 	b.out.Reset()

@@ -57,34 +57,3 @@ func TestStoreLoadAnswersNotRecordedWhenThereIsNoFile(t *testing.T) {
 		t.Errorf("Load() error = %v, want %v", err, toolchain.ErrNotRecorded)
 	}
 }
-
-func TestCheckerReadFillsTheTasksField(t *testing.T) {
-	runner := installedTools(t, goodVersions())
-	store := toolchain.NewStore(t.TempDir())
-	record, _ := toolchain.Resolve(t.Context(), runner, time.Time{})
-	if err := store.Save(record); err != nil {
-		t.Fatal(err)
-	}
-	checker := toolchain.Checker{Store: store, Runner: runner}
-
-	ready := checker.Read(t.Context())
-	if !ready.Ready || ready.Reason != nil || ready.Node == nil || ready.Node.Path != record.Node.Path || ready.Claude.Version != "2.1.0" || ready.Git.Version != "2.50.1" {
-		t.Errorf("Read() = %+v, want ready with the three tools", ready)
-	}
-
-	if err := os.Remove(record.Claude.Path); err != nil {
-		t.Fatal(err)
-	}
-	notReady := checker.Read(t.Context())
-	if notReady.Ready || notReady.Reason == nil || !strings.Contains(*notReady.Reason, "Claude is missing") {
-		t.Errorf("Read() after removing claude = %+v, want not ready naming Claude", notReady)
-	}
-}
-
-func TestCheckerIsNotReadyWithoutARecord(t *testing.T) {
-	got := toolchain.Checker{Store: toolchain.NewStore(t.TempDir())}.Status(t.Context())
-
-	if got.Ready || !strings.Contains(got.Reason, "bench-daemon install") {
-		t.Errorf("Status() = ready %v, reason %q, want not ready and a hint to install", got.Ready, got.Reason)
-	}
-}

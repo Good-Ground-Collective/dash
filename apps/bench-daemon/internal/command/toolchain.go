@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
@@ -27,22 +28,26 @@ func (d *Daemon) recordToolchain(ctx context.Context, installer *service.Install
 		return nil
 	}
 	if noTasks {
-		return d.keepToolchain(toolchain.Record{Tasks: false}, dryRun, "Tasks are off: this bench only sends heartbeats")
+		return d.keepToolchain(installer, toolchain.Record{Tasks: false}, dryRun, "Tasks are off: this bench only sends heartbeats")
 	}
 
 	record, problems := toolchain.Resolve(ctx, d.Toolchain.Runner, d.now().UTC())
 	if len(problems) > 0 {
 		return d.toolchainError(installer, problems)
 	}
-	return d.keepToolchain(record, dryRun, fmt.Sprintf("Found node %s, claude %s and git %s", record.Node.Version, record.Claude.Version, record.Git.Version))
+	return d.keepToolchain(installer, record, dryRun, fmt.Sprintf("Found node %s, claude %s and git %s", record.Node.Version, record.Claude.Version, record.Git.Version))
 }
 
-func (d *Daemon) keepToolchain(record toolchain.Record, dryRun bool, found string) error {
+func (d *Daemon) keepToolchain(installer *service.Installer, record toolchain.Record, dryRun bool, found string) error {
 	if dryRun {
 		d.say("%s. Would write %s.", found, d.Toolchain.Store.Path)
 		return nil
 	}
+	created := missingDirectories(filepath.Dir(d.Toolchain.Store.Path))
 	if err := d.Toolchain.Store.Save(record); err != nil {
+		return fmt.Errorf("record the toolchain: %w", err)
+	}
+	if err := installer.HandToUser(false, append(created, d.Toolchain.Store.Path)...); err != nil {
 		return fmt.Errorf("record the toolchain: %w", err)
 	}
 	d.say("%s. Wrote %s.", found, d.Toolchain.Store.Path)
