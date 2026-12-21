@@ -1,14 +1,14 @@
 import pg from 'pg';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { DrizzleDeviceTokenRepository } from '#src/auth/repositories/device-tokens/device-token-repository.ts';
+import { deviceTokenTable } from '#src/auth/repositories/device-tokens/device-tokens-table.ts';
 import {
   adaId,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { DrizzleDeviceTokenRepository } from '#src/auth/repositories/device-tokens/device-token-repository.ts';
-import { deviceTokenTable } from '#src/auth/repositories/device-tokens/device-tokens-table.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side

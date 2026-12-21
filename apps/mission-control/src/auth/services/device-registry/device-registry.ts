@@ -25,6 +25,8 @@ const secretLength = 40;
 const identifyingCharacters = 6;
 const touchIntervalMilliseconds = 60 * 1000;
 
+const deviceIdSchema = z.string().uuid();
+
 const registryPropsSchema = z.object({
   tokens: z.custom<DeviceTokenRepository>(),
   now: z
@@ -110,6 +112,9 @@ export class StoredDeviceRegistry implements DeviceRegistry {
     personId: string;
     deviceId: string;
   }): Promise<boolean> {
+    if (!deviceIdSchema.safeParse(props.deviceId).success) {
+      return false;
+    }
     return this.tokens.deleteOwn({
       userId: props.personId,
       id: props.deviceId,

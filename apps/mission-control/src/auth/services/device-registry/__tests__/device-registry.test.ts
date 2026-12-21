@@ -110,4 +110,13 @@ describe('StoredDeviceRegistry.listFor and revoke', () => {
     ).resolves.toBe(true);
     await expect(registry.verify({ token: issued.token })).resolves.toBeNull();
   });
+
+  it('answers false for a device id that is not a uuid without asking the repository', async () => {
+    await registry.issue({ personId: adaId, name: 'phone', platform: 'ios' });
+
+    await expect(
+      registry.revoke({ personId: adaId, deviceId: 'not-a-uuid' }),
+    ).resolves.toBe(false);
+    expect(tokens.rows).toHaveLength(1);
+  });
 });
