@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { InMemoryDeviceTokens } from '#src/auth/__tests__/support/in-memory-device-tokens.ts';
+import { InMemoryDeviceTokenRepository } from '#src/auth/__tests__/support/in-memory-device-token-repository.ts';
 import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
   adaId,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
-let tokens: InMemoryDeviceTokens;
+let tokens: InMemoryDeviceTokenRepository;
 let clock: Date;
 let registry: StoredDeviceRegistry;
 
 beforeEach(() => {
-  tokens = new InMemoryDeviceTokens();
+  tokens = new InMemoryDeviceTokenRepository();
   clock = new Date('2026-03-01T12:00:00Z');
   registry = new StoredDeviceRegistry({ tokens, now: () => clock });
 });

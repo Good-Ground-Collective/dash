@@ -30,6 +30,14 @@ export class ServicePrincipalNotStoredError extends Error {
   }
 }
 
+export class DeviceTokenNotStoredError extends Error {
+  override name = 'DeviceTokenNotStoredError';
+
+  constructor() {
+    super('Insert into device_token returned no row');
+  }
+}
+
 export class SetupClosedError extends APIError {
   override name = 'SetupClosedError';
 

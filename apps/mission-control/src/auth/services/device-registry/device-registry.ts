@@ -32,7 +32,9 @@ const registryPropsSchema = z.object({
   now: z
     .custom<() => Date>()
     .default(() => () => new Date())
-    .describe('The clock, injected so tests control the touch window.'),
+    .describe(
+      'The time source for last_used_at and the one-minute touch window.',
+    ),
 });
 
 export interface DeviceRegistry {
@@ -85,18 +87,21 @@ export class StoredDeviceRegistry implements DeviceRegistry {
     if (!props.token.startsWith(tokenPrefix)) {
       return null;
     }
+
     const record = await this.tokens.findByHash({
       tokenHash: this.hash(props.token),
     });
     if (record === null) {
       return null;
     }
+
     const at = this.now();
     await this.tokens.touch({
       id: record.id,
       at,
       olderThan: new Date(at.getTime() - touchIntervalMilliseconds),
     });
+
     return verifiedDeviceSchema.parse({
       deviceId: record.id,
       personId: record.userId,

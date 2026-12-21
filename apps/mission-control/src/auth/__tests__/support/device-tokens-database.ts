@@ -32,6 +32,7 @@ export class DeviceTokensDatabase {
     const orm = this.database.orm;
     await orm.delete(deviceTokenTable);
     await orm.delete(userTable);
+
     await orm.insert(userTable).values([
       {
         id: adaId,

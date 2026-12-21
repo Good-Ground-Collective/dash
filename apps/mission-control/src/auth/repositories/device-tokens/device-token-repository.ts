@@ -2,6 +2,7 @@ import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { DevicePlatform } from '#src/auth/contracts/device-token.ts';
+import { DeviceTokenNotStoredError } from '#src/auth/errors.ts';
 import { deviceTokenTable } from '#src/auth/repositories/device-tokens/device-tokens-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -59,7 +60,7 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
       .values(props)
       .returning();
     if (row === undefined) {
-      throw new TypeError('The device token was not stored');
+      throw new DeviceTokenNotStoredError();
     }
     return row;
   }

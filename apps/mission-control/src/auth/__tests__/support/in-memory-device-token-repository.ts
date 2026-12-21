@@ -7,7 +7,7 @@ import type {
 } from '#src/auth/repositories/device-tokens/device-token-repository.ts';
 
 /** Device tokens in memory, refusing a repeated hash as the unique index does. */
-export class InMemoryDeviceTokens implements DeviceTokenRepository {
+export class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
   readonly rows: DeviceTokenRecord[] = [];
 
   async insert(props: {
@@ -55,7 +55,11 @@ export class InMemoryDeviceTokens implements DeviceTokenRepository {
   async listFor(props: { userId: string }): Promise<DeviceTokenRecord[]> {
     return this.rows
       .filter((row) => row.userId === props.userId)
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      .sort(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id),
+      );
   }
 
   async deleteOwn(props: { userId: string; id: string }): Promise<boolean> {
