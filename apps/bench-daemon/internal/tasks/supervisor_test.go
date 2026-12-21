@@ -3,6 +3,7 @@ package tasks_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,6 +68,23 @@ type spyLink struct {
 	offerAll []string
 	refuse   map[string]bool
 	kind     string
+	earlier  []standards.TaskAssignedV1PayloadEarlierElem
+
+	failWaitingUpdate bool
+}
+
+func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
+	l.mu.Lock()
+	fail := l.failWaitingUpdate && message.Payload.State == "waiting-on-you"
+	if fail {
+		l.failWaitingUpdate = false
+	}
+	l.mu.Unlock()
+
+	if fail {
+		return dash.TaskLease{}, errors.New("Dash is out of reach")
+	}
+	return l.Link.ReportTaskUpdate(ctx, message)
 }
 
 func (l *spyLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
@@ -90,6 +108,7 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	l.claims = append(l.claims, taskID)
 	refused := l.refuse[taskID]
 	kind := l.kind
+	earlier := l.earlier
 	l.mu.Unlock()
 
 	if refused {
@@ -98,6 +117,9 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	assigned, err := l.Link.ClaimTask(ctx, taskID)
 	if kind != "" {
 		assigned.Payload.Kind = kind
+	}
+	if earlier != nil {
+		assigned.Payload.Earlier = earlier
 	}
 	return assigned, err
 }
@@ -606,5 +628,49 @@ func TestSupervisorStopsRunnersWhenItIsStoppedAndReportsNothing(t *testing.T) {
 	}
 	if !b.workspaces.wasReleased(taskID) {
 		t.Errorf("workspace of %s was not released", taskID)
+	}
+}
+
+func TestSupervisorSendsTheWaitingStateAgainAfterAFailedUpdate(t *testing.T) {
+	b := newBench(t, "waiting-for-cancel")
+	b.link.failWaitingUpdate = true
+	b.server.QueueTask("May I?")
+	b.start()
+
+	waitFor(t, "the waiting update to arrive again", func() bool {
+		for _, message := range b.updates() {
+			if message.Payload.State == "waiting-on-you" {
+				return true
+			}
+		}
+		return false
+	})
+
+	type update struct {
+		State      string
+		QuestionID string
+		Seq        int
+	}
+	var got []update
+	previous := 0
+	for _, message := range b.updates() {
+		payload := message.Payload
+		one := update{State: payload.State, Seq: *payload.Seq}
+		if payload.QuestionID != nil {
+			one.QuestionID = *payload.QuestionID
+		}
+		if one.Seq <= previous {
+			t.Errorf("update seq %d follows %d, want it to increase", one.Seq, previous)
+		}
+		previous = one.Seq
+		got = append(got, one)
+	}
+
+	want := []update{
+		{State: "running", Seq: 1},
+		{State: "waiting-on-you", QuestionID: "question-1", Seq: 3},
+	}
+	if len(got) < len(want) || got[0] != want[0] || got[1].State != want[1].State || got[1].QuestionID != want[1].QuestionID || got[1].Seq <= 2 {
+		t.Errorf("updates = %+v, want a running update then waiting-on-you for question-1 with a seq above 2", got)
 	}
 }

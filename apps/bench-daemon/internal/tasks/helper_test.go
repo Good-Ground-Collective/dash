@@ -26,6 +26,12 @@ func runHelper(behaviour string) int {
 
 	out := os.Getenv(outputVariable)
 	taskID := os.Getenv("DASH_TASK_ID")
+	if behaviour == "deaf" {
+		// Never reads stdin, so a long enough start line fills the pipe.
+		keep(out, "pid-"+taskID+".txt", fmt.Sprint(os.Getpid()))
+		time.Sleep(time.Hour)
+		return 0
+	}
 	stdin := bufio.NewReader(os.Stdin)
 
 	start, _ := stdin.ReadString('\n')
@@ -55,6 +61,10 @@ func runHelper(behaviour string) int {
 		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
 		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
 		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "waiting-for-cancel":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		return waitForCancel(stdin, out, taskID)
 	case "failed":
 		line(`{"type":"result","outcome":"failed","failureCode":"plugin_error","errors":["plugin broken-one failed to load"],"durationMs":10}`)
 		return 1

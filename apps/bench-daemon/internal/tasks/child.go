@@ -3,6 +3,7 @@ package tasks
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -14,6 +15,7 @@ const (
 	maxLineBytes   = 1 << 20
 	stderrTailSize = 8 << 10
 	pipeDelay      = 2 * time.Second
+	outboxSize     = 4
 )
 
 // lineEvent is one line of the runner's stdout, decoded, or why it could not be.
@@ -31,6 +33,12 @@ type child struct {
 	lines  chan lineEvent
 	exited chan struct{}
 
+	// outbox holds the lines waiting to be written. One writer goroutine owns
+	// stdin, so a runner that does not read it never holds up the caller of
+	// send. closing stops the writer.
+	outbox  chan []byte
+	closing chan struct{}
+
 	waitErr error
 	workers sync.WaitGroup
 }
@@ -42,6 +50,9 @@ func startChild(node, script, dir string, env []string) (*child, error) {
 		cmd:    exec.Command(node, script),
 		lines:  make(chan lineEvent),
 		exited: make(chan struct{}),
+
+		outbox:  make(chan []byte, outboxSize),
+		closing: make(chan struct{}),
 	}
 	c.cmd.Dir = dir
 	c.cmd.Env = env
@@ -68,6 +79,7 @@ func startChild(node, script, dir string, env []string) (*child, error) {
 		_ = written.Close()
 		close(c.exited)
 	})
+	c.workers.Go(c.writeLines)
 	c.workers.Go(func() {
 		defer close(c.lines)
 		c.readLines(stdout)
@@ -93,16 +105,34 @@ func (c *child) readLines(stdout io.Reader) {
 	_, _ = io.Copy(io.Discard, stdout)
 }
 
-// send writes one protocol line to the runner's stdin.
+// send queues one protocol line for the runner's stdin and never waits for the
+// runner to read it.
 func (c *child) send(line any) error {
 	encoded, err := json.Marshal(line)
 	if err != nil {
 		return fmt.Errorf("encode a runner line: %w", err)
 	}
-	if _, err := c.stdin.Write(append(encoded, '\n')); err != nil {
-		return fmt.Errorf("write to the runner: %w", err)
+	select {
+	case c.outbox <- append(encoded, '\n'):
+		return nil
+	default:
+		return errors.New("queue a line for the runner: too many lines waiting")
 	}
-	return nil
+}
+
+// writeLines writes the queued lines to stdin until the child is closed or a
+// write fails, which means the runner is gone or its input was closed.
+func (c *child) writeLines() {
+	for {
+		select {
+		case encoded := <-c.outbox:
+			if _, err := c.stdin.Write(encoded); err != nil {
+				return
+			}
+		case <-c.closing:
+			return
+		}
+	}
 }
 
 // kill kills the runner and everything it started.
@@ -114,8 +144,9 @@ func (c *child) kill() error {
 // runner left running.
 func (c *child) wait() error {
 	<-c.exited
-	c.workers.Wait()
+	close(c.closing)
 	_ = c.stdin.Close()
+	c.workers.Wait()
 	return c.kill()
 }
 

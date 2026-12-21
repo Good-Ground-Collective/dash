@@ -39,6 +39,7 @@ type taskRun struct {
 	startedAt  time.Time
 
 	seq       int
+	unsent    *unsentUpdate
 	sessionID string
 	artifact  *artifactLine
 	result    *resultLine
@@ -49,6 +50,13 @@ type taskRun struct {
 	leaseLost      bool
 	timedOut       bool
 	shutDown       bool
+}
+
+// unsentUpdate is the latest state Dash has not yet been told, because the call
+// that carried it failed. The next renewal sends it again.
+type unsentUpdate struct {
+	state      string
+	questionID *string
 }
 
 // runTask runs one claimed task to its end and reports it, unless the lease was
@@ -193,6 +201,10 @@ func (t *taskRun) supervise(ctx context.Context, runner *child) {
 			}
 			t.handle(ctx, runner, event)
 		case <-renewal.C:
+			if unsent := t.unsent; unsent != nil {
+				t.update(ctx, runner, unsent.state, unsent.questionID)
+				continue
+			}
 			lease, err := t.callLease(ctx, func(call context.Context) (dash.TaskLease, error) {
 				return s.Link.RenewTaskLease(call, t.assigned.TaskID, t.assigned.ClaimID)
 			})
@@ -295,6 +307,11 @@ func (t *taskRun) update(ctx context.Context, runner *child, state string, quest
 	lease, err := t.callLease(ctx, func(call context.Context) (dash.TaskLease, error) {
 		return t.supervisor.Link.ReportTaskUpdate(call, message)
 	})
+	if err != nil && !errors.Is(err, dash.ErrTaskLeaseLost) {
+		t.unsent = &unsentUpdate{state: state, questionID: questionID}
+	} else {
+		t.unsent = nil
+	}
 	t.noteLease(runner, lease, err)
 }
 
