@@ -1,0 +1,69 @@
+import { z } from 'zod';
+
+/** Where a research task stands. "Waiting for a bench" is not a state: it is a `queued` task whose bench is offline. */
+export const taskStates = [
+  'queued',
+  'running',
+  'waiting_on_you',
+  'done',
+  'failed',
+  'cancelled',
+] as const;
+
+export const taskStateSchema = z.enum(taskStates);
+
+export type TaskState = z.infer<typeof taskStateSchema>;
+
+/** The states a task is in until it ends. */
+export const openTaskStates = [
+  'queued',
+  'running',
+  'waiting_on_you',
+] as const satisfies readonly TaskState[];
+
+/** The states in which a bench holds the task and takes one of its slots, so a task waiting on a prompt still counts. */
+export const heldTaskStates = [
+  'running',
+  'waiting_on_you',
+] as const satisfies readonly TaskState[];
+
+/** How a bench ends a task it held. */
+export const taskOutcomes = [
+  'done',
+  'failed',
+  'cancelled',
+] as const satisfies readonly TaskState[];
+
+export const taskOutcomeSchema = z.enum(taskOutcomes);
+
+export type TaskOutcome = z.infer<typeof taskOutcomeSchema>;
+
+/** Why a task began: asked fresh, a follow-up to an earlier answer, or a retry of a failed run. */
+export const taskOrigins = ['new', 'follow_up', 'retry'] as const;
+
+export const taskOriginSchema = z.enum(taskOrigins);
+
+export type TaskOrigin = z.infer<typeof taskOriginSchema>;
+
+/** A question's thread is open until the owner marks it answered. A follow-up reopens it. */
+export const threadStatuses = ['open', 'answered'] as const;
+
+export const threadStatusSchema = z.enum(threadStatuses);
+
+export type ThreadStatus = z.infer<typeof threadStatusSchema>;
+
+/** What a thread can be linked to. */
+export const threadScopeKinds = ['initiative', 'epic'] as const;
+
+export const threadScopeKindSchema = z.enum(threadScopeKinds);
+
+export type ThreadScopeKind = z.infer<typeof threadScopeKindSchema>;
+
+/** The reasons Mission Control itself gives for failing a task. A bench may also send any other code of its own as free text. */
+export const taskFailureReasons = [
+  'bench_lost',
+  'time_limit',
+  'bench_removed',
+] as const;
+
+export type TaskFailureReason = (typeof taskFailureReasons)[number];

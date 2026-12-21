@@ -1,0 +1,137 @@
+import { eq } from 'drizzle-orm';
+import pg from 'pg';
+import { z } from 'zod';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
+import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
+import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';
+import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+
+const tasksDatabasePropsSchema = z.object({ url: z.url() });
+
+/**
+ * A migrated database of its own on the test Postgres, so test files running side by side never reset each other's rows. After each reset it holds Ada with two benches and Grace with one, and no threads, tasks or settings.
+ */
+export class TasksDatabase implements TaskWorld {
+  readonly database: PostgresDatabase;
+  readonly threads: DrizzleResearchThreadRepository;
+  readonly tasks: DrizzleTaskRepository;
+  readonly settings: DrizzleTaskSettingsRepository;
+
+  private constructor(props: z.input<typeof tasksDatabasePropsSchema>) {
+    const parsed = tasksDatabasePropsSchema.parse(props);
+    this.database = new PostgresDatabase({
+      url: parsed.url,
+      queryTimeoutMilliseconds: 0,
+    });
+    this.threads = new DrizzleResearchThreadRepository({
+      database: this.database,
+    });
+    this.tasks = new DrizzleTaskRepository({ database: this.database });
+    this.settings = new DrizzleTaskSettingsRepository({
+      database: this.database,
+    });
+  }
+
+  async removeBench(benchId: string): Promise<void> {
+    await this.database.orm
+      .delete(serviceProfileTable)
+      .where(eq(serviceProfileTable.principalId, benchId));
+  }
+
+  /** Removes the person's benches first, because a person with benches cannot be deleted. */
+  async removeUser(userId: string): Promise<void> {
+    await this.database.orm
+      .delete(serviceProfileTable)
+      .where(eq(serviceProfileTable.ownerUserId, userId));
+    await this.database.orm.delete(userTable).where(eq(userTable.id, userId));
+  }
+
+  async reset(): Promise<void> {
+    const orm = this.database.orm;
+    await orm.delete(taskTable);
+    await orm.delete(researchThreadTable);
+    await orm.delete(taskSettingsTable);
+    await orm.delete(serviceProfileTable);
+    await orm.delete(userTable);
+    await orm.insert(userTable).values([
+      { id: taskIds.ada, name: 'Ada', email: 'ada@example.com' },
+      { id: taskIds.grace, name: 'Grace', email: 'grace@example.com' },
+      {
+        id: taskIds.deskBench,
+        name: 'Desk bench',
+        email: 'desk-bench@example.com',
+      },
+      {
+        id: taskIds.spareBench,
+        name: 'Spare bench',
+        email: 'spare-bench@example.com',
+      },
+      {
+        id: taskIds.graceBench,
+        name: 'Grace bench',
+        email: 'grace-bench@example.com',
+      },
+    ]);
+    await orm.insert(serviceProfileTable).values([
+      {
+        principalId: taskIds.deskBench,
+        ownerUserId: taskIds.ada,
+        benchId: 'desk-bench',
+        description: 'The desk machine',
+      },
+      {
+        principalId: taskIds.spareBench,
+        ownerUserId: taskIds.ada,
+        benchId: 'spare-bench',
+        description: 'Another desk',
+      },
+      {
+        principalId: taskIds.graceBench,
+        ownerUserId: taskIds.grace,
+        benchId: 'grace-bench',
+        description: 'Grace’s desk',
+      },
+    ]);
+  }
+
+  async close(): Promise<void> {
+    await this.database.close();
+  }
+
+  /** Creates `name` on the server at `serverUrl` when it is missing, and migrates it. */
+  static async open(props: {
+    serverUrl: string;
+    name: string;
+  }): Promise<TasksDatabase> {
+    const server = new pg.Client({ connectionString: props.serverUrl });
+    await server.connect();
+    try {
+      const existing = await server.query(
+        'select 1 from pg_database where datname = $1',
+        [props.name],
+      );
+      if (existing.rowCount === 0) {
+        await server.query(`create database "${props.name}"`);
+      }
+    } finally {
+      await server.end();
+    }
+
+    const url = new URL(props.serverUrl);
+    url.pathname = `/${props.name}`;
+    const opened = new TasksDatabase({ url: url.toString() });
+    await opened.database.migrate({
+      migrationsFolder: MigrationsFolder.path(),
+    });
+    return opened;
+  }
+}

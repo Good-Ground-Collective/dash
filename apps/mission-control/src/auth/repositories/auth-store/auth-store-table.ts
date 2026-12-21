@@ -261,6 +261,7 @@ export const deviceCodeTable = pgTable(
     scope: text('scope'),
     benchId: text('bench_id'),
     harnessUpdate: boolean('harness_update').notNull().default(false),
+    tasks: boolean('tasks').notNull().default(false),
   },
   (table) => [
     uniqueIndex('device_code_device_code_idx').on(table.deviceCode),

@@ -1,0 +1,68 @@
+import type {
+  ResearchThread,
+  Task,
+  TaskSettings,
+} from '#src/tasks/contracts/task.ts';
+import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
+import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
+import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
+import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+
+/** The task repositories in memory, with the cascades the database applies when a bench or a person is deleted. */
+export class InMemoryTaskWorld implements TaskWorld {
+  readonly threads: InMemoryResearchThreads;
+  readonly tasks: InMemoryTasks;
+  readonly settings: InMemoryTaskSettings;
+
+  private readonly threadRows = new Map<string, ResearchThread>();
+  private readonly taskRows = new Map<string, Task>();
+  private readonly settingRows = new Map<string, TaskSettings>();
+  private readonly benchOwners = new Map(taskBenchOwners);
+
+  constructor() {
+    this.threads = new InMemoryResearchThreads({ stored: this.threadRows });
+    this.tasks = new InMemoryTasks({
+      stored: this.taskRows,
+      threads: this.threadRows,
+      benchOwners: this.benchOwners,
+    });
+    this.settings = new InMemoryTaskSettings({
+      stored: this.settingRows,
+      benchOwners: this.benchOwners,
+    });
+  }
+
+  async removeBench(benchId: string): Promise<void> {
+    this.benchOwners.delete(benchId);
+    for (const task of this.taskRows.values()) {
+      if (task.benchId === benchId) {
+        task.benchId = null;
+      }
+    }
+    for (const settings of this.settingRows.values()) {
+      if (settings.defaultBenchId === benchId) {
+        settings.defaultBenchId = null;
+      }
+    }
+  }
+
+  async removeUser(userId: string): Promise<void> {
+    for (const [benchId, ownerId] of this.benchOwners) {
+      if (ownerId === userId) {
+        this.benchOwners.delete(benchId);
+      }
+    }
+    for (const [id, thread] of this.threadRows) {
+      if (thread.ownerUserId === userId) {
+        this.threadRows.delete(id);
+      }
+    }
+    for (const [id, task] of this.taskRows) {
+      if (task.ownerUserId === userId || !this.threadRows.has(task.threadId)) {
+        this.taskRows.delete(id);
+      }
+    }
+    this.settingRows.delete(userId);
+  }
+}
