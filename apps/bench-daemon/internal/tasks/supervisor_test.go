@@ -1,9 +1,11 @@
 package tasks_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,14 +72,16 @@ type spyLink struct {
 	kind     string
 	earlier  []standards.TaskAssignedV1PayloadEarlierElem
 
-	failWaitingUpdate bool
+	waitingUpdateFailures int
+	resultFailures        int
+	renewals              int
 }
 
 func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
 	l.mu.Lock()
-	fail := l.failWaitingUpdate && message.Payload.State == "waiting-on-you"
+	fail := l.waitingUpdateFailures > 0 && message.Payload.State == "waiting-on-you"
 	if fail {
-		l.failWaitingUpdate = false
+		l.waitingUpdateFailures--
 	}
 	l.mu.Unlock()
 
@@ -85,6 +89,33 @@ func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUp
 		return dash.TaskLease{}, errors.New("Dash is out of reach")
 	}
 	return l.Link.ReportTaskUpdate(ctx, message)
+}
+
+func (l *spyLink) ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error {
+	l.mu.Lock()
+	fail := l.resultFailures > 0
+	if fail {
+		l.resultFailures--
+	}
+	l.mu.Unlock()
+
+	if fail {
+		return errors.New("Dash is out of reach")
+	}
+	return l.Link.ReportTaskResult(ctx, message)
+}
+
+func (l *spyLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
+	l.mu.Lock()
+	l.renewals++
+	l.mu.Unlock()
+	return l.Link.RenewTaskLease(ctx, taskID, claimID)
+}
+
+func (l *spyLink) renewed() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.renewals
 }
 
 func (l *spyLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
@@ -162,18 +193,69 @@ func (e staticEnv) Environment(context.Context) (tasks.Environment, error) {
 	return e.environment, nil
 }
 
+type failingEnv struct{ err error }
+
+func (e failingEnv) Environment(context.Context) (tasks.Environment, error) {
+	return tasks.Environment{}, e.err
+}
+
+type failingWorkspaces struct{ err error }
+
+func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (string, error) {
+	return "", w.err
+}
+
+func (failingWorkspaces) Release(string) error { return nil }
+
+type syncBuffer struct {
+	mu      sync.Mutex
+	content bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.content.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.content.String()
+}
+
 type watchedWorkspaces struct {
 	*tasks.TempWorkspaces
+
+	prepareDelay time.Duration
+	releaseErr   error
 
 	mu       sync.Mutex
 	released []string
 }
 
-func (w *watchedWorkspaces) Release(taskID string) {
-	w.TempWorkspaces.Release(taskID)
+func (w *watchedWorkspaces) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
+	if !sleepFor(ctx, w.prepareDelay) {
+		return "", ctx.Err()
+	}
+	return w.TempWorkspaces.Prepare(ctx, task)
+}
+
+func (w *watchedWorkspaces) Release(taskID string) error {
+	err := w.TempWorkspaces.Release(taskID)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.released = append(w.released, taskID)
+	return errors.Join(err, w.releaseErr)
+}
+
+func sleepFor(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
 }
 
 func (w *watchedWorkspaces) wasReleased(taskID string) bool {
@@ -190,6 +272,7 @@ type bench struct {
 	runner     *helperRunner
 	workspaces *watchedWorkspaces
 	out        string
+	output     *syncBuffer
 	supervisor *tasks.Supervisor
 }
 
@@ -209,11 +292,13 @@ func newBench(t *testing.T, behaviour string) *bench {
 		runner:     &helperRunner{behaviour: behaviour},
 		workspaces: &watchedWorkspaces{TempWorkspaces: &tasks.TempWorkspaces{Root: t.TempDir()}},
 		out:        t.TempDir(),
+		output:     &syncBuffer{},
 	}
 	b.supervisor = &tasks.Supervisor{
 		Link:       b.link,
 		Runner:     b.runner,
 		Workspaces: b.workspaces,
+		Out:        b.output,
 		Env: staticEnv{tasks.Environment{
 			ClaudePath:      "/tools/claude",
 			ToolDirs:        []string{"/tools/node", "/tools/git"},
@@ -389,10 +474,12 @@ func TestSupervisorWritesTheStartLineFirst(t *testing.T) {
 		"INHERITED":         "yes",
 		"PATH":              "/tools/node" + string(os.PathListSeparator) + "/tools/git" + string(os.PathListSeparator) + "/usr/bin",
 	}
-	for name, value := range want {
-		if env[name] != value {
-			t.Errorf("runner environment %s = %q, want %q", name, env[name], value)
-		}
+	got := map[string]string{}
+	for name := range want {
+		got[name] = env[name]
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("runner environment differs (-want +got):\n%s", diff)
 	}
 	if filepath.Base(start.CWD) != filepath.Base(env["cwd"]) || !filepath.IsAbs(start.CWD) {
 		t.Errorf("start cwd = %q, runner cwd = %q, want the same absolute folder", start.CWD, env["cwd"])
@@ -633,44 +720,157 @@ func TestSupervisorStopsRunnersWhenItIsStoppedAndReportsNothing(t *testing.T) {
 
 func TestSupervisorSendsTheWaitingStateAgainAfterAFailedUpdate(t *testing.T) {
 	b := newBench(t, "waiting-for-cancel")
-	b.link.failWaitingUpdate = true
+	b.link.waitingUpdateFailures = 1
 	b.server.QueueTask("May I?")
 	b.start()
 
 	waitFor(t, "the waiting update to arrive again", func() bool {
-		for _, message := range b.updates() {
-			if message.Payload.State == "waiting-on-you" {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(b.updates(), func(message standards.TaskUpdateV1) bool {
+			return message.Payload.State == "waiting-on-you"
+		})
 	})
 
 	type update struct {
 		State      string
 		QuestionID string
-		Seq        int
 	}
 	var got []update
 	previous := 0
 	for _, message := range b.updates() {
 		payload := message.Payload
-		one := update{State: payload.State, Seq: *payload.Seq}
+		if payload.Seq == nil {
+			t.Fatalf("update %+v has no seq", payload)
+		}
+		if *payload.Seq <= previous {
+			t.Errorf("update seq %d follows %d, want it to increase", *payload.Seq, previous)
+		}
+		previous = *payload.Seq
+
+		one := update{State: payload.State}
 		if payload.QuestionID != nil {
 			one.QuestionID = *payload.QuestionID
 		}
-		if one.Seq <= previous {
-			t.Errorf("update seq %d follows %d, want it to increase", one.Seq, previous)
-		}
-		previous = one.Seq
 		got = append(got, one)
 	}
 
 	want := []update{
-		{State: "running", Seq: 1},
-		{State: "waiting-on-you", QuestionID: "question-1", Seq: 3},
+		{State: "running"},
+		{State: "waiting-on-you", QuestionID: "question-1"},
 	}
-	if len(got) < len(want) || got[0] != want[0] || got[1].State != want[1].State || got[1].QuestionID != want[1].QuestionID || got[1].Seq <= 2 {
-		t.Errorf("updates = %+v, want a running update then waiting-on-you for question-1 with a seq above 2", got)
+	if len(got) < len(want) {
+		t.Fatalf("updates = %+v, want a running update then waiting-on-you for question-1", got)
 	}
+	if diff := cmp.Diff(want, got[:len(want)]); diff != "" {
+		t.Errorf("updates differ (-want +got):\n%s", diff)
+	}
+	if previous <= len(want) {
+		t.Errorf("last update seq = %d, want it above %d, as the retry takes a new seq", previous, len(want))
+	}
+}
+
+func TestSupervisorReportsTasksItCannotStart(t *testing.T) {
+	cases := []struct {
+		name     string
+		prepare  func(b *bench)
+		wantCode string
+	}{
+		{
+			name: "the toolchain is missing",
+			prepare: func(b *bench) {
+				b.supervisor.Env = failingEnv{err: errors.New("node is not installed")}
+			},
+			wantCode: "toolchain_missing",
+		},
+		{
+			name: "there is no clone of the repository",
+			prepare: func(b *bench) {
+				b.supervisor.Workspaces = failingWorkspaces{err: tasks.ErrNoClone}
+			},
+			wantCode: "no_clone",
+		},
+		{
+			name: "the folder cannot be made",
+			prepare: func(b *bench) {
+				b.supervisor.Workspaces = failingWorkspaces{err: errors.New("the disk is full")}
+			},
+			wantCode: "runner_error",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBench(t, "done")
+			tc.prepare(b)
+			b.server.QueueTask("Can you start?")
+			b.start()
+
+			got := b.waitForResult().Payload
+			if got.Outcome != standards.TaskResultV1PayloadOutcomeFailed || got.Failure == nil || got.Failure.Code != tc.wantCode {
+				t.Errorf("result = %q %+v, want failed %s", got.Outcome, got.Failure, tc.wantCode)
+			}
+			if started := b.runner.started(); started != 0 {
+				t.Errorf("started %d runners, want 0", started)
+			}
+		})
+	}
+}
+
+func TestSupervisorDeliversAResultAfterTransientFailures(t *testing.T) {
+	b := newBench(t, "done")
+	b.link.resultFailures = 2
+	b.server.QueueTask("Is Dash there?")
+	b.start()
+
+	got := b.waitForResult().Payload
+	if got.Outcome != standards.TaskResultV1PayloadOutcomeDone {
+		t.Errorf("outcome = %q, want done", got.Outcome)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if results := b.server.TaskResults(); len(results) != 1 {
+		t.Errorf("Dash received %d results, want 1", len(results))
+	}
+}
+
+func TestSupervisorKeepsTheLeaseWhenAnUpdateKeepsFailing(t *testing.T) {
+	b := newBench(t, "waiting-for-cancel")
+	b.link.waitingUpdateFailures = math.MaxInt
+	taskID := b.server.QueueTask("May I?")
+	b.start()
+
+	b.file("start-" + taskID + ".json")
+	waitFor(t, "the lease to be renewed again and again", func() bool { return b.link.renewed() >= 3 })
+
+	if _, err := os.Stat(filepath.Join(b.out, "cancel-"+taskID+".json")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the runner was told to stop (stat error %v), want it left running with its lease", err)
+	}
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("reported %d results, want 0 while the task runs", len(results))
+	}
+}
+
+func TestSupervisorTimesTheLimitFromTheClaim(t *testing.T) {
+	b := newBench(t, "wait-for-cancel")
+	b.workspaces.prepareDelay = 800 * time.Millisecond
+	b.supervisor.TimeLimit = 800 * time.Millisecond
+	b.supervisor.LimitGrace = 400 * time.Millisecond
+	b.server.QueueTask("slow to start")
+	b.start()
+
+	got := b.waitForResult().Payload
+	if got.Failure == nil || got.Failure.Code != "time_limit" {
+		t.Fatalf("result = %q %+v, want failed time_limit", got.Outcome, got.Failure)
+	}
+	if took, most := got.EndedAt.Sub(got.StartedAt), 1600*time.Millisecond; took >= most {
+		t.Errorf("the task ended %s after its claim, want under %s as the limit counts from the claim", took, most)
+	}
+}
+
+func TestSupervisorSaysWhenAWorkspaceCannotBeRemoved(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.releaseErr = errors.New("the folder is in use")
+	taskID := b.server.QueueTask("Why is the sky blue?")
+	b.start()
+	b.waitForResult()
+
+	want := "task " + taskID + ": the folder is in use"
+	waitFor(t, "the release failure to be said", func() bool { return strings.Contains(b.output.String(), want) })
 }

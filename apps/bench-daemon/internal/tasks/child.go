@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"sync"
 	"time"
 )
@@ -158,7 +159,7 @@ type tailBuffer struct {
 func (b *tailBuffer) Write(p []byte) (int, error) {
 	b.data = append(b.data, p...)
 	if extra := len(b.data) - stderrTailSize; extra > 0 {
-		b.data = append(b.data[:0], b.data[extra:]...)
+		b.data = slices.Delete(b.data, 0, extra)
 	}
 	return len(p), nil
 }

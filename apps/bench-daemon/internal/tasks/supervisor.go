@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -101,8 +102,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 	var tasks sync.WaitGroup
 	defer tasks.Wait()
 
-	failures := 0
-	refused := false
+	var state askState
 	for {
 		wait := s.pollEvery()
 
@@ -110,39 +110,57 @@ func (s *Supervisor) Run(ctx context.Context) {
 		case ctx.Err() != nil:
 			return
 		case errors.Is(err, dash.ErrTasksNotPermitted):
-			if !refused {
-				s.say("Dash does not let this bench run tasks, asking again later: %v", err)
-			}
 			s.setReason(NotPermittedReason)
-			refused = true
-			failures = 0
-			wait = s.refusedPoll()
+			wait = s.noteRefusal(&state, "Dash does not let this bench run tasks, asking again later", err)
 		case errors.Is(err, dash.ErrKeyRejected):
-			if !refused {
-				s.say("Dash refused this bench's key for tasks, asking again later: %v", err)
-			}
-			refused = true
-			failures = 0
-			wait = s.refusedPoll()
+			wait = s.noteRefusal(&state, "Dash refused this bench's key for tasks, asking again later", err)
 		case err != nil:
-			if failures == 0 {
-				s.say("could not ask Dash for tasks, will try again: %v", err)
-			}
-			failures++
-			wait = backoff.Delay(failures, s.pollEvery(), maxBackoff)
+			wait = s.noteFailure(&state, err)
 		default:
-			if failures > 0 || refused {
-				s.say("tasks are reaching Dash again")
-			}
-			s.setReason("")
-			failures = 0
-			refused = false
+			s.noteRecovery(&state)
 		}
 
 		if !sleep(ctx, wait) {
 			return
 		}
 	}
+}
+
+// askState is how asking Dash for tasks has gone so far, to log only changes.
+type askState struct {
+	failures int
+	refused  bool
+}
+
+// noteRefusal logs the first refusal in a row and answers how long to wait
+// before asking again.
+func (s *Supervisor) noteRefusal(state *askState, message string, err error) time.Duration {
+	if !state.refused {
+		s.say("%s: %v", message, err)
+	}
+	state.refused = true
+	state.failures = 0
+	return s.refusedPoll()
+}
+
+// noteFailure logs the first failure in a row and answers how long to wait
+// before asking again.
+func (s *Supervisor) noteFailure(state *askState, err error) time.Duration {
+	if state.failures == 0 {
+		s.say("could not ask Dash for tasks, will try again: %v", err)
+	}
+	state.failures++
+	return backoff.Delay(state.failures, s.pollEvery(), maxBackoff)
+}
+
+// noteRecovery logs that Dash answered again after trouble and clears the
+// reason the bench could not run tasks.
+func (s *Supervisor) noteRecovery(state *askState) {
+	if state.failures > 0 || state.refused {
+		s.say("tasks are reaching Dash again")
+	}
+	s.setReason("")
+	*state = askState{}
 }
 
 // Reason is a sentence for the bench's owner saying why the bench cannot run
@@ -238,28 +256,28 @@ func (s *Supervisor) environ() []string {
 	return s.Environ()
 }
 
-func (s *Supervisor) pollEvery() time.Duration { return orDefault(s.PollEvery, defaultPollEvery) }
+func (s *Supervisor) pollEvery() time.Duration { return cmp.Or(s.PollEvery, defaultPollEvery) }
+
 func (s *Supervisor) refusedPoll() time.Duration {
-	return orDefault(s.RefusedPoll, defaultRefusedPoll)
-}
-func (s *Supervisor) leaseEvery() time.Duration { return orDefault(s.LeaseEvery, defaultLeaseEvery) }
-func (s *Supervisor) timeLimit() time.Duration  { return orDefault(s.TimeLimit, defaultTimeLimit) }
-func (s *Supervisor) limitGrace() time.Duration { return orDefault(s.LimitGrace, defaultLimitGrace) }
-func (s *Supervisor) cancelGrace() time.Duration {
-	return orDefault(s.CancelGrace, defaultCancelGrace)
-}
-func (s *Supervisor) permissionWait() time.Duration {
-	return orDefault(s.PermissionWait, defaultPermissionWait)
-}
-func (s *Supervisor) resultRetry() time.Duration {
-	return orDefault(s.ResultRetry, defaultResultRetry)
+	return cmp.Or(s.RefusedPoll, defaultRefusedPoll)
 }
 
-func orDefault(value, fallback time.Duration) time.Duration {
-	if value == 0 {
-		return fallback
-	}
-	return value
+func (s *Supervisor) leaseEvery() time.Duration { return cmp.Or(s.LeaseEvery, defaultLeaseEvery) }
+
+func (s *Supervisor) timeLimit() time.Duration { return cmp.Or(s.TimeLimit, defaultTimeLimit) }
+
+func (s *Supervisor) limitGrace() time.Duration { return cmp.Or(s.LimitGrace, defaultLimitGrace) }
+
+func (s *Supervisor) cancelGrace() time.Duration {
+	return cmp.Or(s.CancelGrace, defaultCancelGrace)
+}
+
+func (s *Supervisor) permissionWait() time.Duration {
+	return cmp.Or(s.PermissionWait, defaultPermissionWait)
+}
+
+func (s *Supervisor) resultRetry() time.Duration {
+	return cmp.Or(s.ResultRetry, defaultResultRetry)
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {

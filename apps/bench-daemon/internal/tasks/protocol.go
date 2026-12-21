@@ -8,9 +8,7 @@ import (
 
 const protocolVersion = 1
 
-// The stdio lines of the runner protocol, version 1. The daemon writes
-// startLine and cancelLine; it reads the rest.
-
+// startLine is the first line the daemon writes to a runner, in protocol version 1.
 type startLine struct {
 	Type                string        `json:"type"`
 	Protocol            int           `json:"protocol"`
@@ -38,6 +36,7 @@ type startLinks struct {
 	Repository *string `json:"repository,omitempty"`
 }
 
+// cancelLine asks the runner to stop.
 type cancelLine struct {
 	Type   string `json:"type"`
 	Reason string `json:"reason"`
@@ -85,7 +84,7 @@ type resultLine struct {
 	ArtifactID  string   `json:"artifactId"`
 	Version     *int     `json:"version"`
 	Errors      []string `json:"errors"`
-	CostUsd     *float64 `json:"costUsd"`
+	CostUSD     *float64 `json:"costUsd"`
 	NumTurns    *int     `json:"numTurns"`
 	DurationMs  int64    `json:"durationMs"`
 }

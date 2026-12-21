@@ -17,7 +17,9 @@ const (
 )
 
 // runHelper is the fake runner: the test binary started again with the name of
-// a scripted behaviour as its script argument. It answers the exit status.
+// a scripted behaviour as its script argument. It answers the exit status. The
+// deaf behaviour never reads stdin, so a start line longer than the pipe can
+// hold cannot be written to it.
 func runHelper(behaviour string) int {
 	if behaviour == "sleep" {
 		time.Sleep(time.Hour)
@@ -27,17 +29,22 @@ func runHelper(behaviour string) int {
 	out := os.Getenv(outputVariable)
 	taskID := os.Getenv("DASH_TASK_ID")
 	if behaviour == "deaf" {
-		// Never reads stdin, so a long enough start line fills the pipe.
 		keep(out, "pid-"+taskID+".txt", fmt.Sprint(os.Getpid()))
 		time.Sleep(time.Hour)
 		return 0
 	}
 	stdin := bufio.NewReader(os.Stdin)
 
-	start, _ := stdin.ReadString('\n')
+	start, err := stdin.ReadString('\n')
+	if err != nil {
+		return 2
+	}
 	keep(out, "start-"+taskID+".json", start)
-	cwd, _ := os.Getwd()
-	environment, _ := json.Marshal(map[string]string{
+	cwd, err := os.Getwd()
+	if err != nil {
+		return 2
+	}
+	environment, err := json.Marshal(map[string]string{
 		"cwd":               cwd,
 		"PATH":              os.Getenv("PATH"),
 		"AGENTIC_STATE_DIR": os.Getenv("AGENTIC_STATE_DIR"),
@@ -46,6 +53,9 @@ func runHelper(behaviour string) int {
 		"DASH_CLAUDE_PATH":  os.Getenv("DASH_CLAUDE_PATH"),
 		"INHERITED":         os.Getenv("INHERITED"),
 	})
+	if err != nil {
+		return 2
+	}
 	keep(out, "env-"+taskID+".json", string(environment))
 
 	line(`{"type":"ready","protocol":1,"runnerVersion":"test","sdkVersion":"test"}`)
@@ -112,9 +122,14 @@ func stayWithGrandchild(out, taskID string) int {
 
 func line(text string) { fmt.Println(text) }
 
+// keep writes what the runner saw for the test to read, and ends the runner
+// when it cannot.
 func keep(dir, name, content string) {
 	if dir == "" {
 		return
 	}
-	_ = os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600)
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
 }

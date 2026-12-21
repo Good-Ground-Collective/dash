@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -85,7 +86,11 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.fail(ctx, code, err.Error())
 		return
 	}
-	defer s.Workspaces.Release(run.assigned.TaskID)
+	defer func() {
+		if err := s.Workspaces.Release(run.assigned.TaskID); err != nil {
+			s.say("task %s: %v", run.assigned.TaskID, err)
+		}
+	}()
 
 	node, script, err := s.Runner.Command(ctx)
 	if err != nil {
@@ -177,7 +182,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child) {
 	s := t.supervisor
 	renewal := time.NewTicker(s.leaseEvery())
 	defer renewal.Stop()
-	limit := time.NewTimer(s.timeLimit() + s.limitGrace())
+	limit := time.NewTimer(t.startedAt.Add(s.timeLimit() + s.limitGrace()).Sub(s.now()))
 	defer limit.Stop()
 	defer func() {
 		if t.killTimer != nil {
@@ -201,8 +206,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child) {
 			}
 			t.handle(ctx, runner, event)
 		case <-renewal.C:
-			if unsent := t.unsent; unsent != nil {
-				t.update(ctx, runner, unsent.state, unsent.questionID)
+			if unsent := t.unsent; unsent != nil && t.update(ctx, runner, unsent.state, unsent.questionID) {
 				continue
 			}
 			lease, err := t.callLease(ctx, func(call context.Context) (dash.TaskLease, error) {
@@ -283,8 +287,10 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 	}
 }
 
-// update tells Dash the task's state, which also renews its lease.
-func (t *taskRun) update(ctx context.Context, runner *child, state string, questionID *string) {
+// update tells Dash the task's state, which also renews its lease. It answers
+// whether Dash answered, so a caller whose update failed can renew the lease
+// another way.
+func (t *taskRun) update(ctx context.Context, runner *child, state string, questionID *string) bool {
 	t.seq++
 	payload := standards.TaskUpdateV1Payload{
 		TaskID:     t.assigned.TaskID,
@@ -307,12 +313,13 @@ func (t *taskRun) update(ctx context.Context, runner *child, state string, quest
 	lease, err := t.callLease(ctx, func(call context.Context) (dash.TaskLease, error) {
 		return t.supervisor.Link.ReportTaskUpdate(call, message)
 	})
-	if err != nil && !errors.Is(err, dash.ErrTaskLeaseLost) {
+	answered := err == nil || errors.Is(err, dash.ErrTaskLeaseLost)
+	t.unsent = nil
+	if !answered {
 		t.unsent = &unsentUpdate{state: state, questionID: questionID}
-	} else {
-		t.unsent = nil
 	}
 	t.noteLease(runner, lease, err)
+	return answered
 }
 
 // outcome decides what the task's result says, from what the runner reported,
@@ -330,24 +337,13 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 	case reported != nil && reported.Outcome == outcomeCancelled, reported == nil && t.ownerCancelled:
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil)
 	case reported != nil:
-		code := reported.FailureCode
-		if code == "" {
-			code = codeRunnerError
-		}
-		message := strings.Join(reported.Errors, "; ")
-		if message == "" {
-			message = "the runner reported that the task failed"
-		}
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
-			Code:    code,
-			Message: redacted(message),
+			Code:    cmp.Or(reported.FailureCode, codeRunnerError),
+			Message: redacted(cmp.Or(strings.Join(reported.Errors, "; "), "the runner reported that the task failed")),
 		})
 	}
 
-	message := redacted(runner.stderr.String())
-	if message == "" {
-		message = fmt.Sprintf("the runner exited without a result: %v", runner.waitErr)
-	}
+	message := cmp.Or(redacted(runner.stderr.String()), fmt.Sprintf("the runner exited without a result: %v", runner.waitErr))
 	return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 		Code:    codeRunnerError,
 		Message: message,
@@ -368,8 +364,8 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 
 	sessionID := t.sessionID
 	if reported := t.result; reported != nil {
-		sessionID = cmpOr(reported.SessionID, sessionID)
-		payload.CostUsd = reported.CostUsd
+		sessionID = cmp.Or(reported.SessionID, sessionID)
+		payload.CostUsd = reported.CostUSD
 		payload.NumTurns = reported.NumTurns
 		if outcome == standards.TaskResultV1PayloadOutcomeDone {
 			if reported.Answer != "" {
@@ -389,13 +385,6 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 		payload.SessionID = &sessionID
 	}
 	return payload
-}
-
-func cmpOr(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }
 
 // fail reports a task that never got a runner as failed.

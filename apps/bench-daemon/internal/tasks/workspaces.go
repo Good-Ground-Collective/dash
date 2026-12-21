@@ -18,21 +18,22 @@ type Workspaces interface {
 	// Prepare makes the folder for a task. It returns ErrNoClone when the task
 	// needs a clone the bench lacks.
 	Prepare(ctx context.Context, task standards.TaskAssignedV1) (dir string, err error)
-	// Release cleans up the task's folder.
-	Release(taskID string)
+	// Release cleans up the task's folder. A folder it could not clean up is
+	// an error.
+	Release(taskID string) error
 }
 
-// TempWorkspaces gives each task an empty folder under Root, or under the
-// system's temporary folder when Root is empty.
+// TempWorkspaces is the interim, folder-per-task implementation of Workspaces
+// used by tests until ticket #1061 adds the real Workspaces. Each task gets an
+// empty folder under Root.
 type TempWorkspaces struct {
-	// Root is the folder the task folders are made in.
 	Root string
 
 	mu   sync.Mutex
 	dirs map[string]string
 }
 
-// Prepare makes an empty folder for the task.
+// Prepare makes an empty folder for the task under Root.
 func (w *TempWorkspaces) Prepare(_ context.Context, task standards.TaskAssignedV1) (string, error) {
 	dir, err := os.MkdirTemp(w.Root, "task-*")
 	if err != nil {
@@ -48,14 +49,18 @@ func (w *TempWorkspaces) Prepare(_ context.Context, task standards.TaskAssignedV
 	return dir, nil
 }
 
-// Release removes the task's folder.
-func (w *TempWorkspaces) Release(taskID string) {
+// Release removes the task's folder, wrapping a failure with the task id.
+func (w *TempWorkspaces) Release(taskID string) error {
 	w.mu.Lock()
 	dir := w.dirs[taskID]
 	delete(w.dirs, taskID)
 	w.mu.Unlock()
 
-	if dir != "" {
-		_ = os.RemoveAll(dir)
+	if dir == "" {
+		return nil
 	}
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("remove the folder for task %s: %w", taskID, err)
+	}
+	return nil
 }
