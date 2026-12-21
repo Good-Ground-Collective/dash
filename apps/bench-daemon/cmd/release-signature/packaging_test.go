@@ -54,6 +54,8 @@ func TestReleasePackagingProtectsInputs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	runnerFixture := filepath.Join(root, "runner-fixture.mjs")
+	write(runnerFixture, []byte("process.exit(0);\n"))
 	seed := filepath.Join(root, "seed")
 	public := filepath.Join(root, "public")
 	signature := filepath.Join(root, "signature")
@@ -68,6 +70,7 @@ func TestReleasePackagingProtectsInputs(t *testing.T) {
 				cmd.Env = append(cmd.Env, value)
 			}
 		}
+		cmd.Env = append(cmd.Env, "BENCH_RUNNER_BUNDLE="+runnerFixture)
 		cmd.Env = append(cmd.Env, env...)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
@@ -93,6 +96,13 @@ func TestReleasePackagingProtectsInputs(t *testing.T) {
 	gotSentinel, err := os.ReadFile(sentinel)
 	if err != nil || string(gotSentinel) != "keep" {
 		t.Fatalf("scratch allocation failure damaged sentinel: %v", err)
+	}
+	missingBundle := exec.CommandContext(context.Background(), "bash", "bin/build-release", "1.2.3")
+	missingBundle.Dir = app
+	missingBundle.Env = append(os.Environ(), "BENCH_RUNNER_BUNDLE=")
+	output, err := missingBundle.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "BENCH_RUNNER_BUNDLE is not set") {
+		t.Fatalf("build without a runner bundle: err = %v, output = %s, want a failure naming BENCH_RUNNER_BUNDLE", err, output)
 	}
 	sshBytes, err := os.ReadFile(sshKey)
 	if err != nil {

@@ -5,7 +5,27 @@ import { promisify } from 'node:util';
 
 import { z } from 'zod';
 
-const pluginConfigSchema = z.looseObject({ preset: z.string().optional() });
+const pluginConfigSchema = z.looseObject({
+  preset: z.string().optional(),
+  paths: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .refine(
+          (path) => !path.startsWith('/') && !path.split('/').includes('..'),
+          {
+            message:
+              'extra paths must be relative to the repository root and must not contain `..`',
+          },
+        )
+        .describe('A folder or file, relative to the repository root.'),
+    )
+    .default([])
+    .describe(
+      'Extra repository paths whose commits count for the package, besides the folder semantic-release runs in.',
+    ),
+});
 
 const stepContextSchema = z.looseObject({
   cwd: z.string().min(1),
@@ -25,6 +45,8 @@ const releaseTypeSchema = z
   .nullable();
 
 type PluginConfig = z.input<typeof pluginConfigSchema>;
+
+type ParsedPluginConfig = z.output<typeof pluginConfigSchema>;
 
 type ReleaseType = z.output<typeof releaseTypeSchema>;
 
@@ -67,10 +89,12 @@ export class PackageCommits {
       );
     }
 
+    const parsed = pluginConfigSchema.parse(pluginConfig);
+
     return releaseTypeSchema.parse(
       await analyzeCommits(
-        pluginConfigSchema.parse(pluginConfig),
-        await PackageCommits.filter(context),
+        parsed,
+        await PackageCommits.filter(context, parsed.paths),
       ),
     );
   }
@@ -88,24 +112,34 @@ export class PackageCommits {
       );
     }
 
+    const parsed = pluginConfigSchema.parse(pluginConfig);
+
     return z
       .string()
       .parse(
         await generateNotes(
-          pluginConfigSchema.parse(pluginConfig),
-          await PackageCommits.filter(context),
+          parsed,
+          await PackageCommits.filter(context, parsed.paths),
         ),
       );
   }
 
-  /** Merge commits that only bring in package commits are dropped too, since git log simplifies them away. */
+  /** Merge commits that only bring in package commits are dropped too, since git log simplifies them away. The extra paths count as part of the package, so a commit that touches only one of them is kept. A path names a folder or a file. Only commits that touch the listed paths count, so a change that only moves resolved versions in a lockfile, without a catalog or package.json change, is not counted. */
   static async filter<Context extends PackageStepContext>(
     context: Context,
+    extraPaths: ParsedPluginConfig['paths'] = [],
   ): Promise<Context> {
     const { cwd, commits } = stepContextSchema.parse(context);
     const { stdout } = await PackageCommits.GIT(
       'git',
-      ['log', '--format=%H', 'HEAD', '--', '.'],
+      [
+        'log',
+        '--format=%H',
+        'HEAD',
+        '--',
+        '.',
+        ...extraPaths.map((path) => `:(top)${path}`),
+      ],
       {
         cwd,
         maxBuffer: 64 * 1024 * 1024,

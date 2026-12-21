@@ -26,6 +26,17 @@ reject_dist_input() {
   fi
 }
 
+if [[ -z ${BENCH_RUNNER_BUNDLE:-} ]]; then
+  echo "build-release: BENCH_RUNNER_BUNDLE is not set; point it at the runner bundle (pnpm --filter @dash/bench-runner bundle writes apps/bench-runner/dist/dash-bench-runner.mjs)" >&2
+  exit 1
+fi
+reject_dist_input "$BENCH_RUNNER_BUNDLE"
+if [[ ! -s $BENCH_RUNNER_BUNDLE ]]; then
+  echo "build-release: runner bundle $BENCH_RUNNER_BUNDLE is empty" >&2
+  exit 1
+fi
+runner_bundle=$(realpath "$BENCH_RUNNER_BUNDLE")
+
 if [[ -n ${BENCH_DAEMON_SIGNING_KEY_FILE:-} ]]; then
   legacy_key="$BENCH_DAEMON_SIGNING_KEY_FILE"
   if [[ $legacy_key != /* ]]; then
@@ -49,12 +60,14 @@ if [[ -n ${BENCH_DAEMON_MLDSA_SIGNATURE_FILE:-} || -n ${BENCH_DAEMON_MLDSA_PUBLI
   go build -o "$mldsa_verifier" ./cmd/release-signature
 fi
 
+cp "$runner_bundle" internal/runnerbundle/runner.mjs
+
 rm -rf dist
 mkdir dist
 
 for os in darwin linux; do
   for arch in amd64 arm64; do
-    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version" -o "dist/bench-daemon-$os-$arch" ./cmd/bench-daemon
+    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -tags runnerbundle -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$version" -o "dist/bench-daemon-$os-$arch" ./cmd/bench-daemon
   done
 done
 
