@@ -31,6 +31,15 @@ const environmentSchema = z
       .describe(
         "Where flight-rules keeps its own state, including each session's mission marker; ignored unless absolute.",
       ),
+    DASH_TASK_ID: z
+      .string()
+      .min(1)
+      .max(256)
+      .optional()
+      .catch(undefined)
+      .describe(
+        'The task a Dash task runner started this session for. Set, the session is a task session: heartbeats carry it and the permission hook stands aside.',
+      ),
     DASH_OUTBOX_RETENTION_DAYS: z.coerce
       .number()
       .int()
@@ -46,6 +55,7 @@ const environmentSchema = z
     outboxRetentionDays: env.DASH_OUTBOX_RETENTION_DAYS,
     pluginRoot: env.CLAUDE_PLUGIN_ROOT,
     flightRulesHome: env.FLIGHT_RULES_HOME,
+    taskId: env.DASH_TASK_ID,
   }));
 
 const hooksConfigPropsSchema = z.object({
@@ -98,6 +108,14 @@ const hooksConfigPropsSchema = z.object({
     .describe(
       "The XDG state folder older flight-rules versions kept markers under, in `flight-rules/missions/`. Leave out where flight-rules' state must not be read.",
     ),
+  taskId: z
+    .string()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe(
+      'The task this session serves, when a task runner started it. Heartbeats carry it, and permission prompts are left to the runner.',
+    ),
 });
 
 export type HooksConfigProps = z.input<typeof hooksConfigPropsSchema>;
@@ -113,6 +131,7 @@ export class HooksConfig {
   readonly pluginRoot: string | undefined;
   readonly flightRulesHome: string | undefined;
   readonly flightRulesLegacyStateHome: string | undefined;
+  readonly taskId: string | undefined;
 
   constructor(props: HooksConfigProps) {
     const valid = hooksConfigPropsSchema.parse(props);
@@ -126,6 +145,7 @@ export class HooksConfig {
     this.pluginRoot = valid.pluginRoot;
     this.flightRulesHome = valid.flightRulesHome;
     this.flightRulesLegacyStateHome = valid.flightRulesLegacyStateHome;
+    this.taskId = valid.taskId;
   }
 
   /** Where flight-rules writes one mission marker per session; undefined when this config must not read flight-rules' state. */
@@ -275,6 +295,7 @@ export class HooksConfig {
       flightRulesLegacyStateHome: HooksConfig.absoluteOrUndefined(
         HooksConfig.resolveStateHome(env),
       ),
+      taskId: env.taskId,
     });
   }
 

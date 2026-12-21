@@ -75,3 +75,27 @@ describe('HeartbeatMapper for a Codex permission request', () => {
     expect(plan?.yieldsToRoutedAsk).toBeUndefined();
   });
 });
+
+describe('HeartbeatMapper task id', () => {
+  const input = hookInputSchema.parse(
+    RecordedPayloads.for('user-prompt-submit', {
+      cwd: '/tmp/none',
+      transcriptPath: 'unused',
+    }),
+  );
+  const plan = (taskId?: string) =>
+    HeartbeatMapper.plan({
+      event: 'UserPromptSubmit',
+      harness: 'claude-code',
+      input,
+      taskId,
+    });
+
+  it('puts the task id on the heartbeat when the session serves a task', () => {
+    expect(plan('task-1')?.draft.taskId).toBe('task-1');
+  });
+
+  it('leaves it off otherwise', () => {
+    expect(plan()?.draft.taskId).toBeUndefined();
+  });
+});

@@ -314,3 +314,26 @@ describe('PermissionDispatch.routes', () => {
     expect(routed).toBe(true);
   });
 });
+
+describe('dash-hooks permission-request in a task session', () => {
+  it('routes nothing and prints nothing, so Claude Code falls through to the SDK', async () => {
+    await scenario.setRole('orchestrator');
+    await scenario.state.installBenchService();
+
+    const result = await HookProcess.run({
+      stateDirectory: scenario.state.directory,
+      command: 'permission-request',
+      stdin: scenario.permissionStdin({ cwd: scenario.state.directory }),
+      env: {
+        AGENTIC_STATE_DIR: scenario.state.config.mailboxRoot,
+        DASH_API_URL: 'http://127.0.0.1:9',
+        DASH_API_KEY: 'dash_dev_test-key-value',
+        DASH_REPORTER_NAME: 'test-bench',
+        DASH_TASK_ID: 'task-1',
+      },
+    });
+
+    expect(result).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect((await scenario.outbox()).questions).toEqual([]);
+  });
+});

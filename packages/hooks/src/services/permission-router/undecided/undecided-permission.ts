@@ -118,6 +118,7 @@ export class UndecidedPermission {
         message: `Claude needs your permission to use ${input.toolName ?? 'a tool'}`,
       },
       machine: this.config.machine,
+      taskId: this.config.taskId,
       plugin: PluginVersionReader.describe(this.config.pluginRoot),
     });
     if (plan !== undefined) {

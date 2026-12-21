@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FailingMissionFinder } from '#src/__tests__/support/failing-checks/failing-mission-finder.js';
 import { RedirectScenario } from '#src/__tests__/support/redirect-scenario/redirect-scenario.js';
+import { HooksConfig } from '#src/config/hooks-config.js';
 import { AwayWatcher } from '#src/services/away-watcher/away-watcher.js';
+import { MailboxPermissionRouter } from '#src/services/permission-router/permission-router.js';
 import type { DashSessionRule } from '#src/services/dash-session-rule/dash-session-rule.js';
 
 let scenario: RedirectScenario;
@@ -138,5 +140,24 @@ describe('MailboxPermissionRouter holding a mission’s prompt', () => {
       outcome: 'withdrawn',
       reason: 'away-off',
     });
+  });
+});
+
+describe('MailboxPermissionRouter routing in a task session', () => {
+  it('stands aside when DASH_TASK_ID is set, where it would route otherwise', async () => {
+    await scenario.setRole('orchestrator');
+    const invocation = scenario.permissionInvocation();
+    const taskConfig = HooksConfig.fromEnvironment({
+      DASH_TASK_ID: 'task-1',
+      DASH_STATE_DIR: scenario.state.directory,
+      AGENTIC_STATE_DIR: scenario.state.config.mailboxRoot,
+    });
+
+    expect(await scenario.permissionRouter().routes(invocation)).toBe(true);
+    expect(
+      await new MailboxPermissionRouter({ config: taskConfig }).routes(
+        invocation,
+      ),
+    ).toBe(false);
   });
 });

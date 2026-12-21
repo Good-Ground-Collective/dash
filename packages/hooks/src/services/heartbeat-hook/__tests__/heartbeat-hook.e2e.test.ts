@@ -5,7 +5,10 @@ import {
   type CodexPayload,
   CodexFixtures,
 } from '#src/__tests__/support/codex-fixtures.js';
+import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { HooksConfig } from '#src/config/hooks-config.js';
+import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
 
 const run = AsyncQuestionReplay.RUN;
 
@@ -123,5 +126,56 @@ describe('FileHeartbeatHook with Codex async questions', () => {
       'question',
       'working',
     ]);
+  });
+});
+
+describe('FileHeartbeatHook in a task session', () => {
+  const handle = (config: HooksConfig) =>
+    new FileHeartbeatHook({ config }).handle({
+      command: 'user-prompt-submit',
+      harness: 'claude-code',
+      stdin: JSON.stringify(
+        RecordedPayloads.for('user-prompt-submit', {
+          cwd: state.directory,
+          transcriptPath: 'unused',
+        }),
+      ),
+      now: new Date('2026-11-27T09:30:00Z'),
+    });
+
+  it('sends the task id on the heartbeat when DASH_TASK_ID is set', async () => {
+    const config = HooksConfig.fromEnvironment({
+      DASH_TASK_ID: 'task-1',
+      DASH_STATE_DIR: state.directory,
+      AGENTIC_STATE_DIR: state.config.mailboxRoot,
+    });
+
+    expect((await handle(config))?.payload.taskId).toBe('task-1');
+  });
+
+  it('sends none without it', async () => {
+    expect((await handle(state.config))?.payload.taskId).toBeUndefined();
+  });
+
+  it('writes no heartbeat for a permission_prompt notification, since the task runtime routes the ask', async () => {
+    const config = HooksConfig.fromEnvironment({
+      DASH_TASK_ID: 'task-1',
+      DASH_STATE_DIR: state.directory,
+      AGENTIC_STATE_DIR: state.config.mailboxRoot,
+    });
+
+    const heartbeat = await new FileHeartbeatHook({ config }).handle({
+      command: 'notification',
+      harness: 'claude-code',
+      stdin: JSON.stringify(
+        RecordedPayloads.for('notification', {
+          cwd: state.directory,
+          transcriptPath: 'unused',
+        }),
+      ),
+      now: new Date('2026-11-27T09:30:00Z'),
+    });
+
+    expect(heartbeat).toBeUndefined();
   });
 });
