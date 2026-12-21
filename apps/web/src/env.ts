@@ -2,7 +2,7 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { artifactOriginSchema } from '#lib/artifacts/artifact-frame-url.ts';
 
-/** Accepts an unset variable; `EnvironmentBuildStamp` decides what blank or malformed values show. */
+/** Accepts an unset variable; the class that reads it decides what blank or malformed values mean. */
 const optionalValidator = (value: string | undefined): string | undefined =>
   value;
 
@@ -30,5 +30,10 @@ export const variables = defineEnvVars({
     schema: optionalValidator,
     description:
       'The full commit SHA the image was built from. `bin/image` bakes it in; unset hides the commit.',
+  },
+  APPLE_APP_IDS: {
+    schema: optionalValidator,
+    description:
+      'Comma-separated iOS App IDs (<TeamID>.<bundleId>) listed under webcredentials in /.well-known/apple-app-site-association. Unset answers 404.',
   },
 });

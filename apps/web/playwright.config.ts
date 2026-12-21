@@ -185,6 +185,7 @@ export default defineConfig({
         HOST: '127.0.0.1',
         PORT: String(shellPort),
         API_BASE_URL: 'http://127.0.0.1:59999',
+        APPLE_APP_IDS: 'ABCDE12345.studio.doublel.dash',
       },
     },
     {
