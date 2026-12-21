@@ -1,6 +1,7 @@
 package tasks_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -642,8 +643,24 @@ func TestSupervisorReportsATaskWhosePreparationRunsPastItsLimit(t *testing.T) {
 	}
 }
 
+// holdsOnceMade makes a task's folder, then holds the preparation until its
+// context ends, so the time limit can only fire after the folder exists.
+type holdsOnceMade struct {
+	*watchedWorkspaces
+}
+
+func (w holdsOnceMade) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
+	dir, err := w.watchedWorkspaces.Prepare(ctx, task)
+	if err != nil {
+		return "", err
+	}
+	<-ctx.Done()
+	return dir, nil
+}
+
 func TestSupervisorReleasesTheWorkspaceWhenTheLimitFiresAfterItIsPrepared(t *testing.T) {
 	b := newBench(t, "done")
+	b.supervisor.Workspaces = holdsOnceMade{b.workspaces}
 	b.runner.commandDelay = time.Hour
 	b.supervisor.TimeLimit = 20 * time.Millisecond
 	b.supervisor.LimitGrace = 10 * time.Millisecond
