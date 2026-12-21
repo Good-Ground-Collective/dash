@@ -1,12 +1,13 @@
-import { runnerConfig } from '#src/config/runner-config.ts';
-import { ReadlineLineReader } from '#src/protocol/line-reader.ts';
-import { StreamLineWriter } from '#src/protocol/line-writer.ts';
-import { ExecClaudeVersion } from '#src/run/claude-version.ts';
-import { AgentSdkMessages } from '#src/run/sdk-messages.ts';
-import { ResearchTaskPrompt } from '#src/run/task-prompt.ts';
-import { TaskResultBuilder } from '#src/run/task-result-builder.ts';
-import { AgentTaskRun } from '#src/run/task-run.ts';
 import { query } from '@anthropic-ai/claude-agent-sdk/core';
+
+import { ReadlineLineReader } from '#src/protocol/services/line-reader/readline-line-reader.ts';
+import { StreamLineWriter } from '#src/protocol/services/line-writer/stream-line-writer.ts';
+import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
+import { ExecClaudeVersionCheck } from '#src/run/services/claude-version-check/exec-claude-version-check.ts';
+import { AgentSdkMessageTranslator } from '#src/run/services/sdk-message-translator/agent-sdk-message-translator.ts';
+import { ResearchTaskPrompt } from '#src/run/services/task-prompt/research-task-prompt.ts';
+import { SdkTaskResultBuilder } from '#src/run/services/task-result-builder/sdk-task-result-builder.ts';
+import { AgentTaskRun } from '#src/run/services/task-run/agent-task-run.ts';
 
 const taskRun = new AgentTaskRun({
   reader: new ReadlineLineReader({ input: process.stdin }),
@@ -15,13 +16,13 @@ const taskRun = new AgentTaskRun({
     stderr: process.stderr,
   }),
   query,
-  claudeVersion: new ExecClaudeVersion({
+  claudeVersion: new ExecClaudeVersionCheck({
     minimum: runnerConfig.minimumClaudeVersion,
     timeoutMs: runnerConfig.claudeVersionTimeoutMs,
   }),
-  messages: new AgentSdkMessages(),
+  messages: new AgentSdkMessageTranslator(),
   prompts: new ResearchTaskPrompt(),
-  results: new TaskResultBuilder({
+  results: new SdkTaskResultBuilder({
     answerLimitBytes: runnerConfig.answerLimitBytes,
   }),
   runnerVersion: runnerConfig.runnerVersion,

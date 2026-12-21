@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+
+import { resultLineSchema } from '#src/protocol/contracts/result-line.schema.ts';
+import { AgentTaskRun } from '#src/run/services/task-run/agent-task-run.ts';
+import { TaskHarness } from '#src/run/services/task-run/__tests__/support/task-harness.ts';
+
+describe('AgentTaskRun construction', () => {
+  it.each(['runnerVersion', 'sdkVersion'])('rejects an empty %s', (field) => {
+    const { query } = TaskHarness.create([]);
+    const props = {
+      reader: { next: () => Promise.resolve(null), close: () => undefined },
+      writer: { write: () => undefined, diagnostic: () => undefined },
+      query: query.query,
+      claudeVersion: { assertSupported: () => Promise.resolve() },
+      messages: { session: () => null, summary: () => null },
+      prompts: { prompt: () => '', instructions: () => '' },
+      results: {
+        build: () =>
+          resultLineSchema.parse({
+            type: 'result',
+            outcome: 'cancelled',
+            durationMs: 0,
+            errors: [],
+          }),
+      },
+      runnerVersion: '0.0.0',
+      sdkVersion: '1.0.0',
+      [field]: '',
+    };
+
+    expect(() => new AgentTaskRun(props)).toThrow();
+  });
+});
