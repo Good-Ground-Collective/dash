@@ -83,4 +83,5 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'review-queue-dependency-updates', port: 4388 },
   { name: 'review-bots', port: 4389 },
   { name: 'ticket-links', port: 4391 },
+  { name: 'tasks', port: 4522 },
 ];

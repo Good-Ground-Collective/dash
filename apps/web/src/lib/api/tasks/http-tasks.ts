@@ -1,0 +1,175 @@
+import { z } from 'zod';
+import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
+import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
+import {
+  type CreatedTask,
+  createdTaskSchema,
+  type ResearchTask,
+  type ResearchThread,
+  type TaskBench,
+  taskBenchesSchema,
+  taskSchema,
+  taskSettingsSchema,
+  threadSchema,
+  type ThreadDetail,
+  threadDetailSchema,
+  type ThreadStatus,
+  type ThreadSummary,
+  threadListSchema,
+} from '#lib/api/tasks/task-contracts.ts';
+
+export const httpTasksPropsSchema = z.object({
+  baseUrl: missionControlBaseUrlSchema,
+  fetch: z.custom<typeof fetch>((value) => value instanceof Function),
+  timeoutMs: z.number().int().positive().default(5000),
+});
+
+export type HttpTasksProps = z.input<typeof httpTasksPropsSchema>;
+
+/**
+ * The signed-in person's research threads and the tasks in them. Failures are
+ * `MissionControlError`s: code `SIGN_IN_REQUIRED` when signed out, `TASK_NO_BENCH` (422) when no
+ * bench was named and none is the default, and 404 for a thread, task or bench that isn't theirs.
+ */
+export interface TaskClient {
+  threads(props: { status: ThreadStatus }): Promise<ThreadSummary[]>;
+  thread(props: { threadId: string }): Promise<ThreadDetail>;
+  benches(): Promise<TaskBench[]>;
+  defaultBenchId(): Promise<string | null>;
+  ask(props: {
+    question: string;
+    benchId?: string | undefined;
+  }): Promise<CreatedTask>;
+  followUp(props: {
+    threadId: string;
+    question: string;
+    benchId?: string | undefined;
+  }): Promise<ResearchTask>;
+  markAnswered(props: { threadId: string }): Promise<ResearchThread>;
+  cancel(props: { taskId: string }): Promise<ResearchTask>;
+  retry(props: { taskId: string }): Promise<ResearchTask>;
+}
+
+/** Calls Mission Control's `/api/tasks` routes with credentials, from the web server. */
+export class HttpTasks implements TaskClient {
+  private readonly endpoint: MissionControlEndpoint;
+  private readonly fetcher: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(props: HttpTasksProps) {
+    const valid = httpTasksPropsSchema.parse(props);
+    this.endpoint = new MissionControlEndpoint({ baseUrl: valid.baseUrl });
+    this.fetcher = valid.fetch;
+    this.timeoutMs = valid.timeoutMs;
+  }
+
+  async threads(props: { status: ThreadStatus }): Promise<ThreadSummary[]> {
+    const path = `api/tasks/threads?status=${props.status}`;
+    const list = await this.send({
+      path,
+      method: 'GET',
+      schema: threadListSchema,
+    });
+    return list.threads;
+  }
+
+  thread(props: { threadId: string }): Promise<ThreadDetail> {
+    return this.send({
+      path: `api/tasks/threads/${encodeURIComponent(props.threadId)}`,
+      method: 'GET',
+      schema: threadDetailSchema,
+    });
+  }
+
+  async benches(): Promise<TaskBench[]> {
+    const list = await this.send({
+      path: 'api/tasks/benches',
+      method: 'GET',
+      schema: taskBenchesSchema,
+    });
+    return list.benches;
+  }
+
+  async defaultBenchId(): Promise<string | null> {
+    const settings = await this.send({
+      path: 'api/tasks/settings',
+      method: 'GET',
+      schema: taskSettingsSchema,
+    });
+    return settings.defaultBenchId;
+  }
+
+  ask(props: {
+    question: string;
+    benchId?: string | undefined;
+  }): Promise<CreatedTask> {
+    return this.send({
+      path: 'api/tasks',
+      method: 'POST',
+      body: props,
+      schema: createdTaskSchema,
+    });
+  }
+
+  followUp(props: {
+    threadId: string;
+    question: string;
+    benchId?: string | undefined;
+  }): Promise<ResearchTask> {
+    const { threadId, ...body } = props;
+    return this.send({
+      path: `api/tasks/threads/${encodeURIComponent(threadId)}/follow-ups`,
+      method: 'POST',
+      body,
+      schema: taskSchema,
+    });
+  }
+
+  markAnswered(props: { threadId: string }): Promise<ResearchThread> {
+    return this.send({
+      path: `api/tasks/threads/${encodeURIComponent(props.threadId)}/answered`,
+      method: 'POST',
+      schema: threadSchema,
+    });
+  }
+
+  cancel(props: { taskId: string }): Promise<ResearchTask> {
+    return this.send({
+      path: `api/tasks/${encodeURIComponent(props.taskId)}/cancel`,
+      method: 'POST',
+      schema: taskSchema,
+    });
+  }
+
+  retry(props: { taskId: string }): Promise<ResearchTask> {
+    return this.send({
+      path: `api/tasks/${encodeURIComponent(props.taskId)}/retry`,
+      method: 'POST',
+      body: {},
+      schema: taskSchema,
+    });
+  }
+
+  private async send<T>(props: {
+    path: string;
+    method: 'GET' | 'POST';
+    body?: object;
+    schema: z.ZodType<T>;
+  }): Promise<T> {
+    const response = await this.fetcher(this.endpoint.url(props.path), {
+      method: props.method,
+      credentials: 'include',
+      headers:
+        props.body === undefined
+          ? { accept: 'application/json' }
+          : { accept: 'application/json', 'content-type': 'application/json' },
+      body: props.body === undefined ? null : JSON.stringify(props.body),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    return this.endpoint.read({
+      path: props.path,
+      response,
+      schema: props.schema,
+    });
+  }
+}

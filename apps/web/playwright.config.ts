@@ -135,6 +135,7 @@ export default defineConfig({
         '**/review-queue*.e2e.test.ts',
         '**/review-bots.e2e.test.ts',
         '**/ticket-links.e2e.test.ts',
+        '**/tasks.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
