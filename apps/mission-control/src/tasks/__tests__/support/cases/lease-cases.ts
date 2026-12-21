@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 
-import { TaskFixtures } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  TaskFixtures,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
@@ -11,6 +14,7 @@ export class LeaseCases {
   static define(world: () => TaskWorld): void {
     LeaseCases.renewsLease(world);
     LeaseCases.refusesStrangerClaim(world);
+    LeaseCases.refusesForeignBench(world);
     LeaseCases.appliesUpdate(world);
     LeaseCases.ignoresOldSequence(world);
     LeaseCases.finishesOnce(world);
@@ -58,6 +62,7 @@ export class LeaseCases {
           now: TaskFixtures.after(90),
         }),
         await world().tasks.finish({
+          benchId: taskIds.deskBench,
           taskId: task.id,
           claimId: strangerClaim,
           outcome: 'done',
@@ -147,6 +152,26 @@ export class LeaseCases {
     });
   }
 
+  private static refusesForeignBench(world: () => TaskWorld): void {
+    it('ends nothing for a bench that is not the task’s, even under the right claim id', async () => {
+      const task = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+      });
+
+      const result = await world().tasks.finish({
+        benchId: taskIds.spareBench,
+        taskId: task.id,
+        claimId: TaskQueueing.claimIdOf(task),
+        outcome: 'done',
+        answer: 'Not mine',
+        now: TaskFixtures.after(90),
+      });
+
+      expect(result).toEqual({ kind: 'lease_lost' });
+      expect(await world().tasks.find(task.ownerUserId, task.id)).toEqual(task);
+    });
+  }
+
   private static finishesOnce(world: () => TaskWorld): void {
     it('ends the task with its result, and ending it again under the same claim changes nothing', async () => {
       const task = await TaskQueueing.claimed(world(), {
@@ -155,6 +180,7 @@ export class LeaseCases {
       const claimId = TaskQueueing.claimIdOf(task);
 
       const first = await world().tasks.finish({
+        benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,
         outcome: 'done',
@@ -176,6 +202,7 @@ export class LeaseCases {
       });
 
       const again = await world().tasks.finish({
+        benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,
         outcome: 'failed',
@@ -202,6 +229,7 @@ export class LeaseCases {
       });
 
       const withFailure = await world().tasks.finish({
+        benchId: taskIds.deskBench,
         taskId: sent.id,
         claimId: TaskQueueing.claimIdOf(sent),
         outcome: 'failed',
@@ -209,6 +237,7 @@ export class LeaseCases {
         now: TaskFixtures.after(10),
       });
       const withoutFailure = await world().tasks.finish({
+        benchId: taskIds.deskBench,
         taskId: silent.id,
         claimId: TaskQueueing.claimIdOf(silent),
         outcome: 'failed',

@@ -67,6 +67,7 @@ export class SweepCases {
       });
       await TaskQueueing.queue(world());
       await world().tasks.finish({
+        benchId: taskIds.graceBench,
         taskId: held.id,
         claimId: TaskQueueing.claimIdOf(held),
         outcome: 'done',
@@ -109,6 +110,7 @@ export class SweepCases {
       });
 
       const late = await world().tasks.finish({
+        benchId: taskIds.deskBench,
         taskId: task.id,
         claimId: TaskQueueing.claimIdOf(task),
         outcome: 'done',

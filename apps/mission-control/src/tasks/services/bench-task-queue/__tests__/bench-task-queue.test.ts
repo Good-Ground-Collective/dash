@@ -203,4 +203,28 @@ describe('LeasedBenchTaskQueue endings', () => {
       services.benchQueue.finish({ ...ending, benchId: taskIds.spareBench }),
     ).rejects.toThrow(TaskLeaseLostError);
   });
+
+  it('lets a bench holding another task’s claim id neither end it nor announce it', async () => {
+    const { task, claimId } = await services.claimed();
+    const announced = services.heard.changes.length;
+
+    await expect(
+      services.benchQueue.finish({
+        benchId: taskIds.spareBench,
+        taskId: task.id,
+        claimId,
+        outcome: 'done',
+        answer: 'Not mine.',
+      }),
+    ).rejects.toThrow(TaskLeaseLostError);
+
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'running',
+      claimId,
+      endedAt: null,
+      answer: null,
+    });
+    expect(services.heard.changes).toHaveLength(announced);
+    expect(services.heard.endings).toEqual([]);
+  });
 });

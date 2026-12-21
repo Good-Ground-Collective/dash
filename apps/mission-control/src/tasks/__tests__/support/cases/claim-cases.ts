@@ -121,6 +121,7 @@ export class ClaimCases {
       expect(refused.kind).toBe('bench_full');
 
       await world().tasks.finish({
+        benchId: taskIds.deskBench,
         taskId: first.id,
         claimId: TaskQueueing.claimIdOf(first),
         outcome: 'done',

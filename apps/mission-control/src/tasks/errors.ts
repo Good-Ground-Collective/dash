@@ -51,6 +51,17 @@ export class TaskNoBenchError extends Error {
   }
 }
 
+/** The person's own bench was not paired to run tasks, so nothing can be queued to it or made its default. Fastify answers with `statusCode` and `code`. */
+export class TaskBenchNotPairedForTasksError extends Error {
+  override name = 'TaskBenchNotPairedForTasksError';
+  readonly statusCode = 422;
+  readonly code = 'TASK_BENCH_NOT_PAIRED';
+
+  constructor(props: { benchId: string }) {
+    super(`Bench “${props.benchId}” was not paired to run tasks.`);
+  }
+}
+
 /** The bench asked to claim a task that is taken, cancelled, not its own, or would be one too many for it. Fastify answers with `statusCode` and `code`. */
 export class TaskNotClaimableError extends Error {
   override name = 'TaskNotClaimableError';

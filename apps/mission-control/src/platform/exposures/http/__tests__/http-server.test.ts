@@ -255,9 +255,15 @@ const notBuiltByInventory: ReadonlySet<string> = new Set([
 
 describe('the route inventory behind the write sweeps', () => {
   it('builds every module main.ts builds', () => {
-    const served = ImportedModules.of(
-      new URL('../../../../main.ts', import.meta.url),
-    );
+    const served = new Set([
+      ...ImportedModules.of(new URL('../../../../main.ts', import.meta.url)),
+      ...ImportedModules.of(
+        new URL(
+          '../../../services/mission-control-modules/mission-control-modules.ts',
+          import.meta.url,
+        ),
+      ),
+    ]);
     const inventoried = ImportedModules.of(
       new URL('./support/mission-control-http-modules.ts', import.meta.url),
     );
@@ -268,7 +274,7 @@ describe('the route inventory behind the write sweeps', () => {
 
     expect(
       missing,
-      `main.ts builds modules that MissionControlHttpModules does not: ${missing.join(', ')}`,
+      `main.ts and MissionControlModules build modules that MissionControlHttpModules does not: ${missing.join(', ')}`,
     ).toEqual([]);
   });
 });

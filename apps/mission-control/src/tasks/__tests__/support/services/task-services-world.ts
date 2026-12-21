@@ -32,7 +32,7 @@ export class TaskServicesWorld {
   readonly benchQueue: BenchTaskQueue;
   readonly sweep: TaskSweep;
 
-  constructor() {
+  constructor(props: { unpairedBenches?: ReadonlySet<string> } = {}) {
     const changes = new ListenedTaskChanges();
     changes.listen(this.heard);
     const { threads, tasks, settings } = this.world;
@@ -41,7 +41,7 @@ export class TaskServicesWorld {
 
     this.queue = new OwnedTaskQueue({
       benches: new PrincipalOwnedTaskBenches({
-        principals: new TaskBenchPrincipals(),
+        principals: new TaskBenchPrincipals(props.unpairedBenches),
         settings,
       }),
       threads,

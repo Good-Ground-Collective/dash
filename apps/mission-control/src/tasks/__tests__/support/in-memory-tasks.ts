@@ -169,7 +169,7 @@ export class InMemoryTasks implements TaskRepository {
 
   async finish(props: TaskFinishProps): Promise<TaskFinishResult> {
     const found = this.stored.get(props.taskId);
-    if (found?.claimId !== props.claimId) {
+    if (found?.claimId !== props.claimId || found.benchId !== props.benchId) {
       return { kind: 'lease_lost' };
     }
     if (!TaskLeases.isHeld(found)) {

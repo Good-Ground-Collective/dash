@@ -30,6 +30,7 @@ export interface TaskUpdateProps {
 }
 
 export interface TaskFinishProps {
+  benchId: string;
   taskId: string;
   claimId: string;
   outcome: TaskOutcome;

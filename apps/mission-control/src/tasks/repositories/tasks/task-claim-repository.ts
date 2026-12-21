@@ -37,7 +37,7 @@ export interface TaskClaimRepository {
   }): Promise<TaskLeaseResult>;
   /** Records a reported state and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. Changes nothing when the claim is not the task's. */
   applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
-  /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's. */
+  /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s. */
   finish(props: TaskFinishProps): Promise<TaskFinishResult>;
 }
 
@@ -169,6 +169,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           and(
             eq(taskTable.id, props.taskId),
             eq(taskTable.claimId, props.claimId),
+            eq(taskTable.serviceProfileId, props.benchId),
           ),
         )
         .for('update');

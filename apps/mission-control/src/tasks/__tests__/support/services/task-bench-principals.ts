@@ -3,6 +3,12 @@ import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 
 /** The bench accounts of the task tests, as the service account repository lists them for their owner. */
 export class TaskBenchPrincipals {
+  private readonly unpaired: ReadonlySet<string>;
+
+  constructor(unpaired: ReadonlySet<string> = new Set()) {
+    this.unpaired = unpaired;
+  }
+
   async listOwnedBy(props: {
     ownerUserId: string;
   }): Promise<ServicePrincipal[]> {
@@ -17,7 +23,9 @@ export class TaskBenchPrincipals {
         agentName: null,
         description: 'A bench',
         hue: 'neutral',
-        scopes: ['heartbeat:write', 'bench:tasks'],
+        scopes: this.unpaired.has(id)
+          ? ['heartbeat:write']
+          : ['heartbeat:write', 'bench:tasks'],
         createdAt: '2026-03-01T09:00:00.000Z',
       }));
   }

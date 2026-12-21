@@ -143,14 +143,13 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   async finish(
     props: Omit<TaskFinishProps, 'now'> & { benchId: string },
   ): Promise<Task> {
-    const { benchId, ...ending } = props;
-    const held = await this.tasks.held(benchId);
+    const held = await this.tasks.held(props.benchId);
     const firstEnding = held.some(
-      (task) => task.id === ending.taskId && task.claimId === ending.claimId,
+      (task) => task.id === props.taskId && task.claimId === props.claimId,
     );
     const now = this.now();
-    const result = await this.tasks.finish({ ...ending, now });
-    if (result.kind === 'lease_lost' || result.task.benchId !== benchId) {
+    const result = await this.tasks.finish({ ...props, now });
+    if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
 

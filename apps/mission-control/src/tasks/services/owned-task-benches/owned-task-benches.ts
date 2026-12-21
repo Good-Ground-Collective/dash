@@ -3,7 +3,10 @@ import { z } from 'zod';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
-import { TaskNoBenchError } from '#src/tasks/errors.ts';
+import {
+  TaskBenchNotPairedForTasksError,
+  TaskNoBenchError,
+} from '#src/tasks/errors.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 
 const principalOwnedTaskBenchesPropsSchema = z.object({
@@ -12,7 +15,7 @@ const principalOwnedTaskBenchesPropsSchema = z.object({
 });
 
 export interface OwnedTaskBenches {
-  /** The bench account `benchId` when the person owns it. Rejects with `BenchNotFoundError` for an unknown bench and for another person's, so a bench id cannot be probed. */
+  /** The bench account `benchId` when the person owns it. Rejects with `BenchNotFoundError` for an unknown bench and for another person's, so a bench id cannot be probed, and with `TaskBenchNotPairedForTasksError` for one of theirs that lacks the `bench:tasks` scope. */
   require(props: {
     ownerUserId: string;
     benchId: string;
@@ -48,6 +51,9 @@ export class PrincipalOwnedTaskBenches implements OwnedTaskBenches {
     );
     if (bench === undefined) {
       throw new BenchNotFoundError({ benchId: props.benchId });
+    }
+    if (!bench.scopes.includes('bench:tasks')) {
+      throw new TaskBenchNotPairedForTasksError({ benchId: props.benchId });
     }
     return bench;
   }
