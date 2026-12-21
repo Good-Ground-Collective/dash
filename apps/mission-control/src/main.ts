@@ -38,7 +38,7 @@ import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objec
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
-import { MissionControlModules } from '#src/platform/services/mission-control-modules/mission-control-modules.ts';
+import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { PlatformModule } from '#src/platform/module.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
@@ -239,7 +239,7 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
-const tasks = TasksModule.on({ database, auth, liveEvents });
+const tasks = TasksModule.on({ database });
 const modules = new MissionControlModules({
   config,
   database,

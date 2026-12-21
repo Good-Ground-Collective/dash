@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -14,6 +14,9 @@ import {
 let services = new TaskServicesWorld();
 beforeEach(() => {
   services = new TaskServicesWorld();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const ada = taskIds.ada;

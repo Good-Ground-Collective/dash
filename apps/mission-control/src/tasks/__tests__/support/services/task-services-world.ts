@@ -1,4 +1,5 @@
-import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
+import { vi } from 'vitest';
+
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
 import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
@@ -23,21 +24,27 @@ import {
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
 
-/** The task services over the in-memory repositories, a clock the test moves and a listener that records what it hears. */
+/** The task services over the in-memory repositories, a `Date` the world fakes from `taskEpoch` until the test calls `vi.useRealTimers()`, and a listener that records what it hears. */
 export class TaskServicesWorld {
   readonly world = new InMemoryTaskWorld();
-  readonly clock = new TestClock(taskEpoch);
+  readonly clock = {
+    now: (): Date => new Date(),
+    advance: (milliseconds: number): void => {
+      vi.advanceTimersByTime(milliseconds);
+    },
+  };
   readonly heard = new RecordedTaskChanges();
   readonly queue: TaskQueue;
   readonly benchQueue: BenchTaskQueue;
   readonly sweep: TaskSweep;
 
   constructor(props: { unpairedBenches?: ReadonlySet<string> } = {}) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(taskEpoch);
     const changes = new ListenedTaskChanges();
     changes.listen(this.heard);
     const { threads, tasks, settings } = this.world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
-    const now = (): Date => this.clock.now();
 
     this.queue = new OwnedTaskQueue({
       benches: new PrincipalOwnedTaskBenches({
@@ -48,9 +55,8 @@ export class TaskServicesWorld {
       tasks,
       settings,
       announcements,
-      now,
     });
-    this.benchQueue = new LeasedBenchTaskQueue({ tasks, announcements, now });
+    this.benchQueue = new LeasedBenchTaskQueue({ tasks, announcements });
     this.sweep = new EndingTaskSweep({ tasks, announcements });
   }
 
@@ -101,7 +107,6 @@ export class TaskServicesWorld {
     });
   }
 
-  /** Ada's task as the store holds it now. */
   async stored(taskId: string): Promise<Task | null> {
     return this.world.tasks.find(taskIds.ada, taskId);
   }

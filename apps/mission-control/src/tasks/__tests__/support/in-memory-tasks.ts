@@ -173,7 +173,11 @@ export class InMemoryTasks implements TaskRepository {
       return { kind: 'lease_lost' };
     }
     if (!TaskLeases.isHeld(found)) {
-      return { kind: 'ended', task: structuredClone(found) };
+      return {
+        kind: 'ended',
+        task: structuredClone(found),
+        transitioned: false,
+      };
     }
 
     found.state = props.outcome;
@@ -191,7 +195,7 @@ export class InMemoryTasks implements TaskRepository {
     found.numTurns = props.numTurns ?? null;
     found.questionId = null;
     found.leaseExpiresAt = null;
-    return { kind: 'ended', task: structuredClone(found) };
+    return { kind: 'ended', task: structuredClone(found), transitioned: true };
   }
 
   async requestCancel(props: TaskCancelProps): Promise<Task | null> {

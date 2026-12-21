@@ -1,9 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -65,11 +63,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
   }
 
   /** Wires the module from what the composition root already holds. Tasks are stored in `database`, and benches are read from their service accounts. */
-  static on(props: {
-    database: Database;
-    auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
-    liveEvents: LiveEvents;
-  }): TasksModule {
+  static on(props: { database: Database }): TasksModule {
     const { database } = props;
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });

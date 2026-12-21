@@ -1,5 +1,5 @@
 import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
@@ -12,6 +12,9 @@ import {
 let services = new TaskServicesWorld();
 beforeEach(() => {
   services = new TaskServicesWorld();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const bench = taskIds.deskBench;
@@ -226,5 +229,27 @@ describe('LeasedBenchTaskQueue endings', () => {
     });
     expect(services.heard.changes).toHaveLength(announced);
     expect(services.heard.endings).toEqual([]);
+  });
+});
+
+describe('LeasedBenchTaskQueue concurrent endings', () => {
+  it('records one ending when the bench reports the same ending twice at once', async () => {
+    const { task, claimId } = await services.claimed();
+    const ending = {
+      benchId: bench,
+      taskId: task.id,
+      claimId,
+      outcome: 'done',
+      answer: 'Use a row queue.',
+    } as const;
+
+    await Promise.all([
+      services.benchQueue.finish(ending),
+      services.benchQueue.finish(ending),
+    ]);
+
+    expect(services.heard.endings).toEqual([
+      { taskId: task.id, state: 'done' },
+    ]);
   });
 });

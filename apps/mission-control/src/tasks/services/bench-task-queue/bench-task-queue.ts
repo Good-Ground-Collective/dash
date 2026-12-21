@@ -25,10 +25,6 @@ import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/t
 const leasedBenchTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
-  now: z
-    .custom<() => Date>((value) => value instanceof Function)
-    .default(() => () => new Date())
-    .describe('The clock leases are measured on, set by tests.'),
 });
 
 export interface BenchTaskQueue {
@@ -59,13 +55,11 @@ export interface BenchTaskQueue {
 export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private readonly tasks: TaskRepository;
   private readonly announcements: TaskAnnouncements;
-  private readonly now: () => Date;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
     this.tasks = parsed.tasks;
     this.announcements = parsed.announcements;
-    this.now = parsed.now;
   }
 
   async offers(props: { benchId: string }): Promise<TaskOffers> {
@@ -91,7 +85,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     benchId: string;
     taskId: string;
   }): Promise<TaskAssignedMessage> {
-    const now = this.now();
+    const now = new Date();
     const result = await this.tasks.claim({ ...props, now });
     if (result.kind !== 'claimed') {
       throw new TaskNotClaimableError({ taskId: props.taskId });
@@ -113,7 +107,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     claimId: string;
   }): Promise<TaskLeaseGrant> {
     await this.holding(props);
-    const result = await this.tasks.renew({ ...props, now: this.now() });
+    const result = await this.tasks.renew({ ...props, now: new Date() });
     if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
@@ -125,7 +119,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   ): Promise<TaskLeaseGrant> {
     const { benchId, ...update } = props;
     const before = await this.holding({ benchId, ...update });
-    const now = this.now();
+    const now = new Date();
     const result = await this.tasks.applyUpdate({ ...update, now });
     if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
@@ -143,17 +137,13 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   async finish(
     props: Omit<TaskFinishProps, 'now'> & { benchId: string },
   ): Promise<Task> {
-    const held = await this.tasks.held(props.benchId);
-    const firstEnding = held.some(
-      (task) => task.id === props.taskId && task.claimId === props.claimId,
-    );
-    const now = this.now();
+    const now = new Date();
     const result = await this.tasks.finish({ ...props, now });
     if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
 
-    if (firstEnding) {
+    if (result.transitioned) {
       await this.announcements.announce({ task: result.task, now });
     }
     return result.task;

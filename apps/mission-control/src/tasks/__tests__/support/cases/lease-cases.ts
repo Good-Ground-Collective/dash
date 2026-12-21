@@ -18,6 +18,7 @@ export class LeaseCases {
     LeaseCases.appliesUpdate(world);
     LeaseCases.ignoresOldSequence(world);
     LeaseCases.finishesOnce(world);
+    LeaseCases.finishesConcurrentlyOnce(world);
     LeaseCases.recordsFailure(world);
   }
 
@@ -209,13 +210,40 @@ export class LeaseCases {
         failure: { code: 'late', message: 'Too late' },
         now: TaskFixtures.after(700),
       });
-      expect(again).toEqual(first);
+      expect(first).toMatchObject({ transitioned: true });
+      expect(again).toEqual({ ...first, transitioned: false });
       const renewed = await world().tasks.renew({
         taskId: task.id,
         claimId,
         now: TaskFixtures.after(701),
       });
       expect(renewed).toEqual({ kind: 'lease_lost' });
+    });
+  }
+
+  private static finishesConcurrentlyOnce(world: () => TaskWorld): void {
+    it('moves the task out of its held state for exactly one of two concurrent finishes', async () => {
+      const task = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+      });
+      const ending = {
+        benchId: taskIds.deskBench,
+        taskId: task.id,
+        claimId: TaskQueueing.claimIdOf(task),
+        outcome: 'done',
+        answer: 'Use a row queue.',
+        now: TaskFixtures.after(600),
+      } as const;
+
+      const results = await Promise.all([
+        world().tasks.finish(ending),
+        world().tasks.finish(ending),
+      ]);
+
+      expect(results.map((result) => result.kind)).toEqual(['ended', 'ended']);
+      expect(
+        results.filter((r) => r.kind === 'ended' && r.transitioned),
+      ).toHaveLength(1);
     });
   }
 

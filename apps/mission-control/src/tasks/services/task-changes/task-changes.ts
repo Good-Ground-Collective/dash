@@ -11,7 +11,6 @@ export interface TaskChangeListener {
 }
 
 export interface TaskChanges extends TaskChangeListener {
-  /** Adds a listener to hear every change from now on. */
   listen(listener: TaskChangeListener): void;
 }
 

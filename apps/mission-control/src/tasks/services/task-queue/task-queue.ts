@@ -24,10 +24,6 @@ const ownedTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
   settings: z.custom<TaskSettingsRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
-  now: z
-    .custom<() => Date>((value) => value instanceof Function)
-    .default(() => () => new Date())
-    .describe('The clock tasks are queued and ended on, set by tests.'),
 });
 
 const threadTitleMax = 200;
@@ -75,7 +71,6 @@ export class OwnedTaskQueue implements TaskQueue {
   private readonly tasks: TaskRepository;
   private readonly settings: TaskSettingsRepository;
   private readonly announcements: TaskAnnouncements;
-  private readonly now: () => Date;
 
   constructor(props: z.input<typeof ownedTaskQueuePropsSchema>) {
     const parsed = ownedTaskQueuePropsSchema.parse(props);
@@ -84,7 +79,6 @@ export class OwnedTaskQueue implements TaskQueue {
     this.tasks = parsed.tasks;
     this.settings = parsed.settings;
     this.announcements = parsed.announcements;
-    this.now = parsed.now;
   }
 
   async create(props: {
@@ -94,7 +88,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }): Promise<{ thread: ResearchThread; task: Task }> {
     const question = taskQuestionSchema.parse(props.question);
     const bench = await this.benches.choose(props);
-    const now = this.now();
+    const now = new Date();
 
     const thread = await this.threads.insert({
       thread: {
@@ -134,7 +128,7 @@ export class OwnedTaskQueue implements TaskQueue {
     const thread = await this.ownedThread(props);
     const bench = await this.benches.choose(props);
     const parent = await this.tasks.latestDone(thread.id);
-    const now = this.now();
+    const now = new Date();
 
     await this.reopen({ thread, now });
     const task = await this.tasks.insert({
@@ -175,7 +169,7 @@ export class OwnedTaskQueue implements TaskQueue {
       ownerUserId: props.ownerUserId,
       benchId: props.benchId ?? failed.benchId ?? undefined,
     });
-    const now = this.now();
+    const now = new Date();
 
     await this.reopen({ thread, now });
     const task = await this.tasks.insert({
@@ -201,7 +195,7 @@ export class OwnedTaskQueue implements TaskQueue {
       throw new TaskNotFoundError({ taskId: props.taskId });
     }
 
-    const now = this.now();
+    const now = new Date();
     const request = { ownerUserId: props.ownerUserId, taskId: task.id, now };
     const cancelled =
       task.state === 'queued' ? await this.tasks.cancelQueued(request) : null;
@@ -221,7 +215,7 @@ export class OwnedTaskQueue implements TaskQueue {
     ownerUserId: string;
     threadId: string;
   }): Promise<ResearchThread> {
-    const now = this.now();
+    const now = new Date();
     const thread = await this.threads.setStatus({
       ownerUserId: props.ownerUserId,
       threadId: props.threadId,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
@@ -8,6 +8,9 @@ import { TaskNotClaimableError } from '#src/tasks/errors.ts';
 let services = new TaskServicesWorld();
 beforeEach(() => {
   services = new TaskServicesWorld();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const lapse = taskLimits.leaseTtlMs + 1000;

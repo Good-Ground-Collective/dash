@@ -1,7 +1,6 @@
 /** What a bench is told when it renews a task's lease or reports on it. */
 export interface TaskLeaseGrant {
   leaseExpiresAt: Date;
-  /** The owner asked the task to stop, so the bench should wind it down. */
   cancelRequested: boolean;
 }
 

@@ -5,6 +5,7 @@ import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-se
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
 import { NeedsYouMentionAttention } from '#src/agents/services/needs-you-mention-attention/needs-you-mention-attention.ts';
+import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchesModule } from '#src/benches/module.ts';
@@ -25,23 +26,19 @@ import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import { HealthModule } from '#src/health/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
-import { LiveModule } from '#src/live/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
 import { MemoryModule } from '#src/memory/module.ts';
-import { MissionsModule } from '#src/missions/module.ts';
-import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
-import { OnboardingModule } from '#src/onboarding/module.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
+import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
-import { PresenceModule } from '#src/presence/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
@@ -55,7 +52,7 @@ import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 
 /**
- * Every HTTP module `apps/mission-control/src/main.ts` serves, built the way it builds them, with
+ * Every HTTP module `apps/mission-control/src/main.ts` serves, listed by `MissionControlModules`, with
  * an unconnected database, Better Auth over its memory adapter, and a development environment
  * with the code host's App configured, since its webhook route exists only then. `main.ts` is the
  * composition root, so a module added there is added here.
@@ -240,65 +237,69 @@ export class MissionControlHttpModules {
     identity: this.auth.identity,
   });
 
+  private readonly artifacts = ArtifactsModule.on({
+    database: this.database,
+    settings: this.config.artifactStorage,
+    auth: this.auth,
+    liveEvents: this.liveEvents,
+  });
+  private readonly memory = MemoryModule.on({
+    database: this.database,
+    auth: this.auth,
+    liveEvents: this.liveEvents,
+  });
+  private readonly questions = QuestionsModule.on({
+    database: this.database,
+    auth: this.auth,
+    liveEvents: this.liveEvents,
+    artifacts: this.artifacts,
+    webOrigin: this.config.webOrigin,
+    memory: this.memory,
+  });
+  private readonly composed: MissionControlModules;
+
   constructor() {
     for (const handler of this.objectives.webhookHandlers) {
       this.webhookEvents.register(handler);
     }
+    const strandedWorkflows = new DbosStrandedWorkflowRecovery();
+    this.composed = new MissionControlModules({
+      config: this.config,
+      database: this.database,
+      workflows: new DbosWorkflowRuntime({
+        databaseUrl: this.config.databaseUrl,
+        logLevel: this.config.logLevel,
+        recovery: strandedWorkflows,
+      }),
+      strandedWorkflows,
+      liveEvents: this.liveEvents,
+      servicePrincipals: this.servicePrincipals,
+      connectionRepository: this.connectionRepository,
+      auth: this.auth,
+      agents: this.agents,
+      benches: this.benches,
+      connections: this.connections,
+      githubFeed: this.githubFeed,
+      objectives: this.objectives,
+      briefing: this.briefing,
+      push: this.push,
+      artifacts: this.artifacts,
+      summaries: this.summaries,
+      mentions: this.mentions,
+      reviewPicks: this.reviewPicks,
+      questions: this.questions,
+      renderer: RendererModule.on({
+        auth: this.auth,
+        artifacts: this.artifacts,
+        verdicts: this.questions.artifactVerdicts,
+      }),
+      memory: this.memory,
+      tasks: TasksModule.on({ database: this.database }),
+    });
   }
 
   /** The modules in the order `main.ts` lists them. */
   modules(): readonly HttpModule[] {
-    const { database, auth, liveEvents, servicePrincipals } = this;
-    const artifacts = ArtifactsModule.on({
-      database,
-      settings: this.config.artifactStorage,
-      auth,
-      liveEvents,
-    });
-    const memory = MemoryModule.on({ database, auth, liveEvents });
-    const questions = QuestionsModule.on({
-      database,
-      auth,
-      liveEvents,
-      artifacts,
-      webOrigin: this.config.webOrigin,
-      memory,
-    });
-    return [
-      new HealthModule({
-        probes: [this.database],
-        gauges: [],
-        build: this.config.build,
-      }),
-      this.auth,
-      this.agents,
-      this.benches,
-      this.connections,
-      this.githubFeed,
-      this.objectives,
-      OnboardingModule.on({
-        database: this.database,
-        identity: this.auth.identity,
-        connections: this.connectionRepository,
-      }),
-      new LiveModule({ liveEvents, identity: auth.identity }),
-      this.briefing,
-      this.push,
-      artifacts,
-      this.summaries,
-      this.mentions,
-      NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
-      this.reviewPicks,
-      PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
-      questions,
-      RendererModule.on({
-        auth,
-        artifacts,
-        verdicts: questions.artifactVerdicts,
-      }),
-      memory,
-      MissionsModule.on({ database, auth, liveEvents, memory }),
-      TasksModule.on({ database, auth, liveEvents }),
-    ];
+    return this.composed.httpModules;
   }
 }

@@ -177,7 +177,11 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         return { kind: 'lease_lost' };
       }
       if (!heldTaskStates.some((state) => state === current.state)) {
-        return { kind: 'ended', task: TaskRows.task(current) };
+        return {
+          kind: 'ended',
+          task: TaskRows.task(current),
+          transitioned: false,
+        };
       }
 
       const [row] = await transaction
@@ -203,7 +207,11 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         })
         .where(eq(taskTable.id, props.taskId))
         .returning();
-      return { kind: 'ended', task: TaskRows.task(row ?? current) };
+      return {
+        kind: 'ended',
+        task: TaskRows.task(row ?? current),
+        transitioned: true,
+      };
     });
   }
 

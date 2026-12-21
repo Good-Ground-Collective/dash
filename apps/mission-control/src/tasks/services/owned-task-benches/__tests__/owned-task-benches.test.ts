@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -8,6 +8,10 @@ import { TaskBenchNotPairedForTasksError } from '#src/tasks/errors.ts';
 const ada = taskIds.ada;
 const question = 'Which queue suits a long run?';
 const spareUnpaired = new Set([taskIds.spareBench]);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('PrincipalOwnedTaskBenches creating', () => {
   it('refuses to create a task on an owned bench without bench:tasks, named or default', async () => {
