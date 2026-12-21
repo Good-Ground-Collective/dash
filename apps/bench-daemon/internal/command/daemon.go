@@ -21,6 +21,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
@@ -163,13 +164,24 @@ type Daemon struct {
 	// this daemon updates no harnesses.
 	HarnessUpdater *harnessupdate.Updater
 
+	// Tasks runs the research tasks Dash queues for this bench. `run` starts a
+	// copy of it connected to Dash, beside the harness updater, and a restart
+	// for an update waits for its tasks. A nil Tasks means this daemon runs no
+	// tasks.
+	Tasks *tasks.Supervisor
+
+	// RestartWait is the longest a restart for an update waits for running
+	// tasks to end. Zero means 30 minutes.
+	RestartWait time.Duration
+
 	// Toolchain records and rechecks the Node, claude and git that tasks need.
 	// Install checks them before it installs the service. A nil Toolchain makes
 	// install check nothing and status print no Tasks line. The tasks field of
 	// bench.info comes from Host.Tasks, which is set separately.
 	Toolchain *toolchain.Checker
 
-	restart func()
+	restart  func()
+	taskBusy *tasks.Busy
 
 	// WaitBetweenPolls pauses while pairing waits for approval. A nil func
 	// means a real timer.

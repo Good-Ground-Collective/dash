@@ -60,13 +60,14 @@ func (l dashLink) ReportTaskResult(ctx context.Context, message standards.TaskRe
 type spyLink struct {
 	tasks.Link
 
-	mu       sync.Mutex
-	fetches  int
-	claims   []string
-	offerAll []string
-	refuse   map[string]bool
-	kind     string
-	earlier  []standards.TaskAssignedV1PayloadEarlierElem
+	mu         sync.Mutex
+	fetches    int
+	claims     []string
+	offerAll   []string
+	refuse     map[string]bool
+	kind       string
+	repository *string
+	earlier    []standards.TaskAssignedV1PayloadEarlierElem
 
 	waitingUpdateFailures int
 	resultFailures        int
@@ -141,6 +142,7 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	refused := l.refuse[taskID]
 	kind := l.kind
 	earlier := l.earlier
+	repository := l.repository
 	l.mu.Unlock()
 
 	if refused {
@@ -152,6 +154,9 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	}
 	if earlier != nil {
 		assigned.Payload.Earlier = earlier
+	}
+	if repository != nil {
+		assigned.Payload.Repository = repository
 	}
 	return assigned, err
 }

@@ -1,0 +1,62 @@
+package command
+
+import (
+	"context"
+	"io"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+)
+
+const defaultRestartWait = 30 * time.Minute
+
+// taskSupervisor is the Supervisor `run` starts beside the rest, from the
+// Daemon's Tasks: connected to Dash as this bench and writing to out. It is nil
+// when the Daemon runs no tasks, or when the bench was installed with
+// --no-tasks.
+func (d *Daemon) taskSupervisor(bench pairedBench, out io.Writer) *tasks.Supervisor {
+	if d.Tasks == nil {
+		return nil
+	}
+	if d.Toolchain != nil {
+		if record, err := d.Toolchain.Store.Load(); err == nil && !record.Tasks {
+			d.say("Tasks are off: this bench was installed with --no-tasks.")
+			return nil
+		}
+	}
+
+	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
+	if err != nil {
+		d.say("Tasks are off: %v", err)
+		return nil
+	}
+
+	supervisor := d.Tasks.Clone()
+	supervisor.Link = benchLink{daemon: d, client: client, benchID: bench.settings.BenchID}
+	supervisor.Out = out
+	supervisor.Busy = d.taskBusy
+	return supervisor
+}
+
+// stopWhenIdle calls stop once no task is running, or after the Daemon's
+// restart wait, 30 minutes unless RestartWait says otherwise, so a restart
+// never kills a task halfway when it can wait. It stops at once when ctx ends.
+func (d *Daemon) stopWhenIdle(ctx context.Context, stop func()) {
+	if d.taskBusy != nil {
+		if running := d.taskBusy.Running(); running > 0 {
+			d.say("Waiting for %d running tasks to end before restarting.", running)
+			if !d.taskBusy.WaitIdle(ctx, d.restartWait()) && ctx.Err() == nil {
+				d.say("Tasks were still running after %s, restarting anyway.", d.restartWait())
+			}
+		}
+	}
+	stop()
+}
+
+func (d *Daemon) restartWait() time.Duration {
+	if d.RestartWait == 0 {
+		return defaultRestartWait
+	}
+	return d.RestartWait
+}

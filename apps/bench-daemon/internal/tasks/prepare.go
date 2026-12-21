@@ -19,6 +19,7 @@ type preparation struct {
 	node         string
 	script       string
 	code         string
+	message      string
 	err          error
 	hasWorkspace bool
 }
@@ -92,6 +93,7 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		prepared.code, prepared.err = codeRunnerError, err
 		if errors.Is(err, ErrNoClone) {
 			prepared.code = codeNoClone
+			prepared.message = noCloneMessage(assigned.Payload.Repository)
 		}
 		return prepared
 	}
@@ -102,6 +104,15 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		prepared.code, prepared.err = codeRunnerError, err
 	}
 	return prepared
+}
+
+// noCloneMessage is what the owner reads when a linked task has no clone to
+// run in.
+func noCloneMessage(repository *string) string {
+	if repository == nil {
+		return "No clone of the repository on this bench"
+	}
+	return "No clone of " + *repository + " on this bench"
 }
 
 // runnerEnvironment is the daemon's environment with the task's variables set

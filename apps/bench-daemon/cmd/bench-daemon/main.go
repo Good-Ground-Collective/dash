@@ -27,6 +27,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -84,6 +85,8 @@ func run(ctx context.Context) error {
 			return harnessRunner.WithDirs(dirs...)
 		},
 	}
+	hooksState := heartbeats.ResolveDir(os.Getenv, home)
+	taskTools := tasks.ToolchainEnv{Store: tasksReader.Store, AgenticStateDir: mailboxRoot, DashStateDir: hooksState.Root}
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(configDir),
@@ -103,10 +106,11 @@ func run(ctx context.Context) error {
 		HarnessUpdater:  &harnessupdate.Updater{Home: home, Runner: harnessRunner, Finder: harness.Finder{Runner: harnessRunner}},
 		Missions:        &missions.Reporter{Runner: harnessRunner, EnvFilePath: missions.ResolveEnvFilePath(os.Getenv, home), EnvFileOwner: os.Geteuid()},
 		MissionMemory:   &missions.MemoryKeeper{},
+		Tasks:           newTasks(os.Getenv, taskTools, filepath.Join(filepath.Dir(backlogPath), "tasks"), hooksState.Missions(), harnessRunner),
 		BacklogPath:     backlogPath,
 		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),
 
-		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
+		HooksState:      hooksState,
 		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),
 		MailboxRoot:     mailboxRoot,
 		Getenv:          os.Getenv,
@@ -117,6 +121,22 @@ func run(ctx context.Context) error {
 		Updater:    newUpdater(home),
 	}
 	return daemon.Execute(ctx, os.Args[1:])
+}
+
+// newTasks is the template of the task supervisor that `run` starts: tasks
+// are worked in folders under tasksDir, in clones found from the mission
+// records in records, with the runner script that BENCH_DAEMON_RUNNER names.
+// It is nil, so the daemon runs no tasks, while that variable is unset.
+func newTasks(getenv func(string) string, tools tasks.ToolchainEnv, tasksDir, records string, git tasks.GitRunner) *tasks.Supervisor {
+	runner, ok := tasks.RunnerFromEnvironment(getenv, tools)
+	if !ok {
+		return nil
+	}
+	return &tasks.Supervisor{
+		Runner:     runner,
+		Env:        tools,
+		Workspaces: tasks.NewGitWorkspaces(tasksDir, records, git),
+	}
 }
 
 // currentAccount is the account the service is for. Only macOS installs a

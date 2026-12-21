@@ -88,10 +88,50 @@ type Supervisor struct {
 	// seconds.
 	ResultRetry time.Duration
 
+	// Busy counts the running tasks. Nil means the Supervisor counts its own.
+	Busy *Busy
+
 	mu         sync.Mutex
-	running    int
 	reason     string
 	outputLock sync.Mutex
+	own        Busy
+	swept      bool
+}
+
+// Clone answers a new Supervisor with the same connections and settings and
+// none of the running state, so a template can be started more than once.
+func (s *Supervisor) Clone() *Supervisor {
+	return &Supervisor{
+		Link:           s.Link,
+		Runner:         s.Runner,
+		Workspaces:     s.Workspaces,
+		Env:            s.Env,
+		Out:            s.Out,
+		Clock:          s.Clock,
+		Environ:        s.Environ,
+		PollEvery:      s.PollEvery,
+		RefusedPoll:    s.RefusedPoll,
+		LeaseEvery:     s.LeaseEvery,
+		TimeLimit:      s.TimeLimit,
+		LimitGrace:     s.LimitGrace,
+		CancelGrace:    s.CancelGrace,
+		PermissionWait: s.PermissionWait,
+		ResultRetry:    s.ResultRetry,
+		Busy:           s.Busy,
+	}
+}
+
+// WaitIdle waits until no task is running, for at most longest, and says
+// whether that happened. While it waits the Supervisor claims no new task.
+func (s *Supervisor) WaitIdle(ctx context.Context, longest time.Duration) bool {
+	return s.slots().WaitIdle(ctx, longest)
+}
+
+func (s *Supervisor) slots() *Busy {
+	if s.Busy != nil {
+		return s.Busy
+	}
+	return &s.own
 }
 
 // Run asks Dash for tasks until ctx ends, then stops the runners still going
@@ -182,6 +222,11 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	if err != nil {
 		return err
 	}
+	if !s.swept {
+		s.sweep(ctx, offers.Held)
+		s.swept = true
+		return nil
+	}
 
 	for _, offer := range offers.Offers {
 		if !s.reserveSlot() {
@@ -205,27 +250,11 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	return nil
 }
 
-func (s *Supervisor) hasFreeSlot() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.running < maxRunning
-}
+func (s *Supervisor) hasFreeSlot() bool { return s.slots().HasRoom(maxRunning) }
 
-func (s *Supervisor) reserveSlot() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running >= maxRunning {
-		return false
-	}
-	s.running++
-	return true
-}
+func (s *Supervisor) reserveSlot() bool { return s.slots().Enter(maxRunning) }
 
-func (s *Supervisor) releaseSlot() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.running--
-}
+func (s *Supervisor) releaseSlot() { s.slots().Leave() }
 
 func (s *Supervisor) setReason(reason string) {
 	s.mu.Lock()

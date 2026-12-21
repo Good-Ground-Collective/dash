@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"time"
@@ -99,7 +100,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 	if prepared.err != nil {
-		run.fail(ctx, prepared.code, prepared.err.Error())
+		run.fail(ctx, prepared.code, cmp.Or(prepared.message, prepared.err.Error()))
 		return
 	}
 
