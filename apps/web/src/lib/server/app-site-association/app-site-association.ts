@@ -1,8 +1,8 @@
-import { appIdListSchema } from './app-id-list.ts';
+import { appIdListSchema } from '#lib/server/app-site-association/app-id-list.ts';
 import {
   type AppSiteAssociationProps,
   appSiteAssociationPropsSchema,
-} from './app-site-association-props.ts';
+} from '#lib/server/app-site-association/app-site-association-props.ts';
 
 /** Answers Apple's fetch of the file that lets the iOS app use this site's passkeys. */
 export interface AppSiteAssociation {
