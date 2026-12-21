@@ -881,16 +881,13 @@ func TestSupervisorSaysWhenAWorkspaceCannotBeRemoved(t *testing.T) {
 
 func TestSupervisorRenewsTheLeaseWhileTheWorkspaceIsPrepared(t *testing.T) {
 	b := newBench(t, "done")
-	b.workspaces.prepareDelay = 300 * time.Millisecond
+	b.workspaces.prepareDelay = time.Hour
 	b.server.QueueTask("slow to prepare")
 	b.start()
 
-	got := b.waitForResult().Payload
-	if got.Outcome != standards.TaskResultV1PayloadOutcomeDone {
-		t.Errorf("outcome = %q, want done", got.Outcome)
-	}
-	if got := b.link.renewed(); got < 2 {
-		t.Errorf("renewals = %d, want at least 2 while the workspace was prepared", got)
+	waitFor(t, "renewals during preparation", func() bool { return b.link.renewed() >= 2 })
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times before the renewals, want 0", got)
 	}
 }
 
@@ -924,5 +921,44 @@ func TestSupervisorReleasesTheWorkspaceWhenTheLeaseIsLostBeforeTheRunnerStarts(t
 	waitFor(t, "the workspace release", func() bool { return b.workspaces.wasReleased(taskID) })
 	if results := b.server.TaskResults(); len(results) != 0 {
 		t.Errorf("reported %d results after the lease was lost, want 0", len(results))
+	}
+}
+
+func TestSupervisorStartsNoRunnerWhenItIsStoppedDuringPreparation(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.prepareDelay = time.Hour
+	b.server.QueueTask("interrupted while preparing")
+	stop := b.start()
+
+	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	stop()
+
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("reported %d results while stopping, want 0", len(results))
+	}
+	want := "stopped before the runner started, nothing reported"
+	if got := b.output.String(); !strings.Contains(got, want) {
+		t.Errorf("output = %q, want it to contain %q", got, want)
+	}
+}
+
+func TestSupervisorReportsCancelledWhenTheOwnerCancelsDuringPreparation(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.prepareDelay = time.Hour
+	taskID := b.server.QueueTask("never mind")
+	b.start()
+
+	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	b.server.RequestTaskCancel(taskID)
+
+	got := b.waitForResult().Payload
+	if got.Outcome != standards.TaskResultV1PayloadOutcomeCancelled || got.Failure != nil {
+		t.Errorf("result = %q %+v, want cancelled with no failure", got.Outcome, got.Failure)
+	}
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
 	}
 }
