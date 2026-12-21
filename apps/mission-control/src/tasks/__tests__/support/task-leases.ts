@@ -13,20 +13,17 @@ export class TaskLeases {
     return new Date(now.getTime() + taskLimits.leaseTtlMs);
   }
 
-  /** Whether the task no longer fits the sweep's guard: its lease now ends later than the sweep saw, or it started again. */
-  static renewedSince(
+  /** Whether the task's lease now ends later than the sweep saw, so the bench renewed it since. */
+  static leaseRenewedSince(
     task: Task,
-    guard: Pick<TaskSweepFailureProps, 'leaseExpiredBefore' | 'startedBefore'>,
+    guard: Pick<TaskSweepFailureProps, 'leaseExpiredBefore'>,
   ): boolean {
-    const leaseKept =
+    return (
       guard.leaseExpiredBefore !== undefined &&
       !(
         task.leaseExpiresAt !== null &&
         task.leaseExpiresAt < guard.leaseExpiredBefore
-      );
-    const startedLater =
-      guard.startedBefore !== undefined &&
-      !(task.startedAt !== null && task.startedAt < guard.startedBefore);
-    return leaseKept || startedLater;
+      )
+    );
   }
 }

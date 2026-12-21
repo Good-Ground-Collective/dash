@@ -58,7 +58,7 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
       })
       .returning();
     if (row === undefined) {
-      throw new TaskStoreWriteError({ write: 'insert' });
+      throw new TaskStoreWriteError({ record: 'research thread' });
     }
     return row;
   }

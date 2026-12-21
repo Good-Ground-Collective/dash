@@ -61,7 +61,7 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
       })
       .returning();
     if (row === undefined) {
-      throw new TaskStoreWriteError({ write: 'upsert' });
+      throw new TaskStoreWriteError({ record: 'task settings' });
     }
     return row;
   }

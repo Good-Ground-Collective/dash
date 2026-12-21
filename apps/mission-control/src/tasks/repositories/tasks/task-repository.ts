@@ -53,7 +53,7 @@ export interface TaskRepository extends TaskClaimRepository {
   overTime(now: Date): Promise<Task[]>;
   /** The unfinished tasks whose bench was removed. */
   orphaned(): Promise<Task[]>;
-  /** Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late report from the bench finds the lease lost. Returns `null` and changes nothing when the task already ended, or when a guard in `props` no longer holds because the bench renewed or the task started again since the sweep read it. */
+  /** Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late report from the bench finds the lease lost. Returns `null` and changes nothing when the task already ended, or when the lease fence in `props` no longer holds because the bench renewed since the sweep read it. */
   failBySweep(props: TaskSweepFailureProps): Promise<Task | null>;
 }
 
@@ -85,7 +85,7 @@ export class DrizzleTaskRepository implements TaskRepository {
       })
       .returning();
     if (row === undefined) {
-      throw new TaskStoreWriteError({ write: 'insert' });
+      throw new TaskStoreWriteError({ record: 'task' });
     }
     return TaskRows.task(row);
   }
@@ -267,9 +267,6 @@ export class DrizzleTaskRepository implements TaskRepository {
           props.leaseExpiredBefore === undefined
             ? undefined
             : lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),
-          props.startedBefore === undefined
-            ? undefined
-            : lt(taskTable.startedAt, props.startedBefore),
         ),
       )
       .returning();

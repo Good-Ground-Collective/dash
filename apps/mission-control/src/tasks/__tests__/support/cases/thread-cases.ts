@@ -4,17 +4,15 @@ import {
   TaskFixtures,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
-import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
-/** Threads, the tasks that answer them, and the owner's default bench. */
+/** Research threads: listing, answering, who can see them, and what happens to them with their owner. */
 export class ThreadCases {
   static define(world: () => TaskWorld): void {
     ThreadCases.listsOwnThreadsNewestFirst(world);
     ThreadCases.answersAndReopens(world);
-    ThreadCases.listsTasksAndLatestDone(world);
-    ThreadCases.keepsOwnersApart(world);
-    ThreadCases.storesDefaultBench(world);
+    ThreadCases.keepsThreadsApart(world);
+    ThreadCases.deletesThreadsWithTheirOwner(world);
   }
 
   private static listsOwnThreadsNewestFirst(world: () => TaskWorld): void {
@@ -85,64 +83,19 @@ export class ThreadCases {
     });
   }
 
-  private static listsTasksAndLatestDone(world: () => TaskWorld): void {
-    it("lists a thread's tasks oldest first and finds the latest one that is done", async () => {
+  private static keepsThreadsApart(world: () => TaskWorld): void {
+    it("does not show or change one person's thread for another", async () => {
       const thread = await world().threads.insert({
         thread: TaskFixtures.thread(),
         now: TaskFixtures.after(0),
       });
-      const first = await world().tasks.insert(
-        TaskFixtures.task(thread.id, { queuedAt: TaskFixtures.after(0) }),
-      );
-      const second = await world().tasks.insert(
-        TaskFixtures.task(thread.id, {
-          origin: 'follow_up',
-          parentTaskId: first.id,
-          queuedAt: TaskFixtures.after(100),
-        }),
-      );
-      expect(await world().tasks.latestDone(thread.id)).toBeNull();
 
-      for (const [task, endsAt] of [
-        [first, 50],
-        [second, 150],
-      ] as const) {
-        const claimed = await world().tasks.claim({
-          benchId: taskIds.deskBench,
-          taskId: task.id,
-          now: TaskFixtures.after(endsAt - 10),
-        });
-        expect(claimed.kind).toBe('claimed');
-        await world().tasks.finish({
-          taskId: task.id,
-          claimId:
-            claimed.kind === 'claimed'
-              ? TaskQueueing.claimIdOf(claimed.task)
-              : '',
-          outcome: 'done',
-          answer: `Answer ${endsAt}`,
-          now: TaskFixtures.after(endsAt),
-        });
-      }
-
-      const tasks = await world().tasks.listForThread(thread.id);
-      expect(tasks.map((task) => task.id)).toEqual([first.id, second.id]);
-      expect((await world().tasks.latestDone(thread.id))?.id).toBe(second.id);
-    });
-  }
-
-  private static keepsOwnersApart(world: () => TaskWorld): void {
-    it("does not show one person's thread or task to another", async () => {
-      const task = await TaskQueueing.queue(world());
-
-      expect(await world().tasks.find(taskIds.grace, task.id)).toBeNull();
-      expect(
-        await world().threads.find(taskIds.grace, task.threadId),
-      ).toBeNull();
+      expect(await world().threads.find(taskIds.grace, thread.id)).toBeNull();
+      expect(await world().threads.list(taskIds.grace)).toEqual([]);
       expect(
         await world().threads.setStatus({
           ownerUserId: taskIds.grace,
-          threadId: task.threadId,
+          threadId: thread.id,
           status: 'answered',
           now: TaskFixtures.after(1),
         }),
@@ -150,20 +103,24 @@ export class ThreadCases {
     });
   }
 
-  private static storesDefaultBench(world: () => TaskWorld): void {
-    it("stores the owner's default bench, replaces it, and clears it", async () => {
-      expect(await world().settings.get(taskIds.ada)).toBeNull();
+  private static deletesThreadsWithTheirOwner(world: () => TaskWorld): void {
+    it("deletes a person's threads with them, and no one else's", async () => {
+      const mine = await world().threads.insert({
+        thread: TaskFixtures.thread(),
+        now: TaskFixtures.after(0),
+      });
+      const theirs = await world().threads.insert({
+        thread: TaskFixtures.thread({ ownerUserId: taskIds.grace }),
+        now: TaskFixtures.after(0),
+      });
 
-      await world().settings.put(taskIds.ada, taskIds.deskBench);
-      await world().settings.put(taskIds.ada, taskIds.spareBench);
-      expect((await world().settings.get(taskIds.ada))?.defaultBenchId).toBe(
-        taskIds.spareBench,
-      );
+      await world().removeUser(taskIds.ada);
 
-      await world().settings.put(taskIds.ada, null);
+      expect(await world().threads.find(taskIds.ada, mine.id)).toBeNull();
+      expect(await world().threads.list(taskIds.ada)).toEqual([]);
       expect(
-        (await world().settings.get(taskIds.ada))?.defaultBenchId,
-      ).toBeNull();
+        await world().threads.find(taskIds.grace, theirs.id),
+      ).not.toBeNull();
     });
   }
 }

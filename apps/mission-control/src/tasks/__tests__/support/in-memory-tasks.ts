@@ -249,7 +249,7 @@ export class InMemoryTasks implements TaskRepository {
     if (
       found === undefined ||
       !openTaskStates.some((state) => state === found.state) ||
-      TaskLeases.renewedSince(found, props)
+      TaskLeases.leaseRenewedSince(found, props)
     ) {
       return null;
     }

@@ -2,8 +2,8 @@
 export class TaskStoreWriteError extends Error {
   override name = 'TaskStoreWriteError';
 
-  constructor(props: { write: string }) {
-    super(`The ${props.write} returned no row.`);
+  constructor(props: { record: 'task' | 'research thread' | 'task settings' }) {
+    super(`Storing the ${props.record} returned no row.`);
   }
 }
 
