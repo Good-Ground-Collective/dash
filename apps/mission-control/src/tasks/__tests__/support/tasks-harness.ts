@@ -192,6 +192,7 @@ export class TasksHarness {
     const changes = new ListenedTaskChanges();
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const tasksModule = new TasksModule({
+      authentication: accounts.auth.agentAuthentication,
       queue: new OwnedTaskQueue({
         benches: new PrincipalOwnedTaskBenches({
           principals: accounts.repository,

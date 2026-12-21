@@ -1,6 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
@@ -10,6 +12,7 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
 import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
@@ -34,6 +37,7 @@ import {
   ListenedTaskChanges,
   type TaskChanges,
 } from '#src/tasks/services/task-changes/task-changes.ts';
+import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
 import {
   OwnedTaskQueue,
   type TaskQueue,
@@ -45,6 +49,7 @@ import {
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
 
 const tasksModulePropsSchema = z.object({
+  authentication: z.custom<AgentAuthentication>(),
   queue: z.custom<TaskQueue>(),
   benchQueue: z.custom<BenchTaskQueue>(),
   sweep: z.custom<TaskSweep>(),
@@ -87,10 +92,15 @@ export class TasksModule implements HttpModule, WorkflowModule {
       benchPicker: props.benchPicker,
       identity: props.identity,
     });
+    const benchRoutes = new BenchTaskRoutes({
+      authentication: props.authentication,
+      queue: props.benchQueue,
+    });
 
     this.plugin = async (app) => {
       threadRoutes.register(app);
       settingsRoutes.register(app);
+      benchRoutes.register(app);
     };
   }
 
@@ -102,21 +112,24 @@ export class TasksModule implements HttpModule, WorkflowModule {
     await this.workflows.activate();
   }
 
-  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, and benches are read from their service accounts. */
+  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, and `sessionQuestions` closes the prompts of a task that ended. */
   static on(props: {
     database: Database;
-    auth: Pick<AuthModule, 'identity'>;
+    auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
+    sessionQuestions: SessionQuestions;
   }): TasksModule {
-    const { database } = props;
+    const { database, sessionQuestions } = props;
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
+    changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
     return new TasksModule({
+      authentication: props.auth.agentAuthentication,
       queue: new OwnedTaskQueue({
         benches: new PrincipalOwnedTaskBenches({
           principals,

@@ -138,6 +138,7 @@ const summaries = SummariesModule.on({
   principals: servicePrincipals,
   liveEvents,
 });
+const sessionQuestions = StoredSessionQuestions.on({ database, liveEvents });
 const agents = new AgentsModule({
   authentication: auth.agentAuthentication,
   identity: auth.identity,
@@ -151,7 +152,7 @@ const agents = new AgentsModule({
   liveEvents,
   principals: servicePrincipals,
   summaries: summaries.requests,
-  sessionQuestions: StoredSessionQuestions.on({ database, liveEvents }),
+  sessionQuestions,
 });
 const benches = new BenchesModule({
   authentication: auth.agentAuthentication,
@@ -239,7 +240,12 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
-const tasks = TasksModule.on({ database, auth, liveEvents });
+const tasks = TasksModule.on({
+  database,
+  auth,
+  liveEvents,
+  sessionQuestions,
+});
 const modules = new MissionControlModules({
   config,
   database,

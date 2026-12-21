@@ -42,6 +42,11 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
   }
 
+  /** Records a bench account the owner holds, as the database does for the account a pairing creates. */
+  addBench(props: { benchId: string; ownerUserId: string }): void {
+    this.benchOwners.set(props.benchId, props.ownerUserId);
+  }
+
   async removeBench(benchId: string): Promise<void> {
     this.benchOwners.delete(benchId);
     for (const task of this.taskRows.values()) {
