@@ -85,7 +85,7 @@ func runHelper(behaviour string) int {
 		line(`{"type":"result","outcome":"timed_out","errors":["too slow"],"durationMs":10}`)
 		return 3
 	case "no-result":
-		fmt.Fprintln(os.Stderr, "the runner fell over, api_key=hunter2hunter2")
+		_, _ = fmt.Fprintln(os.Stderr, "the runner fell over, api_key=hunter2hunter2")
 		return 1
 	case "wait-for-cancel":
 		return waitForCancel(stdin, out, taskID)
@@ -120,7 +120,7 @@ func stayWithGrandchild(out, taskID string) int {
 	return 0
 }
 
-func line(text string) { fmt.Println(text) }
+func line(text string) { _, _ = fmt.Println(text) }
 
 // keep writes what the runner saw for the test to read, and ends the runner
 // when it cannot.
@@ -129,7 +129,7 @@ func keep(dir, name, content string) {
 		return
 	}
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		_, _ = fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
 }

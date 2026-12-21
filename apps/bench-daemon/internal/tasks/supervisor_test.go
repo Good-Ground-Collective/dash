@@ -543,46 +543,38 @@ func TestSupervisorReleasesTheWorkspaceWhenTheLeaseIsLostBeforeTheRunnerStarts(t
 	}
 }
 
-func TestSupervisorStartsNoRunnerWhenItIsStoppedDuringPreparation(t *testing.T) {
-	b := newBench(t, "done")
-	b.workspaces.prepareDelay = time.Hour
-	b.server.QueueTask("interrupted while preparing")
-	stop := b.start()
-
-	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
-	stop()
-
-	if got := b.runner.started(); got != 0 {
-		t.Errorf("runner started %d times, want 0", got)
+func TestSupervisorStaysSilentWhenStoppedDuringPreparation(t *testing.T) {
+	cases := []struct {
+		name       string
+		leaseEvery time.Duration
+	}{
+		{name: "renewals running", leaseEvery: 0},
+		{name: "no renewal pending", leaseEvery: time.Hour},
 	}
-	if results := b.server.TaskResults(); len(results) != 0 {
-		t.Errorf("reported %d results while stopping, want 0", len(results))
-	}
-	want := "stopped before the runner started, nothing reported"
-	if got := b.output.String(); !strings.Contains(got, want) {
-		t.Errorf("output = %q, want it to contain %q", got, want)
-	}
-}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBench(t, "done")
+			b.workspaces.prepareDelay = time.Hour
+			if tc.leaseEvery != 0 {
+				b.supervisor.LeaseEvery = tc.leaseEvery
+			}
+			b.server.QueueTask("interrupted while preparing")
+			stop := b.start()
 
-func TestSupervisorStaysSilentWhenStoppedDuringPreparationWithNoRenewalPending(t *testing.T) {
-	b := newBench(t, "done")
-	b.workspaces.prepareDelay = time.Hour
-	b.supervisor.LeaseEvery = time.Hour
-	b.server.QueueTask("interrupted while preparing")
-	stop := b.start()
+			waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+			stop()
 
-	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
-	stop()
-
-	if got := b.runner.started(); got != 0 {
-		t.Errorf("runner started %d times, want 0", got)
-	}
-	if results := b.server.TaskResults(); len(results) != 0 {
-		t.Errorf("reported %d results while stopping, want 0", len(results))
-	}
-	want := "stopped before the runner started, nothing reported"
-	if got := b.output.String(); !strings.Contains(got, want) {
-		t.Errorf("output = %q, want it to contain %q", got, want)
+			if got := b.runner.started(); got != 0 {
+				t.Errorf("runner started %d times, want 0", got)
+			}
+			if results := b.server.TaskResults(); len(results) != 0 {
+				t.Errorf("reported %d results while stopping, want 0", len(results))
+			}
+			want := "stopped before the runner started, nothing reported"
+			if got := b.output.String(); !strings.Contains(got, want) {
+				t.Errorf("output = %q, want it to contain %q", got, want)
+			}
+		})
 	}
 }
 
@@ -601,7 +593,7 @@ func TestSupervisorSaysWhyItStoppedWithAResultUnreported(t *testing.T) {
 	stop()
 
 	got := b.output.String()
-	want := "task " + taskID + ": stopping, result not reported: Dash is out of reach"
+	want := "task " + taskID + ": stopping, result not reported: the link to Dash is out of reach"
 	if !strings.Contains(got, want) {
 		t.Errorf("output = %q, want it to contain %q", got, want)
 	}
@@ -644,9 +636,37 @@ func TestSupervisorReportsATaskWhosePreparationRunsPastItsLimit(t *testing.T) {
 	if got := b.runner.started(); got != 0 {
 		t.Errorf("runner started %d times, want 0", got)
 	}
+	want := "stopping the preparation (time_limit)"
+	if got := b.output.String(); !strings.Contains(got, want) {
+		t.Errorf("output = %q, want it to contain %q", got, want)
+	}
+}
+
+func TestSupervisorReleasesTheWorkspaceWhenTheLimitFiresAfterItIsPrepared(t *testing.T) {
+	b := newBench(t, "done")
+	b.runner.commandDelay = time.Hour
+	b.supervisor.TimeLimit = 20 * time.Millisecond
+	b.supervisor.LimitGrace = 10 * time.Millisecond
+	taskID := b.server.QueueTask("limit fires after the folder exists")
+	stop := b.start()
+
+	got := b.waitForResult().Payload
+	stop()
+	if results := b.results(); len(results) != 1 {
+		t.Fatalf("got %d results, want 1", len(results))
+	}
+	if got.Failure == nil || got.Failure.Code != "time_limit" || got.Outcome != standards.TaskResultV1PayloadOutcomeFailed {
+		t.Fatalf("result = %q %+v, want failed time_limit", got.Outcome, got.Failure)
+	}
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	if !b.workspaces.wasReleased(taskID) {
+		t.Errorf("workspace for task %s was not released", taskID)
+	}
 	left, err := os.ReadDir(b.workspaces.Root)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("os.ReadDir(%q) failed: %v", b.workspaces.Root, err)
 	}
 	if len(left) != 0 {
 		t.Errorf("%d folders left in the workspace root, want 0", len(left))
@@ -658,7 +678,7 @@ func TestSupervisorReportsAFinishedTaskWhenItIsStoppedBeforeTheReport(t *testing
 	var held atomic.Bool
 	b.link.beforeResult = func() {
 		held.Store(true)
-		<-b.ctx.Done()
+		<-b.stopped
 	}
 	b.server.QueueTask("Is Dash there?")
 	stop := b.start()

@@ -83,7 +83,7 @@ func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUp
 	l.mu.Unlock()
 
 	if fail {
-		return dash.TaskLease{}, errors.New("Dash is out of reach")
+		return dash.TaskLease{}, errors.New("the link to Dash is out of reach")
 	}
 	return l.Link.ReportTaskUpdate(ctx, message)
 }
@@ -101,7 +101,7 @@ func (l *spyLink) ReportTaskResult(ctx context.Context, message standards.TaskRe
 	l.mu.Unlock()
 
 	if fail {
-		return errors.New("Dash is out of reach")
+		return errors.New("the link to Dash is out of reach")
 	}
 	return l.Link.ReportTaskResult(ctx, message)
 }
@@ -210,7 +210,7 @@ func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (s
 	return "", w.err
 }
 
-func (failingWorkspaces) Release(string) error { return nil }
+func (failingWorkspaces) Release(context.Context, string) error { return nil }
 
 type syncBuffer struct {
 	mu      sync.Mutex
@@ -246,8 +246,8 @@ func (w *watchedWorkspaces) Prepare(ctx context.Context, task standards.TaskAssi
 	return w.TempWorkspaces.Prepare(ctx, task)
 }
 
-func (w *watchedWorkspaces) Release(taskID string) error {
-	err := w.TempWorkspaces.Release(taskID)
+func (w *watchedWorkspaces) Release(ctx context.Context, taskID string) error {
+	err := w.TempWorkspaces.Release(ctx, taskID)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.released = append(w.released, taskID)
@@ -279,7 +279,7 @@ type bench struct {
 	out        string
 	output     *syncBuffer
 	supervisor *tasks.Supervisor
-	ctx        context.Context
+	stopped    <-chan struct{}
 }
 
 func newBench(t *testing.T, behaviour string) *bench {
@@ -288,7 +288,7 @@ func newBench(t *testing.T, behaviour string) *bench {
 	server := dashtest.New(t, dashtest.Options{APIKey: testKey, BenchID: testBenchID})
 	client, err := dash.New(server.URL, nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("dash.New(%q) failed: %v", server.URL, err)
 	}
 
 	b := &bench{
@@ -332,7 +332,7 @@ func (b *bench) start() (stop func()) {
 	b.t.Helper()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	b.ctx = ctx
+	b.stopped = ctx.Done()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

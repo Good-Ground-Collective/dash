@@ -20,7 +20,7 @@ type Workspaces interface {
 	Prepare(ctx context.Context, task standards.TaskAssignedV1) (dir string, err error)
 	// Release cleans up the task's folder. A folder it could not clean up is
 	// an error.
-	Release(taskID string) error
+	Release(ctx context.Context, taskID string) error
 }
 
 // TempWorkspaces gives each task an empty folder under Root and removes it on
@@ -50,7 +50,7 @@ func (w *TempWorkspaces) Prepare(_ context.Context, task standards.TaskAssignedV
 }
 
 // Release removes the task's folder, wrapping a failure with the task id.
-func (w *TempWorkspaces) Release(taskID string) error {
+func (w *TempWorkspaces) Release(_ context.Context, taskID string) error {
 	w.mu.Lock()
 	dir := w.dirs[taskID]
 	delete(w.dirs, taskID)

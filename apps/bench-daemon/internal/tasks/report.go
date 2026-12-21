@@ -10,8 +10,8 @@ import (
 )
 
 // report sends the task's result, trying again while Dash is out of reach. A
-// daemon that is stopping still makes each call, so a finished task's result is
-// not lost, but it waits no longer between tries.
+// stopping daemon finishes the call already in flight, so a finished task's
+// result is still sent, but it makes no further attempts after a failed one.
 func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payload) {
 	s := t.supervisor
 

@@ -50,7 +50,7 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 			t.renew(ctx, nil)
 		case <-limit.C:
 			t.timedOut = true
-			t.stop(nil, reasonShutdown)
+			t.stop(nil, codeTimeLimit)
 		case <-done:
 			done = nil
 			t.shutDown = true
