@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/sampling"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
 const defaultRestartWait = 30 * time.Minute
@@ -37,6 +39,48 @@ func (d *Daemon) taskSupervisor(bench pairedBench, out io.Writer) *tasks.Supervi
 	supervisor.Out = out
 	supervisor.Busy = d.taskBusy
 	return supervisor
+}
+
+// taskReasoner says why a bench cannot run tasks because of Dash, or answers
+// empty when nothing is wrong. A Supervisor is one.
+type taskReasoner interface {
+	Reason() string
+}
+
+// supervisedHost describes the bench as Host does, except that the tasks field
+// says the bench is not ready, and why, while the task supervisor has a reason
+// of its own, such as Dash refusing the bench tasks.
+type supervisedHost struct {
+	host       sampling.Host
+	supervisor taskReasoner
+}
+
+func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload, error) {
+	info, err := h.host.Info(ctx)
+	if err != nil {
+		return info, err
+	}
+	reason := h.supervisor.Reason()
+	if reason == "" {
+		return info, nil
+	}
+	var tasksField standards.BenchInfoV1PayloadTasks
+	if info.Tasks != nil {
+		tasksField = *info.Tasks
+	}
+	tasksField.Ready = false
+	tasksField.Reason = &reason
+	info.Tasks = &tasksField
+	return info, nil
+}
+
+// reportingHost is the Host the sampler describes the bench with: d.Host,
+// with the reason of supervisor added when there is a supervisor.
+func (d *Daemon) reportingHost(supervisor *tasks.Supervisor) sampling.Host {
+	if d.Host == nil || supervisor == nil {
+		return d.Host
+	}
+	return supervisedHost{host: d.Host, supervisor: supervisor}
 }
 
 // stopWhenIdle calls stop once no task is running, or after the Daemon's

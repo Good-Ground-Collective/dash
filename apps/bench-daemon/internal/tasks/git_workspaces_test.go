@@ -144,11 +144,11 @@ type remoteAt struct {
 	url string
 }
 
-func (r remoteAt) Output(ctx context.Context, program string, args ...string) ([]byte, error) {
+func (r remoteAt) Capture(ctx context.Context, env []string, program string, args ...string) ([]byte, []byte, error) {
 	if slices.Contains(args, "get-url") {
-		return []byte(r.url + "\n"), nil
+		return []byte(r.url + "\n"), nil, nil
 	}
-	return r.ExecRunner.Output(ctx, program, args...)
+	return r.ExecRunner.Capture(ctx, env, program, args...)
 }
 
 func (r *repos) workspaces(remote string) *tasks.GitWorkspaces {

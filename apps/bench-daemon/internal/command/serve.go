@@ -76,7 +76,8 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 	if updater := d.harnessUpdater(bench, tracker, out); updater != nil {
 		workers = append(workers, updater)
 	}
-	if supervisor := d.taskSupervisor(bench, out); supervisor != nil {
+	supervisor := d.taskSupervisor(bench, out)
+	if supervisor != nil {
 		workers = append(workers, supervisor)
 	}
 	return runBeside(ctx, workers, func(running context.Context) error {
@@ -84,7 +85,7 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 			return d.serveHeartbeats(running, bench, answer, out, tracker)
 		}
 
-		sampler, err := d.newSampler(bench, answer, out)
+		sampler, err := d.newSampler(bench, answer, d.reportingHost(supervisor), out)
 		if err != nil {
 			return err
 		}

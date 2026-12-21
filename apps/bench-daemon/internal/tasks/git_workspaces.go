@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"unicode/utf8"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
@@ -17,17 +19,47 @@ const (
 	ledgerFileName = "ledger.json"
 	defaultGit     = "git"
 	remoteName     = "origin"
+
+	maxGitStderr = 512
 )
+
+var gitEnvironment = []string{"GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=true", "SSH_ASKPASS=true"}
 
 var (
 	taskFolderName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 	githubRemote   = regexp.MustCompile(`^(?:https://(?:[^@/]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([^/\s]+)/([^/\s]+?)(?:\.git)?/?$`)
 )
 
-// GitRunner runs git, and answers what it printed on standard output.
-// harness.ExecRunner is one.
+// GitRunner runs git with env added to the daemon's environment, and answers
+// what it printed on standard output and on standard error. harness.ExecRunner
+// is one, through Capture.
 type GitRunner interface {
-	Output(ctx context.Context, program string, args ...string) ([]byte, error)
+	Capture(ctx context.Context, env []string, program string, args ...string) (stdout, stderr []byte, err error)
+}
+
+// cloneLocks hands out one lock for each clone, so the git commands that
+// change a clone's refs or worktree list never run at once in the same clone.
+// The zero value is ready to use.
+type cloneLocks struct {
+	mu   sync.Mutex
+	held map[string]*sync.Mutex
+}
+
+// lock waits for the clone's lock and answers the function that gives it up.
+func (c *cloneLocks) lock(clone string) func() {
+	c.mu.Lock()
+	if c.held == nil {
+		c.held = map[string]*sync.Mutex{}
+	}
+	clonesLock, ok := c.held[clone]
+	if !ok {
+		clonesLock = &sync.Mutex{}
+		c.held[clone] = clonesLock
+	}
+	c.mu.Unlock()
+
+	clonesLock.Lock()
+	return clonesLock.Unlock
 }
 
 // GitWorkspaces gives each task a folder of its own under Root: a detached
@@ -51,6 +83,7 @@ type GitWorkspaces struct {
 	Program string
 
 	ledger *Ledger
+	clones cloneLocks
 }
 
 // NewGitWorkspaces answers the workspaces for tasks under root, which look for
@@ -95,24 +128,32 @@ func (g *GitWorkspaces) worktree(ctx context.Context, taskID, repository, dir st
 	if err != nil {
 		return "", err
 	}
-	if _, err := g.git(ctx, clone, "fetch", remoteName); err != nil {
-		return "", err
-	}
-	branch, err := g.defaultBranch(ctx, clone)
-	if err != nil {
-		return "", err
-	}
-
-	if err := g.ledger.Add(LedgerEntry{TaskID: taskID, Dir: dir, Clone: clone}); err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(g.Root, 0o700); err != nil {
-		return "", g.abandon(ctx, taskID, fmt.Errorf("make the folder for task %s: %w", taskID, err))
-	}
-	if _, err := g.git(ctx, clone, "worktree", "add", "--detach", dir, "refs/remotes/"+remoteName+"/"+branch); err != nil {
+	if err := g.attach(ctx, clone, taskID, dir); err != nil {
 		return "", g.abandon(ctx, taskID, err)
 	}
 	return dir, nil
+}
+
+// attach adds the task's worktree to the clone, from the remote's default
+// branch as just fetched. It holds the clone's lock throughout.
+func (g *GitWorkspaces) attach(ctx context.Context, clone, taskID, dir string) error {
+	defer g.clones.lock(clone)()
+
+	if _, err := g.git(ctx, clone, "fetch", remoteName); err != nil {
+		return err
+	}
+	branch, err := g.defaultBranch(ctx, clone)
+	if err != nil {
+		return err
+	}
+	if err := g.ledger.Add(LedgerEntry{TaskID: taskID, Dir: dir, Clone: clone}); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(g.Root, 0o700); err != nil {
+		return fmt.Errorf("make the folder for task %s: %w", taskID, err)
+	}
+	_, err = g.git(ctx, clone, "worktree", "add", "--detach", dir, "refs/remotes/"+remoteName+"/"+branch)
+	return err
 }
 
 // abandon removes what a failed Prepare made and answers the failure, joined
@@ -121,9 +162,13 @@ func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, failure erro
 	return errors.Join(failure, g.Release(context.WithoutCancel(ctx), taskID))
 }
 
-// findClone answers the top level of a clone of repository, from the mission
-// records: the first whose repository is the one asked for and whose working
-// directory's git top level has an origin remote for it.
+// findClone answers the clone of repository that owns the worktree list, from
+// the mission records: the first whose repository is the one asked for and
+// whose working directory belongs to a repository with an origin remote for it.
+// A mission's working directory is often a linked worktree, which goes when the
+// mission does, so the clone is the repository that worktree was added to: the
+// parent of the shared git directory, or that directory itself for a bare
+// repository.
 func (g *GitWorkspaces) findClone(ctx context.Context, repository string) (string, error) {
 	tried := map[string]bool{}
 	for _, record := range missions.ReadRecords(g.Records) {
@@ -132,16 +177,20 @@ func (g *GitWorkspaces) findClone(ctx context.Context, repository string) (strin
 		}
 		tried[record.Cwd] = true
 
-		top, err := g.git(ctx, record.Cwd, "rev-parse", "--show-toplevel")
+		common, err := g.git(ctx, record.Cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
 		if err != nil {
 			continue
 		}
-		remote, err := g.git(ctx, top, "remote", "get-url", remoteName)
+		clone := filepath.Clean(common)
+		if filepath.Base(clone) == ".git" {
+			clone = filepath.Dir(clone)
+		}
+		remote, err := g.git(ctx, clone, "remote", "get-url", remoteName)
 		if err != nil {
 			continue
 		}
 		if slug, ok := GitHubRepository(remote); ok && strings.EqualFold(slug, repository) {
-			return top, nil
+			return clone, nil
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -219,6 +268,9 @@ func (g *GitWorkspaces) remove(ctx context.Context, entry LedgerEntry) error {
 	}
 
 	cloneKept := entry.Clone != "" && exists(entry.Clone)
+	if cloneKept {
+		defer g.clones.lock(entry.Clone)()
+	}
 	var removeErr, pruneErr error
 	if cloneKept {
 		_, removeErr = g.git(ctx, entry.Clone, "worktree", "remove", "--force", entry.Dir)
@@ -239,11 +291,29 @@ func (g *GitWorkspaces) git(ctx context.Context, dir string, args ...string) (st
 	if program == "" {
 		program = defaultGit
 	}
-	printed, err := g.Git.Output(ctx, program, append([]string{"-C", dir}, args...)...)
+	full := append([]string{"-c", "credential.interactive=never", "-C", dir}, args...)
+	printed, stderr, err := g.Git.Capture(ctx, gitEnvironment, program, full...)
 	if err != nil {
+		if detail := boundedText(stderr, maxGitStderr); detail != "" {
+			return "", fmt.Errorf("git %s in %s: %w: %s", args[0], dir, err, detail)
+		}
 		return "", fmt.Errorf("git %s in %s: %w", args[0], dir, err)
 	}
 	return strings.TrimSpace(string(printed)), nil
+}
+
+// boundedText answers text trimmed, and cut to at most limit bytes without
+// splitting a character.
+func boundedText(text []byte, limit int) string {
+	trimmed := strings.TrimSpace(string(text))
+	if len(trimmed) <= limit {
+		return trimmed
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(trimmed[cut]) {
+		cut--
+	}
+	return trimmed[:cut] + "..."
 }
 
 func exists(path string) bool {
