@@ -14,11 +14,13 @@
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "catalog:",
     "@anthropic-ai/sdk": "catalog:",
+    "@good-ground-collective/dash-hooks": "workspace:^",
     "@modelcontextprotocol/sdk": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@dash/config": "workspace:*",
+    "@good-ground-collective/agentic-communication-standards": "workspace:^",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

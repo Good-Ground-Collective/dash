@@ -23,6 +23,12 @@ describe('AgentTaskRun construction', () => {
             errors: [],
           }),
       },
+      permissions: {
+        decide: () =>
+          Promise.resolve({ behavior: 'deny' as const, message: 'no' }),
+        idle: () => Promise.resolve(),
+      },
+      answerPublisher: { publish: () => Promise.reject(new Error('unused')) },
       runnerVersion: '0.0.0',
       sdkVersion: '1.0.0',
       [field]: '',

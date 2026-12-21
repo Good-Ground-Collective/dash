@@ -532,6 +532,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 'catalog:'
         version: 0.93.0(zod@4.6.7)
+      '@good-ground-collective/dash-hooks':
+        specifier: workspace:^
+        version: link:../../packages/hooks
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.29.0(supports-color@7.2.0)(zod@4.6.7)
@@ -542,6 +545,9 @@ importers:
       '@dash/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@good-ground-collective/agentic-communication-standards':
+        specifier: workspace:^
+        version: link:../../packages/standards
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2

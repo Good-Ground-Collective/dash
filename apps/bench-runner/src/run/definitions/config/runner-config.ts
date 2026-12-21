@@ -10,4 +10,7 @@ export const runnerConfig = {
   protocolVersion: 1,
   answerLimitBytes: 64 * 1024,
   claudeVersionTimeoutMs: 10_000,
+  artifactTitleLimit: 200,
+  artifactContentLimitBytes: 2 * 1024 * 1024,
+  permissionDeadlineMarginMs: 30_000,
 } as const;
