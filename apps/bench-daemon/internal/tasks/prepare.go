@@ -71,8 +71,7 @@ func (t *taskRun) noteStopsDuringPreparation(ctx context.Context, limit *time.Ti
 		return
 	default:
 	}
-	s := t.supervisor
-	if !s.now().Before(t.startedAt.Add(s.timeLimit() + s.limitGrace())) {
+	if !t.supervisor.now().Before(t.limitAt()) {
 		t.timedOut = true
 	}
 }

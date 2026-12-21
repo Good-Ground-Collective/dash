@@ -48,6 +48,12 @@ type taskRun struct {
 	shutDown       bool
 }
 
+// limitAt is the instant the task's time limit and its grace have both passed.
+func (t *taskRun) limitAt() time.Time {
+	s := t.supervisor
+	return t.startedAt.Add(s.timeLimit() + s.limitGrace())
+}
+
 // unsentUpdate is the latest state Dash has not yet been told, because the call
 // that carried it failed. The next renewal sends it again.
 type unsentUpdate struct {
@@ -69,7 +75,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	renewal := time.NewTicker(s.leaseEvery())
 	defer renewal.Stop()
 
-	limit := time.NewTimer(run.startedAt.Add(s.timeLimit() + s.limitGrace()).Sub(s.now()))
+	limit := time.NewTimer(run.limitAt().Sub(s.now()))
 	defer limit.Stop()
 
 	prepared := run.prepare(ctx, assigned, renewal, limit)
