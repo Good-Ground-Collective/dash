@@ -23,9 +23,9 @@ type Workspaces interface {
 	Release(taskID string) error
 }
 
-// TempWorkspaces is the interim, folder-per-task implementation of Workspaces
-// used by tests until ticket #1061 adds the real Workspaces. Each task gets an
-// empty folder under Root.
+// TempWorkspaces gives each task an empty folder under Root and removes it on
+// Release. It clones nothing, so a task linked to a repository runs without
+// its code.
 type TempWorkspaces struct {
 	Root string
 

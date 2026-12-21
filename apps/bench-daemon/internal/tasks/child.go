@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"sync"
@@ -40,8 +41,9 @@ type child struct {
 	outbox  chan []byte
 	closing chan struct{}
 
-	waitErr error
-	workers sync.WaitGroup
+	waitErr  error
+	closeErr error
+	workers  sync.WaitGroup
 }
 
 // startChild starts node running script in dir with env, in its own process
@@ -71,13 +73,12 @@ func startChild(node, script, dir string, env []string) (*child, error) {
 	c.stdin = stdin
 
 	if err := c.cmd.Start(); err != nil {
-		_ = written.Close()
-		return nil, fmt.Errorf("start the runner: %w", err)
+		return nil, errors.Join(fmt.Errorf("start the runner: %w", err), written.Close())
 	}
 
 	c.workers.Go(func() {
 		c.waitErr = c.cmd.Wait()
-		_ = written.Close()
+		c.closeErr = written.Close()
 		close(c.exited)
 	})
 	c.workers.Go(c.writeLines)
@@ -103,7 +104,9 @@ func (c *child) readLines(stdout io.Reader) {
 	if err := scanner.Err(); err != nil {
 		c.lines <- lineEvent{err: fmt.Errorf("read the runner's output: %w", err)}
 	}
-	_, _ = io.Copy(io.Discard, stdout)
+	if _, err := io.Copy(io.Discard, stdout); err != nil {
+		c.lines <- lineEvent{err: fmt.Errorf("drain the runner's output: %w", err)}
+	}
 }
 
 // send queues one protocol line for the runner's stdin and never waits for the
@@ -146,9 +149,12 @@ func (c *child) kill() error {
 func (c *child) wait() error {
 	<-c.exited
 	close(c.closing)
-	_ = c.stdin.Close()
+	inputErr := c.stdin.Close()
+	if errors.Is(inputErr, os.ErrClosed) {
+		inputErr = nil
+	}
 	c.workers.Wait()
-	return c.kill()
+	return errors.Join(c.closeErr, inputErr, c.kill())
 }
 
 // tailBuffer keeps the last stderrTailSize bytes written to it.

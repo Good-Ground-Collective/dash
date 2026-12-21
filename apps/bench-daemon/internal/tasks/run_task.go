@@ -45,6 +45,7 @@ type taskRun struct {
 	artifact  *artifactLine
 	result    *resultLine
 
+	abort          context.CancelFunc
 	stopping       bool
 	killTimer      *time.Timer
 	ownerCancelled bool
@@ -71,34 +72,32 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		return
 	}
 
-	environment, err := s.Env.Environment(ctx)
-	if err != nil {
-		run.fail(ctx, codeToolchain, err.Error())
+	renewal := time.NewTicker(s.leaseEvery())
+	defer renewal.Stop()
+
+	prepared := run.prepare(ctx, assigned, renewal)
+	if prepared.released {
+		defer func() {
+			if err := s.Workspaces.Release(run.assigned.TaskID); err != nil {
+				s.say("task %s: %v", run.assigned.TaskID, err)
+			}
+		}()
+	}
+	if run.leaseLost || run.shutDown {
+		s.say("task %s: stopped before the runner started, nothing reported", run.assigned.TaskID)
+		return
+	}
+	if run.ownerCancelled {
+		run.report(ctx, run.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil))
+		return
+	}
+	if prepared.err != nil {
+		run.fail(ctx, prepared.code, prepared.err.Error())
 		return
 	}
 
-	dir, err := s.Workspaces.Prepare(ctx, assigned)
-	if err != nil {
-		code := codeRunnerError
-		if errors.Is(err, ErrNoClone) {
-			code = codeNoClone
-		}
-		run.fail(ctx, code, err.Error())
-		return
-	}
-	defer func() {
-		if err := s.Workspaces.Release(run.assigned.TaskID); err != nil {
-			s.say("task %s: %v", run.assigned.TaskID, err)
-		}
-	}()
-
-	node, script, err := s.Runner.Command(ctx)
-	if err != nil {
-		run.fail(ctx, codeRunnerError, err.Error())
-		return
-	}
-
-	runner, err := startChild(node, script, dir, s.runnerEnvironment(environment, run.assigned.TaskID))
+	environment, dir := prepared.environment, prepared.dir
+	runner, err := startChild(prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID))
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
@@ -107,7 +106,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if err := runner.send(run.startLine(dir, environment.ClaudePath)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
-	run.supervise(ctx, runner)
+	run.supervise(ctx, runner, renewal)
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
@@ -178,10 +177,8 @@ func (t *taskRun) startLine(dir, claudePath string) startLine {
 
 // supervise reads the runner's lines, renews the lease and enforces the limits
 // until the runner's output ends.
-func (t *taskRun) supervise(ctx context.Context, runner *child) {
+func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ticker) {
 	s := t.supervisor
-	renewal := time.NewTicker(s.leaseEvery())
-	defer renewal.Stop()
 	limit := time.NewTimer(t.startedAt.Add(s.timeLimit() + s.limitGrace()).Sub(s.now()))
 	defer limit.Stop()
 	defer func() {
@@ -206,13 +203,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child) {
 			}
 			t.handle(ctx, runner, event)
 		case <-renewal.C:
-			if unsent := t.unsent; unsent != nil && t.update(ctx, runner, unsent.state, unsent.questionID) {
-				continue
-			}
-			lease, err := t.callLease(ctx, func(call context.Context) (dash.TaskLease, error) {
-				return s.Link.RenewTaskLease(call, t.assigned.TaskID, t.assigned.ClaimID)
-			})
-			t.noteLease(runner, lease, err)
+			t.renew(ctx, runner)
 		case <-limit.C:
 			t.timedOut = true
 			t.stop(runner, reasonShutdown)
@@ -226,19 +217,97 @@ func (t *taskRun) supervise(ctx context.Context, runner *child) {
 	}
 }
 
+// renew sends the update Dash has not yet heard, or else renews the lease.
+func (t *taskRun) renew(ctx context.Context, runner *child) {
+	if unsent := t.unsent; unsent != nil && t.update(ctx, runner, unsent.state, unsent.questionID) {
+		return
+	}
+	lease, err := t.callLease(ctx, func(call context.Context) (dash.TaskLease, error) {
+		return t.supervisor.Link.RenewTaskLease(call, t.assigned.TaskID, t.assigned.ClaimID)
+	})
+	t.noteLease(runner, lease, err)
+}
+
+// preparation is what getting a task ready to run produced: the toolchain's
+// environment, the task's folder and the runner's command, or why it failed.
+type preparation struct {
+	environment Environment
+	dir         string
+	node        string
+	script      string
+	code        string
+	err         error
+	released    bool
+}
+
+// prepare gets the task ready while renewing its lease on each tick. Losing
+// the lease or an owner's cancel stops the work in flight.
+func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, renewal *time.Ticker) preparation {
+	work, abort := context.WithCancel(ctx)
+	defer abort()
+	t.abort = abort
+
+	done := make(chan preparation, 1)
+	go func() {
+		done <- t.supervisor.prepareTask(work, assigned)
+	}()
+
+	for {
+		select {
+		case prepared := <-done:
+			return prepared
+		case <-renewal.C:
+			t.renew(ctx, nil)
+		}
+	}
+}
+
+// prepareTask makes what a runner needs, stopping at the first failure.
+func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAssignedV1) preparation {
+	var prepared preparation
+	var err error
+
+	prepared.environment, err = s.Env.Environment(ctx)
+	if err != nil {
+		prepared.code, prepared.err = codeToolchain, err
+		return prepared
+	}
+
+	prepared.dir, err = s.Workspaces.Prepare(ctx, assigned)
+	if err != nil {
+		prepared.code, prepared.err = codeRunnerError, err
+		if errors.Is(err, ErrNoClone) {
+			prepared.code = codeNoClone
+		}
+		return prepared
+	}
+	prepared.released = true
+
+	prepared.node, prepared.script, err = s.Runner.Command(ctx)
+	if err != nil {
+		prepared.code, prepared.err = codeRunnerError, err
+	}
+	return prepared
+}
+
 func (t *taskRun) killRunner(runner *child) {
 	if err := runner.kill(); err != nil {
 		t.supervisor.say("task %s: kill the runner: %v", t.assigned.TaskID, err)
 	}
 }
 
-// stop asks the runner to stop and kills its process group when it has not
+// stop asks the runner, or the preparation when runner is nil, to stop and kills its process group when it has not
 // after the cancel grace. A second stop changes nothing.
 func (t *taskRun) stop(runner *child, reason string) {
 	if t.stopping {
 		return
 	}
 	t.stopping = true
+	if runner == nil {
+		t.supervisor.say("task %s: stopping the preparation (%s)", t.assigned.TaskID, reason)
+		t.abort()
+		return
+	}
 	t.supervisor.say("task %s: stopping the runner (%s)", t.assigned.TaskID, reason)
 	if err := runner.send(cancelLine{Type: "cancel", Reason: reason}); err != nil {
 		t.supervisor.say("task %s: %v", t.assigned.TaskID, err)

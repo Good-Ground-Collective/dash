@@ -168,13 +168,17 @@ func (l *spyLink) fetched() int {
 }
 
 type helperRunner struct {
-	behaviour string
+	behaviour    string
+	commandDelay time.Duration
 
 	mu    sync.Mutex
 	calls int
 }
 
-func (r *helperRunner) Command(context.Context) (string, string, error) {
+func (r *helperRunner) Command(ctx context.Context) (string, string, error) {
+	if !sleepFor(ctx, r.commandDelay) {
+		return "", "", ctx.Err()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls++
@@ -849,9 +853,9 @@ func TestSupervisorKeepsTheLeaseWhenAnUpdateKeepsFailing(t *testing.T) {
 
 func TestSupervisorTimesTheLimitFromTheClaim(t *testing.T) {
 	b := newBench(t, "wait-for-cancel")
-	b.workspaces.prepareDelay = 800 * time.Millisecond
-	b.supervisor.TimeLimit = 800 * time.Millisecond
-	b.supervisor.LimitGrace = 400 * time.Millisecond
+	b.workspaces.prepareDelay = 2 * time.Second
+	b.supervisor.TimeLimit = 2 * time.Second
+	b.supervisor.LimitGrace = time.Second
 	b.server.QueueTask("slow to start")
 	b.start()
 
@@ -859,7 +863,7 @@ func TestSupervisorTimesTheLimitFromTheClaim(t *testing.T) {
 	if got.Failure == nil || got.Failure.Code != "time_limit" {
 		t.Fatalf("result = %q %+v, want failed time_limit", got.Outcome, got.Failure)
 	}
-	if took, most := got.EndedAt.Sub(got.StartedAt), 1600*time.Millisecond; took >= most {
+	if took, most := got.EndedAt.Sub(got.StartedAt), 4*time.Second; took >= most {
 		t.Errorf("the task ended %s after its claim, want under %s as the limit counts from the claim", took, most)
 	}
 }
@@ -873,4 +877,52 @@ func TestSupervisorSaysWhenAWorkspaceCannotBeRemoved(t *testing.T) {
 
 	want := "task " + taskID + ": the folder is in use"
 	waitFor(t, "the release failure to be said", func() bool { return strings.Contains(b.output.String(), want) })
+}
+
+func TestSupervisorRenewsTheLeaseWhileTheWorkspaceIsPrepared(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.prepareDelay = 300 * time.Millisecond
+	b.server.QueueTask("slow to prepare")
+	b.start()
+
+	got := b.waitForResult().Payload
+	if got.Outcome != standards.TaskResultV1PayloadOutcomeDone {
+		t.Errorf("outcome = %q, want done", got.Outcome)
+	}
+	if got := b.link.renewed(); got < 2 {
+		t.Errorf("renewals = %d, want at least 2 while the workspace was prepared", got)
+	}
+}
+
+func TestSupervisorStartsNoRunnerWhenTheLeaseIsLostDuringPreparation(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.prepareDelay = time.Hour
+	taskID := b.server.QueueTask("too slow to prepare")
+	b.start()
+
+	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	b.server.ExpireTaskLease(taskID)
+	waitFor(t, "the preparation to be abandoned", func() bool { return strings.Contains(b.output.String(), "nothing reported") })
+
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("reported %d results after the lease was lost, want 0", len(results))
+	}
+}
+
+func TestSupervisorReleasesTheWorkspaceWhenTheLeaseIsLostBeforeTheRunnerStarts(t *testing.T) {
+	b := newBench(t, "done")
+	b.runner.commandDelay = time.Hour
+	taskID := b.server.QueueTask("too slow to start")
+	b.start()
+
+	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	b.server.ExpireTaskLease(taskID)
+
+	waitFor(t, "the workspace release", func() bool { return b.workspaces.wasReleased(taskID) })
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("reported %d results after the lease was lost, want 0", len(results))
+	}
 }
