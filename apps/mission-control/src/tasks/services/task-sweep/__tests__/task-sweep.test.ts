@@ -163,4 +163,15 @@ describe('EndingTaskSweep benches without bench:tasks', () => {
     expect(await services.stored(held.id)).toMatchObject({ state: 'running' });
     expect(services.heard.endings).toEqual([]);
   });
+
+  it('looks a bench account up once per run, however many tasks wait on it', async () => {
+    await services.asked({ question: 'First' });
+    await services.asked({ question: 'Second' });
+    await services.asked({ question: 'Third' });
+    services.principals.lookups.length = 0;
+
+    expect(await services.sweep.run({ now: services.clock.now() })).toBe(0);
+
+    expect(services.principals.lookups).toEqual([taskIds.deskBench]);
+  });
 });

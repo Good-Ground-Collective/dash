@@ -48,6 +48,8 @@ export interface TaskSweepFailureProps {
   state: Extract<TaskState, 'failed' | 'cancelled'>;
   /** Fails the task only while its lease still ends before this moment, so a bench that renewed after the sweep read it is left alone. */
   leaseExpiredBefore?: Date;
+  /** Fails the task only while it is still in this state, so a task claimed after the sweep read it is left alone. */
+  onlyIfState?: TaskState;
   now: Date;
 }
 

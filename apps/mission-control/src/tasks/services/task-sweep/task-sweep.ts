@@ -58,26 +58,37 @@ export class EndingTaskSweep implements TaskSweep {
         now,
       });
     }
+    const scopeByBench = new Map<string, boolean>();
     for (const task of await this.tasks.queuedWithBench()) {
-      if (await this.canTakeTasks(task.benchId)) {
+      if (await this.canTakeTasks(task.benchId, scopeByBench)) {
         continue;
       }
       ended += await this.end({
         taskId: task.id,
         reason: 'bench_removed',
         state: 'failed',
+        onlyIfState: 'queued',
         now,
       });
     }
     return ended;
   }
 
-  private async canTakeTasks(benchId: string | null): Promise<boolean> {
+  private async canTakeTasks(
+    benchId: string | null,
+    known: Map<string, boolean>,
+  ): Promise<boolean> {
     if (benchId === null) {
       return true;
     }
+    const remembered = known.get(benchId);
+    if (remembered !== undefined) {
+      return remembered;
+    }
     const bench = await this.principals.find({ id: benchId });
-    return bench === null || bench.scopes.includes('bench:tasks');
+    const can = bench === null || bench.scopes.includes('bench:tasks');
+    known.set(benchId, can);
+    return can;
   }
 
   private async end(failure: TaskSweepFailureProps): Promise<number> {

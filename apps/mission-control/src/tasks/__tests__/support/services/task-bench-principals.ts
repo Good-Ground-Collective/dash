@@ -9,6 +9,8 @@ const taskBenchPrincipalsPropsSchema = z.object({
 
 /** The bench accounts of the task tests, as the service account repository lists them for their owner. */
 export class TaskBenchPrincipals {
+  /** The bench ids `find` was asked for, in order. */
+  readonly lookups: string[] = [];
   private readonly unpaired: ReadonlySet<string>;
 
   constructor(props: z.input<typeof taskBenchPrincipalsPropsSchema> = {}) {
@@ -16,6 +18,7 @@ export class TaskBenchPrincipals {
   }
 
   async find(props: { id: string }): Promise<ServicePrincipal | null> {
+    this.lookups.push(props.id);
     const ownerUserId = taskBenchOwners.get(props.id);
     if (ownerUserId === undefined) {
       return null;

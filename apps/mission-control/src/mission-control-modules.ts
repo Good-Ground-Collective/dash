@@ -5,7 +5,7 @@ import type { AuthModule } from '#src/auth/module.ts';
 import type { BenchesModule } from '#src/benches/module.ts';
 import type { BriefingModule } from '#src/briefing/module.ts';
 import type { ConnectionsModule } from '#src/connections/module.ts';
-import type { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
@@ -22,10 +22,10 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 import type { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { LatestVersionGauge } from '#src/platform/services/workflows/latest-version-gauge.ts';
-import type { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
+import type { StrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
 import { StrandedWorkflowGauge } from '#src/platform/services/workflows/stranded-workflow-gauge.ts';
 import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workflows/unregistered-stranded-workflow-gauge.ts';
-import type { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import type { WorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { PresenceModule } from '#src/presence/module.ts';
 import type { PushModule } from '#src/push/module.ts';
 import type { QuestionsModule } from '#src/questions/module.ts';
@@ -33,17 +33,17 @@ import type { RendererModule } from '#src/renderer/module.ts';
 import type { ReviewPicksModule } from '#src/review-picks/module.ts';
 import type { SummariesModule } from '#src/summaries/module.ts';
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
-import type { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { TasksModule } from '#src/tasks/module.ts';
 
 const missionControlModulesPropsSchema = z.object({
   config: z.custom<AppConfig>(),
   database: z.custom<Database>(),
-  workflows: z.custom<DbosWorkflowRuntime>(),
-  strandedWorkflows: z.custom<DbosStrandedWorkflowRecovery>(),
+  workflows: z.custom<WorkflowRuntime>(),
+  strandedWorkflows: z.custom<StrandedWorkflowRecovery>(),
   liveEvents: z.custom<LiveEvents>(),
-  servicePrincipals: z.custom<DrizzleServicePrincipalRepository>(),
-  connectionRepository: z.custom<DrizzleConnectionRepository>(),
+  servicePrincipals: z.custom<ServicePrincipalRepository>(),
+  connectionRepository: z.custom<ConnectionRepository>(),
   auth: z.custom<AuthModule>(),
   agents: z.custom<AgentsModule>(),
   benches: z.custom<BenchesModule>(),

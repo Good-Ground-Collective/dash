@@ -1,7 +1,10 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
-import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import {
+  DbosWorkflowRuntime,
+  type WorkflowRuntime,
+} from '#src/platform/services/workflows/workflow-runtime.ts';
 import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
 import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
 import { taskEpoch } from '#src/tasks/__tests__/support/task-fixtures.ts';
@@ -25,7 +28,7 @@ const taskSweepOnDbosPropsSchema = z.object({
 export class TaskSweepOnDbos {
   readonly heard = new RecordedTaskChanges();
   private store: TasksDatabase | undefined;
-  private runtime: DbosWorkflowRuntime | undefined;
+  private runtime: WorkflowRuntime | undefined;
 
   private readonly props: z.output<typeof taskSweepOnDbosPropsSchema>;
 

@@ -290,6 +290,9 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.id, props.taskId),
           inArray(taskTable.state, openTaskStates),
+          props.onlyIfState === undefined
+            ? undefined
+            : eq(taskTable.state, props.onlyIfState),
           props.leaseExpiredBefore === undefined
             ? undefined
             : lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),

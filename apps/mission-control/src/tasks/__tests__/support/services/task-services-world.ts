@@ -42,12 +42,15 @@ export class TaskServicesWorld {
   readonly queue: TaskQueue;
   readonly benchQueue: BenchTaskQueue;
   readonly sweep: TaskSweep;
+  /** The bench accounts the services look up, with a record of each lookup. */
+  readonly principals: TaskBenchPrincipals;
 
   constructor(props: z.input<typeof taskServicesWorldPropsSchema> = {}) {
     const parsed = taskServicesWorldPropsSchema.parse(props);
     const principals = new TaskBenchPrincipals({
       unpaired: parsed.unpairedBenches,
     });
+    this.principals = principals;
     const changes = new ListenedTaskChanges();
     changes.listen(this.heard);
     const { threads, tasks, settings } = this.world;

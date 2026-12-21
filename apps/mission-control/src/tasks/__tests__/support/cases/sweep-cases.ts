@@ -17,6 +17,8 @@ export class SweepCases {
     SweepCases.cancelsTasks(world);
     SweepCases.cancelsOnlyOwnTasks(world);
     SweepCases.sparesRenewedTasks(world);
+    SweepCases.findsQueuedWithBench(world);
+    SweepCases.sparesClaimedTasksWhenOnlyQueuedMayFail(world);
   }
 
   private static findsLapsedLeases(world: () => TaskWorld): void {
@@ -241,6 +243,47 @@ export class SweepCases {
         now: TaskFixtures.after(242),
       });
       expect(failed).toMatchObject({ state: 'failed' });
+    });
+  }
+
+  private static findsQueuedWithBench(world: () => TaskWorld): void {
+    it('returns queued tasks that have a bench, oldest first', async () => {
+      const later = await TaskQueueing.queue(world(), {
+        queuedAt: TaskFixtures.after(20),
+      });
+      const earlier = await TaskQueueing.queue(world(), {
+        queuedAt: TaskFixtures.after(10),
+      });
+      await TaskQueueing.claimed(world(), { now: TaskFixtures.after(30) });
+      await TaskQueueing.queue(world(), { benchId: taskIds.spareBench });
+      await world().removeBench(taskIds.spareBench);
+
+      const queued = await world().tasks.queuedWithBench();
+
+      expect(queued.map((task) => task.id)).toEqual([earlier.id, later.id]);
+    });
+  }
+
+  private static sparesClaimedTasksWhenOnlyQueuedMayFail(
+    world: () => TaskWorld,
+  ): void {
+    it('leaves a claimed task running when the sweep may only end queued ones', async () => {
+      const task = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+      });
+
+      const spared = await world().tasks.failBySweep({
+        taskId: task.id,
+        reason: 'bench_removed',
+        state: 'failed',
+        onlyIfState: 'queued',
+        now: TaskFixtures.after(5),
+      });
+
+      expect(spared).toBeNull();
+      expect(await world().tasks.find(taskIds.ada, task.id)).toMatchObject({
+        state: 'running',
+      });
     });
   }
 }
