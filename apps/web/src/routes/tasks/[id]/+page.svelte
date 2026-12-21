@@ -1,0 +1,149 @@
+<script lang="ts">
+  import '#lib/auth-ui/auth-form.css';
+  import { enhance } from '$app/forms';
+  import { invalidateAll } from '$app/navigation';
+  import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
+  import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
+  import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
+  import PageTitle from '#lib/shell/PageTitle.svelte';
+  import FollowUpBox from '#lib/tasks-ui/FollowUpBox.svelte';
+  import ThreadTask from '#lib/tasks-ui/ThreadTask.svelte';
+  import { TaskBenchPresence } from '#lib/tasks/task-bench-presence.ts';
+  import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
+  import type { PageProps } from './$types';
+
+  let { data, form }: PageProps = $props();
+
+  const liveEvents = getLiveEventStream();
+
+  $effect(() =>
+    new LiveFeedRefresh({
+      stream: liveEvents,
+      definitions: [TasksLiveEvents.UPDATED, TasksLiveEvents.THREAD_UPDATED],
+      refresh: () => invalidateAll(),
+    }).start(),
+  );
+
+  const waitingToStart = $derived(
+    data.thread.status === 'loaded' &&
+      data.thread.tasks.some((task) => task.state === 'queued'),
+  );
+
+  $effect(() => {
+    if (!waitingToStart) return;
+    return new ClockRefresh({
+      refresh: () => void invalidateAll(),
+      intervalMs: 60_000,
+    }).start();
+  });
+
+  const latest = $derived(
+    data.thread.status === 'loaded' ? (data.thread.tasks.at(-1) ?? null) : null,
+  );
+</script>
+
+<PageTitle
+  title={`${data.thread.status === 'loaded' ? data.thread.thread.title : 'Research'} · Tasks`}
+/>
+
+<section class="thread" aria-labelledby="thread-title">
+  <a class="back" href="/tasks">← Tasks</a>
+
+  {#if data.thread.status === 'failed'}
+    <div class="notice" role="status">
+      <h1 id="thread-title" class="title">This thread didn’t load</h1>
+      <p class="body">
+        Mission Control didn’t send it. Reload to try again; the rest of Dash
+        still works.
+      </p>
+    </div>
+  {:else}
+    <header class="intro">
+      <h1 id="thread-title">{data.thread.thread.title}</h1>
+      <p class="muted" data-part="thread-status">
+        {data.thread.thread.status === 'answered' ? 'Answered' : 'Open'}
+      </p>
+      {#if data.thread.thread.status === 'open'}
+        <form method="POST" action="?/markAnswered" use:enhance>
+          <button type="submit" class="auth-button quiet small">
+            Mark answered
+          </button>
+        </form>
+      {/if}
+      {#if form?.taskForm?.form === 'markAnswered' && form.taskForm.message !== null}
+        <p class="auth-error" role="alert">{form.taskForm.message}</p>
+      {/if}
+    </header>
+
+    <HomeSection id="tasks-list-title" title="Tasks">
+      {#snippet aside()}Oldest first{/snippet}
+      {#each data.thread.tasks as task (task.id)}
+        <ThreadTask
+          {task}
+          benchOnline={TaskBenchPresence.isOnline({
+            choices: data.benches,
+            benchId: task.benchId,
+          })}
+          refusal={form?.taskForm?.taskId === task.id ? form.taskForm : null}
+        />
+      {/each}
+    </HomeSection>
+
+    <FollowUpBox
+      benches={data.benches}
+      sameBenchId={latest?.benchId ?? null}
+      refusal={form?.taskForm ?? null}
+    />
+  {/if}
+</section>
+
+<style>
+  .thread {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .back {
+    justify-self: start;
+    color: var(--ink-muted);
+  }
+
+  .intro {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.015em;
+    line-height: var(--line-height-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--ink-muted);
+  }
+
+  .notice {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--warn-surface);
+  }
+
+  .title {
+    font-size: var(--font-size-md);
+    color: var(--warn);
+  }
+
+  .body {
+    font-size: var(--font-size-sm);
+    color: var(--ink-muted);
+  }
+</style>

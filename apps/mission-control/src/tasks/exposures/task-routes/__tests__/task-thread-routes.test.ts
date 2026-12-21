@@ -25,7 +25,7 @@ describe('POST /api/tasks', () => {
     expect(answer.statusCode).toBe(201);
     expect(answer.body).toMatchObject({
       thread: { title: 'Which queue?', status: 'open' },
-      task: { question, state: 'queued', benchId: deskId },
+      task: { question, state: 'queued', benchId: deskId, questionId: null },
     });
   });
 

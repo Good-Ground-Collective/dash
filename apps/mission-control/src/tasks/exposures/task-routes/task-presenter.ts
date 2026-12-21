@@ -32,6 +32,7 @@ export class TaskPresenter {
       state: task.state,
       failureReason: task.failureReason,
       failureMessage: task.failureMessage,
+      questionId: task.questionId,
       queuedAt: task.queuedAt.toISOString(),
       startedAt: task.startedAt?.toISOString() ?? null,
       endedAt: task.endedAt?.toISOString() ?? null,

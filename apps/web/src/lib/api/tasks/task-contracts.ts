@@ -1,0 +1,95 @@
+import { z } from 'zod';
+
+const timestampSchema = z.iso.datetime({ offset: true });
+
+export const taskStateSchema = z.enum([
+  'queued',
+  'running',
+  'waiting_on_you',
+  'done',
+  'failed',
+  'cancelled',
+]);
+
+export const threadStatusSchema = z.enum(['open', 'answered']);
+
+export const threadSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  status: threadStatusSchema,
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  answeredAt: timestampSchema.nullable(),
+});
+
+export const taskSchema = z.object({
+  id: z.uuid(),
+  threadId: z.uuid(),
+  benchId: z.uuid().nullable().describe('`null` once the bench was removed.'),
+  benchName: z.string(),
+  question: z.string(),
+  state: taskStateSchema,
+  failureReason: z.string().nullable(),
+  failureMessage: z.string().nullable(),
+  questionId: z
+    .string()
+    .nullable()
+    .describe('The permission question a task that waits on you is held on.'),
+  queuedAt: timestampSchema,
+  startedAt: timestampSchema.nullable(),
+  endedAt: timestampSchema.nullable(),
+  cancelRequestedAt: timestampSchema.nullable(),
+  resultArtifactId: z.string().nullable(),
+  costUsd: z.number().nullable(),
+});
+
+export const threadSummarySchema = threadSchema.extend({
+  latestTask: taskSchema.nullable(),
+});
+
+export const threadListSchema = z.object({
+  threads: z.array(threadSummarySchema),
+});
+
+export const threadDetailSchema = z.object({
+  thread: threadSchema,
+  tasks: z.array(taskSchema),
+});
+
+export const createdTaskSchema = z.object({
+  thread: threadSchema,
+  task: taskSchema,
+});
+
+export const taskSettingsSchema = z.object({
+  defaultBenchId: z.uuid().nullable(),
+});
+
+export const taskBenchSchema = z.object({
+  benchId: z.uuid(),
+  name: z.string(),
+  online: z.boolean(),
+  allowed: z.boolean().describe('Whether the bench holds `bench:tasks`.'),
+  ready: z.boolean().describe('Whether the daemon says it can run tasks.'),
+  reason: z.string().nullable(),
+});
+
+export const taskBenchesSchema = z.object({
+  benches: z.array(taskBenchSchema),
+});
+
+export const taskQuestionSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4000)
+  .describe('What to research: 1 to 4,000 characters after trimming.');
+
+export type TaskState = z.infer<typeof taskStateSchema>;
+export type ThreadStatus = z.infer<typeof threadStatusSchema>;
+export type ResearchThread = z.infer<typeof threadSchema>;
+export type ResearchTask = z.infer<typeof taskSchema>;
+export type ThreadSummary = z.infer<typeof threadSummarySchema>;
+export type ThreadDetail = z.infer<typeof threadDetailSchema>;
+export type CreatedTask = z.infer<typeof createdTaskSchema>;
+export type TaskBench = z.infer<typeof taskBenchSchema>;

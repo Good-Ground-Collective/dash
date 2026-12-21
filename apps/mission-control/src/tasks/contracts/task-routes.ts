@@ -60,6 +60,10 @@ export const taskViewSchema = z.object({
   state: taskStateSchema,
   failureReason: z.string().nullable(),
   failureMessage: z.string().nullable(),
+  questionId: z
+    .string()
+    .nullable()
+    .describe('The open permission question a waiting task is held on.'),
   queuedAt: timestampSchema,
   startedAt: timestampSchema.nullable(),
   endedAt: timestampSchema.nullable(),
