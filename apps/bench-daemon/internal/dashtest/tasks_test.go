@@ -23,7 +23,7 @@ func newTaskServer(t *testing.T) (*dashtest.Server, *dash.Client) {
 	return server, client
 }
 
-func TestServerHoldsABenchToTwoClaimedTasksAndFencesTheClaimId(t *testing.T) {
+func TestServerHoldsABenchToTwoClaimedTasksAndFencesTheClaimID(t *testing.T) {
 	server, client := newTaskServer(t)
 	first, second, third := server.QueueTask("one?"), server.QueueTask("two?"), server.QueueTask("three?")
 
@@ -156,7 +156,7 @@ func TestServerRoundTripsAQuestionWithControlCharacters(t *testing.T) {
 	}
 }
 
-func TestServerGivesEachAssignmentItsOwnEnvelopeId(t *testing.T) {
+func TestServerGivesEachAssignmentItsOwnEnvelopeID(t *testing.T) {
 	server, client := newTaskServer(t)
 	first, second := server.QueueTask("one?"), server.QueueTask("two?")
 

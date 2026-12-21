@@ -107,7 +107,7 @@ func TestClaimTaskRefusesWhatIsNotAValidAssignment(t *testing.T) {
 	}
 }
 
-func TestRenewTaskLeaseSendsTheClaimIdAndReadsTheLease(t *testing.T) {
+func TestRenewTaskLeaseSendsTheClaimIDAndReadsTheLease(t *testing.T) {
 	client, seen := tasksServer(t, http.StatusOK, `{"leaseExpiresAt":"2026-12-01T09:02:00Z","cancelRequested":true}`)
 
 	got, err := client.RenewTaskLease(t.Context(), "bench-7", "key", "task-1", "claim-9")
@@ -262,7 +262,7 @@ func TestTaskCallsReportAnUnreachableDash(t *testing.T) {
 	}
 }
 
-func TestTaskCallsRefuseAnEmptyTaskIdWithoutSendingARequest(t *testing.T) {
+func TestTaskCallsRefuseAnEmptyTaskIDWithoutSendingARequest(t *testing.T) {
 	calls := map[string]func(*dash.Client) error{
 		"ClaimTask": func(c *dash.Client) error { _, err := c.ClaimTask(t.Context(), "bench-7", "key", ""); return err },
 		"RenewTaskLease": func(c *dash.Client) error {
@@ -298,7 +298,7 @@ func TestTaskCallsRefuseAnEmptyTaskIdWithoutSendingARequest(t *testing.T) {
 	}
 }
 
-func TestTaskCallsSendATaskIdAsOneEscapedSegment(t *testing.T) {
+func TestTaskCallsSendATaskIDAsOneEscapedSegment(t *testing.T) {
 	const id = "a/b c%"
 	const wantPath = "/api/benches/bench-7/tasks/a%2Fb%20c%25/"
 	update := standards.TaskUpdateV1{Payload: standards.TaskUpdateV1Payload{TaskID: id, ClaimID: "claim-9", State: "running"}}
