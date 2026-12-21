@@ -47,11 +47,6 @@ const limits = z.object({
     ),
 });
 
-/**
- * Present exactly when `outcome` is `failed`. That is a sender rule, not a
- * schema check: a reader treats `failed` without `failure` as `runner_error`
- * and ignores `failure` on any other outcome.
- */
 const failure = z.object({
   code: openStringSchema(knownTaskFailureCodes).describe(
     'Why the task failed. Open: a known value such as `time_limit`, or any other code.',
