@@ -14,7 +14,7 @@ import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scope
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
-import { BenchTaskEnvelopes } from '#src/tasks/__tests__/support/bench-task-envelopes.ts';
+import { BenchTaskEnvelopes } from '#src/tasks/__tests__/support/bench/bench-task-envelopes.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BenchTasksHarness,
   type PairedBench,
-} from '#src/tasks/__tests__/support/bench-tasks-harness.ts';
+} from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
 
 let harness: BenchTasksHarness;
 let desk: PairedBench;
