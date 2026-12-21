@@ -18,7 +18,7 @@ import {
   benchTasksParamsSchema,
 } from '#src/tasks/contracts/bench-task-routes.ts';
 import type { TaskLeaseGrant } from '#src/tasks/contracts/task-leases.ts';
-import { TaskLeaseLostError } from '#src/tasks/errors.ts';
+import { TaskIdMismatchError } from '#src/tasks/errors.ts';
 import { BenchTaskMessages } from '#src/tasks/exposures/bench-task-routes/bench-task-messages.ts';
 import type { BenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 
@@ -48,7 +48,7 @@ export class BenchTaskRoutes {
     this.registerResult(app);
   }
 
-  private benchOf(request: FastifyRequest): string {
+  private authorizedBenchId(request: FastifyRequest): string {
     const caller = this.authentication.caller(request);
     const { benchId } = benchTasksParamsSchema.parse(request.params);
     BenchCallers.checkIsBenchAccount({ caller, benchId });
@@ -67,7 +67,7 @@ export class BenchTaskRoutes {
       },
       async (request) => {
         const { offers, held } = await this.queue.offers({
-          benchId: this.benchOf(request),
+          benchId: this.authorizedBenchId(request),
         });
         return {
           offers: offers.map((offer) => ({
@@ -95,7 +95,7 @@ export class BenchTaskRoutes {
       },
       async (request) =>
         this.queue.claim({
-          benchId: this.benchOf(request),
+          benchId: this.authorizedBenchId(request),
           taskId: request.params.taskId,
         }),
     );
@@ -116,9 +116,9 @@ export class BenchTaskRoutes {
         },
       },
       async (request) =>
-        BenchTaskRoutes.lease(
+        BenchTaskRoutes.toLeaseBody(
           await this.queue.renew({
-            benchId: this.benchOf(request),
+            benchId: this.authorizedBenchId(request),
             taskId: request.params.taskId,
             claimId: request.body.claimId,
           }),
@@ -141,12 +141,12 @@ export class BenchTaskRoutes {
         },
       },
       async (request) => {
-        const benchId = this.benchOf(request);
-        BenchTaskRoutes.checkNamed(
+        const benchId = this.authorizedBenchId(request);
+        BenchTaskRoutes.checkEnvelopeNamesTask(
           request.params.taskId,
           request.body.payload.taskId,
         );
-        return BenchTaskRoutes.lease(
+        return BenchTaskRoutes.toLeaseBody(
           await this.queue.update(
             BenchTaskMessages.update({ benchId, message: request.body }),
           ),
@@ -169,8 +169,8 @@ export class BenchTaskRoutes {
         },
       },
       async (request, reply) => {
-        const benchId = this.benchOf(request);
-        BenchTaskRoutes.checkNamed(
+        const benchId = this.authorizedBenchId(request);
+        BenchTaskRoutes.checkEnvelopeNamesTask(
           request.params.taskId,
           request.body.payload.taskId,
         );
@@ -182,13 +182,19 @@ export class BenchTaskRoutes {
     );
   }
 
-  private static checkNamed(paramTaskId: string, bodyTaskId: string): void {
+  private static checkEnvelopeNamesTask(
+    paramTaskId: string,
+    bodyTaskId: string,
+  ): void {
     if (paramTaskId !== bodyTaskId) {
-      throw new TaskLeaseLostError({ taskId: paramTaskId });
+      throw new TaskIdMismatchError({
+        urlTaskId: paramTaskId,
+        bodyTaskId: bodyTaskId,
+      });
     }
   }
 
-  private static lease(
+  private static toLeaseBody(
     grant: TaskLeaseGrant,
   ): z.infer<typeof benchTaskLeaseSchema> {
     return {

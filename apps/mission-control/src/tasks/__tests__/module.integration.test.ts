@@ -55,15 +55,21 @@ describe('who may call the bench task routes', () => {
 describe('the bench offers route', () => {
   it('lists queued tasks oldest first, up to the free slots, and the tasks held', async () => {
     const first = await harness.queued({ bench: desk });
-    await harness.queued({ bench: desk });
-    await harness.queued({ bench: desk });
+    const second = await harness.queued({
+      bench: desk,
+      queuedAt: new Date('2026-03-01T10:00:00.000Z'),
+    });
+    await harness.queued({
+      bench: desk,
+      queuedAt: new Date('2026-03-01T11:00:00.000Z'),
+    });
     const { claimId } = await harness.claimed({ bench: desk, task: first });
 
     const response = await harness.offers({ bench: desk });
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toMatchObject({
-      offers: [{ taskId: expect.any(String), queuedAt: expect.any(String) }],
+      offers: [{ taskId: second.id, queuedAt: second.queuedAt.toISOString() }],
       held: [{ taskId: first.id, claimId }],
     });
   });

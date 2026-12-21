@@ -22,11 +22,11 @@ import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-ta
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
 import {
   EndingTaskSweep,
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
-import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
 
 const bodySchema = z.union([z.record(z.string(), z.json()), z.null()]);
 
@@ -270,7 +270,9 @@ export class BenchTasksHarness {
       headers['content-type'] = 'application/json';
       options.payload = JSON.stringify(props.body);
     }
+
     const response = await this.app.inject(options);
+
     return {
       statusCode: response.statusCode,
       body: response.body === '' ? null : bodySchema.parse(response.json()),

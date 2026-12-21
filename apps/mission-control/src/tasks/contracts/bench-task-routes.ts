@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import { agentIdentifierSchema } from '#src/auth/contracts/service-account.ts';
-
 export const benchTasksParamsSchema = z.object({
-  benchId: agentIdentifierSchema.describe(
-    "The bench's service account id. A key may use only its own bench's tasks.",
-  ),
+  benchId: z
+    .uuid()
+    .describe(
+      "The bench's service account id. A key may use only its own bench's tasks.",
+    ),
 });
 
 export const benchTaskParamsSchema = benchTasksParamsSchema.extend({

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
-import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskChangeListener } from '#src/tasks/services/task-changes/task-changes.ts';
 
 const taskQuestionCloserPropsSchema = z.object({
@@ -16,9 +16,7 @@ export class TaskQuestionCloser implements TaskChangeListener {
     this.questions = taskQuestionCloserPropsSchema.parse(props).questions;
   }
 
-  async changed(_task: Task, _thread: ResearchThread): Promise<void> {
-    return;
-  }
+  async changed(): Promise<void> {}
 
   async ended(task: Task): Promise<void> {
     if (task.sessionId === null || task.benchId === null) {

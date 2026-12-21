@@ -59,6 +59,45 @@ describe('a bench claim that is no longer the bench’s', () => {
   });
 });
 
+describe('a bench message that names another task than the URL', () => {
+  it('answers 400 TASK_ID_MISMATCH to updates and result and changes nothing', async () => {
+    const { task, claimId } = await harness.claimed({ bench: desk });
+    const stored = await harness.stored(task.id);
+    const other = crypto.randomUUID();
+
+    const answers = [
+      await harness.update({
+        bench: desk,
+        taskId: task.id,
+        claimId,
+        payload: { taskId: other },
+      }),
+      await harness.result({
+        bench: desk,
+        taskId: task.id,
+        claimId,
+        payload: { taskId: other },
+      }),
+    ];
+
+    for (const answer of answers) {
+      expect(answer).toMatchObject({
+        statusCode: 400,
+        body: { code: 'TASK_ID_MISMATCH' },
+      });
+    }
+    expect(await harness.stored(task.id)).toEqual(stored);
+  });
+});
+
+describe('a bench id that is not a principal id', () => {
+  it('answers 400 to a bench route called with a slug', async () => {
+    const response = await harness.offers({ bench: desk, benchId: 'desk' });
+
+    expect(response.statusCode).toBe(400);
+  });
+});
+
 describe('the bench task update route', () => {
   it('stores the question and waits on you, then clears it on running, and keeps the session', async () => {
     const { task, claimId } = await harness.claimed({ bench: desk });
@@ -144,6 +183,24 @@ describe('the bench task result route', () => {
       state: 'failed',
       failureReason: 'plugin_error',
       failureMessage: 'No plugin',
+    });
+  });
+});
+
+describe('a failed bench task result that names no failure', () => {
+  it('stores runner_error as the failure reason', async () => {
+    const { task, claimId } = await harness.claimed({ bench: desk });
+
+    await harness.result({
+      bench: desk,
+      taskId: task.id,
+      claimId,
+      payload: { outcome: 'failed' },
+    });
+
+    expect(await harness.stored(task.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'runner_error',
     });
   });
 });

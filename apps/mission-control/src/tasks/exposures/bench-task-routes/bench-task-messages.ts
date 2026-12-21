@@ -46,12 +46,11 @@ export class BenchTaskMessages {
     if (payload.sessionId !== undefined) {
       finish.sessionId = payload.sessionId;
     }
-    if (payload.outcome === 'failed') {
-      finish.failure = payload.failure ?? {
-        code: 'runner_error',
-        message: 'The bench sent no reason.',
-      };
+
+    if (payload.outcome === 'failed' && payload.failure !== undefined) {
+      finish.failure = payload.failure;
     }
+
     if (
       payload.artifactId !== undefined &&
       payload.artifactVersion !== undefined
@@ -61,6 +60,7 @@ export class BenchTaskMessages {
         version: payload.artifactVersion,
       };
     }
+
     if (payload.answer !== undefined) {
       finish.answer = payload.answer;
     }
@@ -70,6 +70,7 @@ export class BenchTaskMessages {
     if (payload.numTurns !== undefined) {
       finish.numTurns = payload.numTurns;
     }
+
     return finish;
   }
 }

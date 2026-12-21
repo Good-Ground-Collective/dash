@@ -84,6 +84,19 @@ export class TaskLeaseLostError extends Error {
   }
 }
 
+/** The bench posted a message that names another task than the one in the URL. Fastify answers with `statusCode` and `code`. */
+export class TaskIdMismatchError extends Error {
+  override name = 'TaskIdMismatchError';
+  readonly statusCode = 400;
+  readonly code = 'TASK_ID_MISMATCH';
+
+  constructor(props: { urlTaskId: string; bodyTaskId: string }) {
+    super(
+      `The message names task “${props.bodyTaskId}”, but the URL names task “${props.urlTaskId}”.`,
+    );
+  }
+}
+
 /** A retry was asked of a task that did not fail or get cancelled. Fastify answers with `statusCode` and `code`. */
 export class TaskNotRetryableError extends Error {
   override name = 'TaskNotRetryableError';

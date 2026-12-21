@@ -4,10 +4,10 @@ import { z } from 'zod';
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -21,6 +21,7 @@ import {
   ListenedTaskChanges,
   type TaskChanges,
 } from '#src/tasks/services/task-changes/task-changes.ts';
+import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
 import {
   OwnedTaskQueue,
   type TaskQueue,
@@ -29,7 +30,6 @@ import {
   EndingTaskSweep,
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
-import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
 import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows/task-sweep-workflows.ts';
 
 const tasksModulePropsSchema = z.object({
