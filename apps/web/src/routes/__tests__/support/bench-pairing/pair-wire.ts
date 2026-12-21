@@ -37,6 +37,7 @@ export const recordedSchema = z.object({
       status: z.string(),
       benchId: z.string().nullable(),
       harnessUpdate: z.boolean(),
+      tasks: z.boolean(),
     }),
   ),
 });

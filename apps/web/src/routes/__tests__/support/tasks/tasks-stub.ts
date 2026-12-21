@@ -22,6 +22,8 @@ const questionBodySchema = z.object({
   benchId: z.string().optional(),
 });
 
+const settingsBodySchema = z.object({ defaultBenchId: z.string().nullable() });
+
 const stateSchema = z.enum([
   'queued',
   'running',
@@ -42,7 +44,7 @@ const threadPath =
  * one whose done task has no answer document yet, and an open one queued on Attic, which is
  * offline. The default bench is Studio Mac. Controls: `POST /api/tasks/__stub/advance-latest?state=`
  * moves the newest task to a state and publishes `task.updated` and `task.thread-updated`,
- * `POST /api/tasks/__stub/default-bench?benchId=` sets the default bench (none without a value),
+ * `POST /api/tasks/__stub/default-bench?benchId=` sets the default bench (none without a value), `PUT /api/tasks/settings` saves it with the same 404 for a bench that isn't theirs,
  * and `GET /api/tasks/__stub/created` counts the tasks started through `POST /api/tasks`.
  */
 export class TasksStub {
@@ -86,6 +88,9 @@ export class TasksStub {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
     if (method === 'GET') return this.read({ pathname, query });
+    if (method === 'PUT' && pathname === '/api/tasks/settings') {
+      return this.saveSettings(props.body);
+    }
     if (pathname === '/api/tasks') return this.start(props.body);
     const thread = threadPath.exec(pathname)?.groups;
     if (thread !== undefined) {
@@ -123,6 +128,20 @@ export class TasksStub {
       status: 200,
       body: { thread, tasks: this.tasksOf(thread.id) },
     };
+  }
+
+  private saveSettings(body: string): TasksAnswer {
+    const parsed = settingsBodySchema.safeParse(JSON.parse(body || '{}'));
+    if (!parsed.success) return { status: 400, body: { code: 'VALIDATION' } };
+    const { defaultBenchId } = parsed.data;
+    const known = this.benches.some(
+      ({ benchId }) => benchId === defaultBenchId,
+    );
+    if (defaultBenchId !== null && !known) {
+      return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
+    }
+    this.defaultBenchId = defaultBenchId;
+    return { status: 200, body: { defaultBenchId } };
   }
 
   private start(body: string): TasksAnswer {
@@ -249,23 +268,7 @@ export class TasksStub {
     benchName: string;
   }): StubTask {
     const now = this.tick();
-    const task: StubTask = {
-      id: randomUUID(),
-      threadId: props.thread.id,
-      benchId: props.benchId,
-      benchName: props.benchName,
-      question: props.question,
-      state: 'queued',
-      failureReason: null,
-      failureMessage: null,
-      questionId: null,
-      queuedAt: now,
-      startedAt: null,
-      endedAt: null,
-      cancelRequestedAt: null,
-      resultArtifactId: null,
-      costUsd: null,
-    };
+    const task = StubTaskThreads.queued({ ...props, queuedAt: now });
     this.tasks.push(task);
     props.thread.updatedAt = now;
     this.announce(task);

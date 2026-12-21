@@ -33,6 +33,7 @@
   let typedCode = $state(page.url.searchParams.get('user_code') ?? '');
   let benchId = $state('');
   let harnessUpdate = $state(false);
+  let tasks = $state(false);
 
   const headings = {
     code: 'Pair a bench',
@@ -69,15 +70,21 @@
     else card?.focusTitle();
   };
 
-  const choice = (): { benchId: string; harnessUpdate: boolean } => ({
+  const choice = (): {
+    benchId: string;
+    harnessUpdate: boolean;
+    tasks: boolean;
+  } => ({
     benchId,
     harnessUpdate,
+    tasks,
   });
 
   const startOver = (): void => {
     typedCode = '';
     benchId = '';
     harnessUpdate = false;
+    tasks = false;
     current = BenchPairingFlow.start();
     void tick().then(() => codeInput?.focus());
   };
@@ -186,6 +193,24 @@
         </span>
       </label>
 
+      <label class="harness">
+        <input
+          type="checkbox"
+          bind:checked={tasks}
+          disabled={current.step === 'reauth'}
+        />
+        <span>
+          <span class="harness-label">
+            Let Dash run research tasks on this bench
+          </span>
+          <span class="hint">
+            A task is a full agent with a shell on this bench: it can read and
+            change files and run commands there, with this machine’s settings,
+            plugins and logins. Leave this off unless you want that.
+          </span>
+        </span>
+      </label>
+
       {#if current.step === 'reauth'}
         <div class="auth-notice" role="alert">
           Confirm it’s you. Approving a bench needs a sign-in from the last 15
@@ -237,6 +262,11 @@
       {#if current.harnessUpdate}
         Dash may update its harnesses, the bench daemon and its Claude Code
         plugins.
+      {/if}
+      {#if current.tasks}
+        Dash may run research tasks on it.
+      {:else}
+        Dash may not run research tasks on it.
       {/if}
     </p>
     <button class="auth-button quiet" type="button" onclick={startOver}>

@@ -84,4 +84,5 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'review-bots', port: 4389 },
   { name: 'ticket-links', port: 4391 },
   { name: 'tasks', port: 4522 },
+  { name: 'task-settings', port: 4523 },
 ];

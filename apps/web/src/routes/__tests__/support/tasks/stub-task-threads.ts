@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { atticId, studioMacId } from './stub-task-benches.ts';
 
 export type StubTaskState =
@@ -41,6 +42,33 @@ export interface StubTaskSeed {
 
 /** The threads the stub starts with, oldest task first inside each thread. */
 export class StubTaskThreads {
+  /** A task just queued to a bench at `queuedAt`, in a thread. */
+  static queued(props: {
+    thread: StubThread;
+    question: string;
+    benchId: string;
+    benchName: string;
+    queuedAt: string;
+  }): StubTask {
+    return {
+      id: randomUUID(),
+      threadId: props.thread.id,
+      benchId: props.benchId,
+      benchName: props.benchName,
+      question: props.question,
+      state: 'queued',
+      failureReason: null,
+      failureMessage: null,
+      questionId: null,
+      queuedAt: props.queuedAt,
+      startedAt: null,
+      endedAt: null,
+      cancelRequestedAt: null,
+      resultArtifactId: null,
+      costUsd: null,
+    };
+  }
+
   static seed(): StubTaskSeed {
     return {
       threads: [

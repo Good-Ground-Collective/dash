@@ -37,6 +37,7 @@ export const pairingApprovalSchema = z.object({
   userCode: z.string(),
   benchId: benchIdSchema,
   harnessUpdate: z.boolean(),
+  tasks: z.boolean(),
 });
 
 export type PairingLookup = z.infer<typeof pairingLookupSchema>;

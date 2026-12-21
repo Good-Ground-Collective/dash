@@ -1,14 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { z } from 'zod';
 
+import { Daemon } from './support/bench-pairing/pair-daemon.ts';
 import {
-  codeRequestWireSchema,
-  issuedCodeSchema,
-  keyRequestWireSchema,
-  pairedSchema,
   projectSettingsSchema,
   recordedSchema,
-  refusalSchema,
 } from './support/bench-pairing/pair-wire.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -16,57 +12,11 @@ test.describe.configure({ mode: 'serial' });
 let page: Page;
 let missionControl = '';
 
-/** A bench's daemon, as far as pairing goes: it asks for a code, and collects its key from Mission Control, never through the page. */
-class Daemon {
-  readonly deviceCode: string;
-  readonly userCode: string;
-
-  private constructor(props: { deviceCode: string; userCode: string }) {
-    this.deviceCode = props.deviceCode;
-    this.userCode = props.userCode;
-  }
-
-  /** The code as the bench prints it, such as `KXQF-7HPM`. */
-  get shownCode(): string {
-    return `${this.userCode.slice(0, 4)}-${this.userCode.slice(4)}`;
-  }
-
-  async collectKey(): Promise<z.infer<typeof pairedSchema>> {
-    const response = await page.request.post(
-      `${missionControl}/api/auth/bench-pairing/key`,
-      {
-        data: keyRequestWireSchema.parse({
-          grantType: 'urn:ietf:params:oauth:grant-type:device_code',
-          deviceCode: this.deviceCode,
-          clientId: 'dash-bench-daemon',
-        }),
-      },
-    );
-    return pairedSchema.parse(await response.json());
-  }
-
-  async refusal(): Promise<string> {
-    const response = await page.request.post(
-      `${missionControl}/api/auth/bench-pairing/key`,
-      { data: keyRequestWireSchema.parse({ deviceCode: this.deviceCode }) },
-    );
-    return refusalSchema.parse(await response.json()).error;
-  }
-
-  static async ask(): Promise<Daemon> {
-    const response = await page.request.post(
-      `${missionControl}/api/auth/device/code`,
-      { data: codeRequestWireSchema.parse({ clientId: 'dash-bench-daemon' }) },
-    );
-    const issued = issuedCodeSchema.parse(await response.json());
-    return new Daemon({
-      deviceCode: issued.deviceCode,
-      userCode: issued.userCode,
-    });
-  }
-}
-
 class PairPage {
+  static daemon(): Promise<Daemon> {
+    return Daemon.ask({ page, missionControl });
+  }
+
   static async enterCode(code: string): Promise<void> {
     await page.goto('/pair');
     await page.getByLabel('Code', { exact: true }).fill(code);
@@ -77,6 +27,10 @@ class PairPage {
     return page.getByLabel(
       'Let Dash update harnesses, the bench daemon and Claude Code plugins on this bench',
     );
+  }
+
+  static tasks(): Locator {
+    return page.getByLabel('Let Dash run research tasks on this bench');
   }
 
   static async approveAs(benchId: string): Promise<void> {
@@ -143,12 +97,16 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 });
 
 test('a bench is approved by typing its code, and its key never reaches the page', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
   expect(await daemon.refusal()).toBe('authorization_pending');
 
   await PairPage.enterCode(daemon.shownCode.toLowerCase());
   await expect(page.getByText(daemon.shownCode)).toBeVisible();
   await expect(PairPage.harnessUpdates()).not.toBeChecked();
+  await expect(PairPage.tasks()).not.toBeChecked();
+  await expect(
+    page.getByText('A task is a full agent with a shell'),
+  ).toBeVisible();
   await PairPage.approveAs('mac-studio');
 
   await expect(
@@ -156,6 +114,9 @@ test('a bench is approved by typing its code, and its key never reaches the page
   ).toBeVisible();
   await expect(page.getByRole('status')).toContainText(
     'Approved as bench mac-studio',
+  );
+  await expect(page.getByRole('status')).toContainText(
+    'Dash may not run research tasks on it.',
   );
   const paired = await daemon.collectKey();
   expect(paired).toMatchObject({
@@ -167,7 +128,7 @@ test('a bench is approved by typing its code, and its key never reaches the page
 });
 
 test('the harness update choice is separate, and reaches the key only when ticked', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
 
   await PairPage.enterCode(daemon.shownCode);
   await PairPage.harnessUpdates().check();
@@ -188,8 +149,34 @@ test('the harness update choice is separate, and reaches the key only when ticke
   ]);
 });
 
+test('the research tasks choice is separate, and reaches the key only when ticked', async () => {
+  const daemon = await PairPage.daemon();
+
+  await PairPage.enterCode(daemon.shownCode);
+  await PairPage.tasks().check();
+  await PairPage.approveAs('task-box');
+
+  await expect(
+    page.getByRole('heading', { name: 'Bench approved' }),
+  ).toBeVisible();
+  await expect(page.getByRole('status')).toContainText(
+    'Dash may run research tasks on it.',
+  );
+  expect(await PairPage.recorded(daemon.userCode)).toMatchObject({
+    benchId: 'task-box',
+    harnessUpdate: false,
+    tasks: true,
+  });
+  const paired = await daemon.collectKey();
+  expect(paired.scopes).toEqual([
+    'heartbeat:write',
+    'telemetry:write',
+    'bench:tasks',
+  ]);
+});
+
 test('the code can come in the link the bench shows', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
 
   await page.goto(`/pair?user_code=${daemon.userCode}`);
 
@@ -244,7 +231,7 @@ test('an unfinished code is refused before Mission Control is asked', async () =
 });
 
 test('denying a code leaves the bench without a key', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
 
   await PairPage.enterCode(daemon.shownCode);
   await page.getByRole('button', { name: 'Deny' }).click();
@@ -268,7 +255,7 @@ test('a bench that is already paired warns that approving replaces its key', asy
       },
     },
   );
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
 
   await PairPage.enterCode(daemon.shownCode);
   await page.getByLabel('Bench ID').fill('studio-mac');
@@ -279,7 +266,7 @@ test('a bench that is already paired warns that approving replaces its key', asy
 });
 
 test('a stale session asks for the passkey, then approves', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
   await page.request.post(`${missionControl}/api/auth/__stub/age-session`);
 
   await PairPage.enterCode(daemon.shownCode);
@@ -304,7 +291,7 @@ test('a stale session asks for the passkey, then approves', async () => {
 });
 
 test('at 390 px the pairing steps fit without sideways scrolling and have 44 px tap targets', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.goto('/pair');
@@ -322,7 +309,8 @@ test('at 390 px the pairing steps fit without sideways scrolling and have 44 px 
   await PairPage.expectFitsPhone();
   await PairPage.expectTapTargets([
     page.getByLabel('Bench ID'),
-    page.locator('label.harness'),
+    page.locator('label.harness').first(),
+    page.locator('label.harness').last(),
     page.getByRole('button', { name: 'Approve' }),
     page.getByRole('button', { name: 'Deny' }),
   ]);
@@ -337,7 +325,7 @@ test('a signed-out visitor is sent to sign in', async () => {
 });
 
 test('signing in from a link with a code lands back on /pair with the code filled in', async () => {
-  const daemon = await Daemon.ask();
+  const daemon = await PairPage.daemon();
   await page.context().clearCookies();
 
   const hop = page.waitForURL(/sign-in\?returnTo=/u, { waitUntil: 'commit' });

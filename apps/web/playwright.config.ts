@@ -136,6 +136,7 @@ export default defineConfig({
         '**/review-bots.e2e.test.ts',
         '**/ticket-links.e2e.test.ts',
         '**/tasks.e2e.test.ts',
+        '**/task-settings.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
