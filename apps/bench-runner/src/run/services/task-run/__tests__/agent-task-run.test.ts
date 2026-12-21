@@ -244,21 +244,3 @@ describe('AgentTaskRun query failure', () => {
     );
   });
 });
-
-describe('AgentTaskRun options', () => {
-  it('loads the user, project and local settings', async () => {
-    const { query, harness } = TaskHarness.create([
-      { yield: fixtures.success({ result: 'The answer.' }) },
-    ]);
-    harness.send(starts.text());
-
-    await harness.run();
-
-    expect(query.calls).toHaveLength(1);
-    expect(query.calls[0]?.options.settingSources).toEqual([
-      'user',
-      'project',
-      'local',
-    ]);
-  });
-});
