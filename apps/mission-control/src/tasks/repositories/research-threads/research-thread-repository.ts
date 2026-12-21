@@ -7,6 +7,7 @@ import type {
   ResearchThread,
 } from '#src/tasks/contracts/task.ts';
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
+import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 
 const drizzleResearchThreadRepositoryPropsSchema = z.object({
@@ -14,16 +15,16 @@ const drizzleResearchThreadRepositoryPropsSchema = z.object({
 });
 
 export interface ResearchThreadRepository {
-  /** Starts a thread, open, at `now`, and answers it. */
+  /** Starts a thread, open, at `now`. */
   insert(props: {
     thread: NewResearchThread;
     now: Date;
   }): Promise<ResearchThread>;
-  /** The owner's thread, or `null` when there is none with that id for that owner. */
+  /** The owner's thread, or `null` when the owner has none with that id. */
   find(ownerUserId: string, threadId: string): Promise<ResearchThread | null>;
   /** The owner's threads, most recently updated first, limited to `status` when given. */
   list(ownerUserId: string, status?: ThreadStatus): Promise<ResearchThread[]>;
-  /** Marks the thread open or answered at `now`, and answers it, or answers `null` when it is not the owner's. Answered records when; open clears it. */
+  /** Marks the thread open or answered at `now`, or returns `null` when it is not the owner's. Answered records when; open clears it. */
   setStatus(props: {
     ownerUserId: string;
     threadId: string;
@@ -56,7 +57,10 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
         updatedAt: props.now,
       })
       .returning();
-    return DrizzleResearchThreadRepository.required(row);
+    if (row === undefined) {
+      throw new TaskStoreWriteError({ write: 'insert' });
+    }
+    return row;
   }
 
   async find(
@@ -121,12 +125,5 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
       .update(researchThreadTable)
       .set({ updatedAt: props.now })
       .where(eq(researchThreadTable.id, props.threadId));
-  }
-
-  private static required<Row>(row: Row | undefined): Row {
-    if (row === undefined) {
-      throw new TypeError('The insert returned no row.');
-    }
-    return row;
   }
 }

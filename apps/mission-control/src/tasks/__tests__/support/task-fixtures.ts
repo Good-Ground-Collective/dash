@@ -9,6 +9,13 @@ export const taskIds = {
   graceBench: '00000000-0000-4000-8000-0000000000f3',
 } as const;
 
+/** Whose each bench is, as the bench's service account records. */
+export const taskBenchOwners: ReadonlyMap<string, string> = new Map([
+  [taskIds.deskBench, taskIds.ada],
+  [taskIds.spareBench, taskIds.ada],
+  [taskIds.graceBench, taskIds.grace],
+]);
+
 /** Where the task tests start counting time. */
 export const taskEpoch = new Date('2026-03-01T10:00:00.000Z');
 

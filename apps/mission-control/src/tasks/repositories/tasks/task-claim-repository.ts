@@ -6,6 +6,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import type {
   TaskClaimResult,
   TaskFinishProps,
+  TaskFinishResult,
   TaskLeaseResult,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
@@ -14,23 +15,42 @@ import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.t
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
-const taskClaimsPropsSchema = z.object({
+const drizzleTaskClaimRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 /**
  * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
  */
-export class TaskClaims {
+export interface TaskClaimRepository {
+  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. */
+  claim(props: {
+    benchId: string;
+    taskId: string;
+    now: Date;
+  }): Promise<TaskClaimResult>;
+  /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
+  renew(props: {
+    taskId: string;
+    claimId: string;
+    now: Date;
+  }): Promise<TaskLeaseResult>;
+  /** Records a reported state and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. Changes nothing when the claim is not the task's. */
+  applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
+  /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's. */
+  finish(props: TaskFinishProps): Promise<TaskFinishResult>;
+}
+
+/**
+ * Claims on one bench take turns by holding the bench's account row, so two claims for one task cannot both win.
+ */
+export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   private readonly database: Database;
 
-  constructor(props: z.input<typeof taskClaimsPropsSchema>) {
-    this.database = taskClaimsPropsSchema.parse(props).database;
+  constructor(props: z.input<typeof drizzleTaskClaimRepositoryPropsSchema>) {
+    this.database = drizzleTaskClaimRepositoryPropsSchema.parse(props).database;
   }
 
-  /**
-   * Hands a `queued` task to its own bench. Claims on one bench take turns by holding the bench's account row, so the count of held tasks is never read stale, and two claims for one task cannot both win.
-   */
   async claim(props: {
     benchId: string;
     taskId: string;
@@ -81,7 +101,7 @@ export class TaskClaims {
           claimId: crypto.randomUUID(),
           claimedAt: props.now,
           startedAt: props.now,
-          leaseExpiresAt: TaskClaims.leaseEnd(props.now),
+          leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         })
         .where(eq(taskTable.id, props.taskId))
         .returning();
@@ -92,7 +112,6 @@ export class TaskClaims {
     });
   }
 
-  /** Extends the lease of a task still held under `claimId`. */
   async renew(props: {
     taskId: string;
     claimId: string;
@@ -100,21 +119,20 @@ export class TaskClaims {
   }): Promise<TaskLeaseResult> {
     const [row] = await this.database.orm
       .update(taskTable)
-      .set({ leaseExpiresAt: TaskClaims.leaseEnd(props.now) })
-      .where(TaskClaims.held(props))
+      .set({ leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now) })
+      .where(DrizzleTaskClaimRepository.held(props))
       .returning();
     return row === undefined
       ? { kind: 'lease_lost' }
       : { kind: 'held', task: TaskRows.task(row) };
   }
 
-  /** Records a state the bench reported, and renews the lease. An update whose `seq` is not newer than the last seen is ignored. */
   async applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult> {
     return this.database.orm.transaction(async (transaction) => {
       const [current] = await transaction
         .select()
         .from(taskTable)
-        .where(TaskClaims.held(props))
+        .where(DrizzleTaskClaimRepository.held(props))
         .for('update');
       if (current === undefined) {
         return { kind: 'lease_lost' };
@@ -134,7 +152,7 @@ export class TaskClaims {
               ? (props.questionId ?? null)
               : null,
           lastSeq: props.seq ?? seen,
-          leaseExpiresAt: TaskClaims.leaseEnd(props.now),
+          leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         })
         .where(eq(taskTable.id, props.taskId))
         .returning();
@@ -142,8 +160,7 @@ export class TaskClaims {
     });
   }
 
-  /** Ends the task as the bench reported. Ending it again under the same claim answers the task as it was ended. */
-  async finish(props: TaskFinishProps): Promise<TaskLeaseResult> {
+  async finish(props: TaskFinishProps): Promise<TaskFinishResult> {
     return this.database.orm.transaction(async (transaction) => {
       const [current] = await transaction
         .select()
@@ -159,7 +176,7 @@ export class TaskClaims {
         return { kind: 'lease_lost' };
       }
       if (!heldTaskStates.some((state) => state === current.state)) {
-        return { kind: 'held', task: TaskRows.task(current) };
+        return { kind: 'ended', task: TaskRows.task(current) };
       }
 
       const [row] = await transaction
@@ -185,7 +202,7 @@ export class TaskClaims {
         })
         .where(eq(taskTable.id, props.taskId))
         .returning();
-      return { kind: 'held', task: TaskRows.task(row ?? current) };
+      return { kind: 'ended', task: TaskRows.task(row ?? current) };
     });
   }
 

@@ -3,6 +3,7 @@ import type {
   Task,
   TaskSettings,
 } from '#src/tasks/contracts/task.ts';
+import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
@@ -17,14 +18,23 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
   private readonly settingRows = new Map<string, TaskSettings>();
+  private readonly benchOwners = new Map(taskBenchOwners);
 
   constructor() {
-    this.threads = new InMemoryResearchThreads(this.threadRows);
-    this.tasks = new InMemoryTasks(this.taskRows);
-    this.settings = new InMemoryTaskSettings({ stored: this.settingRows });
+    this.threads = new InMemoryResearchThreads({ stored: this.threadRows });
+    this.tasks = new InMemoryTasks({
+      stored: this.taskRows,
+      threads: this.threadRows,
+      benchOwners: this.benchOwners,
+    });
+    this.settings = new InMemoryTaskSettings({
+      stored: this.settingRows,
+      benchOwners: this.benchOwners,
+    });
   }
 
   async removeBench(benchId: string): Promise<void> {
+    this.benchOwners.delete(benchId);
     for (const task of this.taskRows.values()) {
       if (task.benchId === benchId) {
         task.benchId = null;
@@ -38,6 +48,11 @@ export class InMemoryTaskWorld implements TaskWorld {
   }
 
   async removeUser(userId: string): Promise<void> {
+    for (const [benchId, ownerId] of this.benchOwners) {
+      if (ownerId === userId) {
+        this.benchOwners.delete(benchId);
+      }
+    }
     for (const [id, thread] of this.threadRows) {
       if (thread.ownerUserId === userId) {
         this.threadRows.delete(id);

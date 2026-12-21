@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { TaskSettings } from '#src/tasks/contracts/task.ts';
+import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
+import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
 import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';
 
 const drizzleTaskSettingsRepositoryPropsSchema = z.object({
@@ -12,7 +14,7 @@ const drizzleTaskSettingsRepositoryPropsSchema = z.object({
 export interface TaskSettingsRepository {
   /** The owner's settings, or `null` for an owner who never chose. */
   get(ownerUserId: string): Promise<TaskSettings | null>;
-  /** Stores the owner's default bench, or none, replacing the choice before, and answers the settings. */
+  /** Stores the owner's default bench, or none, replacing the choice before. Throws `TaskOwnershipError` and stores nothing when the bench is not the owner's. */
   put(
     ownerUserId: string,
     defaultBenchId: string | null,
@@ -39,6 +41,17 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
     ownerUserId: string,
     defaultBenchId: string | null,
   ): Promise<TaskSettings> {
+    if (
+      defaultBenchId !== null &&
+      !(await BenchOwnership.owns({
+        database: this.database,
+        ownerUserId,
+        benchId: defaultBenchId,
+      }))
+    ) {
+      throw new TaskOwnershipError({ subject: 'bench' });
+    }
+
     const [row] = await this.database.orm
       .insert(taskSettingsTable)
       .values({ ownerUserId, defaultBenchId })
@@ -48,7 +61,7 @@ export class DrizzleTaskSettingsRepository implements TaskSettingsRepository {
       })
       .returning();
     if (row === undefined) {
-      throw new TypeError('The upsert returned no row.');
+      throw new TaskStoreWriteError({ write: 'upsert' });
     }
     return row;
   }

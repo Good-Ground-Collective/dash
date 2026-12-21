@@ -4,8 +4,10 @@ import { z } from 'zod';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
 import type {
+  TaskCancelProps,
   TaskClaimResult,
   TaskFinishProps,
+  TaskFinishResult,
   TaskLeaseResult,
   TaskSweepFailureProps,
   TaskUpdateProps,
@@ -15,18 +17,23 @@ import {
   heldTaskStates,
   openTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
-import { TaskClaims } from '#src/tasks/repositories/tasks/task-claims.ts';
+import { TaskStoreWriteError } from '#src/tasks/errors.ts';
+import {
+  DrizzleTaskClaimRepository,
+  type TaskClaimRepository,
+} from '#src/tasks/repositories/tasks/task-claim-repository.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
+import { TaskOwnership } from '#src/tasks/repositories/tasks/task-ownership.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-export interface TaskRepository {
-  /** Queues a task at its `queuedAt` and answers it. */
+export interface TaskRepository extends TaskClaimRepository {
+  /** Queues a task at its `queuedAt`. Throws `TaskOwnershipError` and stores nothing when the task's bench or thread is not its owner's. A task with no bench is allowed. */
   insert(task: NewTask): Promise<Task>;
-  /** The owner's task, or `null` when there is none with that id for that owner. */
+  /** The owner's task, or `null` when the owner has none with that id. */
   find(ownerUserId: string, taskId: string): Promise<Task | null>;
   /** The thread's tasks, oldest first. */
   listForThread(threadId: string): Promise<Task[]>;
@@ -36,46 +43,31 @@ export interface TaskRepository {
   offers(benchId: string, limit: number): Promise<Task[]>;
   /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. */
   held(benchId: string): Promise<Task[]>;
-  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. */
-  claim(props: {
-    benchId: string;
-    taskId: string;
-    now: Date;
-  }): Promise<TaskClaimResult>;
-  /** Extends the lease of a task held under `claimId`, or answers `lease_lost` and changes nothing when the claim is not the task's. */
-  renew(props: {
-    taskId: string;
-    claimId: string;
-    now: Date;
-  }): Promise<TaskLeaseResult>;
-  /** Records a reported state and renews the lease, or answers `lease_lost` and changes nothing when the claim is not the task's. An update whose `seq` is not newer than the last one seen is ignored. */
-  applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
-  /** Ends the task as the bench reported, or answers `lease_lost` and changes nothing when the claim is not the task's. Ending a task again under the same claim answers it as it was ended. */
-  finish(props: TaskFinishProps): Promise<TaskLeaseResult>;
-  /** Notes that the owner asked a held task to stop, and answers the task, or `null` when it is not held. Asking again keeps the first time. */
-  requestCancel(taskId: string, now: Date): Promise<Task | null>;
-  /** Cancels a task no bench has taken, and answers it, or `null` when it is not `queued`. */
-  cancelQueued(taskId: string, now: Date): Promise<Task | null>;
+  /** Notes that the owner asked their held task to stop, or returns `null` when it is not the owner's or not held. Asking again keeps the first time. */
+  requestCancel(props: TaskCancelProps): Promise<Task | null>;
+  /** Cancels the owner's task that no bench has taken, or returns `null` when it is not the owner's or not `queued`. */
+  cancelQueued(props: TaskCancelProps): Promise<Task | null>;
   /** The held tasks whose lease ran out before `now`. */
   lapsed(now: Date): Promise<Task[]>;
   /** The held tasks that started more than the time limit and one lease before `now`. */
   overTime(now: Date): Promise<Task[]>;
   /** The unfinished tasks whose bench was removed. */
   orphaned(): Promise<Task[]>;
-  /** Ends an unfinished task as `failed` or `cancelled` for `reason`, drops its claim so a late report from the bench finds the lease lost, and answers it, or answers `null` when the task already ended. */
+  /** Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late report from the bench finds the lease lost. Returns `null` and changes nothing when the task already ended, or when a guard in `props` no longer holds because the bench renewed or the task started again since the sweep read it. */
   failBySweep(props: TaskSweepFailureProps): Promise<Task | null>;
 }
 
 export class DrizzleTaskRepository implements TaskRepository {
   private readonly database: Database;
-  private readonly claims: TaskClaims;
+  private readonly claims: TaskClaimRepository;
 
   constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
     this.database = drizzleTaskRepositoryPropsSchema.parse(props).database;
-    this.claims = new TaskClaims({ database: this.database });
+    this.claims = new DrizzleTaskClaimRepository({ database: this.database });
   }
 
   async insert(task: NewTask): Promise<Task> {
+    await TaskOwnership.require({ database: this.database, task });
     const [row] = await this.database.orm
       .insert(taskTable)
       .values({
@@ -93,7 +85,7 @@ export class DrizzleTaskRepository implements TaskRepository {
       })
       .returning();
     if (row === undefined) {
-      throw new TypeError('The insert returned no row.');
+      throw new TaskStoreWriteError({ write: 'insert' });
     }
     return TaskRows.task(row);
   }
@@ -176,28 +168,38 @@ export class DrizzleTaskRepository implements TaskRepository {
     return this.claims.applyUpdate(props);
   }
 
-  finish(props: TaskFinishProps): Promise<TaskLeaseResult> {
+  finish(props: TaskFinishProps): Promise<TaskFinishResult> {
     return this.claims.finish(props);
   }
 
-  async requestCancel(taskId: string, now: Date): Promise<Task | null> {
+  async requestCancel(props: TaskCancelProps): Promise<Task | null> {
     const [row] = await this.database.orm
       .update(taskTable)
       .set({
-        cancelRequestedAt: sql`coalesce(${taskTable.cancelRequestedAt}, ${now.toISOString()}::timestamptz)`,
+        cancelRequestedAt: sql`coalesce(${taskTable.cancelRequestedAt}, ${props.now.toISOString()}::timestamptz)`,
       })
       .where(
-        and(eq(taskTable.id, taskId), inArray(taskTable.state, heldTaskStates)),
+        and(
+          eq(taskTable.id, props.taskId),
+          eq(taskTable.ownerUserId, props.ownerUserId),
+          inArray(taskTable.state, heldTaskStates),
+        ),
       )
       .returning();
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async cancelQueued(taskId: string, now: Date): Promise<Task | null> {
+  async cancelQueued(props: TaskCancelProps): Promise<Task | null> {
     const [row] = await this.database.orm
       .update(taskTable)
-      .set({ state: 'cancelled', endedAt: now })
-      .where(and(eq(taskTable.id, taskId), eq(taskTable.state, 'queued')))
+      .set({ state: 'cancelled', endedAt: props.now })
+      .where(
+        and(
+          eq(taskTable.id, props.taskId),
+          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.state, 'queued'),
+        ),
+      )
       .returning();
     return row === undefined ? null : TaskRows.task(row);
   }
@@ -262,6 +264,12 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.id, props.taskId),
           inArray(taskTable.state, openTaskStates),
+          props.leaseExpiredBefore === undefined
+            ? undefined
+            : lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),
+          props.startedBefore === undefined
+            ? undefined
+            : lt(taskTable.startedAt, props.startedBefore),
         ),
       )
       .returning();

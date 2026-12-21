@@ -1,5 +1,5 @@
 {
-  "id": "32ab8596-bcff-499c-9c9e-78f11f6fe26f",
+  "id": "75063805-cc7c-4f98-ada9-b6e052f6bc5b",
   "prevId": "8e4be3c2-293b-418e-9522-c64d13534ce9",
   "version": "7",
   "dialect": "postgresql",
@@ -9947,6 +9947,36 @@
           "columns": [
             {
               "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "task_owner_idx": {
+          "name": "task_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "task_parent_idx": {
+          "name": "task_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_task_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

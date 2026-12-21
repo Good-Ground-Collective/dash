@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { z } from 'zod';
+
 import type {
   NewResearchThread,
   ResearchThread,
@@ -7,12 +9,18 @@ import type {
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 
+const inMemoryResearchThreadsPropsSchema = z.object({
+  stored: z.custom<Map<string, ResearchThread>>(
+    (value) => value instanceof Map,
+  ),
+});
+
 /** Research threads held in memory, with the same rules as the Postgres repository. */
 export class InMemoryResearchThreads implements ResearchThreadRepository {
   private readonly stored: Map<string, ResearchThread>;
 
-  constructor(stored: Map<string, ResearchThread>) {
-    this.stored = stored;
+  constructor(props: z.input<typeof inMemoryResearchThreadsPropsSchema>) {
+    this.stored = inMemoryResearchThreadsPropsSchema.parse(props).stored;
   }
 
   async insert(props: {

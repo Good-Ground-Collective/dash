@@ -79,6 +79,8 @@ export const taskTable = pgTable(
     ),
     index('task_sweep_idx').on(table.state, table.leaseExpiresAt),
     index('task_thread_idx').on(table.threadId),
+    index('task_owner_idx').on(table.ownerUserId),
+    index('task_parent_idx').on(table.parentTaskId),
     check(
       'task_state_check',
       sql`${table.state} in ('queued', 'running', 'waiting_on_you', 'done', 'failed', 'cancelled')`,

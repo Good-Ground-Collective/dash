@@ -15,6 +15,8 @@ export class SweepCases {
     SweepCases.findsOrphanedTasks(world);
     SweepCases.failsBySweep(world);
     SweepCases.cancelsTasks(world);
+    SweepCases.cancelsOnlyOwnTasks(world);
+    SweepCases.sparesRenewedTasks(world);
   }
 
   private static findsLapsedLeases(world: () => TaskWorld): void {
@@ -61,6 +63,7 @@ export class SweepCases {
       const held = await TaskQueueing.claimed(world(), {
         now: TaskFixtures.after(0),
         benchId: taskIds.graceBench,
+        ownerUserId: taskIds.grace,
       });
       await TaskQueueing.queue(world());
       await world().tasks.finish({
@@ -72,6 +75,7 @@ export class SweepCases {
       const running = await TaskQueueing.claimed(world(), {
         now: TaskFixtures.after(6),
         benchId: taskIds.graceBench,
+        ownerUserId: taskIds.grace,
       });
       await world().removeBench(taskIds.spareBench);
       await world().removeBench(taskIds.graceBench);
@@ -129,30 +133,112 @@ export class SweepCases {
         now: TaskFixtures.after(0),
       });
 
-      const cancelled = await world().tasks.cancelQueued(
-        queued.id,
-        TaskFixtures.after(10),
-      );
+      const cancelled = await world().tasks.cancelQueued({
+        ownerUserId: taskIds.ada,
+        taskId: queued.id,
+        now: TaskFixtures.after(10),
+      });
       expect(cancelled).toMatchObject({
         state: 'cancelled',
         endedAt: TaskFixtures.after(10),
       });
       expect(
-        await world().tasks.cancelQueued(held.id, TaskFixtures.after(11)),
+        await world().tasks.cancelQueued({
+          ownerUserId: taskIds.ada,
+          taskId: held.id,
+          now: TaskFixtures.after(11),
+        }),
       ).toBe(null);
 
-      await world().tasks.requestCancel(held.id, TaskFixtures.after(20));
-      const again = await world().tasks.requestCancel(
-        held.id,
-        TaskFixtures.after(30),
-      );
+      await world().tasks.requestCancel({
+        ownerUserId: taskIds.ada,
+        taskId: held.id,
+        now: TaskFixtures.after(20),
+      });
+      const again = await world().tasks.requestCancel({
+        ownerUserId: taskIds.ada,
+        taskId: held.id,
+        now: TaskFixtures.after(30),
+      });
       expect(again).toMatchObject({
         state: 'running',
         cancelRequestedAt: TaskFixtures.after(20),
       });
       expect(
-        await world().tasks.requestCancel(queued.id, TaskFixtures.after(40)),
+        await world().tasks.requestCancel({
+          ownerUserId: taskIds.ada,
+          taskId: queued.id,
+          now: TaskFixtures.after(40),
+        }),
       ).toBe(null);
+    });
+  }
+
+  private static cancelsOnlyOwnTasks(world: () => TaskWorld): void {
+    it('leaves a task alone when another person asks to cancel it, and cancels it for its owner', async () => {
+      const queued = await TaskQueueing.queue(world());
+      const held = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+      });
+      const asGrace = {
+        ownerUserId: taskIds.grace,
+        now: TaskFixtures.after(5),
+      };
+
+      expect(
+        await world().tasks.cancelQueued({ ...asGrace, taskId: queued.id }),
+      ).toBeNull();
+      expect(
+        await world().tasks.requestCancel({ ...asGrace, taskId: held.id }),
+      ).toBeNull();
+      expect(await world().tasks.find(taskIds.ada, queued.id)).toEqual(queued);
+      expect(await world().tasks.find(taskIds.ada, held.id)).toEqual(held);
+
+      const asAda = { ownerUserId: taskIds.ada, now: TaskFixtures.after(6) };
+      expect(
+        await world().tasks.cancelQueued({ ...asAda, taskId: queued.id }),
+      ).toMatchObject({ state: 'cancelled' });
+      expect(
+        await world().tasks.requestCancel({ ...asAda, taskId: held.id }),
+      ).toMatchObject({ cancelRequestedAt: TaskFixtures.after(6) });
+    });
+  }
+
+  private static sparesRenewedTasks(world: () => TaskWorld): void {
+    it('leaves a task running when its bench renewed after the sweep read it', async () => {
+      const task = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+      });
+      const readAt = TaskFixtures.after(121);
+      const [lapsed] = await world().tasks.lapsed(readAt);
+      expect(lapsed?.id).toBe(task.id);
+      await world().tasks.renew({
+        taskId: task.id,
+        claimId: TaskQueueing.claimIdOf(task),
+        now: readAt,
+      });
+
+      const spared = await world().tasks.failBySweep({
+        taskId: task.id,
+        reason: 'bench_lost',
+        state: 'failed',
+        leaseExpiredBefore: readAt,
+        now: TaskFixtures.after(122),
+      });
+
+      expect(spared).toBeNull();
+      expect(await world().tasks.find(taskIds.ada, task.id)).toMatchObject({
+        state: 'running',
+        leaseExpiresAt: TaskFixtures.after(241),
+      });
+      const failed = await world().tasks.failBySweep({
+        taskId: task.id,
+        reason: 'bench_lost',
+        state: 'failed',
+        leaseExpiredBefore: TaskFixtures.after(242),
+        now: TaskFixtures.after(242),
+      });
+      expect(failed).toMatchObject({ state: 'failed' });
     });
   }
 }

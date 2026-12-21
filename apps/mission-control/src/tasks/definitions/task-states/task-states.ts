@@ -65,3 +65,5 @@ export const taskFailureReasons = [
   'time_limit',
   'bench_removed',
 ] as const;
+
+export type TaskFailureReason = (typeof taskFailureReasons)[number];

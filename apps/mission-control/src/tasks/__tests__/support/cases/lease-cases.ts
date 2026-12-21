@@ -164,7 +164,7 @@ export class LeaseCases {
         numTurns: 7,
         now: TaskFixtures.after(600),
       });
-      expect(first.kind === 'held' && first.task).toMatchObject({
+      expect(first.kind === 'ended' && first.task).toMatchObject({
         state: 'done',
         endedAt: TaskFixtures.after(600),
         resultArtifactId: 'artifact-1',
@@ -215,13 +215,13 @@ export class LeaseCases {
         now: TaskFixtures.after(11),
       });
 
-      expect(withFailure.kind === 'held' && withFailure.task).toMatchObject({
+      expect(withFailure.kind === 'ended' && withFailure.task).toMatchObject({
         state: 'failed',
         failureReason: 'no_clone',
         failureMessage: 'No clone of example/widgets',
       });
       expect(
-        withoutFailure.kind === 'held' && withoutFailure.task,
+        withoutFailure.kind === 'ended' && withoutFailure.task,
       ).toMatchObject({ state: 'failed', failureReason: 'runner_error' });
     });
   }

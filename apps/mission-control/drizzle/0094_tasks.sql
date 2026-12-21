@@ -66,4 +66,6 @@ CREATE INDEX "research_thread_owner_updated_idx" ON "research_thread" USING btre
 CREATE INDEX "research_thread_scope_idx" ON "research_thread" USING btree ("scope_kind","scope_id");--> statement-breakpoint
 CREATE INDEX "task_claim_idx" ON "task" USING btree ("service_profile_id","state","queued_at");--> statement-breakpoint
 CREATE INDEX "task_sweep_idx" ON "task" USING btree ("state","lease_expires_at");--> statement-breakpoint
-CREATE INDEX "task_thread_idx" ON "task" USING btree ("thread_id");
+CREATE INDEX "task_thread_idx" ON "task" USING btree ("thread_id");--> statement-breakpoint
+CREATE INDEX "task_owner_idx" ON "task" USING btree ("owner_user_id");--> statement-breakpoint
+CREATE INDEX "task_parent_idx" ON "task" USING btree ("parent_task_id");

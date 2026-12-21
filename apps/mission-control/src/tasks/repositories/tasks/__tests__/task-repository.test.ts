@@ -2,9 +2,7 @@ import { expect, it } from 'vitest';
 
 import { ClaimCases } from '#src/tasks/__tests__/support/cases/claim-cases.ts';
 import { LeaseCases } from '#src/tasks/__tests__/support/cases/lease-cases.ts';
-import { RetentionCases } from '#src/tasks/__tests__/support/cases/retention-cases.ts';
 import { SweepCases } from '#src/tasks/__tests__/support/cases/sweep-cases.ts';
-import { ThreadCases } from '#src/tasks/__tests__/support/cases/thread-cases.ts';
 import {
   taskIds,
   TaskFixtures,
@@ -13,13 +11,11 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TaskWorlds } from '#src/tasks/__tests__/support/task-worlds.ts';
 
 TaskWorlds.behaves({
-  databaseName: 'dash_test_task_repositories',
+  databaseName: 'dash_test_task_claims',
   cases: (world) => {
     ClaimCases.define(world);
     LeaseCases.define(world);
     SweepCases.define(world);
-    RetentionCases.define(world);
-    ThreadCases.define(world);
   },
   databaseCases: (database) => {
     it('lets one of two concurrent claims for the same task win', async () => {

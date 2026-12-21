@@ -1,29 +1,59 @@
 import { randomUUID } from 'node:crypto';
 
-import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
+import { z } from 'zod';
+
 import type {
+  NewTask,
+  ResearchThread,
+  Task,
+} from '#src/tasks/contracts/task.ts';
+import type {
+  TaskCancelProps,
   TaskClaimResult,
   TaskFinishProps,
+  TaskFinishResult,
   TaskLeaseResult,
   TaskSweepFailureProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
-import {
-  heldTaskStates,
-  openTaskStates,
-} from '#src/tasks/definitions/task-states/task-states.ts';
+import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import { TaskOwnershipError } from '#src/tasks/errors.ts';
+import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+
+const inMemoryTasksPropsSchema = z.object({
+  stored: z.custom<Map<string, Task>>((value) => value instanceof Map),
+  threads: z.custom<Map<string, ResearchThread>>(
+    (value) => value instanceof Map,
+  ),
+  benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
+});
 
 /** Tasks held in memory, with the same rules as the Postgres repository. */
 export class InMemoryTasks implements TaskRepository {
   private readonly stored: Map<string, Task>;
+  private readonly threads: Map<string, ResearchThread>;
+  private readonly benchOwners: Map<string, string>;
 
-  constructor(stored: Map<string, Task>) {
-    this.stored = stored;
+  constructor(props: z.input<typeof inMemoryTasksPropsSchema>) {
+    const parsed = inMemoryTasksPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.threads = parsed.threads;
+    this.benchOwners = parsed.benchOwners;
   }
 
   async insert(task: NewTask): Promise<Task> {
+    if (this.threads.get(task.threadId)?.ownerUserId !== task.ownerUserId) {
+      throw new TaskOwnershipError({ subject: 'thread' });
+    }
+    if (
+      task.benchId !== null &&
+      this.benchOwners.get(task.benchId) !== task.ownerUserId
+    ) {
+      throw new TaskOwnershipError({ subject: 'bench' });
+    }
+
     const created: Task = {
       ...structuredClone(task),
       id: randomUUID(),
@@ -75,7 +105,7 @@ export class InMemoryTasks implements TaskRepository {
 
   async held(benchId: string): Promise<Task[]> {
     return this.select(
-      (task) => task.benchId === benchId && InMemoryTasks.isHeld(task),
+      (task) => task.benchId === benchId && TaskLeases.isHeld(task),
       'queuedAt',
     );
   }
@@ -98,7 +128,7 @@ export class InMemoryTasks implements TaskRepository {
     found.claimId = randomUUID();
     found.claimedAt = props.now;
     found.startedAt = props.now;
-    found.leaseExpiresAt = InMemoryTasks.leaseEnd(props.now);
+    found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
     return { kind: 'claimed', task: structuredClone(found) };
   }
 
@@ -111,7 +141,7 @@ export class InMemoryTasks implements TaskRepository {
     if (found === undefined) {
       return { kind: 'lease_lost' };
     }
-    found.leaseExpiresAt = InMemoryTasks.leaseEnd(props.now);
+    found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
     return { kind: 'held', task: structuredClone(found) };
   }
 
@@ -120,29 +150,32 @@ export class InMemoryTasks implements TaskRepository {
     if (found === undefined) {
       return { kind: 'lease_lost' };
     }
+
     const stale =
       props.seq !== undefined &&
       found.lastSeq !== null &&
       props.seq <= found.lastSeq;
+
     if (!stale) {
       found.state = props.state;
       found.sessionId = props.sessionId ?? found.sessionId;
       found.questionId =
         props.state === 'waiting_on_you' ? (props.questionId ?? null) : null;
       found.lastSeq = props.seq ?? found.lastSeq;
-      found.leaseExpiresAt = InMemoryTasks.leaseEnd(props.now);
+      found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
     }
     return { kind: 'held', task: structuredClone(found) };
   }
 
-  async finish(props: TaskFinishProps): Promise<TaskLeaseResult> {
+  async finish(props: TaskFinishProps): Promise<TaskFinishResult> {
     const found = this.stored.get(props.taskId);
     if (found?.claimId !== props.claimId) {
       return { kind: 'lease_lost' };
     }
-    if (!InMemoryTasks.isHeld(found)) {
-      return { kind: 'held', task: structuredClone(found) };
+    if (!TaskLeases.isHeld(found)) {
+      return { kind: 'ended', task: structuredClone(found) };
     }
+
     found.state = props.outcome;
     found.endedAt = props.now;
     found.failureReason =
@@ -158,32 +191,32 @@ export class InMemoryTasks implements TaskRepository {
     found.numTurns = props.numTurns ?? null;
     found.questionId = null;
     found.leaseExpiresAt = null;
-    return { kind: 'held', task: structuredClone(found) };
+    return { kind: 'ended', task: structuredClone(found) };
   }
 
-  async requestCancel(taskId: string, now: Date): Promise<Task | null> {
-    const found = this.stored.get(taskId);
-    if (found === undefined || !InMemoryTasks.isHeld(found)) {
+  async requestCancel(props: TaskCancelProps): Promise<Task | null> {
+    const found = this.stored.get(props.taskId);
+    if (found?.ownerUserId !== props.ownerUserId || !TaskLeases.isHeld(found)) {
       return null;
     }
-    found.cancelRequestedAt ??= now;
+    found.cancelRequestedAt ??= props.now;
     return structuredClone(found);
   }
 
-  async cancelQueued(taskId: string, now: Date): Promise<Task | null> {
-    const found = this.stored.get(taskId);
-    if (found?.state !== 'queued') {
+  async cancelQueued(props: TaskCancelProps): Promise<Task | null> {
+    const found = this.stored.get(props.taskId);
+    if (found?.ownerUserId !== props.ownerUserId || found.state !== 'queued') {
       return null;
     }
     found.state = 'cancelled';
-    found.endedAt = now;
+    found.endedAt = props.now;
     return structuredClone(found);
   }
 
   async lapsed(now: Date): Promise<Task[]> {
     return this.select(
       (task) =>
-        InMemoryTasks.isHeld(task) &&
+        TaskLeases.isHeld(task) &&
         task.leaseExpiresAt !== null &&
         task.leaseExpiresAt < now,
       'leaseExpiresAt',
@@ -195,7 +228,7 @@ export class InMemoryTasks implements TaskRepository {
       now.getTime() - taskLimits.taskTimeLimitMs - taskLimits.leaseTtlMs;
     return this.select(
       (task) =>
-        InMemoryTasks.isHeld(task) &&
+        TaskLeases.isHeld(task) &&
         task.startedAt !== null &&
         task.startedAt.getTime() < startedBefore,
       'startedAt',
@@ -215,7 +248,8 @@ export class InMemoryTasks implements TaskRepository {
     const found = this.stored.get(props.taskId);
     if (
       found === undefined ||
-      !openTaskStates.some((state) => state === found.state)
+      !openTaskStates.some((state) => state === found.state) ||
+      TaskLeases.renewedSince(found, props)
     ) {
       return null;
     }
@@ -230,7 +264,7 @@ export class InMemoryTasks implements TaskRepository {
 
   private heldUnder(props: { taskId: string; claimId: string }) {
     const found = this.stored.get(props.taskId);
-    return found?.claimId === props.claimId && InMemoryTasks.isHeld(found)
+    return found?.claimId === props.claimId && TaskLeases.isHeld(found)
       ? found
       : undefined;
   }
@@ -244,13 +278,5 @@ export class InMemoryTasks implements TaskRepository {
       .filter(fits)
       .sort((left, right) => time(left) - time(right))
       .map((task) => structuredClone(task));
-  }
-
-  private static isHeld(task: Task): boolean {
-    return heldTaskStates.some((state) => state === task.state);
-  }
-
-  private static leaseEnd(now: Date): Date {
-    return new Date(now.getTime() + taskLimits.leaseTtlMs);
   }
 }
