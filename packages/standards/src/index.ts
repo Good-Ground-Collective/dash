@@ -185,7 +185,7 @@ export {
   knownTaskKinds,
   knownTaskOutcomes,
   knownTaskStates,
-  taskAnswerMaxBytes,
+  taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
   taskOpenStringMax,

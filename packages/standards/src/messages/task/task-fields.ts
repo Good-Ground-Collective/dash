@@ -7,7 +7,7 @@ import {
   knownTaskKinds,
   knownTaskOutcomes,
   knownTaskStates,
-  taskAnswerMaxBytes,
+  taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
   taskOpenStringMax,
@@ -24,7 +24,7 @@ const openStringSchema = (known: readonly string[]) =>
     .meta({ examples: [...known] });
 
 const question = z.string().min(1).max(taskQuestionMax);
-const answer = z.string().max(taskAnswerMaxBytes);
+const answer = z.string().max(taskAnswerMax);
 const time = z.iso.datetime();
 
 const earlierTurn = z.object({
@@ -138,7 +138,7 @@ export const taskFields = {
     .optional()
     .describe('What the run cost, in US dollars. Shown, not capped.'),
   numTurns: z
-    .number()
+    .int()
     .min(0)
     .optional()
     .describe('How many turns the run took. Shown, not capped.'),

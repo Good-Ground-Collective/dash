@@ -49,7 +49,7 @@ type TaskResultV1Payload struct {
 	Failure *TaskResultV1PayloadFailure `json:"failure,omitempty,omitzero"`
 
 	// How many turns the run took. Shown, not capped.
-	NumTurns *float64 `json:"numTurns,omitempty,omitzero"`
+	NumTurns *int `json:"numTurns,omitempty,omitzero"`
 
 	// How the task ended.
 	Outcome TaskResultV1PayloadOutcome `json:"outcome"`
@@ -191,6 +191,9 @@ func (j *TaskResultV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if plain.CostUsd != nil && 0 > *plain.CostUsd {
 		return fmt.Errorf("field %s: must be >= %v", "costUsd", 0)
+	}
+	if plain.NumTurns != nil && 9007199254740991 < *plain.NumTurns {
+		return fmt.Errorf("field %s: must be <= %v", "numTurns", 9007199254740991)
 	}
 	if plain.NumTurns != nil && 0 > *plain.NumTurns {
 		return fmt.Errorf("field %s: must be >= %v", "numTurns", 0)

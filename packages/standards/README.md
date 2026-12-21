@@ -572,7 +572,7 @@ A task is a question Dash hands a bench to research. Three message kinds carry i
 
 `kind`, `state` and `failure.code` are open strings, so a newer sender never breaks an older reader. The known values are exported as `knownTaskKinds`, `knownTaskStates` and `knownTaskFailureCodes`, and `knownTaskOutcomes` lists the three outcomes. A daemon refuses a `kind` it does not know with `task.result` `failed` and code `unknown_kind`.
 
-The limits are exported too: `taskQuestionMax` (4,000), `taskEarlierMax` (10), `taskAnswerMaxBytes` (65,536), `taskPermissionWaitMaxSeconds` (960), `taskSummaryMax` (500) and `taskFailureMessageMax` (2,000). The 64 KiB answer limit is counted in characters, as a JSON Schema `maxLength` counts them. Dash sends `permissionWaitSeconds` 900, and Mission Control refuses a permission question that expires more than 16 minutes after it is asked, so the schema caps it at 960.
+The limits are exported too: `taskQuestionMax` (4,000), `taskEarlierMax` (10), `taskAnswerMax` (65,536), `taskPermissionWaitMaxSeconds` (960), `taskSummaryMax` (500) and `taskFailureMessageMax` (2,000). The 64 KiB answer limit is counted in characters, as a JSON Schema `maxLength` counts them. Dash sends `permissionWaitSeconds` 900, and Mission Control refuses a permission question that expires more than 16 minutes after it is asked, so the schema caps it at 960.
 
 ### `task.assigned`
 
@@ -614,7 +614,7 @@ The limits are exported too: `taskQuestionMax` (4,000), `taskEarlierMax` (10), `
 | `artifactId`, `artifactVersion` | optional                           | The published answer document                                                                                                                                                                                                         |
 | `answer`                        | string, optional, at most 64 KiB   | The final answer text, so a follow-up can quote it without reading artifact storage                                                                                                                                                   |
 | `startedAt`, `endedAt`          | ISO time                           |                                                                                                                                                                                                                                       |
-| `costUsd`, `numTurns`           | number, optional                   | Shown, not capped                                                                                                                                                                                                                     |
+| `costUsd`, `numTurns`           | number and integer, optional       | Shown, not capped                                                                                                                                                                                                                     |
 
 ### `bench.info` 1.2
 

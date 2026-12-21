@@ -80,8 +80,9 @@
         },
         "numTurns": {
           "description": "How many turns the run took. Shown, not capped.",
+          "maximum": 9007199254740991,
           "minimum": 0,
-          "type": "number"
+          "type": "integer"
         },
         "outcome": {
           "description": "How the task ended.",

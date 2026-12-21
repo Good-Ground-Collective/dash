@@ -29,8 +29,8 @@ export const taskQuestionMax = 4000;
 /** The most earlier turns one task carries. */
 export const taskEarlierMax = 10;
 
-/** The longest answer, as 64 KiB counted in characters, the way a JSON Schema `maxLength` counts them. */
-export const taskAnswerMaxBytes = 65536;
+/** The longest answer, as 64 KiB counted in characters (not bytes), the way a JSON Schema `maxLength` counts them. */
+export const taskAnswerMax = 65536;
 
 /** The longest a permission question may wait, in seconds: 15 minutes plus a minute of slack. */
 export const taskPermissionWaitMaxSeconds = 960;

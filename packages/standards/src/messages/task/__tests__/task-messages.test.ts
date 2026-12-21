@@ -11,7 +11,7 @@ import {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskStates,
-  taskAnswerMaxBytes,
+  taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
   taskPermissionWaitMaxSeconds,
@@ -103,7 +103,7 @@ describe('task.assigned', () => {
     ],
     [
       'a 64 KiB earlier answer',
-      { earlier: [TaskMessages.turn('a'.repeat(taskAnswerMaxBytes))] },
+      { earlier: [TaskMessages.turn('a'.repeat(taskAnswerMax))] },
     ],
     [
       'a 960 second permission wait',
@@ -133,7 +133,7 @@ describe('task.assigned limits', () => {
     ],
     [
       'an earlier answer over 64 KiB',
-      { earlier: [TaskMessages.turn('a'.repeat(taskAnswerMaxBytes + 1))] },
+      { earlier: [TaskMessages.turn('a'.repeat(taskAnswerMax + 1))] },
     ],
     [
       'a 961 second permission wait',
@@ -208,8 +208,9 @@ describe('task.result', () => {
         },
       },
     ],
-    ['an answer over 64 KiB', { answer: 'a'.repeat(taskAnswerMaxBytes + 1) }],
+    ['an answer over 64 KiB', { answer: 'a'.repeat(taskAnswerMax + 1) }],
     ['an unknown outcome', { outcome: 'paused' }],
+    ['a fractional numTurns', { numTurns: 2.5 }],
   ])('fails to parse %s, in Zod and in the JSON Schema', (_name, payload) => {
     const message = TaskMessages.result(payload);
 
@@ -217,10 +218,17 @@ describe('task.result', () => {
     expect(validateResult(message)).toBe(false);
   });
 
+  it('parses an integer numTurns', () => {
+    const message = TaskMessages.result({ numTurns: 3 });
+
+    expect(taskResult.schema.safeParse(message).success).toBe(true);
+    expect(validateResult(message)).toBe(true);
+  });
+
   it('parses a 64 KiB answer and a 2,000 character failure message', () => {
     const message = TaskMessages.result({
       outcome: 'failed',
-      answer: 'a'.repeat(taskAnswerMaxBytes),
+      answer: 'a'.repeat(taskAnswerMax),
       failure: {
         code: 'runner_error',
         message: 'm'.repeat(taskFailureMessageMax),
