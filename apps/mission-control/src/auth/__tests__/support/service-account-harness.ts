@@ -13,8 +13,12 @@ import {
   type NewServiceAccount,
   type ServiceAccountChanges,
 } from '#src/auth/contracts/service-account.ts';
+import { InMemoryDeviceTokenRepository } from '#src/auth/__tests__/support/in-memory-device-token-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
-import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
+import {
+  type DeviceRegistry,
+  StoredDeviceRegistry,
+} from '#src/auth/services/device-registry/device-registry.ts';
 
 const secret = 'test-secret-that-is-at-least-32-characters';
 
@@ -44,9 +48,12 @@ export interface HarnessRow {
   userId?: string;
 }
 
-/** Device tokens held in a map from token to the person who owns it, for tests that sign a phone in. */
-class MapDeviceRegistry implements Pick<DeviceRegistry, 'verify'> {
+/** Device tokens held in a map from token to the person who owns it, for tests that sign a phone in, ahead of a registry over memory that mints, lists and revokes the rest. */
+class MapDeviceRegistry implements DeviceRegistry {
   private readonly tokens: ReadonlyMap<string, string>;
+  private readonly minted = new StoredDeviceRegistry({
+    tokens: new InMemoryDeviceTokenRepository(),
+  });
 
   constructor(props: { tokens: ReadonlyMap<string, string> }) {
     this.tokens = props.tokens;
@@ -56,7 +63,23 @@ class MapDeviceRegistry implements Pick<DeviceRegistry, 'verify'> {
     token: string;
   }): Promise<{ deviceId: string; personId: string } | null> {
     const personId = this.tokens.get(props.token);
-    return personId === undefined ? null : { deviceId: props.token, personId };
+    return personId === undefined
+      ? this.minted.verify(props)
+      : { deviceId: props.token, personId };
+  }
+
+  issue(
+    props: Parameters<DeviceRegistry['issue']>[0],
+  ): ReturnType<DeviceRegistry['issue']> {
+    return this.minted.issue(props);
+  }
+
+  listFor(props: { personId: string }): ReturnType<DeviceRegistry['listFor']> {
+    return this.minted.listFor(props);
+  }
+
+  revoke(props: { personId: string; deviceId: string }): Promise<boolean> {
+    return this.minted.revoke(props);
   }
 }
 

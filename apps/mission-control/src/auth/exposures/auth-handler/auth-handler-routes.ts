@@ -18,6 +18,9 @@ const benchDeviceFlowEndpoints: readonly string[] = [
   '/bench-pairing/key',
 ];
 
+/** The endpoints a phone calls with only its device token and no cookie, so no `Origin`. */
+const nativeBearerEndpoints: readonly string[] = ['/device-tokens/sign-out'];
+
 /**
  * Mounts Better Auth under its base path. Each Fastify request becomes a Web `Request` with
  * the body bytes untouched, and the Web `Response` is copied back, `Set-Cookie` lines intact.
@@ -42,9 +45,10 @@ export class AuthHandlerRoutes {
     app.route({
       method: ['GET', 'POST', 'PATCH'],
       config: RouteWrites.browser({
-        exceptPaths: benchDeviceFlowEndpoints.map(
-          (endpoint) => `${this.identity.basePath}${endpoint}`,
-        ),
+        exceptPaths: [
+          ...benchDeviceFlowEndpoints,
+          ...nativeBearerEndpoints,
+        ].map((endpoint) => `${this.identity.basePath}${endpoint}`),
       }),
       url: `${this.identity.basePath}/*`,
       handler: async (request, reply) => {

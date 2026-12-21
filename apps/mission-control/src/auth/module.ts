@@ -1,3 +1,4 @@
+import type { BetterAuthPlugin } from 'better-auth';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import {
@@ -5,6 +6,10 @@ import {
   ApiKeyAuthentication,
 } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import { AppearanceEndpoints } from '#src/auth/exposures/appearance-endpoints/appearance-endpoints.ts';
+import {
+  DeviceSignInEndpoints,
+  type DeviceSignInRegistry,
+} from '#src/auth/exposures/device-sign-in-endpoints/device-sign-in-endpoints.ts';
 import { BenchPairingEndpoints } from '#src/auth/exposures/bench-pairing-endpoints/bench-pairing-endpoints.ts';
 import { AuthHandlerRoutes } from '#src/auth/exposures/auth-handler/auth-handler-routes.ts';
 import { ServiceAccountEndpoints } from '#src/auth/exposures/service-account-endpoints/service-account-endpoints.ts';
@@ -17,8 +22,8 @@ import {
   PluginApiKeys,
 } from '#src/auth/services/api-keys/api-keys.ts';
 import { OwnedBenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
-import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
+  deviceTokenMintSeconds,
   freshSessionSeconds,
   MaxAgeFreshSession,
 } from '#src/auth/services/fresh-session/fresh-session.ts';
@@ -40,7 +45,7 @@ import {
 } from '#src/auth/services/service-principals/service-principals.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 
-/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. Benches pair with a device code a person approves with a fresh passkey sign-in. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
+/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. Phones sign in with a device token minted from a fresh passkey sign-in. Benches pair with a device code a person approves with a fresh passkey sign-in. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
 export class AuthModule implements HttpModule {
   readonly identity: Identity;
   readonly plugin: FastifyPluginAsyncZod;
@@ -53,7 +58,8 @@ export class AuthModule implements HttpModule {
       store: AuthStore;
       servicePrincipalRepository: ServicePrincipalRepository;
       apiKeyPrefix: ApiKeyPrefix;
-      deviceRegistry?: Pick<DeviceRegistry, 'verify'> | undefined;
+      /** Where phones' device tokens are kept. Without one, no device token signs anyone in and the device sign-in endpoints are not mounted. */
+      deviceRegistry?: DeviceSignInRegistry | undefined;
       /** How often a bench may ask whether its pairing code was approved. Defaults to 5 seconds. */
       benchPairingPollSeconds?: number;
     } & IdentitySettings,
@@ -88,6 +94,11 @@ export class AuthModule implements HttpModule {
       pollIntervalSeconds: props.benchPairingPollSeconds,
     });
 
+    const deviceSignIn = this.deviceSignIn({
+      deviceRegistry: props.deviceRegistry,
+      sessionOwner,
+    });
+
     this.identity = new BetterAuthIdentity({
       ...props,
       storage: props.store.storage,
@@ -95,6 +106,7 @@ export class AuthModule implements HttpModule {
         ...apiKeys.plugins,
         endpoints.plugin,
         ...benchPairing.plugins,
+        ...deviceSignIn,
         new AppearanceEndpoints().plugin,
         BetterAuthPersonTimeZones.PLUGIN,
       ],
@@ -105,6 +117,25 @@ export class AuthModule implements HttpModule {
     });
 
     this.plugin = this.scoped();
+  }
+
+  private deviceSignIn(props: {
+    deviceRegistry: DeviceSignInRegistry | undefined;
+    sessionOwner: FreshSessionOwner;
+  }): readonly BetterAuthPlugin[] {
+    if (props.deviceRegistry === undefined) {
+      return [];
+    }
+
+    return new DeviceSignInEndpoints({
+      deviceRegistry: props.deviceRegistry,
+      sessionOwner: props.sessionOwner,
+      mintOwner: new FreshSessionOwner({
+        freshSession: new MaxAgeFreshSession({
+          maxAgeSeconds: deviceTokenMintSeconds,
+        }),
+      }),
+    }).plugins;
   }
 
   private scoped(): FastifyPluginAsyncZod {

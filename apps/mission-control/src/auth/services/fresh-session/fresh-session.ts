@@ -5,6 +5,9 @@ import { SessionNotFreshError } from '#src/auth/errors.ts';
 /** How long after a passkey sign-in a session may change credentials: passkeys, service accounts and their keys. */
 export const freshSessionSeconds = 15 * 60;
 
+/** How long after a passkey sign-in a phone may swap that session for a device token. Tighter than the usual window: a session row can't say it came from a passkey sign-in, so only its age says it is the one a phone just made. */
+export const deviceTokenMintSeconds = 5 * 60;
+
 export const freshSessionSettingsSchema = z.object({
   maxAgeSeconds: z.number().int().positive(),
 });
