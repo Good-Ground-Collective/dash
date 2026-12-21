@@ -17,6 +17,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./task-runtime": {
+      "types": "./dist/task-runtime.d.ts",
+      "default": "./dist/task-runtime.js"
+    },
     "./hooks.json": "./hooks/hooks.json",
     "./codex-hooks.json": "./hooks/codex-hooks.json"
   },

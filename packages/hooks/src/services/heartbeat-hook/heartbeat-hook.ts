@@ -96,6 +96,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
       harness: invocation.harness,
       input,
       machine: this.config.machine,
+      taskId: this.config.taskId,
       plugin: PluginVersionReader.describe(this.config.pluginRoot),
     });
     if (event === 'PermissionRequest' && invocation.harness === 'claude-code') {

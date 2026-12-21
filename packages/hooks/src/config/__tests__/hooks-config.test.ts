@@ -193,3 +193,18 @@ describe('HooksConfig.logPathFromEnvironment', () => {
     expect(HooksConfig.logPathFromEnvironment({})).toBeUndefined();
   });
 });
+
+describe('HooksConfig.fromEnvironment task id', () => {
+  it('reads DASH_TASK_ID', () => {
+    expect(HooksConfig.fromEnvironment({ DASH_TASK_ID: 'task-1' }).taskId).toBe(
+      'task-1',
+    );
+  });
+
+  it.each([{}, { DASH_TASK_ID: '' }, { DASH_TASK_ID: 'x'.repeat(257) }])(
+    'has no task id for %j',
+    (environment) => {
+      expect(HooksConfig.fromEnvironment(environment).taskId).toBeUndefined();
+    },
+  );
+});

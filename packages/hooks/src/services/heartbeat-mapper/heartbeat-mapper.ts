@@ -21,6 +21,8 @@ export interface HeartbeatContext {
   input: HookInput;
   machine?: string | undefined;
   plugin?: HeartbeatPayload['plugin'] | undefined;
+  /** The task this session serves, which every heartbeat then carries. */
+  taskId?: string | undefined;
 }
 
 /** Decides which heartbeat, if any, a harness hook event becomes. */
@@ -314,7 +316,7 @@ export class HeartbeatMapper {
     context: HeartbeatContext,
     status: Status,
   ): HeartbeatDraft {
-    const { input, machine, harness, plugin } = context;
+    const { input, machine, harness, plugin, taskId } = context;
     const agentType = TextTrimmer.trim(input.agentType, 100);
 
     return {
@@ -325,6 +327,7 @@ export class HeartbeatMapper {
       status,
       workspace: WorkspaceProbe.describe(input.cwd),
       machine,
+      taskId,
       plugin,
     };
   }

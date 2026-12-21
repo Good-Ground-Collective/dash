@@ -84,7 +84,7 @@ export type PermissionRouterProps = z.input<typeof permissionRouterPropsSchema>;
 
 /** Sends a Claude Code permission prompt to Dash when the routing rule says so, and returns Dash's decision. */
 export interface PermissionRouter {
-  /** True when this invocation is a permission request that goes to Dash: not `AskUserQuestion`, a relay that could send it, and an orchestrator session, "I'm away" on, or a running mission whose Dash tool server is running. */
+  /** True when this invocation is a permission request that goes to Dash: not in a task session, whose runner asks instead, not `AskUserQuestion`, a relay that could send it, and an orchestrator session, "I'm away" on, or a running mission whose Dash tool server is running. */
   routes(invocation: PermissionInvocation): Promise<boolean>;
 
   /**
@@ -157,6 +157,7 @@ export class MailboxPermissionRouter implements PermissionRouter {
 
   async routes(invocation: PermissionInvocation): Promise<boolean> {
     if (
+      this.config.taskId !== undefined ||
       invocation.command !== 'permission-request' ||
       invocation.harness !== 'claude-code'
     ) {
