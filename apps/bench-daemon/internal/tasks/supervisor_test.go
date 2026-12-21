@@ -945,6 +945,49 @@ func TestSupervisorStartsNoRunnerWhenItIsStoppedDuringPreparation(t *testing.T) 
 	}
 }
 
+func TestSupervisorStaysSilentWhenPreparationEndsWithTheStopBeforeTheLoopSeesIt(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.prepareDelay = time.Hour
+	b.supervisor.LeaseEvery = time.Hour
+	b.server.QueueTask("interrupted while preparing")
+	stop := b.start()
+
+	waitFor(t, "the claim", func() bool { return len(b.link.claimed()) > 0 })
+	stop()
+
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("reported %d results while stopping, want 0", len(results))
+	}
+	want := "stopped before the runner started, nothing reported"
+	if got := b.output.String(); !strings.Contains(got, want) {
+		t.Errorf("output = %q, want it to contain %q", got, want)
+	}
+}
+
+func TestSupervisorSaysWhyItStoppedWithAResultUnreported(t *testing.T) {
+	b := newBench(t, "done")
+	b.link.resultFailures = math.MaxInt
+	b.supervisor.ResultRetry = time.Hour
+	taskID := b.server.QueueTask("Is Dash there?")
+	stop := b.start()
+
+	waitFor(t, "the first failed report", func() bool {
+		b.link.mu.Lock()
+		defer b.link.mu.Unlock()
+		return b.link.resultFailures < math.MaxInt
+	})
+	stop()
+
+	got := b.output.String()
+	want := "task " + taskID + ": stopping, result not reported: Dash is out of reach"
+	if !strings.Contains(got, want) {
+		t.Errorf("output = %q, want it to contain %q", got, want)
+	}
+}
+
 func TestSupervisorReportsCancelledWhenTheOwnerCancelsDuringPreparation(t *testing.T) {
 	b := newBench(t, "done")
 	b.workspaces.prepareDelay = time.Hour

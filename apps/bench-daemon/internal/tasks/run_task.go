@@ -68,7 +68,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	defer renewal.Stop()
 
 	prepared := run.prepare(ctx, assigned, renewal)
-	if prepared.released {
+	if prepared.hasWorkspace {
 		defer func() {
 			if err := s.Workspaces.Release(run.assigned.TaskID); err != nil {
 				s.say("task %s: %v", run.assigned.TaskID, err)

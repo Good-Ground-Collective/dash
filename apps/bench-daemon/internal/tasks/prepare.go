@@ -14,17 +14,19 @@ import (
 // preparation is what getting a task ready to run produced: the toolchain's
 // environment, the task's folder and the runner's command, or why it failed.
 type preparation struct {
-	environment Environment
-	dir         string
-	node        string
-	script      string
-	code        string
-	err         error
-	released    bool
+	environment  Environment
+	dir          string
+	node         string
+	script       string
+	code         string
+	err          error
+	hasWorkspace bool
 }
 
 // prepare gets the task ready while renewing its lease on each tick. Losing
 // the lease, an owner's cancel or the daemon stopping stops the work in flight.
+// Stopping cancels the work too, so the work can answer before the loop sees
+// the daemon stop; whichever came first, a stopped daemon means shutdown.
 func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, renewal *time.Ticker) preparation {
 	work, abort := context.WithCancel(ctx)
 	defer abort()
@@ -39,6 +41,9 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 	for {
 		select {
 		case prepared := <-ready:
+			if ctx.Err() != nil {
+				t.shutDown = true
+			}
 			return prepared
 		case <-renewal.C:
 			t.renew(ctx, nil)
@@ -69,7 +74,7 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		}
 		return prepared
 	}
-	prepared.released = true
+	prepared.hasWorkspace = true
 
 	prepared.node, prepared.script, err = s.Runner.Command(ctx)
 	if err != nil {

@@ -38,6 +38,7 @@ func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payl
 			return
 		}
 		if !sleep(ctx, s.resultRetry()) {
+			s.say("task %s: stopping, result not reported: %v", payload.TaskID, err)
 			return
 		}
 	}
