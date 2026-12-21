@@ -37,8 +37,8 @@ func TestSamplerDescribesTheBenchAtStartAndWhenItChanges(t *testing.T) {
 	if got := b.dash.infos[1].Payload.Hostname; got != "studio-2" {
 		t.Errorf("second description's hostname = %q, want studio-2", got)
 	}
-	if first := b.dash.infos[0]; first.Kind != "bench.info" || first.SchemaVersion != "1.1" || first.ID == "" || first.ID == b.dash.infos[1].ID {
-		t.Errorf("descriptions' envelopes = %+v and %+v, want kind bench.info, version 1.1 and distinct ids", first, b.dash.infos[1])
+	if first := b.dash.infos[0]; first.Kind != "bench.info" || first.SchemaVersion != standards.BenchInfoV1Version || first.ID == "" || first.ID == b.dash.infos[1].ID {
+		t.Errorf("descriptions' envelopes = %+v and %+v, want kind bench.info, version %s and distinct ids", first, b.dash.infos[1], standards.BenchInfoV1Version)
 	}
 }
 
