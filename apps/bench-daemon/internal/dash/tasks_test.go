@@ -243,7 +243,11 @@ func TestTaskCallsRefuseAnOversizeAnswer(t *testing.T) {
 }
 
 func TestTaskCallsReportAnUnreachableDash(t *testing.T) {
-	client, err := dash.New("http://127.0.0.1:1", nil)
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closedURL := closed.URL
+	closed.Close()
+
+	client, err := dash.New(closedURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
