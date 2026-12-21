@@ -109,10 +109,11 @@ func TestCommandWritesTheRunnerAgainWhenItChangedOrWentMissing(t *testing.T) {
 	}
 }
 
+// TestCommandFailsWhenTheRunnerStillDiffersAfterWritingAgain corrupts the
+// embedded copy so it no longer hashes to the sum it was unpacked under;
+// whatever is written then differs from the bundle.
 func TestCommandFailsWhenTheRunnerStillDiffersAfterWritingAgain(t *testing.T) {
 	source, stateDir := newFixtureSource(t)
-	// The embedded copy no longer hashes to the sum it was unpacked under, so
-	// whatever is written differs from the bundle.
 	source.bundle = []byte("corrupted")
 	if err := os.WriteFile(unpackedPath(stateDir, fixtureBundle), []byte("tampered"), 0o600); err != nil {
 		t.Fatal(err)
@@ -304,5 +305,8 @@ func TestNewSourceWorksWhenAnOldRunnerFolderCannotBeRemoved(t *testing.T) {
 	}
 	if want := unpackedPath(stateDir, fixtureBundle); script != want {
 		t.Errorf("Command() script = %q, want %q", script, want)
+	}
+	if _, err := os.Stat(filepath.Join(oldFolder, "runner.mjs")); err != nil {
+		t.Errorf("old runner after a failed cleanup: %v, want it left in place", err)
 	}
 }
