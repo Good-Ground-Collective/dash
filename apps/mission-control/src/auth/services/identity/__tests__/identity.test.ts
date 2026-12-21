@@ -3,6 +3,7 @@ import { makeSignature } from 'better-auth/crypto';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
   BetterAuthIdentity,
   type IdentitySettings,
@@ -10,6 +11,19 @@ import {
 
 const secret = 'test-secret-that-is-at-least-32-characters';
 const daySeconds = 60 * 60 * 24;
+
+const devicePersonId = '5f0c2b8e-6d1a-4c53-9a77-0b1f4e2d8a31';
+
+/** Knows one device token, which belongs to `devicePersonId`. */
+class KnownDeviceRegistry implements Pick<DeviceRegistry, 'verify'> {
+  async verify(props: {
+    token: string;
+  }): Promise<{ deviceId: string; personId: string } | null> {
+    return props.token === 'dash_device_good'
+      ? { deviceId: 'd1', personId: devicePersonId }
+      : null;
+  }
+}
 
 const localSettings: IdentitySettings = {
   secret,
@@ -30,9 +44,13 @@ const productionSettings: IdentitySettings = {
 class IdentityFixture {
   readonly identity: BetterAuthIdentity;
 
-  constructor(props: { settings: IdentitySettings }) {
+  constructor(props: {
+    settings: IdentitySettings;
+    deviceRegistry?: Pick<DeviceRegistry, 'verify'>;
+  }) {
     this.identity = new BetterAuthIdentity({
       ...props.settings,
+      deviceRegistry: props.deviceRegistry,
       storage: memoryAdapter({
         user: [],
         session: [],
@@ -46,11 +64,15 @@ class IdentityFixture {
   }
 
   async signIn(
-    props: { image?: string } = {},
+    props: { image?: string; email?: string } = {},
   ): Promise<{ cookie: string; expiresAt: Date }> {
     const context = await this.identity.auth.$context;
     const person = await context.internalAdapter.createUser(
-      { name: 'Ada', email: 'ada@example.com', image: props.image ?? null },
+      {
+        name: 'Ada',
+        email: props.email ?? 'ada@example.com',
+        image: props.image ?? null,
+      },
       { method: 'test' },
     );
     const session = await context.internalAdapter.createSession(person.id);
@@ -210,6 +232,90 @@ describe('BetterAuthIdentity sessions', () => {
     expect(await fixture.identity.session({ headers: new Headers() })).toBe(
       null,
     );
+  });
+});
+
+describe('BetterAuthIdentity device bearers', () => {
+  it('resolves a device bearer to the device’s person', async () => {
+    const fixture = new IdentityFixture({
+      settings: localSettings,
+      deviceRegistry: new KnownDeviceRegistry(),
+    });
+
+    const session = await fixture.identity.session({
+      headers: new Headers({ authorization: 'bearer  dash_device_good ' }),
+    });
+
+    expect(session).toMatchObject({
+      principalId: devicePersonId,
+      kind: 'user',
+    });
+    expect(session?.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('fails closed on an invalid device bearer even with a valid cookie', async () => {
+    const fixture = new IdentityFixture({
+      settings: localSettings,
+      deviceRegistry: new KnownDeviceRegistry(),
+    });
+    const { cookie } = await fixture.signIn();
+
+    const session = await fixture.identity.session({
+      headers: new Headers({
+        authorization: 'Bearer dash_device_bad',
+        cookie,
+      }),
+    });
+
+    expect(session).toBeNull();
+  });
+});
+
+describe('BetterAuthIdentity device bearer precedence', () => {
+  it('prefers a valid device bearer over another person’s cookie', async () => {
+    const fixture = new IdentityFixture({
+      settings: localSettings,
+      deviceRegistry: new KnownDeviceRegistry(),
+    });
+    const { cookie } = await fixture.signIn({ email: 'grace@example.com' });
+
+    const session = await fixture.identity.session({
+      headers: new Headers({
+        authorization: 'Bearer dash_device_good',
+        cookie,
+      }),
+    });
+
+    expect(session?.principalId).toBe(devicePersonId);
+  });
+
+  it('leaves an API-key bearer to the cookie', async () => {
+    const fixture = new IdentityFixture({
+      settings: localSettings,
+      deviceRegistry: new KnownDeviceRegistry(),
+    });
+    const { cookie } = await fixture.signIn();
+
+    const session = await fixture.identity.session({
+      headers: new Headers({ authorization: 'Bearer dash_live_x', cookie }),
+    });
+
+    expect(session).not.toBeNull();
+    expect(session?.principalId).not.toBe(devicePersonId);
+  });
+
+  it('reads no session for a device bearer when no registry is injected', async () => {
+    const fixture = new IdentityFixture({ settings: localSettings });
+    const { cookie } = await fixture.signIn();
+
+    const session = await fixture.identity.session({
+      headers: new Headers({
+        authorization: 'Bearer dash_device_good',
+        cookie,
+      }),
+    });
+
+    expect(session).toBeNull();
   });
 
   it('rejects a secret shorter than 32 characters', () => {

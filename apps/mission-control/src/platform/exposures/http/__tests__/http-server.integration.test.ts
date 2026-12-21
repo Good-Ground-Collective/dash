@@ -1,6 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
+import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import {
   type RouteWriteDeclaration,
@@ -16,6 +18,9 @@ type WriteRoute = {
   writes: RouteWriteDeclaration | undefined;
 };
 
+/** The part of an error response the sweep reads: its machine-readable code. */
+const errorBodySchema = z.object({ code: z.string().optional() });
+
 const skipOverride = Symbol.for('skip-override');
 
 /** Serves every module `main.ts` does and records each write route as Fastify registers it. */
@@ -23,7 +28,9 @@ class ServedInventory {
   readonly routes: WriteRoute[] = [];
   private app: ZodFastifyInstance | undefined;
 
-  async serve(): Promise<ZodFastifyInstance> {
+  async serve(
+    props: { withoutValidation?: boolean } = {},
+  ): Promise<ZodFastifyInstance> {
     const modules = new MissionControlHttpModules();
     this.app = await new HttpServer({
       config: {
@@ -31,7 +38,12 @@ class ServedInventory {
         environment: 'test',
         logLevel: 'silent',
       },
-      modules: [{ plugin: this.recorder() }, ...modules.modules()],
+      modules: [
+        { plugin: this.recorder(props.withoutValidation === true) },
+        ...modules.modules(),
+      ],
+      carriesNativeCredential: (authorization) =>
+        deviceBearerPattern.test(authorization),
     }).build();
     await this.app.ready();
     return this.app;
@@ -54,10 +66,13 @@ class ServedInventory {
     return this.routes.filter((route) => route.writes?.kind === kind);
   }
 
-  /** A plugin that skips Fastify's encapsulation, so its hook sees the routes of every module registered after it. */
-  private recorder(): FastifyPluginAsyncZod {
+  /** A plugin that skips Fastify's encapsulation, so its hook sees the routes of every module registered after it. With `withoutValidation` it also drops each route's schema, so a request with no valid body or params still reaches the handler. */
+  private recorder(withoutValidation: boolean): FastifyPluginAsyncZod {
     const plugin: FastifyPluginAsyncZod = async (app) => {
       app.addHook('onRoute', (route) => {
+        if (withoutValidation) {
+          delete route.schema;
+        }
         const methods = [route.method].flat();
         if (methods.some((method) => writeMethods.has(method))) {
           this.routes.push({
@@ -194,5 +209,40 @@ describe('the browser write routes main.ts serves', () => {
     }
 
     expect(refused).toEqual([false, false, true]);
+  });
+});
+
+describe('the browser write routes main.ts serves to a device bearer', () => {
+  const inventory = new ServedInventory();
+
+  afterEach(async () => {
+    await inventory.stop();
+    inventory.routes.length = 0;
+  });
+
+  it('answer 401 or 403 to a bogus device bearer with no origin, and only /api/auth/ routes, which are never exempt from the Origin check, may refuse it as ORIGIN_NOT_TRUSTED', async () => {
+    const app = await inventory.serve({ withoutValidation: true });
+
+    const unexpected: string[] = [];
+    for (const route of inventory.ofKind('browser')) {
+      const url = route.url.replaceAll(/:\w+|\*/gu, 'x');
+      for (const method of (['POST', 'PUT', 'PATCH', 'DELETE'] as const).filter(
+        (name) => route.methods.includes(name),
+      )) {
+        const response = await app.inject({
+          method,
+          url,
+          headers: { authorization: 'Bearer dash_device_bogus' },
+        });
+        const refusedByOrigin =
+          !url.startsWith('/api/auth/') &&
+          errorBodySchema.parse(response.json()).code === 'ORIGIN_NOT_TRUSTED';
+        if (![401, 403].includes(response.statusCode) || refusedByOrigin) {
+          unexpected.push(`${method} ${url} ${response.statusCode}`);
+        }
+      }
+    }
+
+    expect(unexpected).toEqual([]);
   });
 });

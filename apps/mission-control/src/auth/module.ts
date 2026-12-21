@@ -17,6 +17,7 @@ import {
   PluginApiKeys,
 } from '#src/auth/services/api-keys/api-keys.ts';
 import { OwnedBenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
   freshSessionSeconds,
   MaxAgeFreshSession,
@@ -52,6 +53,7 @@ export class AuthModule implements HttpModule {
       store: AuthStore;
       servicePrincipalRepository: ServicePrincipalRepository;
       apiKeyPrefix: ApiKeyPrefix;
+      deviceRegistry?: Pick<DeviceRegistry, 'verify'> | undefined;
       /** How often a bench may ask whether its pairing code was approved. Defaults to 5 seconds. */
       benchPairingPollSeconds?: number;
     } & IdentitySettings,
@@ -102,24 +104,21 @@ export class AuthModule implements HttpModule {
       serviceAccounts: this.serviceAccounts,
     });
 
+    this.plugin = this.scoped();
+  }
+
+  private scoped(): FastifyPluginAsyncZod {
     const routes = new AuthHandlerRoutes({ identity: this.identity });
     const timeZoneRoutes = new TimeZoneRoutes({
       timeZones: new BetterAuthPersonTimeZones({ identity: this.identity }),
       identity: this.identity,
     });
-    this.plugin = this.scoped({ routes, timeZoneRoutes });
-  }
-
-  private scoped(props: {
-    routes: AuthHandlerRoutes;
-    timeZoneRoutes: TimeZoneRoutes;
-  }): FastifyPluginAsyncZod {
     return async (app) => {
       await app.register(async (scope) => {
-        props.routes.register(scope);
+        routes.register(scope);
       });
       await app.register(async (scope) => {
-        props.timeZoneRoutes.register(scope);
+        timeZoneRoutes.register(scope);
       });
       app.addHook('onReady', async () => {
         const token = await this.identity.issueSetupToken();
