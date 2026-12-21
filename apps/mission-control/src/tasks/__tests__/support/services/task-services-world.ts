@@ -1,0 +1,108 @@
+import { TestClock } from '#src/missions/__tests__/support/test-clock.ts';
+import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
+import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
+import {
+  taskEpoch,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
+import {
+  type BenchTaskQueue,
+  LeasedBenchTaskQueue,
+} from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
+import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
+import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import {
+  OwnedTaskQueue,
+  type TaskQueue,
+} from '#src/tasks/services/task-queue/task-queue.ts';
+import {
+  EndingTaskSweep,
+  type TaskSweep,
+} from '#src/tasks/services/task-sweep/task-sweep.ts';
+
+/** The task services over the in-memory repositories, a clock the test moves and a listener that records what it hears. */
+export class TaskServicesWorld {
+  readonly world = new InMemoryTaskWorld();
+  readonly clock = new TestClock(taskEpoch);
+  readonly heard = new RecordedTaskChanges();
+  readonly queue: TaskQueue;
+  readonly benchQueue: BenchTaskQueue;
+  readonly sweep: TaskSweep;
+
+  constructor() {
+    const changes = new ListenedTaskChanges();
+    changes.listen(this.heard);
+    const { threads, tasks, settings } = this.world;
+    const announcements = new ThreadedTaskAnnouncements({ threads, changes });
+    const now = (): Date => this.clock.now();
+
+    this.queue = new OwnedTaskQueue({
+      benches: new PrincipalOwnedTaskBenches({
+        principals: new TaskBenchPrincipals(),
+        settings,
+      }),
+      threads,
+      tasks,
+      settings,
+      announcements,
+      now,
+    });
+    this.benchQueue = new LeasedBenchTaskQueue({ tasks, announcements, now });
+    this.sweep = new EndingTaskSweep({ tasks, announcements });
+  }
+
+  /** Ada asks her desk bench a question, in a new thread or as a follow-up in `threadId`, and answers the task as queued. */
+  async asked(
+    props: { question?: string; threadId?: string | undefined } = {},
+  ): Promise<Task> {
+    const question = props.question ?? 'Which queue suits a long run?';
+    const request = {
+      ownerUserId: taskIds.ada,
+      question,
+      benchId: taskIds.deskBench,
+    };
+    if (props.threadId === undefined) {
+      return (await this.queue.create(request)).task;
+    }
+    return this.queue.followUp({ ...request, threadId: props.threadId });
+  }
+
+  /** The desk bench claims a new task of Ada's. */
+  async claimed(
+    props: { question?: string; threadId?: string | undefined } = {},
+  ): Promise<{ task: Task; claimId: string }> {
+    const task = await this.asked(props);
+    const { payload } = await this.benchQueue.claim({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+    });
+    return { task, claimId: payload.claimId };
+  }
+
+  /** The desk bench claims a new task of Ada's and ends it as `outcome`. */
+  async ended(props: {
+    outcome: 'done' | 'failed';
+    question?: string;
+    threadId?: string | undefined;
+    answer?: string;
+  }): Promise<Task> {
+    const { task, claimId } = await this.claimed(props);
+    return this.benchQueue.finish({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      outcome: props.outcome,
+      ...(props.outcome === 'failed'
+        ? { failure: { code: 'runner_error', message: 'It crashed' } }
+        : { answer: props.answer ?? 'An answer.' }),
+    });
+  }
+
+  /** Ada's task as the store holds it now. */
+  async stored(taskId: string): Promise<Task | null> {
+    return this.world.tasks.find(taskIds.ada, taskId);
+  }
+}

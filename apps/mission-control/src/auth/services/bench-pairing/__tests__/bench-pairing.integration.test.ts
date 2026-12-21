@@ -179,6 +179,37 @@ describe.skipIf(databaseUrl === null)('The harness update permission', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)('The research task permission', () => {
+  it('is on the key only when it was ticked at approval, and dropped on a plain re-pairing', async () => {
+    const world = BenchPairingWorld.required(started);
+    const person = BenchPairingPerson.required(signedIn);
+
+    const plain = await world.pairBench({ person, benchId: 'mac-studio' });
+    const ticked = await world.pairBench({
+      person,
+      benchId: 'linux-box',
+      tasks: true,
+    });
+
+    expect(plain.paired.scopes).not.toContain('bench:tasks');
+    await expect(
+      world.authenticate({ key: plain.paired.apiKey, scope: 'bench:tasks' }),
+    ).rejects.toBeInstanceOf(ApiKeyScopeError);
+    expect(ticked.paired.scopes).toEqual([
+      'heartbeat:write',
+      'telemetry:write',
+      'bench:tasks',
+    ]);
+    await world.authenticate({
+      key: ticked.paired.apiKey,
+      scope: 'bench:tasks',
+    });
+
+    const again = await world.pairBench({ person, benchId: 'linux-box' });
+    expect(again.paired.scopes).not.toContain('bench:tasks');
+  });
+});
+
 describe.skipIf(databaseUrl === null)(
   'Approving needs a fresh passkey sign-in',
   () => {

@@ -49,6 +49,10 @@ export const storedPairingRequestSchema = z
       .boolean()
       .nullish()
       .transform((value) => value ?? false),
+    tasks: z
+      .boolean()
+      .nullish()
+      .transform((value) => value ?? false),
   })
   .transform(({ userId, ...request }) => ({
     ...request,
@@ -78,6 +82,12 @@ export const benchApprovalSchema = benchDecisionSchema.extend({
     .default(false)
     .describe(
       'Lets Dash run harness updates on this bench. Granted only here, never from the service accounts page.',
+    ),
+  tasks: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Lets Dash run research tasks on this bench, with a full agent and a shell. Granted only here, never from the service accounts page.',
     ),
 });
 

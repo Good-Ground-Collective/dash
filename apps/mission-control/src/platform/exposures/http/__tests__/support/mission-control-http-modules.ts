@@ -52,6 +52,7 @@ import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/sup
 import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
+import { TasksModule } from '#src/tasks/module.ts';
 
 /**
  * Every HTTP module `apps/mission-control/src/main.ts` serves, built the way it builds them, with
@@ -297,6 +298,7 @@ export class MissionControlHttpModules {
       }),
       memory,
       MissionsModule.on({ database, auth, liveEvents, memory }),
+      TasksModule.on({ database, auth, liveEvents }),
     ];
   }
 }

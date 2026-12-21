@@ -17,3 +17,89 @@ export class TaskOwnershipError extends Error {
     this.subject = props.subject;
   }
 }
+
+/** The task is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+export class TaskNotFoundError extends Error {
+  override name = 'TaskNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'TASK_NOT_FOUND';
+
+  constructor(props: { taskId: string }) {
+    super(`No task is called “${props.taskId}”.`);
+  }
+}
+
+/** The thread is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+export class ThreadNotFoundError extends Error {
+  override name = 'ThreadNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'THREAD_NOT_FOUND';
+
+  constructor(props: { threadId: string }) {
+    super(`No thread is called “${props.threadId}”.`);
+  }
+}
+
+/** A task was queued without a bench and the person has no default bench. Fastify answers with `statusCode` and `code`. */
+export class TaskNoBenchError extends Error {
+  override name = 'TaskNoBenchError';
+  readonly statusCode = 422;
+  readonly code = 'TASK_NO_BENCH';
+
+  constructor() {
+    super('Pick a bench to run the task on, or choose a default bench.');
+  }
+}
+
+/** The bench asked to claim a task that is taken, cancelled, not its own, or would be one too many for it. Fastify answers with `statusCode` and `code`. */
+export class TaskNotClaimableError extends Error {
+  override name = 'TaskNotClaimableError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_NOT_CLAIMABLE';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” can't be claimed by this bench now.`);
+  }
+}
+
+/** The bench reported on a task whose claim is no longer its own: it lapsed, the task ended, or another claim took over. Fastify answers with `statusCode` and `code`. */
+export class TaskLeaseLostError extends Error {
+  override name = 'TaskLeaseLostError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_LEASE_LOST';
+
+  constructor(props: { taskId: string }) {
+    super(`This bench no longer holds task “${props.taskId}”.`);
+  }
+}
+
+/** A retry was asked of a task that did not fail or get cancelled. Fastify answers with `statusCode` and `code`. */
+export class TaskNotRetryableError extends Error {
+  override name = 'TaskNotRetryableError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_NOT_RETRYABLE';
+
+  constructor(props: { taskId: string }) {
+    super(`Only a failed or cancelled task can be retried: “${props.taskId}”.`);
+  }
+}
+
+/** A cancel was asked of a task that has already ended. Fastify answers with `statusCode` and `code`. */
+export class TaskAlreadyEndedError extends Error {
+  override name = 'TaskAlreadyEndedError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_ALREADY_ENDED';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” has already ended.`);
+  }
+}
+
+/** The task sweep workflow was activated before it was registered. */
+export class TaskWorkflowsNotRegisteredError extends Error {
+  override name = 'TaskWorkflowsNotRegisteredError';
+
+  constructor() {
+    super('The task sweep workflow was not registered before activation');
+  }
+}

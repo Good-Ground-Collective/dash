@@ -1,0 +1,51 @@
+import { randomUUID } from 'node:crypto';
+
+import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
+import type { z } from 'zod';
+
+import type { Task } from '#src/tasks/contracts/task.ts';
+import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { TaskLeaseLostError } from '#src/tasks/errors.ts';
+import type { EarlierTurn } from '#src/tasks/services/bench-task-queue/earlier-turns.ts';
+
+export type TaskAssignedMessage = z.infer<typeof taskAssigned.schema>;
+
+/** What a bench is told when it claims a task. */
+export class TaskAssignment {
+  /** The `task.assigned` message for a task just claimed, checked against the standards schema. Rejects with `TaskLeaseLostError` for a task that holds no claim. */
+  static message(props: {
+    task: Task;
+    earlier: readonly EarlierTurn[];
+    now: Date;
+  }): TaskAssignedMessage {
+    const { task } = props;
+    if (task.claimId === null || task.leaseExpiresAt === null) {
+      throw new TaskLeaseLostError({ taskId: task.id });
+    }
+
+    return taskAssigned.schema.parse({
+      schemaVersion: taskAssigned.version,
+      kind: taskAssigned.kind,
+      id: randomUUID(),
+      emittedAt: props.now.toISOString(),
+      payload: {
+        taskId: task.id,
+        claimId: task.claimId,
+        threadId: task.threadId,
+        parentTaskId: task.parentTaskId ?? undefined,
+        ownerId: task.ownerUserId,
+        kind: task.kind,
+        question: task.question,
+        earlier: props.earlier,
+        links: task.links,
+        repository: task.repository ?? undefined,
+        leaseExpiresAt: task.leaseExpiresAt.toISOString(),
+        limits: {
+          maxRunSeconds: taskLimits.taskTimeLimitMs / 1000,
+          permissionWaitSeconds: taskLimits.permissionWaitMs / 1000,
+        },
+        queuedAt: task.queuedAt.toISOString(),
+      },
+    });
+  }
+}

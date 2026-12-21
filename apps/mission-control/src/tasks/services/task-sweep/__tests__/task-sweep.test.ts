@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { TaskNotClaimableError } from '#src/tasks/errors.ts';
+
+let services = new TaskServicesWorld();
+beforeEach(() => {
+  services = new TaskServicesWorld();
+});
+
+const lapse = taskLimits.leaseTtlMs + 1000;
+
+describe('EndingTaskSweep lapsed leases', () => {
+  it('fails a task whose lease lapsed as bench_lost, and never queues it again', async () => {
+    const { task } = await services.claimed();
+    services.clock.advance(lapse);
+
+    const ended = await services.sweep.run({ now: services.clock.now() });
+
+    expect(ended).toBe(1);
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'bench_lost',
+      claimId: null,
+    });
+    await expect(
+      services.benchQueue.claim({
+        benchId: taskIds.deskBench,
+        taskId: task.id,
+      }),
+    ).rejects.toThrow(TaskNotClaimableError);
+    expect(
+      (await services.benchQueue.offers({ benchId: taskIds.deskBench })).offers,
+    ).toEqual([]);
+  });
+
+  it('cancels a lapsed task its owner asked to stop', async () => {
+    const { task } = await services.claimed();
+    await services.queue.cancel({ ownerUserId: taskIds.ada, taskId: task.id });
+    services.clock.advance(lapse);
+
+    await services.sweep.run({ now: services.clock.now() });
+
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'cancelled',
+    });
+  });
+
+  it('leaves a task whose bench keeps renewing alone', async () => {
+    const { task, claimId } = await services.claimed();
+    services.clock.advance(lapse - 2000);
+    await services.benchQueue.renew({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+    });
+    services.clock.advance(lapse - 2000);
+
+    expect(await services.sweep.run({ now: services.clock.now() })).toBe(0);
+    expect(await services.stored(task.id)).toMatchObject({ state: 'running' });
+  });
+});
+
+describe('EndingTaskSweep time limit', () => {
+  it('fails a task that ran past the time limit as time_limit', async () => {
+    const { task, claimId } = await services.claimed();
+    const steps = Math.ceil(
+      (taskLimits.taskTimeLimitMs + taskLimits.leaseTtlMs) /
+        taskLimits.leaseRenewMs,
+    );
+    for (let step = 0; step <= steps; step += 1) {
+      services.clock.advance(taskLimits.leaseRenewMs);
+      await services.benchQueue.renew({
+        benchId: taskIds.deskBench,
+        taskId: task.id,
+        claimId,
+      });
+    }
+
+    await services.sweep.run({ now: services.clock.now() });
+
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'time_limit',
+    });
+  });
+});
+
+describe('EndingTaskSweep removed benches', () => {
+  it('fails the queued and held tasks of a removed bench as bench_removed', async () => {
+    const { task: held } = await services.claimed();
+    const waiting = await services.asked({ question: 'Another' });
+    await services.world.removeBench(taskIds.deskBench);
+
+    const ended = await services.sweep.run({ now: services.clock.now() });
+
+    expect(ended).toBe(2);
+    expect(await services.stored(held.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'bench_removed',
+    });
+    expect(await services.stored(waiting.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'bench_removed',
+    });
+  });
+});
+
+describe('EndingTaskSweep announcements', () => {
+  it('tells the listeners once of each ending, and nothing on a second sweep', async () => {
+    const { task } = await services.claimed();
+    services.clock.advance(lapse);
+    const heardBefore = services.heard.changes.length;
+
+    await services.sweep.run({ now: services.clock.now() });
+    await services.sweep.run({ now: services.clock.now() });
+
+    expect(services.heard.changes.slice(heardBefore)).toEqual([
+      { taskId: task.id, state: 'failed', threadStatus: 'open' },
+    ]);
+    expect(services.heard.endings).toEqual([
+      { taskId: task.id, state: 'failed' },
+    ]);
+  });
+});

@@ -19,6 +19,7 @@ export class BenchPairingPerson {
     userCode: string;
     benchId: string;
     harnessUpdate?: boolean;
+    tasks?: boolean;
   }): Promise<Response> {
     return this.browser.post('/bench-pairing/approve', JSON.stringify(props));
   }
