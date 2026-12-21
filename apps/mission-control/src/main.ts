@@ -242,7 +242,8 @@ const reviewPicks = ReviewPicksModule.on({
 
 const tasks = TasksModule.on({
   database,
-  authentication: auth.agentAuthentication,
+  auth,
+  liveEvents,
   sessionQuestions,
 });
 const modules = new MissionControlModules({

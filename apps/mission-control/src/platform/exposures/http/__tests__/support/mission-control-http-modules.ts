@@ -297,7 +297,8 @@ export class MissionControlHttpModules {
       memory: this.memory,
       tasks: TasksModule.on({
         database: this.database,
-        authentication: this.auth.agentAuthentication,
+        auth: this.auth,
+        liveEvents: this.liveEvents,
         sessionQuestions: this.sessionQuestions,
       }),
     });

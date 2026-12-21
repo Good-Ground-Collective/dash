@@ -3,11 +3,18 @@ import { z } from 'zod';
 
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
+import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
+import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
+import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
+import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -16,6 +23,15 @@ import {
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
+import {
+  type OwnedTaskThreads,
+  RepositoryOwnedTaskThreads,
+} from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
+import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
+import {
+  OwnerTaskBenchPicker,
+  type TaskBenchPicker,
+} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import {
   ListenedTaskChanges,
@@ -38,6 +54,10 @@ const tasksModulePropsSchema = z.object({
   benchQueue: z.custom<BenchTaskQueue>(),
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
+  threads: z.custom<OwnedTaskThreads>(),
+  benchPicker: z.custom<TaskBenchPicker>(),
+  identity: z.custom<Pick<Identity, 'session'>>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 /**
@@ -52,15 +72,34 @@ export class TasksModule implements HttpModule, WorkflowModule {
 
   constructor(input: z.input<typeof tasksModulePropsSchema>) {
     const props = tasksModulePropsSchema.parse(input);
+
     this.queue = props.queue;
     this.benchQueue = props.benchQueue;
     this.changes = props.changes;
     this.workflows = new DbosTaskSweepWorkflows({ sweep: props.sweep });
+
+    props.changes.listen(
+      new PublishedTaskLiveUpdates({ liveEvents: props.liveEvents }),
+    );
+
+    const threadRoutes = new TaskThreadRoutes({
+      queue: props.queue,
+      threads: props.threads,
+      identity: props.identity,
+    });
+    const settingsRoutes = new TaskSettingsRoutes({
+      queue: props.queue,
+      benchPicker: props.benchPicker,
+      identity: props.identity,
+    });
     const benchRoutes = new BenchTaskRoutes({
       authentication: props.authentication,
       queue: props.benchQueue,
     });
+
     this.plugin = async (app) => {
+      threadRoutes.register(app);
+      settingsRoutes.register(app);
       benchRoutes.register(app);
     };
   }
@@ -73,13 +112,14 @@ export class TasksModule implements HttpModule, WorkflowModule {
     await this.workflows.activate();
   }
 
-  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `authentication` checks, and `sessionQuestions` closes the prompts of a task that ended. */
+  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, and `sessionQuestions` closes the prompts of a task that ended. */
   static on(props: {
     database: Database;
-    authentication: AgentAuthentication;
+    auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
+    liveEvents: LiveEvents;
     sessionQuestions: SessionQuestions;
   }): TasksModule {
-    const { database, authentication, sessionQuestions } = props;
+    const { database, sessionQuestions } = props;
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
@@ -89,7 +129,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
     return new TasksModule({
-      authentication,
+      authentication: props.auth.agentAuthentication,
       queue: new OwnedTaskQueue({
         benches: new PrincipalOwnedTaskBenches({
           principals,
@@ -103,6 +143,14 @@ export class TasksModule implements HttpModule, WorkflowModule {
       benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
       sweep: new EndingTaskSweep({ tasks, principals, announcements }),
       changes,
+      threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
+      benchPicker: new OwnerTaskBenchPicker({
+        principals,
+        states: new DrizzleBenchStateRepository({ database }),
+        configs: new DrizzleBenchConfigRepository({ database }),
+      }),
+      identity: props.auth.identity,
+      liveEvents: props.liveEvents,
     });
   }
 }

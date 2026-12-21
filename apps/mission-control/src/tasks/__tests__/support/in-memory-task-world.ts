@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type {
   ResearchThread,
   Task,
@@ -9,6 +11,12 @@ import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-tas
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
+const inMemoryTaskWorldPropsSchema = z.object({
+  benchOwners: z
+    .custom<Map<string, string>>((value) => value instanceof Map)
+    .default(() => new Map(taskBenchOwners)),
+});
+
 /** The task repositories in memory, with the cascades the database applies when a bench or a person is deleted. */
 export class InMemoryTaskWorld implements TaskWorld {
   readonly threads: InMemoryResearchThreads;
@@ -18,9 +26,10 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
   private readonly settingRows = new Map<string, TaskSettings>();
-  private readonly benchOwners = new Map(taskBenchOwners);
+  private readonly benchOwners: Map<string, string>;
 
-  constructor() {
+  constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
+    this.benchOwners = inMemoryTaskWorldPropsSchema.parse(props).benchOwners;
     this.threads = new InMemoryResearchThreads({ stored: this.threadRows });
     this.tasks = new InMemoryTasks({
       stored: this.taskRows,

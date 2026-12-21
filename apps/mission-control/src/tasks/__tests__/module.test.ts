@@ -10,6 +10,7 @@ import {
 
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
@@ -42,7 +43,8 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
     const sessionQuestions = new RecordedSessionQuestions();
     const module = TasksModule.on({
       database: store.database,
-      authentication: new ServiceAccountHarness().auth.agentAuthentication,
+      auth: new ServiceAccountHarness().auth,
+      liveEvents: new InProcessLiveEvents(),
       sessionQuestions,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });

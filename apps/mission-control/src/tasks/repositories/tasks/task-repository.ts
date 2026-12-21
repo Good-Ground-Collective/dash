@@ -47,6 +47,8 @@ export interface TaskRepository extends TaskClaimRepository {
   find(ownerUserId: string, taskId: string): Promise<Task | null>;
   /** The thread's tasks, oldest first. */
   listForThread(threadId: string): Promise<Task[]>;
+  /** The most recently queued task of each given thread. A thread with no task has no entry. */
+  latestForThreads(threadIds: string[]): Promise<Map<string, Task>>;
   /** The thread's most recently ended `done` task, or `null` when none is. */
   latestDone(threadId: string): Promise<Task | null>;
   /** The bench's `queued` tasks, oldest `queuedAt` first, at most `limit`. */
@@ -119,6 +121,18 @@ export class DrizzleTaskRepository implements TaskRepository {
       .where(eq(taskTable.threadId, threadId))
       .orderBy(asc(taskTable.queuedAt));
     return rows.map((row) => TaskRows.task(row));
+  }
+
+  async latestForThreads(threadIds: string[]): Promise<Map<string, Task>> {
+    if (threadIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.database.orm
+      .selectDistinctOn([taskTable.threadId])
+      .from(taskTable)
+      .where(inArray(taskTable.threadId, threadIds))
+      .orderBy(taskTable.threadId, desc(taskTable.queuedAt));
+    return new Map(rows.map((row) => [row.threadId, TaskRows.task(row)]));
   }
 
   async latestDone(threadId: string): Promise<Task | null> {
