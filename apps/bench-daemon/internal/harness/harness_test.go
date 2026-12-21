@@ -264,3 +264,36 @@ func TestUserInstallDirsAreUnderHome(t *testing.T) {
 		t.Errorf("UserInstallDirs(/home/me) = %v, want ~/.local/bin and /opt/homebrew/bin among them", dirs)
 	}
 }
+
+func TestExecRunnerRunsAnAbsolutePathWithoutSearching(t *testing.T) {
+	dir := t.TempDir()
+	writeProgram(t, dir, "tool", "echo 1.2.3")
+
+	got, err := harness.ExecRunner{Path: "/nonexistent"}.Run(t.Context(), filepath.Join(dir, "tool"))
+
+	if err != nil || strings.TrimSpace(got) != "1.2.3" {
+		t.Errorf("Run(absolute path) = %q, %v, want 1.2.3", got, err)
+	}
+}
+
+func TestExecRunnerReportsAnAbsolutePathThatIsGone(t *testing.T) {
+	_, err := harness.ExecRunner{}.Run(t.Context(), filepath.Join(t.TempDir(), "gone"))
+
+	if !errors.Is(err, harness.ErrNotInstalled) {
+		t.Errorf("Run(missing absolute path) error = %v, want %v", err, harness.ErrNotInstalled)
+	}
+}
+
+func TestExecRunnerWithDirsPutsThemFirstOnTheChildsPath(t *testing.T) {
+	dir, extra := t.TempDir(), t.TempDir()
+	writeProgram(t, dir, "tool", `echo "$PATH"`)
+
+	got, err := harness.ExecRunner{Path: "/usr/bin", Dirs: []string{"/last"}}.WithDirs(extra).Run(t.Context(), filepath.Join(dir, "tool"))
+	if err != nil {
+		t.Fatalf("Run() failed: %v", err)
+	}
+
+	if want := extra + ":/usr/bin:/last\n"; got != want {
+		t.Errorf("child PATH = %q, want %q", got, want)
+	}
+}

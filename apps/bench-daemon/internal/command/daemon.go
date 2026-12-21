@@ -21,6 +21,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
 // ErrNotPaired means this machine has no key or no config for a bench, so it
@@ -131,7 +132,8 @@ type Daemon struct {
 	Timing sampling.Timing
 
 	// Clock reads the time for the once-a-minute probe for Mission Control's
-	// new address. A nil Clock means time.Now.
+	// new address and for the time install stamps on the toolchain record. A
+	// nil Clock means time.Now.
 	Clock func() time.Time
 
 	// OS is the bench's operating system, `darwin` or `linux`.
@@ -160,6 +162,12 @@ type Daemon struct {
 	// it to Dash and to what the agents are doing. A nil HarnessUpdater means
 	// this daemon updates no harnesses.
 	HarnessUpdater *harnessupdate.Updater
+
+	// Toolchain records and rechecks the Node, claude and git that tasks need.
+	// Install checks them before it installs the service. A nil Toolchain makes
+	// install check nothing and status print no Tasks line. The tasks field of
+	// bench.info comes from Host.Tasks, which is set separately.
+	Toolchain *toolchain.Checker
 
 	restart func()
 

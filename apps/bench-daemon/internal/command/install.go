@@ -17,13 +17,15 @@ import (
 // would only fail in a loop. It also records, in the hooks' state directory,
 // that the service is installed, which makes the daemon the only sender of the
 // bench's heartbeats: the hooks start no relay, even while the daemon is
-// stopped, and heartbeats wait in the outbox for it. With dryRun it prints what
-// it would write and run and changes nothing.
-func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
+// stopped, and heartbeats wait in the outbox for it. Unless noTasks is set, it
+// first checks that Node, the claude CLI and git are installed and records where
+// they are, and fails naming each one that is missing or too old. With dryRun it
+// prints what it would write and run and changes nothing.
+func (d *Daemon) Install(ctx context.Context, dryRun, noTasks bool) error {
 	if d.Service == nil {
 		return d.serviceUnavailable()
 	}
-	return d.install(ctx, d.Service, dryRun)
+	return d.install(ctx, d.Service, dryRun, noTasks)
 }
 
 // InstallHeadless is Install for a bench that must keep reporting with nobody
@@ -33,7 +35,7 @@ func (d *Daemon) Install(ctx context.Context, dryRun bool) error {
 // changes anything the install moves the key into a file only the user can read
 // and deletes the keychain item. A locked keychain stops the install; the
 // error says how to unlock it. A key already in the file is left alone.
-func (d *Daemon) InstallHeadless(ctx context.Context, dryRun bool) error {
+func (d *Daemon) InstallHeadless(ctx context.Context, dryRun, noTasks bool) error {
 	if d.HeadlessService == nil {
 		if d.Service == nil {
 			return d.serviceUnavailable()
@@ -45,16 +47,19 @@ func (d *Daemon) InstallHeadless(ctx context.Context, dryRun bool) error {
 	installer.Prepare = func(ctx context.Context, dryRun bool) error {
 		return d.moveKeyToFile(ctx, &installer, dryRun)
 	}
-	return d.install(ctx, &installer, dryRun)
+	return d.install(ctx, &installer, dryRun, noTasks)
 }
 
-func (d *Daemon) install(ctx context.Context, installer *service.Installer, dryRun bool) error {
+func (d *Daemon) install(ctx context.Context, installer *service.Installer, dryRun, noTasks bool) error {
 	err := d.checkPaired(ctx, installer)
 	if errors.Is(err, ErrNotPaired) {
 		d.say("Not paired. Run `bench-daemon pair --api-url <url>` before installing the service.")
 		return err
 	}
 	if err != nil {
+		return err
+	}
+	if err := d.recordToolchain(ctx, installer, dryRun, noTasks); err != nil {
 		return err
 	}
 	if err := installer.Install(ctx, dryRun); err != nil {

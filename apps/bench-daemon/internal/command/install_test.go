@@ -12,7 +12,7 @@ import (
 func TestInstallRefusesWhenNotPaired(t *testing.T) {
 	b := newBench(t, newServer(t, dashtest.Options{}))
 
-	err := b.daemon.Install(t.Context(), false)
+	err := b.daemon.Install(t.Context(), false, false)
 
 	if !errors.Is(err, command.ErrNotPaired) {
 		t.Errorf("Install() error = %v, want %v", err, command.ErrNotPaired)
@@ -81,7 +81,7 @@ func TestInstallWithoutAServiceManager(t *testing.T) {
 	}
 	b.daemon.Service = nil
 
-	if err := b.daemon.Install(t.Context(), false); !errors.Is(err, command.ErrNoServiceManager) {
+	if err := b.daemon.Install(t.Context(), false, false); !errors.Is(err, command.ErrNoServiceManager) {
 		t.Errorf("Install() error = %v, want %v", err, command.ErrNoServiceManager)
 	}
 	if err := b.daemon.Uninstall(t.Context(), false); !errors.Is(err, command.ErrNoServiceManager) {
@@ -99,7 +99,7 @@ func TestInstallKeepsTheCauseWhenTheServiceCouldNotBeBuilt(t *testing.T) {
 	b.daemon.Service = nil
 	b.daemon.ServiceErr = errLookup
 
-	err := b.daemon.Install(t.Context(), false)
+	err := b.daemon.Install(t.Context(), false, false)
 	if !errors.Is(err, errLookup) {
 		t.Errorf("Install() error = %v, want it to wrap %v", err, errLookup)
 	}

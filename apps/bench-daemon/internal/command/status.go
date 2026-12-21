@@ -36,6 +36,7 @@ func (d *Daemon) Status(ctx context.Context) error {
 	d.say("The key is %s.", d.Keys.Location())
 	d.reportHeartbeats(bench)
 	d.reportSampling()
+	d.reportTasks(ctx)
 
 	_, err = d.fetchConfig(ctx, bench)
 	if errors.Is(err, dash.ErrKeyRejected) {
@@ -57,6 +58,18 @@ func (d *Daemon) fetchConfig(ctx context.Context, bench pairedBench) (dash.Confi
 		return dash.ConfigAnswer{}, fmt.Errorf("config file: %w", err)
 	}
 	return client.FetchBenchConfigIfChanged(ctx, bench.settings.BenchID, bench.key, d.OS, "")
+}
+
+func (d *Daemon) reportTasks(ctx context.Context) {
+	if d.Toolchain == nil {
+		return
+	}
+	status := d.Toolchain.Status(ctx)
+	if status.Ready {
+		d.say("Tasks: ready")
+		return
+	}
+	d.say("Tasks: not ready: %s", status.Reason)
 }
 
 func (d *Daemon) reportSampling() {

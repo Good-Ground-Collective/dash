@@ -12,6 +12,8 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain/toolchaintest"
 )
 
 var errNotLoaded = errors.New("exit status 113")
@@ -321,5 +323,60 @@ func writeUnit(t *testing.T, path string) {
 	}
 	if err := os.WriteFile(path, []byte("unit\n"), 0o644); err != nil {
 		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func TestInstallHeadlessHandsTheToolchainRecordToTheUser(t *testing.T) {
+	b := newLaunchdBench(t, true)
+	b.pair(t)
+	configDir := filepath.Join(b.dir, "config")
+	b.daemon.Toolchain = &toolchain.Checker{Store: toolchain.NewStore(configDir), Runner: toolchaintest.Installed(t, allTools())}
+
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless"}); err != nil {
+		t.Fatalf("Execute(install --headless) failed: %v", err)
+	}
+
+	for _, want := range []string{configDir, filepath.Dir(b.daemon.Toolchain.Store.Path), b.daemon.Toolchain.Store.Path} {
+		if !slices.ContainsFunc(b.chowns.calls, func(call chownCall) bool { return call.path == want && call.uid == 501 }) {
+			t.Errorf("chowned %q, want %s handed to uid 501", b.chowns.paths(), want)
+		}
+	}
+}
+
+func TestInstallHeadlessDryRunHandsNothingAndWritesNoToolchain(t *testing.T) {
+	b := newLaunchdBench(t, true)
+	b.pair(t)
+	b.daemon.Toolchain = &toolchain.Checker{Store: toolchain.NewStore(filepath.Join(b.dir, "config")), Runner: toolchaintest.Installed(t, allTools())}
+
+	if err := b.daemon.Execute(t.Context(), []string{"install", "--headless", "--dry-run"}); err != nil {
+		t.Fatalf("Execute(install --headless --dry-run) failed: %v", err)
+	}
+
+	if _, err := os.Stat(b.daemon.Toolchain.Store.Path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("dry run wrote the toolchain file: %v", err)
+	}
+	if slices.Contains(b.chowns.paths(), b.daemon.Toolchain.Store.Path) {
+		t.Errorf("dry run chowned %q, want the toolchain file left alone", b.chowns.paths())
+	}
+}
+
+func TestInstallHeadlessWithAMissingToolSaysThatSudoHasItsOwnPath(t *testing.T) {
+	b := newLaunchdBench(t, true)
+	b.pair(t)
+	b.daemon.Toolchain = &toolchain.Checker{Store: toolchain.NewStore(filepath.Join(b.dir, "config")), Runner: toolchaintest.Installed(t, map[string]string{})}
+
+	err := b.daemon.Execute(t.Context(), []string{"install", "--headless"})
+
+	if !errors.Is(err, command.ErrToolchain) {
+		t.Fatalf("Execute(install --headless) error = %v, want %v", err, command.ErrToolchain)
+	}
+	if !strings.Contains(err.Error(), "runs under sudo") {
+		t.Errorf("Execute(install --headless) error = %q, want the sudo PATH hint", err)
+	}
+	if _, statErr := os.Stat(b.launchDaemon.UnitPath()); statErr == nil {
+		t.Error("a refused install --headless still wrote the LaunchDaemon plist")
+	}
+	if commands := b.services.Commands(); len(commands) != 0 {
+		t.Errorf("a refused install --headless ran %q, want nothing", commands)
 	}
 }

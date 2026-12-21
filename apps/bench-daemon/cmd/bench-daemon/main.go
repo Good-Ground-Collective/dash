@@ -27,6 +27,7 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -76,6 +77,13 @@ func run(ctx context.Context) error {
 	harnessRunner := harness.ExecRunner{Path: os.Getenv("PATH"), Dirs: harness.UserInstallDirs(home)}
 	installer, headless, serviceErr := newServiceInstallers(configDir, account, accountErr)
 	keys := newKeyStore(configDir, home)
+	tasksReader := toolchain.Checker{
+		Store:  toolchain.NewStore(configDir),
+		Runner: harnessRunner,
+		RunnerWith: func(dirs []string) toolchain.Runner {
+			return harnessRunner.WithDirs(dirs...)
+		},
+	}
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(configDir),
@@ -86,7 +94,9 @@ func run(ctx context.Context) error {
 		HeadlessService: headless,
 		HeadlessKeys:    keys,
 
-		Host:            machine.Host{DaemonVersion: version, Tooling: &harness.PluginReader{Runner: harnessRunner, DataDir: harness.ResolvePluginDataDir(os.Getenv, home)}},
+		Toolchain:       &tasksReader,
+		Clock:           time.Now,
+		Host:            machine.Host{DaemonVersion: version, Tooling: &harness.PluginReader{Runner: harnessRunner, DataDir: harness.ResolvePluginDataDir(os.Getenv, home)}, Tasks: tasksReader},
 		Meter:           &machine.Meter{},
 		Watcher:         &machine.Watcher{},
 		Finder:          harness.Finder{Runner: harnessRunner},
