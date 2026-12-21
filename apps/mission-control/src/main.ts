@@ -7,6 +7,7 @@ import { NeedsYouMentionAttention } from '#src/agents/services/needs-you-mention
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
+import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
@@ -74,6 +75,7 @@ const auth = new AuthModule({
   trustedOrigins: config.corsOrigins,
   secureCookies: config.secureCookies,
   apiKeyPrefix: config.apiKeyPrefix,
+  deviceRegistry: StoredDeviceRegistry.on({ database }),
 });
 const integrations = new IntegrationsModule({ githubApp: config.githubApp });
 const connectionRepository = new DrizzleConnectionRepository({ database });

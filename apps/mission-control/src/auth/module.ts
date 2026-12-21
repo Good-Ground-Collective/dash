@@ -11,6 +11,7 @@ import { ServiceAccountEndpoints } from '#src/auth/exposures/service-account-end
 import { TimeZoneRoutes } from '#src/auth/exposures/time-zone-routes/time-zone-routes.ts';
 import { BetterAuthBenchPairingRepository } from '#src/auth/repositories/bench-pairings/bench-pairing-repository.ts';
 import type { AuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import {
   type ApiKeyPrefix,
@@ -46,16 +47,19 @@ export class AuthModule implements HttpModule {
   readonly servicePrincipals: ServicePrincipals;
   readonly serviceAccounts: ServiceAccounts;
   readonly agentAuthentication: AgentAuthentication;
+  readonly deviceRegistry: Pick<DeviceRegistry, 'verify'> | undefined;
 
   constructor(
     props: {
       store: AuthStore;
       servicePrincipalRepository: ServicePrincipalRepository;
       apiKeyPrefix: ApiKeyPrefix;
+      deviceRegistry?: Pick<DeviceRegistry, 'verify'> | undefined;
       /** How often a bench may ask whether its pairing code was approved. Defaults to 5 seconds. */
       benchPairingPollSeconds?: number;
     } & IdentitySettings,
   ) {
+    this.deviceRegistry = props.deviceRegistry;
     this.servicePrincipals = new StoredServicePrincipals({
       repository: props.servicePrincipalRepository,
     });
@@ -102,24 +106,21 @@ export class AuthModule implements HttpModule {
       serviceAccounts: this.serviceAccounts,
     });
 
+    this.plugin = this.scoped();
+  }
+
+  private scoped(): FastifyPluginAsyncZod {
     const routes = new AuthHandlerRoutes({ identity: this.identity });
     const timeZoneRoutes = new TimeZoneRoutes({
       timeZones: new BetterAuthPersonTimeZones({ identity: this.identity }),
       identity: this.identity,
     });
-    this.plugin = this.scoped({ routes, timeZoneRoutes });
-  }
-
-  private scoped(props: {
-    routes: AuthHandlerRoutes;
-    timeZoneRoutes: TimeZoneRoutes;
-  }): FastifyPluginAsyncZod {
     return async (app) => {
       await app.register(async (scope) => {
-        props.routes.register(scope);
+        routes.register(scope);
       });
       await app.register(async (scope) => {
-        props.timeZoneRoutes.register(scope);
+        timeZoneRoutes.register(scope);
       });
       app.addHook('onReady', async () => {
         const token = await this.identity.issueSetupToken();

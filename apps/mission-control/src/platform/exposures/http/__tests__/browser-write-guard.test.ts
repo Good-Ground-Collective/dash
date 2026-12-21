@@ -27,6 +27,7 @@ class GuardedServer {
               config,
               handler: () => ({ ok: true }),
             });
+            scope.post('/api/auth/thing', { config }, () => ({ ok: true }));
             scope.post(
               '/open/:id',
               {
@@ -101,6 +102,80 @@ describe('BrowserWriteGuard on a browser route', () => {
     app = await GuardedServer.start();
 
     const response = await app.inject({ method: 'DELETE', url: '/things/1' });
+
+    expect(response.statusCode).toBe(403);
+  });
+});
+
+describe('BrowserWriteGuard on a device bearer', () => {
+  let app: ZodFastifyInstance;
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it.each([
+    ['no origin', {}],
+    ['an untrusted origin', { origin: 'https://evil.example' }],
+    ['a mixed-case scheme', { authorization: 'bEaReR   dash_device_x  ' }],
+  ])('lets a write through with %s', async (_name, extra) => {
+    app = await GuardedServer.start();
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/things/1',
+      headers: { authorization: 'Bearer dash_device_x', ...extra },
+      payload: { ok: true },
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('still refuses a body that is not JSON with 415', async () => {
+    app = await GuardedServer.start();
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/things/1',
+      headers: {
+        authorization: 'Bearer dash_device_x',
+        'content-type': 'text/plain',
+      },
+      payload: 'ok',
+    });
+
+    expect(response.statusCode).toBe(415);
+  });
+
+  it('does not exempt paths under /api/auth/', async () => {
+    app = await GuardedServer.start();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/thing?x=1',
+      headers: { authorization: 'Bearer dash_device_x' },
+      payload: { ok: true },
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it.each([
+    ['an API-key bearer', 'Bearer dash_live_x'],
+    ['a dev API-key bearer', 'Bearer dash_dev_x'],
+    ['Basic credentials', 'Basic ZGFzaF9kZXZpY2VfeDp4'],
+    ['a bare prefix', 'Bearer dash_device_'],
+    ['a token with a space', 'Bearer dash_device_x y'],
+    ['a prefix in the middle', 'Bearer xdash_device_x'],
+  ])('refuses %s with no origin', async (_name, authorization) => {
+    app = await GuardedServer.start();
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/things/1',
+      headers: { authorization },
+      payload: { ok: true },
+    });
 
     expect(response.statusCode).toBe(403);
   });

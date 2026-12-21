@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { DevicePlatform } from '#src/auth/contracts/device-token.ts';
 import { DeviceTokenNotStoredError } from '#src/auth/errors.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { deviceTokenTable } from '#src/auth/repositories/device-tokens/device-tokens-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -31,7 +32,7 @@ export interface DeviceTokenRepository {
     name: string;
     platform: DevicePlatform;
   }): Promise<DeviceTokenRecord>;
-  /** The row whose token has this hash, or `null`. */
+  /** The row whose token has this hash and whose owner is a person, or `null`. */
   findByHash(props: { tokenHash: string }): Promise<DeviceTokenRecord | null>;
   /** Sets `lastUsedAt` to `at` when it is null or older than `olderThan`. Returns whether it did. */
   touch(props: { id: string; at: Date; olderThan: Date }): Promise<boolean>;
@@ -68,12 +69,18 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
   async findByHash(props: {
     tokenHash: string;
   }): Promise<DeviceTokenRecord | null> {
-    const [row] = await this.database.orm
-      .select()
+    const [found] = await this.database.orm
+      .select({ token: deviceTokenTable })
       .from(deviceTokenTable)
-      .where(eq(deviceTokenTable.tokenHash, props.tokenHash))
+      .innerJoin(userTable, eq(userTable.id, deviceTokenTable.userId))
+      .where(
+        and(
+          eq(deviceTokenTable.tokenHash, props.tokenHash),
+          eq(userTable.kind, 'user'),
+        ),
+      )
       .limit(1);
-    return row ?? null;
+    return found?.token ?? null;
   }
 
   async touch(props: {

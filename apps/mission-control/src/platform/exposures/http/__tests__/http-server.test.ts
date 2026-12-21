@@ -144,6 +144,32 @@ describe('HttpServer CORS preflight', () => {
   );
 });
 
+describe('HttpServer CORS preflight for a device bearer', () => {
+  it('grants nothing to an untrusted origin asking for authorization', async () => {
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: ['https://dash.doublel.studio'],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [],
+    }).build();
+
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/anything',
+      headers: {
+        origin: 'https://evil.example',
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'authorization',
+      },
+    });
+    await app.close();
+
+    expect(preflight.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
 /** Starts a server with one module, as the write route declarations see it. */
 class WriteRoutesServer {
   static async start(

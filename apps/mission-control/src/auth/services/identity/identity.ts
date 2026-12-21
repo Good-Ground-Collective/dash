@@ -6,6 +6,7 @@ import {
 } from 'better-auth';
 import { z } from 'zod';
 
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import { principalKindSchema } from '#src/auth/contracts/principal.ts';
 import type { AuthStorage } from '#src/auth/repositories/auth-store/auth-store.ts';
 import {
@@ -27,6 +28,7 @@ import {
   webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
 
+const deviceBearerPattern = /^Bearer\s+(dash_device_\S+)\s*$/iu;
 const daySeconds = 60 * 60 * 24;
 const sessionLifetimeSeconds = 30 * daySeconds;
 const sessionRefreshAfterSeconds = daySeconds;
@@ -96,7 +98,7 @@ export interface Identity {
   issueSetupToken(): Promise<string | null>;
   /** Answers one request to a path under `basePath`. */
   handle(request: Request): Promise<Response>;
-  /** The principal behind the request's session cookie, or `null` without a valid session. Read-only: sessions slide through `/api/auth/get-session`, which can set the renewed cookie. */
+  /** The principal behind the request: a `Bearer dash_device_…` header is read first and fails closed, so an unknown, revoked or unverifiable device token gives `null` without the cookie being read. Otherwise the session cookie's principal, or `null` without a valid session. Read-only: sessions slide through `/api/auth/get-session`, which can set the renewed cookie. */
   session(props: { headers: Headers }): Promise<PrincipalSession | null>;
 }
 
@@ -132,16 +134,20 @@ export class BetterAuthIdentity implements Identity {
   readonly guard: PrincipalGuard = new KindPrincipalGuard();
   readonly setup: Setup = new TokenSetup();
   readonly recovery: Recovery;
+  private readonly deviceRegistry: Pick<DeviceRegistry, 'verify'> | undefined;
 
   constructor(
     props: {
       storage: AuthStorage;
       /** Further plugins, such as API keys and the service-account endpoints. */
       plugins?: readonly BetterAuthPlugin[];
+      /** Resolves device bearer tokens. Without it, a device bearer never resolves to a person. */
+      deviceRegistry?: Pick<DeviceRegistry, 'verify'> | undefined;
     } & IdentitySettings,
   ) {
     const settings = identitySettingsSchema.parse(props);
     this.baseUrl = settings.baseUrl;
+    this.deviceRegistry = props.deviceRegistry;
     this.recovery = new CodeRecovery({
       webOrigin: settings.webOrigin,
       freshSession: new MaxAgeFreshSession({
@@ -184,13 +190,7 @@ export class BetterAuthIdentity implements Identity {
           secure: settings.secureCookies,
         },
       },
-      rateLimit: {
-        enabled: true,
-        max: settings.rateLimitMax,
-        customRules: Object.fromEntries(
-          globallyThrottledPaths.map((path) => [path, false]),
-        ),
-      },
+      rateLimit: this.rateLimit(settings.rateLimitMax),
       telemetry: { enabled: false },
     });
   }
@@ -204,6 +204,21 @@ export class BetterAuthIdentity implements Identity {
   }
 
   async session(props: { headers: Headers }): Promise<PrincipalSession | null> {
+    const token = deviceBearerPattern.exec(
+      props.headers.get('authorization') ?? '',
+    )?.[1];
+    if (token !== undefined) {
+      const device = (await this.deviceRegistry?.verify({ token })) ?? null;
+      if (device === null) {
+        return null;
+      }
+      return principalSessionSchema.parse({
+        principalId: device.personId,
+        kind: 'user',
+        expiresAt: new Date(Date.now() + sessionLifetimeSeconds * 1000),
+      });
+    }
+
     const found = await this.auth.api.getSession({
       headers: props.headers,
       query: { disableRefresh: true },
@@ -218,5 +233,15 @@ export class BetterAuthIdentity implements Identity {
       kind: user.kind,
       expiresAt: session.expiresAt,
     });
+  }
+
+  private rateLimit(max: number): BetterAuthOptions['rateLimit'] {
+    return {
+      enabled: true,
+      max,
+      customRules: Object.fromEntries(
+        globallyThrottledPaths.map((path) => [path, false]),
+      ),
+    };
   }
 }
