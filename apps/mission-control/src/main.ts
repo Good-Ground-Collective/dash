@@ -7,8 +7,9 @@ import { NeedsYouMentionAttention } from '#src/agents/services/needs-you-mention
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { AuthModule } from '#src/auth/module.ts';
 import { DrizzleAuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
-import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
+import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
 import { BriefingModule } from '#src/briefing/module.ts';
@@ -279,6 +280,8 @@ const platform = new PlatformModule({
   workflows,
   httpModules: modules.httpModules,
   workflowModules: modules.workflowModules,
+  carriesNativeCredential: (authorization) =>
+    deviceBearerPattern.test(authorization),
 });
 
 platform.stopOnSignals(['SIGINT', 'SIGTERM']);

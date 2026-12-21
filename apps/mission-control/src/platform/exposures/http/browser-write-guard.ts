@@ -14,8 +14,6 @@ export const writeMethods: ReadonlySet<string> = new Set([
   'DELETE',
 ]);
 
-const deviceBearerPattern = /^Bearer\s+(dash_device_\S+)\s*$/iu;
-
 const browserWriteGuardPropsSchema = z.object({
   origins: z
     .array(z.string())
@@ -23,23 +21,32 @@ const browserWriteGuardPropsSchema = z.object({
     .describe(
       'The web origins allowed to write, as the CORS allowlist has them.',
     ),
+  carriesNativeCredential: z
+    .custom<(authorization: string) => boolean>()
+    .default(() => () => false)
+    .describe(
+      'Whether an `Authorization` header carries a native-client credential that its route verifies itself, which exempts the request from the Origin check. Defaults to none.',
+    ),
 });
 
 /**
- * Guards a route that a signed-in browser or a native device writes to, ahead of any CSRF check of its own: the
+ * Guards a route that a signed-in browser or a native client writes to, ahead of any CSRF check of its own: the
  * request must come from one of Dash's web origins, compared exactly, and a request that has a
  * body must be JSON. A request with no `Origin` header is refused, since a browser always sends
- * one with a write. A request carrying a `Bearer dash_device_…` header skips the origin check, except under
+ * one with a write. A request carrying a native-client credential, as the injected predicate decides, skips the origin check, except under
  * `/api/auth/`: the native client sends no `Origin`, and the route's own `session()` verifies the token.
  */
 export class BrowserWriteGuard {
   private readonly origins: readonly string[];
+  private readonly carriesNativeCredential: (authorization: string) => boolean;
 
   constructor(props: z.input<typeof browserWriteGuardPropsSchema>) {
-    this.origins = browserWriteGuardPropsSchema.parse(props).origins;
+    const parsed = browserWriteGuardPropsSchema.parse(props);
+    this.origins = parsed.origins;
+    this.carriesNativeCredential = parsed.carriesNativeCredential;
   }
 
-  /** A Fastify `onRequest` hook, so it runs before the body is read. Reads and requests to `exceptPaths` pass unchecked, so a route that serves both reads and writes can carry it. A device bearer skips only the origin check. Rejects with `UntrustedOriginError` (403) or `UnsupportedWriteMediaTypeError` (415). */
+  /** A Fastify `onRequest` hook, so it runs before the body is read. Reads and requests to `exceptPaths` pass unchecked, so a route that serves both reads and writes can carry it. A native-client credential skips only the origin check. Rejects with `UntrustedOriginError` (403) or `UnsupportedWriteMediaTypeError` (415). */
   hook(props?: {
     exceptPaths?: readonly string[];
   }): (request: FastifyRequest) => Promise<void> {
@@ -52,7 +59,7 @@ export class BrowserWriteGuard {
         return;
       }
 
-      if (!this.carriesDeviceBearer(request)) {
+      if (!this.skipsOriginCheck(request)) {
         const origin = request.headers.origin;
         if (origin === undefined || !this.origins.includes(origin)) {
           throw new UntrustedOriginError();
@@ -68,10 +75,11 @@ export class BrowserWriteGuard {
     };
   }
 
-  private carriesDeviceBearer(request: FastifyRequest): boolean {
+  /** Whether the request is exempt from the Origin check: it carries a native-client credential and is not under `/api/auth/`. */
+  private skipsOriginCheck(request: FastifyRequest): boolean {
     return (
       !this.isAuthPath(request) &&
-      deviceBearerPattern.test(request.headers.authorization ?? '')
+      this.carriesNativeCredential(request.headers.authorization ?? '')
     );
   }
 

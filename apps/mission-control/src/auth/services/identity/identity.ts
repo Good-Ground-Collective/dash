@@ -6,9 +6,9 @@ import {
 } from 'better-auth';
 import { z } from 'zod';
 
-import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import { principalKindSchema } from '#src/auth/contracts/principal.ts';
 import type { AuthStorage } from '#src/auth/repositories/auth-store/auth-store.ts';
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
   freshSessionSeconds,
   MaxAgeFreshSession,
@@ -28,7 +28,8 @@ import {
   webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
 
-const deviceBearerPattern = /^Bearer\s+(dash_device_\S+)\s*$/iu;
+/** An `Authorization` header carrying a device token, whose capture group is the token. The one definition: the HTTP server's Origin-check exemption uses it too. */
+export const deviceBearerPattern = /^Bearer\s+(dash_device_\S+)\s*$/iu;
 const daySeconds = 60 * 60 * 24;
 const sessionLifetimeSeconds = 30 * daySeconds;
 const sessionRefreshAfterSeconds = daySeconds;

@@ -35,7 +35,7 @@ export type RouteWriteConfig = { writes: RouteWriteDeclaration };
 
 /** Route `config` declarations for who writes to a route. */
 export class RouteWrites {
-  /** A route a signed-in browser or a native device calls: only Dash's exact web origins, or a `Bearer dash_device_…` header, may write. */
+  /** A route a signed-in browser or a native device calls: only Dash's exact web origins, or a native client's bearer credential, may write. */
   static browser(props?: {
     exceptPaths?: readonly string[];
   }): RouteWriteConfig {

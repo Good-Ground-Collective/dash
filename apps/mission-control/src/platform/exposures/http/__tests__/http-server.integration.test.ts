@@ -1,6 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
+import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import {
   type RouteWriteDeclaration,
@@ -15,6 +17,9 @@ type WriteRoute = {
   url: string;
   writes: RouteWriteDeclaration | undefined;
 };
+
+/** `/api/auth/` routes are never exempt from the Origin check, so the sweep leaves them out of the ORIGIN_NOT_TRUSTED test. */
+const errorBodySchema = z.object({ code: z.string().optional() });
 
 const skipOverride = Symbol.for('skip-override');
 
@@ -37,6 +42,8 @@ class ServedInventory {
         { plugin: this.recorder(props.withoutValidation === true) },
         ...modules.modules(),
       ],
+      carriesNativeCredential: (authorization) =>
+        deviceBearerPattern.test(authorization),
     }).build();
     await this.app.ready();
     return this.app;
@@ -227,7 +234,10 @@ describe('the browser write routes main.ts serves to a device bearer', () => {
           url,
           headers: { authorization: 'Bearer dash_device_bogus' },
         });
-        if (![401, 403].includes(response.statusCode)) {
+        const refusedByOrigin =
+          !url.startsWith('/api/auth/') &&
+          errorBodySchema.parse(response.json()).code === 'ORIGIN_NOT_TRUSTED';
+        if (![401, 403].includes(response.statusCode) || refusedByOrigin) {
           unexpected.push(`${method} ${url} ${response.statusCode}`);
         }
       }

@@ -11,13 +11,13 @@ import { ServiceAccountEndpoints } from '#src/auth/exposures/service-account-end
 import { TimeZoneRoutes } from '#src/auth/exposures/time-zone-routes/time-zone-routes.ts';
 import { BetterAuthBenchPairingRepository } from '#src/auth/repositories/bench-pairings/bench-pairing-repository.ts';
 import type { AuthStore } from '#src/auth/repositories/auth-store/auth-store.ts';
-import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import {
   type ApiKeyPrefix,
   PluginApiKeys,
 } from '#src/auth/services/api-keys/api-keys.ts';
 import { OwnedBenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
   freshSessionSeconds,
   MaxAgeFreshSession,
@@ -47,7 +47,6 @@ export class AuthModule implements HttpModule {
   readonly servicePrincipals: ServicePrincipals;
   readonly serviceAccounts: ServiceAccounts;
   readonly agentAuthentication: AgentAuthentication;
-  readonly deviceRegistry: Pick<DeviceRegistry, 'verify'> | undefined;
 
   constructor(
     props: {
@@ -59,7 +58,6 @@ export class AuthModule implements HttpModule {
       benchPairingPollSeconds?: number;
     } & IdentitySettings,
   ) {
-    this.deviceRegistry = props.deviceRegistry;
     this.servicePrincipals = new StoredServicePrincipals({
       repository: props.servicePrincipalRepository,
     });

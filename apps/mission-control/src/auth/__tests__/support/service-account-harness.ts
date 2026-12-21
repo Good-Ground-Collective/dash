@@ -48,8 +48,8 @@ export interface HarnessRow {
 class MapDeviceRegistry implements Pick<DeviceRegistry, 'verify'> {
   private readonly tokens: ReadonlyMap<string, string>;
 
-  constructor(tokens: ReadonlyMap<string, string>) {
-    this.tokens = tokens;
+  constructor(props: { tokens: ReadonlyMap<string, string> }) {
+    this.tokens = props.tokens;
   }
 
   async verify(props: {
@@ -82,7 +82,7 @@ export class ServiceAccountHarness {
     store: { storage: memoryAdapter(this.tables) },
     servicePrincipalRepository: this.repository,
     apiKeyPrefix: 'dash_dev_',
-    deviceRegistry: new MapDeviceRegistry(this.deviceTokens),
+    deviceRegistry: new MapDeviceRegistry({ tokens: this.deviceTokens }),
     secret,
     baseUrl: 'http://localhost:3000',
     webOrigin: harnessWebOrigin,

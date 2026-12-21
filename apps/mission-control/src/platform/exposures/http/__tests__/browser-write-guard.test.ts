@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -38,6 +39,8 @@ class GuardedServer {
           },
         },
       ],
+      carriesNativeCredential: (authorization) =>
+        deviceBearerPattern.test(authorization),
     }).build();
     await app.ready();
     return app;
