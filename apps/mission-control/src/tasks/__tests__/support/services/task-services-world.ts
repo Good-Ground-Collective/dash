@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { z } from 'zod';
 
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
@@ -24,7 +25,11 @@ import {
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
 
-/** The task services over the in-memory repositories, a `Date` the world fakes from `taskEpoch` until the test calls `vi.useRealTimers()`, and a listener that records what it hears. */
+const taskServicesWorldPropsSchema = z.object({
+  unpairedBenches: z.custom<ReadonlySet<string>>().optional(),
+});
+
+/** The task services over the in-memory repositories, a `Date` that `startClock()` fakes from `taskEpoch` until the test calls `vi.useRealTimers()`, and a listener that records what it hears. */
 export class TaskServicesWorld {
   readonly world = new InMemoryTaskWorld();
   readonly clock = {
@@ -38,9 +43,11 @@ export class TaskServicesWorld {
   readonly benchQueue: BenchTaskQueue;
   readonly sweep: TaskSweep;
 
-  constructor(props: { unpairedBenches?: ReadonlySet<string> } = {}) {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(taskEpoch);
+  constructor(props: z.input<typeof taskServicesWorldPropsSchema> = {}) {
+    const parsed = taskServicesWorldPropsSchema.parse(props);
+    const principals = new TaskBenchPrincipals({
+      unpaired: parsed.unpairedBenches,
+    });
     const changes = new ListenedTaskChanges();
     changes.listen(this.heard);
     const { threads, tasks, settings } = this.world;
@@ -48,7 +55,7 @@ export class TaskServicesWorld {
 
     this.queue = new OwnedTaskQueue({
       benches: new PrincipalOwnedTaskBenches({
-        principals: new TaskBenchPrincipals(props.unpairedBenches),
+        principals,
         settings,
       }),
       threads,
@@ -57,7 +64,13 @@ export class TaskServicesWorld {
       announcements,
     });
     this.benchQueue = new LeasedBenchTaskQueue({ tasks, announcements });
-    this.sweep = new EndingTaskSweep({ tasks, announcements });
+    this.sweep = new EndingTaskSweep({ tasks, principals, announcements });
+  }
+
+  /** Fakes `Date` from `taskEpoch`; the test restores it with `vi.useRealTimers()` in an `afterEach`. */
+  startClock(): void {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(taskEpoch);
   }
 
   /** Ada asks her desk bench a question, in a new thread or as a follow-up in `threadId`, and answers the task as queued. */

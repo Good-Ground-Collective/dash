@@ -11,9 +11,10 @@ import {
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
 
-let services = new TaskServicesWorld();
+let services: TaskServicesWorld;
 beforeEach(() => {
   services = new TaskServicesWorld();
+  services.startClock();
 });
 afterEach(() => {
   vi.useRealTimers();

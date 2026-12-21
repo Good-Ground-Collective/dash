@@ -5,9 +5,10 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { TaskNotClaimableError } from '#src/tasks/errors.ts';
 
-let services = new TaskServicesWorld();
+let services: TaskServicesWorld;
 beforeEach(() => {
   services = new TaskServicesWorld();
+  services.startClock();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -126,5 +127,40 @@ describe('EndingTaskSweep announcements', () => {
     expect(services.heard.endings).toEqual([
       { taskId: task.id, state: 'failed' },
     ]);
+  });
+});
+
+describe('EndingTaskSweep benches without bench:tasks', () => {
+  it('fails a queued task whose bench lost bench:tasks as bench_removed, once', async () => {
+    const unpaired = new Set<string>();
+    services = new TaskServicesWorld({ unpairedBenches: unpaired });
+    services.startClock();
+    const task = await services.asked();
+    unpaired.add(taskIds.deskBench);
+    const heardBefore = services.heard.changes.length;
+
+    const ended = await services.sweep.run({ now: services.clock.now() });
+    const again = await services.sweep.run({ now: services.clock.now() });
+
+    expect(ended).toBe(1);
+    expect(again).toBe(0);
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'bench_removed',
+    });
+    expect(services.heard.changes.slice(heardBefore)).toHaveLength(1);
+    expect(services.heard.endings).toEqual([
+      { taskId: task.id, state: 'failed' },
+    ]);
+  });
+
+  it('leaves a queued task on a bench that still holds bench:tasks, and a held task, alone', async () => {
+    const queued = await services.asked();
+    const { task: held } = await services.claimed({ question: 'Another' });
+
+    expect(await services.sweep.run({ now: services.clock.now() })).toBe(0);
+    expect(await services.stored(queued.id)).toMatchObject({ state: 'queued' });
+    expect(await services.stored(held.id)).toMatchObject({ state: 'running' });
+    expect(services.heard.endings).toEqual([]);
   });
 });

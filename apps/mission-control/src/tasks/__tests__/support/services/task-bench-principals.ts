@@ -1,12 +1,27 @@
+import { z } from 'zod';
+
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
+
+const taskBenchPrincipalsPropsSchema = z.object({
+  unpaired: z.custom<ReadonlySet<string>>().default(() => new Set<string>()),
+});
 
 /** The bench accounts of the task tests, as the service account repository lists them for their owner. */
 export class TaskBenchPrincipals {
   private readonly unpaired: ReadonlySet<string>;
 
-  constructor(unpaired: ReadonlySet<string> = new Set()) {
-    this.unpaired = unpaired;
+  constructor(props: z.input<typeof taskBenchPrincipalsPropsSchema> = {}) {
+    this.unpaired = taskBenchPrincipalsPropsSchema.parse(props).unpaired;
+  }
+
+  async find(props: { id: string }): Promise<ServicePrincipal | null> {
+    const ownerUserId = taskBenchOwners.get(props.id);
+    if (ownerUserId === undefined) {
+      return null;
+    }
+    const owned = await this.listOwnedBy({ ownerUserId });
+    return owned.find((principal) => principal.id === props.id) ?? null;
   }
 
   async listOwnedBy(props: {

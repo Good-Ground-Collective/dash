@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
+import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
 import { taskEpoch } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -47,6 +48,7 @@ export class TaskSweepOnDbos {
     const workflows = new DbosTaskSweepWorkflows({
       sweep: new EndingTaskSweep({
         tasks: store.tasks,
+        principals: new TaskBenchPrincipals(),
         announcements: new ThreadedTaskAnnouncements({
           threads: store.threads,
           changes,

@@ -68,13 +68,14 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
+    const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
     return new TasksModule({
       queue: new OwnedTaskQueue({
         benches: new PrincipalOwnedTaskBenches({
-          principals: new DrizzleServicePrincipalRepository({ database }),
+          principals,
           settings,
         }),
         threads,
@@ -83,7 +84,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
         announcements,
       }),
       benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
-      sweep: new EndingTaskSweep({ tasks, announcements }),
+      sweep: new EndingTaskSweep({ tasks, principals, announcements }),
       changes,
     });
   }

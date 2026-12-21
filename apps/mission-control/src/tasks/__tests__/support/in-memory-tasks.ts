@@ -248,6 +248,13 @@ export class InMemoryTasks implements TaskRepository {
     );
   }
 
+  async queuedWithBench(): Promise<Task[]> {
+    return this.select(
+      (task) => task.benchId !== null && task.state === 'queued',
+      'queuedAt',
+    );
+  }
+
   async failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
     if (

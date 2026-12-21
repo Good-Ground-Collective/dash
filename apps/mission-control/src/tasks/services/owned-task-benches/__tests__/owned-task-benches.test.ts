@@ -16,6 +16,7 @@ afterEach(() => {
 describe('PrincipalOwnedTaskBenches creating', () => {
   it('refuses to create a task on an owned bench without bench:tasks, named or default', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
+    services.startClock();
 
     const named = services.queue.create({
       ownerUserId: ada,
@@ -39,6 +40,7 @@ describe('PrincipalOwnedTaskBenches creating', () => {
 describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
   it('refuses a follow-up and a retry onto an owned bench without bench:tasks', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
+    services.startClock();
     const failed = await services.ended({ outcome: 'failed' });
     const heard = services.heard.changes.length;
 
@@ -68,6 +70,7 @@ describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
 describe('PrincipalOwnedTaskBenches default bench', () => {
   it('refuses to make an owned bench without bench:tasks the default, and leaves the default alone', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
+    services.startClock();
     await services.queue.setDefaultBench({
       ownerUserId: ada,
       benchId: taskIds.deskBench,
@@ -91,6 +94,7 @@ describe('PrincipalOwnedTaskBenches ownership', () => {
     const services = new TaskServicesWorld({
       unpairedBenches: new Set([taskIds.graceBench]),
     });
+    services.startClock();
 
     await expect(
       services.queue.create({
@@ -103,6 +107,7 @@ describe('PrincipalOwnedTaskBenches ownership', () => {
 
   it('still queues to an owned bench with bench:tasks', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
+    services.startClock();
 
     const { task } = await services.queue.create({
       ownerUserId: ada,
