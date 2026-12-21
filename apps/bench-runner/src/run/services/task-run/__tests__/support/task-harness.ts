@@ -5,6 +5,10 @@ import {
   MailboxTaskPermissionAsk,
 } from '@good-ground-collective/dash-hooks/task-runtime';
 
+import { z } from 'zod';
+
+import { resultLineSchema } from '#src/protocol/contracts/result-line.schema.ts';
+import type { ResultLine } from '#src/protocol/contracts/result-line.schema.ts';
 import { ReadlineLineReader } from '#src/protocol/services/line-reader/readline-line-reader.ts';
 import { StreamLineWriter } from '#src/protocol/services/line-writer/stream-line-writer.ts';
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
@@ -23,6 +27,8 @@ import { DenyingTaskPermissions } from '#src/run/services/task-run/__tests__/sup
 import { RecordingAnswerPublisher } from '#src/run/services/task-run/__tests__/support/recording-answer-publisher.ts';
 import type { ScriptStep } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
 
+const lineTypeSchema = z.object({ type: z.string() });
+
 export interface HarnessRun {
   query: ScriptedQuery;
   harness: TaskHarness;
@@ -39,6 +45,7 @@ export class TaskHarness {
     query: ScriptedQuery;
     versionCheck?: ClaudeVersionCheck;
     mailboxRoot?: string;
+    answerPublisher?: AnswerPublisher;
   }) {
     const stdout = new PassThrough();
     const stderr = new PassThrough();
@@ -65,7 +72,8 @@ export class TaskHarness {
         root: props.mailboxRoot,
         writer,
       }),
-      answerPublisher: TaskHarness.publisherFor(props.mailboxRoot),
+      answerPublisher:
+        props.answerPublisher ?? TaskHarness.publisherFor(props.mailboxRoot),
       runnerVersion: runnerConfig.runnerVersion,
       sdkVersion: runnerConfig.sdkVersion,
     });
@@ -73,6 +81,16 @@ export class TaskHarness {
 
   get stdoutLines(): string[] {
     return this.stdoutChunks.join('').split('\n').filter(Boolean);
+  }
+
+  get lineTypes(): string[] {
+    return this.stdoutLines.map(
+      (line) => lineTypeSchema.parse(JSON.parse(line)).type,
+    );
+  }
+
+  get result(): ResultLine {
+    return resultLineSchema.parse(JSON.parse(this.stdoutLines.at(-1) ?? ''));
   }
 
   get stderrText(): string {
@@ -92,6 +110,19 @@ export class TaskHarness {
     for (
       let turn = 0;
       turn < 200 && this.stdoutLines.length < count;
+      turn += 1
+    ) {
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+  }
+
+  /** Lets stream callbacks run, without moving the faked clock, until stderr holds `text`. */
+  async untilStderr(text: string): Promise<void> {
+    for (
+      let turn = 0;
+      turn < 200 && !this.stderrText.includes(text);
       turn += 1
     ) {
       await new Promise<void>((resolve) => {

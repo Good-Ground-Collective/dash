@@ -1,4 +1,7 @@
-import { MailboxTaskArtifactPublisher } from '@good-ground-collective/dash-hooks/task-runtime';
+import {
+  MailboxTaskArtifactPublisher,
+  type TaskArtifactPublisher,
+} from '@good-ground-collective/dash-hooks/task-runtime';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { StartLines } from '#src/protocol/__tests__/support/start-lines.ts';
@@ -115,14 +118,38 @@ describe('MailboxAnswerPublisher titles and content', () => {
     expect(envelope?.payload['title']).toBe('Research answer');
   });
 
-  it('cuts an answer over 2 MiB so Dash accepts the document', async () => {
-    const line = await Publishing.publish(
-      {},
-      'a'.repeat(2 * 1024 * 1024 + 100),
-      0,
-    );
+  it('cuts an answer over 2 MiB on a character boundary before it is published', async () => {
+    const markdowns: string[] = [];
+    const publisher: TaskArtifactPublisher = {
+      publishDocument: (request) => {
+        markdowns.push(request.markdown);
+        return Promise.resolve({
+          artifactId: 'artifact-1',
+          version: 1,
+          verdict: 'queued',
+        });
+      },
+    };
+    const limit = 2 * 1024 * 1024;
+    const answer = `a${'é'.repeat(limit)}`;
 
-    expect(line.verdict).toBe('queued');
+    await new MailboxAnswerPublisher({
+      publisher,
+      mailboxRoot: dash.root,
+      titleLimit: 200,
+      contentLimitBytes: limit,
+    }).publish({
+      start: starts.parsed(),
+      sessionId: DashMailbox.SESSION,
+      answer,
+      signal: new AbortController().signal,
+    });
+
+    const [markdown = ''] = markdowns;
+    expect(Buffer.byteLength(markdown)).toBeLessThanOrEqual(limit);
+    expect(markdown.length).toBeGreaterThan(0);
+    expect(answer.startsWith(markdown)).toBe(true);
+    expect(markdown).not.toContain('\uFFFD');
   });
 
   it.each([0, -1])('rejects a title limit of %s', (titleLimit) => {

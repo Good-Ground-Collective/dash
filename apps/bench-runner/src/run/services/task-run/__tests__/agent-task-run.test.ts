@@ -6,9 +6,12 @@ import {
 } from '#src/protocol/__tests__/support/start-lines.ts';
 import { resultLineSchema } from '#src/protocol/contracts/result-line.schema.ts';
 import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
+import { ControlledAnswerPublisher } from '#src/run/services/task-run/__tests__/support/controlled-answer-publisher.ts';
+import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 import { TaskHarness } from '#src/run/services/task-run/__tests__/support/task-harness.ts';
 
+const cancelText = '{"type":"cancel","reason":"owner"}';
 const fixtures = new SdkFixtures();
 const starts = new StartLines();
 const readyText = JSON.stringify({
@@ -242,5 +245,97 @@ describe('AgentTaskRun query failure', () => {
     expect(harness.stdoutLines.at(-1)).toContain(
       '"errors":["The agent ended without a result"]',
     );
+  });
+});
+
+class Publishing {
+  static harness(publisher: ControlledAnswerPublisher): TaskHarness {
+    return new TaskHarness({
+      query: new ScriptedQuery({
+        steps: [{ yield: fixtures.success({ result: 'The answer.' }) }],
+      }),
+      answerPublisher: publisher,
+    });
+  }
+}
+
+describe('AgentTaskRun stopped while the answer is publishing', () => {
+  it('waits for the publish when the owner cancels, then prints the artifact before the result', async () => {
+    const publisher = new ControlledAnswerPublisher();
+    const harness = Publishing.harness(publisher);
+    harness.send(starts.text());
+    const done = harness.run();
+    await publisher.started;
+
+    harness.send(cancelText);
+    await harness.untilStderr('Cancel requested');
+    await Promise.resolve();
+    expect(harness.lineTypes).toEqual(['ready']);
+    publisher.settle('accepted');
+
+    expect(await done).toBe(0);
+    expect(harness.lineTypes).toEqual(['ready', 'artifact', 'result']);
+    expect(harness.result).toMatchObject({
+      outcome: 'done',
+      artifactId: 'artifact-1',
+      version: 1,
+    });
+  });
+
+  it('waits for the publish when the time limit fires, then prints the artifact before the result', async () => {
+    const publisher = new ControlledAnswerPublisher();
+    const harness = Publishing.harness(publisher);
+    harness.send(starts.text({ timeLimitMs: 5000 }));
+    const done = harness.run();
+    await publisher.started;
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(harness.lineTypes).toEqual(['ready']);
+    publisher.settle('accepted');
+
+    expect(await done).toBe(0);
+    expect(harness.lineTypes).toEqual(['ready', 'artifact', 'result']);
+    expect(harness.result).toMatchObject({
+      outcome: 'done',
+      artifactId: 'artifact-1',
+    });
+  });
+});
+
+describe('AgentTaskRun stopped in the tick the answer publishes', () => {
+  it('reports the finished answer when the publish settles in the tick the owner cancels', async () => {
+    const publisher = new ControlledAnswerPublisher();
+    publisher.settleWhenAborted('accepted');
+    const harness = Publishing.harness(publisher);
+    harness.send(starts.text());
+    const done = harness.run();
+    await publisher.started;
+
+    harness.send(cancelText);
+
+    expect(await done).toBe(0);
+    expect(harness.lineTypes).toEqual(['ready', 'artifact', 'result']);
+    expect(harness.result).toMatchObject({
+      outcome: 'done',
+      artifactId: 'artifact-1',
+    });
+  });
+
+  it('reports the finished answer when the publish settles in the tick the time limit fires', async () => {
+    const publisher = new ControlledAnswerPublisher();
+    publisher.settleWhenAborted('queued');
+    const harness = Publishing.harness(publisher);
+    harness.send(starts.text({ timeLimitMs: 5000 }));
+    const done = harness.run();
+    await publisher.started;
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(await done).toBe(0);
+    expect(harness.lineTypes).toEqual(['ready', 'artifact', 'result']);
+    expect(harness.result).toMatchObject({
+      outcome: 'done',
+      artifactId: 'artifact-1',
+    });
   });
 });

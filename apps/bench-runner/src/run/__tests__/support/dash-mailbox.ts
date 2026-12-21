@@ -20,6 +20,13 @@ const envelopeSchema = z.object({
 
 export type Envelope = z.infer<typeof envelopeSchema>;
 
+const dashMailboxPropsSchema = z.object({
+  root: z
+    .string()
+    .startsWith('/')
+    .describe('The absolute path of the temporary mailbox root.'),
+});
+
 const contentSchema = z.json();
 
 type Content = z.infer<typeof contentSchema>;
@@ -28,8 +35,8 @@ type Content = z.infer<typeof contentSchema>;
 export class DashMailbox {
   readonly root: string;
 
-  private constructor(root: string) {
-    this.root = root;
+  private constructor(props: z.input<typeof dashMailboxPropsSchema>) {
+    this.root = dashMailboxPropsSchema.parse(props).root;
   }
 
   async remove(): Promise<void> {
@@ -150,8 +157,8 @@ export class DashMailbox {
   private static readonly LIMIT_MS = 10_000;
 
   static async create(): Promise<DashMailbox> {
-    return new DashMailbox(
-      await mkdtemp(path.join(tmpdir(), 'bench-runner-mailbox-')),
-    );
+    return new DashMailbox({
+      root: await mkdtemp(path.join(tmpdir(), 'bench-runner-mailbox-')),
+    });
   }
 }

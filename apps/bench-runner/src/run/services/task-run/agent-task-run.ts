@@ -20,6 +20,7 @@ import type { TaskRun } from '#src/run/services/task-run/task-run.ts';
 export class AgentTaskRun implements TaskRun {
   private readonly props: AgentTaskRunProps;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
+  private publishing = false;
 
   constructor(props: z.input<typeof agentTaskRunPropsSchema>) {
     this.props = agentTaskRunPropsSchema.parse(props);
@@ -48,6 +49,9 @@ export class AgentTaskRun implements TaskRun {
     const outcome = await this.work(start, abort, facts);
     abort.stop();
     await this.props.permissions.idle();
+    if (outcome.kind === 'finished' && outcome.artifact !== null) {
+      writer.write(outcome.artifact);
+    }
 
     const result = this.props.resultBuilder.build({
       outcome,
@@ -101,7 +105,9 @@ export class AgentTaskRun implements TaskRun {
       kind: 'aborted',
       reason,
     }));
-    return Promise.race([this.query(start, abort, facts), aborted]);
+    const querying = this.query(start, abort, facts);
+    const outcome = await Promise.race([querying, aborted]);
+    return outcome.kind === 'aborted' && this.publishing ? querying : outcome;
   }
 
   private async query(
@@ -157,13 +163,13 @@ export class AgentTaskRun implements TaskRun {
       return { kind: 'finished', summary, artifact: null };
     }
 
+    this.publishing = true;
     const artifact = await this.props.answerPublisher.publish({
       start: props.start,
       sessionId: summary.sessionId,
       answer: summary.answer,
       signal: abort.controller.signal,
     });
-    this.props.writer.write(artifact);
     return { kind: 'finished', summary, artifact };
   }
 

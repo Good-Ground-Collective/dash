@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
+import type { PermissionRequest } from '#src/run/services/task-permissions/permission-request.ts';
 import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
 
 const ownerTaskPermissionsPropsSchema = z.object({
@@ -30,19 +31,6 @@ const ownerTaskPermissionsPropsSchema = z.object({
 
 const toolInputSchema = z.record(z.string(), z.json());
 
-interface AskedPrompt {
-  questionId: string | undefined;
-}
-
-interface Decision {
-  start: StartLine;
-  sessionId: string | undefined;
-  toolName: string;
-  input: unknown;
-  toolUseId: string;
-  signal: AbortSignal;
-}
-
 /**
  * `TaskPermissions` that sends every call reaching it to the owner in Needs you and waits for the
  * answer, never past the task deadline less a margin. `AskUserQuestion` is not asked: it is denied
@@ -56,8 +44,8 @@ export class OwnerTaskPermissions implements TaskPermissions {
     this.props = ownerTaskPermissionsPropsSchema.parse(props);
   }
 
-  async decide(props: Decision): Promise<PermissionResult> {
-    const pending = this.decision(props);
+  async decide(props: PermissionRequest): Promise<PermissionResult> {
+    const pending = this.askOwner(props);
     this.open.add(pending);
 
     try {
@@ -71,19 +59,26 @@ export class OwnerTaskPermissions implements TaskPermissions {
     await Promise.allSettled([...this.open]);
   }
 
-  private async decision(props: Decision): Promise<PermissionResult> {
+  private async askOwner(props: PermissionRequest): Promise<PermissionResult> {
     if (props.toolName === 'AskUserQuestion') {
       return { behavior: 'deny', message: AskRedirectReason.text() };
     }
 
-    const asked: AskedPrompt = { questionId: undefined };
+    if (props.sessionId === undefined) {
+      return {
+        behavior: 'deny',
+        message: 'The session has not started, so no prompt can be asked',
+      };
+    }
+    const { sessionId } = props;
+    const asked = new Set<string>();
 
     try {
       const input = toolInputSchema.parse(props.input);
       const expiresAt = this.expiresAt(props.start);
       const result = await this.props.ask.ask({
         mailboxRoot: this.props.mailboxRoot,
-        sessionId: this.sessionId(props),
+        sessionId,
         toolName: props.toolName,
         input,
         toolUseId: props.toolUseId,
@@ -91,7 +86,7 @@ export class OwnerTaskPermissions implements TaskPermissions {
         cwd: props.start.cwd,
         signal: props.signal,
         onWaiting: (questionId) => {
-          asked.questionId = questionId;
+          asked.add(questionId);
           this.props.writer.write({
             type: 'permission.waiting',
             questionId,
@@ -108,8 +103,8 @@ export class OwnerTaskPermissions implements TaskPermissions {
       this.props.writer.diagnostic(
         `Permission prompt for ${props.toolName} failed: ${message}`,
       );
-      if (asked.questionId !== undefined) {
-        this.settled(asked.questionId, 'deny');
+      for (const questionId of asked) {
+        this.settled(questionId, 'deny');
       }
       return { behavior: 'deny', message };
     }
@@ -146,13 +141,6 @@ export class OwnerTaskPermissions implements TaskPermissions {
       questionId,
       decision,
     });
-  }
-
-  private sessionId(props: Decision): string {
-    if (props.sessionId === undefined) {
-      throw new Error('The session has not started, so no prompt can be asked');
-    }
-    return props.sessionId;
   }
 
   private expiresAt(start: StartLine): Date {
