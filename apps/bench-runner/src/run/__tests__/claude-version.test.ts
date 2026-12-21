@@ -19,7 +19,7 @@ class FixedOutput {
 
   version(): ExecClaudeVersion {
     return new ExecClaudeVersion({
-      minimum: '2.1.353',
+      minimum: '2.1.326',
       timeoutMs: 1000,
       output: this,
     });
@@ -27,7 +27,7 @@ class FixedOutput {
 }
 
 describe('ExecClaudeVersion', () => {
-  it.each(['2.1.353 (Claude Code)\n', '2.1.354', '3.0.0', '2.2.0 beta'])(
+  it.each(['2.1.326 (Claude Code)\n', '2.1.327', '3.0.0', '2.2.0 beta'])(
     'accepts %j',
     async (printed) => {
       const output = new FixedOutput(printed);
@@ -42,13 +42,13 @@ describe('ExecClaudeVersion', () => {
   );
 
   it.each([
-    ['2.1.352 (Claude Code)', '2.1.352'],
+    ['2.1.325 (Claude Code)', '2.1.325'],
     ['1.9.999', '1.9.999'],
     ['2.0.400', '2.0.400'],
   ])('rejects %j naming both versions', async (printed, found) => {
     await expect(
       new FixedOutput(printed).version().assertSupported('/bin/claude'),
-    ).rejects.toThrow(`claude ${found} is older than 2.1.353`);
+    ).rejects.toThrow(`claude ${found} is older than 2.1.326`);
   });
 
   it('rejects output with no version', async () => {

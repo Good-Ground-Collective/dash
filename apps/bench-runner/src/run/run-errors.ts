@@ -3,7 +3,7 @@ export class ClaudeVersionTooOldError extends Error {
 
   constructor(props: { found: string; minimum: string }) {
     super(
-      `claude ${props.found} is older than ${props.minimum}, the oldest version the Agent SDK supports. Update claude to ${props.minimum} or newer.`,
+      `claude ${props.found} is older than ${props.minimum}, the oldest version the pinned Agent SDK documents for its default options. Update claude to ${props.minimum} or newer.`,
     );
   }
 }

@@ -5,6 +5,12 @@ export const resultLineSchema = z.object({
   outcome: z
     .enum(['done', 'failed', 'cancelled', 'timed_out'])
     .describe('How the task ended'),
+  failureCode: z
+    .string()
+    .optional()
+    .describe(
+      'Why a failed run failed, set only with outcome failed. Known values: toolchain_missing (claude older than the minimum), plugin_error (a plugin failed to load and the run failed), artifact_refused (reserved, not emitted yet), runner_error (anything else)',
+    ),
   sessionId: z.string().optional().describe('Claude Code session id'),
   answer: z.string().optional().describe('Final answer, at most 64 KiB'),
   artifactId: z.string().optional().describe('Artifact holding the answer'),

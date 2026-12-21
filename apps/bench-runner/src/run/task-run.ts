@@ -7,6 +7,7 @@ import { ZodJsonLineParser } from '#src/protocol/json-line-parser.ts';
 import { startLineSchema } from '#src/protocol/start-line.schema.ts';
 import type { StartLine } from '#src/protocol/start-line.schema.ts';
 import type { ClaudeVersion } from '#src/run/claude-version.ts';
+import { ClaudeVersionTooOldError } from '#src/run/run-errors.ts';
 import { RunAbort } from '#src/run/run-abort.ts';
 import type { SdkMessages } from '#src/run/sdk-messages.ts';
 import type { TaskPrompt } from '#src/run/task-prompt.ts';
@@ -152,6 +153,10 @@ export class AgentTaskRun implements TaskRun {
       return abort.reason === null
         ? {
             kind: 'failed',
+            failureCode:
+              error instanceof ClaudeVersionTooOldError
+                ? 'toolchain_missing'
+                : 'runner_error',
             errors: [error instanceof Error ? error.message : 'The run failed'],
           }
         : { kind: 'aborted', reason: abort.reason };

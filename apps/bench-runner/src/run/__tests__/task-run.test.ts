@@ -147,6 +147,7 @@ describe('AgentTaskRun failure', () => {
         costUsd: 0.5,
         numTurns: 2,
         outcome: 'failed',
+        failureCode: 'runner_error',
         errors: ['boom', 'bang'],
       }),
     );
@@ -173,6 +174,7 @@ describe('AgentTaskRun failure', () => {
         pluginErrors: [{ plugin: 'dash-heartbeats@dash', message: 'bad' }],
       }),
     );
+    expect(harness.stdoutLines[2]).toContain('"failureCode":"plugin_error"');
     expect(harness.stdoutLines[2]).toContain(
       '"errors":["Plugin dash-heartbeats@dash failed to load: bad","boom"]',
     );
@@ -193,6 +195,7 @@ describe('AgentTaskRun query failure', () => {
         type: 'result',
         durationMs: 0,
         outcome: 'failed',
+        failureCode: 'runner_error',
         errors: ['network down'],
       }),
     ]);
@@ -280,7 +283,7 @@ describe('AgentTaskRun input and toolchain', () => {
     const harness = new TaskHarness({
       query,
       claudeVersion: new ExecClaudeVersion({
-        minimum: '2.1.353',
+        minimum: '2.1.326',
         timeoutMs: 1000,
         output: { run: () => Promise.resolve('2.0.9 (Claude Code)\n') },
       }),
@@ -295,8 +298,9 @@ describe('AgentTaskRun input and toolchain', () => {
       JSON.parse(harness.stdoutLines.at(-1) ?? ''),
     );
     expect(result.outcome).toBe('failed');
+    expect(result.failureCode).toBe('toolchain_missing');
     expect(result.errors).toEqual([
-      'claude 2.0.9 is older than 2.1.353, the oldest version the Agent SDK supports. Update claude to 2.1.353 or newer.',
+      'claude 2.0.9 is older than 2.1.326, the oldest version the pinned Agent SDK documents for its default options. Update claude to 2.1.326 or newer.',
     ]);
   });
 

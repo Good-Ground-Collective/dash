@@ -4,7 +4,7 @@ import type { SdkResultSummary } from '#src/run/sdk-messages.ts';
 /** How the version check and the query ended, before it is turned into a `result` line. */
 export type WorkOutcome =
   | { kind: 'finished'; summary: SdkResultSummary | null }
-  | { kind: 'failed'; errors: string[] }
+  | { kind: 'failed'; errors: string[]; failureCode: string }
   | { kind: 'aborted'; reason: AbortReason };
 
 /** What the runner learned from the SDK while the query ran. */

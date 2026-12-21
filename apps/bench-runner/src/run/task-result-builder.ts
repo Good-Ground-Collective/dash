@@ -24,12 +24,18 @@ export class TaskResultBuilder {
       return { ...base, outcome: outcome.reason, errors: [] };
     }
     if (outcome.kind === 'failed') {
-      return { ...base, outcome: 'failed', errors: outcome.errors };
+      return {
+        ...base,
+        outcome: 'failed',
+        failureCode: outcome.failureCode,
+        errors: outcome.errors,
+      };
     }
     if (outcome.summary === null) {
       return {
         ...base,
         outcome: 'failed',
+        failureCode: this.failureCode(facts),
         errors: [
           ...this.pluginErrors(facts),
           'The agent ended without a result',
@@ -62,8 +68,13 @@ export class TaskResultBuilder {
     return {
       ...reported,
       outcome: 'failed',
+      failureCode: this.failureCode(facts),
       errors: [...this.pluginErrors(facts), ...summary.errors],
     };
+  }
+
+  private failureCode(facts: SessionFacts): string {
+    return facts.pluginErrors.length > 0 ? 'plugin_error' : 'runner_error';
   }
 
   private pluginErrors(facts: SessionFacts): string[] {
