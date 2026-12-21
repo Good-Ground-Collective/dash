@@ -1,0 +1,103 @@
+import { z } from 'zod';
+
+import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { benchInfoPayloadSchema } from '#src/benches/contracts/bench-report.ts';
+import type { BenchState } from '#src/benches/contracts/bench-state.ts';
+import type { BenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
+import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import { EffectiveBenchConfig } from '#src/benches/services/effective-bench-config/effective-bench-config.ts';
+import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
+
+const ownerTaskBenchesPropsSchema = z.object({
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  states: z.custom<Pick<BenchStateRepository, 'find'>>(),
+  configs: z.custom<Pick<BenchConfigRepository, 'findAll'>>(),
+});
+
+const onlineFloorMilliseconds = 5 * 60 * 1000;
+const intervalMultiple = 2.5;
+const unreadyReason = "This bench's daemon does not run tasks yet";
+
+export interface TaskBenches {
+  /** The person's own benches and whether each can take a task now. Another person's bench is never listed. */
+  list(props: { ownerUserId: string }): Promise<TaskBenchView[]>;
+}
+
+/** What the person sees when choosing a bench: presence by the same rule the benches page uses, whether the bench was paired for tasks, and what its daemon last said about running them. */
+export class OwnerTaskBenches implements TaskBenches {
+  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly states: Pick<BenchStateRepository, 'find'>;
+  private readonly configs: Pick<BenchConfigRepository, 'findAll'>;
+
+  constructor(props: z.input<typeof ownerTaskBenchesPropsSchema>) {
+    const parsed = ownerTaskBenchesPropsSchema.parse(props);
+    this.principals = parsed.principals;
+    this.states = parsed.states;
+    this.configs = parsed.configs;
+  }
+
+  async list(props: { ownerUserId: string }): Promise<TaskBenchView[]> {
+    const owned = await this.principals.listOwnedBy(props);
+    const benches = owned.filter((principal) => principal.benchId !== null);
+    const configs = await this.configs.findAll({
+      principalIds: benches.map((bench) => bench.id),
+    });
+    const now = new Date();
+
+    return Promise.all(
+      benches.map(async (bench) => {
+        const state = await this.states.find({ benchId: bench.benchId ?? '' });
+        const overrides = configs.find(
+          (config) => config.principalId === bench.id,
+        )?.overrides;
+        return this.view({
+          bench,
+          state,
+          samplingIntervalSeconds:
+            overrides === undefined
+              ? null
+              : EffectiveBenchConfig.samplingIntervalSeconds(overrides),
+          now,
+        });
+      }),
+    );
+  }
+
+  private view(props: {
+    bench: ServicePrincipal;
+    state: BenchState | null;
+    samplingIntervalSeconds: number | null;
+    now: Date;
+  }): TaskBenchView {
+    const info = benchInfoPayloadSchema
+      .pick({ tasks: true })
+      .safeParse(props.state?.info ?? {});
+    const reported = info.success ? info.data.tasks : undefined;
+    return {
+      benchId: props.bench.id,
+      name: props.bench.name,
+      online: OwnerTaskBenches.online(props),
+      allowed: props.bench.scopes.includes('bench:tasks'),
+      ready: reported?.ready ?? false,
+      reason:
+        reported === undefined ? unreadyReason : (reported.reason ?? null),
+    };
+  }
+
+  private static online(props: {
+    state: BenchState | null;
+    samplingIntervalSeconds: number | null;
+    now: Date;
+  }): boolean {
+    const reportedAt = props.state?.lastReportedAt ?? null;
+    if (reportedAt === null) {
+      return false;
+    }
+    const window = Math.max(
+      onlineFloorMilliseconds,
+      intervalMultiple * (props.samplingIntervalSeconds ?? 0) * 1000,
+    );
+    return props.now.getTime() - Date.parse(reportedAt) <= window;
+  }
+}

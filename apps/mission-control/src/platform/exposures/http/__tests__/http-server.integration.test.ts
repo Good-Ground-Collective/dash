@@ -124,6 +124,12 @@ describe('the write routes main.ts serves', () => {
       'POST /api/needs-you/:id/answer': 'browser',
       'POST /api/people/me/time-zone': 'browser',
       'GET|POST|PATCH /api/auth/*': 'browser',
+      'POST /api/tasks': 'browser',
+      'POST /api/tasks/threads/:threadId/follow-ups': 'browser',
+      'POST /api/tasks/threads/:threadId/answered': 'browser',
+      'POST /api/tasks/:taskId/cancel': 'browser',
+      'POST /api/tasks/:taskId/retry': 'browser',
+      'PUT /api/tasks/settings': 'browser',
     });
   });
 });

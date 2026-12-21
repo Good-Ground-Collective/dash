@@ -1,10 +1,17 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
+import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
+import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -13,6 +20,15 @@ import {
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
+import {
+  type OwnedTaskThreads,
+  RepositoryOwnedTaskThreads,
+} from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
+import { PublishedTaskAnnouncer } from '#src/tasks/services/task-announcer/task-announcer.ts';
+import {
+  OwnerTaskBenches,
+  type TaskBenches,
+} from '#src/tasks/services/task-benches/task-benches.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import {
   ListenedTaskChanges,
@@ -33,6 +49,10 @@ const tasksModulePropsSchema = z.object({
   benchQueue: z.custom<BenchTaskQueue>(),
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
+  threads: z.custom<OwnedTaskThreads>(),
+  benches: z.custom<TaskBenches>(),
+  identity: z.custom<Pick<Identity, 'session'>>(),
+  liveEvents: z.custom<LiveEvents>(),
 });
 
 /**
@@ -51,7 +71,23 @@ export class TasksModule implements HttpModule, WorkflowModule {
     this.benchQueue = props.benchQueue;
     this.changes = props.changes;
     this.workflows = new DbosTaskSweepWorkflows({ sweep: props.sweep });
-    this.plugin = async () => {};
+    props.changes.listen(
+      new PublishedTaskAnnouncer({ liveEvents: props.liveEvents }),
+    );
+    const threadRoutes = new TaskThreadRoutes({
+      queue: props.queue,
+      threads: props.threads,
+      identity: props.identity,
+    });
+    const settingsRoutes = new TaskSettingsRoutes({
+      queue: props.queue,
+      benches: props.benches,
+      identity: props.identity,
+    });
+    this.plugin = async (app) => {
+      threadRoutes.register(app);
+      settingsRoutes.register(app);
+    };
   }
 
   registerWorkflows(): void {
@@ -63,7 +99,11 @@ export class TasksModule implements HttpModule, WorkflowModule {
   }
 
   /** Wires the module from what the composition root already holds. Tasks are stored in `database`, and benches are read from their service accounts. */
-  static on(props: { database: Database }): TasksModule {
+  static on(props: {
+    database: Database;
+    auth: Pick<AuthModule, 'identity'>;
+    liveEvents: LiveEvents;
+  }): TasksModule {
     const { database } = props;
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
@@ -86,6 +126,14 @@ export class TasksModule implements HttpModule, WorkflowModule {
       benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
       sweep: new EndingTaskSweep({ tasks, principals, announcements }),
       changes,
+      threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
+      benches: new OwnerTaskBenches({
+        principals,
+        states: new DrizzleBenchStateRepository({ database }),
+        configs: new DrizzleBenchConfigRepository({ database }),
+      }),
+      identity: props.auth.identity,
+      liveEvents: props.liveEvents,
     });
   }
 }

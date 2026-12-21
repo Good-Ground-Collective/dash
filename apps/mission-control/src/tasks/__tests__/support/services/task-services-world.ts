@@ -39,6 +39,7 @@ export class TaskServicesWorld {
     },
   };
   readonly heard = new RecordedTaskChanges();
+  readonly changes = new ListenedTaskChanges();
   readonly queue: TaskQueue;
   readonly benchQueue: BenchTaskQueue;
   readonly sweep: TaskSweep;
@@ -51,7 +52,7 @@ export class TaskServicesWorld {
       unpaired: parsed.unpairedBenches,
     });
     this.principals = principals;
-    const changes = new ListenedTaskChanges();
+    const { changes } = this;
     changes.listen(this.heard);
     const { threads, tasks, settings } = this.world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });

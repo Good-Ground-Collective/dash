@@ -239,7 +239,7 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
-const tasks = TasksModule.on({ database });
+const tasks = TasksModule.on({ database, auth, liveEvents });
 const modules = new MissionControlModules({
   config,
   database,
