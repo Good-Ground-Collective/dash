@@ -29,7 +29,7 @@ export const taskQuestionMax = 4000;
 /** The most earlier turns one task carries. */
 export const taskEarlierMax = 10;
 
-/** The longest answer, as 64 KiB counted in characters (not bytes), the way a JSON Schema `maxLength` counts them. */
+/** The longest answer, as 64 KiB counted in characters, not bytes. Zod counts 16-bit code units, while a JSON Schema `maxLength` and the Go decoder count code points, so a sender keeps an answer within 65,536 16-bit units to satisfy every reader. */
 export const taskAnswerMax = 65536;
 
 /** The longest a permission question may wait, in seconds: 15 minutes plus a minute of slack. */

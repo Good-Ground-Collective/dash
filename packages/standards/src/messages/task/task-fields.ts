@@ -78,9 +78,11 @@ export const taskFields = {
     .array(earlierTurn)
     .max(taskEarlierMax)
     .describe('The earlier turns of the thread, oldest first.'),
-  links: agentLinks.describe(
-    'Where the task comes from: the initiative, epic and ticket it is about.',
-  ),
+  links: agentLinks
+    .pick({ initiative: true, epic: true, ticket: true })
+    .describe(
+      'Where the task comes from: the initiative, epic and ticket it is about.',
+    ),
   repository: z
     .string()
     .min(1)
@@ -113,6 +115,7 @@ export const taskFields = {
     .describe('A short progress line.'),
   seq: z
     .int()
+    .min(0)
     .optional()
     .describe(
       'Monotonic per task. Mission Control ignores an update older than one it has seen.',

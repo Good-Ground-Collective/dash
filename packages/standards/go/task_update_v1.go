@@ -88,8 +88,8 @@ func (j *TaskUpdateV1Payload) UnmarshalJSON(value []byte) error {
 	if plain.Seq != nil && 9007199254740991 < *plain.Seq {
 		return fmt.Errorf("field %s: must be <= %v", "seq", 9007199254740991)
 	}
-	if plain.Seq != nil && -9007199254740991 > *plain.Seq {
-		return fmt.Errorf("field %s: must be >= %v", "seq", -9007199254740991)
+	if plain.Seq != nil && 0 > *plain.Seq {
+		return fmt.Errorf("field %s: must be >= %v", "seq", 0)
 	}
 	if plain.SessionID != nil && utf8.RuneCountInString(string(*plain.SessionID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "sessionId", 1)

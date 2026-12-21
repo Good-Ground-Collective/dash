@@ -168,20 +168,11 @@ func (j *TaskAssignedV1PayloadLimits) UnmarshalJSON(value []byte) error {
 
 // Where the task comes from: the initiative, epic and ticket it is about.
 type TaskAssignedV1PayloadLinks struct {
-	// The branch the agent is working on.
-	Branch *string `json:"branch,omitempty,omitzero"`
-
 	// The epic, as a reference such as `owner/repo#12` or a URL.
 	Epic *string `json:"epic,omitempty,omitzero"`
 
 	// The initiative, as a reference such as `owner/repo#12` or a URL.
 	Initiative *string `json:"initiative,omitempty,omitzero"`
-
-	// The pull request, as a reference such as `#34` or a URL.
-	PullRequest *string `json:"pullRequest,omitempty,omitzero"`
-
-	// The repository, such as `owner/name`.
-	Repository *string `json:"repository,omitempty,omitzero"`
 
 	// The ticket, as a reference such as `#12` or a URL.
 	Ticket *string `json:"ticket,omitempty,omitzero"`
@@ -197,12 +188,6 @@ func (j *TaskAssignedV1PayloadLinks) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
-	if plain.Branch != nil && utf8.RuneCountInString(string(*plain.Branch)) < 1 {
-		return fmt.Errorf("field %s length: must be >= %d", "branch", 1)
-	}
-	if plain.Branch != nil && utf8.RuneCountInString(string(*plain.Branch)) > 256 {
-		return fmt.Errorf("field %s length: must be <= %d", "branch", 256)
-	}
 	if plain.Epic != nil && utf8.RuneCountInString(string(*plain.Epic)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "epic", 1)
 	}
@@ -214,18 +199,6 @@ func (j *TaskAssignedV1PayloadLinks) UnmarshalJSON(value []byte) error {
 	}
 	if plain.Initiative != nil && utf8.RuneCountInString(string(*plain.Initiative)) > 512 {
 		return fmt.Errorf("field %s length: must be <= %d", "initiative", 512)
-	}
-	if plain.PullRequest != nil && utf8.RuneCountInString(string(*plain.PullRequest)) < 1 {
-		return fmt.Errorf("field %s length: must be >= %d", "pullRequest", 1)
-	}
-	if plain.PullRequest != nil && utf8.RuneCountInString(string(*plain.PullRequest)) > 512 {
-		return fmt.Errorf("field %s length: must be <= %d", "pullRequest", 512)
-	}
-	if plain.Repository != nil && utf8.RuneCountInString(string(*plain.Repository)) < 1 {
-		return fmt.Errorf("field %s length: must be >= %d", "repository", 1)
-	}
-	if plain.Repository != nil && utf8.RuneCountInString(string(*plain.Repository)) > 256 {
-		return fmt.Errorf("field %s length: must be <= %d", "repository", 256)
 	}
 	if plain.Ticket != nil && utf8.RuneCountInString(string(*plain.Ticket)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "ticket", 1)

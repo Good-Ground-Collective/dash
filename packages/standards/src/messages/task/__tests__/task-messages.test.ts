@@ -110,6 +110,7 @@ describe('task.assigned', () => {
       TaskMessages.permissionWait(taskPermissionWaitMaxSeconds),
     ],
     ['a kind it does not know', { kind: 'chat' }],
+    ['an owner/repo repository', { repository: 'acme/app' }],
   ])('parses %s, in Zod and in the JSON Schema', (_name, payload) => {
     const message = TaskMessages.assigned(payload);
 
@@ -140,11 +141,22 @@ describe('task.assigned limits', () => {
       TaskMessages.permissionWait(taskPermissionWaitMaxSeconds + 1),
     ],
     ['an empty kind', { kind: '' }],
+    ['a repository without an owner', { repository: 'app' }],
+    ['a repository with a space', { repository: 'acme/my app' }],
   ])('fails to parse %s, in Zod and in the JSON Schema', (_name, payload) => {
     const message = TaskMessages.assigned(payload);
 
     expect(taskAssigned.schema.safeParse(message).success).toBe(false);
     expect(validateAssigned(message)).toBe(false);
+  });
+
+  it('drops links.repository, so there is one repository field', () => {
+    const message = TaskMessages.assigned({
+      links: { ticket: '#12', repository: 'other/repo' },
+    });
+    const parsed = taskAssigned.schema.parse(message);
+
+    expect(parsed.payload.links).toEqual({ ticket: '#12' });
   });
 
   it('lists research as the known kind', () => {
@@ -173,6 +185,13 @@ describe('task.update', () => {
     expect(validateUpdate(fits)).toBe(true);
     expect(taskUpdate.schema.safeParse(over).success).toBe(false);
     expect(validateUpdate(over)).toBe(false);
+  });
+
+  it('fails to parse a negative seq, in Zod and in the JSON Schema', () => {
+    const message = TaskMessages.update({ seq: -1 });
+
+    expect(taskUpdate.schema.safeParse(message).success).toBe(false);
+    expect(validateUpdate(message)).toBe(false);
   });
 
   it('fails to parse an empty state', () => {

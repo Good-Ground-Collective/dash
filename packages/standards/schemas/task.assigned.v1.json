@@ -85,12 +85,6 @@
         "links": {
           "description": "Where the task comes from: the initiative, epic and ticket it is about.",
           "properties": {
-            "branch": {
-              "description": "The branch the agent is working on.",
-              "maxLength": 256,
-              "minLength": 1,
-              "type": "string"
-            },
             "epic": {
               "description": "The epic, as a reference such as `owner/repo#12` or a URL.",
               "maxLength": 512,
@@ -100,18 +94,6 @@
             "initiative": {
               "description": "The initiative, as a reference such as `owner/repo#12` or a URL.",
               "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            "pullRequest": {
-              "description": "The pull request, as a reference such as `#34` or a URL.",
-              "maxLength": 512,
-              "minLength": 1,
-              "type": "string"
-            },
-            "repository": {
-              "description": "The repository, such as `owner/name`.",
-              "maxLength": 256,
               "minLength": 1,
               "type": "string"
             },
