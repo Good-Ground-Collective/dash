@@ -72,6 +72,46 @@ func (l benchLink) FetchCommands(ctx context.Context) (dash.CommandBatch, error)
 	return l.client.FetchCommands(ctx, l.benchID, key)
 }
 
+func (l benchLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.TaskOffers{}, err
+	}
+	return l.client.FetchTasks(ctx, l.benchID, key)
+}
+
+func (l benchLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskAssignedV1, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return standards.TaskAssignedV1{}, err
+	}
+	return l.client.ClaimTask(ctx, l.benchID, key, taskID)
+}
+
+func (l benchLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.TaskLease{}, err
+	}
+	return l.client.RenewTaskLease(ctx, l.benchID, key, taskID, claimID)
+}
+
+func (l benchLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.TaskLease{}, err
+	}
+	return l.client.ReportTaskUpdate(ctx, l.benchID, key, message)
+}
+
+func (l benchLink) ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error {
+	key, err := l.key(ctx)
+	if err != nil {
+		return err
+	}
+	return l.client.ReportTaskResult(ctx, l.benchID, key, message)
+}
+
 func (l benchLink) reporter() string { return l.daemon.reporterName(l.benchID) }
 
 func (l benchLink) FetchInbox(ctx context.Context) (dash.InboxBatch, error) {

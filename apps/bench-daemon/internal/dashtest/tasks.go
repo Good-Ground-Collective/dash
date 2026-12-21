@@ -1,0 +1,318 @@
+package dashtest
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+const (
+	benchTaskLimit = 2
+	taskLeaseTTL   = 120 * time.Second
+)
+
+type taskState int
+
+const (
+	taskQueued taskState = iota
+	taskClaimed
+	taskFinished
+	taskCancelled
+	taskLeaseExpired
+)
+
+// taskStore is what the fake Dash holds of the tasks queued for the bench.
+type taskStore struct {
+	mu      sync.Mutex
+	tasks   []*fakeTask
+	updates []json.RawMessage
+	results []json.RawMessage
+	refuse  bool
+
+	assignments int
+}
+
+type fakeTask struct {
+	id              string
+	question        string
+	queuedAt        time.Time
+	state           taskState
+	claimID         string
+	leaseExpiresAt  time.Time
+	cancelRequested bool
+}
+
+// QueueTask records that a person asked the bench a question, and answers the
+// task's id. The bench is offered it until it claims it or it is cancelled.
+func (s *Server) QueueTask(question string) string {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	id := fmt.Sprintf("task-%d", len(s.tasks.tasks)+1)
+	queuedAt := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC).Add(time.Duration(len(s.tasks.tasks)) * time.Minute)
+	s.tasks.tasks = append(s.tasks.tasks, &fakeTask{id: id, question: question, queuedAt: queuedAt})
+	return id
+}
+
+// TaskUpdates are the task.update messages accepted, oldest first.
+func (s *Server) TaskUpdates() []json.RawMessage {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+	return slices.Clone(s.tasks.updates)
+}
+
+// TaskResults are the task.result messages accepted, oldest first. A result
+// sent again with the same claim id is answered but not kept twice.
+func (s *Server) TaskResults() []json.RawMessage {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+	return slices.Clone(s.tasks.results)
+}
+
+// RequestTaskCancel is the owner cancelling a task. A queued task is cancelled
+// at once; a claimed one is told to stop in the answer to its next lease
+// renewal or update.
+func (s *Server) RequestTaskCancel(taskID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(taskID)
+	if task == nil {
+		return
+	}
+	switch task.state {
+	case taskQueued:
+		task.state = taskCancelled
+	case taskClaimed:
+		task.cancelRequested = true
+	}
+}
+
+// ExpireTaskLease lets a claimed task's lease run out, as when the bench was
+// out of touch for too long. Every later call about it answers TASK_LEASE_LOST.
+func (s *Server) ExpireTaskLease(taskID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil && task.state == taskClaimed {
+		task.state = taskLeaseExpired
+	}
+}
+
+// RefuseTasks makes every task route answer 403 while on, as Mission Control
+// does for a bench paired without the task permission.
+func (s *Server) RefuseTasks(on bool) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+	s.tasks.refuse = on
+}
+
+func (t *taskStore) find(taskID string) *fakeTask {
+	for _, task := range t.tasks {
+		if task.id == taskID {
+			return task
+		}
+	}
+	return nil
+}
+
+func (t *taskStore) held() []*fakeTask {
+	return slices.DeleteFunc(slices.Clone(t.tasks), func(task *fakeTask) bool { return task.state != taskClaimed })
+}
+
+func (s *Server) authorizedForTasks(w http.ResponseWriter, r *http.Request) bool {
+	token, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !bearer || token != s.options.APIKey {
+		w.WriteHeader(http.StatusUnauthorized)
+		return false
+	}
+
+	s.tasks.mu.Lock()
+	refuse := s.tasks.refuse
+	s.tasks.mu.Unlock()
+	if refuse || r.PathValue("benchID") != s.options.BenchID {
+		w.WriteHeader(http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, value any) {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(encoded)
+}
+
+func writeTaskRefusal(w http.ResponseWriter, code string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusConflict)
+	_ = json.NewEncoder(w).Encode(struct {
+		Code string `json:"code"`
+	}{Code: code})
+}
+
+func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizedForTasks(w, r) {
+		return
+	}
+
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	held := s.tasks.held()
+	free := benchTaskLimit - len(held)
+	answer := dash.TaskOffers{Offers: []dash.TaskOffer{}, Held: []dash.HeldTask{}}
+	for _, task := range s.tasks.tasks {
+		if task.state != taskQueued || len(answer.Offers) >= free {
+			continue
+		}
+		answer.Offers = append(answer.Offers, dash.TaskOffer{TaskID: task.id, QueuedAt: task.queuedAt})
+	}
+	for _, task := range held {
+		answer.Held = append(answer.Held, dash.HeldTask{TaskID: task.id, ClaimID: task.claimID})
+	}
+	writeJSON(w, answer)
+}
+
+func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizedForTasks(w, r) {
+		return
+	}
+
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(r.PathValue("taskID"))
+	if task == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if task.state != taskQueued || len(s.tasks.held()) >= benchTaskLimit {
+		writeTaskRefusal(w, "TASK_NOT_CLAIMABLE")
+		return
+	}
+
+	s.tasks.assignments++
+	task.state = taskClaimed
+	task.claimID = "claim-" + task.id
+	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
+	writeJSON(w, standards.TaskAssignedV1{
+		SchemaVersion: "1.0",
+		Kind:          "task.assigned",
+		ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", s.tasks.assignments),
+		EmittedAt:     time.Now().UTC(),
+		Payload: standards.TaskAssignedV1Payload{
+			TaskID:         task.id,
+			ClaimID:        task.claimID,
+			ThreadID:       "thread-1",
+			OwnerID:        "owner-1",
+			Kind:           "research",
+			Question:       task.question,
+			Earlier:        []standards.TaskAssignedV1PayloadEarlierElem{},
+			LeaseExpiresAt: task.leaseExpiresAt,
+			Limits:         standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900},
+			QueuedAt:       task.queuedAt,
+		},
+	})
+}
+
+func (s *Server) handleTaskLease(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizedForTasks(w, r) {
+		return
+	}
+
+	var body struct {
+		ClaimID string `json:"claimId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ClaimID == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	s.renewLease(w, r.PathValue("taskID"), body.ClaimID, nil)
+}
+
+func (s *Server) handleTaskUpdate(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizedForTasks(w, r) {
+		return
+	}
+
+	var raw json.RawMessage
+	var message standards.TaskUpdateV1
+	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil || json.Unmarshal(raw, &message) != nil ||
+		message.Kind != "task.update" || message.Payload.TaskID != r.PathValue("taskID") {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	s.renewLease(w, message.Payload.TaskID, message.Payload.ClaimID, raw)
+}
+
+func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, update json.RawMessage) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(taskID)
+	if task == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if task.state != taskClaimed || task.claimID != claimID {
+		writeTaskRefusal(w, "TASK_LEASE_LOST")
+		return
+	}
+
+	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
+	if update != nil {
+		s.tasks.updates = append(s.tasks.updates, update)
+	}
+	writeJSON(w, dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested})
+}
+
+func (s *Server) handleTaskResult(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizedForTasks(w, r) {
+		return
+	}
+
+	var raw json.RawMessage
+	var message standards.TaskResultV1
+	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil || json.Unmarshal(raw, &message) != nil ||
+		message.Kind != "task.result" || message.Payload.TaskID != r.PathValue("taskID") {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(message.Payload.TaskID)
+	if task == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if task.claimID != message.Payload.ClaimID {
+		writeTaskRefusal(w, "TASK_LEASE_LOST")
+		return
+	}
+	switch task.state {
+	case taskFinished:
+		w.WriteHeader(http.StatusNoContent)
+	case taskClaimed:
+		task.state = taskFinished
+		s.tasks.results = append(s.tasks.results, raw)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		writeTaskRefusal(w, "TASK_LEASE_LOST")
+	}
+}
