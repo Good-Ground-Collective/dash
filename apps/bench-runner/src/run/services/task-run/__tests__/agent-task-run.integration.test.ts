@@ -164,10 +164,10 @@ describe('AgentTaskRun toolchain', () => {
     const query = new ScriptedQuery({ steps: [] });
     const harness = new TaskHarness({
       query,
-      claudeVersion: new ExecClaudeVersionCheck({
+      versionCheck: new ExecClaudeVersionCheck({
         minimum: '2.1.326',
         timeoutMs: 1000,
-        output: { run: () => Promise.resolve('2.0.9 (Claude Code)\n') },
+        commandRunner: { run: () => Promise.resolve('2.0.9 (Claude Code)\n') },
       }),
     });
     harness.send(starts.text());
@@ -190,10 +190,10 @@ describe('AgentTaskRun toolchain', () => {
     const query = new ScriptedQuery({ steps: [] });
     const harness = new TaskHarness({
       query,
-      claudeVersion: new ExecClaudeVersionCheck({
+      versionCheck: new ExecClaudeVersionCheck({
         minimum: '2.1.326',
         timeoutMs: 1000,
-        output: { run: () => Promise.resolve('hello') },
+        commandRunner: { run: () => Promise.resolve('hello') },
       }),
     });
     harness.send(starts.text());

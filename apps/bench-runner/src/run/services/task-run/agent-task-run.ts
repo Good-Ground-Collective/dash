@@ -6,11 +6,10 @@ import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 import type { JsonLineParser } from '#src/protocol/services/json-line-parser/json-line-parser.ts';
 import { ZodJsonLineParser } from '#src/protocol/services/json-line-parser/zod-json-line-parser.ts';
+import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
-import type {
-  SessionFacts,
-  WorkOutcome,
-} from '#src/run/definitions/work-outcome/work-outcome.ts';
+import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
+import type { WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
 import { ClaudeVersionTooOldError } from '#src/run/errors.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
@@ -34,7 +33,7 @@ export class AgentTaskRun implements TaskRun {
     const { writer } = this.props;
     writer.write({
       type: 'ready',
-      protocol: 1,
+      protocol: runnerConfig.protocolVersion,
       runnerVersion: this.props.runnerVersion,
       sdkVersion: this.props.sdkVersion,
     });
@@ -48,7 +47,7 @@ export class AgentTaskRun implements TaskRun {
     const outcome = await this.work(start, abort, facts);
     abort.stop();
 
-    const result = this.props.results.build({
+    const result = this.props.resultBuilder.build({
       outcome,
       facts,
       elapsedMs: Date.now() - startedAt,
@@ -109,13 +108,13 @@ export class AgentTaskRun implements TaskRun {
     facts: SessionFacts,
   ): Promise<WorkOutcome> {
     try {
-      await this.props.claudeVersion.assertSupported(start.claudePath);
+      await this.props.versionCheck.assertSupported(start.claudePath);
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
       }
 
       const messages = this.props.query({
-        prompt: this.props.prompts.prompt(start),
+        prompt: this.props.taskPrompt.prompt(start),
         options: this.options(start, abort),
       });
       for await (const message of messages) {
@@ -124,7 +123,7 @@ export class AgentTaskRun implements TaskRun {
         }
 
         this.observe(message, facts);
-        const summary = this.props.messages.summary(message);
+        const summary = this.props.translator.summary(message);
         if (summary !== null) {
           return { kind: 'finished', summary };
         }
@@ -147,7 +146,7 @@ export class AgentTaskRun implements TaskRun {
   }
 
   private observe(message: SDKMessage, facts: SessionFacts): void {
-    const session = this.props.messages.session(message);
+    const session = this.props.translator.session(message);
     if (session !== null) {
       facts.sessionId = session.sessionId;
       facts.pluginErrors = session.pluginErrors;
@@ -155,6 +154,13 @@ export class AgentTaskRun implements TaskRun {
     }
   }
 
+  /**
+   * The options the query runs with. The task's folder is a fresh worktree of a
+   * repository the bench owner cloned, holding only committed files and so no
+   * `settings.local.json`, or an empty scratch folder. Only the bench owner can
+   * queue tasks, so the project settings loaded here are the same ones the owner
+   * gets running `claude` in that repository.
+   */
   private options(start: StartLine, abort: RunAbort): Options {
     const options: Options = {
       abortController: abort.controller,
@@ -163,7 +169,7 @@ export class AgentTaskRun implements TaskRun {
       systemPrompt: {
         type: 'preset',
         preset: 'claude_code',
-        append: this.props.prompts.instructions(),
+        append: this.props.taskPrompt.instructions(),
       },
       pathToClaudeCodeExecutable: start.claudePath,
       cwd: start.cwd,

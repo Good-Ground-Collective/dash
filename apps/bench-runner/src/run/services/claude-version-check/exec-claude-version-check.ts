@@ -20,22 +20,22 @@ const execClaudeVersionCheckPropsSchema = z.object({
     .int()
     .positive()
     .describe('How long claude may take to print its version.'),
-  output: z
+  commandRunner: z
     .custom<CommandRunner>()
-    .optional()
+    .default(() => new ExecFileCommandRunner())
     .describe('Runs the version command; defaults to running the real binary.'),
 });
 
 export class ExecClaudeVersionCheck implements ClaudeVersionCheck {
   private readonly minimum: string;
   private readonly timeoutMs: number;
-  private readonly output: CommandRunner;
+  private readonly commandRunner: CommandRunner;
 
   constructor(props: z.input<typeof execClaudeVersionCheckPropsSchema>) {
     const valid = execClaudeVersionCheckPropsSchema.parse(props);
     this.minimum = valid.minimum;
     this.timeoutMs = valid.timeoutMs;
-    this.output = valid.output ?? new ExecFileCommandRunner();
+    this.commandRunner = valid.commandRunner;
   }
 
   async assertSupported(claudePath: string): Promise<void> {
@@ -47,8 +47,9 @@ export class ExecClaudeVersionCheck implements ClaudeVersionCheck {
 
   private async read(claudePath: string): Promise<string> {
     let printed: string;
+
     try {
-      printed = await this.output.run(
+      printed = await this.commandRunner.run(
         claudePath,
         ['--version'],
         this.timeoutMs,
@@ -59,6 +60,7 @@ export class ExecClaudeVersionCheck implements ClaudeVersionCheck {
         detail: error instanceof Error ? error.message : 'it did not run',
       });
     }
+
     const found = /\d+\.\d+\.\d+/.exec(printed)?.[0];
     if (found === undefined) {
       throw new ClaudeVersionUnreadableError({
@@ -66,6 +68,7 @@ export class ExecClaudeVersionCheck implements ClaudeVersionCheck {
         detail: `no version in "${printed.trim()}"`,
       });
     }
+
     return found;
   }
 

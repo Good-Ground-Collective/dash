@@ -1,6 +1,6 @@
-const maxTimerDelayMs = 2_147_483_647;
+import type { AbortReason } from '#src/run/definitions/abort-reason/abort-reason.ts';
 
-export type AbortReason = 'cancelled' | 'timed_out';
+const maxTimerDelayMs = 2_147_483_647;
 
 /** One abort controller with the reason it fired, a time limit and a promise that settles on abort. */
 export class RunAbort {

@@ -8,7 +8,7 @@ const fixedOutputPropsSchema = z.object({
   text: z.union([z.string(), z.instanceof(Error)]),
 });
 
-class FixedOutput implements CommandRunner {
+class FixedCommandRunner implements CommandRunner {
   readonly commands: { command: string; args: readonly string[] }[] = [];
   private readonly text: string | Error;
 
@@ -27,7 +27,7 @@ class FixedOutput implements CommandRunner {
     return new ExecClaudeVersionCheck({
       minimum: '2.1.326',
       timeoutMs: 1000,
-      output: this,
+      commandRunner: this,
     });
   }
 }
@@ -36,7 +36,7 @@ describe('ExecClaudeVersionCheck', () => {
   it.each(['2.1.326 (Claude Code)\n', '2.1.327', '3.0.0', '2.2.0 beta'])(
     'accepts %j',
     async (printed) => {
-      const output = new FixedOutput({ text: printed });
+      const output = new FixedCommandRunner({ text: printed });
 
       await expect(
         output.version().assertSupported('/bin/claude'),
@@ -53,7 +53,7 @@ describe('ExecClaudeVersionCheck', () => {
     ['2.0.400', '2.0.400'],
   ])('rejects %j naming both versions', async (printed, found) => {
     await expect(
-      new FixedOutput({ text: printed })
+      new FixedCommandRunner({ text: printed })
         .version()
         .assertSupported('/bin/claude'),
     ).rejects.toThrow(`claude ${found} is older than 2.1.326`);
@@ -61,7 +61,7 @@ describe('ExecClaudeVersionCheck', () => {
 
   it('rejects output with no version', async () => {
     await expect(
-      new FixedOutput({ text: 'hello' })
+      new FixedCommandRunner({ text: 'hello' })
         .version()
         .assertSupported('/bin/claude'),
     ).rejects.toThrow('no version in "hello"');
@@ -69,7 +69,7 @@ describe('ExecClaudeVersionCheck', () => {
 
   it('rejects when claude cannot run', async () => {
     await expect(
-      new FixedOutput({ text: new Error('ENOENT') })
+      new FixedCommandRunner({ text: new Error('ENOENT') })
         .version()
         .assertSupported('/x'),
     ).rejects.toThrow('Could not read the version of /x: ENOENT');

@@ -11,10 +11,10 @@ describe('AgentTaskRun construction', () => {
       reader: { next: () => Promise.resolve(null), close: () => undefined },
       writer: { write: () => undefined, diagnostic: () => undefined },
       query: query.query,
-      claudeVersion: { assertSupported: () => Promise.resolve() },
-      messages: { session: () => null, summary: () => null },
-      prompts: { prompt: () => '', instructions: () => '' },
-      results: {
+      versionCheck: { assertSupported: () => Promise.resolve() },
+      translator: { session: () => null, summary: () => null },
+      taskPrompt: { prompt: () => '', instructions: () => '' },
+      resultBuilder: {
         build: () =>
           resultLineSchema.parse({
             type: 'result',

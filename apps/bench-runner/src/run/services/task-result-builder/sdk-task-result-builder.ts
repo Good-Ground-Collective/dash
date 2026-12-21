@@ -1,11 +1,9 @@
 import { z } from 'zod';
 
 import type { ResultLine } from '#src/protocol/contracts/result-line.schema.ts';
-import type {
-  SessionFacts,
-  WorkOutcome,
-} from '#src/run/definitions/work-outcome/work-outcome.ts';
-import type { SdkResultSummary } from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
+import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
+import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
+import type { WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
 import type { TaskResultBuilder } from '#src/run/services/task-result-builder/task-result-builder.ts';
 
 const sdkTaskResultBuilderPropsSchema = z.object({
@@ -30,14 +28,17 @@ export class SdkTaskResultBuilder implements TaskResultBuilder {
     elapsedMs: number;
   }): ResultLine {
     const { outcome, facts, elapsedMs } = props;
+
     const base = {
       type: 'result' as const,
       sessionId: facts.sessionId,
       durationMs: elapsedMs,
     };
+
     if (outcome.kind === 'aborted') {
       return { ...base, outcome: outcome.reason, errors: [] };
     }
+
     if (outcome.kind === 'failed') {
       return {
         ...base,
@@ -46,6 +47,7 @@ export class SdkTaskResultBuilder implements TaskResultBuilder {
         errors: outcome.errors,
       };
     }
+
     if (outcome.summary === null) {
       return {
         ...base,
@@ -57,6 +59,7 @@ export class SdkTaskResultBuilder implements TaskResultBuilder {
         ],
       };
     }
+
     return this.fromSummary(base, outcome.summary, facts);
   }
 

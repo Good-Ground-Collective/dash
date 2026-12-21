@@ -16,13 +16,13 @@ const taskRun = new AgentTaskRun({
     stderr: process.stderr,
   }),
   query,
-  claudeVersion: new ExecClaudeVersionCheck({
+  versionCheck: new ExecClaudeVersionCheck({
     minimum: runnerConfig.minimumClaudeVersion,
     timeoutMs: runnerConfig.claudeVersionTimeoutMs,
   }),
-  messages: new AgentSdkMessageTranslator(),
-  prompts: new ResearchTaskPrompt(),
-  results: new SdkTaskResultBuilder({
+  translator: new AgentSdkMessageTranslator(),
+  taskPrompt: new ResearchTaskPrompt(),
+  resultBuilder: new SdkTaskResultBuilder({
     answerLimitBytes: runnerConfig.answerLimitBytes,
   }),
   runnerVersion: runnerConfig.runnerVersion,

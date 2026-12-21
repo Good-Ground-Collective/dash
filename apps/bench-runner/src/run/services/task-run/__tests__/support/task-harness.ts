@@ -25,7 +25,7 @@ export class TaskHarness {
 
   constructor(props: {
     query: ScriptedQuery;
-    claudeVersion?: ClaudeVersionCheck;
+    versionCheck?: ClaudeVersionCheck;
   }) {
     const stdout = new PassThrough();
     const stderr = new PassThrough();
@@ -39,12 +39,12 @@ export class TaskHarness {
       reader: new ReadlineLineReader({ input: this.stdin }),
       writer: new StreamLineWriter({ stdout, stderr }),
       query: props.query.query,
-      claudeVersion: props.claudeVersion ?? {
+      versionCheck: props.versionCheck ?? {
         assertSupported: () => Promise.resolve(),
       },
-      messages: new AgentSdkMessageTranslator(),
-      prompts: new ResearchTaskPrompt(),
-      results: new SdkTaskResultBuilder({
+      translator: new AgentSdkMessageTranslator(),
+      taskPrompt: new ResearchTaskPrompt(),
+      resultBuilder: new SdkTaskResultBuilder({
         answerLimitBytes: runnerConfig.answerLimitBytes,
       }),
       runnerVersion: runnerConfig.runnerVersion,

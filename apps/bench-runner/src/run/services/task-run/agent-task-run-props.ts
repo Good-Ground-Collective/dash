@@ -16,16 +16,16 @@ export const agentTaskRunPropsSchema = z.object({
   query: z
     .custom<AgentQuery>()
     .describe('The Agent SDK query the research runs on.'),
-  claudeVersion: z
+  versionCheck: z
     .custom<ClaudeVersionCheck>()
     .describe('Refuses a claude older than the SDK supports.'),
-  messages: z
+  translator: z
     .custom<SdkMessageTranslator>()
     .describe('Turns SDK messages into protocol lines and summaries.'),
-  prompts: z
+  taskPrompt: z
     .custom<TaskPrompt>()
     .describe('Writes the prompt and instructions.'),
-  results: z
+  resultBuilder: z
     .custom<TaskResultBuilder>()
     .describe('Builds the one result line.'),
   runnerVersion: z.string().min(1).describe('The version of this runner.'),

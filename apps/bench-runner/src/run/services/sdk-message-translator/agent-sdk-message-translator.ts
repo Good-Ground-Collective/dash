@@ -1,10 +1,8 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 
 import type { SessionLine } from '#src/protocol/contracts/session-line.schema.ts';
-import type {
-  SdkMessageTranslator,
-  SdkResultSummary,
-} from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
+import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
+import type { SdkMessageTranslator } from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
 
 export class AgentSdkMessageTranslator implements SdkMessageTranslator {
   session(message: SDKMessage): SessionLine | null {
