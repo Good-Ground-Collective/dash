@@ -294,7 +294,11 @@ export class MissionControlHttpModules {
         verdicts: this.questions.artifactVerdicts,
       }),
       memory: this.memory,
-      tasks: TasksModule.on({ database: this.database }),
+      tasks: TasksModule.on({
+        database: this.database,
+        auth: this.auth,
+        liveEvents: this.liveEvents,
+      }),
     });
   }
 

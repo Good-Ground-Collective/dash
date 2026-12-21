@@ -1,0 +1,125 @@
+import { z } from 'zod';
+
+import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
+import {
+  taskOriginSchema,
+  taskStateSchema,
+  threadScopeKindSchema,
+  threadStatusSchema,
+} from '#src/tasks/definitions/task-states/task-states.ts';
+
+const timestampSchema = z.iso.datetime({ offset: true });
+
+export const createTaskBodySchema = z.object({
+  question: taskQuestionSchema.describe(
+    'What to research: 1 to 4,000 characters after trimming.',
+  ),
+  benchId: z
+    .uuid()
+    .optional()
+    .describe(
+      "The bench to run it on, as its service account id. The person's default bench when left out.",
+    ),
+});
+
+export type CreateTaskBody = z.infer<typeof createTaskBodySchema>;
+
+export const threadParamsSchema = z.object({ threadId: z.uuid() });
+
+export const taskParamsSchema = z.object({ taskId: z.uuid() });
+
+export const threadListQuerySchema = z.object({
+  status: threadStatusSchema.optional(),
+});
+
+export const threadSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  status: threadStatusSchema,
+  scopeKind: threadScopeKindSchema.nullable(),
+  scopeId: z.string().nullable(),
+  ticketRef: z.string().nullable(),
+  repository: z.string().nullable(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  answeredAt: timestampSchema.nullable(),
+});
+
+export type ThreadView = z.infer<typeof threadSchema>;
+
+export const taskViewSchema = z.object({
+  id: z.uuid(),
+  threadId: z.uuid(),
+  parentTaskId: z.uuid().nullable(),
+  origin: taskOriginSchema,
+  benchId: z.uuid().nullable(),
+  benchName: z.string(),
+  kind: z.string(),
+  question: z.string(),
+  repository: z.string().nullable(),
+  state: taskStateSchema,
+  failureReason: z.string().nullable(),
+  failureMessage: z.string().nullable(),
+  queuedAt: timestampSchema,
+  startedAt: timestampSchema.nullable(),
+  endedAt: timestampSchema.nullable(),
+  cancelRequestedAt: timestampSchema.nullable(),
+  resultArtifactId: z.string().nullable(),
+  resultArtifactVersion: z.int().nullable(),
+  answer: z.string().nullable(),
+  costUsd: z.number().nullable(),
+  numTurns: z.int().nullable(),
+});
+
+export type TaskView = z.infer<typeof taskViewSchema>;
+
+export const createdTaskSchema = z.object({
+  thread: threadSchema,
+  task: taskViewSchema,
+});
+
+export const threadSummarySchema = threadSchema.extend({
+  latestTask: taskViewSchema.nullable(),
+});
+
+export const threadListSchema = z.object({
+  threads: z.array(threadSummarySchema),
+});
+
+export const threadDetailSchema = z.object({
+  thread: threadSchema,
+  tasks: z.array(taskViewSchema),
+});
+
+export const retryTaskBodySchema = z
+  .object({ benchId: z.uuid().optional() })
+  .nullish()
+  .describe('Optional: a retry may be sent with no body at all.');
+
+export const taskSettingsSchema = z.object({
+  defaultBenchId: z.uuid().nullable(),
+});
+
+export type TaskSettingsView = z.infer<typeof taskSettingsSchema>;
+
+export const taskBenchSchema = z.object({
+  benchId: z.uuid().describe("The bench's service account id."),
+  name: z.string(),
+  online: z
+    .boolean()
+    .describe('Whether Mission Control heard from the bench recently.'),
+  allowed: z.boolean().describe('Whether the bench holds `bench:tasks`.'),
+  ready: z
+    .boolean()
+    .describe("Whether the bench's daemon says it can run tasks."),
+  reason: z
+    .string()
+    .nullable()
+    .describe('Why the bench cannot run tasks, when it cannot.'),
+});
+
+export type TaskBenchView = z.infer<typeof taskBenchSchema>;
+
+export const taskBenchesSchema = z.object({
+  benches: z.array(taskBenchSchema),
+});

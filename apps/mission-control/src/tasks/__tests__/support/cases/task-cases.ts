@@ -11,6 +11,7 @@ import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 export class TaskCases {
   static define(world: () => TaskWorld): void {
     TaskCases.listsTasksAndLatestDone(world);
+    TaskCases.findsLatestTaskPerThread(world);
     TaskCases.keepsTasksApart(world);
     TaskCases.keepsTasksWhenBenchIsRemoved(world);
     TaskCases.deletesTasksWithTheirOwner(world);
@@ -60,6 +61,42 @@ export class TaskCases {
       const tasks = await world().tasks.listForThread(thread.id);
       expect(tasks.map((task) => task.id)).toEqual([first.id, second.id]);
       expect((await world().tasks.latestDone(thread.id))?.id).toBe(second.id);
+    });
+  }
+
+  private static findsLatestTaskPerThread(world: () => TaskWorld): void {
+    it('finds the latest queued task of each thread, and none for a thread with no tasks', async () => {
+      const [busy, quiet, empty] = await Promise.all(
+        [0, 1, 2].map((offset) =>
+          world().threads.insert({
+            thread: TaskFixtures.thread(),
+            now: TaskFixtures.after(offset),
+          }),
+        ),
+      );
+      if (busy === undefined || quiet === undefined || empty === undefined) {
+        throw new Error('threads were not stored');
+      }
+      await world().tasks.insert(
+        TaskFixtures.task(busy.id, { queuedAt: TaskFixtures.after(0) }),
+      );
+      const busyLatest = await world().tasks.insert(
+        TaskFixtures.task(busy.id, { queuedAt: TaskFixtures.after(100) }),
+      );
+      const quietOnly = await world().tasks.insert(
+        TaskFixtures.task(quiet.id, { queuedAt: TaskFixtures.after(50) }),
+      );
+
+      const latest = await world().tasks.latestForThreads([
+        busy.id,
+        quiet.id,
+        empty.id,
+      ]);
+
+      expect(latest.get(busy.id)?.id).toBe(busyLatest.id);
+      expect(latest.get(quiet.id)?.id).toBe(quietOnly.id);
+      expect(latest.has(empty.id)).toBe(false);
+      expect((await world().tasks.latestForThreads([])).size).toBe(0);
     });
   }
 
