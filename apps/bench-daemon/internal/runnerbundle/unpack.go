@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 )
@@ -33,4 +34,20 @@ func (s *Source) unpackedMatches() bool {
 		return false
 	}
 	return sha256.Sum256(content) == s.sum
+}
+
+func removeOtherRunners(runnerDir, keep string) error {
+	entries, err := os.ReadDir(runnerDir)
+	if err != nil {
+		return fmt.Errorf("list unpacked runners in %s: %w", runnerDir, err)
+	}
+	for _, entry := range entries {
+		if entry.Name() == keep {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(runnerDir, entry.Name())); err != nil {
+			return fmt.Errorf("remove old unpacked runner %s: %w", entry.Name(), err)
+		}
+	}
+	return nil
 }

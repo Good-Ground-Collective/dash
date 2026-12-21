@@ -228,6 +228,12 @@ jobs:
 
       - run: go test ./...
 
+      - name: Vet and test the embedded runner build
+        run: |
+          printf 'process.exit(0);\n' > internal/runnerbundle/runner.mjs
+          go vet -tags runnerbundle ./internal/runnerbundle/...
+          go test -tags runnerbundle ./internal/runnerbundle/...
+
   tofu:
     runs-on: ubuntu-latest
     timeout-minutes: 10

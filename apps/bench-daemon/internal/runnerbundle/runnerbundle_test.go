@@ -227,3 +227,39 @@ func TestNewSourceNeedsANodeLocatorAndAStateFolder(t *testing.T) {
 		})
 	}
 }
+
+func TestNewSourceRemovesRunnersOfEarlierBundles(t *testing.T) {
+	stateDir := t.TempDir()
+	oldFolder := filepath.Join(stateDir, "runner", "0123456789abcdef")
+	if err := os.MkdirAll(oldFolder, 0o700); err != nil {
+		t.Fatalf("make old runner folder: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(oldFolder, "runner.mjs"), []byte("old"), 0o600); err != nil {
+		t.Fatalf("write old runner: %v", err)
+	}
+	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, Node: fixedNode{path: "/n/node"}})
+	if err != nil {
+		t.Fatalf("newSource() failed: %v", err)
+	}
+
+	_, script, err := source.Command(context.Background())
+
+	if err != nil {
+		t.Fatalf("Command() failed: %v", err)
+	}
+	want := unpackedPath(stateDir, fixtureBundle)
+	if script != want {
+		t.Errorf("Command() script = %q, want %q", script, want)
+	}
+	entries, err := os.ReadDir(filepath.Join(stateDir, "runner"))
+	if err != nil {
+		t.Fatalf("read runner folder: %v", err)
+	}
+	var got []string
+	for _, entry := range entries {
+		got = append(got, entry.Name())
+	}
+	if diff := cmp.Diff([]string{filepath.Base(filepath.Dir(want))}, got); diff != "" {
+		t.Errorf("runner folders (-want +got):\n%s", diff)
+	}
+}

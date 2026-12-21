@@ -112,5 +112,8 @@ func newSource(bundle []byte, options Options) (*Source, error) {
 	if err := s.ensureUnpacked(); err != nil {
 		return nil, err
 	}
+	if err := removeOtherRunners(filepath.Join(options.StateDir, "runner"), folder); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
