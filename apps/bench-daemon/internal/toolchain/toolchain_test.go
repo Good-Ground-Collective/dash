@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
@@ -28,6 +29,8 @@ func (f fakeRunner) Locate(program string) (string, error) {
 	}
 	return "", errNotFound
 }
+
+func (f fakeRunner) WithDirs(...string) toolchain.Runner { return f }
 
 func (f fakeRunner) Run(_ context.Context, program string, _ ...string) (string, error) {
 	if printed, ok := f.versions[program]; ok {
@@ -167,5 +170,50 @@ func TestRecheckIsNeverReadyWithTasksOff(t *testing.T) {
 
 	if got.Ready || !strings.Contains(got.Reason, "--no-tasks") {
 		t.Errorf("Recheck() = ready %v, reason %q, want not ready and mention of --no-tasks", got.Ready, got.Reason)
+	}
+}
+
+// scriptTool writes an executable shell script named name in dir.
+func scriptTool(t *testing.T, dir, name, script string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestRecheckRunsEveryToolWithTheRecordedDirectoriesFirstOnPath(t *testing.T) {
+	nodeDir, claudeDir, gitDir := t.TempDir(), t.TempDir(), t.TempDir()
+	node := scriptTool(t, nodeDir, "node", `echo v24.15.0`)
+	// Like an npm-installed claude, it works only when node is found on PATH.
+	claude := scriptTool(t, claudeDir, "claude", `[ "$(command -v node)" = "`+node+`" ] || exit 1
+echo "2.1.0 (Claude Code)"`)
+	git := scriptTool(t, gitDir, "git", `echo git version 2.50.1`)
+	record := toolchain.Record{
+		Tasks:  true,
+		Node:   toolchain.Tool{Path: node},
+		Claude: toolchain.Tool{Path: claude},
+		Git:    toolchain.Tool{Path: git},
+	}
+
+	got := toolchain.Recheck(t.Context(), harness.ExecRunner{Path: "/usr/bin:/bin"}, record)
+
+	if !got.Ready {
+		t.Errorf("Recheck() = ready %v, reason %q, want ready with node only in its recorded directory", got.Ready, got.Reason)
+	}
+}
+
+func TestRecordDirsAreNodeClaudeAndGitDirectoriesWithoutRepeats(t *testing.T) {
+	record := toolchain.Record{
+		Node:   toolchain.Tool{Path: "/n/bin/node"},
+		Claude: toolchain.Tool{Path: "/n/bin/claude"},
+		Git:    toolchain.Tool{Path: "/usr/bin/git"},
+	}
+
+	got := record.Dirs()
+
+	if diff := cmp.Diff([]string{"/n/bin", "/usr/bin"}, got); diff != "" {
+		t.Errorf("Dirs() mismatch (-want +got):\n%s", diff)
 	}
 }

@@ -283,3 +283,17 @@ func TestExecRunnerReportsAnAbsolutePathThatIsGone(t *testing.T) {
 		t.Errorf("Run(missing absolute path) error = %v, want %v", err, harness.ErrNotInstalled)
 	}
 }
+
+func TestExecRunnerWithDirsPutsThemFirstOnTheChildsPath(t *testing.T) {
+	dir, extra := t.TempDir(), t.TempDir()
+	writeProgram(t, dir, "tool", `echo "$PATH"`)
+
+	got, err := harness.ExecRunner{Path: "/usr/bin", Dirs: []string{"/last"}}.WithDirs(extra).Run(t.Context(), filepath.Join(dir, "tool"))
+	if err != nil {
+		t.Fatalf("Run() failed: %v", err)
+	}
+
+	if want := extra + ":/usr/bin:/last\n"; got != want {
+		t.Errorf("child PATH = %q, want %q", got, want)
+	}
+}

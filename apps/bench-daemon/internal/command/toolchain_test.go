@@ -28,6 +28,8 @@ func (f fakeTools) Locate(program string) (string, error) {
 	return "", errNoSuchTool
 }
 
+func (f fakeTools) WithDirs(...string) toolchain.Runner { return f }
+
 func (f fakeTools) Run(_ context.Context, program string, _ ...string) (string, error) {
 	if printed, ok := f.versions[program]; ok {
 		return printed, nil
@@ -119,6 +121,12 @@ func TestInstallFailsNamingEachMissingToolBeforeInstalling(t *testing.T) {
 			t.Errorf("Execute(install) error = %q, want it to contain %q", err, want)
 		}
 	}
+	combined := b.out.String() + err.Error()
+	for _, tool := range []string{"Node is missing", "Claude is missing"} {
+		if got := strings.Count(combined, tool); got != 1 {
+			t.Errorf("install output and error name %q %d times, want once: %q", tool, got, combined)
+		}
+	}
 	if b.daemon.Service.Installed() || len(b.services.Commands()) != 0 {
 		t.Errorf("install touched the service: installed=%v commands=%q", b.daemon.Service.Installed(), b.services.Commands())
 	}
@@ -138,6 +146,12 @@ func TestInstallFailsForOldNodeAndGitNamingTheVersions(t *testing.T) {
 	if !errors.Is(err, command.ErrToolchain) || !strings.Contains(err.Error(), "Node 18.20.1 is too old") || !strings.Contains(err.Error(), "Git 2.16.0 is too old") {
 		t.Errorf("Execute(install) error = %v, want both old versions named", err)
 	}
+	combined := b.out.String() + err.Error()
+	for _, tool := range []string{"Node 18.20.1 is too old", "Git 2.16.0 is too old"} {
+		if got := strings.Count(combined, tool); got != 1 {
+			t.Errorf("install output and error name %q %d times, want once: %q", tool, got, combined)
+		}
+	}
 }
 
 func TestInstallDryRunReportsMissingToolsAndWritesNothing(t *testing.T) {
@@ -148,8 +162,8 @@ func TestInstallDryRunReportsMissingToolsAndWritesNothing(t *testing.T) {
 	if !errors.Is(err, command.ErrToolchain) {
 		t.Errorf("Execute(install --dry-run) error = %v, want %v", err, command.ErrToolchain)
 	}
-	if !strings.Contains(b.out.String(), "Node is missing") {
-		t.Errorf("dry run output = %q, want it to report the missing Node", b.out.String())
+	if combined := b.out.String() + err.Error(); strings.Count(combined, "Node is missing") != 1 {
+		t.Errorf("dry run output = %q, want it to report the missing Node exactly once", combined)
 	}
 }
 

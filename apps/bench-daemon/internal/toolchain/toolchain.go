@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +35,24 @@ type Record struct {
 	Claude    Tool      `json:"claude,omitzero"`
 	Git       Tool      `json:"git,omitzero"`
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
+}
+
+// Dirs are the directories of the recorded node, claude and git, in that order
+// and without repeats. A program run for the bench, such as an npm-installed
+// claude whose first line is `#!/usr/bin/env node`, needs them first on its
+// PATH, because the service's own PATH lacks nvm, fnm and volta.
+func (r Record) Dirs() []string {
+	var dirs []string
+	for _, path := range []string{r.Node.Path, r.Claude.Path, r.Git.Path} {
+		if path == "" {
+			continue
+		}
+		dir := filepath.Dir(path)
+		if !slices.Contains(dirs, dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	return dirs
 }
 
 // Status is whether the bench can run tasks right now. Reason is a sentence
@@ -60,6 +80,10 @@ type Runner interface {
 	// Run runs the program, which may be an absolute path, and answers what it
 	// printed.
 	Run(ctx context.Context, program string, args ...string) (string, error)
+
+	// WithDirs answers a Runner that searches dirs before any directory this
+	// one searches, and puts them first on the PATH of what it runs.
+	WithDirs(dirs ...string) Runner
 }
 
 type minimum struct {
@@ -158,6 +182,7 @@ func Recheck(ctx context.Context, runner Runner, record Record) Status {
 		return Status{Reason: "Tasks are turned off on this bench (installed with --no-tasks)", Record: record}
 	}
 
+	runner = runner.WithDirs(record.Dirs()...)
 	current := record
 	var reasons []string
 	for _, need := range requirements() {

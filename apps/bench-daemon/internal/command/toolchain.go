@@ -57,8 +57,5 @@ func (d *Daemon) toolchainError(installer *service.Installer, problems []toolcha
 	if installer.Definition.RequiresRoot() {
 		messages = append(messages, headlessToolchainHint)
 	}
-	for _, message := range messages {
-		d.say("%s", message)
-	}
 	return fmt.Errorf("%w: %s", ErrToolchain, strings.Join(messages, "; "))
 }

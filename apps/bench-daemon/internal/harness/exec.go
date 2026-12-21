@@ -8,8 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
 const (
@@ -44,6 +47,13 @@ func UserInstallDirs(home string) []string {
 		"/opt/homebrew/bin",
 		"/usr/local/bin",
 	}
+}
+
+// WithDirs answers a runner that searches dirs before the directories this one
+// searches, and so puts them first on the PATH of what it runs.
+func (r ExecRunner) WithDirs(dirs ...string) toolchain.Runner {
+	first := append(slices.Clone(dirs), filepath.SplitList(r.Path)...)
+	return ExecRunner{Path: strings.Join(first, string(os.PathListSeparator)), Dirs: r.Dirs}
 }
 
 // Locate finds program in the directories Run searches and answers its path,
