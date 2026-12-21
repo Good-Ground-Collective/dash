@@ -188,7 +188,7 @@ export class TaskThreadRoutes {
         const task = await this.queue.retry({
           ownerUserId: await this.owner.of(request),
           taskId: request.params.taskId,
-          ...request.body,
+          benchId: request.body?.benchId,
         });
         return reply.code(201).send(TaskPresenter.task(task));
       },

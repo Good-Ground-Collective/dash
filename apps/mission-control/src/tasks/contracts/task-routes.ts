@@ -91,7 +91,10 @@ export const threadDetailSchema = z.object({
   tasks: z.array(taskViewSchema),
 });
 
-export const retryTaskBodySchema = z.object({ benchId: z.uuid().optional() });
+export const retryTaskBodySchema = z
+  .object({ benchId: z.uuid().optional() })
+  .nullish()
+  .describe('Optional: a retry may be sent with no body at all.');
 
 export const taskSettingsSchema = z.object({
   defaultBenchId: z.uuid().nullable(),

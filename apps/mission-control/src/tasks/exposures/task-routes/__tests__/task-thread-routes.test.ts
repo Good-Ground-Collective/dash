@@ -240,3 +240,88 @@ describe('the task routes', () => {
     }
   });
 });
+
+describe('retrying with no body', () => {
+  it('retries a cancelled task when the POST carries no payload', async () => {
+    const { threadId, taskId } = await harness.startedTask({
+      question,
+      benchId: deskId,
+    });
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${taskId}/cancel`,
+    });
+
+    const retried = await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${taskId}/retry`,
+    });
+
+    expect(retried.statusCode).toBe(201);
+    expect(retried.body).toMatchObject({ origin: 'retry', threadId, question });
+  });
+
+  it('still honours a benchId sent in the body', async () => {
+    const { taskId } = await harness.startedTask({
+      question,
+      benchId: deskId,
+    });
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${taskId}/cancel`,
+    });
+    const otherId = await harness.pairBench({ benchId: 'laptop' });
+
+    const retried = await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${taskId}/retry`,
+      payload: { benchId: otherId },
+    });
+
+    expect(retried.statusCode).toBe(201);
+    expect(retried.body).toMatchObject({ benchId: otherId });
+  });
+});
+
+describe('the live events of the task routes', () => {
+  it('tells Ada, and not Grace, of a new task and of her thread being answered', async () => {
+    const { threadId, taskId } = await harness.startedTask({
+      question,
+      benchId: deskId,
+    });
+    const ada = { kind: 'person', userId: harness.ownerId() };
+
+    expect(harness.eventsOf('task.updated')).toEqual([
+      {
+        type: 'task.updated',
+        audience: ada,
+        data: { taskId, threadId, state: 'queued' },
+      },
+    ]);
+    expect(harness.eventsOf('task.thread-updated')).toEqual([
+      {
+        type: 'task.thread-updated',
+        audience: ada,
+        data: { threadId, status: 'open', objectiveId: null },
+      },
+    ]);
+
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/threads/${threadId}/answered`,
+    });
+
+    expect(harness.eventsOf('task.thread-updated')).toContainEqual({
+      type: 'task.thread-updated',
+      audience: ada,
+      data: { threadId, status: 'answered', objectiveId: null },
+    });
+    expect(
+      harness.published.filter(
+        (event) =>
+          event.audience.kind === 'person' &&
+          event.audience.userId === harness.otherId(),
+      ),
+    ).toEqual([]);
+  });
+});
