@@ -72,7 +72,7 @@ export class DrizzleTaskRepository implements TaskRepository {
 
   constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
     this.database = drizzleTaskRepositoryPropsSchema.parse(props).database;
-    this.claims = new TaskClaims(this.database);
+    this.claims = new TaskClaims({ database: this.database });
   }
 
   async insert(task: NewTask): Promise<Task> {

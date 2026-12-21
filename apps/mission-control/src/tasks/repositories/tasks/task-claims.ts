@@ -1,4 +1,5 @@
 import { and, count, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -13,14 +14,18 @@ import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.t
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
+const taskClaimsPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
 /**
  * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
  */
 export class TaskClaims {
   private readonly database: Database;
 
-  constructor(database: Database) {
-    this.database = database;
+  constructor(props: z.input<typeof taskClaimsPropsSchema>) {
+    this.database = taskClaimsPropsSchema.parse(props).database;
   }
 
   /**
