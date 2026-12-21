@@ -156,4 +156,26 @@ describe('FileHeartbeatHook in a task session', () => {
   it('sends none without it', async () => {
     expect((await handle(state.config))?.payload.taskId).toBeUndefined();
   });
+
+  it('writes no heartbeat for a permission_prompt notification, since the task runtime routes the ask', async () => {
+    const config = HooksConfig.fromEnvironment({
+      DASH_TASK_ID: 'task-1',
+      DASH_STATE_DIR: state.directory,
+      AGENTIC_STATE_DIR: state.config.mailboxRoot,
+    });
+
+    const heartbeat = await new FileHeartbeatHook({ config }).handle({
+      command: 'notification',
+      harness: 'claude-code',
+      stdin: JSON.stringify(
+        RecordedPayloads.for('notification', {
+          cwd: state.directory,
+          transcriptPath: 'unused',
+        }),
+      ),
+      now: new Date('2026-11-27T09:30:00Z'),
+    });
+
+    expect(heartbeat).toBeUndefined();
+  });
 });

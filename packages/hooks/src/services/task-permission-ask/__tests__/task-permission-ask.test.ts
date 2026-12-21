@@ -1,20 +1,21 @@
+import { mkdir } from 'node:fs/promises';
+
+import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { ZodError } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
 import { PermissionScenario } from '#src/__tests__/support/permission-scenario/permission-scenario.js';
-import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
-import * as runtime from '#src/task-runtime.js';
-import { TaskPermissionAsk } from '#src/services/task-permission-ask/task-permission-ask.js';
+import { MailboxTaskPermissionAsk } from '#src/services/task-permission-ask/task-permission-ask.js';
 import { TaskPermissionRefusedError } from '#src/services/task-permission-ask/task-permission-errors.js';
 
 let scenario: PermissionScenario;
-let subject: TaskPermissionAsk;
+let subject: MailboxTaskPermissionAsk;
 
 beforeEach(async () => {
   scenario = new PermissionScenario();
   await scenario.setUp();
-  subject = new TaskPermissionAsk({ pollIntervalMs: 20 });
+  subject = new MailboxTaskPermissionAsk({ pollIntervalMs: 20 });
 });
 
 afterEach(async () => {
@@ -23,8 +24,8 @@ afterEach(async () => {
 
 class Requests {
   static for(
-    overrides: Partial<Parameters<TaskPermissionAsk['ask']>[0]> = {},
-  ): Parameters<TaskPermissionAsk['ask']>[0] {
+    overrides: Partial<Parameters<MailboxTaskPermissionAsk['ask']>[0]> = {},
+  ): Parameters<MailboxTaskPermissionAsk['ask']>[0] {
     return {
       mailboxRoot: scenario.state.config.mailboxRoot,
       sessionId: AskScenario.SESSION,
@@ -38,7 +39,7 @@ class Requests {
   }
 }
 
-describe('TaskPermissionAsk answers', () => {
+describe('MailboxTaskPermissionAsk answers', () => {
   it('allows when Dash answers Allow once, and reports the question as waiting first', async () => {
     const waiting: string[] = [];
 
@@ -87,7 +88,7 @@ describe('TaskPermissionAsk answers', () => {
   });
 });
 
-describe('TaskPermissionAsk ending without an answer', () => {
+describe('MailboxTaskPermissionAsk ending without an answer', () => {
   it('expires at expiresAt and withdraws the question', async () => {
     const result = await subject.ask(
       Requests.for({ expiresAt: new Date(Date.now() + 150) }),
@@ -133,7 +134,70 @@ describe('TaskPermissionAsk ending without an answer', () => {
   });
 });
 
-describe('TaskPermissionAsk failures after publishing', () => {
+describe('MailboxTaskPermissionAsk refusing before it writes', () => {
+  it('names the tool call in the refusal of a lifetime that is too long', async () => {
+    await expect(
+      subject.ask(
+        Requests.for({
+          toolUseId: 'toolu_long',
+          expiresAt: new Date(Date.now() + 17 * 60_000),
+        }),
+      ),
+    ).rejects.toThrow(/toolu_long/u);
+  });
+
+  it('names the tool call in the refusal of an input that is too long to show', async () => {
+    await expect(
+      subject.ask(
+        Requests.for({
+          toolUseId: 'toolu_big',
+          input: { command: 'x'.repeat(100_000) },
+        }),
+      ),
+    ).rejects.toThrow(/toolu_big/u);
+
+    expect((await scenario.outbox()).questions).toEqual([]);
+  });
+
+  it('denies as stopped and writes nothing when the signal is already aborted', async () => {
+    const waiting: string[] = [];
+
+    const result = await subject.ask(
+      Requests.for({
+        signal: AbortSignal.abort(),
+        onWaiting: (questionId) => {
+          waiting.push(questionId);
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      decision: 'deny',
+      message: 'The task was stopped.',
+    });
+    expect(waiting).toEqual([]);
+    expect((await scenario.outbox()).questions).toEqual([]);
+  });
+
+  it('expires and writes nothing when expiresAt has passed', async () => {
+    const waiting: string[] = [];
+
+    const result = await subject.ask(
+      Requests.for({
+        expiresAt: new Date(Date.now() - 1_000),
+        onWaiting: (questionId) => {
+          waiting.push(questionId);
+        },
+      }),
+    );
+
+    expect(result).toEqual({ decision: 'expired' });
+    expect(waiting).toEqual([]);
+    expect((await scenario.outbox()).questions).toEqual([]);
+  });
+});
+
+describe('MailboxTaskPermissionAsk failures after publishing', () => {
   it('withdraws the question and rejects with the error when onWaiting throws', async () => {
     const failure = new Error('could not tell the host');
 
@@ -144,6 +208,32 @@ describe('TaskPermissionAsk failures after publishing', () => {
         }),
       ),
     ).rejects.toBe(failure);
+
+    const { questions, answers } = await scenario.outbox();
+
+    expect(answers).toHaveLength(1);
+    expect(answers[0]!.payload).toMatchObject({
+      questionId: questions[0]!.id,
+      outcome: 'withdrawn',
+      reason: 'agent',
+    });
+  });
+
+  it('withdraws the question once and rejects when the wait itself throws', async () => {
+    await expect(
+      subject.ask(
+        Requests.for({
+          onWaiting: async (questionId) => {
+            const mailbox = new SessionMailbox({
+              root: scenario.state.config.mailboxRoot,
+              sessionId: AskScenario.SESSION,
+            });
+
+            await mkdir(mailbox.answerFile(questionId), { recursive: true });
+          },
+        }),
+      ),
+    ).rejects.toThrow();
 
     const { questions, answers } = await scenario.outbox();
 
@@ -171,7 +261,7 @@ describe('TaskPermissionAsk failures after publishing', () => {
   });
 });
 
-describe('TaskPermissionAsk question', () => {
+describe('MailboxTaskPermissionAsk question', () => {
   it('is the question the PermissionRequest hook writes for the same tool call', async () => {
     await scenario.setRole('orchestrator');
     const task = await subject.ask(
@@ -215,13 +305,5 @@ describe('TaskPermissionAsk question', () => {
     expect(
       questions.find(({ id }) => id === result.questionId)!.payload.links,
     ).toEqual({ repository: 'acme/widgets', ticket: '#7' });
-  });
-});
-
-describe('the task-runtime entry', () => {
-  it('exports the two facades and the redirect text the hooks use', () => {
-    expect(runtime.TaskPermissionAsk).toBe(TaskPermissionAsk);
-    expect(runtime.TaskArtifactPublisher).toBeTypeOf('function');
-    expect(runtime.askRedirectText()).toBe(AskRedirectReason.text());
   });
 });

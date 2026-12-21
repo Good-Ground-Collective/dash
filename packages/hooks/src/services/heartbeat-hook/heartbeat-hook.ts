@@ -117,9 +117,10 @@ export class FileHeartbeatHook implements HeartbeatHook {
 
   /**
    * Whether the plan stands down for a permission ask routed to Dash from this session, which
-   * absorbs the notification. Reads the pending files only for a plan that can yield, so other
-   * events cost nothing. When they can't be read the heartbeat is written: a missed prompt is
-   * worse than a second push.
+   * absorbs the notification. In a task session (`DASH_TASK_ID` set) every such ask is routed
+   * by the task runtime, so the plan yields without reading anything. Otherwise it reads the
+   * pending files, and only for a plan that can yield, so other events cost nothing. When they
+   * can't be read the heartbeat is written: a missed prompt is worse than a second push.
    */
   private async yieldsToRoutedAsk(
     plan: HeartbeatPlan,
@@ -127,6 +128,9 @@ export class FileHeartbeatHook implements HeartbeatHook {
   ): Promise<boolean> {
     if (plan.yieldsToRoutedAsk !== true) {
       return false;
+    }
+    if (this.config.taskId !== undefined) {
+      return true;
     }
 
     try {

@@ -7,23 +7,22 @@ import { SessionMailbox } from '@good-ground-collective/agentic-communication-st
 import { z } from 'zod';
 
 import { jsonLineSchema } from '#src/contracts/json-line.js';
+import type { AnswerOutcome } from '#src/services/answer-waiter/answer-outcome.js';
 import { MailboxAnswerWaiter } from '#src/services/answer-waiter/answer-waiter.js';
-import {
-  FileMailboxWriter,
-  type MailboxWriter,
-} from '#src/services/mailbox-writer/mailbox-writer.js';
+import { FileMailboxWriter } from '#src/services/mailbox-writer/mailbox-writer.js';
 import { PermissionAnswerMapper } from '#src/services/permission-router/decision/permission-answer-mapper.js';
 import { PermissionCommandText } from '#src/services/permission-router/question/permission-command-text.js';
 import { PermissionQuestion } from '#src/services/permission-router/question/permission-question.js';
-import { toolCallInputSchema } from '#src/services/permission-router/tool-call/tool-call-input.js';
+import type { ToolCallInput } from '#src/services/permission-router/tool-call/tool-call-input.js';
 import { QuestionClosing } from '#src/services/question-closing/question-closing.js';
 import { TaskPermissionRefusedError } from '#src/services/task-permission-ask/task-permission-errors.js';
+import {
+  taskPermissionRequestSchema,
+  type TaskPermissionAskRequest,
+  type TaskPermissionResult,
+} from '#src/services/task-permission-ask/task-permission-request.js';
 
 const taskPermissionAskPropsSchema = z.object({
-  writer: z
-    .custom<MailboxWriter>()
-    .default(() => new FileMailboxWriter())
-    .describe('Where the question and its withdrawal are published.'),
   pollIntervalMs: z
     .int()
     .positive()
@@ -37,99 +36,71 @@ export type TaskPermissionAskProps = z.input<
   typeof taskPermissionAskPropsSchema
 >;
 
-const askRequestSchema = z.object({
-  mailboxRoot: z
-    .string()
-    .startsWith('/')
-    .describe("The folder holding every session's mailbox."),
-  sessionId: z.string().min(1).describe('The task session that is asking.'),
-  toolName: z.string().min(1).describe('The tool the session wants to run.'),
-  input: z
-    .record(z.string(), z.json())
-    .describe('The input of the tool call, shown to the owner.'),
-  toolUseId: z.string().min(1).describe('The tool call the question is for.'),
-  expiresAt: z
-    .date()
-    .describe(
-      'When the wait ends and the question expires. At most 16 minutes ahead.',
-    ),
-  links: z
-    .custom<NonNullable<AgentQuestion['payload']['links']>>()
-    .optional()
-    .describe('Where the question comes from, given explicitly.'),
-  cwd: z
-    .string()
-    .min(1)
-    .optional()
-    .describe('The working folder of the session. Defaults to this process.'),
-  signal: z
-    .instanceof(AbortSignal)
-    .optional()
-    .describe('Aborting it withdraws the question.'),
-  onWaiting: z
-    .custom<(questionId: string) => void | Promise<void>>()
-    .optional()
-    .describe('Called with the question ID once the question is written.'),
-});
-
-export type TaskPermissionAskRequest = z.input<typeof askRequestSchema>;
-
-/** How a permission question ended. `message` is the owner's note on a denial. */
-export interface TaskPermissionResult {
-  decision: 'allow' | 'deny' | 'expired';
-  questionId: string;
-  message?: string | undefined;
-}
-
 /** Asks the owner, in Dash, whether a task session may run one tool call. */
-export interface TaskPermissionAsker {
+export interface TaskPermissionAsk {
   ask(request: TaskPermissionAskRequest): Promise<TaskPermissionResult>;
 }
 
 /**
- * A `TaskPermissionAsker` on the session mailbox. It writes the same permission `agent.question`
+ * A `TaskPermissionAsk` on the session mailbox. It writes the same permission `agent.question`
  * the `PermissionRequest` hook writes, so Dash shows the same Allow/Deny card, and waits for the
- * answer until `expiresAt`. A call that expires or is aborted withdraws its question. Dash
- * refuses a permission question that expires more than 16 minutes after it is asked, so a longer
- * `expiresAt` is refused here, before anything is written.
+ * answer until `expiresAt`. Dash refuses a permission question that expires more than 16 minutes
+ * after it is asked, so a longer `expiresAt` is refused here, before anything is written.
+ *
+ * Nothing is written, and no `questionId` is returned, when the signal is already aborted (a
+ * `deny` with "The task was stopped.") or `expiresAt` has already passed (`expired`). A prompt
+ * still open when the signal aborts is withdrawn and answered the same `deny`; one still open at
+ * `expiresAt` is withdrawn and `expired`. If `onWaiting` or the wait throws, the question is
+ * withdrawn once and the error rethrown. On every path a failure to write the withdrawal is
+ * swallowed: it never replaces the result or the original error.
  */
-export class TaskPermissionAsk implements TaskPermissionAsker {
-  private readonly writer: MailboxWriter;
+export class MailboxTaskPermissionAsk implements TaskPermissionAsk {
+  /** The longest a permission question may live, as Mission Control enforces it. */
+  private readonly maxLifetimeMs = 16 * 60_000;
+  private readonly stoppedMessage = 'The task was stopped.';
+  private readonly writer = new FileMailboxWriter();
   private readonly pollIntervalMs: number;
   private readonly closing: QuestionClosing;
 
   constructor(props: TaskPermissionAskProps = {}) {
-    const valid = taskPermissionAskPropsSchema.parse(props);
-
-    this.writer = valid.writer;
-    this.pollIntervalMs = valid.pollIntervalMs;
-    this.closing = new QuestionClosing({ writer: valid.writer });
+    this.pollIntervalMs =
+      taskPermissionAskPropsSchema.parse(props).pollIntervalMs;
+    this.closing = new QuestionClosing({ writer: this.writer });
   }
 
   async ask(request: TaskPermissionAskRequest): Promise<TaskPermissionResult> {
-    const valid = askRequestSchema.parse(request);
+    const valid = taskPermissionRequestSchema.parse(request);
     const now = new Date();
     const waitMs = valid.expiresAt.getTime() - now.getTime();
 
-    if (waitMs > TaskPermissionAsk.MAX_LIFETIME_MS) {
+    if (waitMs > this.maxLifetimeMs) {
       throw new TaskPermissionRefusedError({
-        detail: `The question would expire in ${Math.round(waitMs / 1000)} seconds; Dash refuses a permission question that lives longer than ${TaskPermissionAsk.MAX_LIFETIME_MS / 1000} seconds.`,
+        detail: `The question for ${valid.toolUseId} would expire in ${Math.round(waitMs / 1000)} seconds; Dash refuses a permission question that lives longer than ${this.maxLifetimeMs / 1000} seconds.`,
       });
     }
+    if (valid.signal?.aborted === true) {
+      return {
+        decision: 'deny',
+        message: this.stoppedMessage,
+      };
+    }
+    if (waitMs <= 0) {
+      return { decision: 'expired' };
+    }
 
-    const call = toolCallInputSchema.parse(
-      JSON.stringify({
-        session_id: valid.sessionId,
-        tool_name: valid.toolName,
-        tool_input: valid.input,
-        cwd: valid.cwd ?? process.cwd(),
-      }),
-    );
+    const call: ToolCallInput = {
+      sessionId: valid.sessionId,
+      agentId: undefined,
+      toolName: valid.toolName,
+      toolInput: valid.input,
+      cwd: valid.cwd ?? process.cwd(),
+      reason: undefined,
+    };
     const shown = PermissionCommandText.of(call);
 
     if (!shown.fits) {
       throw new TaskPermissionRefusedError({
-        detail: `The input of ${valid.toolName} is too long to show the owner whole.`,
+        detail: `The input of ${valid.toolName} (${valid.toolUseId}) is too long to show the owner whole.`,
       });
     }
 
@@ -137,12 +108,12 @@ export class TaskPermissionAsk implements TaskPermissionAsker {
       call,
       command: shown.text,
       now,
-      waitMs: Math.max(1, waitMs),
+      waitMs,
     });
     const question =
       valid.links === undefined
         ? built
-        : TaskPermissionAsk.withLinks(built, valid.links);
+        : MailboxTaskPermissionAsk.withLinks(built, valid.links);
     const mailbox = new SessionMailbox({
       root: valid.mailboxRoot,
       sessionId: valid.sessionId,
@@ -154,42 +125,52 @@ export class TaskPermissionAsk implements TaskPermissionAsker {
 
     await this.writer.publish({ mailbox, envelope: question });
 
-    try {
-      await valid.onWaiting?.(question.id);
-    } catch (error) {
-      await this.closing
-        .withdraw({
-          mailbox,
-          questionId: question.id,
-          sessionId: valid.sessionId,
-          reason: 'agent',
-        })
-        .catch(() => undefined);
-      throw error;
-    }
+    const outcome = await this.waitForAnswer({
+      valid,
+      mailbox,
+      questionId: question.id,
+      waitMs,
+    });
 
-    return this.settle({ valid, mailbox, questionId: question.id, waitMs });
+    return this.result({ valid, mailbox, questionId: question.id, outcome });
   }
 
-  private async settle(props: {
-    valid: z.output<typeof askRequestSchema>;
+  /** Reports the question as waiting and waits for its answer. Whatever throws withdraws the question once. */
+  private async waitForAnswer(props: {
+    valid: z.output<typeof taskPermissionRequestSchema>;
     mailbox: SessionMailbox;
     questionId: string;
     waitMs: number;
-  }): Promise<TaskPermissionResult> {
+  }): Promise<AnswerOutcome> {
     const { valid, mailbox, questionId } = props;
-    const outcome = await new MailboxAnswerWaiter({
-      mailboxRoot: valid.mailboxRoot,
-      sessionId: valid.sessionId,
-      pollIntervalMs: this.pollIntervalMs,
-    }).wait({
-      questionId,
-      timeoutMs: Math.max(0, props.waitMs),
-      signal: valid.signal,
-    });
+
+    try {
+      await valid.onWaiting?.(questionId);
+
+      return await new MailboxAnswerWaiter({
+        mailboxRoot: valid.mailboxRoot,
+        sessionId: valid.sessionId,
+        pollIntervalMs: this.pollIntervalMs,
+      }).wait({ questionId, timeoutMs: props.waitMs, signal: valid.signal });
+    } catch (error) {
+      await this.withdraw({ valid, mailbox, questionId });
+      throw error;
+    }
+  }
+
+  private async result(props: {
+    valid: z.output<typeof taskPermissionRequestSchema>;
+    mailbox: SessionMailbox;
+    questionId: string;
+    outcome: AnswerOutcome;
+  }): Promise<TaskPermissionResult> {
+    const { questionId, outcome } = props;
 
     if (outcome.status === 'answered') {
-      return { questionId, ...TaskPermissionAsk.decision(outcome.content) };
+      return {
+        questionId,
+        ...MailboxTaskPermissionAsk.decision(outcome.content),
+      };
     }
     if (outcome.status === 'refused') {
       return {
@@ -199,20 +180,31 @@ export class TaskPermissionAsk implements TaskPermissionAsker {
       };
     }
 
-    await this.closing.withdraw({
-      mailbox,
-      questionId,
-      sessionId: valid.sessionId,
-      reason: 'agent',
-    });
+    await this.withdraw(props);
 
     return outcome.status === 'timed-out'
       ? { questionId, decision: 'expired' }
-      : { questionId, decision: 'deny', message: 'The task was stopped.' };
+      : {
+          questionId,
+          decision: 'deny',
+          message: this.stoppedMessage,
+        };
   }
 
-  /** The longest a permission question may live, as Mission Control enforces it. */
-  static readonly MAX_LIFETIME_MS = 16 * 60_000;
+  private async withdraw(props: {
+    valid: z.output<typeof taskPermissionRequestSchema>;
+    mailbox: SessionMailbox;
+    questionId: string;
+  }): Promise<void> {
+    await this.closing
+      .withdraw({
+        mailbox: props.mailbox,
+        questionId: props.questionId,
+        sessionId: props.valid.sessionId,
+        reason: 'agent',
+      })
+      .catch(() => undefined);
+  }
 
   private static decision(
     content: string,

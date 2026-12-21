@@ -1,18 +1,19 @@
-import { AskRedirectReason } from '#src/services/ask-redirect/ask-redirect-reason.js';
-
+export { askRedirectText } from '#src/services/ask-redirect/ask-redirect-text.js';
 export {
-  TaskArtifactPublisher,
+  MailboxTaskArtifactPublisher,
+  type TaskArtifactPublisher,
   type TaskArtifactPublisherProps,
-  type TaskDocumentRequest,
-  type TaskDocumentResult,
 } from '#src/services/task-artifact-publisher/task-artifact-publisher.js';
+export type {
+  TaskDocumentRequest,
+  TaskDocumentResult,
+} from '#src/services/task-artifact-publisher/task-document-request.js';
 export {
-  TaskPermissionAsk,
+  MailboxTaskPermissionAsk,
+  type TaskPermissionAsk,
   type TaskPermissionAskProps,
-  type TaskPermissionAskRequest,
-  type TaskPermissionResult,
 } from '#src/services/task-permission-ask/task-permission-ask.js';
-
-/** The text that redirects `AskUserQuestion` to `ask_human`, worded as the hooks word it. */
-export const askRedirectText: () => string =
-  AskRedirectReason.text.bind(AskRedirectReason);
+export type {
+  TaskPermissionAskRequest,
+  TaskPermissionResult,
+} from '#src/services/task-permission-ask/task-permission-request.js';
