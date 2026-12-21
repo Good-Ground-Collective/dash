@@ -18,7 +18,7 @@ type WriteRoute = {
   writes: RouteWriteDeclaration | undefined;
 };
 
-/** `/api/auth/` routes are never exempt from the Origin check, so the sweep leaves them out of the ORIGIN_NOT_TRUSTED test. */
+/** The part of an error response the sweep reads: its machine-readable code. */
 const errorBodySchema = z.object({ code: z.string().optional() });
 
 const skipOverride = Symbol.for('skip-override');
@@ -220,7 +220,7 @@ describe('the browser write routes main.ts serves to a device bearer', () => {
     inventory.routes.length = 0;
   });
 
-  it('answer 401 or 403 to a bogus device bearer with no origin', async () => {
+  it('answer 401 or 403 to a bogus device bearer with no origin, and only /api/auth/ routes, which are never exempt from the Origin check, may refuse it as ORIGIN_NOT_TRUSTED', async () => {
     const app = await inventory.serve({ withoutValidation: true });
 
     const unexpected: string[] = [];

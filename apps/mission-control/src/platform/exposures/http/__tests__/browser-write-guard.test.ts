@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
@@ -9,6 +8,8 @@ const webOrigin = 'https://dash.doublel.studio';
 
 /** A server whose write routes are declared `browser`, so `HttpServer` attaches the guard to them. */
 class GuardedServer {
+  static readonly NATIVE_BEARER_PATTERN = /^Bearer\s+native_\S+\s*$/iu;
+
   static async start(): Promise<ZodFastifyInstance> {
     const app = await new HttpServer({
       config: {
@@ -40,7 +41,7 @@ class GuardedServer {
         },
       ],
       carriesNativeCredential: (authorization) =>
-        deviceBearerPattern.test(authorization),
+        GuardedServer.NATIVE_BEARER_PATTERN.test(authorization),
     }).build();
     await app.ready();
     return app;
@@ -110,7 +111,7 @@ describe('BrowserWriteGuard on a browser route', () => {
   });
 });
 
-describe('BrowserWriteGuard on a device bearer', () => {
+describe('BrowserWriteGuard on a native bearer', () => {
   let app: ZodFastifyInstance;
 
   afterEach(async () => {
@@ -120,14 +121,14 @@ describe('BrowserWriteGuard on a device bearer', () => {
   it.each([
     ['no origin', {}],
     ['an untrusted origin', { origin: 'https://evil.example' }],
-    ['a mixed-case scheme', { authorization: 'bEaReR   dash_device_x  ' }],
+    ['a mixed-case scheme', { authorization: 'bEaReR   native_x  ' }],
   ])('lets a write through with %s', async (_name, extra) => {
     app = await GuardedServer.start();
 
     const response = await app.inject({
       method: 'PUT',
       url: '/things/1',
-      headers: { authorization: 'Bearer dash_device_x', ...extra },
+      headers: { authorization: 'Bearer native_x', ...extra },
       payload: { ok: true },
     });
 
@@ -141,7 +142,7 @@ describe('BrowserWriteGuard on a device bearer', () => {
       method: 'PUT',
       url: '/things/1',
       headers: {
-        authorization: 'Bearer dash_device_x',
+        authorization: 'Bearer native_x',
         'content-type': 'text/plain',
       },
       payload: 'ok',
@@ -151,7 +152,7 @@ describe('BrowserWriteGuard on a device bearer', () => {
   });
 });
 
-describe('BrowserWriteGuard on a device bearer refused', () => {
+describe('BrowserWriteGuard on a native bearer refused', () => {
   let app: ZodFastifyInstance;
 
   afterEach(async () => {
@@ -164,7 +165,7 @@ describe('BrowserWriteGuard on a device bearer refused', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/auth/thing?x=1',
-      headers: { authorization: 'Bearer dash_device_x' },
+      headers: { authorization: 'Bearer native_x' },
       payload: { ok: true },
     });
 
@@ -177,7 +178,7 @@ describe('BrowserWriteGuard on a device bearer refused', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/%61uth/thing',
-      headers: { authorization: 'Bearer dash_device_x' },
+      headers: { authorization: 'Bearer native_x' },
       payload: { ok: true },
     });
 
@@ -185,12 +186,12 @@ describe('BrowserWriteGuard on a device bearer refused', () => {
   });
 
   it.each([
-    ['an API-key bearer', 'Bearer dash_live_x'],
-    ['a dev API-key bearer', 'Bearer dash_dev_x'],
-    ['Basic credentials', 'Basic ZGFzaF9kZXZpY2VfeDp4'],
-    ['a bare prefix', 'Bearer dash_device_'],
-    ['a token with a space', 'Bearer dash_device_x y'],
-    ['a prefix in the middle', 'Bearer xdash_device_x'],
+    ['a bearer of another kind', 'Bearer dash_live_x'],
+    ['another prefix', 'Bearer dash_dev_x'],
+    ['Basic credentials', 'Basic bmF0aXZlX3g6eA=='],
+    ['a bare prefix', 'Bearer native_'],
+    ['a token with a space', 'Bearer native_x y'],
+    ['a prefix in the middle', 'Bearer xnative_x'],
   ])('refuses %s with no origin', async (_name, authorization) => {
     app = await GuardedServer.start();
 

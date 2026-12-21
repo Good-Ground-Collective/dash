@@ -83,20 +83,9 @@ export class BrowserWriteGuard {
     );
   }
 
-  /** Decided from the matched route pattern, since Fastify decodes the path when routing and `/api/%61uth/…` reaches an `/api/auth/*` route. Falls back to the decoded URL path when no route matched. */
+  /** Reads the matched route pattern, since Fastify decodes the path when routing and `/api/%61uth/…` reaches an `/api/auth/*` route. The guard runs only as a route-level hook, so a route always matched. */
   private isAuthPath(request: FastifyRequest): boolean {
-    const path =
-      request.routeOptions.url ??
-      this.decodedPath(request.url.split('?', 1)[0] ?? '');
-    return path.startsWith('/api/auth/');
-  }
-
-  private decodedPath(path: string): string {
-    try {
-      return decodeURIComponent(path);
-    } catch {
-      return path;
-    }
+    return (request.routeOptions.url ?? '').startsWith('/api/auth/');
   }
 
   private hasBody(request: FastifyRequest): boolean {
