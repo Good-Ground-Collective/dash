@@ -32,6 +32,10 @@ class ScratchRepository {
       'README.md',
       'feat!: root-only breaking change',
     );
+    await ScratchRepository.commit(
+      'apps/runner/src/main.ts',
+      'feat(runner): bundled runner feature',
+    );
   }
 
   static async remove(): Promise<void> {
@@ -138,6 +142,50 @@ describe('PackageCommits', () => {
   it('refuses a context without a working directory', async () => {
     await expect(
       PackageCommits.filter({ ...ScratchRepository.context('.'), cwd: '' }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('PackageCommits extra paths', () => {
+  it('also keeps commits that touch an extra path of the package', async () => {
+    const { commits } = await PackageCommits.filter(
+      ScratchRepository.context('packages/standards'),
+      ['apps/runner'],
+    );
+
+    expect(commits.map((commit) => commit.subject)).toEqual([
+      'fix(standards): package fix',
+      'feat(runner): bundled runner feature',
+    ]);
+  });
+
+  it('counts an extra path commit toward the release type', async () => {
+    const releaseType = await PackageCommits.analyzeCommits(
+      { preset: 'conventionalcommits', paths: ['apps/runner'] },
+      ScratchRepository.context('packages/standards'),
+    );
+
+    expect(releaseType).toBe('minor');
+  });
+
+  it('finds no release from a commit outside the package and its extra paths', async () => {
+    await mkdir(path.join(ScratchRepository.ROOT, 'packages/other'), {
+      recursive: true,
+    });
+    const releaseType = await PackageCommits.analyzeCommits(
+      { preset: 'conventionalcommits', paths: ['apps/missing'] },
+      ScratchRepository.context('packages/other'),
+    );
+
+    expect(releaseType).toBeNull();
+  });
+
+  it('refuses an extra path that leaves the repository', async () => {
+    await expect(
+      PackageCommits.analyzeCommits(
+        { preset: 'conventionalcommits', paths: ['../elsewhere'] },
+        ScratchRepository.context('packages/standards'),
+      ),
     ).rejects.toThrow();
   });
 });

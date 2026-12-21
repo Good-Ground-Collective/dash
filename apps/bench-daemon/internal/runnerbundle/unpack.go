@@ -1,0 +1,36 @@
+package runnerbundle
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"os"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+)
+
+const runnerFileMode os.FileMode = 0o600
+
+func atomicWrite(target string, content []byte, perm os.FileMode) error {
+	return atomicfile.Write(target, content, perm)
+}
+
+func (s *Source) ensureUnpacked() error {
+	if s.unpackedMatches() {
+		return nil
+	}
+	if err := s.write(s.script, s.bundle, runnerFileMode); err != nil {
+		return fmt.Errorf("unpack runner: %w", err)
+	}
+	if !s.unpackedMatches() {
+		return fmt.Errorf("%w: %s", ErrRunnerChanged, s.script)
+	}
+	return nil
+}
+
+func (s *Source) unpackedMatches() bool {
+	content, err := os.ReadFile(s.script)
+	if err != nil {
+		return false
+	}
+	return sha256.Sum256(content) == s.sum
+}

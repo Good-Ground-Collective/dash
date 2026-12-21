@@ -17,13 +17,17 @@
       [
         "../../packages/standards/release/package-commits.ts",
         {
-          "preset": "conventionalcommits"
+          "preset": "conventionalcommits",
+          "paths": [
+            "apps/bench-runner",
+            "packages/hooks/src"
+          ]
         }
       ],
       [
         "@semantic-release/exec",
         {
-          "prepareCmd": "bin/build-release ${nextRelease.version}"
+          "prepareCmd": "pnpm turbo run build --filter @dash/bench-runner^... && pnpm --filter @dash/bench-runner bundle && BENCH_RUNNER_BUNDLE=../bench-runner/dist/dash-bench-runner.mjs bin/build-release ${nextRelease.version}"
         }
       ],
       [
