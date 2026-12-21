@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "task.result", "type": "string" },
+    "payload": {
+      "properties": {
+        "answer": {
+          "description": "The final answer text, so a follow-up can quote it.",
+          "maxLength": 65536,
+          "type": "string"
+        },
+        "artifactId": {
+          "description": "The published answer document.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "artifactVersion": {
+          "description": "The version of the published answer document.",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "claimId": {
+          "description": "The fencing token for this claim. Every later bench call for the task sends it.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "costUsd": {
+          "description": "What the run cost, in US dollars. Shown, not capped.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "endedAt": {
+          "description": "When the task ended.",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the task failed. Sent with outcome `failed`.",
+          "properties": {
+            "code": {
+              "description": "Why the task failed. Open: a known value such as `time_limit`, or any other code.",
+              "examples": [
+                "time_limit",
+                "runner_error",
+                "plugin_error",
+                "no_clone",
+                "toolchain_missing",
+                "artifact_refused",
+                "daemon_restarted",
+                "unknown_kind"
+              ],
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "message": {
+              "description": "What went wrong, redacted by the daemon.",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "required": ["code", "message"],
+          "type": "object"
+        },
+        "numTurns": {
+          "description": "How many turns the run took. Shown, not capped.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "outcome": {
+          "description": "How the task ended.",
+          "enum": ["done", "failed", "cancelled"],
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "The harness session, sent once the runner reports it.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "startedAt": {
+          "description": "When the runner started.",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        },
+        "taskId": {
+          "description": "The task.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["taskId", "claimId", "outcome", "startedAt", "endedAt"],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "examples": ["1.0"],
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

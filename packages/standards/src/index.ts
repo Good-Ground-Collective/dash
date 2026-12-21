@@ -172,6 +172,27 @@ export {
   missionWarningLimit,
   missionWaveLimit,
 } from '#src/messages/mission/mission-vocabulary.js';
+export {
+  type TaskAssigned,
+  type TaskResult,
+  type TaskUpdate,
+  taskAssigned,
+  taskResult,
+  taskUpdate,
+} from '#src/messages/task/task-messages.js';
+export {
+  knownTaskFailureCodes,
+  knownTaskKinds,
+  knownTaskOutcomes,
+  knownTaskStates,
+  taskAnswerMaxBytes,
+  taskEarlierMax,
+  taskFailureMessageMax,
+  taskOpenStringMax,
+  taskPermissionWaitMaxSeconds,
+  taskQuestionMax,
+  taskSummaryMax,
+} from '#src/messages/task/task-vocabulary.js';
 export { messageRegistry, type RegisteredMessage } from '#src/registry.js';
 export {
   dashAttributes,

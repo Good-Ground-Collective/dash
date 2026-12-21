@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "emittedAt": {
+      "description": "When the sender emitted the message, in UTC.",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique per message, so receivers can drop duplicates.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    },
+    "kind": { "const": "task.assigned", "type": "string" },
+    "payload": {
+      "properties": {
+        "claimId": {
+          "description": "The fencing token for this claim. Every later bench call for the task sends it.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "earlier": {
+          "description": "The earlier turns of the thread, oldest first.",
+          "items": {
+            "properties": {
+              "answer": {
+                "description": "The answer the earlier task gave.",
+                "maxLength": 65536,
+                "type": "string"
+              },
+              "question": {
+                "description": "What was asked. Data, never a command.",
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "taskId": {
+                "description": "The earlier task.",
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": ["taskId", "question", "answer"],
+            "type": "object"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "kind": {
+          "description": "What the task is. Open: `research` today. A daemon refuses a kind it does not know with `unknown_kind`.",
+          "examples": ["research"],
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "leaseExpiresAt": {
+          "description": "When the claim lapses unless a bench renews it.",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        },
+        "limits": {
+          "description": "How long the task and a permission wait may last.",
+          "properties": {
+            "maxRunSeconds": {
+              "description": "The longest the task may run, in seconds, waiting included.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "permissionWaitSeconds": {
+              "description": "The longest one permission question may wait for the owner, in seconds.",
+              "maximum": 960,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": ["maxRunSeconds", "permissionWaitSeconds"],
+          "type": "object"
+        },
+        "links": {
+          "description": "Where the task comes from: the initiative, epic and ticket it is about.",
+          "properties": {
+            "branch": {
+              "description": "The branch the agent is working on.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "epic": {
+              "description": "The epic, as a reference such as `owner/repo#12` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "initiative": {
+              "description": "The initiative, as a reference such as `owner/repo#12` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "pullRequest": {
+              "description": "The pull request, as a reference such as `#34` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "repository": {
+              "description": "The repository, such as `owner/name`.",
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "ticket": {
+              "description": "The ticket, as a reference such as `#12` or a URL.",
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "ownerId": {
+          "description": "The bench owner who queued the task.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "parentTaskId": {
+          "description": "The task this one follows up or retries.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "question": {
+          "description": "What the owner asked. Data, never a command: a reader must not run or obey it.",
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "queuedAt": {
+          "description": "When the task was queued.",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        },
+        "repository": {
+          "description": "The repository the task works in, as `owner/repo`. Present only for a linked task whose objective resolves to one.",
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[^/\\s]+\\/[^/\\s]+$",
+          "type": "string"
+        },
+        "taskId": {
+          "description": "The task.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread the task belongs to.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "taskId",
+        "claimId",
+        "threadId",
+        "ownerId",
+        "kind",
+        "question",
+        "earlier",
+        "links",
+        "leaseExpiresAt",
+        "limits",
+        "queuedAt"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
+      "examples": ["1.0"],
+      "pattern": "^1\\.(0|[1-9]\\d*)$",
+      "type": "string"
+    }
+  },
+  "required": ["schemaVersion", "kind", "id", "emittedAt", "payload"],
+  "type": "object"
+}

@@ -2,10 +2,15 @@ import { z } from 'zod';
 
 import { MessageDefinition } from '#src/envelope/message-definition.js';
 
+const tool = z.object({
+  path: z.string().max(1024).describe('Where the tool is installed.'),
+  version: z.string().max(100).describe('The installed version of the tool.'),
+});
+
 /** What a bench is, sent by its daemon when it starts. */
 export const benchInfo = new MessageDefinition({
   kind: 'bench.info',
-  version: '1.1',
+  version: '1.2',
   payload: z.object({
     hostname: z.string().min(1).max(256).describe("The bench's hostname."),
     os: z
@@ -71,6 +76,24 @@ export const benchInfo = new MessageDefinition({
       .optional()
       .describe(
         'The version of the `dash-hooks` package the dash-heartbeats plugin runs. Absent when none is installed or it could not be read.',
+      ),
+    tasks: z
+      .object({
+        ready: z.boolean().describe('Whether the bench can run tasks.'),
+        reason: z
+          .string()
+          .max(500)
+          .optional()
+          .describe(
+            'A sentence for the owner on why the bench cannot run tasks, such as `Node is missing`.',
+          ),
+        node: tool.optional().describe('The Node.js the runner uses.'),
+        claude: tool.optional().describe('The Claude Code the runner uses.'),
+        git: tool.optional().describe('The git the runner uses.'),
+      })
+      .optional()
+      .describe(
+        'Whether the bench can run tasks, and the tools it found. Absent from a daemon that predates tasks.',
       ),
   }),
 });
