@@ -45,7 +45,9 @@ type TaskResultV1Payload struct {
 	// When the task ended.
 	EndedAt time.Time `json:"endedAt"`
 
-	// Why the task failed. Sent with outcome `failed`.
+	// Why the task failed. A sender sends it exactly when `outcome` is `failed`; the
+	// schema does not enforce this. A reader treats `failed` without `failure` as
+	// code `runner_error`, and ignores `failure` on any other outcome.
 	Failure *TaskResultV1PayloadFailure `json:"failure,omitempty,omitzero"`
 
 	// How many turns the run took. Shown, not capped.
@@ -64,7 +66,9 @@ type TaskResultV1Payload struct {
 	TaskID string `json:"taskId"`
 }
 
-// Why the task failed. Sent with outcome `failed`.
+// Why the task failed. A sender sends it exactly when `outcome` is `failed`; the
+// schema does not enforce this. A reader treats `failed` without `failure` as code
+// `runner_error`, and ignores `failure` on any other outcome.
 type TaskResultV1PayloadFailure struct {
 	// Why the task failed. Open: a known value such as `time_limit`, or any other
 	// code.

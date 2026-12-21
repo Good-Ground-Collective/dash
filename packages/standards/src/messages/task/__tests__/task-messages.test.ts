@@ -258,3 +258,24 @@ describe('task.result', () => {
     expect(validateResult(message)).toBe(true);
   });
 });
+
+describe('task.result failure rule', () => {
+  it.each([
+    ['failed without a failure', { outcome: 'failed' }],
+    [
+      'done with a failure',
+      {
+        outcome: 'done',
+        failure: { code: 'runner_error', message: 'It broke.' },
+      },
+    ],
+  ])(
+    "parses %s, since the failure rule is the sender's, in Zod and in the JSON Schema",
+    (_name, payload) => {
+      const message = TaskMessages.result(payload);
+
+      expect(taskResult.schema.safeParse(message).success).toBe(true);
+      expect(validateResult(message)).toBe(true);
+    },
+  );
+});

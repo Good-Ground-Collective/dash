@@ -51,7 +51,7 @@
           "type": "string"
         },
         "failure": {
-          "description": "Why the task failed. Sent with outcome `failed`.",
+          "description": "Why the task failed. A sender sends it exactly when `outcome` is `failed`; the schema does not enforce this. A reader treats `failed` without `failure` as code `runner_error`, and ignores `failure` on any other outcome.",
           "properties": {
             "code": {
               "description": "Why the task failed. Open: a known value such as `time_limit`, or any other code.",

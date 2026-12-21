@@ -47,6 +47,11 @@ const limits = z.object({
     ),
 });
 
+/**
+ * Present exactly when `outcome` is `failed`. That is a sender rule, not a
+ * schema check: a reader treats `failed` without `failure` as `runner_error`
+ * and ignores `failure` on any other outcome.
+ */
 const failure = z.object({
   code: openStringSchema(knownTaskFailureCodes).describe(
     'Why the task failed. Open: a known value such as `time_limit`, or any other code.',
@@ -123,7 +128,9 @@ export const taskFields = {
   outcome: z.enum(knownTaskOutcomes).describe('How the task ended.'),
   failure: failure
     .optional()
-    .describe('Why the task failed. Sent with outcome `failed`.'),
+    .describe(
+      'Why the task failed. A sender sends it exactly when `outcome` is `failed`; the schema does not enforce this. A reader treats `failed` without `failure` as code `runner_error`, and ignores `failure` on any other outcome.',
+    ),
   artifactId: identifier.optional().describe('The published answer document.'),
   artifactVersion: z
     .int()
