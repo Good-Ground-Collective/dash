@@ -24,11 +24,11 @@ import {
   type OwnedTaskThreads,
   RepositoryOwnedTaskThreads,
 } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
-import { PublishedTaskAnnouncer } from '#src/tasks/services/task-announcer/task-announcer.ts';
+import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import {
-  OwnerTaskBenches,
-  type TaskBenches,
-} from '#src/tasks/services/task-benches/task-benches.ts';
+  OwnerTaskBenchPicker,
+  type TaskBenchPicker,
+} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import {
   ListenedTaskChanges,
@@ -50,7 +50,7 @@ const tasksModulePropsSchema = z.object({
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
   threads: z.custom<OwnedTaskThreads>(),
-  benches: z.custom<TaskBenches>(),
+  benchPicker: z.custom<TaskBenchPicker>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
@@ -67,13 +67,16 @@ export class TasksModule implements HttpModule, WorkflowModule {
 
   constructor(input: z.input<typeof tasksModulePropsSchema>) {
     const props = tasksModulePropsSchema.parse(input);
+
     this.queue = props.queue;
     this.benchQueue = props.benchQueue;
     this.changes = props.changes;
     this.workflows = new DbosTaskSweepWorkflows({ sweep: props.sweep });
+
     props.changes.listen(
-      new PublishedTaskAnnouncer({ liveEvents: props.liveEvents }),
+      new PublishedTaskLiveUpdates({ liveEvents: props.liveEvents }),
     );
+
     const threadRoutes = new TaskThreadRoutes({
       queue: props.queue,
       threads: props.threads,
@@ -81,9 +84,10 @@ export class TasksModule implements HttpModule, WorkflowModule {
     });
     const settingsRoutes = new TaskSettingsRoutes({
       queue: props.queue,
-      benches: props.benches,
+      benchPicker: props.benchPicker,
       identity: props.identity,
     });
+
     this.plugin = async (app) => {
       threadRoutes.register(app);
       settingsRoutes.register(app);
@@ -127,7 +131,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       sweep: new EndingTaskSweep({ tasks, principals, announcements }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
-      benches: new OwnerTaskBenches({
+      benchPicker: new OwnerTaskBenchPicker({
         principals,
         states: new DrizzleBenchStateRepository({ database }),
         configs: new DrizzleBenchConfigRepository({ database }),

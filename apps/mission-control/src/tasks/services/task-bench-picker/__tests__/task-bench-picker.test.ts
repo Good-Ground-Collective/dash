@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { BenchState } from '#src/benches/contracts/bench-state.ts';
-import { OwnerTaskBenches } from '#src/tasks/services/task-benches/task-benches.ts';
+import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 
 const ownerUserId = '00000000-0000-4000-8000-0000000000e0';
 const benchId = '00000000-0000-4000-8000-0000000000f1';
@@ -36,13 +36,13 @@ class BenchCases {
   static benches(
     found: BenchState | null,
     samplingIntervalSeconds?: number,
-  ): OwnerTaskBenches {
+  ): OwnerTaskBenchPicker {
     const overrides = {
       added: [],
       removed: [],
       samplingIntervalSeconds: samplingIntervalSeconds ?? null,
     };
-    return new OwnerTaskBenches({
+    return new OwnerTaskBenchPicker({
       principals: { listOwnedBy: async () => [principal] },
       states: { find: async () => found },
       configs: {
@@ -59,7 +59,11 @@ class BenchCases {
   }
 }
 
-describe('OwnerTaskBenches', () => {
+describe('OwnerTaskBenchPicker', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each([
     [null, undefined, false],
     [BenchCases.minutesAgo(4), undefined, true],
@@ -74,6 +78,25 @@ describe('OwnerTaskBenches', () => {
       ).list({
         ownerUserId,
       });
+
+      expect(bench?.online).toBe(online);
+    },
+  );
+
+  it.each([
+    ['at the floor', 5, undefined, true],
+    ['just past the floor', 5.001, undefined, false],
+    ['at 2.5 intervals of 300 seconds', 12.5, 300, true],
+    ['just past 2.5 intervals of 300 seconds', 12.501, 300, false],
+  ])(
+    'matches the web freshness rule %s',
+    async (_label, minutes, interval, online) => {
+      vi.useFakeTimers({ now: new Date('2026-03-02T09:00:00.000Z') });
+
+      const [bench] = await BenchCases.benches(
+        BenchCases.state(BenchCases.minutesAgo(minutes)),
+        interval,
+      ).list({ ownerUserId });
 
       expect(bench?.online).toBe(online);
     },

@@ -8,7 +8,7 @@ import type { TaskRepository } from '#src/tasks/repositories/tasks/task-reposito
 
 const ownedTaskThreadsPropsSchema = z.object({
   threads: z.custom<Pick<ResearchThreadRepository, 'find' | 'list'>>(),
-  tasks: z.custom<Pick<TaskRepository, 'listForThread'>>(),
+  tasks: z.custom<Pick<TaskRepository, 'listForThread' | 'latestForThreads'>>(),
 });
 
 export interface OwnedTaskThreads {
@@ -27,7 +27,10 @@ export interface OwnedTaskThreads {
 /** What a person reads of their research threads. Every read is scoped to the person: another person's thread is "not found". */
 export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
   private readonly threads: Pick<ResearchThreadRepository, 'find' | 'list'>;
-  private readonly tasks: Pick<TaskRepository, 'listForThread'>;
+  private readonly tasks: Pick<
+    TaskRepository,
+    'listForThread' | 'latestForThreads'
+  >;
 
   constructor(props: z.input<typeof ownedTaskThreadsPropsSchema>) {
     const parsed = ownedTaskThreadsPropsSchema.parse(props);
@@ -40,12 +43,14 @@ export class RepositoryOwnedTaskThreads implements OwnedTaskThreads {
     status?: ThreadStatus | undefined;
   }): Promise<{ thread: ResearchThread; latestTask: Task | null }[]> {
     const threads = await this.threads.list(props.ownerUserId, props.status);
-    return Promise.all(
-      threads.map(async (thread) => ({
-        thread,
-        latestTask: (await this.tasks.listForThread(thread.id)).at(-1) ?? null,
-      })),
+    const latest = await this.tasks.latestForThreads(
+      threads.map((thread) => thread.id),
     );
+
+    return threads.map((thread) => ({
+      thread,
+      latestTask: latest.get(thread.id) ?? null,
+    }));
   }
 
   async detail(props: {

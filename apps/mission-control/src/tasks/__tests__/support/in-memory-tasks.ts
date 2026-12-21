@@ -88,6 +88,17 @@ export class InMemoryTasks implements TaskRepository {
     return this.select((task) => task.threadId === threadId, 'queuedAt');
   }
 
+  async latestForThreads(threadIds: string[]): Promise<Map<string, Task>> {
+    const latest = new Map<string, Task>();
+    for (const task of this.select(
+      (candidate) => threadIds.includes(candidate.threadId),
+      'queuedAt',
+    )) {
+      latest.set(task.threadId, task);
+    }
+    return latest;
+  }
+
   async latestDone(threadId: string): Promise<Task | null> {
     const done = this.select(
       (task) => task.threadId === threadId && task.state === 'done',

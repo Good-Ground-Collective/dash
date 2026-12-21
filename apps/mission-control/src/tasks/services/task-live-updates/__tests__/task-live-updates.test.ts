@@ -4,9 +4,9 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
-import { PublishedTaskAnnouncer } from '#src/tasks/services/task-announcer/task-announcer.ts';
+import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 
-describe('PublishedTaskAnnouncer', () => {
+describe('PublishedTaskLiveUpdates', () => {
   const start = () => {
     const world = new TaskServicesWorld();
     const liveEvents = new InProcessLiveEvents();
@@ -21,7 +21,7 @@ describe('PublishedTaskAnnouncer', () => {
         adaHeard.push(event);
       }
     });
-    world.changes.listen(new PublishedTaskAnnouncer({ liveEvents }));
+    world.changes.listen(new PublishedTaskLiveUpdates({ liveEvents }));
     return { world, graceHeard, adaHeard };
   };
 

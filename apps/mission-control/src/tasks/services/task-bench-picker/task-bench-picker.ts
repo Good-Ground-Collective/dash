@@ -9,7 +9,7 @@ import type { BenchStateRepository } from '#src/benches/repositories/bench-state
 import { EffectiveBenchConfig } from '#src/benches/services/effective-bench-config/effective-bench-config.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 
-const ownerTaskBenchesPropsSchema = z.object({
+const ownerTaskBenchPickerPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   configs: z.custom<Pick<BenchConfigRepository, 'findAll'>>(),
@@ -19,19 +19,19 @@ const onlineFloorMilliseconds = 5 * 60 * 1000;
 const intervalMultiple = 2.5;
 const unreadyReason = "This bench's daemon does not run tasks yet";
 
-export interface TaskBenches {
+export interface TaskBenchPicker {
   /** The person's own benches and whether each can take a task now. Another person's bench is never listed. */
   list(props: { ownerUserId: string }): Promise<TaskBenchView[]>;
 }
 
-/** What the person sees when choosing a bench: presence by the same rule the benches page uses, whether the bench was paired for tasks, and what its daemon last said about running them. */
-export class OwnerTaskBenches implements TaskBenches {
+/** What the person sees when choosing a bench: presence by the same rule the benches page uses (`apps/web/src/lib/benches/freshness/bench-freshness.ts` is its twin, so a change to one is a change to the other), whether the bench was paired for tasks, and what its daemon last said about running them. */
+export class OwnerTaskBenchPicker implements TaskBenchPicker {
   private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;
   private readonly configs: Pick<BenchConfigRepository, 'findAll'>;
 
-  constructor(props: z.input<typeof ownerTaskBenchesPropsSchema>) {
-    const parsed = ownerTaskBenchesPropsSchema.parse(props);
+  constructor(props: z.input<typeof ownerTaskBenchPickerPropsSchema>) {
+    const parsed = ownerTaskBenchPickerPropsSchema.parse(props);
     this.principals = parsed.principals;
     this.states = parsed.states;
     this.configs = parsed.configs;
@@ -77,7 +77,7 @@ export class OwnerTaskBenches implements TaskBenches {
     return {
       benchId: props.bench.id,
       name: props.bench.name,
-      online: OwnerTaskBenches.online(props),
+      online: OwnerTaskBenchPicker.online(props),
       allowed: props.bench.scopes.includes('bench:tasks'),
       ready: reported?.ready ?? false,
       reason:

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  TaskFixtures,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { ThreadNotFoundError } from '#src/tasks/errors.ts';
 import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 
@@ -28,6 +31,29 @@ describe('RepositoryOwnedTaskThreads', () => {
 
     expect(listed.map((entry) => entry.latestTask?.id)).toEqual([second.id]);
     expect(detail.tasks.map((task) => task.id)).toEqual([first.id, second.id]);
+  });
+
+  it('lists the latest task of each thread, and null for a thread with no tasks', async () => {
+    const { world, reads } = start();
+    const older = await world.asked({ question: 'Older?' });
+    const olderLatest = await world.asked({
+      question: 'Older again?',
+      threadId: older.threadId,
+    });
+    const newer = await world.asked({ question: 'Newer?' });
+    const empty = await world.world.threads.insert({
+      thread: TaskFixtures.thread(),
+      now: TaskFixtures.after(0),
+    });
+
+    const listed = await reads.list({ ownerUserId: taskIds.ada });
+    const latestByThread = new Map(
+      listed.map((entry) => [entry.thread.id, entry.latestTask?.id ?? null]),
+    );
+
+    expect(latestByThread.get(older.threadId)).toBe(olderLatest.id);
+    expect(latestByThread.get(newer.threadId)).toBe(newer.id);
+    expect(latestByThread.get(empty.id)).toBeNull();
   });
 
   it("rejects another person's thread as not found and lists none of it", async () => {

@@ -8,12 +8,12 @@ import {
   taskSettingsSchema,
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
-import type { TaskBenches } from '#src/tasks/services/task-benches/task-benches.ts';
+import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 
 const taskSettingsRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
-  benches: z.custom<TaskBenches>(),
+  benchPicker: z.custom<TaskBenchPicker>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
@@ -24,13 +24,13 @@ const taskSettingsRoutesPropsSchema = z.object({
  */
 export class TaskSettingsRoutes {
   private readonly queue: TaskQueue;
-  private readonly benches: TaskBenches;
+  private readonly benchPicker: TaskBenchPicker;
   private readonly owner: TaskOwner;
 
   constructor(props: z.input<typeof taskSettingsRoutesPropsSchema>) {
     const parsed = taskSettingsRoutesPropsSchema.parse(props);
     this.queue = parsed.queue;
-    this.benches = parsed.benches;
+    this.benchPicker = parsed.benchPicker;
     this.owner = new TaskOwner({ identity: parsed.identity });
   }
 
@@ -67,7 +67,7 @@ export class TaskSettingsRoutes {
       '/api/tasks/benches',
       { schema: { response: { 200: taskBenchesSchema } } },
       async (request) => ({
-        benches: await this.benches.list({
+        benches: await this.benchPicker.list({
           ownerUserId: await this.owner.of(request),
         }),
       }),
