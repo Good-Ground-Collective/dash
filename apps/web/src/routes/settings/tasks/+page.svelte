@@ -26,9 +26,8 @@
     </p>
   {:else if data.taskSettings.benches.length === 0}
     <p class="muted">
-      You have no benches yet. Create a bench under
-      <a href="/settings/service-accounts">Service accounts</a>, and it appears
-      here.
+      You have no benches yet. Pair one on the
+      <a href="/pair">pairing page</a>, and it appears here.
     </p>
   {:else}
     <TaskSettingsForm choices={data.taskSettings} {message} {saved} />
