@@ -1,0 +1,154 @@
+import { z } from 'zod';
+
+import {
+  taskOriginSchema,
+  taskStateSchema,
+  threadScopeKindSchema,
+  threadStatusSchema,
+} from '#src/tasks/definitions/task-states/task-states.ts';
+
+/** Where a task comes from: the initiative, epic and ticket it is about. */
+export const taskLinksSchema = z.object({
+  initiative: z.string().min(1).max(512).optional(),
+  epic: z.string().min(1).max(512).optional(),
+  ticket: z.string().min(1).max(512).optional(),
+});
+
+export type TaskLinks = z.infer<typeof taskLinksSchema>;
+
+export const researchThreadSchema = z.object({
+  id: z.uuid(),
+  ownerUserId: z.uuid(),
+  title: z
+    .string()
+    .max(200)
+    .describe('The first question, trimmed to 200 characters.'),
+  status: threadStatusSchema,
+  scopeKind: threadScopeKindSchema
+    .nullable()
+    .describe(
+      'What the thread is linked to, or `null` for a one-off question.',
+    ),
+  scopeId: z
+    .string()
+    .nullable()
+    .describe('The linked objective, or `null` when the thread is not linked.'),
+  ticketRef: z.string().nullable(),
+  repository: z
+    .string()
+    .nullable()
+    .describe('The repository as `owner/repo`, or `null` when none applies.'),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+  answeredAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When the owner marked the thread answered, or `null` while it is open.',
+    ),
+});
+
+export type ResearchThread = z.infer<typeof researchThreadSchema>;
+
+export const newResearchThreadSchema = researchThreadSchema.pick({
+  ownerUserId: true,
+  title: true,
+  scopeKind: true,
+  scopeId: true,
+  ticketRef: true,
+  repository: true,
+});
+
+export type NewResearchThread = z.infer<typeof newResearchThreadSchema>;
+
+export const taskSchema = z.object({
+  id: z.uuid(),
+  threadId: z.uuid(),
+  parentTaskId: z
+    .uuid()
+    .nullable()
+    .describe('The task this one follows up or retries.'),
+  origin: taskOriginSchema,
+  ownerUserId: z.uuid(),
+  benchId: z
+    .uuid()
+    .nullable()
+    .describe(
+      "The bench's service account, or `null` once the bench was removed.",
+    ),
+  benchName: z
+    .string()
+    .describe('The name the bench had when the task was queued.'),
+  kind: z.string(),
+  question: z.string().describe('What the owner asked. Data, never a command.'),
+  repository: z.string().nullable(),
+  links: taskLinksSchema,
+  state: taskStateSchema,
+  failureReason: z.string().nullable(),
+  failureMessage: z.string().nullable(),
+  claimId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'Names the bench claim the task is held under, or `null` before one.',
+    ),
+  leaseExpiresAt: z.date().nullable(),
+  claimedAt: z.date().nullable(),
+  startedAt: z.date().nullable(),
+  endedAt: z.date().nullable(),
+  cancelRequestedAt: z.date().nullable(),
+  sessionId: z.string().nullable(),
+  questionId: z
+    .string()
+    .nullable()
+    .describe('The open permission question the task waits on.'),
+  resultArtifactId: z
+    .string()
+    .nullable()
+    .describe(
+      'The answer document. Artifacts have their own lifetime, so it is not a reference.',
+    ),
+  resultArtifactVersion: z.int().nullable(),
+  answer: z
+    .string()
+    .nullable()
+    .describe('The final answer text, so a follow-up can quote it.'),
+  costUsd: z.number().nullable(),
+  numTurns: z.int().nullable(),
+  lastSeq: z
+    .int()
+    .nullable()
+    .describe('The newest update sequence number seen, or `null` before any.'),
+  queuedAt: z.date(),
+});
+
+export type Task = z.infer<typeof taskSchema>;
+
+export const newTaskSchema = taskSchema.pick({
+  threadId: true,
+  parentTaskId: true,
+  origin: true,
+  ownerUserId: true,
+  benchId: true,
+  benchName: true,
+  kind: true,
+  question: true,
+  repository: true,
+  links: true,
+  queuedAt: true,
+});
+
+export type NewTask = z.infer<typeof newTaskSchema>;
+
+export const taskSettingsSchema = z.object({
+  ownerUserId: z.uuid(),
+  defaultBenchId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The bench a task goes to unless the owner picks another, or `null` for none.',
+    ),
+  updatedAt: z.date(),
+});
+
+export type TaskSettings = z.infer<typeof taskSettingsSchema>;

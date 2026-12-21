@@ -1,0 +1,198 @@
+import { and, count, eq, inArray } from 'drizzle-orm';
+
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  TaskClaimResult,
+  TaskFinishProps,
+  TaskLeaseResult,
+  TaskUpdateProps,
+} from '#src/tasks/contracts/task-operations.ts';
+import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+
+/**
+ * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
+ */
+export class TaskClaims {
+  private readonly database: Database;
+
+  constructor(database: Database) {
+    this.database = database;
+  }
+
+  /**
+   * Hands a `queued` task to its own bench. Claims on one bench take turns by holding the bench's account row, so the count of held tasks is never read stale, and two claims for one task cannot both win.
+   */
+  async claim(props: {
+    benchId: string;
+    taskId: string;
+    now: Date;
+  }): Promise<TaskClaimResult> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [bench] = await transaction
+        .select({ id: serviceProfileTable.principalId })
+        .from(serviceProfileTable)
+        .where(eq(serviceProfileTable.principalId, props.benchId))
+        .for('no key update');
+      if (bench === undefined) {
+        return { kind: 'unavailable' };
+      }
+
+      const [candidate] = await transaction
+        .select({ id: taskTable.id })
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.state, 'queued'),
+            eq(taskTable.serviceProfileId, props.benchId),
+          ),
+        )
+        .for('update', { skipLocked: true });
+      if (candidate === undefined) {
+        return { kind: 'unavailable' };
+      }
+
+      const [held] = await transaction
+        .select({ total: count() })
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.serviceProfileId, props.benchId),
+            inArray(taskTable.state, heldTaskStates),
+          ),
+        );
+      if ((held?.total ?? 0) >= taskLimits.maxRunningPerBench) {
+        return { kind: 'bench_full' };
+      }
+
+      const [row] = await transaction
+        .update(taskTable)
+        .set({
+          state: 'running',
+          claimId: crypto.randomUUID(),
+          claimedAt: props.now,
+          startedAt: props.now,
+          leaseExpiresAt: TaskClaims.leaseEnd(props.now),
+        })
+        .where(eq(taskTable.id, props.taskId))
+        .returning();
+      if (row === undefined) {
+        return { kind: 'unavailable' };
+      }
+      return { kind: 'claimed', task: TaskRows.task(row) };
+    });
+  }
+
+  /** Extends the lease of a task still held under `claimId`. */
+  async renew(props: {
+    taskId: string;
+    claimId: string;
+    now: Date;
+  }): Promise<TaskLeaseResult> {
+    const [row] = await this.database.orm
+      .update(taskTable)
+      .set({ leaseExpiresAt: TaskClaims.leaseEnd(props.now) })
+      .where(TaskClaims.held(props))
+      .returning();
+    return row === undefined
+      ? { kind: 'lease_lost' }
+      : { kind: 'held', task: TaskRows.task(row) };
+  }
+
+  /** Records a state the bench reported, and renews the lease. An update whose `seq` is not newer than the last seen is ignored. */
+  async applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [current] = await transaction
+        .select()
+        .from(taskTable)
+        .where(TaskClaims.held(props))
+        .for('update');
+      if (current === undefined) {
+        return { kind: 'lease_lost' };
+      }
+      const seen = current.lastSeq;
+      if (props.seq !== undefined && seen !== null && props.seq <= seen) {
+        return { kind: 'held', task: TaskRows.task(current) };
+      }
+
+      const [row] = await transaction
+        .update(taskTable)
+        .set({
+          state: props.state,
+          sessionId: props.sessionId ?? current.sessionId,
+          questionId:
+            props.state === 'waiting_on_you'
+              ? (props.questionId ?? null)
+              : null,
+          lastSeq: props.seq ?? seen,
+          leaseExpiresAt: TaskClaims.leaseEnd(props.now),
+        })
+        .where(eq(taskTable.id, props.taskId))
+        .returning();
+      return { kind: 'held', task: TaskRows.task(row ?? current) };
+    });
+  }
+
+  /** Ends the task as the bench reported. Ending it again under the same claim answers the task as it was ended. */
+  async finish(props: TaskFinishProps): Promise<TaskLeaseResult> {
+    return this.database.orm.transaction(async (transaction) => {
+      const [current] = await transaction
+        .select()
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.id, props.taskId),
+            eq(taskTable.claimId, props.claimId),
+          ),
+        )
+        .for('update');
+      if (current === undefined) {
+        return { kind: 'lease_lost' };
+      }
+      if (!heldTaskStates.some((state) => state === current.state)) {
+        return { kind: 'held', task: TaskRows.task(current) };
+      }
+
+      const [row] = await transaction
+        .update(taskTable)
+        .set({
+          state: props.outcome,
+          endedAt: props.now,
+          failureReason:
+            props.outcome === 'failed'
+              ? (props.failure?.code ?? 'runner_error')
+              : null,
+          failureMessage:
+            props.outcome === 'failed'
+              ? (props.failure?.message ?? null)
+              : null,
+          resultArtifactId: props.artifact?.id ?? null,
+          resultArtifactVersion: props.artifact?.version ?? null,
+          answer: props.answer ?? null,
+          costUsd: props.costUsd ?? null,
+          numTurns: props.numTurns ?? null,
+          questionId: null,
+          leaseExpiresAt: null,
+        })
+        .where(eq(taskTable.id, props.taskId))
+        .returning();
+      return { kind: 'held', task: TaskRows.task(row ?? current) };
+    });
+  }
+
+  private static held(props: { taskId: string; claimId: string }) {
+    return and(
+      eq(taskTable.id, props.taskId),
+      eq(taskTable.claimId, props.claimId),
+      inArray(taskTable.state, heldTaskStates),
+    );
+  }
+
+  private static leaseEnd(now: Date): Date {
+    return new Date(now.getTime() + taskLimits.leaseTtlMs);
+  }
+}

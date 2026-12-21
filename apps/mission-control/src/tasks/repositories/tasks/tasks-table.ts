@@ -1,0 +1,91 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
+
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
+import type { TaskLinks } from '#src/tasks/contracts/task.ts';
+import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import {
+  taskOrigins,
+  taskStates,
+} from '#src/tasks/definitions/task-states/task-states.ts';
+
+/**
+ * One row per run of a question on a bench. A bench claims a `queued` task under a claim id and holds it with a lease it must keep renewing; the claim id fences every later call. The row outlives its bench: removing the bench's service account nulls `service_profile_id` and `bench_name` keeps the name. It is deleted with its thread or its owner.
+ *
+ * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task row must outlive them.
+ */
+export const taskTable = pgTable(
+  'task',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    threadId: uuid('thread_id')
+      .notNull()
+      .references(() => researchThreadTable.id, { onDelete: 'cascade' }),
+    parentTaskId: uuid('parent_task_id').references(
+      (): AnyPgColumn => taskTable.id,
+      { onDelete: 'set null' },
+    ),
+    origin: text('origin', { enum: taskOrigins }).notNull(),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => userTable.id, { onDelete: 'cascade' }),
+    serviceProfileId: uuid('service_profile_id').references(
+      () => serviceProfileTable.principalId,
+      { onDelete: 'set null' },
+    ),
+    benchName: text('bench_name').notNull(),
+    kind: text('kind').notNull(),
+    question: text('question').notNull(),
+    repository: text('repository'),
+    links: jsonb('links').$type<TaskLinks>().notNull().default({}),
+    state: text('state', { enum: taskStates }).notNull().default('queued'),
+    failureReason: text('failure_reason'),
+    failureMessage: text('failure_message'),
+    claimId: uuid('claim_id'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    cancelRequestedAt: timestamp('cancel_requested_at', { withTimezone: true }),
+    sessionId: text('session_id'),
+    questionId: text('question_id'),
+    resultArtifactId: text('result_artifact_id'),
+    resultArtifactVersion: integer('result_artifact_version'),
+    answer: text('answer'),
+    costUsd: numeric('cost_usd', { mode: 'number' }),
+    numTurns: integer('num_turns'),
+    lastSeq: integer('last_seq'),
+    queuedAt: timestamp('queued_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('task_claim_idx').on(
+      table.serviceProfileId,
+      table.state,
+      table.queuedAt,
+    ),
+    index('task_sweep_idx').on(table.state, table.leaseExpiresAt),
+    index('task_thread_idx').on(table.threadId),
+    check(
+      'task_state_check',
+      sql`${table.state} in ('queued', 'running', 'waiting_on_you', 'done', 'failed', 'cancelled')`,
+    ),
+    check(
+      'task_origin_check',
+      sql`${table.origin} in ('new', 'follow_up', 'retry')`,
+    ),
+  ],
+);
