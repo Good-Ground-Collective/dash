@@ -1,0 +1,17 @@
+export class ClaudeVersionTooOldError extends Error {
+  override name = 'ClaudeVersionTooOldError';
+
+  constructor(props: { found: string; minimum: string }) {
+    super(
+      `claude ${props.found} is older than ${props.minimum}, the oldest version the pinned Agent SDK documents for its default options. Update claude to ${props.minimum} or newer.`,
+    );
+  }
+}
+
+export class ClaudeVersionUnreadableError extends Error {
+  override name = 'ClaudeVersionUnreadableError';
+
+  constructor(props: { claudePath: string; detail: string }) {
+    super(`Could not read the version of ${props.claudePath}: ${props.detail}`);
+  }
+}
