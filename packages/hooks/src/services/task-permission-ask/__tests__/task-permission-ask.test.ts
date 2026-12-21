@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
@@ -129,6 +130,44 @@ describe('TaskPermissionAsk ending without an answer', () => {
     ).rejects.toBeInstanceOf(TaskPermissionRefusedError);
 
     expect((await scenario.outbox()).questions).toEqual([]);
+  });
+});
+
+describe('TaskPermissionAsk failures after publishing', () => {
+  it('withdraws the question and rejects with the error when onWaiting throws', async () => {
+    const failure = new Error('could not tell the host');
+
+    await expect(
+      subject.ask(
+        Requests.for({
+          onWaiting: () => Promise.reject(failure),
+        }),
+      ),
+    ).rejects.toBe(failure);
+
+    const { questions, answers } = await scenario.outbox();
+
+    expect(answers).toHaveLength(1);
+    expect(answers[0]!.payload).toMatchObject({
+      questionId: questions[0]!.id,
+      outcome: 'withdrawn',
+      reason: 'agent',
+    });
+  });
+
+  it('rejects an invalid link and writes nothing', async () => {
+    await expect(
+      subject.ask(
+        Requests.for({
+          links: { repository: '' },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+
+    const { questions, answers } = await scenario.outbox();
+
+    expect(questions).toEqual([]);
+    expect(answers).toEqual([]);
   });
 });
 

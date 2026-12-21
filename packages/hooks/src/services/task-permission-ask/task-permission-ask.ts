@@ -1,4 +1,7 @@
-import { agentAnswer } from '@good-ground-collective/agentic-communication-standards';
+import {
+  agentAnswer,
+  agentQuestion,
+} from '@good-ground-collective/agentic-communication-standards';
 import type { AgentQuestion } from '@good-ground-collective/agentic-communication-standards';
 import { SessionMailbox } from '@good-ground-collective/agentic-communication-standards/mailbox';
 import { z } from 'zod';
@@ -145,8 +148,25 @@ export class TaskPermissionAsk implements TaskPermissionAsker {
       sessionId: valid.sessionId,
     });
 
+    if (valid.links !== undefined) {
+      agentQuestion.schema.parse(question);
+    }
+
     await this.writer.publish({ mailbox, envelope: question });
-    await valid.onWaiting?.(question.id);
+
+    try {
+      await valid.onWaiting?.(question.id);
+    } catch (error) {
+      await this.closing
+        .withdraw({
+          mailbox,
+          questionId: question.id,
+          sessionId: valid.sessionId,
+          reason: 'agent',
+        })
+        .catch(() => undefined);
+      throw error;
+    }
 
     return this.settle({ valid, mailbox, questionId: question.id, waitMs });
   }
