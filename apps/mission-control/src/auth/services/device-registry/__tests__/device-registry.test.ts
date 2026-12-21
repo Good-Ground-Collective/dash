@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryDeviceTokenRepository } from '#src/auth/__tests__/support/in-memory-device-token-repository.ts';
 import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
@@ -113,10 +113,12 @@ describe('StoredDeviceRegistry.listFor and revoke', () => {
 
   it('answers false for a device id that is not a uuid without asking the repository', async () => {
     await registry.issue({ personId: adaId, name: 'phone', platform: 'ios' });
+    const deleteOwn = vi.spyOn(tokens, 'deleteOwn');
 
     await expect(
       registry.revoke({ personId: adaId, deviceId: 'not-a-uuid' }),
     ).resolves.toBe(false);
+    expect(deleteOwn).not.toHaveBeenCalled();
     expect(tokens.rows).toHaveLength(1);
   });
 });

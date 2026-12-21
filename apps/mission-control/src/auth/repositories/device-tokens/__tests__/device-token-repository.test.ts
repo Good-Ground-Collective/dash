@@ -11,7 +11,6 @@ import {
 
 import { DeviceTokensDatabase } from '#src/auth/__tests__/support/device-tokens-database.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
-import { StoredDeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
   adaId,
   graceId,
@@ -142,20 +141,6 @@ describe.skipIf(databaseUrl === null)(
       await expect(
         tokens.findByHash({ tokenHash: 'hash-1' }),
       ).resolves.toBeNull();
-    });
-  },
-);
-
-describe.skipIf(databaseUrl === null)(
-  'StoredDeviceRegistry over Postgres',
-  () => {
-    it('revokes false for a device id that is not a uuid instead of raising 22P02', async () => {
-      const { tokens } = DeviceTokensDatabase.required(store);
-      const registry = new StoredDeviceRegistry({ tokens });
-
-      await expect(
-        registry.revoke({ personId: adaId, deviceId: 'not-a-uuid' }),
-      ).resolves.toBe(false);
     });
   },
 );
