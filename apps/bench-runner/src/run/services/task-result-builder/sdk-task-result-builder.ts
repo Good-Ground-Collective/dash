@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
+import type { ArtifactLine } from '#src/protocol/contracts/artifact-line.schema.ts';
 import type { ResultLine } from '#src/protocol/contracts/result-line.schema.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
 import type { WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
+import type { TextTruncator } from '#src/run/services/text-truncator/text-truncator.ts';
+import { Utf8TextTruncator } from '#src/run/services/text-truncator/utf8-text-truncator.ts';
 import type { TaskResultBuilder } from '#src/run/services/task-result-builder/task-result-builder.ts';
 
 const sdkTaskResultBuilderPropsSchema = z.object({
@@ -16,6 +19,7 @@ const sdkTaskResultBuilderPropsSchema = z.object({
 
 export class SdkTaskResultBuilder implements TaskResultBuilder {
   private readonly answerLimitBytes: number;
+  private readonly truncator: TextTruncator = new Utf8TextTruncator();
 
   constructor(props: z.input<typeof sdkTaskResultBuilderPropsSchema>) {
     this.answerLimitBytes =
@@ -60,26 +64,45 @@ export class SdkTaskResultBuilder implements TaskResultBuilder {
       };
     }
 
-    return this.fromSummary(base, outcome.summary, facts);
+    return this.fromSummary({
+      base,
+      summary: outcome.summary,
+      artifact: outcome.artifact,
+      facts,
+    });
   }
 
-  private fromSummary(
-    base: Pick<ResultLine, 'type' | 'sessionId'>,
-    summary: SdkResultSummary,
-    facts: SessionFacts,
-  ): ResultLine {
+  private fromSummary(props: {
+    base: Pick<ResultLine, 'type' | 'sessionId'>;
+    summary: SdkResultSummary;
+    artifact: ArtifactLine | null;
+    facts: SessionFacts;
+  }): ResultLine {
+    const { summary, artifact, facts } = props;
     const reported = {
-      ...base,
+      ...props.base,
       sessionId: summary.sessionId,
       costUsd: summary.costUsd,
       numTurns: summary.numTurns,
       durationMs: summary.durationMs,
     };
+    if (summary.succeeded && artifact?.verdict === 'rejected') {
+      return {
+        ...reported,
+        outcome: 'failed',
+        failureCode: 'artifact_refused',
+        errors: [
+          `artifact_refused: Dash refused version ${artifact.version} of artifact ${artifact.artifactId}`,
+        ],
+      };
+    }
     if (summary.succeeded) {
       return {
         ...reported,
         outcome: 'done',
-        answer: this.truncate(summary.answer),
+        answer: this.truncator.truncate(summary.answer, this.answerLimitBytes),
+        artifactId: artifact?.artifactId,
+        version: artifact?.version,
         errors: [],
       };
     }
@@ -99,17 +122,5 @@ export class SdkTaskResultBuilder implements TaskResultBuilder {
     return facts.pluginErrors.map(
       (error) => `Plugin ${error.plugin} failed to load: ${error.message}`,
     );
-  }
-
-  private truncate(answer: string): string {
-    const bytes = Buffer.from(answer, 'utf8');
-    if (bytes.length <= this.answerLimitBytes) {
-      return answer;
-    }
-    let end = this.answerLimitBytes;
-    while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) {
-      end -= 1;
-    }
-    return bytes.subarray(0, end).toString('utf8');
   }
 }

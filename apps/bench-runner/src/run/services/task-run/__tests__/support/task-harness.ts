@@ -1,14 +1,26 @@
 import { PassThrough } from 'node:stream';
 
+import {
+  MailboxTaskArtifactPublisher,
+  MailboxTaskPermissionAsk,
+} from '@good-ground-collective/dash-hooks/task-runtime';
+
 import { ReadlineLineReader } from '#src/protocol/services/line-reader/readline-line-reader.ts';
 import { StreamLineWriter } from '#src/protocol/services/line-writer/stream-line-writer.ts';
+import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
 import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
+import type { AnswerPublisher } from '#src/run/services/answer-publisher/answer-publisher.ts';
+import { MailboxAnswerPublisher } from '#src/run/services/answer-publisher/mailbox-answer-publisher.ts';
 import type { ClaudeVersionCheck } from '#src/run/services/claude-version-check/claude-version-check.ts';
 import { AgentSdkMessageTranslator } from '#src/run/services/sdk-message-translator/agent-sdk-message-translator.ts';
+import { OwnerTaskPermissions } from '#src/run/services/task-permissions/owner-task-permissions.ts';
+import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
 import { ResearchTaskPrompt } from '#src/run/services/task-prompt/research-task-prompt.ts';
 import { SdkTaskResultBuilder } from '#src/run/services/task-result-builder/sdk-task-result-builder.ts';
 import { AgentTaskRun } from '#src/run/services/task-run/agent-task-run.ts';
 import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
+import { DenyingTaskPermissions } from '#src/run/services/task-run/__tests__/support/denying-task-permissions.ts';
+import { RecordingAnswerPublisher } from '#src/run/services/task-run/__tests__/support/recording-answer-publisher.ts';
 import type { ScriptStep } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
 
 export interface HarnessRun {
@@ -26,6 +38,7 @@ export class TaskHarness {
   constructor(props: {
     query: ScriptedQuery;
     versionCheck?: ClaudeVersionCheck;
+    mailboxRoot?: string;
   }) {
     const stdout = new PassThrough();
     const stderr = new PassThrough();
@@ -35,9 +48,10 @@ export class TaskHarness {
     stderr.on('data', (chunk: Buffer) => {
       this.stderrChunks.push(chunk.toString('utf8'));
     });
+    const writer = new StreamLineWriter({ stdout, stderr });
     this.taskRun = new AgentTaskRun({
       reader: new ReadlineLineReader({ input: this.stdin }),
-      writer: new StreamLineWriter({ stdout, stderr }),
+      writer,
       query: props.query.query,
       versionCheck: props.versionCheck ?? {
         assertSupported: () => Promise.resolve(),
@@ -47,6 +61,11 @@ export class TaskHarness {
       resultBuilder: new SdkTaskResultBuilder({
         answerLimitBytes: runnerConfig.answerLimitBytes,
       }),
+      permissions: TaskHarness.permissionsFor({
+        root: props.mailboxRoot,
+        writer,
+      }),
+      answerPublisher: TaskHarness.publisherFor(props.mailboxRoot),
       runnerVersion: runnerConfig.runnerVersion,
       sdkVersion: runnerConfig.sdkVersion,
     });
@@ -84,5 +103,35 @@ export class TaskHarness {
   static create(steps: ScriptStep[]): HarnessRun {
     const query = new ScriptedQuery({ steps });
     return { query, harness: new TaskHarness({ query }) };
+  }
+
+  /** Real permission prompts on the mailbox at `root`, or a fake that denies when there is none. */
+  private static permissionsFor(props: {
+    root: string | undefined;
+    writer: LineWriter;
+  }): TaskPermissions {
+    return props.root === undefined
+      ? new DenyingTaskPermissions()
+      : new OwnerTaskPermissions({
+          ask: new MailboxTaskPermissionAsk({ pollIntervalMs: 20 }),
+          writer: props.writer,
+          mailboxRoot: props.root,
+          deadlineMarginMs: runnerConfig.permissionDeadlineMarginMs,
+        });
+  }
+
+  /** Real publishing on the mailbox at `root`, or a fake that accepts when there is none. */
+  private static publisherFor(root: string | undefined): AnswerPublisher {
+    return root === undefined
+      ? new RecordingAnswerPublisher()
+      : new MailboxAnswerPublisher({
+          publisher: new MailboxTaskArtifactPublisher({
+            pollIntervalMs: 20,
+            waitLimitMs: 10_000,
+          }),
+          mailboxRoot: root,
+          titleLimit: runnerConfig.artifactTitleLimit,
+          contentLimitBytes: runnerConfig.artifactContentLimitBytes,
+        });
   }
 }

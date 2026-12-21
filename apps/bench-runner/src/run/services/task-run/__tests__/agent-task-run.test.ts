@@ -47,6 +47,12 @@ describe('AgentTaskRun success', () => {
         pluginErrors: [],
       }),
       JSON.stringify({
+        type: 'artifact',
+        artifactId: 'artifact-1',
+        version: 1,
+        verdict: 'accepted',
+      }),
+      JSON.stringify({
         type: 'result',
         sessionId: 'session-1',
         durationMs: 1234,
@@ -54,6 +60,8 @@ describe('AgentTaskRun success', () => {
         numTurns: 3,
         outcome: 'done',
         answer: 'The answer.',
+        artifactId: 'artifact-1',
+        version: 1,
         errors: [],
       }),
     ]);
@@ -102,26 +110,18 @@ describe('AgentTaskRun query options', () => {
     expect(call?.options).not.toHaveProperty('env');
   });
 
-  it('denies a tool call with a message', async () => {
+  it('hands every tool call that reaches canUseTool to the task permissions', async () => {
     const { query, harness } = TaskHarness.create([
+      { call: { toolName: 'Bash', input: { command: 'ls' } } },
       { yield: fixtures.success({ result: 'ok' }) },
     ]);
     harness.send(starts.text());
+
     await harness.run();
 
-    const decision = await query.calls[0]?.options.canUseTool?.(
-      'Bash',
-      {},
-      {
-        signal: new AbortController().signal,
-        toolUseID: 'tool-1',
-        requestId: 'r',
-      },
-    );
-    expect(decision).toEqual({
-      behavior: 'deny',
-      message: 'This call is not permitted for this task.',
-    });
+    expect(query.decisions).toEqual([
+      { behavior: 'deny', message: 'Denied for the test' },
+    ]);
   });
 });
 

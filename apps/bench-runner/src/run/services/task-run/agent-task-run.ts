@@ -8,6 +8,7 @@ import type { JsonLineParser } from '#src/protocol/services/json-line-parser/jso
 import { ZodJsonLineParser } from '#src/protocol/services/json-line-parser/zod-json-line-parser.ts';
 import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
+import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
 import type { WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
 import { ClaudeVersionTooOldError } from '#src/run/errors.ts';
@@ -46,6 +47,7 @@ export class AgentTaskRun implements TaskRun {
     const facts: SessionFacts = { sessionId: undefined, pluginErrors: [] };
     const outcome = await this.work(start, abort, facts);
     abort.stop();
+    await this.props.permissions.idle();
 
     const result = this.props.resultBuilder.build({
       outcome,
@@ -115,7 +117,7 @@ export class AgentTaskRun implements TaskRun {
 
       const messages = this.props.query({
         prompt: this.props.taskPrompt.prompt(start),
-        options: this.options(start, abort),
+        options: this.options(start, abort, facts),
       });
       for await (const message of messages) {
         if (abort.reason !== null) {
@@ -125,11 +127,11 @@ export class AgentTaskRun implements TaskRun {
         this.observe(message, facts);
         const summary = this.props.translator.summary(message);
         if (summary !== null) {
-          return { kind: 'finished', summary };
+          return await this.finished({ start, summary, abort });
         }
       }
 
-      return { kind: 'finished', summary: null };
+      return { kind: 'finished', summary: null, artifact: null };
     } catch (error) {
       this.props.writer.diagnostic(`Run failed: ${String(error)}`);
       return abort.reason === null
@@ -143,6 +145,26 @@ export class AgentTaskRun implements TaskRun {
           }
         : { kind: 'aborted', reason: abort.reason };
     }
+  }
+
+  private async finished(props: {
+    start: StartLine;
+    summary: SdkResultSummary;
+    abort: RunAbort;
+  }): Promise<WorkOutcome> {
+    const { summary, abort } = props;
+    if (!summary.succeeded) {
+      return { kind: 'finished', summary, artifact: null };
+    }
+
+    const artifact = await this.props.answerPublisher.publish({
+      start: props.start,
+      sessionId: summary.sessionId,
+      answer: summary.answer,
+      signal: abort.controller.signal,
+    });
+    this.props.writer.write(artifact);
+    return { kind: 'finished', summary, artifact };
   }
 
   private observe(message: SDKMessage, facts: SessionFacts): void {
@@ -159,9 +181,14 @@ export class AgentTaskRun implements TaskRun {
    * repository the bench owner cloned, holding only committed files and so no
    * `settings.local.json`, or an empty scratch folder. Only the bench owner can
    * queue tasks, so the project settings loaded here are the same ones the owner
-   * gets running `claude` in that repository.
+   * gets running `claude` in that repository. `permissionMode` stays `default` because the
+   * other modes skip `canUseTool`, which would keep the prompts from the owner.
    */
-  private options(start: StartLine, abort: RunAbort): Options {
+  private options(
+    start: StartLine,
+    abort: RunAbort,
+    facts: SessionFacts,
+  ): Options {
     const options: Options = {
       abortController: abort.controller,
       settingSources: ['user', 'project', 'local'],
@@ -173,10 +200,15 @@ export class AgentTaskRun implements TaskRun {
       },
       pathToClaudeCodeExecutable: start.claudePath,
       cwd: start.cwd,
-      canUseTool: async () => ({
-        behavior: 'deny',
-        message: 'This call is not permitted for this task.',
-      }),
+      canUseTool: (toolName, input, details) =>
+        this.props.permissions.decide({
+          start,
+          sessionId: facts.sessionId,
+          toolName,
+          input,
+          toolUseId: details.toolUseID,
+          signal: AbortSignal.any([details.signal, abort.controller.signal]),
+        }),
     };
     if (start.model !== undefined) {
       options.model = start.model;
