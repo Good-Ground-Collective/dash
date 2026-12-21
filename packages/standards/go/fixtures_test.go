@@ -34,6 +34,9 @@ func decoders() map[string]func([]byte) (any, error) {
 		"mission.observation.v1":  decode[MissionObservationV1],
 		"mission.problem.v1":      decode[MissionProblemV1],
 		"mission.status.v1":       decode[MissionStatusV1],
+		"task.assigned.v1":        decode[TaskAssignedV1],
+		"task.result.v1":          decode[TaskResultV1],
+		"task.update.v1":          decode[TaskUpdateV1],
 	}
 }
 

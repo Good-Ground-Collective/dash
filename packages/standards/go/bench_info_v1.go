@@ -51,6 +51,10 @@ type BenchInfoV1Payload struct {
 	// The Claude Code plugins Dash tracks that are installed on the bench. Absent
 	// when the bench could not read them.
 	Plugins []BenchInfoV1PayloadPluginsElem `json:"plugins,omitempty,omitzero"`
+
+	// Whether the bench can run tasks, and the tools it found. Absent from a daemon
+	// that predates tasks.
+	Tasks *BenchInfoV1PayloadTasks `json:"tasks,omitempty,omitzero"`
 }
 
 // The processor.
@@ -184,6 +188,167 @@ func (j *BenchInfoV1PayloadPluginsElem) UnmarshalJSON(value []byte) error {
 		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
 	}
 	*j = BenchInfoV1PayloadPluginsElem(plain)
+	return nil
+}
+
+// Whether the bench can run tasks, and the tools it found. Absent from a daemon
+// that predates tasks.
+type BenchInfoV1PayloadTasks struct {
+	// The Claude Code the runner uses.
+	Claude *BenchInfoV1PayloadTasksClaude `json:"claude,omitempty,omitzero"`
+
+	// The git the runner uses.
+	Git *BenchInfoV1PayloadTasksGit `json:"git,omitempty,omitzero"`
+
+	// The Node.js the runner uses.
+	Node *BenchInfoV1PayloadTasksNode `json:"node,omitempty,omitzero"`
+
+	// Whether the bench can run tasks.
+	Ready bool `json:"ready"`
+
+	// A sentence for the owner on why the bench cannot run tasks, such as `Node is
+	// missing`.
+	Reason *string `json:"reason,omitempty,omitzero"`
+}
+
+// The Claude Code the runner uses.
+type BenchInfoV1PayloadTasksClaude struct {
+	// Where the tool is installed.
+	Path string `json:"path"`
+
+	// The installed version of the tool.
+	Version string `json:"version"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadTasksClaude) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadTasksClaude, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["path"]; raw != nil && !ok {
+		return fmt.Errorf("field path in BenchInfoV1PayloadTasksClaude: required")
+	}
+	if _, ok := raw["version"]; raw != nil && !ok {
+		return fmt.Errorf("field version in BenchInfoV1PayloadTasksClaude: required")
+	}
+	type Plain BenchInfoV1PayloadTasksClaude
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Path)) > 1024 {
+		return fmt.Errorf("field %s length: must be <= %d", "path", 1024)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
+	}
+	*j = BenchInfoV1PayloadTasksClaude(plain)
+	return nil
+}
+
+// The git the runner uses.
+type BenchInfoV1PayloadTasksGit struct {
+	// Where the tool is installed.
+	Path string `json:"path"`
+
+	// The installed version of the tool.
+	Version string `json:"version"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadTasksGit) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadTasksGit, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["path"]; raw != nil && !ok {
+		return fmt.Errorf("field path in BenchInfoV1PayloadTasksGit: required")
+	}
+	if _, ok := raw["version"]; raw != nil && !ok {
+		return fmt.Errorf("field version in BenchInfoV1PayloadTasksGit: required")
+	}
+	type Plain BenchInfoV1PayloadTasksGit
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Path)) > 1024 {
+		return fmt.Errorf("field %s length: must be <= %d", "path", 1024)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
+	}
+	*j = BenchInfoV1PayloadTasksGit(plain)
+	return nil
+}
+
+// The Node.js the runner uses.
+type BenchInfoV1PayloadTasksNode struct {
+	// Where the tool is installed.
+	Path string `json:"path"`
+
+	// The installed version of the tool.
+	Version string `json:"version"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadTasksNode) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadTasksNode, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["path"]; raw != nil && !ok {
+		return fmt.Errorf("field path in BenchInfoV1PayloadTasksNode: required")
+	}
+	if _, ok := raw["version"]; raw != nil && !ok {
+		return fmt.Errorf("field version in BenchInfoV1PayloadTasksNode: required")
+	}
+	type Plain BenchInfoV1PayloadTasksNode
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Path)) > 1024 {
+		return fmt.Errorf("field %s length: must be <= %d", "path", 1024)
+	}
+	if utf8.RuneCountInString(string(plain.Version)) > 100 {
+		return fmt.Errorf("field %s length: must be <= %d", "version", 100)
+	}
+	*j = BenchInfoV1PayloadTasksNode(plain)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *BenchInfoV1PayloadTasks) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictBenchInfoV1PayloadTasks, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["ready"]; raw != nil && !ok {
+		return fmt.Errorf("field ready in BenchInfoV1PayloadTasks: required")
+	}
+	type Plain BenchInfoV1PayloadTasks
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if plain.Reason != nil && utf8.RuneCountInString(string(*plain.Reason)) > 500 {
+		return fmt.Errorf("field %s length: must be <= %d", "reason", 500)
+	}
+	*j = BenchInfoV1PayloadTasks(plain)
 	return nil
 }
 

@@ -106,6 +106,73 @@
           },
           "maxItems": 20,
           "type": "array"
+        },
+        "tasks": {
+          "description": "Whether the bench can run tasks, and the tools it found. Absent from a daemon that predates tasks.",
+          "properties": {
+            "claude": {
+              "description": "The Claude Code the runner uses.",
+              "properties": {
+                "path": {
+                  "description": "Where the tool is installed.",
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The installed version of the tool.",
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": ["path", "version"],
+              "type": "object"
+            },
+            "git": {
+              "description": "The git the runner uses.",
+              "properties": {
+                "path": {
+                  "description": "Where the tool is installed.",
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The installed version of the tool.",
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": ["path", "version"],
+              "type": "object"
+            },
+            "node": {
+              "description": "The Node.js the runner uses.",
+              "properties": {
+                "path": {
+                  "description": "Where the tool is installed.",
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The installed version of the tool.",
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": ["path", "version"],
+              "type": "object"
+            },
+            "ready": {
+              "description": "Whether the bench can run tasks.",
+              "type": "boolean"
+            },
+            "reason": {
+              "description": "A sentence for the owner on why the bench cannot run tasks, such as `Node is missing`.",
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          "required": ["ready"],
+          "type": "object"
         }
       },
       "required": [
@@ -120,7 +187,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.1"],
+      "examples": ["1.2"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

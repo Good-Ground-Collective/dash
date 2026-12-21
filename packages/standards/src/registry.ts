@@ -20,6 +20,11 @@ import {
   missionProblem,
 } from '#src/messages/mission/mission-notes.js';
 import { missionStatus } from '#src/messages/mission/mission-status.js';
+import {
+  taskAssigned,
+  taskResult,
+  taskUpdate,
+} from '#src/messages/task/task-messages.js';
 
 /** Every message kind with its current schema and version. The JSON Schema generator walks this list. */
 export const messageRegistry = [
@@ -36,6 +41,9 @@ export const messageRegistry = [
   missionProblem,
   missionObservation,
   missionHandoff,
+  taskAssigned,
+  taskUpdate,
+  taskResult,
   benchInfo,
   benchMetrics,
   benchProcesses,

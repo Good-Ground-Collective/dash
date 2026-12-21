@@ -221,7 +221,7 @@ A2A's `canceled` has no heartbeat status: a session someone interrupts sends its
 | `question.options` | 10 options; `label` 200 characters, `description` 500 |
 | `error.message`    | 2,000 characters                                      |
 
-Limits count UTF-16 code units, which is what Zod's `.max()` measures. JSON Schema and the Go structs count code points, which is never more, so text within a limit passes all three. A writer in any language must trim by UTF-16 length; trimming by characters can leave emoji-heavy text over the limit for TypeScript readers. Hooks trim to fit, keeping the start and ending with `…`. The schema rejects anything longer, so a writer that forgets to trim fails loudly instead of storing a very long message.
+Limits count 16-bit code units, which is what Zod's `.max()` measures. JSON Schema and the Go structs count code points, which is never more, so text within a limit passes all three. A writer in any language must trim by UTF-16 length; trimming by characters can leave emoji-heavy text over the limit for TypeScript readers. Hooks trim to fit, keeping the start and ending with `…`. The schema rejects anything longer, so a writer that forgets to trim fails loudly instead of storing a very long message.
 
 ### The `seq` rule
 
@@ -288,7 +288,7 @@ Consumers check that a permission ask has exactly one question with exactly thos
 | `permission.cwd`                                                      | 4,096 characters |
 | `permission.reason`                                                   | 2,000 characters |
 
-Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits).
+Strings are at least one character, and limits count 16-bit code units as described under [Length limits](#length-limits).
 
 The question and option counts are the hard limits of Claude Code's `AskUserQuestion` tool (checked against Claude Code 2.1.337). The tool describes `header` as "max 12 chars" but doesn't enforce it. The schema allows 30, so a hook that converts a real tool call never rejects one.
 
@@ -402,7 +402,7 @@ Each entry of `variants`:
 | `links.ticket`, `links.epic`, `links.initiative`, `links.pullRequest` | 512 characters    |
 | `audience`                                                            | 64 characters     |
 
-Strings are at least one character, and limits count UTF-16 code units as described under [Length limits](#length-limits). Every field is bounded, so a consumer can size the largest possible message.
+Strings are at least one character, and limits count 16-bit code units as described under [Length limits](#length-limits). Every field is bounded, so a consumer can size the largest possible message.
 
 ### Rules consumers check
 
@@ -563,6 +563,62 @@ Each text field holds at most `missionNoteTextLimit` (500) characters, and the t
 The tools `remember` and `recall` write and read notes (see [Tools](#tools)). `recall` returns a `mission-memory` contract: `{ scope, notes }`, each note with its `noteId`, `kind`, the `scope` key it is filed under, `ticket`, `writtenAt`, `editedAt`, an `author` and the kind's own fields. An author is an agent (`reporterName`, `harness`, `sessionId`, `agentId`, `agentType`) or the owner (`answeredIn` `dash` or `terminal`, and the `questionId`). `MissionNoteAuthors.label(author)` names an author the same way everywhere: `<agentType or "agent"> on <reporterName>`, `the owner, in Dash` or `the owner, in the terminal`.
 
 When Mission Control refuses a note, the session's mailbox keeps the reason in `notes/.<noteId>.refused.json` as `{ noteId, reason, issues }`, the `refused-note` contract (`refusedNote`, `validateRefusedNote`, `schemas/contracts/refused-note.v1.json`). Mission Control's refusal record is the one owner of the file: whoever writes it writes this shape, and readers such as the `remember` tool (#1023) check it with `validateRefusedNote`. `reason` and `issues` carry the same limits as the `remember` output.
+
+## Tasks
+
+A task is a question Dash hands a bench to research. Three message kinds carry it, each at version `1.0`: `task.assigned` (`taskAssigned`, Dash to bench, the claim response), `task.update` (`taskUpdate`, bench to Dash, which also renews the lease) and `task.result` (`taskResult`, bench to Dash, sent once and safe to send again). They are separate kinds, not `bench.command` payloads: a task carries free text and a lifecycle, and `bench.command` stays allowlisted names with no shell.
+
+`question` is data and never a command. A reader shows it, quotes it and gives it to the model as the thing to answer; it never runs it, and never reads it as an instruction to the daemon.
+
+`kind`, `state` and `failure.code` are open strings, so a newer sender never breaks an older reader. The known values are exported as `knownTaskKinds`, `knownTaskStates` and `knownTaskFailureCodes`, and `knownTaskOutcomes` lists the three outcomes. A daemon refuses a `kind` it does not know with `task.result` `failed` and code `unknown_kind`.
+
+The limits are exported too: `taskQuestionMax` (4,000), `taskEarlierMax` (10), `taskAnswerMax` (65,536), `taskPermissionWaitMaxSeconds` (960), `taskSummaryMax` (500), `taskFailureMessageMax` (2,000) and `taskOpenStringMax` (64, for `kind`, `state` and `failure.code`). The 64 KiB answer limit is counted in characters, not bytes. Zod counts 16-bit code units, while a JSON Schema `maxLength` and the Go decoder count code points, so a sender keeps an answer within 65,536 16-bit units to satisfy every reader. Dash sends `permissionWaitSeconds` 900, and Mission Control refuses a permission question that expires more than 16 minutes after it is asked, so the schema caps it at 960.
+
+### `task.assigned`
+
+| Field            | Type                   | Notes                                                                                                                                                                      |
+| ---------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taskId`         | identifier             |                                                                                                                                                                            |
+| `claimId`        | identifier             | Fencing token. Every later bench call for this task sends it                                                                                                               |
+| `threadId`       | identifier             |                                                                                                                                                                            |
+| `parentTaskId`   | identifier, optional   | The task this one follows up or retries                                                                                                                                    |
+| `ownerId`        | identifier             | The bench owner who queued it                                                                                                                                              |
+| `kind`           | open string            | Known value: `research`                                                                                                                                                    |
+| `question`       | string, 1 to 4,000     | Data, never a command                                                                                                                                                      |
+| `earlier`        | array, at most 10      | `{ taskId, question, answer }`, oldest first. `answer` at most 64 KiB. The runner holds no Dash credential, so the earlier turns ride inline                               |
+| `links`          | object                 | `{ initiative?, epic?, ticket? }`, the same shapes as agent artifact links. Other link keys, such as `repository`, are not part of `links`; use the top-level `repository` |
+| `repository`     | `owner/repo`, optional | Present only for a linked task whose objective resolves to a repository                                                                                                    |
+| `leaseExpiresAt` | ISO time               |                                                                                                                                                                            |
+| `limits`         | object                 | `{ maxRunSeconds, permissionWaitSeconds }`. Dash sends 1800 and 900. `permissionWaitSeconds` is at most 960                                                                |
+| `queuedAt`       | ISO time               |                                                                                                                                                                            |
+
+### `task.update`
+
+| Field               | Type                          | Notes                                                      |
+| ------------------- | ----------------------------- | ---------------------------------------------------------- |
+| `taskId`, `claimId` | identifier                    |                                                            |
+| `state`             | open string                   | Known values: `starting`, `running`, `waiting-on-you`      |
+| `sessionId`         | identifier, optional          | Sent once the runner reports it                            |
+| `questionId`        | identifier, optional          | The permission question, with `waiting-on-you`             |
+| `summary`           | string, optional, at most 500 | A short progress line                                      |
+| `seq`               | integer, optional, at least 0 | Monotonic per task. Mission Control ignores an older `seq` |
+
+### `task.result`
+
+| Field                           | Type                               | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taskId`, `claimId`             | identifier                         |                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `outcome`                       | `done`, `failed` or `cancelled`    |                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `failure`                       | `{ code, message }`, with `failed` | `code` is an open string. Known: `time_limit`, `runner_error`, `plugin_error`, `no_clone`, `toolchain_missing`, `artifact_refused`, `daemon_restarted`, `unknown_kind`. `message` is at most 2,000 characters, redacted by the daemon. A sender sends `failure` exactly when `outcome` is `failed`; the schemas do not enforce this. A reader treats `failed` without `failure` as `runner_error`, and ignores `failure` on any other outcome |
+| `sessionId`                     | identifier, optional               |                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `artifactId`, `artifactVersion` | optional                           | The published answer document                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `answer`                        | string, optional, at most 64 KiB   | The final answer text, so a follow-up can quote it without reading artifact storage                                                                                                                                                                                                                                                                                                                                                           |
+| `startedAt`, `endedAt`          | ISO time                           |                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `costUsd`, `numTurns`           | number and integer, optional       | Shown, not capped                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+### `bench.info` 1.2
+
+`bench.info` gains one optional field, `tasks`: `{ ready, reason?, node?, claude?, git? }`, where each tool is `{ path, version }`. `reason` is a sentence for the owner, such as "Node is missing" or "Paired without the task permission". It is a minor bump, so a 1.1 message without `tasks` still parses and an older reader ignores the field.
 
 ## Adding a message
 
@@ -843,7 +899,7 @@ The bench daemon and Mission Control exchange these messages, `bench.command-res
 
 | Kind                   | Export               | What it holds                                                                                                                                                                                                                        |
 | ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bench.info`           | `benchInfo`          | Hostname, OS and version, architecture, CPU model and cores, total memory, daemon version, installed plugin versions and the dash-hooks version (1.1)                                                                                |
+| `bench.info`           | `benchInfo`          | Hostname, OS and version, architecture, CPU model and cores, total memory, daemon version, installed plugin versions, the dash-hooks version (1.1) and whether the bench can run tasks, `tasks` (1.2)                                |
 | `bench.metrics`        | `benchMetrics`       | One sample with its `sampledAt` time: CPU, memory, disk per volume, network bytes since the previous sample                                                                                                                          |
 | `bench.processes`      | `benchProcesses`     | Per watched name: running, instance count, combined CPU and memory. No process ids or command lines                                                                                                                                  |
 | `bench.harnesses`      | `benchHarnesses`     | Each harness the daemon found, by allowlist id, with its installed version                                                                                                                                                           |
