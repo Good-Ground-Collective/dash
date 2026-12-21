@@ -33,6 +33,10 @@ const approvedDeviceCodeSchema = z.object({
     .boolean()
     .nullish()
     .transform((value) => value ?? false),
+  tasks: z
+    .boolean()
+    .nullish()
+    .transform((value) => value ?? false),
 });
 
 /** A bench that asked to pair, a person who vouches for it, and the key the bench receives. The key is issued when the bench collects it, never when the person approves, so it is never stored or shown to anyone else. */
@@ -113,6 +117,7 @@ export class OwnedBenchPairing implements BenchPairing {
         status: 'approved',
         benchId: input.benchId,
         harnessUpdate: input.harnessUpdate,
+        tasks: input.tasks,
       },
     });
     if (!decided) {
@@ -172,6 +177,7 @@ export class OwnedBenchPairing implements BenchPairing {
         ownerUserId: approved.data.userId,
         benchId: approved.data.benchId,
         harnessUpdate: approved.data.harnessUpdate,
+        tasks: approved.data.tasks,
       });
     } catch (error) {
       throw error instanceof ServiceAccountTakenError

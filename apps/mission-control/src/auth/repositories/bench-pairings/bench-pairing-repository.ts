@@ -9,7 +9,12 @@ const deviceCodeModel = 'deviceCode';
 
 /** What a person decides about a bench's request. */
 export type PairingDecision =
-  | { status: 'approved'; benchId: string; harnessUpdate: boolean }
+  | {
+      status: 'approved';
+      benchId: string;
+      harnessUpdate: boolean;
+      tasks: boolean;
+    }
   | { status: 'denied' };
 
 /** Benches' requests to pair: the device codes the device-authorization plugin issues. A request is claimed by the first person who looks it up, and only that person can decide it. */

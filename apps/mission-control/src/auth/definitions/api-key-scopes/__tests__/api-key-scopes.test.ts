@@ -22,35 +22,32 @@ describe('TypedApiKeyScopeRegistry', () => {
   });
 
   it('gives a paired bench the harness update scope only when asked', () => {
-    expect(apiKeyScopes.forPairedBench({ harnessUpdate: false })).toEqual([
-      'heartbeat:write',
-      'telemetry:write',
-    ]);
-    expect(apiKeyScopes.forPairedBench({ harnessUpdate: true })).toEqual([
-      'heartbeat:write',
-      'telemetry:write',
-      'bench:harness-update',
-    ]);
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: false, tasks: false }),
+    ).toEqual(['heartbeat:write', 'telemetry:write']);
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: true, tasks: false }),
+    ).toEqual(['heartbeat:write', 'telemetry:write', 'bench:harness-update']);
   });
 
   it('offers artifact serving to a service account but never to a pairing', () => {
     expect(apiKeyScopes.selectable).toContain('artifact:serve');
-    expect(apiKeyScopes.forPairedBench({ harnessUpdate: true })).not.toContain(
-      'artifact:serve',
-    );
-    expect(apiKeyScopes.forPairedBench({ harnessUpdate: false })).not.toContain(
-      'artifact:serve',
-    );
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: true, tasks: false }),
+    ).not.toContain('artifact:serve');
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: false, tasks: false }),
+    ).not.toContain('artifact:serve');
   });
 
   it('offers artifact rendering to a service account but never to a pairing', () => {
     expect(apiKeyScopes.selectable).toContain('artifact:render');
-    expect(apiKeyScopes.forPairedBench({ harnessUpdate: true })).not.toContain(
-      'artifact:render',
-    );
-    expect(apiKeyScopes.forPairedBench({ harnessUpdate: false })).not.toContain(
-      'artifact:render',
-    );
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: true, tasks: false }),
+    ).not.toContain('artifact:render');
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: false, tasks: false }),
+    ).not.toContain('artifact:render');
   });
 
   it('grants nothing for statements it doesn’t know', () => {
@@ -76,5 +73,22 @@ describe('storedApiKeyScopesSchema', () => {
     });
 
     expect(principal.scopes).toEqual(['heartbeat:write']);
+  });
+});
+
+describe('The research task scope', () => {
+  it('gives a paired bench the research task scope only when asked', () => {
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: false, tasks: true }),
+    ).toEqual(['heartbeat:write', 'telemetry:write', 'bench:tasks']);
+    expect(
+      apiKeyScopes.forPairedBench({ harnessUpdate: true, tasks: true }),
+    ).toEqual([
+      'heartbeat:write',
+      'telemetry:write',
+      'bench:harness-update',
+      'bench:tasks',
+    ]);
+    expect(apiKeyScopes.selectable).not.toContain('bench:tasks');
   });
 });

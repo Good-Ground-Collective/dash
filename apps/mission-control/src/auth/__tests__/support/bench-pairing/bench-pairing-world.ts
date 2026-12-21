@@ -135,12 +135,14 @@ export class BenchPairingWorld {
     person: BenchPairingPerson;
     benchId: string;
     harnessUpdate?: boolean;
+    tasks?: boolean;
   }): Promise<{ shown: string[]; paired: PairedBench }> {
     const pairing = await this.startPairing();
     const approved = await props.person.approve({
       userCode: pairing.userCode,
       benchId: props.benchId,
       harnessUpdate: props.harnessUpdate ?? false,
+      tasks: props.tasks ?? false,
     });
     if (!approved.ok) {
       throw new Error(`Approval failed: ${await approved.text()}`);

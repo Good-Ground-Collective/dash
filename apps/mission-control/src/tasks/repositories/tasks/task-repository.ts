@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -53,6 +63,8 @@ export interface TaskRepository extends TaskClaimRepository {
   overTime(now: Date): Promise<Task[]>;
   /** The unfinished tasks whose bench was removed. */
   orphaned(): Promise<Task[]>;
+  /** The `queued` tasks that have a bench, oldest `queuedAt` first. */
+  queuedWithBench(): Promise<Task[]>;
   /** Ends an unfinished task as `failed` or `cancelled` for `reason` and drops its claim, so a late report from the bench finds the lease lost. Returns `null` and changes nothing when the task already ended, or when the lease fence in `props` no longer holds because the bench renewed since the sweep read it. */
   failBySweep(props: TaskSweepFailureProps): Promise<Task | null>;
 }
@@ -249,6 +261,20 @@ export class DrizzleTaskRepository implements TaskRepository {
     return rows.map((row) => TaskRows.task(row));
   }
 
+  async queuedWithBench(): Promise<Task[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.state, 'queued'),
+          isNotNull(taskTable.serviceProfileId),
+        ),
+      )
+      .orderBy(asc(taskTable.queuedAt));
+    return rows.map((row) => TaskRows.task(row));
+  }
+
   async failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
     const [row] = await this.database.orm
       .update(taskTable)
@@ -264,6 +290,9 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.id, props.taskId),
           inArray(taskTable.state, openTaskStates),
+          props.onlyIfState === undefined
+            ? undefined
+            : eq(taskTable.state, props.onlyIfState),
           props.leaseExpiredBefore === undefined
             ? undefined
             : lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),

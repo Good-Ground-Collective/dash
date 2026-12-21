@@ -28,13 +28,8 @@ import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
-import { HealthModule } from '#src/health/module.ts';
-import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
-import { LiveModule } from '#src/live/module.ts';
 import { MentionsModule } from '#src/mentions/module.ts';
 import { MemoryModule } from '#src/memory/module.ts';
-import { MissionsModule } from '#src/missions/module.ts';
-import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
@@ -42,17 +37,13 @@ import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/
 import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/objective-tracking.ts';
-import { OnboardingModule } from '#src/onboarding/module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
+import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { PlatformModule } from '#src/platform/module.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
-import { LatestVersionGauge } from '#src/platform/services/workflows/latest-version-gauge.ts';
-import { StrandedWorkflowGauge } from '#src/platform/services/workflows/stranded-workflow-gauge.ts';
-import { UnregisteredStrandedWorkflowGauge } from '#src/platform/services/workflows/unregistered-stranded-workflow-gauge.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { WorkflowRuntimeConfig } from '#src/platform/services/workflows/workflow-runtime.config.ts';
-import { PresenceModule } from '#src/presence/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { RendererModule } from '#src/renderer/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
@@ -60,6 +51,7 @@ import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { PushModule } from '#src/push/module.ts';
 import { ReviewPicksModule } from '#src/review-picks/module.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
+import { TasksModule } from '#src/tasks/module.ts';
 
 const config = AppConfig.fromEnvironment();
 const database = new PostgresDatabase({ url: config.databaseUrl });
@@ -247,59 +239,38 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
+const tasks = TasksModule.on({ database });
+const modules = new MissionControlModules({
+  config,
+  database,
+  workflows,
+  strandedWorkflows,
+  liveEvents,
+  servicePrincipals,
+  connectionRepository,
+  auth,
+  agents,
+  benches,
+  connections,
+  githubFeed,
+  objectives,
+  briefing,
+  push,
+  artifacts,
+  summaries,
+  mentions,
+  reviewPicks,
+  questions,
+  renderer,
+  memory,
+  tasks,
+});
 const platform = new PlatformModule({
   config,
   database,
   workflows,
-  httpModules: [
-    new HealthModule({
-      probes: [database, workflows],
-      gauges: [
-        new StrandedWorkflowGauge({ recovery: strandedWorkflows }),
-        new UnregisteredStrandedWorkflowGauge({ recovery: strandedWorkflows }),
-        new LatestVersionGauge(),
-      ],
-      build: config.build,
-    }),
-    auth,
-    agents,
-    benches,
-    connections,
-    githubFeed,
-    objectives,
-    OnboardingModule.on({
-      database,
-      identity: auth.identity,
-      connections: connectionRepository,
-    }),
-    new LiveModule({ liveEvents, identity: auth.identity }),
-    briefing,
-    push,
-    artifacts,
-    summaries,
-    mentions,
-    NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
-    reviewPicks,
-    PresenceModule.on({ database, liveEvents, auth, servicePrincipals }),
-    questions,
-    renderer,
-    memory,
-    MissionsModule.on({ database, auth, liveEvents, memory }),
-  ],
-  workflowModules: [
-    agents,
-    benches,
-    githubFeed,
-    objectives,
-    connections,
-    briefing,
-    push,
-    summaries,
-    new JiraDueRetirement(),
-    mentions,
-    reviewPicks,
-    renderer,
-  ],
+  httpModules: modules.httpModules,
+  workflowModules: modules.workflowModules,
 });
 
 platform.stopOnSignals(['SIGINT', 'SIGTERM']);

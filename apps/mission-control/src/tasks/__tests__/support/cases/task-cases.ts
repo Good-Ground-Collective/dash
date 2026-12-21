@@ -45,6 +45,7 @@ export class TaskCases {
         });
         expect(claimed.kind).toBe('claimed');
         await world().tasks.finish({
+          benchId: taskIds.deskBench,
           taskId: task.id,
           claimId:
             claimed.kind === 'claimed'

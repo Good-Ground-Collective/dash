@@ -5,6 +5,7 @@ export const apiKeyScopeSchema = z.enum([
   'heartbeat:write',
   'telemetry:write',
   'bench:harness-update',
+  'bench:tasks',
   'artifact:serve',
   'artifact:render',
 ]);
@@ -14,6 +15,7 @@ export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
 /** Scopes a person can only grant by approving a bench's pairing, never when creating a service account. */
 export const pairingOnlyScopeSchema = apiKeyScopeSchema.extract([
   'bench:harness-update',
+  'bench:tasks',
 ]);
 
 /** The scopes a bench's keys get when it pairs: what a daemon reports with, and nothing a person mints a service account for. */
@@ -47,8 +49,11 @@ export interface ApiKeyScopeRegistry {
   readonly all: readonly ApiKeyScope[];
   /** The scopes a person may choose when creating a service account. */
   readonly selectable: readonly SelectableApiKeyScope[];
-  /** What a paired bench's keys may do: heartbeats and telemetry, plus harness updates only when `harnessUpdate` is set. Serving or rendering artifacts is never among them. */
-  forPairedBench(props: { harnessUpdate: boolean }): ApiKeyScope[];
+  /** What a paired bench's keys may do: heartbeats and telemetry, plus harness updates only when `harnessUpdate` is set and research tasks only when `tasks` is set. Serving or rendering artifacts is never among them. */
+  forPairedBench(props: {
+    harnessUpdate: boolean;
+    tasks: boolean;
+  }): ApiKeyScope[];
   /** Scopes as the statements the api-key plugin stores. */
   toStatements(scopes: readonly ApiKeyScope[]): ApiKeyStatements;
   /** The known scopes in stored statements. Unknown statements are dropped, so a retired scope grants nothing. */
@@ -60,10 +65,15 @@ export class RegisteredApiKeyScopes implements ApiKeyScopeRegistry {
   readonly selectable: readonly SelectableApiKeyScope[] =
     selectableApiKeyScopeSchema.options;
 
-  forPairedBench(props: { harnessUpdate: boolean }): ApiKeyScope[] {
-    return props.harnessUpdate
-      ? [...pairedBenchScopeSchema.options, ...pairingOnlyScopeSchema.options]
-      : [...pairedBenchScopeSchema.options];
+  forPairedBench(props: {
+    harnessUpdate: boolean;
+    tasks: boolean;
+  }): ApiKeyScope[] {
+    return [
+      ...pairedBenchScopeSchema.options,
+      ...(props.harnessUpdate ? (['bench:harness-update'] as const) : []),
+      ...(props.tasks ? (['bench:tasks'] as const) : []),
+    ];
   }
 
   toStatements(scopes: readonly ApiKeyScope[]): ApiKeyStatements {

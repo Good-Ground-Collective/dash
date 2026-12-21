@@ -169,11 +169,15 @@ export class InMemoryTasks implements TaskRepository {
 
   async finish(props: TaskFinishProps): Promise<TaskFinishResult> {
     const found = this.stored.get(props.taskId);
-    if (found?.claimId !== props.claimId) {
+    if (found?.claimId !== props.claimId || found.benchId !== props.benchId) {
       return { kind: 'lease_lost' };
     }
     if (!TaskLeases.isHeld(found)) {
-      return { kind: 'ended', task: structuredClone(found) };
+      return {
+        kind: 'ended',
+        task: structuredClone(found),
+        transitioned: false,
+      };
     }
 
     found.state = props.outcome;
@@ -191,7 +195,7 @@ export class InMemoryTasks implements TaskRepository {
     found.numTurns = props.numTurns ?? null;
     found.questionId = null;
     found.leaseExpiresAt = null;
-    return { kind: 'ended', task: structuredClone(found) };
+    return { kind: 'ended', task: structuredClone(found), transitioned: true };
   }
 
   async requestCancel(props: TaskCancelProps): Promise<Task | null> {
@@ -244,11 +248,19 @@ export class InMemoryTasks implements TaskRepository {
     );
   }
 
+  async queuedWithBench(): Promise<Task[]> {
+    return this.select(
+      (task) => task.benchId !== null && task.state === 'queued',
+      'queuedAt',
+    );
+  }
+
   async failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
     if (
       found === undefined ||
       !openTaskStates.some((state) => state === found.state) ||
+      (props.onlyIfState !== undefined && found.state !== props.onlyIfState) ||
       TaskLeases.leaseRenewedSince(found, props)
     ) {
       return null;

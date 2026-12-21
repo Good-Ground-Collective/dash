@@ -8,13 +8,15 @@ export const apiKeyScopeSchema = z.enum([
   'heartbeat:write',
   'telemetry:write',
   'bench:harness-update',
+  'bench:tasks',
   'artifact:serve',
   'artifact:render',
 ]);
 
-/** The scopes the New service account dialog offers. `bench:harness-update` is granted only when a bench is approved on `/pair`. */
+/** The scopes the New service account dialog offers. `bench:harness-update` and `bench:tasks` are granted only when a bench is approved on `/pair`. */
 export const selectableApiKeyScopeSchema = apiKeyScopeSchema.exclude([
   'bench:harness-update',
+  'bench:tasks',
 ]);
 
 /** What infrastructure such as the artifact origin starts with: it reports nothing, so no heartbeats or telemetry. */

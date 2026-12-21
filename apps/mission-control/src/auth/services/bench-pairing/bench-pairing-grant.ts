@@ -22,6 +22,7 @@ export class DaemonBenchPairingGrant implements DeviceAuthorizationGrant {
   readonly deviceCodeSchemaFields = {
     benchId: { type: 'string', required: false },
     harnessUpdate: { type: 'boolean', required: false },
+    tasks: { type: 'boolean', required: false },
   } satisfies Record<string, DBFieldAttribute>;
 
   authorizeRequest(

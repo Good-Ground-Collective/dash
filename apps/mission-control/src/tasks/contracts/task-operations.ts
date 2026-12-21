@@ -15,9 +15,9 @@ export type TaskClaimResult =
 export type TaskLeaseResult =
   { kind: 'held'; task: Task } | { kind: 'lease_lost' };
 
-/** What a bench's finish under a claim came to: the task as it ended, or that the claim is no longer the task's. */
+/** What a bench's finish under a claim came to: the task as it ended, or that the claim is no longer the task's. `transitioned` is true only for the call that moved the task out of a held state, so a repeated or concurrent finish is told apart from the first. */
 export type TaskFinishResult =
-  { kind: 'ended'; task: Task } | { kind: 'lease_lost' };
+  { kind: 'ended'; task: Task; transitioned: boolean } | { kind: 'lease_lost' };
 
 export interface TaskUpdateProps {
   taskId: string;
@@ -30,6 +30,7 @@ export interface TaskUpdateProps {
 }
 
 export interface TaskFinishProps {
+  benchId: string;
   taskId: string;
   claimId: string;
   outcome: TaskOutcome;
@@ -47,6 +48,8 @@ export interface TaskSweepFailureProps {
   state: Extract<TaskState, 'failed' | 'cancelled'>;
   /** Fails the task only while its lease still ends before this moment, so a bench that renewed after the sweep read it is left alone. */
   leaseExpiredBefore?: Date;
+  /** Fails the task only while it is still in this state, so a task claimed after the sweep read it is left alone. */
+  onlyIfState?: TaskState;
   now: Date;
 }
 

@@ -10,6 +10,7 @@ const scopeLabels = {
   'heartbeat:write': 'Heartbeats',
   'telemetry:write': 'Telemetry',
   'bench:harness-update': 'Harness, daemon and plugin updates',
+  'bench:tasks': 'Research tasks',
   'artifact:serve': 'Artifact serving',
   'artifact:render': 'Artifact rendering',
 } as const satisfies Record<ApiKeyScope, string>;
@@ -19,6 +20,8 @@ const scopeDescriptions = {
   'telemetry:write': 'Send usage and activity.',
   'bench:harness-update':
     'Run harness, bench daemon and Claude Code plugin updates on the bench.',
+  'bench:tasks':
+    'Run research tasks Dash queues, with a full agent and a shell.',
   'artifact:serve': 'Let the artifact origin ask which artifacts it may show.',
   'artifact:render':
     'Let the renderer take render jobs and report what it drew.',

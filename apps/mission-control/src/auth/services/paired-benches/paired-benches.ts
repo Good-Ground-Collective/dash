@@ -25,6 +25,7 @@ export interface PairedBenches {
     ownerUserId: string;
     benchId: string;
     harnessUpdate: boolean;
+    tasks: boolean;
   }): Promise<PairedBenchAccount>;
 }
 
@@ -55,6 +56,7 @@ export class ServiceAccountPairedBenches implements PairedBenches {
     ownerUserId: string;
     benchId: string;
     harnessUpdate: boolean;
+    tasks: boolean;
   }): Promise<PairedBenchAccount> {
     const scopes = apiKeyScopes.forPairedBench(props);
     const existing = await this.ownedAccount(props);
