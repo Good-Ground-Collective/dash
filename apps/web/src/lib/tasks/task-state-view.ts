@@ -72,7 +72,7 @@ export class TaskStateView {
       ...view,
       link: {
         text: 'Answer the question',
-        href: `/questions/${task.questionId}`,
+        href: `/questions/${encodeURIComponent(task.questionId)}`,
       },
     };
   }
@@ -101,7 +101,10 @@ export class TaskStateView {
       link:
         artifactId === null
           ? null
-          : { text: 'Open the answer', href: `/artifacts/${artifactId}` },
+          : {
+              text: 'Open the answer',
+              href: `/artifacts/${encodeURIComponent(artifactId)}`,
+            },
       note: artifactId === null ? 'Answer being prepared' : null,
       canCancel: false,
       canRetry: false,

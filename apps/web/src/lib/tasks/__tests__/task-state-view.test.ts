@@ -112,3 +112,22 @@ describe('TaskStateView.of for tasks that ended', () => {
     ).toMatchObject({ label: 'Cancelled', canCancel: false, canRetry: true });
   });
 });
+
+describe('TaskStateView.of links', () => {
+  it('encodes reserved characters in the question and answer ids', () => {
+    const waiting = TaskStateView.of({
+      task: SampleTasks.task({
+        state: 'waiting_on_you',
+        questionId: 'q/1?x#y',
+      }),
+      benchOnline: true,
+    });
+    const done = TaskStateView.of({
+      task: SampleTasks.task({ state: 'done', resultArtifactId: 'a/1?x#y' }),
+      benchOnline: true,
+    });
+
+    expect(waiting.link?.href).toBe('/questions/q%2F1%3Fx%23y');
+    expect(done.link?.href).toBe('/artifacts/a%2F1%3Fx%23y');
+  });
+});

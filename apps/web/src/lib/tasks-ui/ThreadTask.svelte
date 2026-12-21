@@ -91,7 +91,7 @@
       {/if}
     </div>
   {/if}
-  {#if refusal !== null}
+  {#if refusal?.message != null}
     <p class="auth-error" role="alert">{refusal.message}</p>
   {/if}
 </article>
