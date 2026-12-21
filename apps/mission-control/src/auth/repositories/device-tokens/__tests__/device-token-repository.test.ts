@@ -58,6 +58,35 @@ describe.skipIf(databaseUrl === null)('DrizzleDeviceTokenRepository', () => {
     expect(stored.lastUsedAt).toBeNull();
   });
 
+  it('finds a row only when its owner is a person', async () => {
+    const { tokens, database } = DeviceTokensDatabase.required(store);
+    const [service] = await database.orm
+      .insert(userTable)
+      .values({
+        name: 'Build bot',
+        email: 'bot@service.dash.invalid',
+        kind: 'service',
+      })
+      .returning({ id: userTable.id });
+    await tokens.insert({
+      userId: service?.id ?? '',
+      tokenHash: 'service-hash',
+      ...phone,
+    });
+    const person = await tokens.insert({
+      userId: adaId,
+      tokenHash: 'person-hash',
+      ...phone,
+    });
+
+    await expect(
+      tokens.findByHash({ tokenHash: 'service-hash' }),
+    ).resolves.toBeNull();
+    await expect(
+      tokens.findByHash({ tokenHash: 'person-hash' }),
+    ).resolves.toEqual(person);
+  });
+
   it('refuses a second row with the same hash', async () => {
     const { tokens } = DeviceTokensDatabase.required(store);
     await tokens.insert({ userId: adaId, tokenHash: 'hash-1', ...phone });

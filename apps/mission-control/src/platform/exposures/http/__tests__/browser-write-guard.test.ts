@@ -146,6 +146,14 @@ describe('BrowserWriteGuard on a device bearer', () => {
 
     expect(response.statusCode).toBe(415);
   });
+});
+
+describe('BrowserWriteGuard on a device bearer refused', () => {
+  let app: ZodFastifyInstance;
+
+  afterEach(async () => {
+    await app.close();
+  });
 
   it('does not exempt paths under /api/auth/', async () => {
     app = await GuardedServer.start();
@@ -153,6 +161,19 @@ describe('BrowserWriteGuard on a device bearer', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/auth/thing?x=1',
+      headers: { authorization: 'Bearer dash_device_x' },
+      payload: { ok: true },
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('does not exempt a percent-encoded path under /api/auth/', async () => {
+    app = await GuardedServer.start();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/%61uth/thing',
       headers: { authorization: 'Bearer dash_device_x' },
       payload: { ok: true },
     });

@@ -69,11 +69,26 @@ export class BrowserWriteGuard {
   }
 
   private carriesDeviceBearer(request: FastifyRequest): boolean {
-    const path = request.url.split('?', 1)[0] ?? '';
     return (
-      !path.startsWith('/api/auth/') &&
+      !this.isAuthPath(request) &&
       deviceBearerPattern.test(request.headers.authorization ?? '')
     );
+  }
+
+  /** Decided from the matched route pattern, since Fastify decodes the path when routing and `/api/%61uth/…` reaches an `/api/auth/*` route. Falls back to the decoded URL path when no route matched. */
+  private isAuthPath(request: FastifyRequest): boolean {
+    const path =
+      request.routeOptions.url ??
+      this.decodedPath(request.url.split('?', 1)[0] ?? '');
+    return path.startsWith('/api/auth/');
+  }
+
+  private decodedPath(path: string): string {
+    try {
+      return decodeURIComponent(path);
+    } catch {
+      return path;
+    }
   }
 
   private hasBody(request: FastifyRequest): boolean {
