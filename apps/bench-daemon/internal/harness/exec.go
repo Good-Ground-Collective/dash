@@ -67,8 +67,9 @@ func (r ExecRunner) Resolve(program string) (string, error) {
 	return resolved, nil
 }
 
-// Run runs program with args and returns the first part of what it printed,
-// standard error included, because some harnesses print their version there.
+// Run runs program and returns the first part of what it printed.
+// The program is a name searched for or an absolute path. Standard error is
+// included in the output, because some harnesses print their version there.
 func (r ExecRunner) Run(ctx context.Context, program string, args ...string) (string, error) {
 	searched := r.searchDirs()
 
@@ -123,17 +124,27 @@ func (r ExecRunner) searchDirs() []string {
 }
 
 func lookup(program string, dirs []string) (string, error) {
+	if filepath.IsAbs(program) {
+		if isExecutable(program) {
+			return program, nil
+		}
+		return "", fmt.Errorf("%s: %w", program, ErrNotInstalled)
+	}
 	for _, dir := range dirs {
 		if dir == "" || !filepath.IsAbs(dir) {
 			continue
 		}
 		candidate := filepath.Join(dir, program)
-		info, err := os.Stat(candidate)
-		if err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+		if isExecutable(candidate) {
 			return candidate, nil
 		}
 	}
 	return "", fmt.Errorf("%s: %w", program, ErrNotInstalled)
+}
+
+func isExecutable(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0
 }
 
 // limitedBuffer keeps the first limit bytes written to it (maxOutputBytes when

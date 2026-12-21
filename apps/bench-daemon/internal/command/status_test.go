@@ -144,7 +144,7 @@ func TestStatusSaysWhereTheServiceLogs(t *testing.T) {
 		t.Errorf("Status() output = %q, want it to say the service is not installed", b.out.String())
 	}
 
-	if err := b.daemon.Install(t.Context(), false); err != nil {
+	if err := b.daemon.Install(t.Context(), false, false); err != nil {
 		t.Fatalf("Install() failed: %v", err)
 	}
 	b.out.Reset()

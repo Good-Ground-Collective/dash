@@ -249,3 +249,34 @@ func TestHostLeavesPluginFieldsOutWhenNothingWasRead(t *testing.T) {
 		t.Errorf("Info() plugins = %v, dash-hooks version = %v, want both absent", info.Plugins, info.DashHooksVersion)
 	}
 }
+
+type fixedTasks struct {
+	tasks *standards.BenchInfoV1PayloadTasks
+}
+
+func (f fixedTasks) Read(context.Context) *standards.BenchInfoV1PayloadTasks { return f.tasks }
+
+func TestHostReportsTheTasksItIsGiven(t *testing.T) {
+	reason := "Node is missing"
+	tasks := &standards.BenchInfoV1PayloadTasks{Ready: false, Reason: &reason}
+
+	info, err := Host{Tasks: fixedTasks{tasks}}.Info(t.Context())
+	if err != nil {
+		t.Fatalf("Info() failed: %v", err)
+	}
+
+	if diff := cmp.Diff(tasks, info.Tasks); diff != "" {
+		t.Errorf("Info() tasks (-want +got):\n%s", diff)
+	}
+}
+
+func TestHostLeavesTasksOutWithoutAReader(t *testing.T) {
+	info, err := Host{}.Info(t.Context())
+	if err != nil {
+		t.Fatalf("Info() failed: %v", err)
+	}
+
+	if info.Tasks != nil {
+		t.Errorf("Info() tasks = %+v, want absent", info.Tasks)
+	}
+}

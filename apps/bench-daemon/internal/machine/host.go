@@ -33,6 +33,14 @@ type Host struct {
 
 	// Tooling reads the bench's plugin versions. Nil leaves them out of the description.
 	Tooling ToolingReader
+
+	// Tasks reads whether the bench can run tasks. Nil leaves the tasks field out of the description.
+	Tasks TasksReader
+}
+
+// TasksReader reads whether the bench can run tasks and the tools it found.
+type TasksReader interface {
+	Read(ctx context.Context) *standards.BenchInfoV1PayloadTasks
 }
 
 // ToolingReader reads the plugin versions installed on the bench.
@@ -69,6 +77,9 @@ func (h Host) Info(ctx context.Context) (standards.BenchInfoV1Payload, error) {
 		if tooling.DashHooksVersion != "" {
 			info.DashHooksVersion = &tooling.DashHooksVersion
 		}
+	}
+	if h.Tasks != nil {
+		info.Tasks = h.Tasks.Read(ctx)
 	}
 	return info, nil
 }

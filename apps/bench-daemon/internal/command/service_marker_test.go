@@ -24,7 +24,7 @@ func pairedBench(t *testing.T) bench {
 func TestInstallTellsTheHooksTheServiceIsInstalled(t *testing.T) {
 	b := pairedBench(t)
 
-	if err := b.daemon.Install(t.Context(), false); err != nil {
+	if err := b.daemon.Install(t.Context(), false, false); err != nil {
 		t.Fatalf("Install() failed: %v", err)
 	}
 
@@ -43,7 +43,7 @@ func TestInstallTellsTheHooksTheServiceIsInstalled(t *testing.T) {
 func TestInstallDryRunPrintsTheMarkerAndWritesNothing(t *testing.T) {
 	b := pairedBench(t)
 
-	if err := b.daemon.Install(t.Context(), true); err != nil {
+	if err := b.daemon.Install(t.Context(), true, false); err != nil {
 		t.Fatalf("Install(dry run) failed: %v", err)
 	}
 
@@ -57,7 +57,7 @@ func TestInstallDryRunPrintsTheMarkerAndWritesNothing(t *testing.T) {
 
 func TestUninstallHandsSendingBackToTheHooksRelay(t *testing.T) {
 	b := pairedBench(t)
-	if err := b.daemon.Install(t.Context(), false); err != nil {
+	if err := b.daemon.Install(t.Context(), false, false); err != nil {
 		t.Fatalf("Install() failed: %v", err)
 	}
 
@@ -72,7 +72,7 @@ func TestUninstallHandsSendingBackToTheHooksRelay(t *testing.T) {
 
 func TestUninstallDryRunKeepsTheMarkerAndSaysItWouldRemoveIt(t *testing.T) {
 	b := pairedBench(t)
-	if err := b.daemon.Install(t.Context(), false); err != nil {
+	if err := b.daemon.Install(t.Context(), false, false); err != nil {
 		t.Fatalf("Install() failed: %v", err)
 	}
 	b.out.Reset()
@@ -125,7 +125,7 @@ func TestStatusSaysWhereHeartbeatsComeFromAndWhatNameTheyReportUnder(t *testing.
 
 func TestStatusSaysTheHooksRelayIsOffOnceTheServiceIsInstalled(t *testing.T) {
 	b := pairedBench(t)
-	if err := b.daemon.Install(t.Context(), false); err != nil {
+	if err := b.daemon.Install(t.Context(), false, false); err != nil {
 		t.Fatalf("Install() failed: %v", err)
 	}
 	b.out.Reset()

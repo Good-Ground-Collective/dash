@@ -9,7 +9,7 @@ import (
 )
 
 // ErrUsage means the arguments did not name a subcommand the daemon has.
-var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--headless] [--dry-run] | uninstall [--dry-run] | unpair")
+var ErrUsage = errors.New("usage: bench-daemon pair [--api-url URL] | run | status | update [--check] | install [--headless] [--dry-run] [--no-tasks] | uninstall [--dry-run] | unpair")
 
 // Execute runs the subcommand named by args, which exclude the program name.
 func (d *Daemon) Execute(ctx context.Context, args []string) error {
@@ -76,6 +76,7 @@ func (d *Daemon) executeInstall(ctx context.Context, args []string) error {
 	flags.SetOutput(io.Discard)
 	dryRun := flags.Bool("dry-run", false, "print the file and commands instead of changing anything")
 	headless := flags.Bool("headless", false, "install a macOS LaunchDaemon that runs with nobody logged in; needs sudo")
+	noTasks := flags.Bool("no-tasks", false, "skip the check for Node, claude and git, for a bench that only sends heartbeats")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("install: %w", err)
 	}
@@ -83,9 +84,9 @@ func (d *Daemon) executeInstall(ctx context.Context, args []string) error {
 		return ErrUsage
 	}
 	if *headless {
-		return d.InstallHeadless(ctx, *dryRun)
+		return d.InstallHeadless(ctx, *dryRun, *noTasks)
 	}
-	return d.Install(ctx, *dryRun)
+	return d.Install(ctx, *dryRun, *noTasks)
 }
 
 func (d *Daemon) executeServiceChange(ctx context.Context, name string, args []string, change func(context.Context, bool) error) error {
