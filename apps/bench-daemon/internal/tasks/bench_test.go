@@ -1,0 +1,404 @@
+package tasks_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+const (
+	testKey     = "bench-key"
+	testBenchID = "bench-1"
+)
+
+func TestMain(m *testing.M) {
+	if os.Getenv(helperVariable) == "1" {
+		os.Exit(runHelper(os.Args[1]))
+	}
+	os.Exit(m.Run())
+}
+
+// dashLink is the Supervisor's Link over the real Dash client.
+type dashLink struct {
+	client *dash.Client
+}
+
+func (l dashLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
+	return l.client.FetchTasks(ctx, testBenchID, testKey)
+}
+
+func (l dashLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskAssignedV1, error) {
+	return l.client.ClaimTask(ctx, testBenchID, testKey, taskID)
+}
+
+func (l dashLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
+	return l.client.RenewTaskLease(ctx, testBenchID, testKey, taskID, claimID)
+}
+
+func (l dashLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
+	return l.client.ReportTaskUpdate(ctx, testBenchID, testKey, message)
+}
+
+func (l dashLink) ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error {
+	return l.client.ReportTaskResult(ctx, testBenchID, testKey, message)
+}
+
+// spyLink watches the calls to Dash, and can offer more than Dash does or
+// change what a claim answers.
+type spyLink struct {
+	tasks.Link
+
+	mu       sync.Mutex
+	fetches  int
+	claims   []string
+	offerAll []string
+	refuse   map[string]bool
+	kind     string
+	earlier  []standards.TaskAssignedV1PayloadEarlierElem
+
+	waitingUpdateFailures int
+	resultFailures        int
+	renewals              int
+	beforeResult          func()
+}
+
+func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
+	l.mu.Lock()
+	fail := l.waitingUpdateFailures > 0 && message.Payload.State == "waiting-on-you"
+	if fail {
+		l.waitingUpdateFailures--
+	}
+	l.mu.Unlock()
+
+	if fail {
+		return dash.TaskLease{}, errors.New("the link to Dash is out of reach")
+	}
+	return l.Link.ReportTaskUpdate(ctx, message)
+}
+
+func (l *spyLink) ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error {
+	if l.beforeResult != nil {
+		l.beforeResult()
+	}
+
+	l.mu.Lock()
+	fail := l.resultFailures > 0
+	if fail {
+		l.resultFailures--
+	}
+	l.mu.Unlock()
+
+	if fail {
+		return errors.New("the link to Dash is out of reach")
+	}
+	return l.Link.ReportTaskResult(ctx, message)
+}
+
+func (l *spyLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
+	l.mu.Lock()
+	l.renewals++
+	l.mu.Unlock()
+	return l.Link.RenewTaskLease(ctx, taskID, claimID)
+}
+
+func (l *spyLink) renewed() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.renewals
+}
+
+func (l *spyLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
+	l.mu.Lock()
+	l.fetches++
+	offerAll := l.offerAll
+	l.mu.Unlock()
+
+	if offerAll == nil {
+		return l.Link.FetchTasks(ctx)
+	}
+	var offers dash.TaskOffers
+	for _, id := range offerAll {
+		offers.Offers = append(offers.Offers, dash.TaskOffer{TaskID: id})
+	}
+	return offers, nil
+}
+
+func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskAssignedV1, error) {
+	l.mu.Lock()
+	l.claims = append(l.claims, taskID)
+	refused := l.refuse[taskID]
+	kind := l.kind
+	earlier := l.earlier
+	l.mu.Unlock()
+
+	if refused {
+		return standards.TaskAssignedV1{}, dash.ErrTaskNotClaimable
+	}
+	assigned, err := l.Link.ClaimTask(ctx, taskID)
+	if kind != "" {
+		assigned.Payload.Kind = kind
+	}
+	if earlier != nil {
+		assigned.Payload.Earlier = earlier
+	}
+	return assigned, err
+}
+
+func (l *spyLink) claimed() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.claims)
+}
+
+func (l *spyLink) fetched() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fetches
+}
+
+// helperRunner answers the test binary as the runner. started counts the
+// processes that began running, which each leave a launch file in out, and not
+// the calls to Command, which come before the process is started.
+type helperRunner struct {
+	behaviour    string
+	commandDelay time.Duration
+	out          string
+}
+
+func (r *helperRunner) Command(ctx context.Context) (string, string, error) {
+	if !sleepFor(ctx, r.commandDelay) {
+		return "", "", ctx.Err()
+	}
+	return os.Args[0], r.behaviour, nil
+}
+
+func (r *helperRunner) started() int {
+	launched, err := filepath.Glob(filepath.Join(r.out, launchPrefix+"*"))
+	if err != nil {
+		return -1
+	}
+	return len(launched)
+}
+
+type staticEnv struct{ environment tasks.Environment }
+
+func (e staticEnv) Environment(context.Context) (tasks.Environment, error) {
+	return e.environment, nil
+}
+
+type failingEnv struct{ err error }
+
+func (e failingEnv) Environment(context.Context) (tasks.Environment, error) {
+	return tasks.Environment{}, e.err
+}
+
+type failingWorkspaces struct{ err error }
+
+func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (string, error) {
+	return "", w.err
+}
+
+func (failingWorkspaces) Release(context.Context, string) error { return nil }
+
+type syncBuffer struct {
+	mu      sync.Mutex
+	content bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.content.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.content.String()
+}
+
+type watchedWorkspaces struct {
+	*tasks.TempWorkspaces
+
+	prepareDelay time.Duration
+	releaseErr   error
+
+	mu       sync.Mutex
+	released []string
+}
+
+func (w *watchedWorkspaces) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
+	if !sleepFor(ctx, w.prepareDelay) {
+		return "", ctx.Err()
+	}
+	return w.TempWorkspaces.Prepare(ctx, task)
+}
+
+func (w *watchedWorkspaces) Release(ctx context.Context, taskID string) error {
+	err := w.TempWorkspaces.Release(ctx, taskID)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.released = append(w.released, taskID)
+	return errors.Join(err, w.releaseErr)
+}
+
+func sleepFor(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
+}
+
+func (w *watchedWorkspaces) wasReleased(taskID string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Contains(w.released, taskID)
+}
+
+// bench is a Supervisor wired to a fake Dash and the fake runner.
+type bench struct {
+	t          *testing.T
+	server     *dashtest.Server
+	link       *spyLink
+	runner     *helperRunner
+	workspaces *watchedWorkspaces
+	out        string
+	output     *syncBuffer
+	supervisor *tasks.Supervisor
+	stopped    <-chan struct{}
+}
+
+func newBench(t *testing.T, behaviour string) *bench {
+	t.Helper()
+
+	server := dashtest.New(t, dashtest.Options{APIKey: testKey, BenchID: testBenchID})
+	client, err := dash.New(server.URL, nil)
+	if err != nil {
+		t.Fatalf("dash.New(%q) failed: %v", server.URL, err)
+	}
+
+	out := t.TempDir()
+	b := &bench{
+		t:          t,
+		server:     server,
+		link:       &spyLink{Link: dashLink{client: client}},
+		runner:     &helperRunner{behaviour: behaviour, out: out},
+		workspaces: &watchedWorkspaces{TempWorkspaces: &tasks.TempWorkspaces{Root: t.TempDir()}},
+		out:        out,
+		output:     &syncBuffer{},
+	}
+	b.supervisor = &tasks.Supervisor{
+		Link:       b.link,
+		Runner:     b.runner,
+		Workspaces: b.workspaces,
+		Out:        b.output,
+		Env: staticEnv{tasks.Environment{
+			ClaudePath:      "/tools/claude",
+			ToolDirs:        []string{"/tools/node", "/tools/git"},
+			AgenticStateDir: "/state/agentic",
+			DashStateDir:    "/state/dash",
+		}},
+		Environ: func() []string {
+			return append(os.Environ(), helperVariable+"=1", outputVariable+"="+b.out, "INHERITED=yes", "PATH=/usr/bin")
+		},
+		PollEvery:      5 * time.Millisecond,
+		LeaseEvery:     10 * time.Millisecond,
+		CancelGrace:    50 * time.Millisecond,
+		ResultRetry:    5 * time.Millisecond,
+		RefusedPoll:    time.Hour,
+		LimitGrace:     time.Hour,
+		TimeLimit:      0,
+		PermissionWait: 0,
+	}
+	return b
+}
+
+// start runs the Supervisor until the test ends, and answers a function that
+// stops it and waits for it.
+func (b *bench) start() (stop func()) {
+	b.t.Helper()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	b.stopped = ctx.Done()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		b.supervisor.Run(ctx)
+	}()
+
+	stop = func() {
+		cancel()
+		<-done
+	}
+	b.t.Cleanup(stop)
+	return stop
+}
+
+func (b *bench) results() []standards.TaskResultV1 {
+	b.t.Helper()
+	return decodeAll[standards.TaskResultV1](b.t, b.server.TaskResults())
+}
+
+func (b *bench) updates() []standards.TaskUpdateV1 {
+	b.t.Helper()
+	return decodeAll[standards.TaskUpdateV1](b.t, b.server.TaskUpdates())
+}
+
+func (b *bench) waitForResult() standards.TaskResultV1 {
+	b.t.Helper()
+
+	waitFor(b.t, "a task result", func() bool { return len(b.server.TaskResults()) > 0 })
+	return b.results()[0]
+}
+
+func (b *bench) file(name string) string {
+	b.t.Helper()
+
+	var content []byte
+	waitFor(b.t, name, func() bool {
+		var err error
+		content, err = os.ReadFile(filepath.Join(b.out, name))
+		return err == nil && len(content) > 0
+	})
+	return string(content)
+}
+
+func decodeAll[Message any](t *testing.T, raw []json.RawMessage) []Message {
+	t.Helper()
+
+	var messages []Message
+	for _, one := range raw {
+		var message Message
+		if err := json.Unmarshal(one, &message); err != nil {
+			t.Fatalf("decode %s: %v", one, err)
+		}
+		messages = append(messages, message)
+	}
+	return messages
+}
+
+func waitFor(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+
+	deadline := time.Now().Add(15 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
