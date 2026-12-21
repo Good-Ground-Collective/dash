@@ -98,7 +98,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 
 	environment, dir := prepared.environment, prepared.dir
-	runner, err := startChild(prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID))
+	runner, err := startChild(ctx, prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID))
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
 		return

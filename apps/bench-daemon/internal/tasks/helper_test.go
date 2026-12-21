@@ -14,6 +14,7 @@ import (
 const (
 	helperVariable = "BENCH_TASKS_HELPER"
 	outputVariable = "BENCH_TASKS_OUT"
+	launchPrefix   = "launch-"
 )
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -27,6 +28,7 @@ func runHelper(behaviour string) int {
 	}
 
 	out := os.Getenv(outputVariable)
+	keep(out, launchPrefix+fmt.Sprint(os.Getpid())+".txt", "")
 	taskID := os.Getenv("DASH_TASK_ID")
 	if behaviour == "deaf" {
 		keep(out, "pid-"+taskID+".txt", fmt.Sprint(os.Getpid()))

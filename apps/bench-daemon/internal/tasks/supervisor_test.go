@@ -644,13 +644,15 @@ func TestSupervisorReportsATaskWhosePreparationRunsPastItsLimit(t *testing.T) {
 }
 
 // holdsOnceMade makes a task's folder, then holds the preparation until its
-// context ends, so the time limit can only fire after the folder exists.
+// context ends, so the time limit can only fire after the folder exists. It
+// makes the folder with TempWorkspaces.Prepare directly, because
+// watchedWorkspaces.Prepare gives up once the context ends.
 type holdsOnceMade struct {
 	*watchedWorkspaces
 }
 
 func (w holdsOnceMade) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
-	dir, err := w.watchedWorkspaces.Prepare(ctx, task)
+	dir, err := w.TempWorkspaces.Prepare(ctx, task)
 	if err != nil {
 		return "", err
 	}
@@ -665,6 +667,58 @@ func TestSupervisorReleasesTheWorkspaceWhenTheLimitFiresAfterItIsPrepared(t *tes
 	b.supervisor.TimeLimit = 20 * time.Millisecond
 	b.supervisor.LimitGrace = 10 * time.Millisecond
 	taskID := b.server.QueueTask("limit fires after the folder exists")
+	stop := b.start()
+
+	got := b.waitForResult().Payload
+	stop()
+	if results := b.results(); len(results) != 1 {
+		t.Fatalf("got %d results, want 1", len(results))
+	}
+	if got.Failure == nil || got.Failure.Code != "time_limit" || got.Outcome != standards.TaskResultV1PayloadOutcomeFailed {
+		t.Fatalf("result = %q %+v, want failed time_limit", got.Outcome, got.Failure)
+	}
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	if !b.workspaces.wasReleased(taskID) {
+		t.Errorf("workspace for task %s was not released", taskID)
+	}
+	left, err := os.ReadDir(b.workspaces.Root)
+	if err != nil {
+		t.Fatalf("os.ReadDir(%q) failed: %v", b.workspaces.Root, err)
+	}
+	if len(left) != 0 {
+		t.Errorf("%d folders left in the workspace root, want 0", len(left))
+	}
+}
+
+// passesTheDeadline makes a task's folder, moves the Supervisor's clock past
+// the task's deadline and answers at once, so the real timer has not fired.
+type passesTheDeadline struct {
+	*watchedWorkspaces
+
+	clock *atomic.Int64
+	by    time.Duration
+}
+
+func (w passesTheDeadline) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
+	dir, err := w.TempWorkspaces.Prepare(ctx, task)
+	if err != nil {
+		return "", err
+	}
+	w.clock.Add(int64(w.by))
+	return dir, nil
+}
+
+func TestSupervisorReportsTheTimeLimitWhenItPassesAsPreparationFinishes(t *testing.T) {
+	b := newBench(t, "done")
+	var clock atomic.Int64
+	clock.Store(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC).UnixNano())
+	b.supervisor.Clock = func() time.Time { return time.Unix(0, clock.Load()).UTC() }
+	b.supervisor.TimeLimit = time.Minute
+	b.supervisor.LimitGrace = time.Minute
+	b.supervisor.Workspaces = passesTheDeadline{watchedWorkspaces: b.workspaces, clock: &clock, by: time.Hour}
+	taskID := b.server.QueueTask("the deadline passes as the folder is ready")
 	stop := b.start()
 
 	got := b.waitForResult().Payload

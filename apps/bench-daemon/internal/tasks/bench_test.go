@@ -168,28 +168,28 @@ func (l *spyLink) fetched() int {
 	return l.fetches
 }
 
+// helperRunner answers the test binary as the runner. started counts the
+// processes that began running, which each leave a launch file in out, and not
+// the calls to Command, which come before the process is started.
 type helperRunner struct {
 	behaviour    string
 	commandDelay time.Duration
-
-	mu    sync.Mutex
-	calls int
+	out          string
 }
 
 func (r *helperRunner) Command(ctx context.Context) (string, string, error) {
 	if !sleepFor(ctx, r.commandDelay) {
 		return "", "", ctx.Err()
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.calls++
 	return os.Args[0], r.behaviour, nil
 }
 
 func (r *helperRunner) started() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.calls
+	launched, err := filepath.Glob(filepath.Join(r.out, launchPrefix+"*"))
+	if err != nil {
+		return -1
+	}
+	return len(launched)
 }
 
 type staticEnv struct{ environment tasks.Environment }
@@ -291,13 +291,14 @@ func newBench(t *testing.T, behaviour string) *bench {
 		t.Fatalf("dash.New(%q) failed: %v", server.URL, err)
 	}
 
+	out := t.TempDir()
 	b := &bench{
 		t:          t,
 		server:     server,
 		link:       &spyLink{Link: dashLink{client: client}},
-		runner:     &helperRunner{behaviour: behaviour},
+		runner:     &helperRunner{behaviour: behaviour, out: out},
 		workspaces: &watchedWorkspaces{TempWorkspaces: &tasks.TempWorkspaces{Root: t.TempDir()}},
-		out:        t.TempDir(),
+		out:        out,
 		output:     &syncBuffer{},
 	}
 	b.supervisor = &tasks.Supervisor{

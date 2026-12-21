@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,18 +42,25 @@ type child struct {
 	outbox  chan []byte
 	closing chan struct{}
 
+	// release cancels the context the process runs under, which ends it.
+	release context.CancelFunc
+
 	waitErr  error
 	closeErr error
 	workers  sync.WaitGroup
 }
 
 // startChild starts node running script in dir with env, in its own process
-// group, with its stdout read line by line.
-func startChild(node, script, dir string, env []string) (*child, error) {
+// group, with its stdout read line by line. The process runs under its own
+// context, which ends with the child and not with ctx: stopping the daemon
+// leaves the runner to wind down, and kill is what ends it.
+func startChild(ctx context.Context, node, script, dir string, env []string) (*child, error) {
+	runCtx, release := context.WithCancel(context.WithoutCancel(ctx))
 	c := &child{
-		cmd:    exec.Command(node, script),
-		lines:  make(chan lineEvent),
-		exited: make(chan struct{}),
+		cmd:     exec.CommandContext(runCtx, node, script),
+		release: release,
+		lines:   make(chan lineEvent),
+		exited:  make(chan struct{}),
 
 		outbox:  make(chan []byte, outboxSize),
 		closing: make(chan struct{}),
@@ -61,6 +69,7 @@ func startChild(node, script, dir string, env []string) (*child, error) {
 	c.cmd.Env = env
 	c.cmd.Stderr = &c.stderr
 	c.cmd.WaitDelay = pipeDelay
+	c.cmd.Cancel = func() error { return killProcessGroup(c.cmd) }
 	inOwnProcessGroup(c.cmd)
 
 	stdout, written := io.Pipe()
@@ -68,11 +77,13 @@ func startChild(node, script, dir string, env []string) (*child, error) {
 
 	stdin, err := c.cmd.StdinPipe()
 	if err != nil {
+		release()
 		return nil, fmt.Errorf("open the runner's input: %w", err)
 	}
 	c.stdin = stdin
 
 	if err := c.cmd.Start(); err != nil {
+		release()
 		return nil, errors.Join(fmt.Errorf("start the runner: %w", err), written.Close())
 	}
 
@@ -141,7 +152,9 @@ func (c *child) writeLines() {
 
 // kill kills the runner and everything it started.
 func (c *child) kill() error {
-	return killProcessGroup(c.cmd)
+	err := killProcessGroup(c.cmd)
+	c.release()
+	return err
 }
 
 // wait waits for the process and both readers to finish, then kills what the

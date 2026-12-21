@@ -42,9 +42,7 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 	for {
 		select {
 		case prepared := <-ready:
-			if ctx.Err() != nil {
-				t.shutDown = true
-			}
+			t.noteStopsDuringPreparation(ctx, limit)
 			return prepared
 		case <-renewal.C:
 			t.renew(ctx, nil)
@@ -56,6 +54,26 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 			t.shutDown = true
 			t.stop(nil, reasonShutdown)
 		}
+	}
+}
+
+// noteStopsDuringPreparation records a stop that came due while the work was
+// finishing. A select picks at random among the ready cases, so the work can
+// win over a time limit or a stopped daemon that came due as well.
+func (t *taskRun) noteStopsDuringPreparation(ctx context.Context, limit *time.Timer) {
+	if ctx.Err() != nil {
+		t.shutDown = true
+		return
+	}
+	select {
+	case <-limit.C:
+		t.timedOut = true
+		return
+	default:
+	}
+	s := t.supervisor
+	if !s.now().Before(t.startedAt.Add(s.timeLimit() + s.limitGrace())) {
+		t.timedOut = true
 	}
 }
 
