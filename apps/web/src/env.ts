@@ -31,4 +31,9 @@ export const variables = defineEnvVars({
     description:
       'The full commit SHA the image was built from. `bin/image` bakes it in; unset hides the commit.',
   },
+  APPLE_APP_IDS: {
+    schema: optionalValidator,
+    description:
+      'Comma-separated iOS App IDs (<TeamID>.<bundleId>) listed under webcredentials in /.well-known/apple-app-site-association. Unset answers 404.',
+  },
 });
