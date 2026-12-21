@@ -31,8 +31,12 @@ func TestServerHoldsABenchToTwoClaimedTasksAndFencesTheClaimId(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchTasks() failed: %v", err)
 	}
-	if got := []string{offers.Offers[0].TaskID, offers.Offers[1].TaskID}; len(offers.Offers) != 2 || !cmp.Equal(got, []string{first, second}) {
-		t.Fatalf("FetchTasks() offered %+v, want %s and %s only", offers.Offers, first, second)
+	var offered []string
+	for _, offer := range offers.Offers {
+		offered = append(offered, offer.TaskID)
+	}
+	if diff := cmp.Diff([]string{first, second}, offered); diff != "" {
+		t.Fatalf("FetchTasks() offered task ids (-want +got):\n%s", diff)
 	}
 
 	claimed := map[string]string{}
@@ -134,5 +138,38 @@ func TestServerCancelsAQueuedTaskAndRefusesABenchWithoutThePermission(t *testing
 	server.RefuseTasks(true)
 	if _, err := client.FetchTasks(t.Context(), "bench-7", benchKey); !errors.Is(err, dash.ErrTasksNotPermitted) {
 		t.Errorf("FetchTasks() while refused = %v, want ErrTasksNotPermitted", err)
+	}
+}
+
+func TestServerRoundTripsAQuestionWithControlCharacters(t *testing.T) {
+	server, client := newTaskServer(t)
+	question := "why\x00 is \x1b[31mred\x1b[0m?\n\"quoted\" \\"
+	id := server.QueueTask(question)
+
+	assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, id)
+	if err != nil {
+		t.Fatalf("ClaimTask() of a question with control characters failed: %v", err)
+	}
+
+	if assigned.Payload.Question != question {
+		t.Errorf("ClaimTask() question = %q, want %q", assigned.Payload.Question, question)
+	}
+}
+
+func TestServerGivesEachAssignmentItsOwnEnvelopeId(t *testing.T) {
+	server, client := newTaskServer(t)
+	first, second := server.QueueTask("one?"), server.QueueTask("two?")
+
+	ids := map[string]bool{}
+	for _, id := range []string{first, second} {
+		assigned, err := client.ClaimTask(t.Context(), "bench-7", benchKey, id)
+		if err != nil {
+			t.Fatalf("ClaimTask(%s) failed: %v", id, err)
+		}
+		ids[assigned.ID] = true
+	}
+
+	if len(ids) != 2 {
+		t.Errorf("two assignments carried the envelope ids %v, want two different ids", ids)
 	}
 }

@@ -18,7 +18,7 @@ import (
 const taskEnvelopeID = "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f"
 
 type taskRequest struct {
-	method, path, auth, body string
+	method, path, escapedPath, auth, body string
 }
 
 func tasksServer(t *testing.T, status int, body string) (*dash.Client, *taskRequest) {
@@ -27,7 +27,7 @@ func tasksServer(t *testing.T, status int, body string) (*dash.Client, *taskRequ
 	seen := &taskRequest{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sent, _ := io.ReadAll(r.Body)
-		*seen = taskRequest{method: r.Method, path: r.URL.Path, auth: r.Header.Get("Authorization"), body: string(sent)}
+		*seen = taskRequest{method: r.Method, path: r.URL.Path, escapedPath: r.URL.EscapedPath(), auth: r.Header.Get("Authorization"), body: string(sent)}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
@@ -41,8 +41,12 @@ func tasksServer(t *testing.T, status int, body string) (*dash.Client, *taskRequ
 }
 
 func assignedMessage(kind, claimID string) string {
+	return assignedMessageFor("task-1", kind, claimID)
+}
+
+func assignedMessageFor(taskID, kind, claimID string) string {
 	return `{"schemaVersion":"1.0","kind":"` + kind + `","id":"` + taskEnvelopeID + `","emittedAt":"2026-12-01T09:00:00Z","payload":{` +
-		`"taskId":"task-1","claimId":"` + claimID + `","threadId":"thread-1","ownerId":"owner-1","kind":"research","question":"Why?","earlier":[],"links":{},` +
+		`"taskId":"` + taskID + `","claimId":"` + claimID + `","threadId":"thread-1","ownerId":"owner-1","kind":"research","question":"Why?","earlier":[],"links":{},` +
 		`"leaseExpiresAt":"2026-12-01T09:02:00Z","limits":{"maxRunSeconds":1800,"permissionWaitSeconds":900},"queuedAt":"2026-12-01T08:59:00Z"}}`
 }
 
@@ -62,7 +66,7 @@ func TestFetchTasksReadsOffersAndHeldTasks(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("FetchTasks() (-want +got):\n%s", diff)
 	}
-	if want := (taskRequest{method: "GET", path: "/api/benches/bench-7/tasks", auth: "Bearer key"}); *seen != want {
+	if want := (taskRequest{method: "GET", path: "/api/benches/bench-7/tasks", escapedPath: "/api/benches/bench-7/tasks", auth: "Bearer key"}); *seen != want {
 		t.Errorf("FetchTasks() sent %+v, want %+v", *seen, want)
 	}
 }
@@ -88,6 +92,7 @@ func TestClaimTaskRefusesWhatIsNotAValidAssignment(t *testing.T) {
 		"wrong kind":       assignedMessage("task.update", "claim-9"),
 		"missing claim id": strings.Replace(assignedMessage("task.assigned", "claim-9"), `"claimId":"claim-9",`, "", 1),
 		"empty claim id":   assignedMessage("task.assigned", ""),
+		"different task":   assignedMessageFor("task-2", "task.assigned", "claim-9"),
 		"not a message":    `{"claimId":"claim-9"}`,
 		"not json":         `claimed`,
 	}
@@ -254,5 +259,74 @@ func TestTaskCallsReportAnUnreachableDash(t *testing.T) {
 
 	if _, err := client.FetchTasks(t.Context(), "bench-7", "key"); err == nil {
 		t.Error("FetchTasks() succeeded without a Dash to reach")
+	}
+}
+
+func TestTaskCallsRefuseAnEmptyTaskIdWithoutSendingARequest(t *testing.T) {
+	calls := map[string]func(*dash.Client) error{
+		"ClaimTask": func(c *dash.Client) error { _, err := c.ClaimTask(t.Context(), "bench-7", "key", ""); return err },
+		"RenewTaskLease": func(c *dash.Client) error {
+			_, err := c.RenewTaskLease(t.Context(), "bench-7", "key", "", "claim-9")
+			return err
+		},
+		"ReportTaskUpdate": func(c *dash.Client) error {
+			_, err := c.ReportTaskUpdate(t.Context(), "bench-7", "key", standards.TaskUpdateV1{Payload: standards.TaskUpdateV1Payload{ClaimID: "claim-9", State: "running"}})
+			return err
+		},
+		"ReportTaskResult": func(c *dash.Client) error {
+			return c.ReportTaskResult(t.Context(), "bench-7", "key", standards.TaskResultV1{Payload: standards.TaskResultV1Payload{ClaimID: "claim-9"}})
+		},
+		"ClaimTask with a dot id": func(c *dash.Client) error { _, err := c.ClaimTask(t.Context(), "bench-7", "key", ".."); return err },
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests++ }))
+			t.Cleanup(server.Close)
+			client, err := dash.New(server.URL, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := call(client); err == nil {
+				t.Errorf("%s accepted an unusable task id", name)
+			}
+			if requests != 0 {
+				t.Errorf("%s sent %d requests, want none", name, requests)
+			}
+		})
+	}
+}
+
+func TestTaskCallsSendATaskIdAsOneEscapedSegment(t *testing.T) {
+	const id = "a/b c%"
+	const wantPath = "/api/benches/bench-7/tasks/a%2Fb%20c%25/"
+	update := standards.TaskUpdateV1{Payload: standards.TaskUpdateV1Payload{TaskID: id, ClaimID: "claim-9", State: "running"}}
+	result := standards.TaskResultV1{Payload: standards.TaskResultV1Payload{TaskID: id, ClaimID: "claim-9"}}
+	calls := map[string]struct {
+		action string
+		call   func(*dash.Client) error
+	}{
+		"ClaimTask": {"claim", func(c *dash.Client) error { _, err := c.ClaimTask(t.Context(), "bench-7", "key", id); return err }},
+		"RenewTaskLease": {"lease", func(c *dash.Client) error {
+			_, err := c.RenewTaskLease(t.Context(), "bench-7", "key", id, "claim-9")
+			return err
+		}},
+		"ReportTaskUpdate": {"updates", func(c *dash.Client) error {
+			_, err := c.ReportTaskUpdate(t.Context(), "bench-7", "key", update)
+			return err
+		}},
+		"ReportTaskResult": {"result", func(c *dash.Client) error { return c.ReportTaskResult(t.Context(), "bench-7", "key", result) }},
+	}
+	for name, test := range calls {
+		t.Run(name, func(t *testing.T) {
+			client, seen := tasksServer(t, http.StatusOK, "{}")
+
+			_ = test.call(client)
+
+			if want := wantPath + test.action; seen.escapedPath != want {
+				t.Errorf("%s sent the path %q, want %q", name, seen.escapedPath, want)
+			}
+		})
 	}
 }

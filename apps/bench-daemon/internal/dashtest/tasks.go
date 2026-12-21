@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -34,6 +35,8 @@ type taskStore struct {
 	updates []json.RawMessage
 	results []json.RawMessage
 	refuse  bool
+
+	assignments int
 }
 
 type fakeTask struct {
@@ -141,9 +144,22 @@ func (s *Server) authorizedForTasks(w http.ResponseWriter, r *http.Request) bool
 	return true
 }
 
+func writeJSON(w http.ResponseWriter, value any) {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(encoded)
+}
+
 func writeTaskRefusal(w http.ResponseWriter, code string) {
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusConflict)
-	_, _ = fmt.Fprintf(w, `{"code":%q}`, code)
+	_ = json.NewEncoder(w).Encode(struct {
+		Code string `json:"code"`
+	}{Code: code})
 }
 
 func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
@@ -156,18 +172,17 @@ func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
 
 	held := s.tasks.held()
 	free := benchTaskLimit - len(held)
-	offers := []string{}
+	answer := dash.TaskOffers{Offers: []dash.TaskOffer{}, Held: []dash.HeldTask{}}
 	for _, task := range s.tasks.tasks {
-		if task.state != taskQueued || len(offers) >= free {
+		if task.state != taskQueued || len(answer.Offers) >= free {
 			continue
 		}
-		offers = append(offers, fmt.Sprintf(`{"taskId":%q,"queuedAt":%q}`, task.id, task.queuedAt.Format(time.RFC3339)))
+		answer.Offers = append(answer.Offers, dash.TaskOffer{TaskID: task.id, QueuedAt: task.queuedAt})
 	}
-	heldTasks := []string{}
 	for _, task := range held {
-		heldTasks = append(heldTasks, fmt.Sprintf(`{"taskId":%q,"claimId":%q}`, task.id, task.claimID))
+		answer.Held = append(answer.Held, dash.HeldTask{TaskID: task.id, ClaimID: task.claimID})
 	}
-	_, _ = fmt.Fprintf(w, `{"offers":[%s],"held":[%s]}`, strings.Join(offers, ","), strings.Join(heldTasks, ","))
+	writeJSON(w, answer)
 }
 
 func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
@@ -188,13 +203,28 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.tasks.assignments++
 	task.state = taskClaimed
-	task.claimID = fmt.Sprintf("claim-%s", task.id)
+	task.claimID = "claim-" + task.id
 	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
-	_, _ = fmt.Fprintf(w,
-		`{"schemaVersion":"1.0","kind":"task.assigned","id":"6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f","emittedAt":%q,"payload":{"taskId":%q,"claimId":%q,"threadId":"thread-1","ownerId":"owner-1","kind":"research","question":%q,"earlier":[],"links":{},"leaseExpiresAt":%q,"limits":{"maxRunSeconds":1800,"permissionWaitSeconds":900},"queuedAt":%q}}`,
-		time.Now().UTC().Format(time.RFC3339), task.id, task.claimID, task.question,
-		task.leaseExpiresAt.Format(time.RFC3339), task.queuedAt.Format(time.RFC3339))
+	writeJSON(w, standards.TaskAssignedV1{
+		SchemaVersion: "1.0",
+		Kind:          "task.assigned",
+		ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", s.tasks.assignments),
+		EmittedAt:     time.Now().UTC(),
+		Payload: standards.TaskAssignedV1Payload{
+			TaskID:         task.id,
+			ClaimID:        task.claimID,
+			ThreadID:       "thread-1",
+			OwnerID:        "owner-1",
+			Kind:           "research",
+			Question:       task.question,
+			Earlier:        []standards.TaskAssignedV1PayloadEarlierElem{},
+			LeaseExpiresAt: task.leaseExpiresAt,
+			Limits:         standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900},
+			QueuedAt:       task.queuedAt,
+		},
+	})
 }
 
 func (s *Server) handleTaskLease(w http.ResponseWriter, r *http.Request) {
@@ -247,7 +277,7 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 	if update != nil {
 		s.tasks.updates = append(s.tasks.updates, update)
 	}
-	_, _ = fmt.Fprintf(w, `{"leaseExpiresAt":%q,"cancelRequested":%t}`, task.leaseExpiresAt.Format(time.RFC3339), task.cancelRequested)
+	writeJSON(w, dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested})
 }
 
 func (s *Server) handleTaskResult(w http.ResponseWriter, r *http.Request) {
