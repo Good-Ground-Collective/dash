@@ -3,6 +3,7 @@
 package runnerbundle
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestNewWithoutTheTagAndWithoutAnOverrideSaysWhyTasksAreOff(t *testing.T) {
-	_, err := New(Options{StateDir: t.TempDir(), Node: fixedNode{path: "/n/node"}})
+	_, err := New(Options{StateDir: t.TempDir(), Node: recordedNode(t, "/n/node")})
 
 	if !errors.Is(err, ErrTasksOff) {
 		t.Fatalf("New() error = %v, want %v", err, ErrTasksOff)
@@ -27,12 +28,16 @@ func TestNewWithoutTheTagRunsTheOverrideInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	source, err := New(Options{DevRunner: script, Node: fixedNode{path: "/n/node"}})
+	source, err := New(Options{DevRunner: script, Node: recordedNode(t, "/n/node")})
 
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}
-	if !source.inPlace {
-		t.Error("New() unpacked a runner, want the override run in place")
+	_, got, err := source.Command(context.Background())
+	if err != nil {
+		t.Fatalf("Command() failed: %v", err)
+	}
+	if got != script {
+		t.Errorf("Command() script = %q, want the override %q", got, script)
 	}
 }

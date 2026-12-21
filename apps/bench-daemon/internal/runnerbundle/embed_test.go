@@ -15,7 +15,7 @@ func TestNewUnpacksTheRunnerEmbeddedInTheBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source, err := New(Options{StateDir: t.TempDir(), DevRunner: "/ignored.mjs", Node: fixedNode{path: "/n/node"}})
+	source, err := New(Options{StateDir: t.TempDir(), DevRunner: "/ignored.mjs", Node: recordedNode(t, "/n/node")})
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}

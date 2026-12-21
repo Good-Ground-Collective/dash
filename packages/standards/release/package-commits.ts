@@ -14,6 +14,10 @@ const pluginConfigSchema = z.looseObject({
         .min(1)
         .refine(
           (path) => !path.startsWith('/') && !path.split('/').includes('..'),
+          {
+            message:
+              'extra paths must be relative to the repository root and must not contain `..`',
+          },
         )
         .describe('A folder or file, relative to the repository root.'),
     )
@@ -120,7 +124,7 @@ export class PackageCommits {
       );
   }
 
-  /** Merge commits that only bring in package commits are dropped too, since git log simplifies them away. The extra paths count as part of the package, so a commit that touches only one of them is kept. */
+  /** Merge commits that only bring in package commits are dropped too, since git log simplifies them away. The extra paths count as part of the package, so a commit that touches only one of them is kept. A path names a folder or a file. Only commits that touch the listed paths count, so a change that only moves resolved versions in a lockfile, without a catalog or package.json change, is not counted. */
   static async filter<Context extends PackageStepContext>(
     context: Context,
     extraPaths: ParsedPluginConfig['paths'] = [],

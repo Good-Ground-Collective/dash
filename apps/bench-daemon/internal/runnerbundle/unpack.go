@@ -2,6 +2,7 @@ package runnerbundle
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,15 +12,11 @@ import (
 
 const runnerFileMode os.FileMode = 0o600
 
-func atomicWrite(target string, content []byte, perm os.FileMode) error {
-	return atomicfile.Write(target, content, perm)
-}
-
 func (s *Source) ensureUnpacked() error {
 	if s.unpackedMatches() {
 		return nil
 	}
-	if err := s.write(s.script, s.bundle, runnerFileMode); err != nil {
+	if err := atomicfile.Write(s.script, s.bundle, runnerFileMode); err != nil {
 		return fmt.Errorf("unpack runner: %w", err)
 	}
 	if !s.unpackedMatches() {
@@ -36,18 +33,23 @@ func (s *Source) unpackedMatches() bool {
 	return sha256.Sum256(content) == s.sum
 }
 
+// removeOtherRunners deletes the folders of runners unpacked by other bundles,
+// and keeps going past a folder it cannot remove, answering every failure
+// joined. The caller discards the answer on purpose: an old folder left behind
+// only wastes disk, and must not turn tasks off.
 func removeOtherRunners(runnerDir, keep string) error {
 	entries, err := os.ReadDir(runnerDir)
 	if err != nil {
 		return fmt.Errorf("list unpacked runners in %s: %w", runnerDir, err)
 	}
+	var failures []error
 	for _, entry := range entries {
 		if entry.Name() == keep {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(runnerDir, entry.Name())); err != nil {
-			return fmt.Errorf("remove old unpacked runner %s: %w", entry.Name(), err)
+			failures = append(failures, fmt.Errorf("remove old unpacked runner %s: %w", entry.Name(), err))
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }

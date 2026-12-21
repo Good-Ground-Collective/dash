@@ -12,17 +12,20 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
 
 var _ tasks.RunnerSource = (*Source)(nil)
 
-type fixedNode struct {
-	path string
-	err  error
-}
-
-func (f fixedNode) NodePath(context.Context) (string, error) {
-	return f.path, f.err
+// recordedNode saves a toolchain record naming path as the bench's Node into a
+// store of its own and answers the node that reads it.
+func recordedNode(t *testing.T, path string) RecordedNode {
+	t.Helper()
+	store := toolchain.NewStore(t.TempDir())
+	if err := store.Save(toolchain.Record{Tasks: true, Node: toolchain.Tool{Path: path, Version: "24.0.0"}}); err != nil {
+		t.Fatalf("save toolchain record: %v", err)
+	}
+	return RecordedNode{Store: store}
 }
 
 var fixtureBundle = []byte("export const runner = 1;\n")
@@ -35,7 +38,7 @@ func unpackedPath(stateDir string, bundle []byte) string {
 func newFixtureSource(t *testing.T) (*Source, string) {
 	t.Helper()
 	stateDir := t.TempDir()
-	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, Node: fixedNode{path: "/n/node"}})
+	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, Node: recordedNode(t, "/n/node")})
 	if err != nil {
 		t.Fatalf("newSource() failed: %v", err)
 	}
@@ -108,9 +111,9 @@ func TestCommandWritesTheRunnerAgainWhenItChangedOrWentMissing(t *testing.T) {
 
 func TestCommandFailsWhenTheRunnerStillDiffersAfterWritingAgain(t *testing.T) {
 	source, stateDir := newFixtureSource(t)
-	source.write = func(target string, _ []byte, perm os.FileMode) error {
-		return os.WriteFile(target, []byte("corrupted"), perm)
-	}
+	// The embedded copy no longer hashes to the sum it was unpacked under, so
+	// whatever is written differs from the bundle.
+	source.bundle = []byte("corrupted")
 	if err := os.WriteFile(unpackedPath(stateDir, fixtureBundle), []byte("tampered"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -134,19 +137,23 @@ func TestCommandFailsWhenTheRunnerCannotBeWritten(t *testing.T) {
 
 	_, _, err := source.Command(context.Background())
 
-	if err == nil {
-		t.Error("Command() succeeded with a folder where the runner belongs")
+	var linkErr *os.LinkError
+	if !errors.As(err, &linkErr) {
+		t.Errorf("Command() error = %v, want it to wrap the *os.LinkError of the failed rename", err)
+	}
+	if errors.Is(err, ErrRunnerChanged) {
+		t.Errorf("Command() error = %v, want the unpack failure, not %v", err, ErrRunnerChanged)
 	}
 }
 
 func TestCommandAnswersTheNodeLookupFailure(t *testing.T) {
 	source, _ := newFixtureSource(t)
-	source.node = fixedNode{err: ErrNoNode}
+	source.node = RecordedNode{Store: toolchain.NewStore(t.TempDir())}
 
 	_, _, err := source.Command(context.Background())
 
-	if !errors.Is(err, ErrNoNode) {
-		t.Errorf("Command() error = %v, want %v", err, ErrNoNode)
+	if !errors.Is(err, toolchain.ErrNotRecorded) {
+		t.Errorf("Command() error = %v, want %v", err, toolchain.ErrNotRecorded)
 	}
 }
 
@@ -155,7 +162,7 @@ func TestNewSourceRunsTheDevelopmentRunnerInPlace(t *testing.T) {
 	if err := os.WriteFile(script, []byte("console.log(1)"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	source, err := newSource(nil, Options{DevRunner: script, Node: fixedNode{path: "/n/node"}})
+	source, err := newSource(nil, Options{DevRunner: script, Node: recordedNode(t, "/n/node")})
 	if err != nil {
 		t.Fatalf("newSource() failed: %v", err)
 	}
@@ -172,7 +179,7 @@ func TestNewSourceRunsTheDevelopmentRunnerInPlace(t *testing.T) {
 
 func TestDevelopmentRunnerThatIsGoneFailsTheCommand(t *testing.T) {
 	script := filepath.Join(t.TempDir(), "gone.mjs")
-	source, err := newSource(nil, Options{DevRunner: script, Node: fixedNode{path: "/n/node"}})
+	source, err := newSource(nil, Options{DevRunner: script, Node: recordedNode(t, "/n/node")})
 	if err != nil {
 		t.Fatalf("newSource() failed: %v", err)
 	}
@@ -186,7 +193,7 @@ func TestDevelopmentRunnerThatIsGoneFailsTheCommand(t *testing.T) {
 
 func TestEmbeddedRunnerBeatsTheDevelopmentRunner(t *testing.T) {
 	stateDir := t.TempDir()
-	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, DevRunner: "/dev/main.mjs", Node: fixedNode{path: "/n/node"}})
+	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, DevRunner: "/dev/main.mjs", Node: recordedNode(t, "/n/node")})
 	if err != nil {
 		t.Fatalf("newSource() failed: %v", err)
 	}
@@ -202,27 +209,31 @@ func TestEmbeddedRunnerBeatsTheDevelopmentRunner(t *testing.T) {
 }
 
 func TestNewSourceWithNoRunnerAtAllSaysTasksAreOff(t *testing.T) {
-	_, err := newSource(nil, Options{StateDir: t.TempDir(), Node: fixedNode{path: "/n/node"}})
+	_, err := newSource(nil, Options{StateDir: t.TempDir(), Node: recordedNode(t, "/n/node")})
 
 	if !errors.Is(err, ErrTasksOff) {
 		t.Errorf("newSource() error = %v, want %v", err, ErrTasksOff)
 	}
 }
 
-func TestNewSourceNeedsANodeLocatorAndAStateFolder(t *testing.T) {
+func TestNewSourceNeedsAToolchainStoreAndAStateFolder(t *testing.T) {
 	tests := []struct {
 		name    string
 		options Options
+		want    error
 	}{
-		{"no node locator", Options{StateDir: "/state"}},
-		{"no state folder", Options{Node: fixedNode{path: "/n/node"}}},
+		{"no toolchain store", Options{StateDir: "/state"}, errNoToolchain},
+		{"no state folder", Options{Node: recordedNode(t, "/n/node")}, errNoStateDir},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := newSource(fixtureBundle, tt.options)
 
-			if err == nil {
-				t.Errorf("newSource(%+v) succeeded, want an error", tt.options)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("newSource() error = %v, want %v", err, tt.want)
+			}
+			if errors.Is(err, ErrTasksOff) {
+				t.Errorf("newSource() error = %v, want it apart from %v", err, ErrTasksOff)
 			}
 		})
 	}
@@ -237,7 +248,7 @@ func TestNewSourceRemovesRunnersOfEarlierBundles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(oldFolder, "runner.mjs"), []byte("old"), 0o600); err != nil {
 		t.Fatalf("write old runner: %v", err)
 	}
-	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, Node: fixedNode{path: "/n/node"}})
+	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, Node: recordedNode(t, "/n/node")})
 	if err != nil {
 		t.Fatalf("newSource() failed: %v", err)
 	}
@@ -261,5 +272,37 @@ func TestNewSourceRemovesRunnersOfEarlierBundles(t *testing.T) {
 	}
 	if diff := cmp.Diff([]string{filepath.Base(filepath.Dir(want))}, got); diff != "" {
 		t.Errorf("runner folders (-want +got):\n%s", diff)
+	}
+}
+
+func TestNewSourceWorksWhenAnOldRunnerFolderCannotBeRemoved(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can remove folders whatever their permissions")
+	}
+	stateDir := t.TempDir()
+	oldFolder := filepath.Join(stateDir, "runner", "0123456789abcdef")
+	if err := os.MkdirAll(oldFolder, 0o700); err != nil {
+		t.Fatalf("make old runner folder: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(oldFolder, "runner.mjs"), []byte("old"), 0o600); err != nil {
+		t.Fatalf("write old runner: %v", err)
+	}
+	if err := os.Chmod(oldFolder, 0o500); err != nil {
+		t.Fatalf("lock old runner folder: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(oldFolder, 0o700) })
+
+	source, err := newSource(fixtureBundle, Options{StateDir: stateDir, Node: recordedNode(t, "/n/node")})
+	if err != nil {
+		t.Fatalf("newSource() failed: %v", err)
+	}
+
+	_, script, err := source.Command(context.Background())
+
+	if err != nil {
+		t.Fatalf("Command() failed: %v", err)
+	}
+	if want := unpackedPath(stateDir, fixtureBundle); script != want {
+		t.Errorf("Command() script = %q, want %q", script, want)
 	}
 }

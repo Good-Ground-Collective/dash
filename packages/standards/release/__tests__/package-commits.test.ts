@@ -186,6 +186,30 @@ describe('PackageCommits extra paths', () => {
         { preset: 'conventionalcommits', paths: ['../elsewhere'] },
         ScratchRepository.context('packages/standards'),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/relative to the repository root/);
+  });
+
+  it('keeps a commit that touches only a folder inside an extra path', async () => {
+    const { commits } = await PackageCommits.filter(
+      ScratchRepository.context('packages/standards'),
+      ['apps/runner/src'],
+    );
+
+    expect(commits.map((commit) => commit.subject)).toEqual([
+      'fix(standards): package fix',
+      'feat(runner): bundled runner feature',
+    ]);
+  });
+
+  it('keeps a commit that touches only an extra path that is a root file', async () => {
+    const { commits } = await PackageCommits.filter(
+      ScratchRepository.context('packages/standards'),
+      ['README.md'],
+    );
+
+    expect(commits.map((commit) => commit.subject)).toEqual([
+      'fix(standards): package fix',
+      'feat!: root-only breaking change',
+    ]);
   });
 });

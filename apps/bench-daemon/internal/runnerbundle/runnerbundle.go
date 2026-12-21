@@ -20,6 +20,11 @@ import (
 // why, for the owner to read.
 var ErrTasksOff = errors.New("tasks are off: this daemon build has no embedded runner and BENCH_DAEMON_RUNNER names none")
 
+var (
+	errNoToolchain = errors.New("runner source needs the toolchain store that records the node")
+	errNoStateDir  = errors.New("runner source needs the daemon state folder")
+)
+
 // ErrRunnerChanged means the unpacked runner differs from the bundle even after
 // it was written again, so it is not safe to start a task with it.
 var ErrRunnerChanged = errors.New("the unpacked runner does not match the embedded runner")
@@ -37,7 +42,7 @@ type Options struct {
 	StateDir string
 
 	// Node finds the Node that runs the runner.
-	Node NodeLocator
+	Node RecordedNode
 
 	// DevRunner is the value of BENCH_DAEMON_RUNNER, a runner file to run in
 	// place. A build with an embedded runner ignores it.
@@ -46,17 +51,18 @@ type Options struct {
 
 // Source answers the runner command for the task supervisor.
 type Source struct {
-	node    NodeLocator
+	node    RecordedNode
 	bundle  []byte
 	sum     [sha256.Size]byte
 	script  string
 	inPlace bool
-	write   func(target string, content []byte, perm os.FileMode) error
 }
 
 // New picks the runner: the embedded bundle when the build has one, else the
-// file in Options.DevRunner. It unpacks the embedded bundle at once. It answers
-// ErrTasksOff when the build has neither.
+// file in Options.DevRunner. It unpacks the embedded bundle at once and removes
+// the runners unpacked by other bundles, best effort: a folder that cannot be
+// removed does not stop the daemon. It answers ErrTasksOff when the build has
+// neither.
 func New(options Options) (*Source, error) {
 	return newSource(embeddedRunner(), options)
 }
@@ -83,8 +89,8 @@ func (s *Source) Command(ctx context.Context) (string, string, error) {
 }
 
 func newSource(bundle []byte, options Options) (*Source, error) {
-	if options.Node == nil {
-		return nil, errors.New("runner source needs a node locator")
+	if options.Node.Store.Path == "" {
+		return nil, errNoToolchain
 	}
 	if len(bundle) == 0 && options.DevRunner == "" {
 		return nil, ErrTasksOff
@@ -97,7 +103,7 @@ func newSource(bundle []byte, options Options) (*Source, error) {
 		return &Source{node: options.Node, script: script, inPlace: true}, nil
 	}
 	if options.StateDir == "" {
-		return nil, errors.New("runner source needs the daemon state folder")
+		return nil, errNoStateDir
 	}
 
 	sum := sha256.Sum256(bundle)
@@ -107,13 +113,10 @@ func newSource(bundle []byte, options Options) (*Source, error) {
 		bundle: bundle,
 		sum:    sum,
 		script: filepath.Join(options.StateDir, "runner", folder, runnerFileName),
-		write:  atomicWrite,
 	}
 	if err := s.ensureUnpacked(); err != nil {
 		return nil, err
 	}
-	if err := removeOtherRunners(filepath.Join(options.StateDir, "runner"), folder); err != nil {
-		return nil, err
-	}
+	_ = removeOtherRunners(filepath.Join(options.StateDir, "runner"), folder)
 	return s, nil
 }

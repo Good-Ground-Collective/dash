@@ -11,12 +11,6 @@ import (
 // ErrNoNode means the toolchain record has no Node to run a task with.
 var ErrNoNode = errors.New("the toolchain record has no node")
 
-// NodeLocator finds the Node that runs the runner.
-type NodeLocator interface {
-	// NodePath answers the absolute path of the bench's Node.
-	NodePath(ctx context.Context) (string, error)
-}
-
 // RecordedNode finds Node where the install's toolchain check recorded it.
 type RecordedNode struct {
 	Store toolchain.Store
