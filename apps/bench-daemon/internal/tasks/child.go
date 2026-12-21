@@ -1,0 +1,135 @@
+package tasks
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os/exec"
+	"sync"
+	"time"
+)
+
+const (
+	maxLineBytes   = 1 << 20
+	stderrTailSize = 8 << 10
+	pipeDelay      = 2 * time.Second
+)
+
+// lineEvent is one line of the runner's stdout, decoded, or why it could not be.
+type lineEvent struct {
+	line any
+	err  error
+}
+
+// child is a running runner process. Its lines arrive on lines until its stdout
+// ends, and exited closes once the process has been waited for.
+type child struct {
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	stderr tailBuffer
+	lines  chan lineEvent
+	exited chan struct{}
+
+	waitErr error
+	workers sync.WaitGroup
+}
+
+// startChild starts node running script in dir with env, in its own process
+// group, with its stdout read line by line.
+func startChild(node, script, dir string, env []string) (*child, error) {
+	c := &child{
+		cmd:    exec.Command(node, script),
+		lines:  make(chan lineEvent),
+		exited: make(chan struct{}),
+	}
+	c.cmd.Dir = dir
+	c.cmd.Env = env
+	c.cmd.Stderr = &c.stderr
+	c.cmd.WaitDelay = pipeDelay
+	inOwnProcessGroup(c.cmd)
+
+	stdout, written := io.Pipe()
+	c.cmd.Stdout = written
+
+	stdin, err := c.cmd.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("open the runner's input: %w", err)
+	}
+	c.stdin = stdin
+
+	if err := c.cmd.Start(); err != nil {
+		_ = written.Close()
+		return nil, fmt.Errorf("start the runner: %w", err)
+	}
+
+	c.workers.Go(func() {
+		c.waitErr = c.cmd.Wait()
+		_ = written.Close()
+		close(c.exited)
+	})
+	c.workers.Go(func() {
+		defer close(c.lines)
+		c.readLines(stdout)
+	})
+	return c, nil
+}
+
+// readLines decodes the runner's stdout until it ends. A line over the limit
+// ends the reading, and the rest is drained so the runner never blocks on it.
+func (c *child) readLines(stdout io.Reader) {
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 0, 64<<10), maxLineBytes)
+	for scanner.Scan() {
+		line, err := decodeLine(scanner.Bytes())
+		if line == nil && err == nil {
+			continue
+		}
+		c.lines <- lineEvent{line: line, err: err}
+	}
+	if err := scanner.Err(); err != nil {
+		c.lines <- lineEvent{err: fmt.Errorf("read the runner's output: %w", err)}
+	}
+	_, _ = io.Copy(io.Discard, stdout)
+}
+
+// send writes one protocol line to the runner's stdin.
+func (c *child) send(line any) error {
+	encoded, err := json.Marshal(line)
+	if err != nil {
+		return fmt.Errorf("encode a runner line: %w", err)
+	}
+	if _, err := c.stdin.Write(append(encoded, '\n')); err != nil {
+		return fmt.Errorf("write to the runner: %w", err)
+	}
+	return nil
+}
+
+// kill kills the runner and everything it started.
+func (c *child) kill() error {
+	return killProcessGroup(c.cmd)
+}
+
+// wait waits for the process and both readers to finish, then kills what the
+// runner left running.
+func (c *child) wait() error {
+	<-c.exited
+	c.workers.Wait()
+	_ = c.stdin.Close()
+	return c.kill()
+}
+
+// tailBuffer keeps the last stderrTailSize bytes written to it.
+type tailBuffer struct {
+	data []byte
+}
+
+func (b *tailBuffer) Write(p []byte) (int, error) {
+	b.data = append(b.data, p...)
+	if extra := len(b.data) - stderrTailSize; extra > 0 {
+		b.data = append(b.data[:0], b.data[extra:]...)
+	}
+	return len(p), nil
+}
+
+func (b *tailBuffer) String() string { return string(b.data) }
