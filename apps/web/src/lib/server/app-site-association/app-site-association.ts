@@ -1,13 +1,21 @@
+import { appIdListSchema } from './app-id-list.ts';
+import {
+  type AppSiteAssociationProps,
+  appSiteAssociationPropsSchema,
+} from './app-site-association-props.ts';
+
 /** Answers Apple's fetch of the file that lets the iOS app use this site's passkeys. */
 export interface AppSiteAssociation {
   readonly respond: () => Response;
 }
 
-const appIdPattern = /^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$/u;
-
 /** Lists the App IDs from a comma-separated value and answers 404 when none are valid. */
 export class EnvironmentAppSiteAssociation implements AppSiteAssociation {
-  private constructor(private readonly appIds: readonly string[]) {}
+  private readonly appIds: readonly string[];
+
+  private constructor(props: AppSiteAssociationProps) {
+    this.appIds = appSiteAssociationPropsSchema.parse(props).appIds;
+  }
 
   readonly respond = (): Response => {
     if (this.appIds.length === 0) {
@@ -19,6 +27,7 @@ export class EnvironmentAppSiteAssociation implements AppSiteAssociation {
         },
       });
     }
+
     return new Response(
       JSON.stringify({ webcredentials: { apps: this.appIds } }),
       {
@@ -30,11 +39,15 @@ export class EnvironmentAppSiteAssociation implements AppSiteAssociation {
     );
   };
 
+  /** Warns once about malformed entries so a typo in `APPLE_APP_IDS` is visible, and never throws. */
   static from(raw: string | undefined): EnvironmentAppSiteAssociation {
-    const appIds = (raw ?? '')
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter((entry) => appIdPattern.test(entry));
-    return new EnvironmentAppSiteAssociation(appIds);
+    const { appIds, rejected } = appIdListSchema.parse(raw ?? '');
+    if (rejected.length > 0) {
+      console.warn(
+        `APPLE_APP_IDS had malformed values, ignored: ${rejected.join(', ')}`,
+      );
+    }
+
+    return new EnvironmentAppSiteAssociation({ appIds });
   }
 }

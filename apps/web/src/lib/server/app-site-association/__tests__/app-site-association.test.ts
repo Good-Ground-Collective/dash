@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EnvironmentAppSiteAssociation } from '#lib/server/app-site-association/app-site-association.ts';
 
 describe('EnvironmentAppSiteAssociation', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const expectNotFound = (raw: string | undefined): void => {
     const response = EnvironmentAppSiteAssociation.from(raw).respond();
 
@@ -53,4 +57,42 @@ describe('EnvironmentAppSiteAssociation', () => {
       '{"webcredentials":{"apps":["ABCDE12345.studio.doublel.dash"]}}',
     );
   });
+});
+
+describe('EnvironmentAppSiteAssociation warnings', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('warns naming rejected entries when valid and malformed are mixed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    EnvironmentAppSiteAssociation.from('bad,ABCDE12345.studio.doublel.dash');
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain('APPLE_APP_IDS');
+    expect(warn.mock.calls[0]?.[0]).toContain('bad');
+  });
+
+  it('warns when every entry is malformed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    EnvironmentAppSiteAssociation.from('nope');
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain('nope');
+  });
+
+  it.each([undefined, '', '  ', 'ABCDE12345.studio.doublel.dash'])(
+    'does not warn for %j',
+    (raw) => {
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+
+      EnvironmentAppSiteAssociation.from(raw);
+
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
 });

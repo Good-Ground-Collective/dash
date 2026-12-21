@@ -2,7 +2,7 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { artifactOriginSchema } from '#lib/artifacts/artifact-frame-url.ts';
 
-/** Accepts an unset variable; `EnvironmentBuildStamp` decides what blank or malformed values show. */
+/** Accepts an unset variable; the class that reads it decides what blank or malformed values mean. */
 const optionalValidator = (value: string | undefined): string | undefined =>
   value;
 
