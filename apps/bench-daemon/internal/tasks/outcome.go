@@ -19,7 +19,7 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 	case t.timedOut || (reported != nil && reported.Outcome == outcomeTimedOut):
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 			Code:    codeTimeLimit,
-			Message: "the task ran past its time limit",
+			Message: messageTimeLimit,
 		})
 	case reported != nil && reported.Outcome == outcomeCancelled, reported == nil && t.ownerCancelled:
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil)

@@ -1,8 +1,6 @@
 package tasks_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -10,394 +8,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
-
-const (
-	testKey     = "bench-key"
-	testBenchID = "bench-1"
-)
-
-func TestMain(m *testing.M) {
-	if os.Getenv(helperVariable) == "1" {
-		os.Exit(runHelper(os.Args[1]))
-	}
-	os.Exit(m.Run())
-}
-
-// dashLink is the Supervisor's Link over the real Dash client.
-type dashLink struct {
-	client *dash.Client
-}
-
-func (l dashLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
-	return l.client.FetchTasks(ctx, testBenchID, testKey)
-}
-
-func (l dashLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskAssignedV1, error) {
-	return l.client.ClaimTask(ctx, testBenchID, testKey, taskID)
-}
-
-func (l dashLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
-	return l.client.RenewTaskLease(ctx, testBenchID, testKey, taskID, claimID)
-}
-
-func (l dashLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
-	return l.client.ReportTaskUpdate(ctx, testBenchID, testKey, message)
-}
-
-func (l dashLink) ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error {
-	return l.client.ReportTaskResult(ctx, testBenchID, testKey, message)
-}
-
-// spyLink watches the calls to Dash, and can offer more than Dash does or
-// change what a claim answers.
-type spyLink struct {
-	tasks.Link
-
-	mu       sync.Mutex
-	fetches  int
-	claims   []string
-	offerAll []string
-	refuse   map[string]bool
-	kind     string
-	earlier  []standards.TaskAssignedV1PayloadEarlierElem
-
-	waitingUpdateFailures int
-	resultFailures        int
-	renewals              int
-}
-
-func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
-	l.mu.Lock()
-	fail := l.waitingUpdateFailures > 0 && message.Payload.State == "waiting-on-you"
-	if fail {
-		l.waitingUpdateFailures--
-	}
-	l.mu.Unlock()
-
-	if fail {
-		return dash.TaskLease{}, errors.New("Dash is out of reach")
-	}
-	return l.Link.ReportTaskUpdate(ctx, message)
-}
-
-func (l *spyLink) ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error {
-	l.mu.Lock()
-	fail := l.resultFailures > 0
-	if fail {
-		l.resultFailures--
-	}
-	l.mu.Unlock()
-
-	if fail {
-		return errors.New("Dash is out of reach")
-	}
-	return l.Link.ReportTaskResult(ctx, message)
-}
-
-func (l *spyLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error) {
-	l.mu.Lock()
-	l.renewals++
-	l.mu.Unlock()
-	return l.Link.RenewTaskLease(ctx, taskID, claimID)
-}
-
-func (l *spyLink) renewed() int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.renewals
-}
-
-func (l *spyLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
-	l.mu.Lock()
-	l.fetches++
-	offerAll := l.offerAll
-	l.mu.Unlock()
-
-	if offerAll == nil {
-		return l.Link.FetchTasks(ctx)
-	}
-	var offers dash.TaskOffers
-	for _, id := range offerAll {
-		offers.Offers = append(offers.Offers, dash.TaskOffer{TaskID: id})
-	}
-	return offers, nil
-}
-
-func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskAssignedV1, error) {
-	l.mu.Lock()
-	l.claims = append(l.claims, taskID)
-	refused := l.refuse[taskID]
-	kind := l.kind
-	earlier := l.earlier
-	l.mu.Unlock()
-
-	if refused {
-		return standards.TaskAssignedV1{}, dash.ErrTaskNotClaimable
-	}
-	assigned, err := l.Link.ClaimTask(ctx, taskID)
-	if kind != "" {
-		assigned.Payload.Kind = kind
-	}
-	if earlier != nil {
-		assigned.Payload.Earlier = earlier
-	}
-	return assigned, err
-}
-
-func (l *spyLink) claimed() []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Clone(l.claims)
-}
-
-func (l *spyLink) fetched() int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.fetches
-}
-
-type helperRunner struct {
-	behaviour    string
-	commandDelay time.Duration
-
-	mu    sync.Mutex
-	calls int
-}
-
-func (r *helperRunner) Command(ctx context.Context) (string, string, error) {
-	if !sleepFor(ctx, r.commandDelay) {
-		return "", "", ctx.Err()
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.calls++
-	return os.Args[0], r.behaviour, nil
-}
-
-func (r *helperRunner) started() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.calls
-}
-
-type staticEnv struct{ environment tasks.Environment }
-
-func (e staticEnv) Environment(context.Context) (tasks.Environment, error) {
-	return e.environment, nil
-}
-
-type failingEnv struct{ err error }
-
-func (e failingEnv) Environment(context.Context) (tasks.Environment, error) {
-	return tasks.Environment{}, e.err
-}
-
-type failingWorkspaces struct{ err error }
-
-func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (string, error) {
-	return "", w.err
-}
-
-func (failingWorkspaces) Release(string) error { return nil }
-
-type syncBuffer struct {
-	mu      sync.Mutex
-	content bytes.Buffer
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.content.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.content.String()
-}
-
-type watchedWorkspaces struct {
-	*tasks.TempWorkspaces
-
-	prepareDelay time.Duration
-	releaseErr   error
-
-	mu       sync.Mutex
-	released []string
-}
-
-func (w *watchedWorkspaces) Prepare(ctx context.Context, task standards.TaskAssignedV1) (string, error) {
-	if !sleepFor(ctx, w.prepareDelay) {
-		return "", ctx.Err()
-	}
-	return w.TempWorkspaces.Prepare(ctx, task)
-}
-
-func (w *watchedWorkspaces) Release(taskID string) error {
-	err := w.TempWorkspaces.Release(taskID)
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.released = append(w.released, taskID)
-	return errors.Join(err, w.releaseErr)
-}
-
-func sleepFor(ctx context.Context, d time.Duration) bool {
-	select {
-	case <-ctx.Done():
-		return false
-	case <-time.After(d):
-		return true
-	}
-}
-
-func (w *watchedWorkspaces) wasReleased(taskID string) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return slices.Contains(w.released, taskID)
-}
-
-// bench is a Supervisor wired to a fake Dash and the fake runner.
-type bench struct {
-	t          *testing.T
-	server     *dashtest.Server
-	link       *spyLink
-	runner     *helperRunner
-	workspaces *watchedWorkspaces
-	out        string
-	output     *syncBuffer
-	supervisor *tasks.Supervisor
-}
-
-func newBench(t *testing.T, behaviour string) *bench {
-	t.Helper()
-
-	server := dashtest.New(t, dashtest.Options{APIKey: testKey, BenchID: testBenchID})
-	client, err := dash.New(server.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	b := &bench{
-		t:          t,
-		server:     server,
-		link:       &spyLink{Link: dashLink{client: client}},
-		runner:     &helperRunner{behaviour: behaviour},
-		workspaces: &watchedWorkspaces{TempWorkspaces: &tasks.TempWorkspaces{Root: t.TempDir()}},
-		out:        t.TempDir(),
-		output:     &syncBuffer{},
-	}
-	b.supervisor = &tasks.Supervisor{
-		Link:       b.link,
-		Runner:     b.runner,
-		Workspaces: b.workspaces,
-		Out:        b.output,
-		Env: staticEnv{tasks.Environment{
-			ClaudePath:      "/tools/claude",
-			ToolDirs:        []string{"/tools/node", "/tools/git"},
-			AgenticStateDir: "/state/agentic",
-			DashStateDir:    "/state/dash",
-		}},
-		Environ: func() []string {
-			return append(os.Environ(), helperVariable+"=1", outputVariable+"="+b.out, "INHERITED=yes", "PATH=/usr/bin")
-		},
-		PollEvery:      5 * time.Millisecond,
-		LeaseEvery:     10 * time.Millisecond,
-		CancelGrace:    50 * time.Millisecond,
-		ResultRetry:    5 * time.Millisecond,
-		RefusedPoll:    time.Hour,
-		LimitGrace:     time.Hour,
-		TimeLimit:      0,
-		PermissionWait: 0,
-	}
-	return b
-}
-
-// start runs the Supervisor until the test ends, and answers a function that
-// stops it and waits for it.
-func (b *bench) start() (stop func()) {
-	b.t.Helper()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.supervisor.Run(ctx)
-	}()
-
-	stop = func() {
-		cancel()
-		<-done
-	}
-	b.t.Cleanup(stop)
-	return stop
-}
-
-func (b *bench) results() []standards.TaskResultV1 {
-	b.t.Helper()
-	return decodeAll[standards.TaskResultV1](b.t, b.server.TaskResults())
-}
-
-func (b *bench) updates() []standards.TaskUpdateV1 {
-	b.t.Helper()
-	return decodeAll[standards.TaskUpdateV1](b.t, b.server.TaskUpdates())
-}
-
-func (b *bench) waitForResult() standards.TaskResultV1 {
-	b.t.Helper()
-
-	waitFor(b.t, "a task result", func() bool { return len(b.server.TaskResults()) > 0 })
-	return b.results()[0]
-}
-
-func (b *bench) file(name string) string {
-	b.t.Helper()
-
-	var content []byte
-	waitFor(b.t, name, func() bool {
-		var err error
-		content, err = os.ReadFile(filepath.Join(b.out, name))
-		return err == nil && len(content) > 0
-	})
-	return string(content)
-}
-
-func decodeAll[Message any](t *testing.T, raw []json.RawMessage) []Message {
-	t.Helper()
-
-	var messages []Message
-	for _, one := range raw {
-		var message Message
-		if err := json.Unmarshal(one, &message); err != nil {
-			t.Fatalf("decode %s: %v", one, err)
-		}
-		messages = append(messages, message)
-	}
-	return messages
-}
-
-func waitFor(t *testing.T, what string, condition func() bool) {
-	t.Helper()
-
-	deadline := time.Now().Add(15 * time.Second)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
 
 func TestSupervisorReportsADoneTask(t *testing.T) {
 	b := newBench(t, "done")
@@ -945,7 +564,7 @@ func TestSupervisorStartsNoRunnerWhenItIsStoppedDuringPreparation(t *testing.T) 
 	}
 }
 
-func TestSupervisorStaysSilentWhenPreparationEndsWithTheStopBeforeTheLoopSeesIt(t *testing.T) {
+func TestSupervisorStaysSilentWhenStoppedDuringPreparationWithNoRenewalPending(t *testing.T) {
 	b := newBench(t, "done")
 	b.workspaces.prepareDelay = time.Hour
 	b.supervisor.LeaseEvery = time.Hour
@@ -1003,5 +622,52 @@ func TestSupervisorReportsCancelledWhenTheOwnerCancelsDuringPreparation(t *testi
 	}
 	if got := b.runner.started(); got != 0 {
 		t.Errorf("runner started %d times, want 0", got)
+	}
+}
+
+func TestSupervisorReportsATaskWhosePreparationRunsPastItsLimit(t *testing.T) {
+	b := newBench(t, "done")
+	b.workspaces.prepareDelay = time.Hour
+	b.supervisor.TimeLimit = 20 * time.Millisecond
+	b.supervisor.LimitGrace = 10 * time.Millisecond
+	b.server.QueueTask("never finishes preparing")
+	stop := b.start()
+
+	got := b.waitForResult().Payload
+	stop()
+	if results := b.results(); len(results) != 1 {
+		t.Fatalf("got %d results, want 1", len(results))
+	}
+	if got.Failure == nil || got.Failure.Code != "time_limit" || got.Outcome != standards.TaskResultV1PayloadOutcomeFailed {
+		t.Fatalf("result = %q %+v, want failed time_limit", got.Outcome, got.Failure)
+	}
+	if got := b.runner.started(); got != 0 {
+		t.Errorf("runner started %d times, want 0", got)
+	}
+	left, err := os.ReadDir(b.workspaces.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 0 {
+		t.Errorf("%d folders left in the workspace root, want 0", len(left))
+	}
+}
+
+func TestSupervisorReportsAFinishedTaskWhenItIsStoppedBeforeTheReport(t *testing.T) {
+	b := newBench(t, "done")
+	var held atomic.Bool
+	b.link.beforeResult = func() {
+		held.Store(true)
+		<-b.ctx.Done()
+	}
+	b.server.QueueTask("Is Dash there?")
+	stop := b.start()
+
+	waitFor(t, "the report to be held", held.Load)
+	stop()
+
+	results := b.results()
+	if len(results) != 1 || results[0].Payload.Outcome != standards.TaskResultV1PayloadOutcomeDone {
+		t.Errorf("results = %+v, want one done result", results)
 	}
 }

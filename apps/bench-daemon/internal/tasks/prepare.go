@@ -24,10 +24,11 @@ type preparation struct {
 }
 
 // prepare gets the task ready while renewing its lease on each tick. Losing
-// the lease, an owner's cancel or the daemon stopping stops the work in flight.
+// the lease, an owner's cancel, the time limit or the daemon stopping stops
+// the work in flight.
 // Stopping cancels the work too, so the work can answer before the loop sees
 // the daemon stop; whichever came first, a stopped daemon means shutdown.
-func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, renewal *time.Ticker) preparation {
+func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1, renewal *time.Ticker, limit *time.Timer) preparation {
 	work, abort := context.WithCancel(ctx)
 	defer abort()
 	t.abort = abort
@@ -47,6 +48,9 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 			return prepared
 		case <-renewal.C:
 			t.renew(ctx, nil)
+		case <-limit.C:
+			t.timedOut = true
+			t.stop(nil, reasonShutdown)
 		case <-done:
 			done = nil
 			t.shutDown = true

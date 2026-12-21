@@ -23,6 +23,8 @@ const (
 	outcomeDone      = "done"
 	outcomeCancelled = "cancelled"
 	outcomeTimedOut  = "timed_out"
+
+	messageTimeLimit = "the task ran past its time limit"
 )
 
 // taskRun is one claimed task's life: from its claim to its result.
@@ -67,7 +69,10 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	renewal := time.NewTicker(s.leaseEvery())
 	defer renewal.Stop()
 
-	prepared := run.prepare(ctx, assigned, renewal)
+	limit := time.NewTimer(run.startedAt.Add(s.timeLimit() + s.limitGrace()).Sub(s.now()))
+	defer limit.Stop()
+
+	prepared := run.prepare(ctx, assigned, renewal, limit)
 	if prepared.hasWorkspace {
 		defer func() {
 			if err := s.Workspaces.Release(run.assigned.TaskID); err != nil {
@@ -81,6 +86,10 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 	if run.ownerCancelled {
 		run.report(ctx, run.resultPayload(standards.TaskResultV1PayloadOutcomeCancelled, nil))
+		return
+	}
+	if run.timedOut {
+		run.fail(ctx, codeTimeLimit, messageTimeLimit)
 		return
 	}
 	if prepared.err != nil {
@@ -98,7 +107,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if err := runner.send(run.startLine(dir, environment.ClaudePath)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
-	run.supervise(ctx, runner, renewal)
+	run.supervise(ctx, runner, renewal, limit)
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}

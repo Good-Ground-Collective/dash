@@ -9,7 +9,9 @@ import (
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
-// report sends the task's result, trying again while Dash is out of reach.
+// report sends the task's result, trying again while Dash is out of reach. A
+// daemon that is stopping still makes each call, so a finished task's result is
+// not lost, but it waits no longer between tries.
 func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payload) {
 	s := t.supervisor
 
@@ -22,7 +24,7 @@ func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payl
 	}
 
 	for attempt := range resultAttempts {
-		call, cancel := context.WithTimeout(ctx, callTimeout)
+		call, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 		err := s.Link.ReportTaskResult(call, message)
 		cancel()
 

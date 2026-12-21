@@ -12,10 +12,7 @@ import (
 
 // supervise reads the runner's lines, renews the lease and enforces the limits
 // until the runner's output ends.
-func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ticker) {
-	s := t.supervisor
-	limit := time.NewTimer(t.startedAt.Add(s.timeLimit() + s.limitGrace()).Sub(s.now()))
-	defer limit.Stop()
+func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ticker, limit *time.Timer) {
 	defer func() {
 		if t.killTimer != nil {
 			t.killTimer.Stop()
