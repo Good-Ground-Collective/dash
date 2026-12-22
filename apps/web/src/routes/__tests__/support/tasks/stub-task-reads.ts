@@ -1,5 +1,6 @@
 import { StubObjectiveLinks } from '#support/tasks/stub-objective-links.ts';
 import type { StubBench } from '#support/tasks/stub-task-benches.ts';
+import type { StubBenchLimits } from '#support/tasks/stub-task-settings.ts';
 import type { StubTask, StubThread } from '#support/tasks/stub-task-threads.ts';
 
 export const threadPath =
@@ -17,6 +18,7 @@ export class StubTaskReads {
     query: URLSearchParams;
     benches: StubBench[];
     defaultBenchId: string | null;
+    limits: StubBenchLimits[];
     threads: StubThread[];
     tasks: StubTask[];
     links: StubObjectiveLinks;
@@ -34,7 +36,10 @@ export class StubTaskReads {
       return { status: 200, body: { benches: props.benches } };
     }
     if (pathname === '/api/tasks/settings') {
-      return { status: 200, body: { defaultBenchId: props.defaultBenchId } };
+      return {
+        status: 200,
+        body: { defaultBenchId: props.defaultBenchId, benches: props.limits },
+      };
     }
     if (pathname === '/api/tasks/threads') {
       const status = props.query.get('status');

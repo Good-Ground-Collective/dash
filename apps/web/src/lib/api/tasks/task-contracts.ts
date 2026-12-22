@@ -61,8 +61,29 @@ export const createdTaskSchema = z.object({
   task: taskSchema,
 });
 
+export const taskBenchLimitsSchema = z.object({
+  taskTimeLimitMinutes: z.number().int(),
+  chatSilenceLimitMinutes: z.number().int(),
+  chatIdleTimeoutMinutes: z.number().int(),
+});
+
+/** The minutes each bench limit accepts, as Mission Control enforces them. */
+export const taskBenchLimitRanges = {
+  taskTimeLimitMinutes: { min: 5, max: 480 },
+  chatSilenceLimitMinutes: { min: 5, max: 480 },
+  chatIdleTimeoutMinutes: { min: 1, max: 120 },
+} as const satisfies Record<
+  keyof z.infer<typeof taskBenchLimitsSchema>,
+  { min: number; max: number }
+>;
+
+export const taskBenchLimitsEntrySchema = taskBenchLimitsSchema.extend({
+  benchId: z.uuid(),
+});
+
 export const taskSettingsSchema = z.object({
   defaultBenchId: z.uuid().nullable(),
+  benches: z.array(taskBenchLimitsEntrySchema).default([]),
 });
 
 export const taskBenchSchema = z.object({
@@ -85,6 +106,9 @@ export const taskQuestionSchema = z
   .max(4000)
   .describe('What to research: 1 to 4,000 characters after trimming.');
 
+export type TaskBenchLimits = z.infer<typeof taskBenchLimitsSchema>;
+export type TaskBenchLimitsEntry = z.infer<typeof taskBenchLimitsEntrySchema>;
+export type TaskSettings = z.infer<typeof taskSettingsSchema>;
 export type TaskState = z.infer<typeof taskStateSchema>;
 export type ThreadStatus = z.infer<typeof threadStatusSchema>;
 export type ResearchThread = z.infer<typeof threadSchema>;

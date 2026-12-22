@@ -36,7 +36,7 @@ import {
   type WatchedChecksLoader,
 } from '#lib/server/watched-checks/watched-checks-loader.ts';
 import { SettingsSections } from '#lib/settings/settings-sections.ts';
-import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
+import type { TaskSettingsChoices } from '#lib/tasks/task-bench-choices.ts';
 import type { WatchedChecksState } from '#lib/watched-checks/watched-checks-view.ts';
 
 export const settingsLoaderPropsSchema = z.object({
@@ -70,10 +70,10 @@ export interface SettingsLoader {
   readonly benches: (
     event: AuthPageLoadEvent,
   ) => Promise<{ benches: BenchSettingsState }>;
-  /** The person's benches and default bench, `taskSettings` `null` when Mission Control didn't send them. */
+  /** The person's benches, default bench and each bench's task limits, `taskSettings` `null` when Mission Control didn't send them. */
   readonly tasks: (
     event: AuthPageLoadEvent,
-  ) => Promise<{ taskSettings: TaskBenchChoices | null }>;
+  ) => Promise<{ taskSettings: TaskSettingsChoices | null }>;
   /** What Mission Control stored for the briefing, whose budget Settings reads out. */
   readonly briefing: (
     event: AuthPageLoadEvent,
@@ -141,7 +141,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
 
   readonly tasks = async (
     event: AuthPageLoadEvent,
-  ): Promise<{ taskSettings: TaskBenchChoices | null }> => {
+  ): Promise<{ taskSettings: TaskSettingsChoices | null }> => {
     await this.viewer(event);
     return { taskSettings: await this.taskSettings.read(event) };
   };

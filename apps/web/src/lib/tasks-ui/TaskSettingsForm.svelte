@@ -2,14 +2,20 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import BenchReadiness from '#lib/tasks-ui/BenchReadiness.svelte';
-  import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
+  import { taskBenchLimitRanges } from '#lib/api/tasks/task-contracts.ts';
+  import {
+    loadedLimitFieldNames,
+    taskLimitFields,
+    type TaskLimitField,
+  } from '#lib/tasks/task-settings-forms.ts';
+  import type { TaskSettingsChoices } from '#lib/tasks/task-bench-choices.ts';
 
   let {
     choices,
     message,
     saved,
   }: {
-    choices: TaskBenchChoices;
+    choices: TaskSettingsChoices;
     /** Why the last save was refused, or `null`. */
     message: string | null;
     /** Whether the last save went through. */
@@ -17,7 +23,22 @@
   } = $props();
 
   const current = $derived(choices.defaultBenchId ?? '');
-  /** Whether the selection moved since the last result, which makes that result stale. */
+  const ranges = taskBenchLimitRanges;
+  const fields: Record<TaskLimitField, { label: string; hint: string }> = {
+    taskTimeLimitMinutes: {
+      label: 'Task time limit (minutes)',
+      hint: 'How long a research task may run from its start before it fails.',
+    },
+    chatSilenceLimitMinutes: {
+      label: 'Chat silence limit (minutes)',
+      hint: 'How long a chat may work without replying before it fails. It counts only time the agent works without replying; your own silence never ends a chat.',
+    },
+    chatIdleTimeoutMinutes: {
+      label: 'Chat idle timeout (minutes)',
+      hint: 'How long a chat waits for your reply after a turn before the runner exits. The chat can be resumed.',
+    },
+  };
+  /** Whether the form was edited (the default bench or a limit) since the last result, which makes that result stale. */
   let changed = $state(false);
 
   const submitted: SubmitFunction =
@@ -32,6 +53,7 @@
   class="auth-form"
   method="POST"
   action="?/save"
+  novalidate
   use:enhance={submitted}
   onchange={() => {
     changed = true;
@@ -66,6 +88,41 @@
       </label>
     {/each}
   </fieldset>
+
+  {#each choices.limits as limit (limit.benchId)}
+    {@const bench = choices.benches.find(
+      (one) => one.benchId === limit.benchId,
+    )}
+    <fieldset>
+      <legend>{bench?.name ?? 'Bench'} limits</legend>
+      <input type="hidden" name="benchId" value={limit.benchId} />
+      {#each taskLimitFields as name (name)}
+        <div class="auth-field">
+          <label for="{name}-{limit.benchId}">{fields[name].label}</label>
+          <input
+            type="hidden"
+            name={loadedLimitFieldNames[name]}
+            value={limit[name]}
+          />
+          <input
+            id="{name}-{limit.benchId}"
+            {name}
+            type="number"
+            inputmode="numeric"
+            step="1"
+            min={ranges[name].min}
+            max={ranges[name].max}
+            value={limit[name]}
+            aria-describedby="{name}-{limit.benchId}-hint"
+          />
+          <span class="hint" id="{name}-{limit.benchId}-hint">
+            {fields[name].hint}
+            {ranges[name].min} to {ranges[name].max} minutes.
+          </span>
+        </div>
+      {/each}
+    </fieldset>
+  {/each}
 
   {#if !changed && message !== null}
     <p class="auth-error" role="alert">{message}</p>
@@ -117,6 +174,10 @@
 
   .name {
     font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .hint {
     overflow-wrap: anywhere;
   }
 

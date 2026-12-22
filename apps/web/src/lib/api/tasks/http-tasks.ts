@@ -7,6 +7,8 @@ import {
   type ResearchTask,
   type ResearchThread,
   type TaskBench,
+  type TaskBenchLimitsEntry,
+  type TaskSettings,
   taskBenchesSchema,
   taskSchema,
   taskSettingsSchema,
@@ -38,8 +40,13 @@ export interface TaskClient {
   objectiveThreads(props: { objectiveId: string }): Promise<ThreadSummary[]>;
   benches(): Promise<TaskBench[]>;
   defaultBenchId(): Promise<string | null>;
-  /** Sets the default bench, or clears it with `null`; 404 `BENCH_NOT_FOUND` for a bench that isn't theirs, 422 `TASK_BENCH_NOT_PAIRED` for one not paired for tasks. */
-  saveDefaultBench(props: { benchId: string | null }): Promise<string | null>;
+  /** The default bench and every bench's limits in minutes, the defaults for a bench never chosen for. */
+  settings(): Promise<TaskSettings>;
+  /** Saves the default bench and the limits of the benches named; a bench left out keeps its limits. 400 for a limit out of range. */
+  saveSettings(props: {
+    defaultBenchId: string | null;
+    benches: TaskBenchLimitsEntry[];
+  }): Promise<TaskSettings>;
   /** Starts a thread; with `objectiveId` it is linked to that initiative or epic. */
   ask(props: {
     question: string;
@@ -108,24 +115,27 @@ export class HttpTasks implements TaskClient {
   }
 
   async defaultBenchId(): Promise<string | null> {
-    const settings = await this.send({
+    return (await this.settings()).defaultBenchId;
+  }
+
+  settings(): Promise<TaskSettings> {
+    return this.send({
       path: 'api/tasks/settings',
       method: 'GET',
       schema: taskSettingsSchema,
     });
-    return settings.defaultBenchId;
   }
 
-  async saveDefaultBench(props: {
-    benchId: string | null;
-  }): Promise<string | null> {
-    const settings = await this.send({
+  saveSettings(props: {
+    defaultBenchId: string | null;
+    benches: TaskBenchLimitsEntry[];
+  }): Promise<TaskSettings> {
+    return this.send({
       path: 'api/tasks/settings',
       method: 'PUT',
-      body: { defaultBenchId: props.benchId },
+      body: props,
       schema: taskSettingsSchema,
     });
-    return settings.defaultBenchId;
   }
 
   ask(props: {

@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { StubObjectiveLinks } from '#support/tasks/stub-objective-links.ts';
 import { StubTaskReads, threadPath } from '#support/tasks/stub-task-reads.ts';
-import { StubTaskSettings } from '#support/tasks/stub-task-settings.ts';
+import {
+  type StubBenchLimits,
+  StubTaskSettings,
+} from '#support/tasks/stub-task-settings.ts';
 import {
   type StubQuestion,
   StubTaskQuestion,
@@ -54,6 +57,7 @@ export class TasksStub {
   private tasks: StubTask[] = [];
   private benches: StubBench[] = [];
   private defaultBenchId: string | null = studioMacId;
+  private limits: StubBenchLimits[] = [];
   private readonly links = new StubObjectiveLinks();
   private created = 0;
   private clock = 0;
@@ -71,6 +75,7 @@ export class TasksStub {
     this.tasks = seeded.tasks;
     this.benches = StubTaskBenches.seed();
     this.defaultBenchId = studioMacId;
+    this.limits = [];
     this.links.reset();
     this.created = 0;
     this.clock = 0;
@@ -96,6 +101,10 @@ export class TasksStub {
         query,
         benches: this.benches,
         defaultBenchId: this.defaultBenchId,
+        limits: StubTaskSettings.limitsOf({
+          benches: this.benches,
+          saved: this.limits,
+        }),
         threads: this.threads,
         tasks: this.tasks,
         links: this.links,
@@ -105,8 +114,12 @@ export class TasksStub {
       const saved = StubTaskSettings.save({
         body: props.body,
         benches: this.benches,
+        saved: this.limits,
       });
-      if (saved.status === 200) this.defaultBenchId = saved.defaultBenchId;
+      if (saved.status === 200) {
+        this.defaultBenchId = saved.defaultBenchId;
+        this.limits = saved.limits;
+      }
       return { status: saved.status, body: saved.body };
     }
     if (pathname === '/api/tasks') return this.start(props.body);
