@@ -77,6 +77,24 @@ describe('AgentSdkMessageTranslator rate limit', () => {
   });
 });
 
+describe('AgentSdkMessageTranslator reset time', () => {
+  it('leaves out only a reset time beyond what an ISO instant holds', () => {
+    const line = translator.rateLimit(
+      fixtures.rateLimit({
+        status: 'rejected',
+        resetsAt: 1_767_240_000_000,
+      }),
+    );
+
+    expect(line).not.toHaveProperty('resetsAt');
+    expect(line).toEqual({
+      type: 'rate_limit',
+      status: 'rejected',
+      observedAt,
+    });
+  });
+});
+
 describe('AgentSdkMessageTranslator failure', () => {
   it('fails the run on a refused token only', () => {
     const refused = fixtures.assistant({
