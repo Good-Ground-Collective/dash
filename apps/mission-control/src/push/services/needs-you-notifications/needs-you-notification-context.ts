@@ -1,9 +1,10 @@
 import type { NeedsYouOpenedData } from '#src/push/contracts/needs-you-opened-data.ts';
 import type { PermissionNotificationAsk } from '#src/push/contracts/permission-notification-ask.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
+import type { NotificationCategory } from '#src/push/definitions/notification-categories/notification-categories.ts';
 import { collapseIdByteLimit } from '#src/push/definitions/push-limits/push-limits.ts';
 
-/** The context of a Needs you notification for the iPhone app, kept apart from its wording: the item, the question, the category that picks its buttons, the session thread, the collapse id, the expiry and the answer buttons. */
+/** The context a Needs you notification carries for the iPhone app, kept apart from its wording. */
 export class NeedsYouNotificationContext {
   /** What the notification is about, for the iPhone app: the item, the question, the category that picks its buttons, the session thread, the collapse id and the expiry. Each is left out when the event does not say. */
   static of(props: {
@@ -25,7 +26,7 @@ export class NeedsYouNotificationContext {
         ? NeedsYouNotificationContext.answerOf(newest)
         : undefined;
 
-    let category: NonNullable<PushNotification['category']> = 'NEEDS_YOU';
+    let category: NotificationCategory = 'NEEDS_YOU';
     if (permission !== null) {
       category = 'PERMISSION_ASK';
     } else if (answer !== undefined) {

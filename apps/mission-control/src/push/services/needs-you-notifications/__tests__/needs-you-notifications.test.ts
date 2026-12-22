@@ -6,7 +6,7 @@ import {
   NeedsYouEvents,
   reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
-import { ExpectedContext } from '#src/push/__tests__/support/needs-you-notification-context.ts';
+import { ExpectedContext } from '#src/push/__tests__/support/expected-context.ts';
 import {
   notificationBodyLimit,
   notificationTitleLimit,

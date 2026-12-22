@@ -10,7 +10,7 @@ import { needsYouOpenedDataSchema } from '#src/push/contracts/needs-you-opened-d
 import { NeedsYouNotificationContext } from '#src/push/services/needs-you-notifications/needs-you-notification-context.ts';
 import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 
-class Enriched {
+class Context {
   static of(data: EventData) {
     const item = needsYouOpenedDataSchema.safeParse(data).data ?? null;
     return NeedsYouNotificationContext.of({
@@ -50,11 +50,11 @@ describe('NeedsYouNotificationContext for a permission ask, enriched', () => {
     const questionId = crypto.randomUUID();
     const item = { id: crypto.randomUUID() };
 
-    const notification = Enriched.of(
+    const context = Context.of(
       NeedsYouEvents.permissionAsk({ questionId, item }),
     );
 
-    expect(notification).toMatchObject({
+    expect(context).toMatchObject({
       category: 'PERMISSION_ASK',
       itemId: item.id,
       questionId,
@@ -63,11 +63,11 @@ describe('NeedsYouNotificationContext for a permission ask, enriched', () => {
       threadId: `${reporterId}:session-1`,
       expiresAt: '2026-11-27T09:45:00.000Z',
     });
-    expect(notification).not.toHaveProperty('answer');
+    expect(context).not.toHaveProperty('answer');
   });
 
   it('carries no expiry when the permission has none', () => {
-    const notification = Enriched.of(
+    const context = Context.of(
       NeedsYouEvents.asking({
         asks: [
           {
@@ -78,8 +78,8 @@ describe('NeedsYouNotificationContext for a permission ask, enriched', () => {
       }),
     );
 
-    expect(notification.category).toBe('PERMISSION_ASK');
-    expect(notification).not.toHaveProperty('expiresAt');
+    expect(context.category).toBe('PERMISSION_ASK');
+    expect(context).not.toHaveProperty('expiresAt');
   });
 });
 
@@ -88,19 +88,19 @@ describe('NeedsYouNotificationContext for a question, enriched', () => {
     const questionId = crypto.randomUUID();
     const item = NeedsYouEvents.item();
 
-    const notification = Enriched.of(
+    const context = Context.of(
       NeedsYouEvents.asking({
         item,
         asks: [
           {
             questionId,
-            questions: [Enriched.question({ multiSelect: false })],
+            questions: [Context.question({ multiSelect: false })],
           },
         ],
       }),
     );
 
-    expect(notification).toMatchObject({
+    expect(context).toMatchObject({
       category: 'QUESTION_SINGLE_SELECT',
       answer: { questionId, options: ['Postgres', 'SQLite'] },
       collapseId: item.id,
@@ -109,66 +109,66 @@ describe('NeedsYouNotificationContext for a question, enriched', () => {
   });
 
   it('is a plain Needs you notification for a multi-select question', () => {
-    const notification = Enriched.of(
-      Enriched.asking({
-        questions: [Enriched.question({ multiSelect: true })],
+    const context = Context.of(
+      Context.asking({
+        questions: [Context.question({ multiSelect: true })],
       }),
     );
 
-    expect(notification.category).toBe('NEEDS_YOU');
-    expect(notification).not.toHaveProperty('answer');
+    expect(context.category).toBe('NEEDS_YOU');
+    expect(context).not.toHaveProperty('answer');
   });
 
   it('is a plain Needs you notification for several questions', () => {
-    const notification = Enriched.of(
-      Enriched.asking({
+    const context = Context.of(
+      Context.asking({
         questions: [
-          Enriched.question({ multiSelect: false }),
-          Enriched.question({ multiSelect: false }),
+          Context.question({ multiSelect: false }),
+          Context.question({ multiSelect: false }),
         ],
       }),
     );
 
-    expect(notification.category).toBe('NEEDS_YOU');
-    expect(notification).not.toHaveProperty('answer');
+    expect(context.category).toBe('NEEDS_YOU');
+    expect(context).not.toHaveProperty('answer');
   });
 
   it('still reads as a permission ask when an older ask is a single-select question', () => {
-    const notification = Enriched.of(
+    const context = Context.of(
       NeedsYouEvents.asking({
         asks: [
           NeedsYouEvents.permissionAskOf({}),
           {
             questionId: crypto.randomUUID(),
-            questions: [Enriched.question({ multiSelect: false })],
+            questions: [Context.question({ multiSelect: false })],
           },
         ],
       }),
     );
 
-    expect(notification.category).toBe('PERMISSION_ASK');
-    expect(notification).not.toHaveProperty('answer');
+    expect(context.category).toBe('PERMISSION_ASK');
+    expect(context).not.toHaveProperty('answer');
   });
 });
 
 describe('NeedsYouNotificationContext ids and threads', () => {
   it('threads on the kind when the session is unknown', () => {
-    const notification = Enriched.of({ id: 'x', kind: 'needs_input' });
+    const context = Context.of({ id: 'x', kind: 'needs_input' });
 
-    expect(notification.threadId).toBe('needs_input');
+    expect(context.threadId).toBe('needs_input');
   });
 
   it('leaves out a collapse id that is over 64 bytes', () => {
-    const notification = Enriched.of(
+    const context = Context.of(
       NeedsYouEvents.needsInput({ id: 'x'.repeat(65) }),
     );
 
-    expect(notification).not.toHaveProperty('collapseId');
-    expect(notification.itemId).toBe('x'.repeat(65));
+    expect(context).not.toHaveProperty('collapseId');
+    expect(context.itemId).toBe('x'.repeat(65));
   });
 
   it('adds only the category for data that says nothing', () => {
-    expect(Enriched.of(null)).toMatchObject({ category: 'NEEDS_YOU' });
-    expect(Enriched.of(null)).not.toHaveProperty('itemId');
+    expect(Context.of(null)).toMatchObject({ category: 'NEEDS_YOU' });
+    expect(Context.of(null)).not.toHaveProperty('itemId');
   });
 });

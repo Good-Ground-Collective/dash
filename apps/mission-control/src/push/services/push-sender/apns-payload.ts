@@ -16,7 +16,7 @@ type ApnsCustomKeys = {
   image?: string;
 };
 
-/** The APNs payload for a notification: the options that map it onto APNs, and the trimming that keeps it within Apple's size limit. */
+/** Maps a notification onto APNs and keeps it within Apple's size limit. */
 export class ApnsPayload {
   /** The alert, category, thread and custom keys for a notification. `mutable-content` is set when there is an image or answer buttons, because the app's notification extension only runs then. */
   static optionsOf(notification: PushNotification): NotificationOptions {
