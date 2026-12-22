@@ -91,6 +91,9 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 
 test.afterEach(async () => {
   await page.setViewportSize(desktop);
+  await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+    data: { theme: 'characters', mode: 'light' },
+  });
 });
 
 test('with only cards the bubble says there are things to look at, and the page title carries no number', async () => {
