@@ -47,4 +47,36 @@ export class SdkFixtures {
     // SAFETY: a fixture carrying only the fields the runner reads
     return message as SDKMessage;
   }
+
+  textDelta(props: { text: string; parentToolUseId?: string }): SDKMessage {
+    const message = {
+      type: 'stream_event',
+      parent_tool_use_id: props.parentToolUseId ?? null,
+      session_id: 'session-1',
+      event: {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: props.text },
+      },
+    };
+    // SAFETY: a fixture carrying only the fields the runner reads
+    return message as SDKMessage;
+  }
+
+  assistant(props: {
+    content: (
+      | { type: 'text'; text: string }
+      | { type: 'tool_use'; id: string; name: string; input: unknown }
+    )[];
+    parentToolUseId?: string;
+  }): SDKMessage {
+    const message = {
+      type: 'assistant',
+      parent_tool_use_id: props.parentToolUseId ?? null,
+      session_id: 'session-1',
+      message: { role: 'assistant', content: props.content },
+    };
+    // SAFETY: a fixture carrying only the fields the runner reads
+    return message as SDKMessage;
+  }
 }

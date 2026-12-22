@@ -13,4 +13,11 @@ export const runnerConfig = {
   artifactTitleLimit: 200,
   artifactContentLimitBytes: 2 * 1024 * 1024,
   permissionDeadlineMarginMs: 30_000,
+  textDeltaIntervalMs: 150,
+  toolInputLimitBytes: 16 * 1024,
+  textLimitBytes: 64 * 1024,
+  stdoutLineLimitBytes: 256 * 1024,
+  turnErrorLimitBytes: 4 * 1024,
+  turnErrorLimitCount: 10,
+  defaultIdleTimeoutMs: 15 * 60_000,
 } as const;

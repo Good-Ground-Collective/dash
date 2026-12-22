@@ -181,6 +181,25 @@ describe('OwnerTaskPermissions asking', () => {
     );
   });
 
+  it('does not cap a chat prompt at its deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+    const ask = new RecordingAsk();
+
+    await Prompts.decide(Prompts.subject(ask), {
+      start: Prompts.start({
+        kind: 'chat',
+        idleTimeoutMs: 60_000,
+        deadline: '2026-12-01T09:00:00.000Z',
+        permissionTimeoutMs: 900_000,
+      }),
+    });
+
+    expect(ask.requests[0]?.expiresAt).toEqual(
+      new Date('2026-12-01T10:15:00.000Z'),
+    );
+  });
+
   it('denies AskUserQuestion with the redirect text and asks nothing', async () => {
     const ask = new RecordingAsk();
 

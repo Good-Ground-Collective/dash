@@ -13,7 +13,11 @@ describe('AgentTaskRun construction', () => {
       query: query.query,
       versionCheck: { assertSupported: () => Promise.resolve() },
       translator: { session: () => null, summary: () => null },
-      taskPrompt: { prompt: () => '', instructions: () => '' },
+      taskPrompt: {
+        prompt: () => '',
+        instructions: () => '',
+        chatInstructions: () => '',
+      },
       resultBuilder: {
         build: () =>
           resultLineSchema.parse({

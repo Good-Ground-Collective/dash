@@ -35,6 +35,10 @@ const toolInputSchema = z.record(z.string(), z.json());
  * `TaskPermissions` that sends every call reaching it to the owner in Needs you and waits for the
  * answer, never past the task deadline less a margin. `AskUserQuestion` is not asked: it is denied
  * with the text that sends the agent to `ask_human`.
+ *
+ * A chat is the exception to the deadline cap: chats have no time cap, so its deadline does not
+ * bound a prompt. The runner's idle timeout and the daemon's silence limit end a chat, which leaves
+ * the per-prompt `permissionTimeoutMs` as the only bound on a wait.
  */
 export class OwnerTaskPermissions implements TaskPermissions {
   private readonly props: z.output<typeof ownerTaskPermissionsPropsSchema>;
@@ -144,6 +148,10 @@ export class OwnerTaskPermissions implements TaskPermissions {
   }
 
   private expiresAt(start: StartLine): Date {
+    if (start.kind === 'chat') {
+      return new Date(Date.now() + start.permissionTimeoutMs);
+    }
+
     return new Date(
       Math.min(
         Date.now() + start.permissionTimeoutMs,
