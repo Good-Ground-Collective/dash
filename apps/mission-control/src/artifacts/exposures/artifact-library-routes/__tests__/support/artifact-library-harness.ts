@@ -29,6 +29,10 @@ const artifactLibraryHarnessPropsSchema = z.object({
   adaId: z.string().min(1),
 });
 
+/** A task of Ada's, and the agent session that task's chat runs. */
+export const chatTaskId = '20000000-0000-4000-8000-000000000001';
+export const chatSessionId = 'session-of-the-chat';
+
 /** A JSON answer from Mission Control. */
 export interface LibraryResponse {
   statusCode: number;
@@ -78,6 +82,7 @@ export class ArtifactLibraryHarness {
     title?: string;
     links?: ArtifactLinks;
     at?: Date;
+    sessionId?: string;
   }): Promise<void> {
     const { n, at, ...rest } = props;
     await this.artifacts.recordVersion(
@@ -136,6 +141,9 @@ export class ArtifactLibraryHarness {
             owners: {
               [artifactPrincipals.first]: ada,
               [artifactPrincipals.second]: grace,
+            },
+            taskSessions: {
+              [chatTaskId]: chatSessionId,
             },
           }),
           store: null,

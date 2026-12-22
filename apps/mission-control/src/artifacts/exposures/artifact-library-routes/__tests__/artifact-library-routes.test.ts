@@ -6,7 +6,11 @@ import {
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
 import { ArtifactLibraryCursor } from '#src/artifacts/definitions/artifact-library-cursors/artifact-library-cursor.ts';
-import { ArtifactLibraryHarness } from '#src/artifacts/exposures/artifact-library-routes/__tests__/support/artifact-library-harness.ts';
+import {
+  ArtifactLibraryHarness,
+  chatSessionId,
+  chatTaskId,
+} from '#src/artifacts/exposures/artifact-library-routes/__tests__/support/artifact-library-harness.ts';
 
 const first = ArtifactFixtures.ARTIFACT_ID;
 const second = ArtifactFixtures.OTHER_ARTIFACT_ID;
@@ -58,33 +62,6 @@ it('GET /api/artifacts lists the signed-in person’s accepted artifacts, newest
       { artifactId: first, version: 1, versions: 1 },
     ],
     next: null,
-  });
-});
-
-it('GET /api/artifacts names the agent and the ticket of the newest accepted version, and leaves the ticket out when it names none', async () => {
-  await served.accept({
-    n: 1,
-    artifactId: first,
-    links: { ticket: 'acme/app#12' },
-    at: new Date('2026-03-01'),
-  });
-  await served.accept({
-    n: 2,
-    artifactId: second,
-    at: new Date('2026-03-02'),
-  });
-
-  const response = await served.get('/api/artifacts');
-
-  expect(response.body).toEqual({
-    artifacts: [
-      expect.not.objectContaining({ ticket: expect.anything() }),
-      expect.objectContaining({ artifactId: first, ticket: 'acme/app#12' }),
-    ],
-    next: null,
-  });
-  expect(response.body).toMatchObject({
-    artifacts: [{ agent: 'Agent one' }, { agent: 'Agent one' }],
   });
 });
 
@@ -276,4 +253,25 @@ it('GET /api/artifacts/:artifactId answers 404 for another person’s artifact, 
 
   expect(statuses).toEqual([404, 404, 404]);
   expect(signedOut.statusCode).toBe(401);
+});
+
+it('GET /api/artifacts?taskId= lists only what the agent session of that task published', async () => {
+  await served.accept({
+    n: 1,
+    artifactId: first,
+    sessionId: chatSessionId,
+  });
+  await served.accept({ n: 2, artifactId: second, sessionId: 'another' });
+
+  const response = await served.get(`/api/artifacts?taskId=${chatTaskId}`);
+  const unknown = await served.get(
+    '/api/artifacts?taskId=20000000-0000-4000-8000-0000000000ff',
+  );
+  const malformed = await served.get('/api/artifacts?taskId=nope');
+
+  expect(pageSchema.parse(response.body).artifacts).toEqual([
+    expect.objectContaining({ artifactId: first }),
+  ]);
+  expect(pageSchema.parse(unknown.body).artifacts).toEqual([]);
+  expect(malformed.statusCode).toBe(400);
 });

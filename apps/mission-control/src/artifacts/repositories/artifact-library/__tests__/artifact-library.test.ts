@@ -6,6 +6,7 @@ import {
   ArtifactFixtures,
   artifactPrincipals,
 } from '#src/artifacts/__tests__/support/artifact-world.ts';
+import { ArtifactLibraryTaskCases } from '#src/artifacts/__tests__/support/cases/library/artifact-library-task-cases.ts';
 import { ArtifactWorlds } from '#src/artifacts/__tests__/support/artifact-worlds.ts';
 
 ArtifactWorlds.behaves('Artifact library', {
@@ -14,6 +15,8 @@ ArtifactWorlds.behaves('Artifact library', {
     ArtifactLibraryCases.define(world);
   },
   databaseCases: (database) => {
+    ArtifactLibraryTaskCases.define(database);
+
     it('pages through artifacts reported within the same millisecond, told apart by microseconds', async () => {
       const { artifacts, library } = database();
       const times = new Map([

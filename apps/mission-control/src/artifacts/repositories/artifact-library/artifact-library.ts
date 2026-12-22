@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -16,6 +16,7 @@ import { artifactTable } from '#src/artifacts/repositories/artifacts/artifacts-t
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleArtifactLibraryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -28,6 +29,7 @@ interface LibraryFilter {
   before?: ArtifactLibraryPosition | undefined;
   kind?: ArtifactKind | undefined;
   query?: string | undefined;
+  taskId?: string | undefined;
 }
 
 /** Everything the accounts of one person published, read for that person alone. */
@@ -85,7 +87,7 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
   /** The matching artifacts' ids and the time of their newest accepted version, in library order, at most `limit`. */
   private async shownRows(props: { filter: LibraryFilter; limit: number }) {
     const { filter } = props;
-    const shown = this.newestAccepted(filter.ownerUserId);
+    const shown = this.newestAccepted(filter);
 
     const conditions: (SQL | undefined)[] = [
       filter.artifactId === undefined
@@ -112,7 +114,8 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
   }
 
   /** The newest accepted version of each artifact the person owns, which is how the library shows it. */
-  private newestAccepted(ownerUserId: string) {
+  private newestAccepted(props: Pick<LibraryFilter, 'ownerUserId' | 'taskId'>) {
+    const { ownerUserId, taskId } = props;
     const orm = this.database.orm;
     const owned = orm
       .select({ id: artifactTable.id })
@@ -121,7 +124,26 @@ export class DrizzleArtifactLibrary implements ArtifactLibrary {
         serviceProfileTable,
         eq(serviceProfileTable.principalId, artifactTable.serviceProfileId),
       )
-      .where(eq(serviceProfileTable.ownerUserId, ownerUserId));
+      .where(
+        and(
+          eq(serviceProfileTable.ownerUserId, ownerUserId),
+          taskId === undefined
+            ? undefined
+            : inArray(
+                artifactTable.sessionId,
+                orm
+                  .select({ sessionId: taskTable.sessionId })
+                  .from(taskTable)
+                  .where(
+                    and(
+                      eq(taskTable.id, taskId),
+                      eq(taskTable.ownerUserId, ownerUserId),
+                      isNotNull(taskTable.sessionId),
+                    ),
+                  ),
+              ),
+        ),
+      );
 
     return orm
       .selectDistinctOn([artifactVersionTable.artifactId], {

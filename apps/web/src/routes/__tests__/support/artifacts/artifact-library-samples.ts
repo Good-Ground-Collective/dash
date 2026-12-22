@@ -12,6 +12,8 @@ export interface StubArtifact {
   agent: string;
   ticket: string | undefined;
   minutesAgo: number;
+  /** When it was published, for one placed at a set time rather than `minutesAgo`. */
+  reportedAt?: string;
   openQuestionId: string | null;
   openComments: number;
   versions: StubVersion[];
@@ -22,6 +24,8 @@ export const libraryArtifactIds = {
   settings: 'd0000000-0000-4000-8000-000000000051',
   notes: 'd0000000-0000-4000-8000-000000000052',
   sketch: 'd0000000-0000-4000-8000-000000000053',
+  /** The mockups the Questions stub asks about, which a chat's agent publishes in the chat specs. */
+  mockups: 'd0000000-0000-4000-8000-000000000031',
 } as const;
 
 /** The question that shows the release notes, which its artifact page links to. */
@@ -33,6 +37,35 @@ export class ArtifactLibrarySamples {
     if (scenario === 'many') return ArtifactLibrarySamples.reports();
     if (scenario === 'few') return ArtifactLibrarySamples.few();
     return [];
+  }
+
+  /** What a chat's agent published: the mockups a question shows, which open in the phone's sheet, then the notes and the sketch. */
+  static chat(): StubArtifact[] {
+    const [settings, notes, sketch] = ArtifactLibrarySamples.few();
+    return [
+      {
+        artifactId: libraryArtifactIds.mockups,
+        kind: 'html',
+        agent: 'kestrel',
+        ticket: undefined,
+        minutesAgo: 5,
+        openQuestionId: 'c0000000-0000-4000-8000-000000000032',
+        openComments: 0,
+        versions: [
+          {
+            version: 3,
+            title: 'Benches layout',
+            variants: [
+              { key: 'A', label: 'Dense table' },
+              { key: 'B', label: 'Grouped by bench' },
+            ],
+          },
+        ],
+      },
+      ...[settings, notes, sketch].flatMap((artifact) =>
+        artifact === undefined ? [] : [artifact],
+      ),
+    ];
   }
 
   private static reports(): StubArtifact[] {

@@ -26,6 +26,8 @@ export interface ArtifactLibraryReads {
     kind?: string | undefined;
     query?: string | undefined;
     limit?: number | undefined;
+    /** Only the artifacts the agent session of this task of the person's published. */
+    taskId?: string | undefined;
   }): Promise<ArtifactLibraryList>;
   /** One artifact with its accepted versions. Rejects with a `MissionControlError`, 404 when it is not the person's. */
   find(props: { artifactId: string }): Promise<ArtifactLibraryDetail>;
@@ -49,6 +51,7 @@ export class HttpArtifactLibrary implements ArtifactLibraryReads {
     kind?: string | undefined;
     query?: string | undefined;
     limit?: number | undefined;
+    taskId?: string | undefined;
   }): Promise<ArtifactLibraryList> {
     const search = new URLSearchParams();
     for (const [name, value] of Object.entries(props)) {

@@ -33,6 +33,12 @@ const inMemoryArtifactLibraryPropsSchema = z.object({
       [artifactPrincipals.unnamed]: '',
     })
     .describe('The name of each reporting principal, by principal id.'),
+  taskSessions: z
+    .record(z.string(), z.string())
+    .default({})
+    .describe(
+      'The agent session of each of the person’s tasks, by task id. A task not listed has none.',
+    ),
 });
 
 /** The artifact library held in memory, with the same rules as the Postgres repository. */
@@ -40,12 +46,14 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
   private readonly artifacts: LibraryArtifacts;
   private readonly owners: Record<string, string>;
   private readonly names: Record<string, string>;
+  private readonly taskSessions: Record<string, string>;
 
   constructor(props: z.input<typeof inMemoryArtifactLibraryPropsSchema>) {
     const parsed = inMemoryArtifactLibraryPropsSchema.parse(props);
     this.artifacts = parsed.artifacts;
     this.owners = parsed.owners;
     this.names = parsed.names;
+    this.taskSessions = parsed.taskSessions;
   }
 
   async list(props: ArtifactLibraryListRequest): Promise<ArtifactLibraryPage> {
@@ -57,6 +65,11 @@ export class InMemoryArtifactLibrary implements ArtifactLibrary {
         ({ shown }) =>
           props.query === undefined ||
           shown.title.toLowerCase().includes(props.query.toLowerCase()),
+      )
+      .filter(
+        ({ artifact }) =>
+          props.taskId === undefined ||
+          artifact.sessionId === this.taskSessions[props.taskId],
       )
       .filter(
         ({ position }) =>

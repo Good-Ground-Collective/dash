@@ -20,6 +20,7 @@ export class ChatAnswers {
         body: {
           ...props.task,
           interruptRequestedAt: null,
+          imagesAvailable: true,
           openQuestions: [{ questionId: 'q1', needsYouItemId: null }],
         },
       },

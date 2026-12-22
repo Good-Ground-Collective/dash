@@ -28,6 +28,12 @@ export const artifactLibraryQuerySchema = z.object({
     })
     .optional()
     .describe('Only artifacts whose title contains this text, in any case.'),
+  taskId: z
+    .uuid()
+    .optional()
+    .describe(
+      'Only artifacts published by the agent session of this task of the person’s. A task that is not theirs, or that has no session yet, has none.',
+    ),
 });
 
 export const artifactLibraryParamsSchema = z.object({ artifactId: z.uuid() });

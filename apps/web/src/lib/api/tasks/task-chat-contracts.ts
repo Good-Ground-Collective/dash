@@ -18,6 +18,9 @@ export const transcriptEntrySchema = z.object({
     .string()
     .nullable()
     .describe('The tool a `tool` line is about, `null` for any other role.'),
+  imageIds: z
+    .array(z.string())
+    .describe('The images the owner attached, each the sha256 of its bytes.'),
   createdAt: timestampSchema,
 });
 
@@ -31,6 +34,11 @@ export const transcriptPageSchema = z.object({
 
 export const chatTaskSchema = taskSchema.extend({
   interruptRequestedAt: timestampSchema.nullable(),
+  imagesAvailable: z
+    .boolean()
+    .describe(
+      'Whether images can be sent to the chat, which is when Mission Control has artifact storage.',
+    ),
   openQuestions: z
     .array(z.object({ questionId: z.string() }))
     .describe(
@@ -38,7 +46,12 @@ export const chatTaskSchema = taskSchema.extend({
     ),
 });
 
+export const storedImageSchema = z.object({
+  id: z.string().describe('What a message names to attach the image.'),
+});
+
 export type TranscriptRole = z.infer<typeof transcriptRoleSchema>;
 export type TranscriptEntry = z.infer<typeof transcriptEntrySchema>;
 export type TranscriptPage = z.infer<typeof transcriptPageSchema>;
+export type StoredImage = z.infer<typeof storedImageSchema>;
 export type ChatTask = z.infer<typeof chatTaskSchema>;

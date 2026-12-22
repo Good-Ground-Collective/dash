@@ -34,4 +34,6 @@ export interface ArtifactLibraryListRequest {
   before?: ArtifactLibraryPosition | undefined;
   kind?: ArtifactKind | undefined;
   query?: string | undefined;
+  /** Only artifacts of the session of this task of `ownerUserId`'s. */
+  taskId?: string | undefined;
 }
