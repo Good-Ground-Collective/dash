@@ -1,18 +1,8 @@
-import { ApnsError, Notification } from 'apns2';
 import { describe, expect, it } from 'vitest';
 
 import { PushDeliveryFailedError } from '#src/push/errors.ts';
 import { ApnsAnswers } from '#src/push/services/push-sender/apns-answers.ts';
-
-class Refused {
-  static with(statusCode: number, reason: string): ApnsError {
-    return new ApnsError({
-      statusCode,
-      notification: new Notification('a'.repeat(64)),
-      response: { reason, timestamp: Date.now() },
-    });
-  }
-}
+import { RefusedApnsErrors } from '#src/push/services/push-sender/__tests__/support/refused-apns-errors.ts';
 
 describe('ApnsAnswers', () => {
   it.each([
@@ -22,7 +12,9 @@ describe('ApnsAnswers', () => {
     [400, 'DeviceTokenNotForTopic'],
     [400, 'Unregistered'],
   ])('reads %i %s as the device being gone', (code, reason) => {
-    expect(ApnsAnswers.ofFailure(Refused.with(code, reason))).toBe('gone');
+    expect(ApnsAnswers.ofFailure(RefusedApnsErrors.with(code, reason))).toBe(
+      'gone',
+    );
   });
 
   it.each([
@@ -33,7 +25,9 @@ describe('ApnsAnswers', () => {
     [405, 'MethodNotAllowed'],
     [413, 'PayloadTooLarge'],
   ])('reads %i %s as a refusal that a retry cannot change', (code, reason) => {
-    expect(ApnsAnswers.ofFailure(Refused.with(code, reason))).toBe('refused');
+    expect(ApnsAnswers.ofFailure(RefusedApnsErrors.with(code, reason))).toBe(
+      'refused',
+    );
   });
 
   it.each([
@@ -42,7 +36,7 @@ describe('ApnsAnswers', () => {
     [500, 'InternalServerError'],
     [503, 'ServiceUnavailable'],
   ])('reads %i %s as a failure to try again', (code, reason) => {
-    const cause = Refused.with(code, reason);
+    const cause = RefusedApnsErrors.with(code, reason);
 
     const answer = ApnsAnswers.ofFailure(cause);
 

@@ -1,9 +1,12 @@
-import { ApnsError, type ApnsClient, Notification } from 'apns2';
+import type { Notification } from 'apns2';
+import { type ApnsClient } from 'apns2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import { notificationTimeToLiveSeconds } from '#src/push/definitions/push-limits/push-limits.ts';
 import { PushDeliveryFailedError } from '#src/push/errors.ts';
+import { ApnsEnvironmentValues } from '#src/platform/definitions/config/__tests__/support/apns-environment-values.ts';
+import { RefusedApnsErrors } from '#src/push/services/push-sender/__tests__/support/refused-apns-errors.ts';
 import { ClientApnsSender } from '#src/push/services/push-sender/apns-sender.ts';
 
 class FakeApnsClient implements Pick<ApnsClient, 'send'> {
@@ -16,16 +19,6 @@ class FakeApnsClient implements Pick<ApnsClient, 'send'> {
       throw this.failure;
     }
     return { notification, statusCode: 200 as const, headers: {} };
-  }
-}
-
-class Refused {
-  static with(statusCode: number, reason: string): ApnsError {
-    return new ApnsError({
-      statusCode,
-      notification: new Notification('a'.repeat(64)),
-      response: { reason, timestamp: Date.now() },
-    });
   }
 }
 
@@ -125,7 +118,7 @@ describe('ClientApnsSender notification', () => {
   });
 
   it('reads a 410 as the device being gone', async () => {
-    sandbox.failure = Refused.with(410, 'Unregistered');
+    sandbox.failure = RefusedApnsErrors.with(410, 'Unregistered');
 
     await expect(
       sender.send({
@@ -136,7 +129,7 @@ describe('ClientApnsSender notification', () => {
   });
 
   it('reads a refusal that a retry cannot change as refused', async () => {
-    production.failure = Refused.with(400, 'BadTopic');
+    production.failure = RefusedApnsErrors.with(400, 'BadTopic');
 
     await expect(
       sender.send({
@@ -147,7 +140,7 @@ describe('ClientApnsSender notification', () => {
   });
 
   it('throws a failure to try again on a 503', async () => {
-    sandbox.failure = Refused.with(503, 'ServiceUnavailable');
+    sandbox.failure = RefusedApnsErrors.with(503, 'ServiceUnavailable');
 
     await expect(
       sender.send({
@@ -155,5 +148,23 @@ describe('ClientApnsSender notification', () => {
         notification,
       }),
     ).rejects.toBeInstanceOf(PushDeliveryFailedError);
+  });
+});
+
+describe('ClientApnsSender.fromSettings', () => {
+  it('points each environment at its own APNs host', () => {
+    const built = ClientApnsSender.fromSettings({
+      keyId: ApnsEnvironmentValues.KEY_ID,
+      teamId: ApnsEnvironmentValues.TEAM_ID,
+      bundleId: ApnsEnvironmentValues.BUNDLE_ID,
+      privateKey: ApnsEnvironmentValues.PRIVATE_KEY,
+    });
+
+    expect(built['clients'].sandbox).toMatchObject({
+      host: 'api.sandbox.push.apple.com',
+    });
+    expect(built['clients'].production).toMatchObject({
+      host: 'api.push.apple.com',
+    });
   });
 });

@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import { ArtifactStorageEnvironmentValues } from '#src/platform/definitions/artifact-storage/__tests__/support/artifact-storage-environment-values.ts';
@@ -102,6 +104,20 @@ describe('AppConfig native push values', () => {
     expect(
       () => new AppConfig({ ...developmentEnv, ...apnsEnv, [name]: value }),
     ).toThrow(ConfigError);
+  });
+
+  it('rejects an APNs key that is not an EC P-256 key', () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+
+    expect(
+      () =>
+        new AppConfig({
+          ...developmentEnv,
+          ...apnsEnv,
+          APNS_PRIVATE_KEY: pem,
+        }),
+    ).toThrow(/APNS_PRIVATE_KEY/u);
   });
 });
 

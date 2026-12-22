@@ -68,12 +68,15 @@ export const apnsVariableSchemas = {
         )
         .refine((value) => {
           try {
-            createPrivateKey(value);
-            return true;
+            const key = createPrivateKey(value);
+            return (
+              key.asymmetricKeyType === 'ec' &&
+              key.asymmetricKeyDetails?.namedCurve === 'prime256v1'
+            );
           } catch {
             return false;
           }
-        }, 'Expected the APNs authentication key (.p8) as a PEM')
+        }, 'Expected the APNs authentication key, a P-256 (.p8) key as a PEM')
         .optional(),
     )
     .describe(
