@@ -27,7 +27,7 @@ const taskImageRoutesPropsSchema = z.object({
 const uploadBodyLimitBytes = taskImageMaxBytes + taskImageUploadHeadroomBytes;
 
 /**
- * `PUT /api/tasks/:taskId/images/:sha256`, for the signed-in person: one raw PNG, JPEG or WebP image of at most 5 MiB for a chat of theirs, whatever content type the request carries, since the image's own bytes say what it is. New images answer 201 and an image the task already holds answers 200, with the id a message names to attach it. An image that is too large, is not one of those types, or does not hash to the path answers 422 with the issue, and a request without a body reaches the handler as an empty buffer, which is refused the same way. Without artifact storage the route answers 503, another person's task answers 404, and a task that is not a chat or a chat that ended answers 409, as the chat routes do. Nothing is stored for any refusal.
+ * `GET /api/tasks/:taskId/images/:sha256` gives a signed-in person back the bytes of an image they sent a chat of theirs, with the image's own content type; another person's task, an unknown image and an image of another of their chats all answer 404. `PUT` on the same path, for the signed-in person: one raw PNG, JPEG or WebP image of at most 5 MiB for a chat of theirs, whatever content type the request carries, since the image's own bytes say what it is. New images answer 201 and an image the task already holds answers 200, with the id a message names to attach it. An image that is too large, is not one of those types, or does not hash to the path answers 422 with the issue, and a request without a body reaches the handler as an empty buffer, which is refused the same way. Without artifact storage the route answers 503, another person's task answers 404, and a task that is not a chat or a chat that ended answers 409, as the chat routes do. Nothing is stored for any refusal.
  */
 export class TaskImageRoutes {
   private readonly images: OwnedTaskImages;
@@ -39,8 +39,9 @@ export class TaskImageRoutes {
     this.owner = new TaskOwner({ identity: parsed.identity });
   }
 
-  /** Registers the route in its own scope, whose only body parser keeps the bytes as a `Buffer` up to the cap and a little more, so an image slightly too large is refused with a reason instead of a bare 413. */
+  /** Registers the `GET` on `app` itself, and the `PUT` in its own scope, whose only body parser keeps the bytes as a `Buffer` up to the cap and a little more, so an image slightly too large is refused with a reason instead of a bare 413. */
   register(app: ZodFastifyInstance): void {
+    this.registerRead(app);
     RawBodyScope.register({
       app,
       contentType: '*',
@@ -49,6 +50,24 @@ export class TaskImageRoutes {
         this.route(scope);
       },
     });
+  }
+
+  private registerRead(app: ZodFastifyInstance): void {
+    app.get(
+      '/api/tasks/:taskId/images/:sha256',
+      { schema: { params: taskImageParamsSchema } },
+      async (request, reply) => {
+        const image = await this.images.read({
+          ownerUserId: await this.owner.of(request),
+          taskId: request.params.taskId,
+          sha256: request.params.sha256,
+        });
+        return reply
+          .type(image.mediaType)
+          .header('cache-control', 'private, max-age=300')
+          .send(Buffer.from(image.bytes));
+      },
+    );
   }
 
   private route(scope: ZodFastifyInstance): void {

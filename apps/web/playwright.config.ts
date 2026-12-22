@@ -139,6 +139,7 @@ export default defineConfig({
         '**/tasks.e2e.test.ts',
         '**/task-settings.e2e.test.ts',
         '**/task-chat.e2e.test.ts',
+        '**/task-chat-images.e2e.test.ts',
         '**/objective-research.e2e.test.ts',
         '**/shell-sidebar.e2e.test.ts',
         '**/shell-width-sweep.e2e.test.ts',

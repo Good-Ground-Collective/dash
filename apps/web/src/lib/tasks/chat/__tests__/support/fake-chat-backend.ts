@@ -13,6 +13,11 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
   stored: TranscriptEntry[] = [];
   failing = false;
   refused: Error | null = null;
+  uploadRefused: Error | null = null;
+  /** When set, every upload answers this id, as Mission Control does for images with the same bytes. */
+  uploadsAs: string | null = null;
+  readonly uploaded: Blob[] = [];
+  readonly sentWith: string[][] = [];
   readonly readsAfter: number[] = [];
   /** When set, a read waits for it before answering. */
   holdReads: Promise<void> | null = null;
@@ -31,11 +36,29 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
     return this.stored.filter(({ seq }) => seq > props.afterSeq);
   }
 
-  send(props: { taskId: string; text: string }): Promise<TranscriptEntry> {
+  imageUrl(props: { imageId: string }): string {
+    return `https://mc.test/images/${props.imageId}`;
+  }
+
+  uploadImage(props: { taskId: string; file: Blob }): Promise<string> {
+    if (this.uploadRefused !== null) return Promise.reject(this.uploadRefused);
+    this.uploaded.push(props.file);
+    return Promise.resolve(
+      this.uploadsAs ?? `image-${String(this.uploaded.length)}`,
+    );
+  }
+
+  send(props: {
+    taskId: string;
+    text: string;
+    imageIds?: readonly string[];
+  }): Promise<TranscriptEntry> {
     if (this.refused !== null) return Promise.reject(this.refused);
+    this.sentWith.push([...(props.imageIds ?? [])]);
     const stored = {
       ...ChatSamples.entry(this.stored.length + 1, 'owner'),
       text: props.text,
+      imageIds: [...(props.imageIds ?? [])],
     };
     this.stored.push(stored);
     return Promise.resolve(stored);

@@ -6,11 +6,14 @@
     role,
     text,
     toolName = null,
+    imageUrls = [],
     pending = false,
   }: {
     role: TranscriptRole;
     text: string;
     toolName?: string | null;
+    /** Where the images this line carries are drawn from, one per attachment. A message may hold the same image more than once, so two entries can share an address. */
+    imageUrls?: readonly string[];
     /** Whether the line is the owner's and still on its way to Mission Control, or the agent's and still being written. */
     pending?: boolean;
   } = $props();
@@ -25,7 +28,16 @@
   </li>
 {:else}
   <li class="line {role}" data-part={`chat-${role}`} data-pending={pending}>
-    <p>{text}</p>
+    <div class="body">
+      {#if imageUrls.length > 0}
+        <ul class="images" aria-label="Attached images" data-part="chat-images">
+          {#each imageUrls as url, index (index)}
+            <li><img src={url} alt="Attached to this message" /></li>
+          {/each}
+        </ul>
+      {/if}
+      <p>{text}</p>
+    </div>
   </li>
 {/if}
 
@@ -34,6 +46,36 @@
     display: flex;
     min-width: 0;
     list-style: none;
+  }
+
+  .body {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .owner .body {
+    justify-items: end;
+  }
+
+  .images {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .images img {
+    display: block;
+    width: 6rem;
+    height: 6rem;
+    object-fit: cover;
+    border: var(--border-hairline) solid var(--line);
+    border-radius: var(--radius-control);
   }
 
   p {

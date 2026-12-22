@@ -5,7 +5,7 @@ import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
 import { PushStub } from '#support/push/push-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
-import { StubTaskChat } from '#support/tasks/stub-task-chat.ts';
+import { chatTaskId, StubTaskChat } from '#support/tasks/stub-task-chat.ts';
 import { TasksStub } from '#support/tasks/tasks-stub.ts';
 
 const completeUpdatePath = '/api/benches/__stub/complete-update';
@@ -121,6 +121,15 @@ export class ApiStubs {
       body: await StubRequest.body(props.request),
       signedIn: props.signedIn,
     };
+    const picture = props.signedIn
+      ? this.taskChat.images.picture({ ...asked, taskId: chatTaskId })
+      : null;
+    if (picture !== null) {
+      props.response
+        .writeHead(200, { 'content-type': 'image/png' })
+        .end(picture);
+      return;
+    }
     StubRequest.respond({
       response: props.response,
       answer: this.taskChat.serve(asked) ?? this.tasks.serve(asked),

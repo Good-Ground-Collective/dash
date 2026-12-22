@@ -4,6 +4,7 @@ import { MissionControlEndpoint } from '#lib/api/mission-control-endpoint.ts';
 import {
   type ChatTask,
   chatTaskSchema,
+  storedImageSchema,
   type TranscriptEntry,
   transcriptEntrySchema,
   type TranscriptPage,
@@ -14,6 +15,12 @@ export const httpTaskChatPropsSchema = z.object({
   baseUrl: missionControlBaseUrlSchema,
   fetch: z.custom<typeof fetch>((value) => value instanceof Function),
   timeoutMs: z.number().int().positive().default(5000),
+  uploadTimeoutMs: z
+    .number()
+    .int()
+    .positive()
+    .default(60_000)
+    .describe('How long one image upload may take.'),
 });
 
 export type HttpTaskChatProps = z.input<typeof httpTaskChatPropsSchema>;
@@ -30,12 +37,20 @@ export interface TaskChatReads {
     taskId: string;
     afterSeq: number;
   }): Promise<TranscriptEntry[]>;
+  /** Where the image `imageId` of the chat is drawn from: Mission Control's owner route, which answers the signed-in owner and nobody else. */
+  imageUrl(props: { taskId: string; imageId: string }): string;
 }
 
 /** What the owner can do in a chat. */
 export interface TaskChatWrites {
-  /** Says something in the chat and answers the stored line. Mission Control queues it for the agent at once, or picks a resumable chat back up. Rejects with a `MissionControlError` when refused, or a network error when it can't be reached. */
-  send(props: { taskId: string; text: string }): Promise<TranscriptEntry>;
+  /** Says something in the chat, with the images `imageIds` from `uploadImage`, and answers the stored line. Mission Control queues it for the agent at once, or picks a resumable chat back up. Rejects with a `MissionControlError` when refused, or a network error when it can't be reached. */
+  send(props: {
+    taskId: string;
+    text: string;
+    imageIds?: readonly string[];
+  }): Promise<TranscriptEntry>;
+  /** Sends one image to Mission Control, named by the sha256 of its bytes, and answers the id a message names to attach it. Sending the same image again answers the same id. Rejects with a `MissionControlError` when refused (422 for a size or type it won't take, 503 without artifact storage), or a network error when it can't be reached. */
+  uploadImage(props: { taskId: string; file: Blob }): Promise<string>;
 }
 
 /** Calls Mission Control's chat routes under `/api/tasks/:taskId` with credentials. */
@@ -43,12 +58,14 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly uploadTimeoutMs: number;
 
   constructor(props: HttpTaskChatProps) {
     const valid = httpTaskChatPropsSchema.parse(props);
     this.endpoint = new MissionControlEndpoint({ baseUrl: valid.baseUrl });
     this.fetcher = valid.fetch;
     this.timeoutMs = valid.timeoutMs;
+    this.uploadTimeoutMs = valid.uploadTimeoutMs;
   }
 
   chat(props: { taskId: string }): Promise<ChatTask> {
@@ -77,13 +94,49 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
     return entries;
   }
 
-  send(props: { taskId: string; text: string }): Promise<TranscriptEntry> {
+  send(props: {
+    taskId: string;
+    text: string;
+    imageIds?: readonly string[];
+  }): Promise<TranscriptEntry> {
     return this.request({
       path: `${HttpTaskChat.pathOf(props.taskId)}/messages`,
       method: 'POST',
-      body: { text: props.text },
+      body: { text: props.text, imageIds: props.imageIds ?? [] },
       schema: transcriptEntrySchema,
     });
+  }
+
+  imageUrl(props: { taskId: string; imageId: string }): string {
+    return this.endpoint
+      .url(
+        `${HttpTaskChat.pathOf(props.taskId)}/images/${encodeURIComponent(props.imageId)}`,
+      )
+      .toString();
+  }
+
+  async uploadImage(props: { taskId: string; file: Blob }): Promise<string> {
+    const bytes = await props.file.arrayBuffer();
+    const sha256 = await HttpTaskChat.sha256Of(bytes);
+    const path = `${HttpTaskChat.pathOf(props.taskId)}/images/${sha256}`;
+
+    const response = await this.fetcher(this.endpoint.url(path), {
+      method: 'PUT',
+      credentials: 'include',
+      headers: new Headers({
+        accept: 'application/json',
+        'content-type': props.file.type,
+      }),
+      body: bytes,
+      signal: AbortSignal.timeout(this.uploadTimeoutMs),
+    });
+
+    const stored = await this.endpoint.read({
+      path,
+      response,
+      schema: storedImageSchema,
+    });
+    return stored.id;
   }
 
   private async request<T>(props: {
@@ -118,6 +171,13 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
       baseUrl: props.baseUrl,
       fetch: (input, init) => fetch(input, init),
     });
+  }
+
+  private static async sha256Of(bytes: ArrayBuffer): Promise<string> {
+    const digest = await crypto.subtle.digest('sha-256', bytes);
+    return Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
   }
 
   private static pathOf(taskId: string): string {

@@ -14,6 +14,7 @@ import {
   taskImageMaxBytes,
 } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 import {
+  TaskImageNotFoundError,
   TaskImageRefusedError,
   TaskImagesUnavailableError,
 } from '#src/tasks/images/errors.ts';
@@ -43,6 +44,12 @@ export interface OwnedTaskImages {
     sha256: string;
     body: Buffer;
   }): Promise<TaskImageUploadResult>;
+  /** The bytes of an image the person uploaded for their task, so the chat can show it again after a reload. Rejects with `TaskImageNotFoundError` for an image that is not theirs, a task that is not theirs or has no such image, and bytes that are gone, so no one learns more than that there is nothing for them. */
+  read(props: {
+    ownerUserId: string;
+    taskId: string;
+    sha256: string;
+  }): Promise<{ bytes: Uint8Array; mediaType: TaskImageMediaType }>;
   /** Passes when every id is an image this person uploaded for this task and there are at most 4. Rejects with `TaskImageRefusedError` otherwise. */
   check(props: {
     ownerUserId: string;
@@ -113,6 +120,26 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
       { ensureObject },
     );
     return { outcome: created ? 'created' : 'duplicate', image };
+  }
+
+  async read(props: {
+    ownerUserId: string;
+    taskId: string;
+    sha256: string;
+  }): Promise<{ bytes: Uint8Array; mediaType: TaskImageMediaType }> {
+    const image = await this.images.find({
+      taskId: props.taskId,
+      sha256: props.sha256,
+    });
+    const owned = image !== null && image.ownerUserId === props.ownerUserId;
+    const stored =
+      owned && this.store !== null
+        ? await this.store.get(image.objectKey)
+        : null;
+    if (!owned || stored === null) {
+      throw new TaskImageNotFoundError({ sha256: props.sha256 });
+    }
+    return { bytes: stored.bytes, mediaType: image.mediaType };
   }
 
   async check(props: {

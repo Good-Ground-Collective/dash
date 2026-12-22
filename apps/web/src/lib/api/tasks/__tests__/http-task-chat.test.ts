@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { z } from 'zod';
 import {
   HttpTaskChat,
@@ -63,5 +64,84 @@ describe('HttpTaskChat.transcriptAfter', () => {
 
     expect(paged.asked).toHaveLength(transcriptPagesMax);
     expect(entries).toHaveLength(transcriptPagesMax);
+  });
+});
+
+const helloSha256 =
+  '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824';
+
+interface Asked {
+  url: string;
+  method: string | undefined;
+  type: string | null;
+  body: ArrayBuffer;
+}
+
+class Uploads {
+  readonly asked: Asked[] = [];
+  readonly client: HttpTaskChat;
+
+  constructor(props: { answer: Response }) {
+    this.client = new HttpTaskChat({
+      baseUrl: 'https://api.example.test',
+      fetch: async (input, init) => {
+        this.asked.push({
+          url: String(input),
+          method: init?.method,
+          type: new Headers(init?.headers).get('content-type'),
+          body:
+            init?.body instanceof ArrayBuffer ? init.body : new ArrayBuffer(0),
+        });
+        return props.answer.clone();
+      },
+    });
+  }
+}
+
+describe('HttpTaskChat.imageUrl', () => {
+  it('names the owner route for the image', () => {
+    const uploads = new Uploads({ answer: Response.json({}) });
+
+    expect(uploads.client.imageUrl({ taskId, imageId: helloSha256 })).toBe(
+      `https://api.example.test/api/tasks/${taskId}/images/${helloSha256}`,
+    );
+  });
+});
+
+describe('HttpTaskChat.uploadImage', () => {
+  it('puts the raw bytes under their sha256 and answers the id', async () => {
+    const uploads = new Uploads({
+      answer: Response.json({ id: helloSha256 }, { status: 201 }),
+    });
+
+    const id = await uploads.client.uploadImage({
+      taskId,
+      file: new Blob(['hello'], { type: 'image/png' }),
+    });
+
+    expect(id).toBe(helloSha256);
+    const [asked] = uploads.asked;
+    expect(asked?.method).toBe('PUT');
+    expect(asked?.url).toBe(
+      `https://api.example.test/api/tasks/${taskId}/images/${helloSha256}`,
+    );
+    expect(asked?.type).toBe('image/png');
+    expect(new TextDecoder().decode(asked?.body)).toBe('hello');
+  });
+
+  it('rejects with Mission Control’s reason when it refuses the image', async () => {
+    const uploads = new Uploads({
+      answer: Response.json(
+        { issue: 'too-large', message: 'The image is over 5 MiB.' },
+        { status: 422 },
+      ),
+    });
+
+    await expect(
+      uploads.client.uploadImage({
+        taskId,
+        file: new Blob(['x'], { type: 'image/png' }),
+      }),
+    ).rejects.toThrow(MissionControlError);
   });
 });

@@ -87,6 +87,7 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'tasks', port: 4522 },
   { name: 'task-settings', port: 4523 },
   { name: 'task-chat', port: 4527 },
+  { name: 'task-chat-images', port: 4528 },
   { name: 'objective-research', port: 4524 },
   { name: 'shell-sidebar', port: 4526 },
   { name: 'shell-width-sweep', port: 4530 },

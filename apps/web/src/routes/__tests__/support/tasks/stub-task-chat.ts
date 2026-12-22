@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { imagePath, StubChatImages } from '#support/tasks/stub-chat-images.ts';
 import { studioMacId } from '#support/tasks/stub-task-benches.ts';
 
 export const chatThreadId = '20000000-0000-4000-8000-0000000000c1';
@@ -19,10 +20,15 @@ interface StubEntry {
   role: 'owner' | 'agent' | 'tool';
   text: string;
   toolName: string | null;
+  imageIds: string[];
   createdAt: string;
 }
 
-const messageBodySchema = z.object({ text: z.string().trim().min(1) });
+const messageBodySchema = z.object({
+  text: z.string().trim().min(1),
+  imageIds: z.array(z.string()).default([]),
+});
+
 const controlPath = /^\/api\/tasks\/__stub\/chat\/(?<action>[\w-]+)$/u;
 const chatPath = /^\/api\/tasks\/(?<id>[\w-]+)(?:\/(?<action>[\w-]+))?$/u;
 
@@ -42,10 +48,13 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * tool line stored. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
  * `task.text-delta`, `says?text=&silent=` stores an agent line and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
- * `task.updated`, `ask?two=` opens a question on the task (two, newest first, with `two=1`), `refuse-next` makes the next message answer
- * 409, and `received` counts the messages and interrupts taken.
+ * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
+ * opens a question on the task (two, newest first, with `two=1`) and `ask?answered=1` closes them, `refuse-next` makes the next message answer 409, and
+ * `received` lists what was taken: messages, their images, uploads and interrupts.
  */
 export class StubTaskChat {
+  /** The chat's images, which the server answers for `GET` itself. */
+  readonly images = new StubChatImages();
   private readonly publish: (frame: { type: string; data: object }) => void;
   private started = false;
   private state = 'running';
@@ -66,6 +75,7 @@ export class StubTaskChat {
     this.entries = [];
     this.questionIds = [];
     this.sent = [];
+    this.images.reset();
     this.interrupts = 0;
     this.refuseNext = false;
     this.clock = 0;
@@ -81,7 +91,8 @@ export class StubTaskChat {
   }): ChatAnswer | null {
     const control = controlPath.exec(props.pathname)?.groups?.['action'];
     if (control !== undefined) return this.control(control, props.query);
-    const named = chatPath.exec(props.pathname)?.groups;
+    const image = imagePath.exec(props.pathname)?.groups;
+    const named = image ?? chatPath.exec(props.pathname)?.groups;
     const ours =
       named?.['id'] === chatTaskId ||
       props.pathname === `/api/tasks/threads/${chatThreadId}`;
@@ -94,6 +105,12 @@ export class StubTaskChat {
         status: 200,
         body: { thread: this.thread(), tasks: [this.task()] },
       };
+    }
+    if (image !== undefined) {
+      return this.images.take({
+        method: props.method,
+        sha256: image['sha256'],
+      });
     }
     return this.route({ ...props, action: named?.['action'] });
   }
@@ -135,33 +152,42 @@ export class StubTaskChat {
       return { status: 409, body: { code: 'TASK_ALREADY_ENDED' } };
     }
     this.sent.push(message.data.text);
-    const entry = this.store('owner', message.data.text);
+    this.images.recordSentImages(message.data.imageIds);
+    const entry = this.store('owner', message.data.text, {
+      imageIds: message.data.imageIds,
+    });
     if (this.state === 'resumable') this.moveTo('queued');
     return { status: 201, body: entry };
   }
 
   private control(action: string, query: URLSearchParams): ChatAnswer {
     const text = query.get('text') ?? '';
-    if (action === 'start') this.start(query.get('state') ?? 'running');
+    if (action === 'start') this.start(query);
     else if (action === 'delta') this.publishDelta(text);
     else if (action === 'says') {
       this.store('agent', text, { silent: query.get('silent') === '1' });
     } else if (action === 'state') this.moveTo(query.get('state') ?? 'running');
-    else if (action === 'ask') this.ask({ two: query.get('two') === '1' });
+    else if (action === 'ask') this.ask(query);
     else if (action === 'refuse-next') this.refuseNext = true;
+    else if (action === 'refuse-upload') this.images.refuseNextUpload();
+    else if (action === 'images') this.images.setAvailable(query);
     else if (action === 'received') {
       return {
         status: 200,
-        body: { sent: this.sent, interrupts: this.interrupts },
+        body: {
+          sent: this.sent,
+          interrupts: this.interrupts,
+          ...this.images.received(),
+        },
       };
     }
     return { status: 204, body: null };
   }
 
-  private start(state: string): void {
+  private start(query: URLSearchParams): void {
     this.reset();
     this.started = true;
-    this.state = state;
+    this.state = query.get('state') ?? 'running';
     this.store('owner', 'Why is the importer slow?', { silent: true });
     this.store('agent', 'Let me look at the importer.', { silent: true });
     this.store('tool', '{"file_path":"src/importer.ts"}', {
@@ -170,12 +196,15 @@ export class StubTaskChat {
     });
   }
 
-  /** Opens the layout question, or with `two` the banner question as well, listed first as the newer one. */
-  private ask(props: { two: boolean }): void {
-    this.questionIds = props.two
-      ? [chatNewerQuestionId, chatQuestionId]
-      : [chatQuestionId];
-    this.moveTo('waiting_on_you');
+  /** Opens the layout question, or with `two` the banner question as well, listed first as the newer one. With `answered` none stays open. */
+  private ask(query: URLSearchParams): void {
+    const answered = query.get('answered') === '1';
+    const opened =
+      query.get('two') === '1'
+        ? [chatNewerQuestionId, chatQuestionId]
+        : [chatQuestionId];
+    this.questionIds = answered ? [] : opened;
+    this.moveTo(answered ? 'running' : 'waiting_on_you');
   }
 
   private publishDelta(text: string): void {
@@ -188,7 +217,7 @@ export class StubTaskChat {
   private store(
     role: StubEntry['role'],
     text: string,
-    options: { silent?: boolean; toolName?: string } = {},
+    options: { silent?: boolean; toolName?: string; imageIds?: string[] } = {},
   ): StubEntry {
     const entry: StubEntry = {
       id: randomUUID(),
@@ -196,6 +225,7 @@ export class StubTaskChat {
       role,
       text,
       toolName: options.toolName ?? null,
+      imageIds: options.imageIds ?? [],
       createdAt: this.tick(),
     };
     this.entries.push(entry);
@@ -220,6 +250,7 @@ export class StubTaskChat {
     return {
       ...this.task(),
       interruptRequestedAt: null,
+      imagesAvailable: this.images.imagesAvailable,
       openQuestions: this.questionIds.map((questionId) => ({ questionId })),
     };
   }

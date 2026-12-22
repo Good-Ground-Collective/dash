@@ -45,13 +45,18 @@ class LibraryNames {
  * Mission Control's `GET /api/artifacts` and `GET /api/artifacts/:artifactId` for `MissionControlStub`. `POST /api/artifacts/__stub/library?name=`
  * picks `few` (the default: a page with a Settings page of two versions and two variants, release notes shown by an open question, and a sketch),
  * `many` (45 reports, so the list needs a second page), `none` (nothing published) or `down` (every read answers 503).
- * The list takes `limit`, `cursor`, `kind` and `query` as Mission Control does.
+ * The list takes `limit`, `cursor`, `kind`, `query` and `taskId` as Mission Control does. A library is nobody's chat until `…/library?name=few&task=<id>` names the task whose agent published it, and a `taskId` that is not that one lists nothing; with a task named, the library also holds the mockups a question shows. `…&asked=0` has no question show any artifact.
  */
 export class ArtifactLibraryStub {
   private scenario: LibraryScenario = 'few';
+  /** The task whose agent the library's artifacts belong to, once `POST …/library?task=` names one. */
+  private chatTaskId: string | null = null;
+  private asked = true;
 
   reset(): void {
     this.scenario = 'few';
+    this.chatTaskId = null;
+    this.asked = true;
   }
 
   serve(props: {
@@ -71,6 +76,8 @@ export class ArtifactLibraryStub {
     const { pathname, searchParams } = props.url;
     if (pathname === scenarioPath) {
       this.scenario = scenarioSchema.parse(searchParams.get('name'));
+      this.chatTaskId = searchParams.get('task');
+      this.asked = searchParams.get('asked') !== '0';
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (!props.signedIn) {
@@ -85,13 +92,22 @@ export class ArtifactLibraryStub {
       : this.detail(artifactId);
   }
 
+  /** What the library holds: the chat's artifacts too once a task is named, so the global list shows them as well. */
+  private held(): StubArtifact[] {
+    return this.chatTaskId !== null && this.scenario === 'few'
+      ? ArtifactLibrarySamples.chat()
+      : ArtifactLibrarySamples.of(this.scenario);
+  }
+
   private list(query: URLSearchParams): StubJson {
     const kind = query.get('kind');
     const text = (query.get('query') ?? '').toLowerCase();
     const limit = Number(query.get('limit') ?? 30);
     const start = Number(query.get('cursor') ?? 0);
-    const matching = ArtifactLibrarySamples.of(this.scenario).filter(
+    const taskId = query.get('taskId');
+    const matching = this.held().filter(
       (artifact) =>
+        (taskId === null || taskId === this.chatTaskId) &&
         (kind === null || artifact.kind === kind) &&
         LibraryNames.newest(artifact).title.toLowerCase().includes(text),
     );
@@ -106,7 +122,7 @@ export class ArtifactLibraryStub {
   }
 
   private detail(artifactId: string): StubJson {
-    const artifact = ArtifactLibrarySamples.of(this.scenario).find(
+    const artifact = this.held().find(
       (candidate) => candidate.artifactId === artifactId,
     );
     if (artifact === undefined) {
@@ -120,7 +136,7 @@ export class ArtifactLibraryStub {
         kind: artifact.kind,
         openComments: artifact.openComments,
         agent: artifact.agent,
-        openQuestionId: artifact.openQuestionId,
+        openQuestionId: this.asked ? artifact.openQuestionId : null,
         versions: artifact.versions.map((version) => ({
           versionId: LibraryNames.versionId(artifact, version),
           version: version.version,

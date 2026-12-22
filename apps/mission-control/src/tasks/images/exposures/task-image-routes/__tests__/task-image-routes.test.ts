@@ -62,6 +62,61 @@ describe('PUT /api/tasks/:taskId/images/:sha256', () => {
   });
 });
 
+describe('GET /api/tasks/:taskId/images/:sha256', () => {
+  const read = (props: {
+    taskId: string;
+    sha256: string;
+    cookie?: string | null;
+  }) =>
+    harness.app.inject({
+      method: 'GET',
+      url: `/api/tasks/${props.taskId}/images/${props.sha256}`,
+      headers: {
+        cookie:
+          props.cookie === undefined ? harness.cookie : (props.cookie ?? ''),
+      },
+    });
+
+  it('gives the owner back the bytes of an image they sent, with its own content type', async () => {
+    const jpeg = await TaskImageFixtures.jpeg();
+    await harness.putImage({ taskId, body: jpeg });
+
+    const answer = await read({
+      taskId,
+      sha256: TaskImageFixtures.sha256(jpeg),
+    });
+
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers['content-type']).toContain('image/jpeg');
+    expect(answer.rawPayload.equals(jpeg)).toBe(true);
+  });
+
+  it('answers 404 to another person, for an unknown image and for another chat’s image, and 401 without a session', async () => {
+    const png = await TaskImageFixtures.png();
+    const sha256 = TaskImageFixtures.sha256(png);
+    await harness.putImage({ taskId, body: png });
+    const otherChat = await ChatScenarios.started(harness, deskId);
+
+    const foreign = await read({
+      taskId,
+      sha256,
+      cookie: harness.otherCookie,
+    });
+    const unknown = await read({
+      taskId,
+      sha256: TaskImageFixtures.sha256(await TaskImageFixtures.png(7)),
+    });
+    const elsewhere = await read({ taskId: otherChat, sha256 });
+    const signedOut = await read({ taskId, sha256, cookie: null });
+
+    expect(foreign.statusCode).toBe(404);
+    expect(unknown.statusCode).toBe(404);
+    expect(elsewhere.statusCode).toBe(404);
+    expect(signedOut.statusCode).toBe(401);
+    expect(foreign.rawPayload.length).toBeLessThan(500);
+  });
+});
+
 describe('PUT /api/tasks/:taskId/images/:sha256 refusals', () => {
   it('answers 422 with a reason for a wrong hash, another type and an image just over 5 MiB, and stores nothing', async () => {
     const png = await TaskImageFixtures.png();

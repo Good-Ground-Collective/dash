@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { API_BASE_URL } from '$app/env/public';
+  import { HttpArtifactLibrary } from '#lib/api/artifacts/http-artifact-library.ts';
   import { HttpTaskChat } from '#lib/api/tasks/http-task-chat.ts';
   import type {
     ChatTask,
@@ -10,6 +11,8 @@
   import ChatComposer from '#lib/tasks-ui/ChatComposer.svelte';
   import ChatEntry from '#lib/tasks-ui/ChatEntry.svelte';
   import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
+  import ChatArtifactCards from '#lib/tasks-ui/chat-artifacts/ChatArtifactCards.svelte';
+  import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
   /** A chat on the thread page: its lines in order, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
@@ -34,7 +37,19 @@
     writes: browserChat,
   });
 
+  const artifacts = new ChatArtifactsSvelte({
+    taskId: untrack(() => task.id),
+    library: HttpArtifactLibrary.inBrowser({ baseUrl: API_BASE_URL }),
+  });
+
   $effect(() => chat.follow(stream));
+  $effect(() => artifacts.follow(stream));
+  $effect(() => {
+    void artifacts.questionsChanged(
+      task.openQuestions.map(({ questionId }) => questionId),
+    );
+  });
+  $effect(() => () => chat.release());
 </script>
 
 <section class="chat" aria-labelledby="chat-title" data-part="task-chat">
@@ -46,15 +61,23 @@
         role={entry.role}
         text={entry.text}
         toolName={entry.toolName}
+        imageUrls={entry.imageIds.map((id) => chat.imageUrl(id))}
       />
     {/each}
     {#each chat.unsent as message (message.key)}
-      <ChatEntry role="owner" text={message.text} pending />
+      <ChatEntry
+        role="owner"
+        text={message.text}
+        imageUrls={message.imageUrls}
+        pending
+      />
     {/each}
     {#if chat.streaming !== ''}
       <ChatEntry role="agent" text={chat.streaming} pending />
     {/if}
   </ol>
+
+  <ChatArtifactCards cards={artifacts.cards} />
 
   <ChatQuestion
     questionIds={task.openQuestions.map(({ questionId }) => questionId)}
@@ -65,6 +88,7 @@
   {:else}
     <ChatComposer
       {chat}
+      imagesAvailable={task.imagesAvailable}
       placeholder={paused
         ? 'Paused. Write a message to pick the chat back up.'
         : 'Write to the agent'}

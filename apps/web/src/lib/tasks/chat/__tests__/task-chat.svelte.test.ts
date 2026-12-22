@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 import { ChatHandStream } from '#lib/tasks/chat/__tests__/support/chat-hand-stream.ts';
@@ -178,5 +178,96 @@ describe('TaskChatSvelte.send', () => {
     await chat.send('Hello?');
 
     expect(chat.refusal).toContain('couldn’t reach Mission Control');
+  });
+});
+
+const revoked: string[] = [];
+let made = 0;
+
+class Pictures {
+  static of(name: string): File {
+    return new File(['bytes'], name, { type: 'image/png' });
+  }
+}
+
+beforeEach(() => {
+  revoked.length = 0;
+  made = 0;
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(
+    () => `blob:sent-${String(++made)}`,
+  );
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => {
+    revoked.push(url);
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('TaskChatSvelte.send with images', () => {
+  it('uploads each image, then sends the message with the returned ids', async () => {
+    const backend = new FakeChatBackend();
+    const chat = Chats.of({ backend });
+
+    const taken = await chat.send('See these', [
+      Pictures.of('a'),
+      Pictures.of('b'),
+    ]);
+
+    expect(taken).toBe(true);
+    expect(backend.uploaded).toHaveLength(2);
+    expect(backend.sentWith).toEqual([['image-1', 'image-2']]);
+    expect(chat.entries[0]?.imageIds).toEqual(['image-1', 'image-2']);
+    expect(chat.imageUrl('image-1')).toBe('blob:sent-1');
+  });
+
+  it('keeps a message that holds the same image twice, with one address per attachment', async () => {
+    const backend = new FakeChatBackend();
+    backend.uploadsAs = 'same';
+    const chat = Chats.of({ backend });
+
+    const taken = await chat.send('Twice', [
+      Pictures.of('a'),
+      Pictures.of('a'),
+    ]);
+
+    expect(taken).toBe(true);
+    expect(backend.sentWith).toEqual([['same', 'same']]);
+    expect(chat.entries[0]?.imageIds).toEqual(['same', 'same']);
+    expect(chat.entries[0]?.imageIds.map((id) => chat.imageUrl(id))).toEqual([
+      'blob:sent-1',
+      'blob:sent-1',
+    ]);
+    chat.release();
+    expect(revoked.toSorted()).toEqual(['blob:sent-1', 'blob:sent-2']);
+  });
+
+  it('sends nothing when an image does not upload, and says why', async () => {
+    const backend = new FakeChatBackend();
+    backend.uploadRefused = new MissionControlError({
+      path: 'api/tasks/x/images/y',
+      status: 422,
+      message: 'The image is over 5 MiB.',
+    });
+    const chat = Chats.of({ backend });
+
+    const taken = await chat.send('See this', [Pictures.of('a')]);
+
+    expect(taken).toBe(false);
+    expect(backend.sentWith).toEqual([]);
+    expect(chat.refusal).toContain('The image is over 5 MiB.');
+    expect(chat.unsent).toEqual([]);
+    expect(revoked).toEqual(['blob:sent-1']);
+  });
+
+  it('releases the addresses of the images it sent', async () => {
+    const chat = Chats.of({ backend: new FakeChatBackend() });
+    await chat.send('See this', [Pictures.of('a')]);
+
+    chat.release();
+
+    expect(revoked).toEqual(['blob:sent-1']);
+    expect(chat.imageUrl('image-1')).toBe('https://mc.test/images/image-1');
   });
 });
