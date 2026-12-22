@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { ExpectedContext } from '#src/push/__tests__/support/needs-you-notification-context.ts';
 import {
   NeedsYouEvents,
   reporterId,
@@ -30,6 +31,11 @@ class RecordedDeliveries implements Pick<PushDeliveryWorkflows, 'deliver'> {
     this.requests.push(props);
   }
 }
+
+const expected = {
+  body: 'Which database should the migration target?',
+  url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+};
 
 class Bridged {
   readonly liveEvents = new InProcessLiveEvents();
@@ -69,11 +75,11 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
       {
         userId: adaId,
         itemId: 'item-1',
-        notification: expect.objectContaining({
+        notification: {
+          ...expected,
           title: 'Studio Mac',
-          body: 'Which database should the migration target?',
-          url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
-        }),
+          ...ExpectedContext.asked('item-1'),
+        },
       },
       {
         userId: graceId,

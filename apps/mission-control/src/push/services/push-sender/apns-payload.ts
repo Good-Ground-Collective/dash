@@ -1,7 +1,10 @@
-import type { NotificationOptions } from 'apns2';
+import { Notification, type NotificationOptions } from 'apns2';
 
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import { apnsPayloadByteLimit } from '#src/push/definitions/push-limits/push-limits.ts';
+
+/** Stands in for the device token, which apns2 requires but which is not part of the payload. */
+const deviceTokenPlaceholder = 'device-token';
 
 /** The keys that sit beside `aps` in the payload. */
 type ApnsCustomKeys = {
@@ -13,8 +16,8 @@ type ApnsCustomKeys = {
   image?: string;
 };
 
-/** What an APNs notification carries beside its destination, built from a notification and kept within Apple's size limit. */
-export class ApnsPayloadBudget {
+/** The APNs payload for a notification: the options that map it onto APNs, and the trimming that keeps it within Apple's size limit. */
+export class ApnsPayload {
   /** The alert, category, thread and custom keys for a notification. `mutable-content` is set when there is an image or answer buttons, because the app's notification extension only runs then. */
   static optionsOf(notification: PushNotification): NotificationOptions {
     const { image, answer, category, threadId } = notification;
@@ -53,7 +56,7 @@ export class ApnsPayloadBudget {
   static fit(notification: PushNotification): PushNotification {
     let fitted = notification;
     for (const droppable of ['image', 'answer', 'threadId'] as const) {
-      if (ApnsPayloadBudget.bytesOf(fitted) <= apnsPayloadByteLimit) {
+      if (ApnsPayload.bytesOf(fitted) <= apnsPayloadByteLimit) {
         break;
       }
       const { [droppable]: dropped, ...rest } = fitted;
@@ -69,17 +72,12 @@ export class ApnsPayloadBudget {
     return fitted;
   }
 
+  /** The size of the payload apns2 builds for the notification, which is what is sent to Apple. */
   private static bytesOf(notification: PushNotification): number {
-    const options = ApnsPayloadBudget.optionsOf(notification);
-    const payload = {
-      aps: {
-        alert: options.alert,
-        'mutable-content': options.mutableContent ? 1 : 0,
-        category: options.category,
-        'thread-id': options.threadId,
-      },
-      ...options.data,
-    };
-    return Buffer.byteLength(JSON.stringify(payload), 'utf8');
+    const built = new Notification(
+      deviceTokenPlaceholder,
+      ApnsPayload.optionsOf(notification),
+    ).buildApnsOptions();
+    return Buffer.byteLength(JSON.stringify(built), 'utf8');
   }
 }

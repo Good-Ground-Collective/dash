@@ -103,7 +103,7 @@ describe('ClientApnsSender notification', () => {
     );
   });
 
-  it('marks the notification mutable only when it has an image', async () => {
+  it('marks the notification mutable when it has an image', async () => {
     const image = 'https://dash.doublel.studio/thumb.png';
 
     await sender.send({

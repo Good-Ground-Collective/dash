@@ -70,16 +70,23 @@ describe.skipIf(databaseUrl === null)(
       await fixture.subscribe({ userId: fixture.owner, endpoint: phone });
       await fixture.subscribe({ userId: graceId, endpoint: graceLaptop });
 
-      await fixture.openQuestion('Which database should the migration target?');
+      const item = await fixture.openQuestion(
+        'Which database should the migration target?',
+      );
       await fixture.untilPushed(2);
 
       expect(fixture.sender.endpointsPushed().toSorted()).toEqual(
         [laptop, phone].toSorted(),
       );
-      expect(fixture.sender.sent[0]?.notification).toMatchObject({
+      expect(fixture.sender.sent[0]?.notification).toEqual({
         title: 'code-reviewer',
         body: 'Which database should the migration target?',
         url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+        category: 'NEEDS_YOU',
+        itemId: item.id,
+        kind: 'needs_input',
+        threadId: `${reporterId}:session-1`,
+        collapseId: item.id,
       });
     });
 

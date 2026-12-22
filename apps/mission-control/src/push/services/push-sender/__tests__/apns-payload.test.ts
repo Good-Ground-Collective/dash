@@ -1,8 +1,9 @@
+import { Notification } from 'apns2';
 import { describe, expect, it } from 'vitest';
 
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import { apnsPayloadByteLimit } from '#src/push/definitions/push-limits/push-limits.ts';
-import { ApnsPayloadBudget } from '#src/push/services/push-sender/apns-payload-budget.ts';
+import { ApnsPayload } from '#src/push/services/push-sender/apns-payload.ts';
 
 const askWithLongOptions: PushNotification = {
   title: 'Studio Mac',
@@ -23,26 +24,30 @@ const askWithLongOptions: PushNotification = {
 
 class Sized {
   static bytes(notification: PushNotification) {
-    const options = ApnsPayloadBudget.optionsOf(notification);
     return Buffer.byteLength(
-      JSON.stringify({ aps: { alert: options.alert }, ...options.data }),
+      JSON.stringify(
+        new Notification(
+          'device-token',
+          ApnsPayload.optionsOf(notification),
+        ).buildApnsOptions(),
+      ),
     );
   }
 }
 
-describe('ApnsPayloadBudget.optionsOf', () => {
+describe('ApnsPayload.optionsOf', () => {
   it('marks content mutable for an image or an answer only', () => {
     const plain = { title: 't', body: 'b', url: 'https://x.example.com/' };
 
-    expect(ApnsPayloadBudget.optionsOf(plain).mutableContent).toBe(false);
+    expect(ApnsPayload.optionsOf(plain).mutableContent).toBe(false);
     expect(
-      ApnsPayloadBudget.optionsOf({
+      ApnsPayload.optionsOf({
         ...plain,
         image: 'https://x.example.com/i',
       }).mutableContent,
     ).toBe(true);
     expect(
-      ApnsPayloadBudget.optionsOf({
+      ApnsPayload.optionsOf({
         ...plain,
         answer: { questionId: 'q', options: ['Yes'] },
       }).mutableContent,
@@ -50,7 +55,7 @@ describe('ApnsPayloadBudget.optionsOf', () => {
   });
 });
 
-describe('ApnsPayloadBudget.fit', () => {
+describe('ApnsPayload.fit', () => {
   it('leaves a notification that fits as it is', () => {
     const { image: _image, ...withoutImage } = askWithLongOptions;
     const small: PushNotification = {
@@ -58,11 +63,11 @@ describe('ApnsPayloadBudget.fit', () => {
       answer: { questionId: 'q', options: ['Yes', 'No'] },
     };
 
-    expect(ApnsPayloadBudget.fit(small)).toEqual(small);
+    expect(ApnsPayload.fit(small)).toEqual(small);
   });
 
   it('drops the image first', () => {
-    const fitted = ApnsPayloadBudget.fit({
+    const fitted = ApnsPayload.fit({
       ...askWithLongOptions,
       image: `https://artifacts.example.com/t/${'a'.repeat(4000)}.png`,
       answer: { questionId: 'q', options: ['Yes', 'No'] },
@@ -73,7 +78,19 @@ describe('ApnsPayloadBudget.fit', () => {
     expect(fitted.threadId).toBeDefined();
   });
 
-  it('drops the answer next, for a four-option ask of 200-character labels', () => {
+  it('keeps the answer of a four-option ask of 200-character labels once the image is dropped', () => {
+    const fitted = ApnsPayload.fit({
+      ...askWithLongOptions,
+      image: `https://artifacts.example.com/t/${'a'.repeat(3000)}.png`,
+    });
+
+    expect(fitted).not.toHaveProperty('image');
+    expect(fitted.answer?.options).toHaveLength(4);
+    expect(fitted.category).toBe('QUESTION_SINGLE_SELECT');
+    expect(Sized.bytes(fitted)).toBeLessThanOrEqual(apnsPayloadByteLimit);
+  });
+
+  it('drops the answer next, for a four-option ask of 1200-character labels', () => {
     const { image: _image, ...withoutImage } = askWithLongOptions;
     const heavy: PushNotification = {
       ...withoutImage,
@@ -83,7 +100,7 @@ describe('ApnsPayloadBudget.fit', () => {
       },
     };
 
-    const fitted = ApnsPayloadBudget.fit(heavy);
+    const fitted = ApnsPayload.fit(heavy);
 
     expect(fitted).not.toHaveProperty('answer');
     expect(fitted.category).toBe('NEEDS_YOU');
@@ -92,10 +109,10 @@ describe('ApnsPayloadBudget.fit', () => {
   });
 });
 
-describe('ApnsPayloadBudget.fit categories and limits', () => {
+describe('ApnsPayload.fit categories and limits', () => {
   it('keeps a PERMISSION_ASK category when trimming drops the answer', () => {
     const { image: _image, ...withoutImage } = askWithLongOptions;
-    const fitted = ApnsPayloadBudget.fit({
+    const fitted = ApnsPayload.fit({
       ...withoutImage,
       category: 'PERMISSION_ASK',
       answer: {
@@ -110,7 +127,7 @@ describe('ApnsPayloadBudget.fit categories and limits', () => {
 
   it('counts bytes, not characters', () => {
     const { image: _image, ...withoutImage } = askWithLongOptions;
-    const fitted = ApnsPayloadBudget.fit({
+    const fitted = ApnsPayload.fit({
       ...withoutImage,
       answer: {
         questionId: 'q',
@@ -122,7 +139,7 @@ describe('ApnsPayloadBudget.fit categories and limits', () => {
   });
 
   it('drops the thread only after the image and answer, and never the item, question or link', () => {
-    const fitted = ApnsPayloadBudget.fit({
+    const fitted = ApnsPayload.fit({
       ...askWithLongOptions,
       threadId: 't'.repeat(5000),
     });

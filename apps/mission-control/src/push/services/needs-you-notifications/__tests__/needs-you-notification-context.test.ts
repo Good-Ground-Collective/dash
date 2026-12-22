@@ -6,13 +6,16 @@ import {
   NeedsYouEvents,
   reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
-import { NeedsYouNotifications } from '#src/push/services/needs-you-notifications/needs-you-notifications.ts';
+import { needsYouOpenedDataSchema } from '#src/push/contracts/needs-you-opened-data.ts';
+import { NeedsYouNotificationContext } from '#src/push/services/needs-you-notifications/needs-you-notification-context.ts';
+import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 
 class Enriched {
   static of(data: EventData) {
-    return NeedsYouNotifications.from({
-      data,
-      webOrigin: 'https://dash.example.com',
+    const item = needsYouOpenedDataSchema.safeParse(data).data ?? null;
+    return NeedsYouNotificationContext.of({
+      item,
+      permission: item === null ? null : PermissionNotifications.askOf(item),
     });
   }
 
@@ -42,7 +45,7 @@ class Enriched {
   }
 }
 
-describe('NeedsYouNotifications for a permission ask, enriched', () => {
+describe('NeedsYouNotificationContext for a permission ask, enriched', () => {
   it('collapses on the question, expires with the ask and names the session thread', () => {
     const questionId = crypto.randomUUID();
     const item = { id: crypto.randomUUID() };
@@ -80,7 +83,7 @@ describe('NeedsYouNotifications for a permission ask, enriched', () => {
   });
 });
 
-describe('NeedsYouNotifications for a question, enriched', () => {
+describe('NeedsYouNotificationContext for a question, enriched', () => {
   it('offers the options of one single-select question as answers', () => {
     const questionId = crypto.randomUUID();
     const item = NeedsYouEvents.item();
@@ -148,7 +151,7 @@ describe('NeedsYouNotifications for a question, enriched', () => {
   });
 });
 
-describe('NeedsYouNotifications ids and threads', () => {
+describe('NeedsYouNotificationContext ids and threads', () => {
   it('threads on the kind when the session is unknown', () => {
     const notification = Enriched.of({ id: 'x', kind: 'needs_input' });
 

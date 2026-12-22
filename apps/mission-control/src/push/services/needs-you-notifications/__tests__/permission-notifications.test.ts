@@ -22,14 +22,22 @@ class Worded {
 describe('NeedsYouNotifications for a permission ask', () => {
   it('reads "<agent> wants to run <tool>" over the command', () => {
     const questionId = crypto.randomUUID();
+    const item = { id: crypto.randomUUID() };
     const notification = Worded.of(
-      NeedsYouEvents.permissionAsk({ questionId, command: 'pnpm test' }),
+      NeedsYouEvents.permissionAsk({ questionId, command: 'pnpm test', item }),
     );
 
-    expect(notification).toMatchObject({
+    expect(notification).toEqual({
       title: 'Studio Mac wants to run Bash',
       body: 'pnpm test',
       url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&permissionAsk=${questionId}`,
+      category: 'PERMISSION_ASK',
+      itemId: item.id,
+      questionId,
+      kind: 'needs_input',
+      threadId: `${reporterId}:session-1`,
+      collapseId: questionId,
+      expiresAt: '2026-11-27T09:45:00.000Z',
     });
   });
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { notificationCategories } from '#src/push/definitions/push-limits/push-limits.ts';
+import { notificationCategories } from '#src/push/definitions/notification-categories/notification-categories.ts';
 
 /** What the service worker receives and shows. */
 export const pushNotificationSchema = z.object({

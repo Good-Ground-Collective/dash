@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { ApnsSettings } from '#src/platform/definitions/config/apns-environment.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import { notificationTimeToLiveSeconds } from '#src/push/definitions/push-limits/push-limits.ts';
-import { ApnsPayloadBudget } from '#src/push/services/push-sender/apns-payload-budget.ts';
+import { ApnsPayload } from '#src/push/services/push-sender/apns-payload.ts';
 import { ApnsAnswers } from '#src/push/services/push-sender/apns-answers.ts';
 import type { PushOutcome } from '#src/push/services/push-sender/push-sender.ts';
 
@@ -53,7 +53,7 @@ export class ClientApnsSender implements ApnsSender {
 
   async send(props: Parameters<ApnsSender['send']>[0]): Promise<PushOutcome> {
     const { registration, notification } = props;
-    const fitted = ApnsPayloadBudget.fit(notification);
+    const fitted = ApnsPayload.fit(notification);
     const expiresAt = fitted.expiresAt ? Date.parse(fitted.expiresAt) : null;
     const expiration =
       expiresAt === null || Number.isNaN(expiresAt)
@@ -61,7 +61,7 @@ export class ClientApnsSender implements ApnsSender {
         : Math.floor(expiresAt / 1000);
 
     const options: NotificationOptions = {
-      ...ApnsPayloadBudget.optionsOf(fitted),
+      ...ApnsPayload.optionsOf(fitted),
       type: PushType.alert,
       topic: this.bundleId,
       expiration,
