@@ -5,7 +5,7 @@ import Testing
 
 struct HomeViewTests {
     @Test func titleMatchesHostedAppName() {
-        #expect(HomeView.title == "Dash")
+        #expect(HomeView.title == Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String)
         #expect(Bundle.main.bundleIdentifier == "studio.doublel.dash")
     }
 }
