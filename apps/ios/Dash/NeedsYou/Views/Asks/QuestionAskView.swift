@@ -24,9 +24,9 @@ struct QuestionAskView: View {
 }
 
 #Preview {
-    @Previewable @State var draft = QuestionsDraft(ask: NeedsYouSample.questionSubmission.ask)
+    @Previewable @State var submission = NeedsYouSample.questionSubmission
 
     Form {
-        QuestionAskView(draft: $draft, submission: NeedsYouSample.questionSubmission)
+        AskView(submission: submission, showsPageButton: false)
     }
 }

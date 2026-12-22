@@ -45,9 +45,9 @@ struct PermissionAskView: View {
 }
 
 #Preview {
-    @Previewable @State var draft = NeedsYouSample.permissionDraft
+    @Previewable @State var submission = NeedsYouSample.permissionSubmission
 
     Form {
-        PermissionAskView(draft: $draft, submission: NeedsYouSample.permissionSubmission)
+        AskView(submission: submission, showsPageButton: false)
     }
 }
