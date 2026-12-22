@@ -20,10 +20,20 @@ struct NeedsYouContractsTests {
     }
 
     @Test func decodesTheListingAndKeepsEveryKind() throws {
-        let listing = try NeedsYouListing.decode(from: NeedsYouFixtures.data(named: "listing"))
+        let name = NeedsYouFixtures.listingName
+        let sent = try #require(NeedsYouFixtures.jsonObject(named: name)["items"] as? [Any])
 
-        #expect(listing.items.count == NeedsYouFixtures.itemNames.count)
-        #expect(listing.items.allSatisfy { $0.isKnown })
+        let listing = try NeedsYouListing.decode(from: NeedsYouFixtures.data(named: name))
+
+        #expect(listing.items.count == sent.count)
+    }
+
+    @Test func declaresEveryFixtureInTheBundle() {
+        let declared =
+            NeedsYouFixtures.itemNames + NeedsYouFixtures.closedNames + NeedsYouFixtures.schemaNames
+            + [NeedsYouFixtures.listingName]
+
+        #expect(NeedsYouFixtures.bundledNames == Set(declared))
     }
 
     @Test func readsAPlainQuestionAsk() throws {
@@ -83,9 +93,15 @@ struct NeedsYouContractsTests {
         ("2026-11-27T09:30:00.000Z", 1_795_771_800.0),
         ("2026-11-27T09:30:00Z", 1_795_771_800.0),
         ("2026-11-27T04:30:00.500-05:00", 1_795_771_800.5),
+        ("2026-11-27T04:30:00-05:00", 1_795_771_800.0),
     ])
     func readsIsoTimestamps(text: String, seconds: Double) {
         #expect(NeedsYouTimestamp.date(from: text) == Date(timeIntervalSince1970: seconds))
+    }
+
+    @Test(arguments: ["yesterday", "2026-11-27", ""])
+    func readsNoTimestampFromOtherText(text: String) {
+        #expect(NeedsYouTimestamp.date(from: text) == nil)
     }
 
     @Test(arguments: ["orphaned_objective", "jira_due_issue", "something_new"])
@@ -100,7 +116,7 @@ struct NeedsYouContractsTests {
     @Test func skipsUnknownKindsInTheListingAndKeepsTheRest() throws {
         let mention = try NeedsYouFixtures.jsonObject(named: "mention")
         let body: [String: Any] = [
-            "items": [["id": "x", "kind": "jira_due_issue"], mention, ["id": "y", "kind": "from_the_future"]],
+            "items": [["id": "x", "kind": "jira_due_issue"], mention, ["id": "y", "kind": "from_the_future"]]
         ]
 
         let listing = try NeedsYouListing.decode(from: JSONSerialization.data(withJSONObject: body))
@@ -157,10 +173,11 @@ struct NeedsYouContractsTests {
         }
     }
 
-    @Test(arguments: [
-        ("question-closed-answered", NeedsYouQuestionClosed.Closed.Outcome.answered, "terminal"),
-        ("question-closed-expired", NeedsYouQuestionClosed.Closed.Outcome.withdrawn, nil),
-    ] as [(String, NeedsYouQuestionClosed.Closed.Outcome, String?)])
+    @Test(
+        arguments: [
+            ("question-closed-answered", NeedsYouQuestionClosed.Closed.Outcome.answered, "terminal"),
+            ("question-closed-expired", NeedsYouQuestionClosed.Closed.Outcome.withdrawn, nil),
+        ] as [(String, NeedsYouQuestionClosed.Closed.Outcome, String?)])
     func readsAClosedBody(name: String, outcome: NeedsYouQuestionClosed.Closed.Outcome, answeredIn: String?) throws {
         let body = try JSONDecoder().decode(NeedsYouQuestionClosed.self, from: NeedsYouFixtures.data(named: name))
 
@@ -170,39 +187,43 @@ struct NeedsYouContractsTests {
         #expect(body.closed.answeredIn == answeredIn)
     }
 
-    @Test func encodesAnAnswerTheWayTheEndpointReadsIt() throws {
-        let request = NeedsYouAnswerRequest(
-            questionId: UUID(uuidString: "C0000000-0000-4000-8000-000000000001")!,
-            answers: [NeedsYouAnswer(selected: ["Table"], other: "and a footer")]
-        )
+    @Test(arguments: [
+        (
+            NeedsYouAnswerRequest.Reply.answers([NeedsYouAnswer(selected: ["Table"], other: "and a footer")]),
+            #"{"answers":[{"selected":["Table"],"other":"and a footer"}]}"#
+        ),
+        (
+            NeedsYouAnswerRequest.Reply.answers([NeedsYouAnswer(selected: ["Cards"])]),
+            #"{"answers":[{"selected":["Cards"]}]}"#
+        ),
+        (
+            NeedsYouAnswerRequest.Reply.decision(.allow),
+            #"{"answers":[],"decision":{"behavior":"allow"}}"#
+        ),
+        (
+            NeedsYouAnswerRequest.Reply.decision(.deny(note: "Not that directory")),
+            #"{"answers":[],"decision":{"behavior":"deny","note":"Not that directory"}}"#
+        ),
+        (
+            NeedsYouAnswerRequest.Reply.decision(.deny(note: nil)),
+            #"{"answers":[],"decision":{"behavior":"deny"}}"#
+        ),
+    ])
+    func encodesAReplyTheWayTheEndpointReadsIt(reply: NeedsYouAnswerRequest.Reply, body: String) throws {
+        let questionId = try #require(UUID(uuidString: "C0000000-0000-4000-8000-000000000001"))
+        var expected = try #require(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
+        expected["questionId"] = questionId.uuidString
 
-        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any]
+        let data = try JSONEncoder().encode(NeedsYouAnswerRequest(questionId: questionId, reply: reply))
 
-        #expect(object?["questionId"] as? String == "C0000000-0000-4000-8000-000000000001")
-        #expect(object?["decision"] == nil)
-        let answers = object?["answers"] as? [[String: Any]]
-        #expect(answers?.first?["selected"] as? [String] == ["Table"])
-        #expect(answers?.first?["other"] as? String == "and a footer")
-    }
-
-    @Test func encodesADenyDecisionWithItsNote() throws {
-        let request = NeedsYouAnswerRequest(
-            questionId: UUID(),
-            decision: NeedsYouDecision(behavior: .deny, note: "Not that directory")
-        )
-
-        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any]
-
-        let decision = object?["decision"] as? [String: Any]
-        #expect(decision?["behavior"] as? String == "deny")
-        #expect(decision?["note"] as? String == "Not that directory")
-        #expect((object?["answers"] as? [Any])?.isEmpty == true)
+        let sent = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(NSDictionary(dictionary: sent) == NSDictionary(dictionary: expected))
     }
 
     private func decodeAgentItem(named name: String) throws -> AgentNeedsYouItem {
         let item = try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: NeedsYouFixtures.data(named: name))
         guard case .needsInput(let agent) = item else {
-            throw NeedsYouFixtures.MissingFixture(name: name)
+            throw NeedsYouFixtures.UnexpectedFixtureShape(name: name, expected: "needs_input")
         }
         return agent
     }

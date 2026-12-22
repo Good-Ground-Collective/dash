@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a permission ask wants to run, and until when it can be answered.
-nonisolated struct NeedsYouPermission: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouPermission: Decodable, Sendable, Equatable {
     let tool: String
     let command: String
     let cwd: String

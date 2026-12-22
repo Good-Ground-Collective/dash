@@ -2,7 +2,7 @@ import Foundation
 
 /// An agent waiting on a person: `needs_input`, or `stopped_responding` for a
 /// session the watchdog marked lost.
-nonisolated struct AgentNeedsYouItem: Codable, Sendable, Equatable {
+nonisolated struct AgentNeedsYouItem: Decodable, Sendable, Equatable {
     let id: UUID
     let reportedBy: UUID
     let sessionId: String
@@ -13,6 +13,19 @@ nonisolated struct AgentNeedsYouItem: Codable, Sendable, Equatable {
     let sessionSummary: NeedsYouSessionSummary?
     let openedAt: Date
     let resolvedAt: Date?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case reportedBy
+        case sessionId
+        case agentId
+        case question
+        case asks
+        case `where`
+        case sessionSummary
+        case openedAt
+        case resolvedAt
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -27,30 +40,4 @@ nonisolated struct AgentNeedsYouItem: Codable, Sendable, Equatable {
         openedAt = try container.decode(Date.self, forKey: .openedAt)
         resolvedAt = try container.decodeIfPresent(Date.self, forKey: .resolvedAt)
     }
-}
-
-/// The question exactly as the agent sent it, shown when no ask is open.
-nonisolated struct NeedsYouQuestionSummary: Codable, Sendable, Equatable {
-    let text: String
-    let options: [NeedsYouQuestionSummaryOption]?
-}
-
-nonisolated struct NeedsYouQuestionSummaryOption: Codable, Sendable, Equatable {
-    let label: String
-    let description: String?
-}
-
-/// Where the item's agent is running.
-nonisolated struct NeedsYouWhere: Codable, Sendable, Equatable {
-    let harness: String
-    let machine: String?
-    let benchId: String?
-    let reporterName: String
-    let hue: String
-}
-
-/// What the session last said.
-nonisolated struct NeedsYouSessionSummary: Codable, Sendable, Equatable {
-    let text: String
-    let shortText: String?
 }

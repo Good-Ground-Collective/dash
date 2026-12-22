@@ -5,14 +5,14 @@ import {
   needsYouItemSchema,
   needsYouItemsSchema,
 } from '#src/agents/contracts/needs-you-item.ts';
-import { IosFixtureEnvironment } from '#src/agents/contracts/__tests__/support/ios-fixture-writing.config.ts';
+import { IosFixtureWritingConfig } from '#src/agents/contracts/__tests__/support/ios-fixture-writing.config.ts';
 import { IosFixtureWriter } from '#src/agents/contracts/__tests__/support/ios-fixture-writer.ts';
 import { IosNeedsYouScenarios } from '#src/agents/contracts/__tests__/support/ios-needs-you-scenarios.ts';
 import { questionClosedResponseSchema } from '#src/questions/errors.ts';
 
 type JsonValue = z.infer<ReturnType<typeof z.json>>;
 
-/** Every fixture the iOS app decodes, keyed by file name. */
+/** Every golden file for the iOS app, keyed by file name: the bodies it decodes, and a JSON Schema of each wire contract, so that a field loosened in a way no scenario exercises still changes a committed file. */
 class IosFixtureRun {
   static fixtures(): Map<string, JsonValue> {
     return new Map<string, JsonValue>([
@@ -23,6 +23,14 @@ class IosFixtureRun {
       ...IosNeedsYouScenarios.closedBodies().map(
         ({ name, body }): [string, JsonValue] => [name, z.json().parse(body)],
       ),
+      [
+        'needs-you-items.schema',
+        z.json().parse(z.toJSONSchema(needsYouItemsSchema)),
+      ],
+      [
+        'question-closed.schema',
+        z.json().parse(z.toJSONSchema(questionClosedResponseSchema)),
+      ],
     ]);
   }
 }
@@ -49,7 +57,7 @@ describe('iOS Needs you fixtures', () => {
     },
   );
 
-  it.runIf(IosFixtureEnvironment.writesFixtures())(
+  it.runIf(IosFixtureWritingConfig.writesFixtures())(
     'writes the golden fixtures for the iOS app',
     async () => {
       await IosFixtureWriter.replaceAll(IosFixtureRun.fixtures());

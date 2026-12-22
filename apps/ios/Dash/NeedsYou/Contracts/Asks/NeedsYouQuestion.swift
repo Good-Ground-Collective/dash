@@ -1,13 +1,22 @@
 import Foundation
 
 /// One of the one to four questions an ask poses.
-nonisolated struct NeedsYouQuestion: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouQuestion: Decodable, Sendable, Equatable {
     let question: String
     let header: String
     let multiSelect: Bool
     let options: [NeedsYouOption]
     let keepDecision: Bool?
     let recommended: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case question
+        case header
+        case multiSelect
+        case options
+        case keepDecision
+        case recommended
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -21,7 +30,7 @@ nonisolated struct NeedsYouQuestion: Codable, Sendable, Equatable {
 }
 
 /// An answer a question offers. Free text is always available beside these.
-nonisolated struct NeedsYouOption: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouOption: Decodable, Sendable, Equatable {
     let label: String
     let description: String?
     let preview: String?
@@ -29,7 +38,7 @@ nonisolated struct NeedsYouOption: Codable, Sendable, Equatable {
 }
 
 /// The artifact variant that choosing an option picks.
-nonisolated struct NeedsYouOptionVariant: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouOptionVariant: Decodable, Sendable, Equatable {
     let artifactId: UUID
     let key: String
 }

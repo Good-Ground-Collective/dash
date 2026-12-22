@@ -12,10 +12,6 @@ nonisolated struct NeedsYouListing: Decodable, Sendable, Equatable {
         case items
     }
 
-    init(items: [NeedsYouItem]) {
-        self.items = items
-    }
-
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let entries = try container.decode([NeedsYouItem].self, forKey: .items)

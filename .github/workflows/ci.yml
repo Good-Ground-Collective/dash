@@ -110,10 +110,10 @@ jobs:
         run: |
           pnpm turbo run build --filter=@good-ground-collective/agentic-communication-standards
           DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts
-          if [[ -n $(git status --porcelain -- apps/ios/DashTests/Fixtures) ]]; then
-            git status --short -- apps/ios/DashTests/Fixtures
-            git diff -- apps/ios/DashTests/Fixtures
-            echo "::error title=iOS fixtures are stale::apps/ios/DashTests/Fixtures does not match the Needs you contracts. Run 'DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts' and commit the result."
+          if [[ -n $(git status --porcelain -- apps/ios/DashTests/NeedsYou/Fixtures) ]]; then
+            git status --short -- apps/ios/DashTests/NeedsYou/Fixtures
+            git diff -- apps/ios/DashTests/NeedsYou/Fixtures
+            echo "::error title=iOS fixtures are stale::apps/ios/DashTests/NeedsYou/Fixtures does not match the Needs you contracts. Run 'DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts' and commit the result."
             exit 1
           fi
 

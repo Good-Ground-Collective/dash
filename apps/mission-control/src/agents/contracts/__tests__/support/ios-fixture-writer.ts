@@ -1,24 +1,33 @@
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { format, resolveConfig } from 'prettier';
 import { z } from 'zod';
 
+import { IosFixtureDirectoryMissingError } from '#src/agents/contracts/__tests__/support/errors.ts';
+
 type JsonValue = z.infer<ReturnType<typeof z.json>>;
 
-/** Writes the golden JSON files the iOS app's tests decode, in `apps/ios/DashTests/Fixtures`. A file is whatever Prettier makes of the value with keys sorted at every depth, so the same value always gives the same bytes. */
+/** Writes the golden JSON files the iOS app's tests decode, in `apps/ios/DashTests/NeedsYou/Fixtures`. A file is whatever Prettier makes of the value with keys sorted at every depth, so the same value always gives the same bytes. */
 export class IosFixtureWriter {
   static readonly DIRECTORY = fileURLToPath(
     new URL(
-      '../../../../../../../apps/ios/DashTests/Fixtures',
+      '../../../../../../../apps/ios/DashTests/NeedsYou/Fixtures',
       import.meta.url,
     ),
   );
 
-  /** Replaces every `*.json` in the fixtures directory with one file per entry of `fixtures`, named `<key>.json`. */
+  /** Replaces every `*.json` in the fixtures directory with one file per entry of `fixtures`, named `<key>.json`. The directory must already exist. */
   static async replaceAll(fixtures: Map<string, JsonValue>): Promise<void> {
-    await mkdir(IosFixtureWriter.DIRECTORY, { recursive: true });
+    try {
+      await access(IosFixtureWriter.DIRECTORY);
+    } catch (cause) {
+      throw new IosFixtureDirectoryMissingError({
+        directory: IosFixtureWriter.DIRECTORY,
+        cause,
+      });
+    }
 
     for (const stale of await readdir(IosFixtureWriter.DIRECTORY)) {
       if (stale.endsWith('.json')) {

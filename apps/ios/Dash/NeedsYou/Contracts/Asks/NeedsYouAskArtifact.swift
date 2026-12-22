@@ -1,7 +1,7 @@
 import Foundation
 
 /// An artifact an open question is about, as its newest accepted version shows it.
-nonisolated struct NeedsYouAskArtifact: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouAskArtifact: Decodable, Sendable, Equatable {
     let artifactId: UUID
     let versionId: UUID
     let title: String
@@ -15,20 +15,20 @@ nonisolated struct NeedsYouAskArtifact: Codable, Sendable, Equatable {
 }
 
 /// An accepted version and the variants it offered.
-nonisolated struct NeedsYouArtifactVersion: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouArtifactVersion: Decodable, Sendable, Equatable {
     let version: Int
     let versionId: UUID
     let variants: [NeedsYouArtifactVersionVariant]
 }
 
-nonisolated struct NeedsYouArtifactVersionVariant: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouArtifactVersionVariant: Decodable, Sendable, Equatable {
     let key: String
     let label: String
     let description: String?
 }
 
 /// A variant of the newest version, with the thumbnail rendered at each width.
-nonisolated struct NeedsYouArtifactVariant: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouArtifactVariant: Decodable, Sendable, Equatable {
     let key: String
     let label: String
     let description: String?
@@ -36,7 +36,7 @@ nonisolated struct NeedsYouArtifactVariant: Codable, Sendable, Equatable {
 }
 
 /// A width with no render yet is absent.
-nonisolated struct NeedsYouArtifactThumbnails: Codable, Sendable, Equatable {
+nonisolated struct NeedsYouArtifactThumbnails: Decodable, Sendable, Equatable {
     let compact: String?
     let wide: String?
 }

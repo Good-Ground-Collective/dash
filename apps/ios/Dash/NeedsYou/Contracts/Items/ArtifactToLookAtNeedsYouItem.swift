@@ -1,7 +1,7 @@
 import Foundation
 
 /// An artifact an agent made for the person without asking anything about it.
-nonisolated struct ArtifactToLookAtNeedsYouItem: Codable, Sendable, Equatable {
+nonisolated struct ArtifactToLookAtNeedsYouItem: Decodable, Sendable, Equatable {
     let id: UUID
     let artifactId: UUID
     let title: String

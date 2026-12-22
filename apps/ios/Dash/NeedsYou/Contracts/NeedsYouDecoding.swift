@@ -23,15 +23,10 @@ extension JSONDecoder {
 
 /// Reads the two spellings of an ISO-8601 instant Mission Control sends.
 nonisolated enum NeedsYouTimestamp {
-    static func date(from text: String) -> Date? {
-        let withFraction = ISO8601DateFormatter()
-        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = withFraction.date(from: text) {
-            return date
-        }
+    private static let withFraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let withoutFraction = Date.ISO8601FormatStyle()
 
-        let withoutFraction = ISO8601DateFormatter()
-        withoutFraction.formatOptions = [.withInternetDateTime]
-        return withoutFraction.date(from: text)
+    static func date(from text: String) -> Date? {
+        (try? withFraction.parse(text)) ?? (try? withoutFraction.parse(text))
     }
 }
