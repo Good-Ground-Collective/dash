@@ -25,22 +25,30 @@ final class InboxModel {
 
     /// Reads the list again, keeping the last one if that fails. A slower, older read never replaces a newer one.
     func refresh() async {
+        _ = await refreshedItems()
+    }
+
+    /// Does what `refresh()` does and gives the list this read got, even when a newer read has replaced it.
+    /// `nil` when the read failed or was cancelled.
+    func refreshedItems() async -> [NeedsYouItem]? {
         startedLoads += 1
         let load = startedLoads
 
         do {
             let fetched = try await client.needsYou()
-            guard load > appliedLoad else { return }
+            guard load > appliedLoad else { return fetched }
             appliedLoad = load
             items = fetched
             loadError = nil
+            return fetched
         } catch let error where error.isCancellation {
-            return
+            return nil
         } catch {
             Self.logger.error("Loading Needs you failed: \(String(describing: error), privacy: .private)")
-            guard load > appliedLoad else { return }
+            guard load > appliedLoad else { return nil }
             appliedLoad = load
             loadError = NeedsYouFailureMessage.load(for: error)
+            return nil
         }
     }
 

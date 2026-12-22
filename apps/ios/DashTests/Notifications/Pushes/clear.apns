@@ -1,0 +1,9 @@
+{
+  "Simulator Target Bundle": "studio.doublel.dash",
+  "aps": {
+    "content-available": 1
+  },
+  "clear": [
+    "c0000000-0000-4000-8000-000000000003"
+  ]
+}

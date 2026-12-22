@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// Home and Settings. The inbox is read again each time the app comes to the foreground, when a
-/// notification arrives and when one is answered, and a tapped notification opens its item.
+/// notification arrives and when one is answered, which also clears the notifications the list no longer
+/// backs. A tapped notification opens its item.
 struct SignedInView: View {
     let client: DashClient
     let router: NotificationRouter
     let pushRegistration: PushRegistration
+    let notificationReconciler: NotificationReconciler
     let signOut: () async -> Void
 
     @State private var inbox: InboxModel
@@ -17,11 +19,13 @@ struct SignedInView: View {
         client: DashClient,
         router: NotificationRouter,
         pushRegistration: PushRegistration,
+        notificationReconciler: NotificationReconciler,
         signOut: @escaping () async -> Void
     ) {
         self.client = client
         self.router = router
         self.pushRegistration = pushRegistration
+        self.notificationReconciler = notificationReconciler
         self.signOut = signOut
         _inbox = State(initialValue: InboxModel(client: client))
     }
@@ -51,7 +55,7 @@ struct SignedInView: View {
         }
         .task(id: InboxRefreshTrigger(scenePhase: scenePhase, inboxChangeCount: router.inboxChangeCount)) {
             if scenePhase == .active {
-                await inbox.refresh()
+                await inbox.refresh(reconciling: notificationReconciler)
             }
         }
         .task(id: router.openRequest) {
@@ -74,6 +78,11 @@ struct SignedInView: View {
             environment: .sandbox,
             requestAuthorization: { _ in false },
             registerForRemoteNotifications: {}
+        ),
+        notificationReconciler: NotificationReconciler(
+            deliveredNotifications: { [] },
+            removeDelivered: { _ in },
+            setBadgeCount: { _ in }
         ),
         signOut: {}
     )
