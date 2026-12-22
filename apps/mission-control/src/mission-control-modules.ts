@@ -121,7 +121,12 @@ export class MissionControlModules {
       props.renderer,
       memory,
       MissionsModule.on({ database, auth, liveEvents, memory }),
-      AgentProfilesModule.on({ database, auth, liveEvents }),
+      AgentProfilesModule.on({
+        database,
+        auth,
+        liveEvents,
+        servicePrincipals: props.servicePrincipals,
+      }),
       props.tasks,
     ];
   }

@@ -701,6 +701,13 @@
       "when": 1797975731839,
       "tag": "0100_agent_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1797978324992,
+      "tag": "0101_agent_profile_bench",
+      "breakpoints": true
     }
   ]
 }
