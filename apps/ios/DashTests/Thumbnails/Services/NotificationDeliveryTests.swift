@@ -31,7 +31,7 @@ nonisolated struct NotificationDeliveryTests {
         let server = StubServer { _ in .thumbnail }
         let delivery = makeDelivery()
 
-        delivery.fetchThumbnail(at: url, using: makeDownload(from: server))
+        delivery.deliver(withThumbnailAt: url, using: makeDownload(from: server))
         await log.waitForDelivery()
         delivery.deliver()
 
@@ -41,7 +41,7 @@ nonisolated struct NotificationDeliveryTests {
     @Test func deliversTheOriginalWhenTheDownloadFails() async {
         let server = StubServer { _ in .json("{}", status: 500) }
 
-        makeDelivery().fetchThumbnail(at: url, using: makeDownload(from: server))
+        makeDelivery().deliver(withThumbnailAt: url, using: makeDownload(from: server))
         await log.waitForDelivery()
 
         #expect(log.entries == [plain])
@@ -50,7 +50,7 @@ nonisolated struct NotificationDeliveryTests {
     @Test func deliversTheOriginalAtOnceWithoutAThumbnail() {
         let server = StubServer { _ in .thumbnail }
 
-        makeDelivery().fetchThumbnail(at: nil, using: makeDownload(from: server))
+        makeDelivery().deliver(withThumbnailAt: nil, using: makeDownload(from: server))
 
         #expect(log.entries == [plain])
         #expect(server.requests.isEmpty)
@@ -64,7 +64,7 @@ nonisolated struct NotificationDeliveryTests {
             return response
         }
         let delivery = makeDelivery()
-        delivery.fetchThumbnail(at: url, using: makeDownload(from: server))
+        delivery.deliver(withThumbnailAt: url, using: makeDownload(from: server))
         await gate.waitUntilHeld()
 
         delivery.deliver()
@@ -73,18 +73,13 @@ nonisolated struct NotificationDeliveryTests {
         #expect(log.entries == [plain])
     }
 
-    /// A download holds on to its delivery until it has finished, so once the delivery is gone every
-    /// request it was going to make has reached the server.
     @Test(.timeLimit(.minutes(1))) func startsNoDownloadAfterDelivering() async {
         let server = StubServer { _ in .thumbnail }
-        var delivery: NotificationDelivery? = makeDelivery()
-        weak let released = delivery
+        let delivery = makeDelivery()
+        delivery.deliver()
 
-        delivery?.deliver()
-        delivery?.fetchThumbnail(at: url, using: makeDownload(from: server))
-        delivery = nil
-        while released != nil {
-            await Task.yield()
+        await TaskWitness.waitForTasks {
+            delivery.deliver(withThumbnailAt: url, using: makeDownload(from: server))
         }
 
         #expect(server.requests.isEmpty)

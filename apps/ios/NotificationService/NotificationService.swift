@@ -12,19 +12,22 @@ final class NotificationService: UNNotificationServiceExtension {
         _ request: UNNotificationRequest,
         withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
+        let origin = ArtifactOrigin(infoDictionary: Bundle.main.infoDictionary)
+        let thumbnail = origin?.thumbnailURL(in: request.content.userInfo)
+
         /// Safe because UserNotifications hands both over for this extension to deliver from any thread,
         /// and only the `NotificationDelivery` made here touches them afterwards.
         nonisolated(unsafe) let handover = (content: request.content, contentHandler: contentHandler)
         let delivery = NotificationDelivery(content: handover.content, contentHandler: handover.contentHandler)
         self.delivery.withLock { $0 = delivery }
 
-        guard let origin = ArtifactOrigin(infoDictionary: Bundle.main.infoDictionary) else {
+        guard let origin else {
             Self.logger.fault("Info.plist names no artifact origin")
             delivery.deliver()
             return
         }
-        delivery.fetchThumbnail(
-            at: origin.thumbnailURL(in: handover.content.userInfo),
+        delivery.deliver(
+            withThumbnailAt: thumbnail,
             using: ThumbnailDownload(origin: origin, session: ThumbnailDownload.makeSession())
         )
     }

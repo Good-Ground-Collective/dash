@@ -40,6 +40,18 @@ struct ThumbnailDownloadTests {
         }
     }
 
+    @Test func followsARedirectWithinTheOrigin() async throws {
+        let target = try #require(URL(string: "https://artifacts.doublel.studio/t/def.png"))
+        let server = StubServer { [url] request in
+            request.url == url ? .redirect(to: target.absoluteString) : .thumbnail
+        }
+
+        let attachment = try await makeDownload(from: server).attachment(from: url)
+
+        #expect(attachment.identifier == "thumbnail")
+        #expect(server.requests.map(\.url) == [url, target])
+    }
+
     @Test(arguments: [
         "https://example.com/t/abc.png",
         "https://artifacts.doublel.studio:8443/t/abc.png",

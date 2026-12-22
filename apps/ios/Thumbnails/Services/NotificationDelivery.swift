@@ -25,7 +25,7 @@ nonisolated final class NotificationDelivery: Sendable {
 
     /// Delivers once the thumbnail has been attached or has failed to download, or at once when there
     /// is no thumbnail to fetch. Starts nothing after the first delivery.
-    func fetchThumbnail(at url: URL?, using download: ThumbnailDownload) {
+    func deliver(withThumbnailAt url: URL?, using download: ThumbnailDownload) {
         guard let url else {
             deliver()
             return
