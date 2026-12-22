@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import type { BriefingVariables } from '#src/platform/definitions/config/briefing-environment.ts';
-import { usdSchema } from '#src/platform/definitions/config/usd-schema.ts';
-import { wholeNumberSchema } from '#src/platform/definitions/config/whole-number-schema.ts';
+import { usdSchema } from '#src/platform/definitions/number-schemas/usd-schema.ts';
+import { wholeNumberSchema } from '#src/platform/definitions/number-schemas/whole-number-schema.ts';
 
 export interface SummaryPrices {
   inputUsdPerMTok: number;

@@ -1,0 +1,229 @@
+import { z } from 'zod';
+
+import type { Task } from '#src/tasks/contracts/task.ts';
+import type {
+  TaskFinishProps,
+  TaskUpdateProps,
+} from '#src/tasks/contracts/task-operations.ts';
+import type {
+  TaskLeaseGrant,
+  TaskOffers,
+} from '#src/tasks/contracts/task-leases.ts';
+import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import {
+  TaskLeaseLostError,
+  TaskNotClaimableError,
+} from '#src/tasks/errors.ts';
+import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
+import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import { EarlierTurns } from '#src/tasks/services/bench-task-queue/earlier-turns.ts';
+import {
+  type TaskAssignedMessage,
+  TaskAssignment,
+} from '#src/tasks/services/bench-task-queue/task-assignment.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+
+const leasedBenchTaskQueuePropsSchema = z.object({
+  tasks: z.custom<TaskRepository>(),
+  benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
+  announcements: z.custom<TaskAnnouncements>(),
+  messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
+  chatTasks: z.custom<Pick<ChatTaskRepository, 'resume' | 'openForBench'>>(),
+  chatSupport: z.custom<BenchChatSupport>(),
+});
+
+export interface BenchTaskQueue {
+  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
+  offers(props: { benchId: string }): Promise<TaskOffers>;
+  /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, or the bench already holds its two tasks. */
+  claim(props: {
+    benchId: string;
+    taskId: string;
+  }): Promise<TaskAssignedMessage>;
+  /** Extends the lease of a task the bench holds under `claimId`. Rejects with `TaskLeaseLostError` when it does not. */
+  renew(props: {
+    benchId: string;
+    taskId: string;
+    claimId: string;
+  }): Promise<TaskLeaseGrant>;
+  /** Records a reported state and extends the lease. A chat reported `resumable` is released, and queued again at once when an owner message is still waiting. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError` as `renew` does. */
+  update(
+    props: Omit<TaskUpdateProps, 'now'> & { benchId: string },
+  ): Promise<TaskLeaseGrant>;
+  /** Ends the task as the bench reported. Sending the same ending again under the same claim changes nothing and answers the task as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task. */
+  finish(
+    props: Omit<TaskFinishProps, 'now'> & { benchId: string },
+  ): Promise<Task>;
+}
+
+/** The bench's side of the research queue. Every call after the claim is fenced by the claim id, and a bench can only touch tasks queued to it. */
+export class LeasedBenchTaskQueue implements BenchTaskQueue {
+  private readonly tasks: TaskRepository;
+  private readonly benchSettings: Pick<TaskBenchSettingsRepository, 'get'>;
+  private readonly announcements: TaskAnnouncements;
+  private readonly messages: Pick<TaskChatMessageRepository, 'pending'>;
+  private readonly chatTasks: Pick<
+    ChatTaskRepository,
+    'resume' | 'openForBench'
+  >;
+  private readonly chatSupport: BenchChatSupport;
+
+  constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
+    const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
+    this.tasks = parsed.tasks;
+    this.benchSettings = parsed.benchSettings;
+    this.announcements = parsed.announcements;
+    this.messages = parsed.messages;
+    this.chatTasks = parsed.chatTasks;
+    this.chatSupport = parsed.chatSupport;
+  }
+
+  async offers(props: { benchId: string }): Promise<TaskOffers> {
+    const held = await this.tasks.held(props.benchId);
+    const free = Math.max(0, taskLimits.maxRunningPerBench - held.length);
+    const offered =
+      free === 0
+        ? []
+        : await this.tasks.offers(props.benchId, free, {
+            chat: await this.chatSupport.supports(props),
+          });
+
+    return {
+      offers: offered.map((task) => ({
+        taskId: task.id,
+        queuedAt: task.queuedAt,
+      })),
+      held: held.flatMap((task) =>
+        task.claimId === null
+          ? []
+          : [{ taskId: task.id, claimId: task.claimId }],
+      ),
+      chats: (await this.chatTasks.openForBench(props.benchId)).map((chat) => ({
+        taskId: chat.id,
+        state: chat.state,
+      })),
+    };
+  }
+
+  async claim(props: {
+    benchId: string;
+    taskId: string;
+  }): Promise<TaskAssignedMessage> {
+    const now = new Date();
+    const result = await this.tasks.claim({
+      ...props,
+      now,
+      chat: await this.chatSupport.supports(props),
+    });
+    if (result.kind !== 'claimed') {
+      throw new TaskNotClaimableError({ taskId: props.taskId });
+    }
+
+    const thread = await this.tasks.listForThread(result.task.threadId);
+    const message = TaskAssignment.message({
+      task: result.task,
+      earlier: EarlierTurns.before({ task: result.task, thread }),
+      limits: await this.benchSettings.get(
+        result.task.ownerUserId,
+        props.benchId,
+      ),
+      now,
+    });
+    await this.announcements.announce({ task: result.task, now });
+    return message;
+  }
+
+  async renew(props: {
+    benchId: string;
+    taskId: string;
+    claimId: string;
+  }): Promise<TaskLeaseGrant> {
+    await this.holding(props);
+    const result = await this.tasks.renew({ ...props, now: new Date() });
+    if (result.kind === 'lease_lost') {
+      throw new TaskLeaseLostError({ taskId: props.taskId });
+    }
+    return LeasedBenchTaskQueue.grant(result.task);
+  }
+
+  async update(
+    props: Omit<TaskUpdateProps, 'now'> & { benchId: string },
+  ): Promise<TaskLeaseGrant> {
+    const { benchId, ...reported } = props;
+    const before = await this.holding({ benchId, ...reported });
+    const update = {
+      ...reported,
+      state:
+        reported.state === 'resumable' && before.kind !== 'chat'
+          ? ('running' as const)
+          : reported.state,
+    };
+    const now = new Date();
+    const result = await this.tasks.applyUpdate({ ...update, now });
+    if (result.kind === 'lease_lost') {
+      throw new TaskLeaseLostError({ taskId: props.taskId });
+    }
+
+    const grant = LeasedBenchTaskQueue.grant(result.task);
+    let task = result.task;
+    if (task.state === 'resumable' && (await this.hasWaitingMessage(task))) {
+      task =
+        (await this.chatTasks.resume({
+          ownerUserId: task.ownerUserId,
+          taskId: task.id,
+        })) ?? task;
+    }
+    if (task.state !== before.state || task.questionId !== before.questionId) {
+      await this.announcements.announce({ task, now });
+    }
+    return grant;
+  }
+
+  async finish(
+    props: Omit<TaskFinishProps, 'now'> & { benchId: string },
+  ): Promise<Task> {
+    const now = new Date();
+    const result = await this.tasks.finish({ ...props, now });
+    if (result.kind === 'lease_lost') {
+      throw new TaskLeaseLostError({ taskId: props.taskId });
+    }
+
+    if (result.transitioned) {
+      await this.announcements.announce({ task: result.task, now });
+    }
+    return result.task;
+  }
+
+  private async hasWaitingMessage(task: Task): Promise<boolean> {
+    return (await this.messages.pending(task.id)).length > 0;
+  }
+
+  private async holding(props: {
+    benchId: string;
+    taskId: string;
+    claimId: string;
+  }): Promise<Task> {
+    const held = await this.tasks.held(props.benchId);
+    const task = held.find(
+      (candidate) =>
+        candidate.id === props.taskId && candidate.claimId === props.claimId,
+    );
+    if (task === undefined) {
+      throw new TaskLeaseLostError({ taskId: props.taskId });
+    }
+    return task;
+  }
+
+  private static grant(task: Task): TaskLeaseGrant {
+    if (task.leaseExpiresAt === null) {
+      throw new TaskLeaseLostError({ taskId: task.id });
+    }
+    return {
+      leaseExpiresAt: task.leaseExpiresAt,
+      cancelRequested: task.cancelRequestedAt !== null,
+    };
+  }
+}

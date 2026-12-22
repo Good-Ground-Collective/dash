@@ -1,0 +1,98 @@
+import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
+import { DrizzleTaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import { DrizzleTaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
+import {
+  type ChatTaskRepository,
+  DrizzleChatTaskRepository,
+} from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import {
+  type BenchChatSupport,
+  ReportedBenchChatSupport,
+} from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import {
+  type BenchTaskChat,
+  FencedBenchTaskChat,
+} from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
+import {
+  type OwnedTaskChats,
+  StoredOwnedTaskChats,
+} from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
+import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
+import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
+import {
+  LiveTaskQuestionWatch,
+  type TaskQuestionWatch,
+} from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
+import { SessionTaskQuestions } from '#src/tasks/chat/services/task-questions/task-questions.ts';
+import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+
+/** Everything the chat part of tasks adds to the tasks module, built over one database. */
+export interface TaskChatModule {
+  chatTasks: ChatTaskRepository;
+  /** The owner's messages waiting for their bench. */
+  messages: TaskChatMessageRepository;
+  /** Whether a bench's daemon says it runs chats. */
+  support: BenchChatSupport;
+  chats: OwnedTaskChats;
+  benchChat: BenchTaskChat;
+  questionWatch: TaskQuestionWatch;
+}
+
+/** Builds the chat services on the database: the transcript and the waiting messages are stored there, and the owner is told over `liveEvents`. */
+export class DrizzleTaskChatModule {
+  static on(props: {
+    database: Database;
+    liveEvents: LiveEvents;
+    principals: Pick<ServicePrincipalRepository, 'find'>;
+    tasks: TaskRepository;
+    announcements: TaskAnnouncements;
+    images: Pick<OwnedTaskImages, 'check'>;
+  }): TaskChatModule {
+    const { database, tasks, announcements } = props;
+    const chatTasks = new DrizzleChatTaskRepository({ database });
+    const transcript = new DrizzleTaskTranscriptRepository({ database });
+    const messages = new DrizzleTaskChatMessageRepository({ database });
+    const events = new PublishedTaskLiveUpdates({
+      liveEvents: props.liveEvents,
+    });
+
+    return {
+      chatTasks,
+      messages,
+      support: new ReportedBenchChatSupport({
+        principals: props.principals,
+        states: new DrizzleBenchStateRepository({ database }),
+      }),
+      chats: new StoredOwnedTaskChats({
+        tasks,
+        chatTasks,
+        transcript,
+        messages,
+        announcements,
+        events,
+        questions: new SessionTaskQuestions({
+          questions: new DrizzleAgentQuestionRepository({ database }),
+        }),
+        images: props.images,
+      }),
+      benchChat: new FencedBenchTaskChat({
+        tasks,
+        chatTasks,
+        messages,
+        transcript,
+        events,
+      }),
+      questionWatch: new LiveTaskQuestionWatch({
+        liveEvents: props.liveEvents,
+        chatTasks,
+        announcements,
+      }),
+    };
+  }
+}

@@ -103,6 +103,24 @@ export class DrizzleAgentQuestionRepository implements AgentQuestionRepository {
     return rows.map((row) => AgentQuestionRows.record(row));
   }
 
+  async listOpenForSession(props: {
+    principalId: string;
+    sessionId: string;
+  }): Promise<AgentQuestionRecord[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(agentQuestionTable)
+      .where(
+        and(
+          eq(agentQuestionTable.reportedBy, props.principalId),
+          eq(agentQuestionTable.sessionId, props.sessionId),
+          eq(agentQuestionTable.status, 'open'),
+        ),
+      )
+      .orderBy(desc(agentQuestionTable.openedAt), desc(agentQuestionTable.id));
+    return rows.map((row) => AgentQuestionRows.record(row));
+  }
+
   async findForPrincipal(
     id: string,
     principalId: string,

@@ -2,6 +2,7 @@ package dash
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,11 +46,22 @@ type HeldTask struct {
 	ClaimID string `json:"claimId"`
 }
 
+// OpenChat is a chat the bench is still asked to keep: queued, held or
+// resumable, as Dash counts it, with the state it is in.
+type OpenChat struct {
+	TaskID string `json:"taskId"`
+	State  string `json:"state"`
+}
+
 // TaskOffers is what Dash says about the bench's tasks: those it may claim and
-// those it already holds.
+// those it already holds. Chats is every chat of the bench that has not ended,
+// held or not, which is how the bench learns a resumable chat was closed or
+// cancelled: it is no longer listed. It is nil when Dash does not say, as a
+// Dash that predates the list does not, and empty when no chat is open.
 type TaskOffers struct {
 	Offers []TaskOffer `json:"offers"`
 	Held   []HeldTask  `json:"held"`
+	Chats  []OpenChat  `json:"chats"`
 }
 
 // TaskLease is Dash's answer to a lease renewal or a progress update.
@@ -180,39 +192,70 @@ func (c *Client) taskLease(ctx context.Context, benchID, key, route string, body
 // taskCall sends one task request and answers the body of a successful reply.
 // Dash's task refusals come back as the package's sentinel errors.
 func (c *Client) taskCall(ctx context.Context, method, benchID, route, key string, body []byte) ([]byte, error) {
-	target := c.base.JoinPath("api/benches", benchID, route)
+	answer, err := c.taskExchange(ctx, exchangeRequest{method: method, benchID: benchID, route: route, key: key, body: body})
+	return answer.body, err
+}
 
-	request, err := http.NewRequestWithContext(ctx, method, target.String(), bytes.NewReader(body))
+// exchangeRequest is one task request: where it goes, what it carries and how much
+// of the answer is read.
+type exchangeRequest struct {
+	method  string
+	benchID string
+	route   string
+	key     string
+	body    []byte
+	query   url.Values
+
+	// accept is the Accept header, application/json when empty. maxAnswer is the
+	// most bytes read of the answer, maxAnswerBytes when zero.
+	accept    string
+	maxAnswer int
+}
+
+// taskAnswer is the body of a successful reply and the content type it came with.
+type taskAnswer struct {
+	body        []byte
+	contentType string
+}
+
+// taskExchange sends the request and answers the successful reply. Dash's task
+// refusals come back as the package's sentinel errors.
+func (c *Client) taskExchange(ctx context.Context, exchange exchangeRequest) (taskAnswer, error) {
+	target := c.base.JoinPath("api/benches", exchange.benchID, exchange.route)
+	target.RawQuery = exchange.query.Encode()
+	maxAnswer := cmp.Or(exchange.maxAnswer, maxAnswerBytes)
+
+	request, err := http.NewRequestWithContext(ctx, exchange.method, target.String(), bytes.NewReader(exchange.body))
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
+		return taskAnswer{}, fmt.Errorf("build request: %w", err)
 	}
-	request.Header.Set("Authorization", "Bearer "+key)
-	request.Header.Set("Accept", "application/json")
-	if body != nil {
+	request.Header.Set("Authorization", "Bearer "+exchange.key)
+	request.Header.Set("Accept", cmp.Or(exchange.accept, "application/json"))
+	if exchange.body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
 
 	response, err := c.http.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("reach Dash: %w", err)
+		return taskAnswer{}, fmt.Errorf("reach Dash: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes+1))
+	answer, err := io.ReadAll(io.LimitReader(response.Body, int64(maxAnswer)+1))
 	if err != nil {
-		return nil, fmt.Errorf("read Dash's answer to %s: %w", route, err)
+		return taskAnswer{}, fmt.Errorf("read Dash's answer to %s: %w", exchange.route, err)
 	}
-	if len(answer) > maxAnswerBytes {
-		return nil, fmt.Errorf("read Dash's answer to %s: it is over %d bytes", route, maxAnswerBytes)
+	if len(answer) > maxAnswer {
+		return taskAnswer{}, fmt.Errorf("read Dash's answer to %s: it is over %d bytes", exchange.route, maxAnswer)
 	}
 
 	switch response.StatusCode {
 	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
-		return answer, nil
+		return taskAnswer{body: answer, contentType: response.Header.Get("Content-Type")}, nil
 	case http.StatusUnauthorized:
-		return nil, ErrKeyRejected
+		return taskAnswer{}, ErrKeyRejected
 	case http.StatusForbidden:
-		return nil, ErrTasksNotPermitted
+		return taskAnswer{}, ErrTasksNotPermitted
 	case http.StatusConflict:
 		var refusal struct {
 			Code string `json:"code"`
@@ -220,10 +263,10 @@ func (c *Client) taskCall(ctx context.Context, method, benchID, route, key strin
 		_ = json.Unmarshal(answer, &refusal)
 		switch refusal.Code {
 		case taskNotClaimableCode:
-			return nil, ErrTaskNotClaimable
+			return taskAnswer{}, ErrTaskNotClaimable
 		case taskLeaseLostCode:
-			return nil, ErrTaskLeaseLost
+			return taskAnswer{}, ErrTaskLeaseLost
 		}
 	}
-	return nil, &StatusError{Path: target.Path, Status: response.StatusCode}
+	return taskAnswer{}, &StatusError{Path: target.Path, Status: response.StatusCode}
 }

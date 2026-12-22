@@ -1,15 +1,17 @@
-import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type {
   ApiKeyScope,
   ApiKeySummary,
   ServiceAccount,
   ServiceAccountKind,
 } from '#lib/api/service-account-contracts.ts';
+import { LastUsedWording } from '#lib/wording/last-used-wording.ts';
+import { MissionControlErrorWording } from '#lib/wording/mission-control-error-wording.ts';
 
 const scopeLabels = {
   'heartbeat:write': 'Heartbeats',
   'telemetry:write': 'Telemetry',
   'bench:harness-update': 'Harness, daemon and plugin updates',
+  'bench:tasks': 'Research tasks',
   'artifact:serve': 'Artifact serving',
   'artifact:render': 'Artifact rendering',
 } as const satisfies Record<ApiKeyScope, string>;
@@ -19,6 +21,8 @@ const scopeDescriptions = {
   'telemetry:write': 'Send usage and activity.',
   'bench:harness-update':
     'Run harness, bench daemon and Claude Code plugin updates on the bench.',
+  'bench:tasks':
+    'Run research tasks Dash queues, with a full agent and a shell.',
   'artifact:serve': 'Let the artifact origin ask which artifacts it may show.',
   'artifact:render':
     'Let the renderer take render jobs and report what it drew.',
@@ -30,34 +34,22 @@ const kindLabels = {
   service: 'Service',
 } as const satisfies Record<ServiceAccountKind, string>;
 
-const messages: ReadonlyMap<string, string> = new Map([
-  [
-    'SESSION_NOT_FRESH',
-    'Confirm it’s you with a passkey to change service accounts.',
-  ],
-  ['SERVICE_ACCOUNT_NOT_FOUND', 'That service account is already gone.'],
-  ['API_KEY_NOT_FOUND', 'That key is already revoked.'],
-  [
-    'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
-    'Only a bench can become a service account. Create a new account for anything else.',
-  ],
-]);
+const lastUsed = new LastUsedWording();
 
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
+const errors = new MissionControlErrorWording({
+  messages: new Map([
+    [
+      'SESSION_NOT_FRESH',
+      'Confirm it’s you with a passkey to change service accounts.',
+    ],
+    ['SERVICE_ACCOUNT_NOT_FOUND', 'That service account is already gone.'],
+    ['API_KEY_NOT_FOUND', 'That key is already revoked.'],
+    [
+      'SERVICE_ACCOUNT_KIND_CHANGE_REFUSED',
+      'Only a bench can become a service account. Create a new account for anything else.',
+    ],
+  ]),
 });
-
-const relativeFormat = new Intl.RelativeTimeFormat('en-US', {
-  numeric: 'auto',
-});
-
-const units: readonly { unit: Intl.RelativeTimeFormatUnit; seconds: number }[] =
-  [
-    { unit: 'day', seconds: 86_400 },
-    { unit: 'hour', seconds: 3600 },
-    { unit: 'minute', seconds: 60 },
-  ];
 
 /** What the service account page says about accounts, keys and errors. */
 export interface ServiceAccountWording {
@@ -113,23 +105,13 @@ export class EnglishServiceAccountWording implements ServiceAccountWording {
   }
 
   used(lastUsedAt: Date | null, now: Date): string {
-    if (lastUsedAt === null) return 'Never used';
-    const seconds = Math.round((lastUsedAt.getTime() - now.getTime()) / 1000);
-    if (Math.abs(seconds) < 60) return 'Used just now';
-    const scale = units.find(
-      (candidate) => Math.abs(seconds) >= candidate.seconds,
-    );
-    const unit = scale ?? { unit: 'minute', seconds: 60 };
-    if (unit.unit === 'day' && Math.abs(seconds) >= 30 * 86_400) {
-      return `Last used ${dateFormat.format(lastUsedAt)}`;
-    }
-    return `Used ${relativeFormat.format(Math.round(seconds / unit.seconds), unit.unit)}`;
+    return lastUsed.used(lastUsedAt, now);
   }
 
   expiry(key: ApiKeySummary, now: Date): string {
     if (key.expiresAt === null) return 'Never expires';
     if (key.expiresAt.getTime() <= now.getTime()) return 'Expired';
-    return `Expires ${dateFormat.format(key.expiresAt)}`;
+    return `Expires ${lastUsed.date(key.expiresAt)}`;
   }
 
   start(key: ApiKeySummary): string {
@@ -137,10 +119,7 @@ export class EnglishServiceAccountWording implements ServiceAccountWording {
   }
 
   explain(cause: unknown): string {
-    if (!(cause instanceof MissionControlError)) {
-      return 'Something went wrong. Try again.';
-    }
-    return messages.get(cause.code) ?? cause.message;
+    return errors.explain(cause);
   }
 }
 

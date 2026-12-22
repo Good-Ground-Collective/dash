@@ -51,6 +51,18 @@ describe('newServiceAccountSchema', () => {
     expect(created.success).toBe(false);
   });
 
+  it('refuses the research task scope a bench pairing grants', () => {
+    const created = newServiceAccountSchema.safeParse({
+      kind: 'bench',
+      name: 'Studio Mac',
+      description: 'The studio bench',
+      benchId: 'studio-mac',
+      scopes: ['bench:tasks'],
+    });
+
+    expect(created.success).toBe(false);
+  });
+
   it('still shows the harness update scope on a paired bench', () => {
     const list = serviceAccountListSchema.parse({
       serviceAccounts: [

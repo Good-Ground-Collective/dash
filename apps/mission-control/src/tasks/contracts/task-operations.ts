@@ -5,6 +5,14 @@ import type {
   TaskState,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
+/** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats. */
+export interface TaskClaimProps {
+  benchId: string;
+  taskId: string;
+  now: Date;
+  chat?: boolean;
+}
+
 /** What a bench's claim on a task came to. */
 export type TaskClaimResult =
   | { kind: 'claimed'; task: Task }
@@ -15,14 +23,14 @@ export type TaskClaimResult =
 export type TaskLeaseResult =
   { kind: 'held'; task: Task } | { kind: 'lease_lost' };
 
-/** What a bench's finish under a claim came to: the task as it ended, or that the claim is no longer the task's. */
+/** What a bench's finish under a claim came to: the task as it ended, or that the claim is no longer the task's. `transitioned` is true only for the call that moved the task out of a held state, so a repeated or concurrent finish is told apart from the first. */
 export type TaskFinishResult =
-  { kind: 'ended'; task: Task } | { kind: 'lease_lost' };
+  { kind: 'ended'; task: Task; transitioned: boolean } | { kind: 'lease_lost' };
 
 export interface TaskUpdateProps {
   taskId: string;
   claimId: string;
-  state: Extract<TaskState, 'running' | 'waiting_on_you'>;
+  state: Extract<TaskState, 'running' | 'waiting_on_you' | 'resumable'>;
   sessionId?: string;
   questionId?: string;
   seq?: number;
@@ -30,9 +38,11 @@ export interface TaskUpdateProps {
 }
 
 export interface TaskFinishProps {
+  benchId: string;
   taskId: string;
   claimId: string;
   outcome: TaskOutcome;
+  sessionId?: string;
   failure?: { code: string; message: string };
   artifact?: { id: string; version: number };
   answer?: string;
@@ -47,6 +57,10 @@ export interface TaskSweepFailureProps {
   state: Extract<TaskState, 'failed' | 'cancelled'>;
   /** Fails the task only while its lease still ends before this moment, so a bench that renewed after the sweep read it is left alone. */
   leaseExpiredBefore?: Date;
+  /** Fails the task only while it is still in this state, so a task claimed after the sweep read it is left alone. */
+  onlyIfState?: TaskState;
+  /** Fails the task only while its last progress is still this moment (`null` for none yet), so a chat that reported after the sweep read it is left alone. */
+  lastProgressAt?: Date | null;
   now: Date;
 }
 

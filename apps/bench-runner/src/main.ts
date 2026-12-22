@@ -12,7 +12,7 @@ import { MailboxAnswerPublisher } from '#src/run/services/answer-publisher/mailb
 import { ExecClaudeVersionCheck } from '#src/run/services/claude-version-check/exec-claude-version-check.ts';
 import { AgentSdkMessageTranslator } from '#src/run/services/sdk-message-translator/agent-sdk-message-translator.ts';
 import { OwnerTaskPermissions } from '#src/run/services/task-permissions/owner-task-permissions.ts';
-import { ResearchTaskPrompt } from '#src/run/services/task-prompt/research-task-prompt.ts';
+import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 import { SdkTaskResultBuilder } from '#src/run/services/task-result-builder/sdk-task-result-builder.ts';
 import { AgentTaskRun } from '#src/run/services/task-run/agent-task-run.ts';
 
@@ -30,7 +30,7 @@ const taskRun = new AgentTaskRun({
     timeoutMs: runnerConfig.claudeVersionTimeoutMs,
   }),
   translator: new AgentSdkMessageTranslator(),
-  taskPrompt: new ResearchTaskPrompt(),
+  taskPrompt: new BenchTaskPrompt(),
   resultBuilder: new SdkTaskResultBuilder({
     answerLimitBytes: runnerConfig.answerLimitBytes,
   }),

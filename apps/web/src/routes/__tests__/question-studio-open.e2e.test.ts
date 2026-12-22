@@ -149,6 +149,7 @@ test('a top-nav link from a Studio opened from the stack does not open the quest
   await studio.stack.open('ok', 'studio');
   await studio.stack.dialog().getByRole('button', open).click();
   await expect(studio.studio()).toBeVisible();
+  await page.setViewportSize({ width: 960, height: 800 });
 
   await page
     .getByRole('navigation', { name: 'Primary' })
@@ -159,14 +160,14 @@ test('a top-nav link from a Studio opened from the stack does not open the quest
   await expect(studio.stack.dialog()).toHaveCount(0);
 });
 
-test('the Home link in the top nav from a Studio opened from the stack on Home does not open the question modal', async () => {
+test('the Dash link in a Studio opened from the stack on Home does not open the question modal', async () => {
   await studio.stack.open('ok', 'studio');
   await studio.stack.dialog().getByRole('button', open).click();
   await expect(studio.studio()).toBeVisible();
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Home' })
+  await studio
+    .topBar()
+    .getByRole('link', { name: 'Dash', exact: true })
     .click();
 
   await expect(page).toHaveURL(/\/$/u);

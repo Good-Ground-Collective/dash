@@ -15,6 +15,7 @@ const headings = {
   '/settings/status-mapping': 'Status mapping',
   '/settings/service-accounts': 'Service accounts',
   '/settings/benches': 'Benches',
+  '/settings/tasks': 'Tasks',
   '/settings/summaries': 'Session summaries',
   '/settings/filtered-mentions': 'Filtered mentions',
   '/settings/needs-you-diagnostics': 'Needs you diagnostics',

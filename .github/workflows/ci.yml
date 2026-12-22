@@ -24,9 +24,13 @@ jobs:
 
       - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/* infra/hosts/app/*.sh infra/hosts/app/remote/*.sh
 
-      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
+      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
 
       - run: bin/test-deploy-gate
+
+      - run: bin/__tests__/check-runner-labels.test.sh
+
+      - run: bin/check-runner-labels
 
       - run: infra/hosts/db/test-alerts.sh
 
@@ -228,6 +232,12 @@ jobs:
 
       - run: go test ./...
 
+      - name: Vet and test the embedded runner build
+        run: |
+          printf 'process.exit(0);\n' > internal/runnerbundle/runner.mjs
+          go vet -tags runnerbundle ./internal/runnerbundle/...
+          go test -tags runnerbundle ./internal/runnerbundle/...
+
   tofu:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -292,7 +302,8 @@ jobs:
       - name: Check for image changes
         id: changes
         run: |
-          changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          all=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          changed=$(grep -v '^apps/ios/' <<<"$all" || true)
           pattern='^(apps|packages|integrations)/|(^|/)Dockerfile$|^\.dockerignore$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^bin/(image|lib/)|^\.github/workflows/ci\.yml$'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -625,6 +636,7 @@ jobs:
           DASH_GITHUB_WEBHOOK_SECRET: ${{ secrets.DASH_GITHUB_WEBHOOK_SECRET }}
           DASH_OPENAI_API_KEY: ${{ secrets.DASH_OPENAI_API_KEY }}
           DASH_WEB_PUSH_VAPID_PRIVATE_KEY: ${{ secrets.DASH_WEB_PUSH_VAPID_PRIVATE_KEY }}
+          DASH_APNS_PRIVATE_KEY: ${{ secrets.DASH_APNS_PRIVATE_KEY }}
           DASH_ARTIFACT_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_S3_SECRET_ACCESS_KEY }}
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}
@@ -702,6 +714,10 @@ jobs:
           DASH_OPENAI_API_KEY: ${{ secrets.DASH_OPENAI_API_KEY }}
           DASH_WEB_PUSH_VAPID_PUBLIC_KEY: ${{ vars.DASH_WEB_PUSH_VAPID_PUBLIC_KEY }}
           DASH_WEB_PUSH_VAPID_PRIVATE_KEY: ${{ secrets.DASH_WEB_PUSH_VAPID_PRIVATE_KEY }}
+          DASH_APNS_KEY_ID: ${{ vars.DASH_APNS_KEY_ID }}
+          DASH_APNS_TEAM_ID: ${{ vars.DASH_APNS_TEAM_ID }}
+          DASH_APNS_BUNDLE_ID: ${{ vars.DASH_APNS_BUNDLE_ID }}
+          DASH_APNS_PRIVATE_KEY: ${{ secrets.DASH_APNS_PRIVATE_KEY }}
           DASH_ARTIFACT_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_S3_ACCESS_KEY_ID }}
           DASH_ARTIFACT_S3_SECRET_ACCESS_KEY: ${{ secrets.DASH_ARTIFACT_S3_SECRET_ACCESS_KEY }}
           DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID: ${{ secrets.DASH_ARTIFACT_ORIGIN_S3_ACCESS_KEY_ID }}

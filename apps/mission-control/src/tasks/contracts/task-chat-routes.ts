@@ -1,0 +1,134 @@
+import { z } from 'zod';
+
+import { taskViewSchema } from '#src/tasks/contracts/task-routes.ts';
+import {
+  transcriptBatchMax,
+  transcriptPageMax,
+  transcriptRoleSchema,
+  transcriptTextMax,
+} from '#src/tasks/definitions/task-transcript/task-transcript.ts';
+import { newTranscriptEntrySchema } from '#src/tasks/contracts/task-transcript.ts';
+
+const timestampSchema = z.iso.datetime({ offset: true });
+
+export const chatMessageBodySchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(transcriptTextMax)
+    .describe('What the owner says: 1 to 65,536 characters after trimming.'),
+  imageIds: z
+    .array(z.string().min(1).max(200))
+    .default([])
+    .describe(
+      'Images attached to the message, as `PUT /api/tasks/:taskId/images/:sha256` answered their ids. At most 4, each uploaded by the owner for this chat, or the message is refused with 422.',
+    ),
+});
+
+export const transcriptQuerySchema = z.object({
+  afterSeq: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .default(0)
+    .describe(
+      'Reads the lines numbered after this one. 0 reads from the start.',
+    ),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(transcriptPageMax)
+    .default(transcriptPageMax)
+    .describe('The most lines to answer.'),
+});
+
+export const transcriptEntryViewSchema = z.object({
+  id: z.uuid(),
+  seq: z.int(),
+  role: transcriptRoleSchema,
+  text: z.string(),
+  toolName: z.string().nullable(),
+  imageIds: z.array(z.string()),
+  createdAt: timestampSchema,
+});
+
+export type TranscriptEntryView = z.infer<typeof transcriptEntryViewSchema>;
+
+export const transcriptPageSchema = z.object({
+  entries: z.array(transcriptEntryViewSchema),
+  nextAfterSeq: z
+    .int()
+    .nullable()
+    .describe(
+      'Where to read the next page from, or `null` when this page reached the last line.',
+    ),
+});
+
+export const chatTaskViewSchema = taskViewSchema.extend({
+  interruptRequestedAt: timestampSchema.nullable(),
+  imagesAvailable: z
+    .boolean()
+    .describe(
+      'Whether the owner can send images to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
+    ),
+  openQuestions: z
+    .array(
+      z.object({
+        questionId: z.uuid(),
+        needsYouItemId: z.uuid().nullable(),
+      }),
+    )
+    .describe(
+      "The open questions the chat's agent asked, so the page can show them beside the conversation.",
+    ),
+});
+
+export type ChatTaskView = z.infer<typeof chatTaskViewSchema>;
+
+export const benchChatMessagesQuerySchema = z.object({
+  claimId: z.uuid().describe('The claim the bench was given for the task.'),
+});
+
+export const benchChatMessagesSchema = z.object({
+  messages: z.array(
+    z.object({
+      id: z.uuid().describe('Names the message in the acknowledgement.'),
+      seq: z
+        .int()
+        .describe("The number of the owner's line in the transcript."),
+      text: z.string(),
+      imageIds: z.array(z.string()),
+      createdAt: timestampSchema,
+    }),
+  ),
+  interrupt: z
+    .boolean()
+    .describe(
+      'True once after the owner asked the chat to stop what it is doing.',
+    ),
+});
+
+export const benchChatAckBodySchema = z.object({
+  claimId: z.uuid(),
+  messageIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(100)
+    .describe('The messages the bench has handed to the agent.'),
+});
+
+export const benchChatTranscriptBodySchema = z.object({
+  claimId: z.uuid(),
+  entries: z.array(newTranscriptEntrySchema).min(1).max(transcriptBatchMax),
+});
+
+export const benchChatDeltaBodySchema = z.object({
+  claimId: z.uuid(),
+  text: z
+    .string()
+    .min(1)
+    .max(transcriptTextMax)
+    .describe('The text the agent wrote since the last delta.'),
+});

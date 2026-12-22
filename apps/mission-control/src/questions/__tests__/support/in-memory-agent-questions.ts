@@ -106,6 +106,21 @@ export class InMemoryAgentQuestions
       .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
   }
 
+  async listOpenForSession(props: {
+    principalId: string;
+    sessionId: string;
+  }): Promise<AgentQuestionRecord[]> {
+    return [...this.stored.values()]
+      .filter(
+        (question) =>
+          question.principalId === props.principalId &&
+          question.sessionId === props.sessionId &&
+          question.status === 'open',
+      )
+      .reverse()
+      .toSorted((a, b) => b.openedAt.getTime() - a.openedAt.getTime());
+  }
+
   async findLinked(props: {
     id: string;
     needsYouItemId: string;

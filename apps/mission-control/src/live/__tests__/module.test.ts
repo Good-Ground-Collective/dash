@@ -129,7 +129,38 @@ describe('LiveModule', () => {
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
   });
+});
 
+describe('LiveModule device bearers', () => {
+  it('streams to a valid device bearer and answers 401 to an invalid one even with a valid cookie', async () => {
+    served = await LiveHarness.start();
+    const adaId = served.accounts.personIdOf({ email: 'ada@example.com' });
+    served.accounts.deviceTokens.set('dash_device_good', adaId);
+    const abort = new AbortController();
+
+    const rejected = await served.open({
+      headers: {
+        authorization: 'Bearer dash_device_bad',
+        cookie: served.cookie,
+      },
+    });
+    const streaming = await served.open({
+      headers: { authorization: 'Bearer dash_device_good' },
+      signal: abort.signal,
+    });
+    const opening = await LiveHarness.readThrough(
+      streaming.body?.getReader(),
+      'retry: 5000',
+    );
+    abort.abort();
+
+    expect(rejected.status).toBe(401);
+    expect(streaming.status).toBe(200);
+    expect(opening).toContain('retry: 5000');
+  });
+});
+
+describe('LiveModule streams', () => {
   it('streams published events to a signed-in person as Server-Sent Events', async () => {
     served = await LiveHarness.start();
     const abort = new AbortController();

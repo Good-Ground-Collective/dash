@@ -15,6 +15,9 @@ describe('navItems', () => {
     expect(navItems.find(({ label }) => label === 'Artifacts')?.href).toBe(
       '/artifacts',
     );
+    expect(navItems.find(({ label }) => label === 'Tasks')?.href).toBe(
+      '/tasks',
+    );
   });
 });
 

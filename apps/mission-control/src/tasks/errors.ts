@@ -2,7 +2,16 @@
 export class TaskStoreWriteError extends Error {
   override name = 'TaskStoreWriteError';
 
-  constructor(props: { record: 'task' | 'research thread' | 'task settings' }) {
+  constructor(props: {
+    record:
+      | 'task'
+      | 'research thread'
+      | 'task settings'
+      | 'task bench settings'
+      | 'transcript entry'
+      | 'chat message'
+      | 'task image';
+  }) {
     super(`Storing the ${props.record} returned no row.`);
   }
 }
@@ -15,5 +24,148 @@ export class TaskOwnershipError extends Error {
   constructor(props: { subject: 'bench' | 'thread' }) {
     super(`The ${props.subject} belongs to another person.`);
     this.subject = props.subject;
+  }
+}
+
+/** The task is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+export class TaskNotFoundError extends Error {
+  override name = 'TaskNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'TASK_NOT_FOUND';
+
+  constructor(props: { taskId: string }) {
+    super(`No task is called “${props.taskId}”.`);
+  }
+}
+
+/** The thread is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
+export class ThreadNotFoundError extends Error {
+  override name = 'ThreadNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'THREAD_NOT_FOUND';
+
+  constructor(props: { threadId: string }) {
+    super(`No thread is called “${props.threadId}”.`);
+  }
+}
+
+/** A task was queued without a bench and the person has no default bench. Fastify answers with `statusCode` and `code`. */
+export class TaskNoBenchError extends Error {
+  override name = 'TaskNoBenchError';
+  readonly statusCode = 422;
+  readonly code = 'TASK_NO_BENCH';
+
+  constructor() {
+    super('Pick a bench to run the task on, or choose a default bench.');
+  }
+}
+
+/** The person's own bench was not paired to run tasks, so nothing can be queued to it or made its default. Fastify answers with `statusCode` and `code`. */
+export class TaskBenchNotPairedForTasksError extends Error {
+  override name = 'TaskBenchNotPairedForTasksError';
+  readonly statusCode = 422;
+  readonly code = 'TASK_BENCH_NOT_PAIRED';
+
+  constructor(props: { benchId: string }) {
+    super(`Bench “${props.benchId}” was not paired to run tasks.`);
+  }
+}
+
+/** The bench asked to claim a task that is taken, cancelled, not its own, or would be one too many for it. Fastify answers with `statusCode` and `code`. */
+export class TaskNotClaimableError extends Error {
+  override name = 'TaskNotClaimableError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_NOT_CLAIMABLE';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” can't be claimed by this bench now.`);
+  }
+}
+
+/** The bench reported on a task whose claim is no longer its own: it lapsed, the task ended, or another claim took over. Fastify answers with `statusCode` and `code`. */
+export class TaskLeaseLostError extends Error {
+  override name = 'TaskLeaseLostError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_LEASE_LOST';
+
+  constructor(props: { taskId: string }) {
+    super(`This bench no longer holds task “${props.taskId}”.`);
+  }
+}
+
+/** The bench posted a message that names another task than the one in the URL. Fastify answers with `statusCode` and `code`. */
+export class TaskIdMismatchError extends Error {
+  override name = 'TaskIdMismatchError';
+  readonly statusCode = 400;
+  readonly code = 'TASK_ID_MISMATCH';
+
+  constructor(props: { urlTaskId: string; bodyTaskId: string }) {
+    super(
+      `The message names task “${props.bodyTaskId}”, but the URL names task “${props.urlTaskId}”.`,
+    );
+  }
+}
+
+/** A retry was asked of a task that did not fail or get cancelled. Fastify answers with `statusCode` and `code`. */
+export class TaskNotRetryableError extends Error {
+  override name = 'TaskNotRetryableError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_NOT_RETRYABLE';
+
+  constructor(props: { taskId: string }) {
+    super(`Only a failed or cancelled task can be retried: “${props.taskId}”.`);
+  }
+}
+
+/** A cancel was asked of a task that has already ended. Fastify answers with `statusCode` and `code`. */
+export class TaskAlreadyEndedError extends Error {
+  override name = 'TaskAlreadyEndedError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_ALREADY_ENDED';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” has already ended.`);
+  }
+}
+
+/** The task sweep workflow was activated before it was registered. */
+export class TaskWorkflowsNotRegisteredError extends Error {
+  override name = 'TaskWorkflowsNotRegisteredError';
+
+  constructor() {
+    super('The task sweep workflow was not registered before activation');
+  }
+}
+
+/** A task route was called without a signed-in person. Fastify answers with `statusCode` and `code`. */
+export class TasksSignInRequiredError extends Error {
+  override name = 'TasksSignInRequiredError';
+  readonly statusCode = 401;
+  readonly code = 'SIGN_IN_REQUIRED';
+
+  constructor() {
+    super('Sign in to Dash as a person to use tasks.');
+  }
+}
+
+/** A chat was started on a bench whose daemon does not report chat support. Fastify answers with `statusCode` and `code`. */
+export class TaskBenchCannotChatError extends Error {
+  override name = 'TaskBenchCannotChatError';
+  readonly statusCode = 422;
+  readonly code = 'TASK_BENCH_CANNOT_CHAT';
+
+  constructor(props: { benchId: string }) {
+    super(`Bench “${props.benchId}” does not run chats yet.`);
+  }
+}
+
+/** A chat call was made on a task that is not a chat. Fastify answers with `statusCode` and `code`. */
+export class TaskNotChatError extends Error {
+  override name = 'TaskNotChatError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_NOT_CHAT';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” is not a chat.`);
   }
 }

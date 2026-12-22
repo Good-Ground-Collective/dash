@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { z } from 'zod';
+import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
 import {
   missionControlBaseUrlSchema,
   type Passkey,
@@ -27,10 +28,15 @@ import {
   MissionControlGithubFeedLoader,
 } from '#lib/server/github-feed-loader.ts';
 import {
+  MissionControlTaskSettingsLoader,
+  type TaskSettingsLoader,
+} from '#lib/server/tasks/task-settings-loader.ts';
+import {
   MissionControlWatchedChecksLoader,
   type WatchedChecksLoader,
 } from '#lib/server/watched-checks/watched-checks-loader.ts';
 import { SettingsSections } from '#lib/settings/settings-sections.ts';
+import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 import type { WatchedChecksState } from '#lib/watched-checks/watched-checks-view.ts';
 
 export const settingsLoaderPropsSchema = z.object({
@@ -48,10 +54,10 @@ export interface SettingsLoader {
   readonly viewer: (event: AuthPageLoadEvent) => Promise<{ viewer: Viewer }>;
   /** `/settings` itself: sends a signed-in viewer to the first section, so old links land somewhere sensible. */
   readonly index: (event: AuthPageLoadEvent) => Promise<never>;
-  /** `passkeys` is `null` when Mission Control couldn't list them. */
-  readonly passkeys: (
+  /** `passkeys` and `devices` are each `null` when Mission Control couldn't list them. */
+  readonly security: (
     event: AuthPageLoadEvent,
-  ) => Promise<{ passkeys: Passkey[] | null }>;
+  ) => Promise<{ passkeys: Passkey[] | null; devices: DeviceToken[] | null }>;
   /** `github` is the feed's state, `{ status: 'failed' }` when it couldn't be read; `null` only for a signed-out viewer, who is sent to sign in first. */
   readonly github: (
     event: AuthPageLoadEvent,
@@ -64,6 +70,10 @@ export interface SettingsLoader {
   readonly benches: (
     event: AuthPageLoadEvent,
   ) => Promise<{ benches: BenchSettingsState }>;
+  /** The person's benches and default bench, `taskSettings` `null` when Mission Control didn't send them. */
+  readonly tasks: (
+    event: AuthPageLoadEvent,
+  ) => Promise<{ taskSettings: TaskBenchChoices | null }>;
   /** What Mission Control stored for the briefing, whose budget Settings reads out. */
   readonly briefing: (
     event: AuthPageLoadEvent,
@@ -76,6 +86,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   private readonly briefings: BriefingLoader;
   private readonly watchedChecksLoader: WatchedChecksLoader;
   private readonly benchSettings: BenchSettingsLoader;
+  private readonly taskSettings: TaskSettingsLoader;
 
   constructor(props: SettingsLoaderProps) {
     const { apiBaseUrl } = settingsLoaderPropsSchema.parse(props);
@@ -86,6 +97,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
       apiBaseUrl,
     });
     this.benchSettings = new MissionControlBenchSettingsLoader({ apiBaseUrl });
+    this.taskSettings = new MissionControlTaskSettingsLoader({ apiBaseUrl });
   }
 
   readonly viewer = async (
@@ -101,12 +113,10 @@ export class MissionControlSettingsLoader implements SettingsLoader {
     redirect(307, SettingsSections.first().href);
   };
 
-  readonly passkeys = async (
+  readonly security = async (
     event: AuthPageLoadEvent,
-  ): Promise<{ passkeys: Passkey[] | null }> => {
-    const { passkeys } = await this.auth.settings(event);
-    return { passkeys };
-  };
+  ): Promise<{ passkeys: Passkey[] | null; devices: DeviceToken[] | null }> =>
+    this.auth.security(event);
 
   readonly github = async (
     event: AuthPageLoadEvent,
@@ -127,6 +137,13 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   ): Promise<{ benches: BenchSettingsState }> => {
     await this.viewer(event);
     return { benches: await this.benchSettings.read(event) };
+  };
+
+  readonly tasks = async (
+    event: AuthPageLoadEvent,
+  ): Promise<{ taskSettings: TaskBenchChoices | null }> => {
+    await this.viewer(event);
+    return { taskSettings: await this.taskSettings.read(event) };
   };
 
   readonly briefing = async (

@@ -135,6 +135,12 @@ export default defineConfig({
         '**/review-queue*.e2e.test.ts',
         '**/review-bots.e2e.test.ts',
         '**/ticket-links.e2e.test.ts',
+        '**/devices.e2e.test.ts',
+        '**/tasks.e2e.test.ts',
+        '**/task-settings.e2e.test.ts',
+        '**/objective-research.e2e.test.ts',
+        '**/shell-sidebar.e2e.test.ts',
+        '**/shell-width-sweep.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
@@ -185,6 +191,7 @@ export default defineConfig({
         HOST: '127.0.0.1',
         PORT: String(shellPort),
         API_BASE_URL: 'http://127.0.0.1:59999',
+        APPLE_APP_IDS: 'ABCDE12345.studio.doublel.dash',
       },
     },
     {

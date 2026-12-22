@@ -3,6 +3,7 @@ import type { Viewer } from '#lib/api/mission-control.ts';
 import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activity.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
+import { SampleTasks } from '#lib/tasks/__tests__/support/sample-tasks.ts';
 import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
 import { DetailVisit, noteReadAt, noteScope } from './support/detail-visit.ts';
 
@@ -76,6 +77,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
         notes: [],
         readAt: noteReadAt,
       },
+      research: { threads: [], benches: { benches: [], defaultBenchId: null } },
       area: null,
     });
   });
@@ -288,5 +290,55 @@ describe('MissionControlObjectiveDetailLoader notes', () => {
     );
 
     expect(data.area).toBe('tooling');
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader research', () => {
+  const threadSummary = {
+    id: '20000000-0000-4000-8000-000000000001',
+    title: 'Which queue?',
+    status: 'open',
+    createdAt: '2026-12-05T10:00:00.000Z',
+    updatedAt: '2026-12-05T10:00:00.000Z',
+    answeredAt: null,
+    latestTask: SampleTasks.task({
+      state: 'done',
+      resultArtifactId: 'artifact-1',
+    }),
+  };
+
+  it('reads the threads linked to the objective and the benches a question can go to', async () => {
+    const visit = new DetailVisit({
+      id: 'E_1',
+      viewer: ada,
+      research: () => Response.json({ threads: [threadSummary] }),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.research.threads?.map(({ title }) => title)).toEqual([
+      'Which queue?',
+    ]);
+    expect(data.research.benches).toEqual({
+      benches: [],
+      defaultBenchId: null,
+    });
+    expect(visit.queries).toContain('GET /objectives/E_1/tasks');
+  });
+
+  it('keeps the page when the research read fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        research: () => new Response('down', { status: 503 }),
+      }).event,
+    );
+
+    expect(data.detail.status).toBe('loaded');
+    expect(data.research.threads).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

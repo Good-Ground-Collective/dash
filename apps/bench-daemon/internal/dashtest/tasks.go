@@ -1,6 +1,7 @@
 package dashtest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -26,6 +27,7 @@ const (
 	taskFinished
 	taskCancelled
 	taskLeaseExpired
+	taskResumable
 )
 
 // taskStore is what the fake Dash holds of the tasks queued for the bench.
@@ -35,6 +37,10 @@ type taskStore struct {
 	updates []json.RawMessage
 	results []json.RawMessage
 	refuse  bool
+
+	// hideChats leaves the list of open chats out of the offers, as a Dash that
+	// predates it does.
+	hideChats bool
 
 	assignments int
 }
@@ -47,17 +53,52 @@ type fakeTask struct {
 	claimID         string
 	leaseExpiresAt  time.Time
 	cancelRequested bool
+
+	kind            string
+	claims          int
+	lastSeq         int
+	resumeSessionID *string
+
+	chat chatRecord
 }
 
 // QueueTask records that a person asked the bench a question, and answers the
 // task's id. The bench is offered it until it claims it or it is cancelled.
-func (s *Server) QueueTask(question string) string {
+func (s *Server) QueueTask(question string) string { return s.queueTask(question, "research") }
+
+// QueueChat records that a person started a chat with the bench, and answers
+// the chat's id. It is offered like a task, with the limits a chat has.
+func (s *Server) QueueChat(question string) string { return s.queueTask(question, "chat") }
+
+// ResumeChat is the owner writing to a chat whose bench reported it resumable:
+// the chat is offered again with the session to resume. A chat that is not
+// resumable is left as it is.
+func (s *Server) ResumeChat(taskID string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil && task.state == taskResumable {
+		task.state = taskQueued
+	}
+}
+
+// IsResumable says whether the bench reported the chat resumable and Dash has
+// not offered it again.
+func (s *Server) IsResumable(taskID string) bool {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(taskID)
+	return task != nil && task.state == taskResumable
+}
+
+func (s *Server) queueTask(question, kind string) string {
 	s.tasks.mu.Lock()
 	defer s.tasks.mu.Unlock()
 
 	id := fmt.Sprintf("task-%d", len(s.tasks.tasks)+1)
 	queuedAt := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC).Add(time.Duration(len(s.tasks.tasks)) * time.Minute)
-	s.tasks.tasks = append(s.tasks.tasks, &fakeTask{id: id, question: question, queuedAt: queuedAt})
+	s.tasks.tasks = append(s.tasks.tasks, &fakeTask{id: id, question: question, queuedAt: queuedAt, kind: kind})
 	return id
 }
 
@@ -76,8 +117,8 @@ func (s *Server) TaskResults() []json.RawMessage {
 	return slices.Clone(s.tasks.results)
 }
 
-// RequestTaskCancel is the owner cancelling a task. A queued task is cancelled
-// at once; a claimed one is told to stop in the answer to its next lease
+// RequestTaskCancel is the owner cancelling a task. A queued or resumable task
+// is cancelled at once; a claimed one is told to stop in the answer to its next lease
 // renewal or update.
 func (s *Server) RequestTaskCancel(taskID string) {
 	s.tasks.mu.Lock()
@@ -88,7 +129,7 @@ func (s *Server) RequestTaskCancel(taskID string) {
 		return
 	}
 	switch task.state {
-	case taskQueued:
+	case taskQueued, taskResumable:
 		task.state = taskCancelled
 	case taskClaimed:
 		task.cancelRequested = true
@@ -182,6 +223,9 @@ func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
 	for _, task := range held {
 		answer.Held = append(answer.Held, dash.HeldTask{TaskID: task.id, ClaimID: task.claimID})
 	}
+	if !s.tasks.hideChats {
+		answer.Chats = s.tasks.openChats()
+	}
 	writeJSON(w, answer)
 }
 
@@ -204,25 +248,34 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.tasks.assignments++
+	task.claims++
 	task.state = taskClaimed
 	task.claimID = "claim-" + task.id
+	if task.claims > 1 {
+		task.claimID = fmt.Sprintf("claim-%s-%d", task.id, task.claims)
+	}
 	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
+	limits := standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900}
+	if task.kind == "chat" {
+		limits.SilenceLimitSeconds, limits.IdleTimeoutSeconds = new(600), new(300)
+	}
 	writeJSON(w, standards.TaskAssignedV1{
 		SchemaVersion: "1.0",
 		Kind:          "task.assigned",
 		ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", s.tasks.assignments),
 		EmittedAt:     time.Now().UTC(),
 		Payload: standards.TaskAssignedV1Payload{
-			TaskID:         task.id,
-			ClaimID:        task.claimID,
-			ThreadID:       "thread-1",
-			OwnerID:        "owner-1",
-			Kind:           "research",
-			Question:       task.question,
-			Earlier:        []standards.TaskAssignedV1PayloadEarlierElem{},
-			LeaseExpiresAt: task.leaseExpiresAt,
-			Limits:         standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900},
-			QueuedAt:       task.queuedAt,
+			TaskID:          task.id,
+			ClaimID:         task.claimID,
+			ThreadID:        "thread-1",
+			OwnerID:         "owner-1",
+			Kind:            cmp.Or(task.kind, "research"),
+			Question:        task.question,
+			Earlier:         []standards.TaskAssignedV1PayloadEarlierElem{},
+			LeaseExpiresAt:  task.leaseExpiresAt,
+			Limits:          limits,
+			QueuedAt:        task.queuedAt,
+			ResumeSessionID: task.resumeSessionID,
 		},
 	})
 }
@@ -256,10 +309,20 @@ func (s *Server) handleTaskUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.renewLease(w, message.Payload.TaskID, message.Payload.ClaimID, raw)
+	s.renewLease(w, message.Payload.TaskID, message.Payload.ClaimID, &updateReport{raw: raw, payload: message.Payload})
 }
 
-func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, update json.RawMessage) {
+// updateReport is a task.update the bench sent, raw and decoded.
+type updateReport struct {
+	raw     json.RawMessage
+	payload standards.TaskUpdateV1Payload
+}
+
+// renewLease renews the lease of the claimed task and answers it, applying the
+// update when there is one. As Mission Control does, it ignores an update whose
+// seq is no higher than the last it applied, whichever claim sent it: the seq
+// is never reset.
+func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, update *updateReport) {
 	s.tasks.mu.Lock()
 	defer s.tasks.mu.Unlock()
 
@@ -274,10 +337,25 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 	}
 
 	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
-	if update != nil {
-		s.tasks.updates = append(s.tasks.updates, update)
+	lease := dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested}
+	if update != nil && update.payload.Seq != nil {
+		if *update.payload.Seq <= task.lastSeq {
+			update = nil
+		} else {
+			task.lastSeq = *update.payload.Seq
+		}
 	}
-	writeJSON(w, dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested})
+	if update != nil {
+		s.tasks.updates = append(s.tasks.updates, update.raw)
+		if update.payload.State == "resumable" && task.kind == "chat" {
+			task.state = taskResumable
+			task.resumeSessionID = update.payload.SessionID
+			if task.chat.hasPending() {
+				task.state = taskQueued
+			}
+		}
+	}
+	writeJSON(w, lease)
 }
 
 func (s *Server) handleTaskResult(w http.ResponseWriter, r *http.Request) {

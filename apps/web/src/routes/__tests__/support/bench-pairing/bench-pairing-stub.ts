@@ -7,6 +7,7 @@ const approvalSchema = z.object({
   userCode: z.string(),
   benchId: z.string(),
   harnessUpdate: z.boolean().default(false),
+  tasks: z.boolean().default(false),
 });
 const decisionSchema = z.object({ userCode: z.string() });
 const keyRequestSchema = z
@@ -47,6 +48,7 @@ interface StubRequest {
   status: 'pending' | 'approved' | 'denied';
   benchId: string | null;
   harnessUpdate: boolean;
+  tasks: boolean;
 }
 
 /**
@@ -100,6 +102,7 @@ export class BenchPairingStub {
       status: 'pending',
       benchId: null,
       harnessUpdate: false,
+      tasks: false,
     });
     return {
       status: 200,
@@ -134,6 +137,7 @@ export class BenchPairingStub {
     request.status = 'approved';
     request.benchId = input.benchId;
     request.harnessUpdate = input.harnessUpdate;
+    request.tasks = input.tasks;
     return { status: 200, body: { success: true } };
   }
 
@@ -169,9 +173,12 @@ export class BenchPairingStub {
       body: {
         apiKey: `dash_dev_${randomUUID().replaceAll('-', '')}`,
         benchId: request.benchId,
-        scopes: request.harnessUpdate
-          ? ['heartbeat:write', 'telemetry:write', 'bench:harness-update']
-          : ['heartbeat:write', 'telemetry:write'],
+        scopes: [
+          'heartbeat:write',
+          'telemetry:write',
+          ...(request.harnessUpdate ? ['bench:harness-update'] : []),
+          ...(request.tasks ? ['bench:tasks'] : []),
+        ],
         rotated,
       },
     };

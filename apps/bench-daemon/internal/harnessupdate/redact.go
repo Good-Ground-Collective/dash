@@ -25,6 +25,12 @@ var (
 // or tab dropped, and trimmed to the last 4000 UTF-16 code units, the length
 // Dash counts, which hold the outcome.
 func Tail(output string) string {
+	return TailUnits(output, maxTailUnits)
+}
+
+// TailUnits is Tail trimmed to the last limit UTF-16 code units instead of
+// 4000, for a field Dash allows fewer in.
+func TailUnits(output string, limit int) string {
 	cleaned := strings.Map(func(r rune) rune {
 		if r == utf8.RuneError || (r < ' ' && r != '\n' && r != '\t') || r == 0x7f {
 			return -1
@@ -38,7 +44,7 @@ func Tail(output string) string {
 	cleaned = prefixedSecret.ReplaceAllString(cleaned, redacted)
 	cleaned = addressPassword.ReplaceAllString(cleaned, "://"+redacted+"@")
 
-	return lastUnits(strings.TrimSpace(cleaned), maxTailUnits)
+	return lastUnits(strings.TrimSpace(cleaned), min(limit, maxTailUnits))
 }
 
 // lastUnits keeps the end of text that fits in limit UTF-16 code units

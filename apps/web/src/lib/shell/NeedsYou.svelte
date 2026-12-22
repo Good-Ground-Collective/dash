@@ -9,6 +9,7 @@
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
   import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
+  import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
@@ -81,7 +82,12 @@
       {/snippet}
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content side="top" align="start" sideOffset={8}>
+      <Popover.Content
+        side={wideEnoughForSidebar.current ? 'right' : 'top'}
+        align={wideEnoughForSidebar.current ? 'end' : 'start'}
+        sideOffset={8}
+        collisionPadding={12}
+      >
         {#snippet child({ wrapperProps, props, open })}
           {#if open}
             <div {...wrapperProps} style:z-index="var(--z-popover)">
@@ -204,6 +210,19 @@
     margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
+  }
+
+  @media (width >= 73rem) {
+    .needs-you {
+      position: relative;
+      inset: auto;
+      z-index: auto;
+    }
+
+    .bubble {
+      justify-content: space-between;
+      width: 100%;
+    }
   }
 
   @media (width < 40rem) {

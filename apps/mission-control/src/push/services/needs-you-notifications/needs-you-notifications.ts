@@ -3,6 +3,7 @@ import {
   type NeedsYouOpenedData,
   needsYouOpenedDataSchema,
 } from '#src/push/contracts/needs-you-opened-data.ts';
+import { NeedsYouNotificationContext } from '#src/push/services/needs-you-notifications/needs-you-notification-context.ts';
 import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
 import type { PermissionNotificationAsk } from '#src/push/contracts/permission-notification-ask.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
@@ -40,6 +41,18 @@ export class NeedsYouNotifications {
       questionId: permission?.questionId,
     });
 
+    return {
+      ...NeedsYouNotifications.worded({ item, permission, url }),
+      ...NeedsYouNotificationContext.of({ item, permission }),
+    };
+  }
+
+  private static worded(props: {
+    item: NeedsYouOpenedData | null;
+    permission: PermissionNotificationAsk | null;
+    url: string;
+  }): PushNotification {
+    const { item, permission, url } = props;
     if (item !== null && permission !== null) {
       return NeedsYouNotifications.permissionAsked({ item, permission, url });
     }

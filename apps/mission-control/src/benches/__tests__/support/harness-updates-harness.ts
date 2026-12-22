@@ -101,7 +101,10 @@ export class HarnessUpdatesHarness {
     if (props.harnessUpdate) {
       await this.accounts.repository.updateScopes({
         id: created.serviceAccount.id,
-        scopes: apiKeyScopes.forPairedBench({ harnessUpdate: true }),
+        scopes: apiKeyScopes.forPairedBench({
+          harnessUpdate: true,
+          tasks: false,
+        }),
       });
       const reissued = await this.accounts.auth.serviceAccounts.issueKey({
         context: await this.accounts.auth.identity.auth.$context,

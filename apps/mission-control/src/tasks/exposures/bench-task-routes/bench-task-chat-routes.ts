@@ -1,0 +1,153 @@
+import { z } from 'zod';
+
+import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import { benchTaskParamsSchema } from '#src/tasks/contracts/bench-task-routes.ts';
+import {
+  benchChatAckBodySchema,
+  benchChatDeltaBodySchema,
+  benchChatMessagesQuerySchema,
+  benchChatMessagesSchema,
+  benchChatTranscriptBodySchema,
+} from '#src/tasks/contracts/task-chat-routes.ts';
+import { AuthorizedBench } from '#src/tasks/exposures/bench-task-routes/authorized-bench.ts';
+import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
+
+const benchTaskChatRoutesPropsSchema = z.object({
+  authentication: z.custom<AgentAuthentication>(),
+  chat: z.custom<BenchTaskChat>(),
+});
+
+/**
+ * The chat routes under `/api/benches/:benchId/tasks/:taskId`, for the key of the bench that holds the chat with `bench:tasks`. The bench reads the owner's messages and acknowledges them once it has handed them to the agent, stores the agent's finished lines, and streams the text it is writing. Each call names the claim, so a bench that lost its lease gets 409 `TASK_LEASE_LOST`, and a task that is not a chat gets 409 `TASK_NOT_CHAT`.
+ */
+export class BenchTaskChatRoutes {
+  private readonly authentication: AgentAuthentication;
+  private readonly chat: BenchTaskChat;
+
+  constructor(props: z.input<typeof benchTaskChatRoutesPropsSchema>) {
+    const parsed = benchTaskChatRoutesPropsSchema.parse(props);
+    this.authentication = parsed.authentication;
+    this.chat = parsed.chat;
+  }
+
+  register(app: ZodFastifyInstance): void {
+    this.registerMessages(app);
+    this.registerTranscript(app);
+  }
+
+  private registerMessages(app: ZodFastifyInstance): void {
+    app.get(
+      '/api/benches/:benchId/tasks/:taskId/messages',
+      {
+        onRequest: this.authentication.require('bench:tasks'),
+        schema: {
+          params: benchTaskParamsSchema,
+          querystring: benchChatMessagesQuerySchema,
+          response: { 200: benchChatMessagesSchema },
+        },
+      },
+      async (request) => {
+        const { messages, interrupt } = await this.chat.pending({
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
+          taskId: request.params.taskId,
+          claimId: request.query.claimId,
+        });
+        return {
+          messages: messages.map((message) => ({
+            id: message.id,
+            seq: message.seq,
+            text: message.text,
+            imageIds: message.imageIds,
+            createdAt: message.createdAt.toISOString(),
+          })),
+          interrupt,
+        };
+      },
+    );
+
+    app.post(
+      '/api/benches/:benchId/tasks/:taskId/messages/ack',
+      {
+        config: RouteWrites.machine(
+          'A bench daemon acknowledges the owner messages it handed to a chat with a bench:tasks API key.',
+        ),
+        onRequest: this.authentication.require('bench:tasks'),
+        schema: {
+          params: benchTaskParamsSchema,
+          body: benchChatAckBodySchema,
+        },
+      },
+      async (request, reply) => {
+        await this.chat.acknowledge({
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
+          taskId: request.params.taskId,
+          claimId: request.body.claimId,
+          messageIds: request.body.messageIds,
+        });
+        return reply.code(204).send();
+      },
+    );
+  }
+
+  private registerTranscript(app: ZodFastifyInstance): void {
+    app.post(
+      '/api/benches/:benchId/tasks/:taskId/transcript',
+      {
+        config: RouteWrites.machine(
+          "A bench daemon stores a chat's finished lines with a bench:tasks API key.",
+        ),
+        onRequest: this.authentication.require('bench:tasks'),
+        schema: {
+          params: benchTaskParamsSchema,
+          body: benchChatTranscriptBodySchema,
+        },
+      },
+      async (request, reply) => {
+        await this.chat.storeEntries({
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
+          taskId: request.params.taskId,
+          claimId: request.body.claimId,
+          entries: request.body.entries,
+        });
+        return reply.code(204).send();
+      },
+    );
+
+    app.post(
+      '/api/benches/:benchId/tasks/:taskId/deltas',
+      {
+        config: RouteWrites.machine(
+          'A bench daemon streams the text a chat agent is writing with a bench:tasks API key.',
+        ),
+        onRequest: this.authentication.require('bench:tasks'),
+        schema: {
+          params: benchTaskParamsSchema,
+          body: benchChatDeltaBodySchema,
+        },
+      },
+      async (request, reply) => {
+        await this.chat.publishDelta({
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
+          taskId: request.params.taskId,
+          claimId: request.body.claimId,
+          text: request.body.text,
+        });
+        return reply.code(204).send();
+      },
+    );
+  }
+}

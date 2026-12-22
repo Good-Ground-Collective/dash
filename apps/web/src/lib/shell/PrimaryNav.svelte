@@ -73,6 +73,21 @@
     cursor: default;
   }
 
+  @media (width >= 73rem) {
+    .primary-nav {
+      overflow: hidden auto;
+      scrollbar-width: thin;
+    }
+
+    ul {
+      flex-direction: column;
+    }
+
+    .nav-link {
+      display: flex;
+    }
+  }
+
   @media (width < 40rem) {
     .primary-nav {
       mask-image: linear-gradient(

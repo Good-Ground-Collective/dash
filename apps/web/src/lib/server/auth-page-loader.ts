@@ -1,6 +1,7 @@
 import { redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
+  type DeviceTokenReads,
   HttpMissionControl,
   missionControlBaseUrlSchema,
   type Passkey,
@@ -11,6 +12,7 @@ import {
   viewerSchema,
 } from '#lib/api/mission-control.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
+import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
 import type { ServiceAccount } from '#lib/api/service-account-contracts.ts';
 
 export const authPageLoaderPropsSchema = z.object({
@@ -42,10 +44,11 @@ export interface SignInPageData {
   returnTo: string;
 }
 
-export interface SettingsPageData {
-  viewer: Viewer;
+export interface SecurityPageData {
   /** `null` when Mission Control couldn't list them. */
   passkeys: Passkey[] | null;
+  /** `null` when Mission Control couldn't list them. */
+  devices: DeviceToken[] | null;
 }
 
 export interface SecondPasskeyPageData {
@@ -80,7 +83,8 @@ export interface AuthPageLoader {
   ) => Promise<SecondPasskeyPageData>;
   /** `/pair`, for a signed-in person approving a bench that asked to pair. */
   readonly pair: (event: AddressedPageLoadEvent) => Promise<PairPageData>;
-  readonly settings: (event: AuthPageLoadEvent) => Promise<SettingsPageData>;
+  /** `/settings/security`: the passkeys and the phones signed in. */
+  readonly security: (event: AuthPageLoadEvent) => Promise<SecurityPageData>;
   readonly serviceAccounts: (
     event: AuthPageLoadEvent,
   ) => Promise<ServiceAccountsPageData>;
@@ -151,12 +155,15 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
     }
   };
 
-  readonly settings = async (
+  readonly security = async (
     event: AuthPageLoadEvent,
-  ): Promise<SettingsPageData> => {
-    const viewer = await this.viewer(event);
-    if (viewer === null) redirect(303, '/sign-in');
-    return { viewer, passkeys: await this.passkeys(event) };
+  ): Promise<SecurityPageData> => {
+    if ((await this.viewer(event)) === null) redirect(303, '/sign-in');
+    const [passkeys, devices] = await Promise.all([
+      this.passkeys(event),
+      this.devices(event),
+    ]);
+    return { passkeys, devices };
   };
 
   readonly serviceAccounts = async (
@@ -186,6 +193,17 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
     }
   }
 
+  private async devices(
+    event: AuthPageLoadEvent,
+  ): Promise<DeviceToken[] | null> {
+    try {
+      return await this.reads(event).listDeviceTokens();
+    } catch (error) {
+      console.warn(`Mission Control did not list devices: ${String(error)}`);
+      return null;
+    }
+  }
+
   private async viewer(event: AuthPageLoadEvent): Promise<Viewer | null> {
     return shellDataSchema.parse(await event.parent()).viewer;
   }
@@ -201,7 +219,9 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
     }
   }
 
-  private reads(event: AuthPageLoadEvent): PasskeyReads & ServiceAccountReads {
+  private reads(
+    event: AuthPageLoadEvent,
+  ): PasskeyReads & ServiceAccountReads & DeviceTokenReads {
     return new HttpMissionControl({
       baseUrl: this.apiBaseUrl,
       fetch: event.fetch,

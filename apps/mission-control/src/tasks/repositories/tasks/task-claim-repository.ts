@@ -1,9 +1,10 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type {
+  TaskClaimProps,
   TaskClaimResult,
   TaskFinishProps,
   TaskFinishResult,
@@ -23,21 +24,17 @@ const drizzleTaskClaimRepositoryPropsSchema = z.object({
  * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
  */
 export interface TaskClaimRepository {
-  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. */
-  claim(props: {
-    benchId: string;
-    taskId: string;
-    now: Date;
-  }): Promise<TaskClaimResult>;
+  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. A chat is also `unavailable` when `chat` is `false`. A `resumable` chat holds no slot. */
+  claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
   renew(props: {
     taskId: string;
     claimId: string;
     now: Date;
   }): Promise<TaskLeaseResult>;
-  /** Records a reported state and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. Changes nothing when the claim is not the task's. */
+  /** Records a reported state, notes the bench made progress and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer held: it keeps its session and takes no slot. Changes nothing when the claim is not the task's. */
   applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
-  /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's. */
+  /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s. */
   finish(props: TaskFinishProps): Promise<TaskFinishResult>;
 }
 
@@ -51,11 +48,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
     this.database = drizzleTaskClaimRepositoryPropsSchema.parse(props).database;
   }
 
-  async claim(props: {
-    benchId: string;
-    taskId: string;
-    now: Date;
-  }): Promise<TaskClaimResult> {
+  async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
     return this.database.orm.transaction(async (transaction) => {
       const [bench] = await transaction
         .select({ id: serviceProfileTable.principalId })
@@ -74,6 +67,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
             eq(taskTable.id, props.taskId),
             eq(taskTable.state, 'queued'),
             eq(taskTable.serviceProfileId, props.benchId),
+            props.chat === false ? ne(taskTable.kind, 'chat') : undefined,
           ),
         )
         .for('update', { skipLocked: true });
@@ -101,6 +95,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           claimId: crypto.randomUUID(),
           claimedAt: props.now,
           startedAt: props.now,
+          lastProgressAt: props.now,
           leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         })
         .where(eq(taskTable.id, props.taskId))
@@ -151,7 +146,9 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
             props.state === 'waiting_on_you'
               ? (props.questionId ?? null)
               : null,
+          resumableAt: props.state === 'resumable' ? props.now : null,
           lastSeq: props.seq ?? seen,
+          lastProgressAt: props.now,
           leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         })
         .where(eq(taskTable.id, props.taskId))
@@ -169,6 +166,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           and(
             eq(taskTable.id, props.taskId),
             eq(taskTable.claimId, props.claimId),
+            eq(taskTable.serviceProfileId, props.benchId),
           ),
         )
         .for('update');
@@ -176,7 +174,11 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         return { kind: 'lease_lost' };
       }
       if (!heldTaskStates.some((state) => state === current.state)) {
-        return { kind: 'ended', task: TaskRows.task(current) };
+        return {
+          kind: 'ended',
+          task: TaskRows.task(current),
+          transitioned: false,
+        };
       }
 
       const [row] = await transaction
@@ -197,12 +199,17 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           answer: props.answer ?? null,
           costUsd: props.costUsd ?? null,
           numTurns: props.numTurns ?? null,
+          sessionId: props.sessionId ?? current.sessionId,
           questionId: null,
           leaseExpiresAt: null,
         })
         .where(eq(taskTable.id, props.taskId))
         .returning();
-      return { kind: 'ended', task: TaskRows.task(row ?? current) };
+      return {
+        kind: 'ended',
+        task: TaskRows.task(row ?? current),
+        transitioned: true,
+      };
     });
   }
 

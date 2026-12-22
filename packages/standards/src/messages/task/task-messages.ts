@@ -6,7 +6,7 @@ import { taskFields as fields } from '#src/messages/task/task-fields.js';
 /** Dash hands a bench the task it claimed, with the thread's earlier turns and its limits. */
 export const taskAssigned = new MessageDefinition({
   kind: 'task.assigned',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     taskId: fields.taskId,
     claimId: fields.claimId,
@@ -21,13 +21,14 @@ export const taskAssigned = new MessageDefinition({
     leaseExpiresAt: fields.leaseExpiresAt,
     limits: fields.limits,
     queuedAt: fields.queuedAt,
+    resumeSessionId: fields.resumeSessionId,
   }),
 });
 
 /** A bench reports a state change. Each one renews the lease. */
 export const taskUpdate = new MessageDefinition({
   kind: 'task.update',
-  version: '1.0',
+  version: '1.1',
   payload: z.object({
     taskId: fields.taskId,
     claimId: fields.claimId,

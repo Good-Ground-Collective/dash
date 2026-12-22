@@ -12,6 +12,10 @@ import type { ArtifactUploads } from '#src/artifacts/services/artifact-uploads/a
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import {
+  RawBodyScope,
+  rawBodySchema,
+} from '#src/platform/exposures/http/raw-body-scope.ts';
 
 const artifactUploadRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -20,9 +24,6 @@ const artifactUploadRoutesPropsSchema = z.object({
 
 const uploadBodyLimitBytes =
   artifactContentMaxBytes + artifactUploadHeadroomBytes;
-
-/** A request without a body reaches the handler without one, and fails the hash check. */
-const rawBodySchema = z.instanceof(Buffer).catch(Buffer.alloc(0));
 
 /**
  * `PUT /api/agents/:reporterName/artifacts/:sha256`, for a service account key with `heartbeat:write`: a
@@ -45,16 +46,13 @@ export class ArtifactUploadRoutes {
 
   /** Registers the routes in their own scope, whose only body parser keeps the bytes as a `Buffer`. */
   register(app: ZodFastifyInstance): void {
-    void app.register(async (scope) => {
-      scope.removeAllContentTypeParsers();
-      scope.addContentTypeParser(
-        'application/octet-stream',
-        { parseAs: 'buffer', bodyLimit: uploadBodyLimitBytes },
-        (_request, body, done) => {
-          done(null, body);
-        },
-      );
-      this.route(scope);
+    RawBodyScope.register({
+      app,
+      contentType: 'application/octet-stream',
+      bodyLimitBytes: uploadBodyLimitBytes,
+      routes: (scope) => {
+        this.route(scope);
+      },
     });
   }
 

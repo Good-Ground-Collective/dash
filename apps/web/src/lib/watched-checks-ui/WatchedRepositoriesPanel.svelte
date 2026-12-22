@@ -250,8 +250,11 @@
     font-weight: var(--font-weight-medium);
   }
 
+  .name:has(+ .custom) {
+    margin-right: var(--space-2);
+  }
+
   .custom {
-    margin-left: var(--space-2);
     padding: 1px var(--space-2);
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-pill);
@@ -342,6 +345,17 @@
   .auth-button.edit {
     min-height: var(--touch-target);
     min-width: var(--touch-target);
+  }
+
+  @media (width >= 73rem) {
+    /** Keeps room for the name columns, which the longer watched state would otherwise squeeze until names break. */
+    .repo {
+      width: 30%;
+    }
+
+    .watching {
+      width: 25%;
+    }
   }
 
   @media (width < 45rem) {

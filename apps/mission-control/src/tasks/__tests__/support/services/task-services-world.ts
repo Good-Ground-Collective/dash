@@ -1,0 +1,254 @@
+import { vi } from 'vitest';
+import { z } from 'zod';
+
+import { ChatCapableBenches } from '#src/tasks/__tests__/support/chat/chat-capable-benches.ts';
+import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
+import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
+import { RecordedTaskChatEvents } from '#src/tasks/__tests__/support/services/recorded-task-chat-events.ts';
+import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
+import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
+import {
+  taskEpoch,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-image.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
+import {
+  type BenchTaskQueue,
+  LeasedBenchTaskQueue,
+} from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
+import {
+  type BenchTaskChat,
+  FencedBenchTaskChat,
+} from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
+import {
+  type OwnedTaskChats,
+  StoredOwnedTaskChats,
+} from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
+import { SessionTaskQuestions } from '#src/tasks/chat/services/task-questions/task-questions.ts';
+import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
+import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import {
+  StoredOwnedTaskSettings,
+  type OwnedTaskSettings,
+} from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
+import {
+  OwnedTaskQueue,
+  type TaskQueue,
+} from '#src/tasks/services/task-queue/task-queue.ts';
+import {
+  EndingTaskSweep,
+  type TaskSweep,
+} from '#src/tasks/services/task-sweep/task-sweep.ts';
+
+const taskServicesWorldPropsSchema = z.object({
+  unpairedBenches: z.custom<ReadonlySet<string>>().optional(),
+});
+
+/** The task services over the in-memory repositories, a `Date` that `startClock()` fakes from `taskEpoch` until the test calls `vi.useRealTimers()`, and a listener that records what it hears. */
+export class TaskServicesWorld {
+  readonly world = new InMemoryTaskWorld();
+  readonly clock = {
+    now: (): Date => new Date(),
+    advance: (milliseconds: number): void => {
+      vi.advanceTimersByTime(milliseconds);
+    },
+  };
+  readonly heard = new RecordedTaskChanges();
+  readonly changes = new ListenedTaskChanges();
+  readonly chatEvents = new RecordedTaskChatEvents();
+  /** The questions agents asked, which a chat shows while they are open. */
+  readonly questions = new InMemoryAgentQuestions();
+  readonly queue: TaskQueue;
+  readonly settings: OwnedTaskSettings;
+  readonly benchQueue: BenchTaskQueue;
+  readonly chats: OwnedTaskChats;
+  readonly benchChat: BenchTaskChat;
+  readonly sweep: TaskSweep;
+  /** The bench accounts the services look up, with a record of each lookup. */
+  readonly principals: TaskBenchPrincipals;
+  /** The benches whose daemon reports chat. None does until a test allows it. */
+  readonly chatBenches = new ChatCapableBenches();
+  /** The images Ada sends, and the object store that keeps them. */
+  readonly images = new InMemoryTaskImageServices({ world: this.world });
+
+  constructor(props: z.input<typeof taskServicesWorldPropsSchema> = {}) {
+    const parsed = taskServicesWorldPropsSchema.parse(props);
+    const principals = new TaskBenchPrincipals({
+      unpaired: parsed.unpairedBenches,
+    });
+    this.principals = principals;
+    const { changes } = this;
+    changes.listen(this.heard);
+    const { threads, tasks, settings, benchSettings } = this.world;
+    const announcements = new ThreadedTaskAnnouncements({ threads, changes });
+
+    const benches = new PrincipalOwnedTaskBenches({ principals, settings });
+    this.settings = new StoredOwnedTaskSettings({
+      benches,
+      settings,
+      benchSettings,
+    });
+    this.queue = new OwnedTaskQueue({
+      benches,
+      threads,
+      tasks,
+      announcements,
+      objectives: new StoredObjectiveLinks({
+        objectives: new InMemoryObjectiveLinks({
+          visibleTo: () => taskIds.ada,
+        }),
+      }),
+      chatSupport: this.chatBenches,
+    });
+    this.benchQueue = new LeasedBenchTaskQueue({
+      tasks,
+      benchSettings,
+      announcements,
+      messages: this.world.chatMessages,
+      chatTasks: this.world.chatTasks,
+      chatSupport: this.chatBenches,
+    });
+    this.chats = new StoredOwnedTaskChats({
+      tasks,
+      chatTasks: this.world.chatTasks,
+      transcript: this.world.transcript,
+      messages: this.world.chatMessages,
+      announcements,
+      events: this.chatEvents,
+      questions: new SessionTaskQuestions({ questions: this.questions }),
+      images: this.images.owned,
+    });
+    this.benchChat = new FencedBenchTaskChat({
+      tasks,
+      chatTasks: this.world.chatTasks,
+      messages: this.world.chatMessages,
+      transcript: this.world.transcript,
+      events: this.chatEvents,
+    });
+    this.sweep = new EndingTaskSweep({
+      tasks,
+      chatTasks: this.world.chatTasks,
+      principals,
+      announcements,
+    });
+  }
+
+  /** Fakes `Date` from `taskEpoch`; the test restores it with `vi.useRealTimers()` in an `afterEach`. */
+  startClock(): void {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(taskEpoch);
+  }
+
+  /** Ada asks her desk bench a question, in a new thread or as a follow-up in `threadId`, and answers the task as queued. */
+  async asked(
+    props: { question?: string; threadId?: string | undefined } = {},
+  ): Promise<Task> {
+    const question = props.question ?? 'Which queue suits a long run?';
+    const request = {
+      ownerUserId: taskIds.ada,
+      question,
+      benchId: taskIds.deskBench,
+    };
+    if (props.threadId === undefined) {
+      return (await this.queue.create(request)).task;
+    }
+    return this.queue.followUp({ ...request, threadId: props.threadId });
+  }
+
+  /** Ada starts a chat on the desk bench, which reports chat. */
+  async chatAsked(props: { question?: string } = {}): Promise<Task> {
+    this.chatBenches.allow(taskIds.deskBench);
+    const { task } = await this.queue.create({
+      ownerUserId: taskIds.ada,
+      kind: 'chat',
+      question: props.question ?? 'Can you look at the build?',
+      benchId: taskIds.deskBench,
+    });
+    return task;
+  }
+
+  /** Ada starts a chat on the desk bench and the bench claims it. */
+  async chatClaimed(
+    props: { question?: string } = {},
+  ): Promise<{ task: Task; claimId: string }> {
+    const task = await this.chatAsked(props);
+    const { payload } = await this.benchQueue.claim({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+    });
+    return { task, claimId: payload.claimId };
+  }
+
+  /** Ada says `text` in the chat. */
+  async said(taskId: string, text: string, imageIds: string[] = []) {
+    return this.chats.send({
+      ownerUserId: taskIds.ada,
+      taskId,
+      text,
+      imageIds,
+    });
+  }
+
+  /** Ada uploads a new image for the chat and answers its id. */
+  async uploaded(taskId: string, shade = 0): Promise<string> {
+    const result = await this.upload(
+      taskId,
+      await TaskImageFixtures.png(shade),
+    );
+    if (result.outcome === 'refused') {
+      throw new TypeError(result.message);
+    }
+    return result.image.sha256;
+  }
+
+  /** Ada sends `body` for the chat, named by its own digest. */
+  async upload(taskId: string, body: Buffer): Promise<TaskImageUploadResult> {
+    return this.images.owned.upload({
+      ownerUserId: taskIds.ada,
+      taskId,
+      sha256: TaskImageFixtures.sha256(body),
+      body,
+    });
+  }
+
+  /** The desk bench claims a new task of Ada's. */
+  async claimed(
+    props: { question?: string; threadId?: string | undefined } = {},
+  ): Promise<{ task: Task; claimId: string }> {
+    const task = await this.asked(props);
+    const { payload } = await this.benchQueue.claim({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+    });
+    return { task, claimId: payload.claimId };
+  }
+
+  /** The desk bench claims a new task of Ada's and ends it as `outcome`. */
+  async ended(props: {
+    outcome: 'done' | 'failed';
+    question?: string;
+    threadId?: string | undefined;
+    answer?: string;
+  }): Promise<Task> {
+    const { task, claimId } = await this.claimed(props);
+    return this.benchQueue.finish({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      outcome: props.outcome,
+      ...(props.outcome === 'failed'
+        ? { failure: { code: 'runner_error', message: 'It crashed' } }
+        : { answer: props.answer ?? 'An answer.' }),
+    });
+  }
+
+  async stored(taskId: string): Promise<Task | null> {
+    return this.world.tasks.find(taskIds.ada, taskId);
+  }
+}

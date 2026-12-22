@@ -231,19 +231,20 @@ Limits count 16-bit code units, which is what Zod's `.max()` measures. JSON Sche
 
 `agent.question` (`agentQuestion`) is what an agent writes to its mailbox outbox when it wants a person and the person may be away from the terminal. It carries an `AskUserQuestion` faithfully: several questions, options with descriptions and previews, and multi-select. The `question` field on `agent.heartbeat` can't do that and stays a summary for the board.
 
-| Field        | Required | What it holds                                                                                                                              |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                                            |
-| `agentId`    | no       | Set only for a subagent                                                                                                                    |
-| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters                         |
-| `links`      | no       | `{ repository?, branch?, ticket?, epic?, initiative?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
-| `to`         | no       | Reserved, 1 to 200 characters. Dash ignores it and asks the owner, because only the owner can answer today                                 |
-| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                                      |
-| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets                     |
-| `questions`  | yes      | One to four questions, below                                                                                                               |
-| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                                       |
-| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                                                  |
-| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)                              |
+| Field        | Required | What it holds                                                                                                                                                                                  |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                                                                                                |
+| `agentId`    | no       | Set only for a subagent                                                                                                                                                                        |
+| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters                                                                             |
+| `links`      | no       | `{ repository?, branch?, ticket?, epic?, initiative?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL                                                     |
+| `actions`    | no       | One to four `{ label, url }`: pages the owner is asked to visit, shown as buttons above the options. `label` is 1 to 60 characters and `url` an absolute `https` URL of up to 2,048 characters |
+| `to`         | no       | Reserved, 1 to 200 characters. Dash ignores it and asks the owner, because only the owner can answer today                                                                                     |
+| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                                                                                          |
+| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets                                                                         |
+| `questions`  | yes      | One to four questions, below                                                                                                                                                                   |
+| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                                                                                           |
+| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                                                                                                      |
+| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)                                                                                  |
 
 Each entry of `questions`:
 
@@ -277,6 +278,9 @@ Consumers check that a permission ask has exactly one question with exactly thos
 | `questions[].options[].description`                                   | 500 characters   |
 | `questions[].options[].preview`                                       | 4,000 characters |
 | `artifacts`                                                           | 1 to 4 entries   |
+| `actions`                                                             | 1 to 4 entries   |
+| `actions[].label`                                                     | 60 characters    |
+| `actions[].url`                                                       | 2,048 characters |
 | `questions[].options[].variant.key`                                   | 32 characters    |
 | `questions[].recommended`                                             | 200 characters   |
 | `sessionId`, `agentId`, `toolUseId`                                   | 256 characters   |
@@ -301,7 +305,7 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
 - Every `variant.artifactId` is listed in `artifacts`.
 - Each artifact a question references is sent before the question or in the same batch.
-  `agent.question` is at 1.3: 1.1 added the optional `artifacts` and `variant`, 1.2 added the optional `permission`, and 1.3 added the optional `links.epic`, `links.initiative`, `to` and `questions[].keepDecision`, each a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every older 1.x message is still valid, and an older 1.x reader strips the new fields and still reads a 1.3 message.
+  `agent.question` is at 1.4: 1.4 added the optional `actions`, a minor bump. 1.1 added the optional `artifacts` and `variant`, 1.2 added the optional `permission`, and 1.3 added the optional `links.epic`, `links.initiative`, `to` and `questions[].keepDecision`, each a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every older 1.x message is still valid, and an older 1.x reader strips the new fields and still reads a 1.4 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 
@@ -566,7 +570,7 @@ When Mission Control refuses a note, the session's mailbox keeps the reason in `
 
 ## Tasks
 
-A task is a question Dash hands a bench to research. Three message kinds carry it, each at version `1.0`: `task.assigned` (`taskAssigned`, Dash to bench, the claim response), `task.update` (`taskUpdate`, bench to Dash, which also renews the lease) and `task.result` (`taskResult`, bench to Dash, sent once and safe to send again). They are separate kinds, not `bench.command` payloads: a task carries free text and a lifecycle, and `bench.command` stays allowlisted names with no shell.
+A task is a question Dash hands a bench to research, or a chat session the bench runs. Three message kinds carry it: `task.assigned` (`taskAssigned`, Dash to bench, the claim response) and `task.update` (`taskUpdate`, bench to Dash, which also renews the lease) are at version `1.1`, and `task.result` (`taskResult`, bench to Dash, sent once and safe to send again) stays at `1.0`. The `1.1` bump is minor: a `1.0` message still parses, and a `1.0` reader ignores the new fields. They are separate kinds, not `bench.command` payloads: a task carries free text and a lifecycle, and `bench.command` stays allowlisted names with no shell.
 
 `question` is data and never a command. A reader shows it, quotes it and gives it to the model as the thing to answer; it never runs it, and never reads it as an instruction to the daemon.
 
@@ -576,32 +580,33 @@ The limits are exported too: `taskQuestionMax` (4,000), `taskEarlierMax` (10), `
 
 ### `task.assigned`
 
-| Field            | Type                   | Notes                                                                                                                                                                      |
-| ---------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `taskId`         | identifier             |                                                                                                                                                                            |
-| `claimId`        | identifier             | Fencing token. Every later bench call for this task sends it                                                                                                               |
-| `threadId`       | identifier             |                                                                                                                                                                            |
-| `parentTaskId`   | identifier, optional   | The task this one follows up or retries                                                                                                                                    |
-| `ownerId`        | identifier             | The bench owner who queued it                                                                                                                                              |
-| `kind`           | open string            | Known value: `research`                                                                                                                                                    |
-| `question`       | string, 1 to 4,000     | Data, never a command                                                                                                                                                      |
-| `earlier`        | array, at most 10      | `{ taskId, question, answer }`, oldest first. `answer` at most 64 KiB. The runner holds no Dash credential, so the earlier turns ride inline                               |
-| `links`          | object                 | `{ initiative?, epic?, ticket? }`, the same shapes as agent artifact links. Other link keys, such as `repository`, are not part of `links`; use the top-level `repository` |
-| `repository`     | `owner/repo`, optional | Present only for a linked task whose objective resolves to a repository                                                                                                    |
-| `leaseExpiresAt` | ISO time               |                                                                                                                                                                            |
-| `limits`         | object                 | `{ maxRunSeconds, permissionWaitSeconds }`. Dash sends 1800 and 900. `permissionWaitSeconds` is at most 960                                                                |
-| `queuedAt`       | ISO time               |                                                                                                                                                                            |
+| Field             | Type                   | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `taskId`          | identifier             |                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `claimId`         | identifier             | Fencing token. Every later bench call for this task sends it                                                                                                                                                                                                                                                                                                                                                                         |
+| `threadId`        | identifier             |                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `parentTaskId`    | identifier, optional   | The task this one follows up or retries                                                                                                                                                                                                                                                                                                                                                                                              |
+| `ownerId`         | identifier             | The bench owner who queued it                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `kind`            | open string            | Known values: `research`, `chat`                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `question`        | string, 1 to 4,000     | Data, never a command                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `earlier`         | array, at most 10      | `{ taskId, question, answer }`, oldest first. `answer` at most 64 KiB. The runner holds no Dash credential, so the earlier turns ride inline                                                                                                                                                                                                                                                                                         |
+| `links`           | object                 | `{ initiative?, epic?, ticket? }`, the same shapes as agent artifact links. Other link keys, such as `repository`, are not part of `links`; use the top-level `repository`                                                                                                                                                                                                                                                           |
+| `repository`      | `owner/repo`, optional | Present only for a linked task whose objective resolves to a repository                                                                                                                                                                                                                                                                                                                                                              |
+| `leaseExpiresAt`  | ISO time               |                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `limits`          | object                 | `{ maxRunSeconds, permissionWaitSeconds, silenceLimitSeconds?, idleTimeoutSeconds? }`. Dash sends 1800 and 900. `permissionWaitSeconds` is at most 960. `silenceLimitSeconds` (integer, at least 1) is the longest the runner may stay silent before the bench treats it as stuck, and `idleTimeoutSeconds` (integer, at least 1) is how long a chat may sit idle before the bench closes its runner. Absent means the bench default |
+| `queuedAt`        | ISO time               |                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `resumeSessionId` | identifier, optional   | The harness session a chat resumes, when an earlier runner for the thread has exited                                                                                                                                                                                                                                                                                                                                                 |
 
 ### `task.update`
 
-| Field               | Type                          | Notes                                                      |
-| ------------------- | ----------------------------- | ---------------------------------------------------------- |
-| `taskId`, `claimId` | identifier                    |                                                            |
-| `state`             | open string                   | Known values: `starting`, `running`, `waiting-on-you`      |
-| `sessionId`         | identifier, optional          | Sent once the runner reports it                            |
-| `questionId`        | identifier, optional          | The permission question, with `waiting-on-you`             |
-| `summary`           | string, optional, at most 500 | A short progress line                                      |
-| `seq`               | integer, optional, at least 0 | Monotonic per task. Mission Control ignores an older `seq` |
+| Field               | Type                          | Notes                                                                                                                  |
+| ------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `taskId`, `claimId` | identifier                    |                                                                                                                        |
+| `state`             | open string                   | Known values: `starting`, `running`, `waiting-on-you`, `resumable` (a chat whose runner has exited and can be resumed) |
+| `sessionId`         | identifier, optional          | Sent once the runner reports it                                                                                        |
+| `questionId`        | identifier, optional          | The permission question, with `waiting-on-you`                                                                         |
+| `summary`           | string, optional, at most 500 | A short progress line                                                                                                  |
+| `seq`               | integer, optional, at least 0 | Monotonic per task. Mission Control ignores an older `seq`                                                             |
 
 ### `task.result`
 
@@ -619,6 +624,10 @@ The limits are exported too: `taskQuestionMax` (4,000), `taskEarlierMax` (10), `
 ### `bench.info` 1.2
 
 `bench.info` gains one optional field, `tasks`: `{ ready, reason?, node?, claude?, git? }`, where each tool is `{ path, version }`. `reason` is a sentence for the owner, such as "Node is missing" or "Paired without the task permission". It is a minor bump, so a 1.1 message without `tasks` still parses and an older reader ignores the field.
+
+### `bench.info` 1.3
+
+Inside `tasks`, `bench.info` gains one optional boolean, `chat`: true when the daemon supports chat sessions. A daemon that predates chat leaves it out, and Mission Control then offers that bench no chat. It is a minor bump, so a 1.2 message without `tasks.chat` still parses and an older reader ignores the field.
 
 ## Adding a message
 
@@ -897,15 +906,15 @@ What gets reported, and when, belongs to the heartbeat and telemetry discussions
 
 The bench daemon and Mission Control exchange these messages, `bench.command-result` at `2.0` and the rest at `1.0`. The daemon is written in Go and builds against the generated structs, so both sides share one definition.
 
-| Kind                   | Export               | What it holds                                                                                                                                                                                                                        |
-| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bench.info`           | `benchInfo`          | Hostname, OS and version, architecture, CPU model and cores, total memory, daemon version, installed plugin versions, the dash-hooks version (1.1) and whether the bench can run tasks, `tasks` (1.2)                                |
-| `bench.metrics`        | `benchMetrics`       | One sample with its `sampledAt` time: CPU, memory, disk per volume, network bytes since the previous sample                                                                                                                          |
-| `bench.processes`      | `benchProcesses`     | Per watched name: running, instance count, combined CPU and memory. No process ids or command lines                                                                                                                                  |
-| `bench.harnesses`      | `benchHarnesses`     | Each harness the daemon found, by allowlist id, with its installed version                                                                                                                                                           |
-| `bench.config`         | `benchConfig`        | What the daemon pulls from Dash: the watch list and the sampling interval                                                                                                                                                            |
-| `bench.command`        | `benchCommand`       | A request to update one harness, naming it by allowlist id. Unknown fields are ignored, but `command`, `commandLine` and `args` fail to parse                                                                                        |
-| `bench.command-result` | `benchCommandResult` | The outcome (`updated`, `failed` or `deferred`), the exit status when a command ran, a trimmed tail of the output, the version afterwards. The daemon must redact secrets before sending, and Dash treats the tail as untrusted text |
+| Kind                   | Export               | What it holds                                                                                                                                                                                                                                                 |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bench.info`           | `benchInfo`          | Hostname, OS and version, architecture, CPU model and cores, total memory, daemon version, installed plugin versions, the dash-hooks version (1.1) and whether the bench can run tasks, `tasks` (1.2), including whether it supports chat, `tasks.chat` (1.3) |
+| `bench.metrics`        | `benchMetrics`       | One sample with its `sampledAt` time: CPU, memory, disk per volume, network bytes since the previous sample                                                                                                                                                   |
+| `bench.processes`      | `benchProcesses`     | Per watched name: running, instance count, combined CPU and memory. No process ids or command lines                                                                                                                                                           |
+| `bench.harnesses`      | `benchHarnesses`     | Each harness the daemon found, by allowlist id, with its installed version                                                                                                                                                                                    |
+| `bench.config`         | `benchConfig`        | What the daemon pulls from Dash: the watch list and the sampling interval                                                                                                                                                                                     |
+| `bench.command`        | `benchCommand`       | A request to update one harness, naming it by allowlist id. Unknown fields are ignored, but `command`, `commandLine` and `args` fail to parse                                                                                                                 |
+| `bench.command-result` | `benchCommandResult` | The outcome (`updated`, `failed` or `deferred`), the exit status when a command ran, a trimmed tail of the output, the version afterwards. The daemon must redact secrets before sending, and Dash treats the tail as untrusted text                          |
 
 `bench.command-result` is at 2.0: 1.0 required `exitStatus` and had no `outcome`, so adding the required `outcome` and making `exitStatus` optional is a major bump. The registry holds one version per kind, so the 1.0 schema, fixtures and Go struct were replaced rather than kept beside it.
 

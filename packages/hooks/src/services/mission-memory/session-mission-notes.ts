@@ -14,6 +14,7 @@ import {
   FlightRulesRunningMissionFinder,
   type RunningMissionFinder,
 } from '#src/services/running-mission/running-mission-finder.js';
+import { TrackerRepositoryPreference } from '#src/services/running-mission/tracker-repository-preference.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const fileSessionMissionNotesPropsSchema = z.object({
@@ -77,7 +78,12 @@ export class FileSessionMissionNotes implements SessionMissionNotes {
     const scope = MissionScopeKey.of({
       kind: mission.scope,
       id: mission.id,
-      repository: recorded ?? WorkspaceProbe.describe(props.cwd)?.repository,
+      repository:
+        recorded ??
+        TrackerRepositoryPreference.preferTracker({
+          tracker: mission.trackerRepository,
+          origin: WorkspaceProbe.describe(props.cwd)?.repository,
+        }),
     });
 
     if (scope === null) {

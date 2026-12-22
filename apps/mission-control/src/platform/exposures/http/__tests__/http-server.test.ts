@@ -144,6 +144,32 @@ describe('HttpServer CORS preflight', () => {
   );
 });
 
+describe('HttpServer CORS preflight for a device bearer', () => {
+  it('grants nothing to an untrusted origin asking for authorization', async () => {
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: ['https://dash.doublel.studio'],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [],
+    }).build();
+
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/anything',
+      headers: {
+        origin: 'https://evil.example',
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'authorization',
+      },
+    });
+    await app.close();
+
+    expect(preflight.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});
+
 /** Starts a server with one module, as the write route declarations see it. */
 class WriteRoutesServer {
   static async start(
@@ -258,9 +284,20 @@ describe('the route inventory behind the write sweeps', () => {
     const served = ImportedModules.of(
       new URL('../../../../main.ts', import.meta.url),
     );
-    const inventoried = ImportedModules.of(
-      new URL('./support/mission-control-http-modules.ts', import.meta.url),
-    );
+    const inventoried = new Set([
+      ...ImportedModules.of(
+        new URL('../../../../mission-control-modules.ts', import.meta.url),
+      ),
+      ...ImportedModules.of(
+        new URL('./support/mission-control-http-modules.ts', import.meta.url),
+      ),
+      ...ImportedModules.of(
+        new URL('./support/mission-control-http-sources.ts', import.meta.url),
+      ),
+      ...ImportedModules.of(
+        new URL('./support/attention-http-modules.ts', import.meta.url),
+      ),
+    ]);
 
     const missing = [...served].filter(
       (name) => !inventoried.has(name) && !notBuiltByInventory.has(name),
@@ -268,7 +305,7 @@ describe('the route inventory behind the write sweeps', () => {
 
     expect(
       missing,
-      `main.ts builds modules that MissionControlHttpModules does not: ${missing.join(', ')}`,
+      `main.ts builds modules that neither MissionControlModules nor MissionControlHttpModules does: ${missing.join(', ')}`,
     ).toEqual([]);
   });
 });

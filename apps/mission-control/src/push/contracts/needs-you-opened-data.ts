@@ -44,10 +44,33 @@ export const needsYouOpenedDataSchema = z.object({
       z.object({
         questionId: z.string().nullish().catch(null),
         permission: z
-          .object({ tool: z.string(), command: z.string() })
+          .object({
+            tool: z.string(),
+            command: z.string(),
+            expiresAt: z
+              .string()
+              .nullish()
+              .catch(null)
+              .describe('When the permission ask expires'),
+          })
           .nullish()
           .catch(null)
           .describe('Set when the question asks permission to run a tool'),
+        questions: z
+          .array(
+            z.object({
+              question: z.string().nullish().catch(null),
+              header: z.string().nullish().catch(null),
+              multiSelect: z.boolean().nullish().catch(null),
+              options: z
+                .array(z.object({ label: z.string() }))
+                .nullish()
+                .catch(null),
+            }),
+          )
+          .nullish()
+          .catch(null)
+          .describe('The questions a plain ask puts to the person'),
         artifacts: z
           .array(
             z.object({

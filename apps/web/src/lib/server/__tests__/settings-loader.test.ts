@@ -78,27 +78,6 @@ describe('MissionControlSettingsLoader', () => {
     });
   });
 
-  it('loads only the passkeys for the passkeys section', async () => {
-    const fetched: string[] = [];
-    const event = Visit.of({
-      '/api/auth/passkey/list-user-passkeys': () => {
-        fetched.push('passkeys');
-        return Response.json([]);
-      },
-      '/integrations/github/feed': () => {
-        fetched.push('feed');
-        return Response.json(feed);
-      },
-      '/briefings': () => {
-        fetched.push('briefings');
-        return Response.json(briefings);
-      },
-    });
-
-    await expect(loader.passkeys(event)).resolves.toEqual({ passkeys: [] });
-    expect(fetched).toEqual(['passkeys']);
-  });
-
   it('loads the GitHub feed for the connections section', async () => {
     const event = Visit.of({
       '/integrations/github/feed': () => Response.json(feed),
@@ -114,6 +93,51 @@ describe('MissionControlSettingsLoader', () => {
 
     await expect(loader.github(Visit.of({}))).resolves.toMatchObject({
       github: { status: 'failed' },
+    });
+  });
+});
+
+describe('MissionControlSettingsLoader security', () => {
+  it('loads the passkeys and the devices for the security section', async () => {
+    const event = Visit.of({
+      '/api/auth/passkey/list-user-passkeys': () => Response.json([]),
+      '/api/auth/device-tokens/list': () =>
+        Response.json({
+          devices: [
+            {
+              id: 'd1',
+              name: 'Ada’s iPhone',
+              platform: 'ios',
+              createdAt: '2026-11-26T18:00:00.000Z',
+              lastUsedAt: null,
+            },
+          ],
+        }),
+    });
+
+    await expect(loader.security(event)).resolves.toEqual({
+      passkeys: [],
+      devices: [
+        {
+          id: 'd1',
+          name: 'Ada’s iPhone',
+          platform: 'ios',
+          createdAt: new Date('2026-11-26T18:00:00.000Z'),
+          lastUsedAt: null,
+        },
+      ],
+    });
+  });
+
+  it('keeps the security section when the devices can’t be listed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const event = Visit.of({
+      '/api/auth/passkey/list-user-passkeys': () => Response.json([]),
+    });
+
+    await expect(loader.security(event)).resolves.toEqual({
+      passkeys: [],
+      devices: null,
     });
   });
 });
@@ -205,7 +229,7 @@ describe('MissionControlSettingsLoader briefing and sign-in', () => {
   it.each([
     'index',
     'viewer',
-    'passkeys',
+    'security',
     'github',
     'watchedChecks',
     'benches',

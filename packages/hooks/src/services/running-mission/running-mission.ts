@@ -10,6 +10,13 @@ export const runningMissionSchema = z.object({
   scope: missionKindSchema,
   id: z.string().min(1),
   startedAt: z.string().min(1),
+  trackerRepository: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'owner/repo of the GitHub tracker flight-rules resolved for the mission, when its marker names one.',
+    ),
 });
 
 export type RunningMission = z.output<typeof runningMissionSchema>;

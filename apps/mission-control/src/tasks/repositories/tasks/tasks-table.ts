@@ -24,6 +24,8 @@ import {
 /**
  * One row per run of a question on a bench. A bench claims a `queued` task under a claim id and holds it with a lease it must keep renewing; the claim id fences every later call. The row outlives its bench: removing the bench's service account nulls `service_profile_id` and `bench_name` keeps the name. It is deleted with its thread or its owner.
  *
+ * A `chat` task is held only while its runner is alive. When the runner exits it becomes `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot. The owner's next message queues it again, and a chat resumable for seven days closes as done. `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the bench.
+ *
  * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task row must outlive them.
  */
 export const taskTable = pgTable(
@@ -59,6 +61,10 @@ export const taskTable = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }),
     endedAt: timestamp('ended_at', { withTimezone: true }),
     cancelRequestedAt: timestamp('cancel_requested_at', { withTimezone: true }),
+    interruptRequestedAt: timestamp('interrupt_requested_at', {
+      withTimezone: true,
+    }),
+    resumableAt: timestamp('resumable_at', { withTimezone: true }),
     sessionId: text('session_id'),
     questionId: text('question_id'),
     resultArtifactId: text('result_artifact_id'),
@@ -66,6 +72,7 @@ export const taskTable = pgTable(
     answer: text('answer'),
     costUsd: numeric('cost_usd', { mode: 'number' }),
     numTurns: integer('num_turns'),
+    lastProgressAt: timestamp('last_progress_at', { withTimezone: true }),
     lastSeq: integer('last_seq'),
     queuedAt: timestamp('queued_at', { withTimezone: true })
       .notNull()
@@ -83,7 +90,7 @@ export const taskTable = pgTable(
     index('task_parent_idx').on(table.parentTaskId),
     check(
       'task_state_check',
-      sql`${table.state} in ('queued', 'running', 'waiting_on_you', 'done', 'failed', 'cancelled')`,
+      sql`${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable', 'done', 'failed', 'cancelled')`,
     ),
     check(
       'task_origin_check',

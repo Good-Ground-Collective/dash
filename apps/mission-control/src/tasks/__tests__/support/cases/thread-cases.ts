@@ -10,6 +10,7 @@ import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 export class ThreadCases {
   static define(world: () => TaskWorld): void {
     ThreadCases.listsOwnThreadsNewestFirst(world);
+    ThreadCases.listsAnObjectivesThreads(world);
     ThreadCases.answersAndReopens(world);
     ThreadCases.keepsThreadsApart(world);
     ThreadCases.deletesThreadsWithTheirOwner(world);
@@ -40,6 +41,42 @@ export class ThreadCases {
       expect(all.map((thread) => thread.title)).toEqual(['First', 'Second']);
       const open = await world().threads.list(taskIds.ada, 'open');
       expect(open.map((thread) => thread.title)).toEqual(['First']);
+    });
+  }
+
+  private static listsAnObjectivesThreads(world: () => TaskWorld): void {
+    it("lists the owner's threads linked to an objective, newest first, and no one else's", async () => {
+      const linked = (title: string, changes = {}) =>
+        TaskFixtures.thread({
+          title,
+          scopeKind: 'epic',
+          scopeId: '662',
+          ...changes,
+        });
+      await world().threads.insert({
+        thread: linked('Older'),
+        now: TaskFixtures.after(0),
+      });
+      await world().threads.insert({
+        thread: linked('Newer'),
+        now: TaskFixtures.after(10),
+      });
+      await world().threads.insert({
+        thread: linked('Other epic', { scopeId: '663' }),
+        now: TaskFixtures.after(20),
+      });
+      await world().threads.insert({
+        thread: TaskFixtures.thread({ title: 'Unlinked' }),
+        now: TaskFixtures.after(30),
+      });
+      await world().threads.insert({
+        thread: linked('Grace', { ownerUserId: taskIds.grace }),
+        now: TaskFixtures.after(40),
+      });
+
+      const listed = await world().threads.listForObjective(taskIds.ada, '662');
+
+      expect(listed.map((thread) => thread.title)).toEqual(['Newer', 'Older']);
     });
   }
 

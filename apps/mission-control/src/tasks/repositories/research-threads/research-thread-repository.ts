@@ -24,6 +24,11 @@ export interface ResearchThreadRepository {
   find(ownerUserId: string, threadId: string): Promise<ResearchThread | null>;
   /** The owner's threads, most recently updated first, limited to `status` when given. */
   list(ownerUserId: string, status?: ThreadStatus): Promise<ResearchThread[]>;
+  /** The owner's threads linked to the objective `scopeId`, newest first. */
+  listForObjective(
+    ownerUserId: string,
+    scopeId: string,
+  ): Promise<ResearchThread[]>;
   /** Marks the thread open or answered at `now`, or returns `null` when it is not the owner's. Answered records when; open clears it. */
   setStatus(props: {
     ownerUserId: string;
@@ -95,6 +100,25 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
         ),
       )
       .orderBy(desc(researchThreadTable.updatedAt));
+  }
+
+  async listForObjective(
+    ownerUserId: string,
+    scopeId: string,
+  ): Promise<ResearchThread[]> {
+    return this.database.orm
+      .select()
+      .from(researchThreadTable)
+      .where(
+        and(
+          eq(researchThreadTable.ownerUserId, ownerUserId),
+          eq(researchThreadTable.scopeId, scopeId),
+        ),
+      )
+      .orderBy(
+        desc(researchThreadTable.createdAt),
+        desc(researchThreadTable.id),
+      );
   }
 
   async setStatus(props: {

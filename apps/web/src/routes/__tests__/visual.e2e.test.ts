@@ -9,6 +9,7 @@ import { QuestionStudioCapture } from './support/visual/question-studio-capture.
 import { sampleAccounts } from './support/visual/sample-accounts.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
+import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -258,6 +259,7 @@ for (const theme of themes) {
       await ObjectiveDetailCapture.capture(capture);
       await ObjectiveMissionCapture.capture(capture);
       await QuestionStudioCapture.capture(capture);
+      await SidebarStartCapture.capture({ ...capture, theme, mode });
     });
 
     test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {

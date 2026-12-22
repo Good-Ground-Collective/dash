@@ -31,6 +31,9 @@ export const httpServerConfigSchema = z.object({
 
 export type HttpServerConfig = z.input<typeof httpServerConfigSchema>;
 
+/** Whether an `Authorization` header carries a native-client credential that its route verifies itself. */
+export type NativeCredentialTest = (authorization: string) => boolean;
+
 /** What a request log line says about the request. */
 type LoggedRequest = {
   method: string;
@@ -45,15 +48,19 @@ export class HttpServer {
   private readonly props: {
     config: z.output<typeof httpServerConfigSchema>;
     modules: readonly HttpModule[];
+    carriesNativeCredential: NativeCredentialTest | undefined;
   };
 
   constructor(props: {
     config: HttpServerConfig;
     modules: readonly HttpModule[];
+    /** Lets a write carrying a credential it accepts skip the Origin check, outside `/api/auth/`. Without it, every browser write needs a trusted Origin. */
+    carriesNativeCredential?: NativeCredentialTest | undefined;
   }) {
     this.props = {
       config: httpServerConfigSchema.parse(props.config),
       modules: props.modules,
+      carriesNativeCredential: props.carriesNativeCredential,
     };
   }
 
@@ -91,6 +98,9 @@ export class HttpServer {
   private guardWriteRoutes(app: ZodFastifyInstance): void {
     const guard = new BrowserWriteGuard({
       origins: this.props.config.corsOrigins,
+      ...(this.props.carriesNativeCredential !== undefined && {
+        carriesNativeCredential: this.props.carriesNativeCredential,
+      }),
     });
     app.addHook('onRoute', (route) => {
       const methods = [route.method].flat();
@@ -108,7 +118,10 @@ export class HttpServer {
       }
       if (declared.data.kind === 'browser') {
         route.onRequest = [
-          guard.hook({ exceptPaths: declared.data.exceptPaths ?? [] }),
+          guard.hook({
+            exceptPaths: declared.data.exceptPaths ?? [],
+            rawBody: declared.data.rawBody ?? false,
+          }),
           ...[route.onRequest ?? []].flat(),
         ];
       }

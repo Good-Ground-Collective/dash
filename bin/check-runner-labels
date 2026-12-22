@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Keeps Blacksmith macOS minutes for the iOS app build: scans every *.yml and
+# *.yaml in a workflows directory and fails when a file other than ios.yml
+# mentions a blacksmith- label, when ios.yml mentions any blacksmith- label
+# but blacksmith-6vcpu-macos-26, or when a runs-on value in ios.yml (inline,
+# flow, or the indented lines of a block or list) contains an expression.
+# Labels are matched case-insensitively, as GitHub does.
+# Failures print as GitHub ::error annotations on stderr. Exits 0 when the
+# directory is clean (a missing ios.yml is fine), 1 on a violation, and 2 on a
+# usage error.
+# Usage: bin/check-runner-labels [workflows-dir]
+set -euo pipefail
+
+if (($# > 1)) || [[ ${1:-} == -* ]]; then
+  echo 'usage: bin/check-runner-labels [workflows-dir]' >&2
+  exit 2
+fi
+dir=${1:-.github/workflows}
+if [[ ! -d $dir ]]; then
+  echo "usage: bin/check-runner-labels [workflows-dir]: $dir is not a directory" >&2
+  exit 2
+fi
+
+ios_label=blacksmith-6vcpu-macos-26
+failures=0
+
+shopt -s nullglob
+for file in "$dir"/*.yml "$dir"/*.yaml; do
+  name=$(basename "$file")
+
+  while IFS=: read -r line label; do
+    label=$(tr '[:upper:]' '[:lower:]' <<<"$label")
+    if [[ $name != ios.yml ]]; then
+      echo "::error file=$file,line=$line::$label is a Blacksmith label; only ios.yml may use one" >&2
+      failures=$((failures + 1))
+    elif [[ $label != "$ios_label" ]]; then
+      echo "::error file=$file,line=$line::$label is not allowed; ios.yml may only use $ios_label" >&2
+      failures=$((failures + 1))
+    fi
+  done < <(grep -niEo 'blacksmith-[A-Za-z0-9._-]+' "$file" || true)
+
+  if [[ $name == ios.yml ]]; then
+    while IFS=: read -r line _; do
+      echo "::error file=$file,line=$line::runs-on in ios.yml must be a literal label, not an expression" >&2
+      failures=$((failures + 1))
+    done < <(awk '
+      function indent(text) { match(text, /^ */); return RLENGTH }
+      scanning && $0 !~ /^[[:space:]]*(#.*)?$/ {
+        i = indent($0)
+        if (i < key || (i == key && $0 !~ /^ *-/)) scanning = 0
+      }
+      /^[[:space:]]*runs-on:/ {
+        key = indent($0)
+        value = $0
+        sub(/^[[:space:]]*runs-on:/, "", value)
+        scanning = (value ~ /^[[:space:]]*(#.*)?$/)
+        if ($0 ~ /\$\{\{/) print NR
+        next
+      }
+      scanning && $0 ~ /\$\{\{/ { print NR }
+    ' "$file")
+  fi
+done
+
+if ((failures)); then
+  exit 1
+fi

@@ -1,7 +1,10 @@
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { AppConfig } from '#src/platform/definitions/config/app-config.ts';
-import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import {
+  HttpServer,
+  type NativeCredentialTest,
+} from '#src/platform/exposures/http/http-server.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { WorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 
@@ -11,6 +14,8 @@ export interface PlatformModuleProps {
   workflows: WorkflowRuntime;
   httpModules: readonly HttpModule[];
   workflowModules: readonly WorkflowModule[];
+  /** Lets a write carrying a native-client credential skip the Origin check, outside `/api/auth/`. */
+  carriesNativeCredential?: NativeCredentialTest | undefined;
 }
 
 /** One process, one entry point: starts DBOS and the HTTP server together and stops them together. */
@@ -25,6 +30,7 @@ export class PlatformModule {
     this.server = new HttpServer({
       config: props.config,
       modules: props.httpModules,
+      carriesNativeCredential: props.carriesNativeCredential,
     });
   }
 

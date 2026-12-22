@@ -1,0 +1,259 @@
+package tasks_test
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const (
+	helperVariable = "BENCH_TASKS_HELPER"
+	outputVariable = "BENCH_TASKS_OUT"
+	launchPrefix   = "launch-"
+	readyFile      = "ready.txt"
+
+	// quietFor is how long a behaviour that is silent on purpose writes nothing,
+	// longer than the one-second silence limit the tests give a chat.
+	quietFor = 1500 * time.Millisecond
+)
+
+// runHelper is the fake runner: the test binary started again with the name of
+// a scripted behaviour as its script argument. It answers the exit status. The
+// deaf behaviour never reads stdin, so a start line longer than the pipe can
+// hold cannot be written to it.
+func runHelper(behaviour string) int {
+	if behaviour == "sleep" {
+		time.Sleep(time.Hour)
+		return 0
+	}
+
+	if behaviour == "ignore-term" {
+		signal.Ignore(syscall.SIGTERM)
+		keep(os.Getenv(outputVariable), readyFile, "")
+		time.Sleep(time.Hour)
+		return 0
+	}
+	if behaviour == "leave-group" {
+		return leaveGroupBehind(os.Getenv(outputVariable))
+	}
+
+	out := os.Getenv(outputVariable)
+	keep(out, launchPrefix+fmt.Sprint(os.Getpid())+".txt", "")
+	taskID := os.Getenv("DASH_TASK_ID")
+	if behaviour == "deaf" {
+		keep(out, "pid-"+taskID+".txt", fmt.Sprint(os.Getpid()))
+		time.Sleep(time.Hour)
+		return 0
+	}
+	stdin := bufio.NewReader(os.Stdin)
+
+	start, err := stdin.ReadString('\n')
+	if err != nil {
+		return 2
+	}
+	keep(out, "start-"+taskID+".json", start)
+	cwd, err := os.Getwd()
+	if err != nil {
+		return 2
+	}
+	environment, err := json.Marshal(map[string]string{
+		"cwd":               cwd,
+		"PATH":              os.Getenv("PATH"),
+		"AGENTIC_STATE_DIR": os.Getenv("AGENTIC_STATE_DIR"),
+		"DASH_STATE_DIR":    os.Getenv("DASH_STATE_DIR"),
+		"DASH_TASK_ID":      taskID,
+		"DASH_CLAUDE_PATH":  os.Getenv("DASH_CLAUDE_PATH"),
+		"INHERITED":         os.Getenv("INHERITED"),
+	})
+	if err != nil {
+		return 2
+	}
+	keep(out, "env-"+taskID+".json", string(environment))
+
+	line(`{"type":"ready","protocol":1,"runnerVersion":"test","sdkVersion":"test"}`)
+	line(`{"type":"future.thing","anything":true}`)
+
+	switch behaviour {
+	case "done":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"artifact","artifactId":"artifact-1","version":3,"verdict":"accepted"}`)
+		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Because.","artifactId":"artifact-1","version":3,"errors":[],"costUsd":0.25,"numTurns":4,"durationMs":10}`)
+	case "idle-exit":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"idle","sessionId":"session-1"}`)
+	case "idle-lives":
+		idleLives(out, taskID)
+	case "idle-then-done":
+		return idleThenDone(out, taskID)
+	case "chatty":
+		for range 8 {
+			time.Sleep(200 * time.Millisecond)
+			line(`{"type":"future.thing","anything":true}`)
+		}
+		line(`{"type":"result","outcome":"done","answer":"Still here.","errors":[],"durationMs":10}`)
+	case "permission-quiet":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		time.Sleep(quietFor)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "permission-stuck":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		time.Sleep(time.Hour)
+	case "settled-then-silent":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		return waitForCancel(stdin, out, taskID)
+	case "quiet-then-idle":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		time.Sleep(quietFor)
+		line(`{"type":"idle","sessionId":"session-1"}`)
+	case "permission":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "waiting-for-cancel":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		return waitForCancel(stdin, out, taskID)
+	case "failed":
+		line(`{"type":"result","outcome":"failed","failureCode":"plugin_error","errors":["plugin broken-one failed to load"],"durationMs":10}`)
+		return 1
+	case "failed-without-code":
+		line(`{"type":"result","outcome":"failed","errors":["something odd"],"durationMs":10}`)
+		return 1
+	case "timed-out":
+		line(`{"type":"result","outcome":"timed_out","errors":["too slow"],"durationMs":10}`)
+		return 3
+	case "no-result":
+		_, _ = fmt.Fprintln(os.Stderr, "the runner fell over, api_key=hunter2hunter2")
+		return 1
+	case "wait-for-cancel":
+		return waitForCancel(stdin, out, taskID)
+	case "stubborn":
+		return stayWithGrandchild(out, taskID)
+	case "converse":
+		return converse(stdin, out, taskID)
+	case "idle-then-converse":
+		if life := countLives(out, taskID) + 1; life == 1 {
+			keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+			line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+			line(`{"type":"idle","sessionId":"session-1"}`)
+			return 0
+		}
+		return converse(stdin, out, taskID)
+	case "idle-on-message-then-converse":
+		if life := countLives(out, taskID) + 1; life == 1 {
+			keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+			return idleOnMessage(stdin, out, taskID)
+		}
+		return converse(stdin, out, taskID)
+	case "answer-then-idle":
+		return conversation(stdin, out, taskID, true)
+	case "flood":
+		return flood()
+	case "converse-after-release":
+		waitForRelease(out, taskID)
+		return converse(stdin, out, taskID)
+	case "answer-then-idle-on-release":
+		return answerThenIdleOnRelease(stdin, out, taskID)
+	}
+	return 0
+}
+
+// idleLives is the behaviour of a chat over several runner lives: the first
+// life starts a session and goes idle; every later one goes idle at once, with
+// fewer updates than the first.
+func idleLives(out, taskID string) {
+	life := countLives(out, taskID) + 1
+	keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+	if life == 1 {
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	}
+	line(`{"type":"idle","sessionId":"session-1"}`)
+}
+
+// countLives counts the lives the runner has had for the task, by their markers.
+func countLives(out, taskID string) int {
+	lives := 0
+	for {
+		if _, err := os.Stat(filepath.Join(out, fmt.Sprintf("life-%s-%d", taskID, lives+1))); err != nil {
+			return lives
+		}
+		lives++
+	}
+}
+
+// idleThenDone goes idle the first time it runs for a chat and finishes the
+// chat the next time, as a runner resumed with the session does.
+func idleThenDone(out, taskID string) int {
+	marker := filepath.Join(out, "idled-"+taskID)
+	if _, err := os.Stat(marker); err == nil {
+		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Resumed.","errors":[],"costUsd":0.75,"numTurns":3,"durationMs":10}`)
+		return 0
+	}
+	keep(out, "idled-"+taskID, "")
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	line(`{"type":"idle","sessionId":"session-1","costUsd":0.25,"numTurns":2}`)
+	return 0
+}
+
+func waitForCancel(stdin *bufio.Reader, out, taskID string) int {
+	for {
+		received, err := stdin.ReadString('\n')
+		if err != nil {
+			return 2
+		}
+		if strings.Contains(received, `"cancel"`) {
+			keep(out, "cancel-"+taskID+".json", received)
+			line(`{"type":"result","outcome":"cancelled","errors":[],"durationMs":10}`)
+			return 3
+		}
+	}
+}
+
+// stayWithGrandchild starts a process of its own, then ignores every cancel.
+func stayWithGrandchild(out, taskID string) int {
+	grandchild := exec.Command(os.Args[0], "sleep")
+	if err := grandchild.Start(); err != nil {
+		return 2
+	}
+	keep(out, "grandchild-"+taskID+".pid", fmt.Sprint(grandchild.Process.Pid))
+	time.Sleep(time.Hour)
+	return 0
+}
+
+// leaveGroupBehind starts a process in the group it leads, then ends, so the
+// group stays after the process that led it is gone.
+func leaveGroupBehind(out string) int {
+	grandchild := exec.Command(os.Args[0], "sleep")
+	if err := grandchild.Start(); err != nil {
+		return 2
+	}
+	keep(out, readyFile, "")
+	return 0
+}
+
+func line(text string) { _, _ = fmt.Println(text) }
+
+// keep writes what the runner saw for the test to read, and ends the runner
+// when it cannot.
+func keep(dir, name, content string) {
+	if dir == "" {
+		return
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+}

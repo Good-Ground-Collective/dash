@@ -7,7 +7,10 @@ import {
   expect,
   inject,
   it,
+  vi,
 } from 'vitest';
+
+import { DBOS } from '@dbos-inc/dbos-sdk';
 
 import {
   NeedsYouEvents,
@@ -67,7 +70,9 @@ describe.skipIf(databaseUrl === null)(
       await fixture.subscribe({ userId: fixture.owner, endpoint: phone });
       await fixture.subscribe({ userId: graceId, endpoint: graceLaptop });
 
-      await fixture.openQuestion('Which database should the migration target?');
+      const item = await fixture.openQuestion(
+        'Which database should the migration target?',
+      );
       await fixture.untilPushed(2);
 
       expect(fixture.sender.endpointsPushed().toSorted()).toEqual(
@@ -77,7 +82,33 @@ describe.skipIf(databaseUrl === null)(
         title: 'code-reviewer',
         body: 'Which database should the migration target?',
         url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+        category: 'NEEDS_YOU',
+        itemId: item.id,
+        kind: 'needs_input',
+        threadId: `${reporterId}:session-1`,
+        collapseId: item.id,
       });
+    });
+
+    it('never lists an iPhone when APNs is not configured', async () => {
+      const warn = vi.spyOn(DBOS.logger, 'warn');
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+      await fixture.registerApns({
+        userId: fixture.owner,
+        apnsToken: 'a'.repeat(64),
+      });
+
+      await fixture.openQuestion('Ship it?');
+      await fixture.untilPushed(1);
+      await fixture.untilSettled();
+
+      const warnings = warn.mock.calls.map(([message]) => String(message));
+      warn.mockRestore();
+      expect(warnings).not.toContainEqual(
+        expect.stringContaining('APNs is not configured'),
+      );
+      expect(fixture.apnsSender.attempts).toEqual([]);
+      expect(fixture.apnsRegistrations.rows).toHaveLength(1);
     });
 
     it('sends a question trimmed to fit', async () => {
@@ -158,7 +189,11 @@ describe.skipIf(databaseUrl === null)(
       await fixture.untilSettled();
 
       expect(fixture.sender.sent).toHaveLength(1);
+      fixture.closeQuestion(crypto.randomUUID());
+      await fixture.untilSettled();
+
       expect((await fixture.started()).length - startedBefore).toBe(1);
+      expect(await fixture.startedClears()).toEqual([]);
     });
   },
 );
@@ -247,7 +282,11 @@ describe.skipIf(databaseUrl === null)(
       await fixture.untilPushed(2);
       await fixture.untilSettled();
 
+      fixture.closeQuestion(crypto.randomUUID());
+      await fixture.untilSettled();
+
       expect((await fixture.started()).length - startedBefore).toBe(1);
+      expect(await fixture.startedClears()).toEqual([]);
       expect(
         fixture.sender.sent.map(({ notification }) => notification.body),
       ).toEqual(['Ship it?', 'And now?']);

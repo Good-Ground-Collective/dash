@@ -43,6 +43,23 @@ export const startLineSchema = z.object({
     .describe('How long one permission prompt may wait'),
   claudePath: z.string().min(1).describe('Absolute path of the claude binary'),
   model: z.string().min(1).optional().describe('Model override'),
+  kind: z
+    .enum(['research', 'chat'])
+    .optional()
+    .describe('Kind of task; absent means research'),
+  idleTimeoutMs: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Chat only: how long to wait for a message after a turn before exiting idle',
+    ),
+  resumeSessionId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Chat only: the SDK session to resume in the same directory'),
 });
 
 export type StartLine = z.infer<typeof startLineSchema>;

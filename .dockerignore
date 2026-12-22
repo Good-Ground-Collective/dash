@@ -13,6 +13,7 @@
 **/.svelte-kit
 **/.turbo
 apps/*/build
+apps/ios
 **/dist
 **/test-results
 **/playwright-report

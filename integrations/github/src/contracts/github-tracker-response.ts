@@ -1,31 +1,24 @@
-import type { Priority } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import { githubEpicAssigneesSchema } from '#src/contracts/github-epic-assignees.ts';
+import { githubPriorityNameSchema } from '#src/contracts/github-ticket-fields/github-priority-name-schema.ts';
+import { githubStatusLabelsSchema } from '#src/contracts/github-ticket-fields/github-status-labels-schema.ts';
 import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
-const priorityPattern = /^\s*P(?<rank>[123])\b/iu;
-const priorities: readonly Priority[] = ['P1', 'P2', 'P3'];
-
 const timestampSchema = z.iso.datetime({ offset: true });
-
-/** `P1`, `P2` or `P3` from the start of a name, such as a `P1` label or a `P2 - Soon` option. */
-const priorityNameSchema = z.string().transform((name): Priority | null => {
-  const rank = priorityPattern.exec(name)?.groups?.['rank'];
-  return rank === undefined ? null : (priorities[Number(rank) - 1] ?? null);
-});
 
 const labelsSchema = z
   .object({ nodes: z.array(z.object({ name: z.string() })) })
   .transform(({ nodes }) => {
     const names = nodes.map(({ name }) => name);
     const ranked = names
-      .map((name) => priorityNameSchema.parse(name))
+      .map((name) => githubPriorityNameSchema.parse(name))
       .filter((priority) => priority !== null)
       .toSorted();
     return {
       epic: names.some((name) => name.toLowerCase() === 'epic'),
       priority: ranked[0] ?? null,
+      statusLabels: githubStatusLabelsSchema.parse(names),
     };
   });
 
@@ -61,7 +54,7 @@ const projectStatusNameSchema = z
   .nullish()
   .transform((value) => value?.name ?? null);
 
-const noLabels = { epic: false, priority: null };
+const noLabels = { epic: false, priority: null, statusLabels: [] };
 
 /** What a sub-issue shows when the details query has no answer for it. */
 export const githubNoTicketDetail = {
@@ -155,7 +148,7 @@ const itemPrioritySchema = z
   .transform((value) =>
     value?.name === undefined || value.name === null
       ? null
-      : priorityNameSchema.parse(value.name),
+      : githubPriorityNameSchema.parse(value.name),
   );
 
 const itemTargetDateSchema = z

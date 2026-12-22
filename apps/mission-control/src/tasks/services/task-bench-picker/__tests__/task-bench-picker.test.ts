@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
+import type { BenchState } from '#src/benches/contracts/bench-state.ts';
+import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
+
+const ownerUserId = '00000000-0000-4000-8000-0000000000e0';
+const benchId = '00000000-0000-4000-8000-0000000000f1';
+
+const principal: ServicePrincipal = {
+  id: benchId,
+  email: 'svc-1@service.invalid',
+  name: 'Desk',
+  ownerUserId,
+  benchId: 'desk',
+  agentName: null,
+  description: '',
+  hue: 'neutral',
+  scopes: ['bench:tasks'],
+  createdAt: '2026-03-01T09:00:00.000Z',
+};
+
+class BenchCases {
+  static state(lastReportedAt: string | null): BenchState {
+    return {
+      benchId: 'desk',
+      name: 'Desk',
+      hue: 'neutral',
+      info: null,
+      processes: null,
+      harnesses: null,
+      lastReportedAt,
+    };
+  }
+
+  static benches(
+    found: BenchState | null,
+    samplingIntervalSeconds?: number,
+  ): OwnerTaskBenchPicker {
+    const overrides = {
+      added: [],
+      removed: [],
+      samplingIntervalSeconds: samplingIntervalSeconds ?? null,
+    };
+    return new OwnerTaskBenchPicker({
+      principals: { listOwnedBy: async () => [principal] },
+      states: { find: async () => found },
+      configs: {
+        findAll: async () =>
+          samplingIntervalSeconds === undefined
+            ? []
+            : [{ principalId: benchId, os: null, overrides }],
+      },
+    });
+  }
+
+  static minutesAgo(minutes: number): string {
+    return new Date(Date.now() - minutes * 60_000).toISOString();
+  }
+}
+
+describe('OwnerTaskBenchPicker', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [null, undefined, false],
+    [BenchCases.minutesAgo(4), undefined, true],
+    [BenchCases.minutesAgo(6), undefined, false],
+    [BenchCases.minutesAgo(6), 300, true],
+  ])(
+    'reads a report at %s with interval %s as online %s',
+    async (at, interval, online) => {
+      const [bench] = await BenchCases.benches(
+        BenchCases.state(at),
+        interval,
+      ).list({
+        ownerUserId,
+      });
+
+      expect(bench?.online).toBe(online);
+    },
+  );
+
+  it.each([
+    ['at the floor', 5, undefined, true],
+    ['just past the floor', 5.001, undefined, false],
+    ['at 2.5 intervals of 300 seconds', 12.5, 300, true],
+    ['just past 2.5 intervals of 300 seconds', 12.501, 300, false],
+  ])(
+    'matches the web freshness rule %s',
+    async (_label, minutes, interval, online) => {
+      vi.useFakeTimers({ now: new Date('2026-03-02T09:00:00.000Z') });
+
+      const [bench] = await BenchCases.benches(
+        BenchCases.state(BenchCases.minutesAgo(minutes)),
+        interval,
+      ).list({ ownerUserId });
+
+      expect(bench?.online).toBe(online);
+    },
+  );
+
+  it('lists a bench with no state at all as offline and not ready', async () => {
+    const [bench] = await BenchCases.benches(null).list({ ownerUserId });
+
+    expect(bench).toMatchObject({
+      online: false,
+      allowed: true,
+      ready: false,
+    });
+  });
+});

@@ -112,6 +112,46 @@ func (l benchLink) ReportTaskResult(ctx context.Context, message standards.TaskR
 	return l.client.ReportTaskResult(ctx, l.benchID, key, message)
 }
 
+func (l benchLink) FetchChatMessages(ctx context.Context, taskID, claimID string) (dash.ChatMessages, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.ChatMessages{}, err
+	}
+	return l.client.FetchChatMessages(ctx, l.benchID, key, taskID, claimID)
+}
+
+func (l benchLink) AckChatMessages(ctx context.Context, taskID, claimID string, messageIDs []string) error {
+	key, err := l.key(ctx)
+	if err != nil {
+		return err
+	}
+	return l.client.AckChatMessages(ctx, l.benchID, key, taskID, claimID, messageIDs)
+}
+
+func (l benchLink) ReportTranscript(ctx context.Context, taskID, claimID string, entries []dash.TranscriptEntry) error {
+	key, err := l.key(ctx)
+	if err != nil {
+		return err
+	}
+	return l.client.ReportTranscript(ctx, l.benchID, key, taskID, claimID, entries)
+}
+
+func (l benchLink) ReportDeltas(ctx context.Context, taskID, claimID, text string) error {
+	key, err := l.key(ctx)
+	if err != nil {
+		return err
+	}
+	return l.client.ReportDeltas(ctx, l.benchID, key, taskID, claimID, text)
+}
+
+func (l benchLink) FetchTaskImage(ctx context.Context, taskID, claimID, sha256 string) (dash.TaskImage, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.TaskImage{}, err
+	}
+	return l.client.FetchTaskImage(ctx, l.benchID, key, taskID, claimID, sha256)
+}
+
 func (l benchLink) reporter() string { return l.daemon.reporterName(l.benchID) }
 
 func (l benchLink) FetchInbox(ctx context.Context) (dash.InboxBatch, error) {
