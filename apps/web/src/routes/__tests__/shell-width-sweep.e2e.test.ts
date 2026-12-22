@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 import { ShellLayout } from './support/shell/shell-layout.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
-import { type SweptPage, SweptPages } from './support/shell/swept-pages.ts';
+import type { SweptPage } from './support/shell/swept-page.ts';
+import { SweptPages } from './support/shell/swept-pages.ts';
 import { SweptStubs } from './support/shell/swept-stubs.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -27,7 +28,6 @@ test.beforeAll(async ({}, testInfo) => {
 
 /** The sweep's steps. Pages are measured with a classic scrollbar, because headless Chromium hides scrollbars. */
 class Sweep {
-  /** Fills the stubs and sets the window to `width`. */
   static async prepare(page: Page, width: number): Promise<void> {
     await page.setViewportSize({ width, height: 800 });
     await SweptStubs.fill({ page, missionControl });
@@ -95,4 +95,25 @@ test('at 1168 px every Settings section is at least 640 px wide beside the Setti
     expect.soft(section.x, swept.name).toBeGreaterThanOrEqual(navigation.right);
     expect.soft(section.width, swept.name).toBeGreaterThanOrEqual(640);
   }
+});
+
+test('at 1168 px Watched checks keeps repo names whole and lines the Custom badge up under them', async ({
+  page,
+}) => {
+  await Sweep.prepare(page, 1168);
+  await Sweep.open(page, SweptPages.WATCHED_CHECKS);
+
+  const gateway = page
+    .getByRole('row', { name: /quiet-harbor\/gateway/u })
+    .locator('.name');
+  const lines = await gateway.evaluate(
+    (name) => new Set([...name.getClientRects()].map((rect) => rect.top)).size,
+  );
+  expect(lines, 'lines taken by quiet-harbor/gateway').toBe(1);
+
+  const web = page.getByRole('row', { name: /acme-labs\/web/u });
+  const name = await ShellParts.box(web.locator('.name'));
+  const badge = await ShellParts.box(web.locator('.custom'));
+  expect(badge.y, 'the Custom badge wraps').toBeGreaterThanOrEqual(name.bottom);
+  expect(badge.x, 'left edge of the Custom badge').toBe(name.x);
 });

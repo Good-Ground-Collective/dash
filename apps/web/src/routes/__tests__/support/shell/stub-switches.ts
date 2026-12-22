@@ -1,7 +1,5 @@
-import { type APIRequestContext, expect, type Page } from '@playwright/test';
-
-/** What a switch is posted with, such as the records to seed. */
-export type SwitchOptions = Parameters<APIRequestContext['post']>[1];
+import { expect, type Page } from '@playwright/test';
+import type { SwitchOptions } from './switch-options.ts';
 
 /** The Mission Control stub's switches. A refused one fails the test, so a misnamed scenario can't leave a page unfilled unnoticed. */
 export class StubSwitches {

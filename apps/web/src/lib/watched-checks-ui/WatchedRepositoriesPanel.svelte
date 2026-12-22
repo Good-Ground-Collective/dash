@@ -347,7 +347,7 @@
     min-width: var(--touch-target);
   }
 
-  @media (width >= 45rem) {
+  @media (width >= 73rem) {
     /** Keeps room for the name columns, which the longer watched state would otherwise squeeze until names break. */
     .repo {
       width: 30%;

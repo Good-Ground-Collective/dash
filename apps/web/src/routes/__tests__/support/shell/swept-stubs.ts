@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { sampleAccounts } from '#support/visual/sample-accounts.ts';
-import { StubSwitches, type SwitchOptions } from './stub-switches.ts';
+import { StubSwitches } from './stub-switches.ts';
+import type { SwitchOptions } from './switch-options.ts';
 
 /** Fills every page the shell is checked against: a page showing nothing, an error or a spinner would fit at any width. */
 export class SweptStubs {

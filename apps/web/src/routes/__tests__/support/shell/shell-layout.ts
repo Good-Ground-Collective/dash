@@ -27,12 +27,11 @@ export class ShellLayout {
    * column's own edge can't show a negative margin or a fixed element pulled under the sidebar.
    */
   static async underSidebar(page: Page): Promise<string[]> {
-    const { right } = await ShellParts.box(ShellParts.sidebar(page));
-    return page.evaluate((edge) => {
-      const sidebar = document.querySelector('.shell > .sidebar');
+    return ShellParts.sidebar(page).evaluate((sidebar) => {
+      const edge = sidebar.getBoundingClientRect().right;
       return [...document.body.querySelectorAll('*')]
         .filter((element) => {
-          if (sidebar?.contains(element) || element.contains(sidebar)) {
+          if (sidebar.contains(element) || element.contains(sidebar)) {
             return false;
           }
           const box = element.getBoundingClientRect();
@@ -51,6 +50,6 @@ export class ShellLayout {
           const { left, width } = element.getBoundingClientRect();
           return `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''} at ${Math.round(left)} px, ${Math.round(width)} px wide`;
         });
-    }, right);
+    });
   }
 }

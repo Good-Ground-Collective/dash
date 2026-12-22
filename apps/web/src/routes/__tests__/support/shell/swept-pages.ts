@@ -1,16 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { settingsGroups } from '#lib/settings/settings-sections.ts';
 import { StubSwitches } from './stub-switches.ts';
-
-/** A page the shell is checked against. */
-export interface SweptPage {
-  name: string;
-  path: string;
-  /** Stub switches this page needs beyond what `SweptStubs` sets. */
-  stubs?: string[];
-  /** What the page shows once it is filled, so nothing is measured while it loads. */
-  content: (page: Page) => Locator[];
-}
+import type { SweptPage } from './swept-page.ts';
 
 /** A line each Settings section shows once it is filled. A section missing here is still swept, once its heading shows. */
 const settingsContent = new Map<string, (section: Locator) => Locator>([
@@ -123,11 +114,9 @@ export class SweptPages {
     content: (page) => [page.locator('.group-panel').nth(1)],
   };
 
-  static readonly WATCHED_CHECKS: SweptPage = {
-    name: 'settings-watched-checks',
-    path: '/settings/watched-checks',
-    content: (page) => [page.getByRole('row', { name: /acme-labs\/web/u })],
-  };
+  static readonly WATCHED_CHECKS: SweptPage = SweptPages.section(
+    '/settings/watched-checks',
+  );
 
   static readonly MAIN: SweptPage[] = [
     SweptPages.HOME,
