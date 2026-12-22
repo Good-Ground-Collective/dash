@@ -96,7 +96,7 @@ describe('MissionRepository', () => {
     });
 
     expect(await Scenario.repository()).toBe(
-      'good-ground-collective/flight-rules',
+      'Good-Ground-Collective/flight-rules',
     );
   });
 

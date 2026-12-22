@@ -24,7 +24,7 @@ export type MissionRepositoryProps = z.input<
 /**
  * Names the repository a started mission is filed under. The epic may be tracked somewhere other
  * than the clone the mission builds in, so the tracker repository in the session's flight-rules
- * marker wins; else it is the `origin` remote of the directory the mission started in.
+ * marker wins, in the origin's casing when it names the same repository as the origin; else it is the `origin` remote of the directory the mission started in.
  */
 export class MissionRepository {
   private readonly finder: RunningMissionFinder;
@@ -49,7 +49,10 @@ export class MissionRepository {
       running.scope === action.kind &&
       running.id === action.id
     ) {
-      return running.trackerRepository;
+      const origin = WorkspaceProbe.describe(action.directory)?.repository;
+      return origin?.toLowerCase() === running.trackerRepository.toLowerCase()
+        ? origin
+        : running.trackerRepository;
     }
     return WorkspaceProbe.describe(action.directory)?.repository;
   }
