@@ -38,23 +38,11 @@ describe('DeviceWording', () => {
     expect(deviceWording.added(device())).toBe('Added Nov 1, 2026');
   });
 
-  it('says how long ago the device was used', () => {
-    const minutesAgo = (minutes: number): Date =>
-      new Date(now.getTime() - minutes * 60_000);
+  it('says when the device was last used, as the shared wording does', () => {
+    const fourMinutesAgo = new Date(now.getTime() - 4 * 60_000);
 
     expect(deviceWording.used(null, now)).toBe('Never used');
-    expect(deviceWording.used(minutesAgo(0.5), now)).toBe('Used just now');
-    expect(deviceWording.used(minutesAgo(4), now)).toBe('Used 4 minutes ago');
-    expect(deviceWording.used(minutesAgo(120), now)).toBe('Used 2 hours ago');
-    expect(deviceWording.used(minutesAgo(60 * 24 * 90), now)).toBe(
-      'Last used Aug 28, 2026',
-    );
-  });
-
-  it('says a use ahead of now was just now', () => {
-    const fiveMinutesAhead = new Date(now.getTime() + 5 * 60_000);
-
-    expect(deviceWording.used(fiveMinutesAhead, now)).toBe('Used just now');
+    expect(deviceWording.used(fourMinutesAgo, now)).toBe('Used 4 minutes ago');
   });
 
   it('explains known codes and passes others through', () => {
