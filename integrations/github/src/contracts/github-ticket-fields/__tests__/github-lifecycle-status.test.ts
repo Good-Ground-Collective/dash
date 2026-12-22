@@ -119,8 +119,52 @@ describe('GithubLifecycleStatus precedence', () => {
       ['Ready for QA', 'review'],
     ]);
   });
+});
 
-  it('still shows a closed ticket as done whatever its label says', async () => {
+describe('GithubLifecycleStatus terminal labels', () => {
+  it('ignores a done or wont-do label on an open issue', async () => {
+    expect(
+      await TicketStages.read([
+        TrackerNodes.ticket({
+          number: 11,
+          labels: ['status:closed'],
+          projectStatus: { projectNumber: 1, name: 'In progress' },
+        }),
+        TrackerNodes.ticket({ number: 12, labels: ['status:closed'] }),
+        TrackerNodes.ticket({
+          number: 13,
+          labels: ['status:wont-do'],
+          projectStatus: todo,
+        }),
+        TrackerNodes.ticket({
+          number: 14,
+          labels: ['status:done'],
+          projectStatus: todo,
+        }),
+        TrackerNodes.ticket({
+          number: 15,
+          labels: ['status:duplicate'],
+          projectStatus: todo,
+        }),
+        TrackerNodes.ticket({
+          number: 16,
+          labels: ['status:in-review', 'status:closed'],
+          projectStatus: todo,
+        }),
+      ]),
+    ).toEqual([
+      ['In progress', 'doing'],
+      ['Open', 'todo'],
+      ['Todo', 'todo'],
+      ['Todo', 'todo'],
+      ['Todo', 'todo'],
+      ['In review', 'review'],
+    ]);
+  });
+});
+
+describe('GithubLifecycleStatus closed tickets', () => {
+  it('shows a closed ticket as done whatever its label says', async () => {
     expect(
       await TicketStages.read([
         TrackerNodes.ticket({
@@ -128,7 +172,29 @@ describe('GithubLifecycleStatus precedence', () => {
           state: 'CLOSED',
           labels: ['status:in-progress'],
         }),
+        TrackerNodes.ticket({
+          number: 12,
+          state: 'CLOSED',
+          labels: ['status:closed'],
+        }),
+        TrackerNodes.ticket({
+          number: 13,
+          state: 'CLOSED',
+          labels: ['status:closed'],
+          projectStatus: { projectNumber: 1, name: 'In review' },
+        }),
+        TrackerNodes.ticket({
+          number: 14,
+          state: 'CLOSED',
+          labels: ['status:in-progress'],
+          projectStatus: { projectNumber: 1, name: 'Done' },
+        }),
       ]),
-    ).toEqual([['Done', 'done']]);
+    ).toEqual([
+      ['Done', 'done'],
+      ['Done', 'done'],
+      ['Done', 'done'],
+      ['Done', 'done'],
+    ]);
   });
 });

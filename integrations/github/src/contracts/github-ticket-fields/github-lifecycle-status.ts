@@ -11,9 +11,11 @@ const lifecycle: readonly WorkItemStage[] = [
 /** Picks the status further along the lifecycle from a ticket's `status:` labels and its project Status. */
 export class GithubLifecycleStatus {
   /**
-   * The project Status, or the furthest-along `status:` label when that is further along than
-   * the project Status (todo, in progress, in review, done). A tie keeps the project Status,
-   * and a ticket with no label keeps it unchanged, null included.
+   * For an open issue: the project Status, or the furthest-along `status:` label when that is
+   * further along than the project Status (todo < in progress < in review). Labels ranking done
+   * or won't do (`status:closed`, `status:done`, `status:wont-do`, `status:duplicate`) are
+   * ignored, since only closing the issue finishes it. A tie keeps the project Status, and a
+   * ticket with no usable label keeps it unchanged, null included.
    */
   static furthest(props: {
     projectStatus: string | null;
@@ -23,6 +25,7 @@ export class GithubLifecycleStatus {
     const labelled = props.statusLabels
       .map((suffix) => GithubLifecycleStatus.capitalised(suffix))
       .map((name) => ({ name, rank: GithubLifecycleStatus.rankOf(name) }))
+      .filter(({ rank }) => rank <= lifecycle.indexOf('review'))
       .toSorted((left, right) => right.rank - left.rank)
       .at(0);
     if (labelled === undefined) {

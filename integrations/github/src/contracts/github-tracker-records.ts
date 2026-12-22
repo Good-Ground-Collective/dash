@@ -99,14 +99,18 @@ export class GithubTrackerRecords {
   }): Ticket {
     const { node, detail } = props;
     const projectItems = detail.projectItems;
-    const projectStatus = GithubLifecycleStatus.furthest({
-      projectStatus:
-        (
-          projectItems.find(({ projectId }) => projectId === props.projectId) ??
-          projectItems[0]
-        )?.name ?? null,
-      statusLabels: detail.labels.statusLabels,
-    });
+    const boardStatus =
+      (
+        projectItems.find(({ projectId }) => projectId === props.projectId) ??
+        projectItems[0]
+      )?.name ?? null;
+    const displayedStatus =
+      node.state === 'open'
+        ? GithubLifecycleStatus.furthest({
+            projectStatus: boardStatus,
+            statusLabels: detail.labels.statusLabels,
+          })
+        : boardStatus;
     return {
       provider: 'github',
       externalId: node.id,
@@ -117,7 +121,7 @@ export class GithubTrackerRecords {
       ...GithubTrackerRecords.statusOf({
         state: node.state,
         stateReason: node.stateReason,
-        projectStatus,
+        projectStatus: displayedStatus,
       }),
       priority: detail.labels.priority,
       dueDate: null,
