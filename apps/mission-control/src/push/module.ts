@@ -33,7 +33,7 @@ import {
   type ApnsSender,
 } from '#src/push/services/push-sender/apns-sender.ts';
 import type { PushSender } from '#src/push/services/push-sender/push-sender.ts';
-import { PushTargets } from '#src/push/services/push-targets/push-targets.ts';
+import { RepositoryPushTargets } from '#src/push/services/push-targets/push-targets.ts';
 import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
 
 const pushModulePropsSchema = z.object({
@@ -74,7 +74,7 @@ export class PushModule implements HttpModule, WorkflowModule {
       props.webPush === null && props.apns === null
         ? null
         : new DbosPushDeliveryWorkflows({
-            targets: new PushTargets({
+            targets: new RepositoryPushTargets({
               subscriptions: props.subscriptions,
               apnsRegistrations: props.apnsRegistrations,
               senders: {

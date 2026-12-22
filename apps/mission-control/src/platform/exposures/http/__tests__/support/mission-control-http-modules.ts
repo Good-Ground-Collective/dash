@@ -210,8 +210,11 @@ export class MissionControlHttpModules {
     identity: this.auth.identity,
     settings: this.config.briefing,
   });
+
   private readonly push = PushModule.on({
-    ...this.config,
+    webOrigin: this.config.webOrigin,
+    webPush: this.config.webPush,
+    apns: this.config.apns,
     database: this.database,
     liveEvents: this.liveEvents,
     auth: this.auth,
@@ -242,15 +245,14 @@ export class MissionControlHttpModules {
     auth: this.auth,
     liveEvents: this.liveEvents,
   });
-  private readonly memory = MemoryModule.on({
+  private readonly shared = {
     database: this.database,
     auth: this.auth,
     liveEvents: this.liveEvents,
-  });
+  };
+  private readonly memory = MemoryModule.on(this.shared);
   private readonly questions = QuestionsModule.on({
-    database: this.database,
-    auth: this.auth,
-    liveEvents: this.liveEvents,
+    ...this.shared,
     artifacts: this.artifacts,
     webOrigin: this.config.webOrigin,
     memory: this.memory,
@@ -294,9 +296,7 @@ export class MissionControlHttpModules {
       }),
       memory: this.memory,
       tasks: TasksModule.on({
-        database: this.database,
-        auth: this.auth,
-        liveEvents: this.liveEvents,
+        ...this.shared,
         sessionQuestions: this.sessionQuestions,
       }),
     });

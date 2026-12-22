@@ -14,7 +14,13 @@ const pushTargetsPropsSchema = z.object({
 });
 
 /** Where a person's notifications go: their browsers, then their iPhones, for the kinds this Dash can send. */
-export class PushTargets {
+export interface PushTargets {
+  /** Web Push targets first, then APNs targets, each oldest first. A kind with no sender is left out. */
+  listForUser(props: { userId: string }): Promise<PushTarget[]>;
+}
+
+/** Resolves a person's push targets from the stored browser subscriptions and APNs registrations. */
+export class RepositoryPushTargets implements PushTargets {
   private readonly subscriptions: PushSubscriptionRepository;
   private readonly apnsRegistrations: ApnsRegistrationRepository;
   private readonly senders: z.output<typeof pushTargetsPropsSchema>['senders'];
