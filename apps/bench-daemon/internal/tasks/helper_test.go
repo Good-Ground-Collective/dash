@@ -18,6 +18,10 @@ const (
 	outputVariable = "BENCH_TASKS_OUT"
 	launchPrefix   = "launch-"
 	readyFile      = "ready.txt"
+
+	// quietFor is how long a behaviour that is silent on purpose writes nothing,
+	// longer than the one-second silence limit the tests give a chat.
+	quietFor = 1500 * time.Millisecond
 )
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -81,6 +85,38 @@ func runHelper(behaviour string) int {
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"artifact","artifactId":"artifact-1","version":3,"verdict":"accepted"}`)
 		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Because.","artifactId":"artifact-1","version":3,"errors":[],"costUsd":0.25,"numTurns":4,"durationMs":10}`)
+	case "idle-exit":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"idle","sessionId":"session-1"}`)
+	case "idle-lives":
+		idleLives(out, taskID)
+	case "idle-then-done":
+		return idleThenDone(out, taskID)
+	case "chatty":
+		for range 8 {
+			time.Sleep(200 * time.Millisecond)
+			line(`{"type":"future.thing","anything":true}`)
+		}
+		line(`{"type":"result","outcome":"done","answer":"Still here.","errors":[],"durationMs":10}`)
+	case "permission-quiet":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		time.Sleep(quietFor)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "permission-stuck":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		time.Sleep(time.Hour)
+	case "settled-then-silent":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		return waitForCancel(stdin, out, taskID)
+	case "quiet-then-idle":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		time.Sleep(quietFor)
+		line(`{"type":"idle","sessionId":"session-1"}`)
 	case "permission":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
@@ -107,6 +143,43 @@ func runHelper(behaviour string) int {
 	case "stubborn":
 		return stayWithGrandchild(out, taskID)
 	}
+	return 0
+}
+
+// idleLives is the behaviour of a chat over several runner lives: the first
+// life starts a session and goes idle; every later one goes idle at once, with
+// fewer updates than the first.
+func idleLives(out, taskID string) {
+	life := countLives(out, taskID) + 1
+	keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+	if life == 1 {
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	}
+	line(`{"type":"idle","sessionId":"session-1"}`)
+}
+
+// countLives counts the lives the runner has had for the task, by their markers.
+func countLives(out, taskID string) int {
+	lives := 0
+	for {
+		if _, err := os.Stat(filepath.Join(out, fmt.Sprintf("life-%s-%d", taskID, lives+1))); err != nil {
+			return lives
+		}
+		lives++
+	}
+}
+
+// idleThenDone goes idle the first time it runs for a chat and finishes the
+// chat the next time, as a runner resumed with the session does.
+func idleThenDone(out, taskID string) int {
+	marker := filepath.Join(out, "idled-"+taskID)
+	if _, err := os.Stat(marker); err == nil {
+		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Resumed.","errors":[],"costUsd":0.75,"numTurns":3,"durationMs":10}`)
+		return 0
+	}
+	keep(out, "idled-"+taskID, "")
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	line(`{"type":"idle","sessionId":"session-1","costUsd":0.25,"numTurns":2}`)
 	return 0
 }
 

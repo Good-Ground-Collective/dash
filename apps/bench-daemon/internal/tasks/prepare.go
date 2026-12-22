@@ -48,7 +48,7 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 		case <-renewal.C:
 			t.renew(ctx, nil)
 		case <-limit.C:
-			t.timedOut = true
+			t.limitReached()
 			t.stop(nil, codeTimeLimit)
 		case <-done:
 			done = nil
@@ -64,6 +64,9 @@ func (t *taskRun) prepare(ctx context.Context, assigned standards.TaskAssignedV1
 func (t *taskRun) noteStopsDuringPreparation(ctx context.Context, limit *time.Timer) {
 	if ctx.Err() != nil {
 		t.shutDown = true
+		return
+	}
+	if t.isChat() {
 		return
 	}
 	select {
@@ -144,7 +147,6 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string) [
 }
 
 func (t *taskRun) startLine(dir, claudePath string) startLine {
-	s := t.supervisor
 	earlier := make([]earlierTurn, 0, len(t.assigned.Earlier))
 	for _, turn := range t.assigned.Earlier {
 		earlier = append(earlier, earlierTurn{Question: turn.Question, Answer: turn.Answer})
@@ -156,7 +158,7 @@ func (t *taskRun) startLine(dir, claudePath string) startLine {
 		Ticket:     t.assigned.Links.Ticket,
 		Repository: t.assigned.Repository,
 	}
-	return startLine{
+	start := startLine{
 		Type:                "start",
 		Protocol:            protocolVersion,
 		TaskID:              t.assigned.TaskID,
@@ -165,9 +167,15 @@ func (t *taskRun) startLine(dir, claudePath string) startLine {
 		CWD:                 dir,
 		Links:               links,
 		Repository:          t.assigned.Repository,
-		Deadline:            t.startedAt.Add(s.timeLimit()).UTC().Truncate(time.Millisecond),
-		TimeLimitMs:         s.timeLimit().Milliseconds(),
-		PermissionTimeoutMs: s.permissionWait().Milliseconds(),
+		Deadline:            t.startedAt.Add(t.timeLimit()).UTC().Truncate(time.Millisecond),
+		TimeLimitMs:         t.timeLimit().Milliseconds(),
+		PermissionTimeoutMs: t.permissionWait().Milliseconds(),
 		ClaudePath:          claudePath,
 	}
+	if t.isChat() {
+		start.Kind = chatKind
+		start.IdleTimeoutMs = t.idleTimeoutMs()
+		start.ResumeSessionID = t.assigned.ResumeSessionID
+	}
+	return start
 }

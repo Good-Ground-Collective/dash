@@ -10,22 +10,27 @@ import (
 )
 
 const (
-	maxFailureUnits  = 2000
-	stateRunning     = "running"
-	stateWaiting     = "waiting-on-you"
-	reasonOwner      = "owner"
-	reasonLeaseLost  = "lease_lost"
-	reasonShutdown   = "shutdown"
-	codeRunnerError  = "runner_error"
-	codeTimeLimit    = "time_limit"
-	codeUnknownKind  = "unknown_kind"
-	codeToolchain    = "toolchain_missing"
-	codeNoClone      = "no_clone"
-	outcomeDone      = "done"
-	outcomeCancelled = "cancelled"
-	outcomeTimedOut  = "timed_out"
+	maxFailureUnits   = 2000
+	stateRunning      = "running"
+	stateWaiting      = "waiting-on-you"
+	stateResumable    = "resumable"
+	reasonOwner       = "owner"
+	reasonLeaseLost   = "lease_lost"
+	reasonShutdown    = "shutdown"
+	codeRunnerError   = "runner_error"
+	codeTimeLimit     = "time_limit"
+	codeSilenceLimit  = "silence_limit"
+	codeUnknownKind   = "unknown_kind"
+	codeToolchain     = "toolchain_missing"
+	codeNoClone       = "no_clone"
+	codeChatStateLost = "chat_state_lost"
+	outcomeDone       = "done"
+	outcomeCancelled  = "cancelled"
+	outcomeTimedOut   = "timed_out"
 
-	messageTimeLimit = "the task ran past its time limit"
+	messageTimeLimit     = "the task ran past its time limit"
+	messageSilenceLimit  = "the chat's runner wrote nothing for longer than its silence limit"
+	messageChatStateLost = "this bench no longer holds the chat's session, so the chat cannot be resumed"
 )
 
 // taskRun is one claimed task's life: from its claim to its result.
@@ -46,13 +51,21 @@ type taskRun struct {
 	ownerCancelled bool
 	leaseLost      bool
 	timedOut       bool
+	silent         bool
 	shutDown       bool
-}
 
-// limitAt is the instant the task's time limit and its grace have both passed.
-func (t *taskRun) limitAt() time.Time {
-	s := t.supervisor
-	return t.startedAt.Add(s.timeLimit() + s.limitGrace())
+	idle      *idleLine
+	suspended bool
+
+	// waitingOnPermission says the runner waits on a permission prompt, so the
+	// chat's silence limit is stopped.
+	waitingOnPermission bool
+
+	// costUSD is the cost the latest runner life of a chat reported, which the
+	// Agent SDK makes cumulative across resume. turns total every life that has
+	// ended.
+	costUSD float64
+	turns   int
 }
 
 // unsentUpdate is the latest state Dash has not yet been told, because the call
@@ -63,25 +76,39 @@ type unsentUpdate struct {
 }
 
 // runTask runs one claimed task to its end and reports it, unless the lease was
-// lost or the daemon is stopping, when it reports nothing.
+// lost or the daemon is stopping, when it reports nothing. A chat whose runner
+// leaves idle does not end: it is reported resumable and keeps its folder, and
+// runTask returns, which gives the slot back.
 func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssignedV1) {
 	run := &taskRun{supervisor: s, assigned: assigned.Payload, startedAt: s.now()}
 	s.say("task %s: claimed", run.assigned.TaskID)
 
-	if run.assigned.Kind != researchKind {
+	if run.assigned.Kind != researchKind && run.assigned.Kind != chatKind {
 		run.fail(ctx, codeUnknownKind, fmt.Sprintf("this bench does not run %q tasks", run.assigned.Kind))
 		return
 	}
 
+	if run.isChat() && run.assigned.ResumeSessionID != nil {
+		run.sessionID = *run.assigned.ResumeSessionID
+	}
+	if !run.loadTotals(ctx) {
+		run.fail(ctx, codeChatStateLost, messageChatStateLost)
+		return
+	}
+	run.rememberClaim(ctx)
+
 	renewal := time.NewTicker(s.leaseEvery())
 	defer renewal.Stop()
 
-	limit := time.NewTimer(run.limitAt().Sub(s.now()))
+	limit := run.newLimitTimer()
 	defer limit.Stop()
 
 	prepared := run.prepare(ctx, assigned, renewal, limit)
 	if prepared.hasWorkspace {
 		defer func() {
+			if run.keepsFolder() {
+				return
+			}
 			if err := s.Workspaces.Release(context.WithoutCancel(ctx), run.assigned.TaskID); err != nil {
 				s.say("task %s: %v", run.assigned.TaskID, err)
 			}
@@ -99,6 +126,10 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.fail(ctx, codeTimeLimit, messageTimeLimit)
 		return
 	}
+	if run.silent {
+		run.fail(ctx, codeSilenceLimit, messageSilenceLimit)
+		return
+	}
 	if prepared.err != nil {
 		run.fail(ctx, prepared.code, cmp.Or(prepared.message, prepared.err.Error()))
 		return
@@ -112,11 +143,13 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 
 	if prepared.hasWorkspace {
+		run.remember(ctx, sessionRunning)
 		s.recordRunner(ctx, run.assigned.TaskID, runner)
 	}
 	if err := runner.send(run.startLine(dir, environment.ClaudePath)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
+	run.noteOutput(limit, nil)
 	run.supervise(ctx, runner, renewal, limit)
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
@@ -124,6 +157,10 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped, nothing reported", run.assigned.TaskID)
+		return
+	}
+	if run.leavesIdle() {
+		run.suspend(ctx)
 		return
 	}
 	run.report(ctx, run.outcome(runner))

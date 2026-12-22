@@ -22,6 +22,7 @@ const (
 )
 
 // lineEvent is one line of the runner's stdout, decoded, or why it could not be.
+// The line is nil for a type the daemon does not know, which is still output.
 type lineEvent struct {
 	line any
 	err  error
@@ -107,9 +108,6 @@ func (c *child) readLines(stdout io.Reader) {
 	scanner.Buffer(make([]byte, 0, 64<<10), maxLineBytes)
 	for scanner.Scan() {
 		line, err := decodeLine(scanner.Bytes())
-		if line == nil && err == nil {
-			continue
-		}
 		c.lines <- lineEvent{line: line, err: err}
 	}
 	if err := scanner.Err(); err != nil {

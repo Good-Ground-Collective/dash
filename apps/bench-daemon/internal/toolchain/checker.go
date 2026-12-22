@@ -39,10 +39,11 @@ func (c Checker) Status(ctx context.Context) Status {
 	return Recheck(ctx, runner, record)
 }
 
-// Read is Status in the shape of bench.info's tasks field.
+// Read is Status in the shape of bench.info's tasks field. This daemon runs
+// chats, so it always says so.
 func (c Checker) Read(ctx context.Context) *standards.BenchInfoV1PayloadTasks {
 	status := c.Status(ctx)
-	tasks := &standards.BenchInfoV1PayloadTasks{Ready: status.Ready}
+	tasks := &standards.BenchInfoV1PayloadTasks{Ready: status.Ready, Chat: new(true)}
 	if status.Reason != "" {
 		reason := truncateRunes(status.Reason, maxReasonRunes)
 		tasks.Reason = &reason

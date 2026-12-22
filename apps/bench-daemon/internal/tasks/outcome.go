@@ -16,6 +16,11 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 	switch {
 	case reported != nil && reported.Outcome == outcomeDone:
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeDone, nil)
+	case t.silent:
+		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
+			Code:    codeSilenceLimit,
+			Message: messageSilenceLimit,
+		})
 	case t.timedOut || (reported != nil && reported.Outcome == outcomeTimedOut):
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 			Code:    codeTimeLimit,
@@ -63,6 +68,9 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 				payload.ArtifactVersion = reported.Version
 			}
 		}
+	}
+	if t.isChat() {
+		t.totalLives(&payload)
 	}
 	if outcome == standards.TaskResultV1PayloadOutcomeDone && payload.ArtifactID == nil && t.artifact != nil && t.artifact.Verdict == "accepted" {
 		payload.ArtifactID = &t.artifact.ArtifactID

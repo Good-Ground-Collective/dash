@@ -23,6 +23,7 @@ const NotPermittedReason = "Paired without the task permission"
 
 const (
 	researchKind = "research"
+	chatKind     = "chat"
 	maxRunning   = 2
 
 	defaultPollEvery      = 10 * time.Second
@@ -36,11 +37,13 @@ const (
 	maxBackoff            = 5 * time.Minute
 	callTimeout           = 20 * time.Second
 	resultAttempts        = 5
+	pruneEvery            = time.Hour
 )
 
-// Supervisor asks Dash for research tasks while the bench has a free slot,
-// claims them and runs each in a runner process of its own, at most two at a
-// time.
+// Supervisor asks Dash for research tasks and chats while the bench has a free
+// slot, claims them and runs each in a runner process of its own, at most two
+// at a time. A chat that goes idle gives its slot back and keeps its folder, and
+// a runner starts again when Dash offers the chat again.
 type Supervisor struct {
 	Link       Link
 	Runner     RunnerSource
@@ -68,8 +71,10 @@ type Supervisor struct {
 	// LeaseEvery is the time between lease renewals. Zero means 30 seconds.
 	LeaseEvery time.Duration
 
-	// TimeLimit is how long a task may run, waiting included. Zero means 30
-	// minutes.
+	// TimeLimit is how long a research task may run, waiting included, in place
+	// of the task's own maxRunSeconds. Zero means the task's limit, or 30 minutes
+	// when it names none. A chat without a silence limit of its own may write
+	// nothing for this long.
 	TimeLimit time.Duration
 
 	// LimitGrace is how long past TimeLimit the runner has to stop on its own
@@ -80,8 +85,9 @@ type Supervisor struct {
 	// process group is killed. Zero means 10 seconds.
 	CancelGrace time.Duration
 
-	// PermissionWait is how long the runner lets one permission prompt wait. Zero
-	// means 15 minutes.
+	// PermissionWait is how long the runner lets one permission prompt wait, in
+	// place of the task's own limit. Zero means the task's limit, or 15 minutes
+	// when it names none.
 	PermissionWait time.Duration
 
 	// ResultRetry is the time between attempts to deliver a result. Zero means 2
@@ -96,6 +102,8 @@ type Supervisor struct {
 	outputLock sync.Mutex
 	own        Busy
 	swept      bool
+	prunedAt   time.Time
+	running    map[string]struct{}
 }
 
 // Clone answers a new Supervisor with the same connections and settings and
@@ -154,10 +162,57 @@ func (s *Supervisor) Run(ctx context.Context) {
 			s.noteRecovery(&state)
 		}
 
+		s.pruneWhenDue(ctx)
+
 		if !sleep(ctx, wait) {
 			return
 		}
 	}
+}
+
+// pruneWhenDue frees the folders of resumable chats nobody resumed for
+// resumeWindow, at most once in pruneEvery and only after the startup sweep.
+// Dash sends the bench no signal that a resumable chat was closed or cancelled
+// (HeldTask has only a task and a claim id, and cancelRequested comes only on
+// the renewal of a claim the bench holds), so expiry is the only release a
+// resumable chat gets while the daemon runs. A chat being run is left alone.
+func (s *Supervisor) pruneWhenDue(ctx context.Context) {
+	if !s.swept {
+		return
+	}
+	now := s.now()
+	if s.prunedAt.IsZero() {
+		s.prunedAt = now
+		return
+	}
+	if now.Sub(s.prunedAt) < pruneEvery {
+		return
+	}
+	s.prunedAt = now
+	s.pruneExpiredChats(ctx)
+}
+
+// markRunning notes that a claimed task is being run, so the prune leaves its
+// folder alone, and answers a function that notes it is not.
+func (s *Supervisor) markRunning(taskID string) (done func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running == nil {
+		s.running = map[string]struct{}{}
+	}
+	s.running[taskID] = struct{}{}
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.running, taskID)
+	}
+}
+
+func (s *Supervisor) isRunning(taskID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, running := s.running[taskID]
+	return running
 }
 
 // askState is how asking Dash for tasks has gone so far, to log only changes.
@@ -236,8 +291,10 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 			return fmt.Errorf("claim task %s: %w", offer.TaskID, err)
 		}
 
+		finished := s.markRunning(assigned.Payload.TaskID)
 		tasks.Go(func() {
 			defer s.releaseSlot()
+			defer finished()
 			s.runTask(ctx, assigned)
 		})
 	}
@@ -293,10 +350,6 @@ func (s *Supervisor) limitGrace() time.Duration { return cmp.Or(s.LimitGrace, de
 
 func (s *Supervisor) cancelGrace() time.Duration {
 	return cmp.Or(s.CancelGrace, defaultCancelGrace)
-}
-
-func (s *Supervisor) permissionWait() time.Duration {
-	return cmp.Or(s.PermissionWait, defaultPermissionWait)
 }
 
 func (s *Supervisor) resultRetry() time.Duration {

@@ -67,6 +67,7 @@ type spyLink struct {
 	refuse     map[string]bool
 	kind       string
 	repository *string
+	limits     *standards.TaskAssignedV1PayloadLimits
 	earlier    []standards.TaskAssignedV1PayloadEarlierElem
 
 	waitingUpdateFailures int
@@ -143,6 +144,7 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	kind := l.kind
 	earlier := l.earlier
 	repository := l.repository
+	limits := l.limits
 	l.mu.Unlock()
 
 	if refused {
@@ -157,6 +159,9 @@ func (l *spyLink) ClaimTask(ctx context.Context, taskID string) (standards.TaskA
 	}
 	if repository != nil {
 		assigned.Payload.Repository = repository
+	}
+	if limits != nil {
+		assigned.Payload.Limits = *limits
 	}
 	return assigned, err
 }
@@ -218,6 +223,10 @@ func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (s
 func (failingWorkspaces) Release(context.Context, string) error { return nil }
 
 func (failingWorkspaces) Started(context.Context, string, tasks.RunnerProcess) error { return nil }
+
+func (failingWorkspaces) Remember(context.Context, string, tasks.Session) error { return nil }
+
+func (failingWorkspaces) Sessions(context.Context) ([]tasks.LedgerEntry, error) { return nil, nil }
 
 func (failingWorkspaces) ReleaseAll(context.Context) error { return nil }
 
