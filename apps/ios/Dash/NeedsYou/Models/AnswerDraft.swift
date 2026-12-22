@@ -1,35 +1,35 @@
-import Foundation
-
-/// The reply being written to one ask: an entry per question, or a verdict on a permission.
-nonisolated struct AnswerDraft: Equatable, Sendable {
-    let questionId: UUID
-    var questions: [QuestionDraft]
-    /// Sent only when a permission is denied.
-    var note = ""
+/// The reply being written to one ask: answers to its questions, or a verdict on a permission.
+nonisolated enum AnswerDraft: Equatable, Sendable {
+    case questions(QuestionsDraft)
+    case permission(PermissionDraft)
 
     init(ask: NeedsYouAsk) {
-        questionId = ask.questionId
-        questions = ask.questions.map { QuestionDraft(question: $0) }
+        self = ask.permission == nil ? .questions(QuestionsDraft(ask: ask)) : .permission(PermissionDraft(ask: ask))
     }
 
-    /// One entry per question, in the order asked.
-    func answers() throws(AnswerDraftError) -> NeedsYouAnswerRequest {
-        var entries: [NeedsYouAnswer] = []
-        for question in questions {
-            entries.append(try question.answer())
+    /// The questions being answered; a permission has none.
+    var questions: [QuestionDraft] {
+        get {
+            guard case .questions(let draft) = self else { return [] }
+            return draft.questions
         }
-        return NeedsYouAnswerRequest(questionId: questionId, reply: .answers(entries))
-    }
-
-    func allowance() -> NeedsYouAnswerRequest {
-        NeedsYouAnswerRequest(questionId: questionId, reply: .decision(.allow))
-    }
-
-    func denial() throws(AnswerDraftError) -> NeedsYouAnswerRequest {
-        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.utf16.count <= AnswerLimits.freeText else {
-            throw .noteTooLong
+        set {
+            guard case .questions(var draft) = self else { return }
+            draft.questions = newValue
+            self = .questions(draft)
         }
-        return NeedsYouAnswerRequest(questionId: questionId, reply: .decision(.deny(note: text.isEmpty ? nil : text)))
+    }
+
+    /// The note on a permission verdict; questions take none.
+    var note: String {
+        get {
+            guard case .permission(let draft) = self else { return "" }
+            return draft.note
+        }
+        set {
+            guard case .permission(var draft) = self else { return }
+            draft.note = newValue
+            self = .permission(draft)
+        }
     }
 }

@@ -19,11 +19,14 @@ struct NeedsYouFailureMessageTests {
         #expect(NeedsYouFailureMessage.closedQuestion(for: error(status: 409, body: body)) == message)
     }
 
-    @Test(arguments: NeedsYouFixtures.closedNames)
-    func readsTheGoldenClosedBodies(name: String) throws {
+    @Test(arguments: [
+        ("question-closed-answered", "Already answered in the terminal"),
+        ("question-closed-expired", "Expired or withdrawn"),
+    ])
+    func readsTheGoldenClosedBodies(name: String, message: String) throws {
         let body = String(decoding: try NeedsYouFixtures.data(named: name), as: UTF8.self)
 
-        #expect(NeedsYouFailureMessage.closedQuestion(for: error(status: 409, body: body)) != nil)
+        #expect(NeedsYouFailureMessage.closedQuestion(for: error(status: 409, body: body)) == message)
     }
 
     @Test(arguments: [

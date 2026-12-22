@@ -61,13 +61,65 @@ struct InboxModelTests {
         #expect(model.loadError == "Couldn't load Needs you. Pull to try again.")
     }
 
+    @Test func keepsTheNewerListWhenAnOlderReadArrivesLast() async throws {
+        let gate = StubGate()
+        let newer = try listingOfOne()
+        let model = InboxModel.stubbed(by: server(holdingTheFirst: StubResponse(body: listing, gate: gate), newer))
+
+        let older = Task { await model.refresh() }
+        await gate.waitUntilHeld()
+        await model.refresh()
+        gate.open()
+        await older.value
+
+        #expect(model.items?.count == 1)
+    }
+
+    @Test func ignoresAnOlderReadThatFailsAfterANewerOne() async throws {
+        let gate = StubGate()
+        let failure = StubResponse(status: 500, gate: gate)
+        let model = InboxModel.stubbed(by: server(holdingTheFirst: failure, StubResponse(body: listing)))
+
+        let older = Task { await model.refresh() }
+        await gate.waitUntilHeld()
+        await model.refresh()
+        gate.open()
+        await older.value
+
+        #expect(model.loadError == nil)
+        #expect(model.items?.count == 8)
+    }
+
+    @Test func saysNothingWhenARefreshIsCancelled() async throws {
+        let gate = StubGate()
+        let listing = listing
+        let held = try listingOfOne()
+        let calls = Counter()
+        let model = InboxModel.stubbed(
+            by: StubServer { _ in
+                calls.increment() == 1
+                    ? StubResponse(body: listing) : StubResponse(body: held.body, gate: gate)
+            }
+        )
+        await model.refresh()
+        let shown = model.items
+
+        let cancelled = Task { await model.refresh() }
+        await gate.waitUntilHeld()
+        cancelled.cancel()
+        await cancelled.value
+
+        #expect(model.loadError == nil)
+        #expect(model.items == shown)
+    }
+
     @Test func answersThenReadsTheListAgain() async throws {
         let server = server()
         let model = InboxModel.stubbed(by: server)
         let itemId = try #require(UUID(uuidString: "A0000000-0000-4000-8000-000000000001"))
         let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
 
-        try await model.answer(itemId: itemId, request: AnswerDraft(ask: ask).allowance())
+        try await model.answer(itemId: itemId, request: PermissionDraft(ask: ask).allowance())
 
         let sent = try #require(server.requests.first)
         #expect(sent.method == "POST")
@@ -95,5 +147,18 @@ struct InboxModelTests {
     private func server() -> StubServer {
         let listing = listing
         return StubServer { _ in StubResponse(body: listing) }
+    }
+
+    /// A server that answers its first request with `first`, and every later one with `later`.
+    private func server(holdingTheFirst first: StubResponse, _ later: StubResponse) -> StubServer {
+        let calls = Counter()
+        return StubServer { _ in calls.increment() == 1 ? first : later }
+    }
+
+    private func listingOfOne() throws -> StubResponse {
+        var body = try NeedsYouFixtures.jsonObject(named: NeedsYouFixtures.listingName)
+        let items = try #require(body["items"] as? [Any])
+        body["items"] = Array(items.prefix(1))
+        return StubResponse(body: try JSONSerialization.data(withJSONObject: body))
     }
 }

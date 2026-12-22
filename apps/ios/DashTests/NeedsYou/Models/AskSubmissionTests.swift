@@ -28,7 +28,7 @@ struct AskSubmissionTests {
         await submission.submitAnswers()
 
         #expect(sends == 0)
-        #expect(submission.state.acceptsInput)
-        #expect(submission.state != .ready)
+        let unanswered = AnswerDraftError.unanswered(header: ask.questions[0].header)
+        #expect(submission.state == .failed(unanswered.localizedDescription))
     }
 }

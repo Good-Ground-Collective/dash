@@ -14,9 +14,9 @@ nonisolated enum AnswerDraftError: LocalizedError, Equatable {
         case .labelLength(let header):
             String(localized: "An option chosen for \(header) can't be sent. Open it in Dash.")
         case .otherTooLong(let header):
-            String(localized: "The answer for \(header) is over 4,000 characters.")
+            String(localized: "The answer for \(header) is over \(AnswerLimits.freeText.formatted()) characters.")
         case .noteTooLong:
-            String(localized: "The note is over 4,000 characters.")
+            String(localized: "The note is over \(AnswerLimits.freeText.formatted()) characters.")
         }
     }
 }

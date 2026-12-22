@@ -2,11 +2,16 @@ import Foundation
 
 /// The reply being written to one question.
 nonisolated struct QuestionDraft: Identifiable, Equatable, Sendable {
+    /// The question's place in the list the ask sent, which tells apart questions worded alike.
+    let id: Int
     let question: NeedsYouQuestion
     private(set) var selected: Set<String> = []
     var other = ""
 
-    var id: String { question.header + question.question }
+    init(question: NeedsYouQuestion, position: Int) {
+        id = position
+        self.question = question
+    }
 
     /// Picks or unpicks an offered option. A single-select question holds one at most.
     mutating func toggle(_ label: String) {

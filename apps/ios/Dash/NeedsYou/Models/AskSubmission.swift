@@ -22,15 +22,18 @@ final class AskSubmission: Identifiable {
     var id: UUID { ask.questionId }
 
     func submitAnswers() async {
-        await submit { () throws(AnswerDraftError) in try draft.answers() }
+        guard case .questions(let answers) = draft else { return }
+        await submit { () throws(AnswerDraftError) in try answers.answers() }
     }
 
     func allow() async {
-        await submit { () throws(AnswerDraftError) in draft.allowance() }
+        guard case .permission(let verdict) = draft else { return }
+        await submit { () throws(AnswerDraftError) in verdict.allowance() }
     }
 
     func deny() async {
-        await submit { () throws(AnswerDraftError) in try draft.denial() }
+        guard case .permission(let verdict) = draft else { return }
+        await submit { () throws(AnswerDraftError) in try verdict.denial() }
     }
 
     private func submit(_ makeRequest: () throws(AnswerDraftError) -> NeedsYouAnswerRequest) async {

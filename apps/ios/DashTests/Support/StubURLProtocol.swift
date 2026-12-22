@@ -36,6 +36,15 @@ nonisolated final class StubURLProtocol: URLProtocol {
         )
 
         let answer = server.answer(recorded)
+        guard let gate = answer.gate else {
+            deliver(answer, from: url)
+            return
+        }
+        let load = HeldLoad(loader: self, url: url, response: answer)
+        gate.hold { load.resume() }
+    }
+
+    func deliver(_ answer: StubResponse, from url: URL) {
         let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,
