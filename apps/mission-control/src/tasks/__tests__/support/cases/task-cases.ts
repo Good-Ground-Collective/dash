@@ -12,6 +12,7 @@ export class TaskCases {
   static define(world: () => TaskWorld): void {
     TaskCases.listsTasksAndLatestDone(world);
     TaskCases.findsLatestTaskPerThread(world);
+    TaskCases.findsFirstLinks(world);
     TaskCases.keepsTasksApart(world);
     TaskCases.keepsTasksWhenBenchIsRemoved(world);
     TaskCases.deletesTasksWithTheirOwner(world);
@@ -97,6 +98,36 @@ export class TaskCases {
       expect(latest.get(quiet.id)?.id).toBe(quietOnly.id);
       expect(latest.has(empty.id)).toBe(false);
       expect((await world().tasks.latestForThreads([])).size).toBe(0);
+    });
+  }
+
+  private static findsFirstLinks(world: () => TaskWorld): void {
+    it("finds the links of a thread's oldest task, and none for a thread with no tasks", async () => {
+      const thread = await world().threads.insert({
+        thread: TaskFixtures.thread(),
+        now: TaskFixtures.after(0),
+      });
+      const empty = await world().threads.insert({
+        thread: TaskFixtures.thread(),
+        now: TaskFixtures.after(1),
+      });
+      await world().tasks.insert(
+        TaskFixtures.task(thread.id, {
+          links: { epic: 'https://example.test/later' },
+          queuedAt: TaskFixtures.after(100),
+        }),
+      );
+      await world().tasks.insert(
+        TaskFixtures.task(thread.id, {
+          links: { epic: 'https://example.test/first' },
+          queuedAt: TaskFixtures.after(0),
+        }),
+      );
+
+      expect(await world().tasks.firstLinksForThread(thread.id)).toEqual({
+        epic: 'https://example.test/first',
+      });
+      expect(await world().tasks.firstLinksForThread(empty.id)).toEqual({});
     });
   }
 

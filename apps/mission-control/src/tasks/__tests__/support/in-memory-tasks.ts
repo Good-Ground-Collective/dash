@@ -6,6 +6,7 @@ import type {
   NewTask,
   ResearchThread,
   Task,
+  TaskLinks,
 } from '#src/tasks/contracts/task.ts';
 import type {
   TaskCancelProps,
@@ -86,6 +87,14 @@ export class InMemoryTasks implements TaskRepository {
 
   async listForThread(threadId: string): Promise<Task[]> {
     return this.select((task) => task.threadId === threadId, 'queuedAt');
+  }
+
+  async firstLinksForThread(threadId: string): Promise<TaskLinks> {
+    const [first] = this.select(
+      (task) => task.threadId === threadId,
+      'queuedAt',
+    );
+    return first === undefined ? {} : structuredClone(first.links);
   }
 
   async latestForThreads(threadIds: string[]): Promise<Map<string, Task>> {

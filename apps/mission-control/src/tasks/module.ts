@@ -12,6 +12,8 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
+import { ObjectiveTaskRoutes } from '#src/tasks/exposures/objective-task-routes/objective-task-routes.ts';
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
 import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
@@ -22,6 +24,7 @@ import {
   type BenchTaskQueue,
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
+import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import {
   type OwnedTaskThreads,
@@ -92,6 +95,10 @@ export class TasksModule implements HttpModule, WorkflowModule {
       benchPicker: props.benchPicker,
       identity: props.identity,
     });
+    const objectiveRoutes = new ObjectiveTaskRoutes({
+      threads: props.threads,
+      identity: props.identity,
+    });
     const benchRoutes = new BenchTaskRoutes({
       authentication: props.authentication,
       queue: props.benchQueue,
@@ -100,6 +107,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     this.plugin = async (app) => {
       threadRoutes.register(app);
       settingsRoutes.register(app);
+      objectiveRoutes.register(app);
       benchRoutes.register(app);
     };
   }
@@ -139,6 +147,9 @@ export class TasksModule implements HttpModule, WorkflowModule {
         tasks,
         settings,
         announcements,
+        objectives: new StoredObjectiveLinks({
+          objectives: new DrizzleObjectiveLinkReader({ database }),
+        }),
       }),
       benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
       sweep: new EndingTaskSweep({ tasks, principals, announcements }),

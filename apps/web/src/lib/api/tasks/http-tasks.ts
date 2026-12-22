@@ -34,13 +34,17 @@ export type HttpTasksProps = z.input<typeof httpTasksPropsSchema>;
 export interface TaskClient {
   threads(props: { status: ThreadStatus }): Promise<ThreadSummary[]>;
   thread(props: { threadId: string }): Promise<ThreadDetail>;
+  /** The threads linked to an initiative or epic, newest first, each with its latest task. */
+  objectiveThreads(props: { objectiveId: string }): Promise<ThreadSummary[]>;
   benches(): Promise<TaskBench[]>;
   defaultBenchId(): Promise<string | null>;
   /** Sets the default bench, or clears it with `null`; 404 `BENCH_NOT_FOUND` for a bench that isn't theirs, 422 `TASK_BENCH_NOT_PAIRED` for one not paired for tasks. */
   saveDefaultBench(props: { benchId: string | null }): Promise<string | null>;
+  /** Starts a thread; with `objectiveId` it is linked to that initiative or epic. */
   ask(props: {
     question: string;
     benchId?: string | undefined;
+    objectiveId?: string | undefined;
   }): Promise<CreatedTask>;
   followUp(props: {
     threadId: string;
@@ -83,6 +87,17 @@ export class HttpTasks implements TaskClient {
     });
   }
 
+  async objectiveThreads(props: {
+    objectiveId: string;
+  }): Promise<ThreadSummary[]> {
+    const list = await this.send({
+      path: `objectives/${encodeURIComponent(props.objectiveId)}/tasks`,
+      method: 'GET',
+      schema: threadListSchema,
+    });
+    return list.threads;
+  }
+
   async benches(): Promise<TaskBench[]> {
     const list = await this.send({
       path: 'api/tasks/benches',
@@ -116,6 +131,7 @@ export class HttpTasks implements TaskClient {
   ask(props: {
     question: string;
     benchId?: string | undefined;
+    objectiveId?: string | undefined;
   }): Promise<CreatedTask> {
     return this.send({
       path: 'api/tasks',

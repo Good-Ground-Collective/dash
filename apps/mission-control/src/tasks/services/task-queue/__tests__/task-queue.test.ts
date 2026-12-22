@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BenchNotFoundError } from '#src/benches/errors.ts';
+import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
+import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import {
@@ -239,5 +241,48 @@ describe('OwnedTaskQueue announcements', () => {
     expect(services.heard.endings).toEqual([
       { taskId: task.id, state: 'cancelled' },
     ]);
+  });
+});
+
+describe('OwnedTaskQueue linked research', () => {
+  it('hands the objective’s links and repository to the bench that claims the task, and keeps them on a follow-up', async () => {
+    const { task, thread } = await services.queue.create({
+      ownerUserId: ada,
+      question,
+      benchId: taskIds.deskBench,
+      objectiveId: taskObjectives.githubEpic,
+    });
+
+    const { payload } = await services.benchQueue.claim({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+    });
+    const followUp = await services.queue.followUp({
+      ownerUserId: ada,
+      threadId: thread.id,
+      question,
+      benchId: taskIds.deskBench,
+    });
+
+    expect(payload).toMatchObject({
+      links: { epic: 'https://github.com/acme/app/issues/12' },
+      repository: 'acme/app',
+    });
+    expect(followUp).toMatchObject({
+      links: { epic: 'https://github.com/acme/app/issues/12' },
+      repository: 'acme/app',
+    });
+  });
+
+  it('answers "objective not found" for one the person cannot see, and stores nothing', async () => {
+    await expect(
+      services.queue.create({
+        ownerUserId: taskIds.grace,
+        question,
+        benchId: taskIds.graceBench,
+        objectiveId: taskObjectives.githubEpic,
+      }),
+    ).rejects.toThrow(ObjectiveNotFoundError);
+    expect(services.heard.changes).toEqual([]);
   });
 });

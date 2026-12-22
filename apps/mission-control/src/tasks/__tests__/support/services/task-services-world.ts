@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { z } from 'zod';
 
+import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
 import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
@@ -13,6 +14,7 @@ import {
   type BenchTaskQueue,
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
+import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
@@ -66,6 +68,11 @@ export class TaskServicesWorld {
       tasks,
       settings,
       announcements,
+      objectives: new StoredObjectiveLinks({
+        objectives: new InMemoryObjectiveLinks({
+          visibleTo: () => taskIds.ada,
+        }),
+      }),
     });
     this.benchQueue = new LeasedBenchTaskQueue({ tasks, announcements });
     this.sweep = new EndingTaskSweep({ tasks, principals, announcements });

@@ -1,9 +1,8 @@
 import type { ProviderId } from '@dash/integrations-core';
-import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
-import { connectionProjectsTokenTable } from '#src/connections/repositories/projects-tokens/projects-tokens-table.ts';
 import type {
   DetailRecord,
   ObjectiveRecords,
@@ -19,32 +18,9 @@ import {
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { ObjectiveDetailRows } from '#src/objectives/repositories/objective-records/objective-detail-rows.ts';
+import { readableConnection } from '#src/objectives/repositories/objective-records/readable-connection.ts';
 import { ObjectiveRecordRows } from '#src/objectives/repositories/objective-records/objective-record-rows.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-
-/**
- * The connections Dash reads objectives from: an installation's of the provider's app, for an
- * organisation whose Projects the app can read and a personal account that holds a Projects
- * token (GitHub doesn't let its apps read Projects a personal account owns), and a Jira site a
- * person stored credentials for.
- */
-const readableConnection = or(
-  and(
-    eq(connectionTable.kind, 'owned'),
-    or(
-      eq(connectionTable.accountKind, 'organization'),
-      and(
-        eq(connectionTable.accountKind, 'user'),
-        sql`exists (select 1 from ${connectionProjectsTokenTable} where ${connectionProjectsTokenTable.connectionId} = ${connectionTable.id})`,
-      ),
-    ),
-  ),
-  and(
-    eq(connectionTable.kind, 'guest'),
-    eq(connectionTable.provider, 'jira'),
-    sql`exists (select 1 from ${connectionJiraCredentialTable} where ${connectionJiraCredentialTable.connectionId} = ${connectionTable.id})`,
-  ),
-);
 
 /** What `recordsFor` returns of an objective's records: everything but the descriptions and Engineers, which `detailFor` reads one objective at a time. */
 export type StoredObjectiveRecords = Omit<ObjectiveRecords, 'details'>;

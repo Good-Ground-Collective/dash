@@ -63,6 +63,21 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
       .map((thread) => structuredClone(thread));
   }
 
+  async listForObjective(
+    ownerUserId: string,
+    scopeId: string,
+  ): Promise<ResearchThread[]> {
+    return [...this.stored.values()]
+      .filter(
+        (thread) =>
+          thread.ownerUserId === ownerUserId && thread.scopeId === scopeId,
+      )
+      .sort(
+        (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+      )
+      .map((thread) => structuredClone(thread));
+  }
+
   async setStatus(props: {
     ownerUserId: string;
     threadId: string;

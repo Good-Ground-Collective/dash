@@ -98,7 +98,7 @@ export class MissionControlStub {
       return;
     }
     if (await this.jira.serve({ request, response, url, signedIn })) return;
-    if (url.pathname.startsWith('/objectives')) {
+    if (/^\/objectives(?!\/[^/]+\/tasks$)/u.test(url.pathname)) {
       await this.objectives.serve({ request, response, url, signedIn });
       return;
     }
