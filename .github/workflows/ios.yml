@@ -34,12 +34,20 @@ jobs:
 
       - name: Pick simulator
         run: |
-          UDID=$(xcrun simctl list -j devices available | jq -r '
-            [.devices | to_entries[]
+          SDK=$(xcodebuild -showsdks -json | jq -r '
+            [.[] | select(.platform == "iphonesimulator") | .sdkVersion] | first // empty')
+          if [ -z "$SDK" ]; then
+            echo "::error::no iphonesimulator SDK in the pinned Xcode"
+            exit 1
+          fi
+          echo "iphonesimulator SDK $SDK"
+          UDID=$(xcrun simctl list -j devices available | jq -r --arg sdk "$SDK" '
+            ($sdk | split(".") | map(tonumber)) as $max
+            | [.devices | to_entries[]
               | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))
               | {version: (.key | ltrimstr("com.apple.CoreSimulator.SimRuntime.iOS-") | split("-") | map(tonumber)),
                  udid: ([.value[] | select(.name | startswith("iPhone"))] | first | .udid)}
-              | select(.udid != null)]
+              | select(.udid != null and .version[:2] <= $max)]
             | sort_by(.version) | last | .udid // empty')
           if [ -z "$UDID" ]; then
             echo "::error::no available iPhone simulator on an iOS runtime"
