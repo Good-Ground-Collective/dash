@@ -10,7 +10,7 @@ Open questions live in [discussions](./discussions). Each one is a conversation 
 apps/web              SvelteKit web app
 apps/mission-control  Fastify server with Drizzle and DBOS on Postgres
 apps/artifact-origin  Fastify service that serves agent-made artifacts in sandboxed frames at artifacts.doublel.studio
-apps/ios                Native iOS app (Xcode project, no package.json, so pnpm and turbo skip it); name its Swift folders anything but Logs, Out, Coverage or Dist, which .gitignore matches case-insensitively on macOS
+apps/ios              Native iOS app (Xcode project, no package.json, so pnpm and turbo skip it); name its Swift folders anything but Logs, Out, Coverage or Dist, which .gitignore matches case-insensitively on macOS
 apps/artifact-renderer  Headless Chromium service that draws agent-made artifacts for Mission Control, with no public ingress
 packages/standards    Zod message schemas shared between components, published as @good-ground-collective/agentic-communication-standards
 packages/hooks        Claude Code hooks that write agent heartbeats to a local outbox, published as @good-ground-collective/dash-hooks

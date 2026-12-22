@@ -76,6 +76,50 @@ jobs:
 YAML
 expect 'expression in ios.yml runs-on fails' "$dir" 1
 
+dir=$(fixture mixed-case-other-file)
+cat >"$dir/ci.yml" <<'YAML'
+jobs:
+  test:
+    runs-on: Blacksmith-6vcpu-macos-26
+YAML
+expect 'mixed-case Blacksmith label in another file fails' "$dir" 1
+
+dir=$(fixture mixed-case-wrong-label)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on: BLACKSMITH-4vcpu-ubuntu-2404
+YAML
+expect 'mixed-case wrong label in ios.yml fails' "$dir" 1
+
+dir=$(fixture block-expression)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on:
+      - ${{ vars.RUNNER }}
+YAML
+expect 'expression in a block runs-on fails' "$dir" 1
+
+dir=$(fixture flow-expression)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on: [blacksmith-6vcpu-macos-26, "${{ x }}"]
+YAML
+expect 'expression in a flow runs-on fails' "$dir" 1
+
+dir=$(fixture block-literal)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on:
+      - blacksmith-6vcpu-macos-26
+    env:
+      X: ${{ github.sha }}
+YAML
+expect 'literal block runs-on passes' "$dir" 0
+
 dir=$(fixture yaml-extension)
 cat >"$dir/release.yaml" <<'YAML'
 jobs:
