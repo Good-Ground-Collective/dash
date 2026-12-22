@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { expect, it } from 'vitest';
 
 import {
@@ -83,6 +85,7 @@ export class ChatMessageCases {
       const chat = await ChatMessageCases.chat(world());
       await world().transcript.store({
         taskId: chat.id,
+        claimId: randomUUID(),
         entries: [{ seq: 1, role: 'agent', text: 'Hi' }],
         now: TaskFixtures.after(1),
       });

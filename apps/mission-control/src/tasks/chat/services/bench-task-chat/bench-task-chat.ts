@@ -34,7 +34,7 @@ export interface BenchTaskChat {
   ): Promise<{ messages: ChatMessage[]; interrupt: boolean }>;
   /** Marks the messages the bench handed to the agent as delivered, so they are not told again. Rejects as `pending` does. */
   acknowledge(props: ChatClaim & { messageIds: string[] }): Promise<void>;
-  /** Stores the agent's finished lines, ignoring any line whose number the transcript already has, and tells the owner there are new ones. Does not renew the lease. Rejects as `pending` does. */
+  /** Stores the agent's finished lines, ignoring any line whose number the task already holds from the same claim (a later claim of a resumed chat numbers its own lines), and tells the owner there are new ones. Lines must be stored, and messages acknowledged, before the bench reports `resumable`: once it has, the claim is released and both are refused with `TaskLeaseLostError` (`TASK_LEASE_LOST`). Does not renew the lease. Rejects as `pending` does. */
   storeEntries(
     props: ChatClaim & { entries: NewTranscriptEntry[] },
   ): Promise<void>;
@@ -89,6 +89,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
     const task = await this.holding(props);
     const stored = await this.transcript.store({
       taskId: task.id,
+      claimId: props.claimId,
       entries: props.entries,
       now: new Date(),
     });

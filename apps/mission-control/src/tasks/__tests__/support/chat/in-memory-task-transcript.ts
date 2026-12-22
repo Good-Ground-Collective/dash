@@ -9,7 +9,10 @@ import type {
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 
 /** A transcript line with the number its bench gave it, which owner lines do not have. */
-export type HeldTranscriptLine = TranscriptEntry & { benchSeq: number | null };
+export type HeldTranscriptLine = TranscriptEntry & {
+  claimId: string | null;
+  benchSeq: number | null;
+};
 
 const inMemoryTaskTranscriptPropsSchema = z.object({
   stored: z.custom<HeldTranscriptLine[]>((value) => Array.isArray(value)),
@@ -32,6 +35,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
   }): TranscriptEntry {
     const line = this.append({
       taskId: props.taskId,
+      claimId: null,
       benchSeq: null,
       role: 'owner',
       text: props.text,
@@ -44,6 +48,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
 
   async store(props: {
     taskId: string;
+    claimId: string;
     entries: NewTranscriptEntry[];
     now: Date;
   }): Promise<TranscriptEntry[]> {
@@ -54,7 +59,9 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
         (entry) =>
           !this.stored.some(
             (held) =>
-              held.taskId === props.taskId && held.benchSeq === entry.seq,
+              held.taskId === props.taskId &&
+              held.claimId === props.claimId &&
+              held.benchSeq === entry.seq,
           ),
       )
       .toSorted((left, right) => left.seq - right.seq);
@@ -63,6 +70,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       InMemoryTaskTranscript.entryOf(
         this.append({
           taskId: props.taskId,
+          claimId: props.claimId,
           benchSeq: entry.seq,
           role: entry.role,
           text: entry.text,
@@ -90,6 +98,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
 
   private append(props: {
     taskId: string;
+    claimId: string | null;
     benchSeq: number | null;
     role: TranscriptEntry['role'];
     text: string;
@@ -107,6 +116,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       id: randomUUID(),
       taskId: props.taskId,
       seq: last + 1,
+      claimId: props.claimId,
       benchSeq: props.benchSeq,
       role: props.role,
       text: props.text,

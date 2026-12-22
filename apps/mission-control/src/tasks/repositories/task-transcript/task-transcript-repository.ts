@@ -14,9 +14,10 @@ const drizzleTaskTranscriptRepositoryPropsSchema = z.object({
 });
 
 export interface TaskTranscriptRepository {
-  /** Stores the bench's finished lines after the task's last one, numbering them itself, so a bench line never takes the number of an owner's line. The number the bench gave a line identifies it: a line whose number the task already holds from the bench changes nothing, so sending a batch again is safe. Answers the lines that were new, in `seq` order. */
+  /** Stores the bench's finished lines after the task's last one, numbering them itself, so a bench line never takes the number of an owner's line. A line is identified by the claim it was sent under and the number the bench gave it: a line whose number the task already holds from that claim changes nothing, so sending a batch again is safe, while a later claim of a resumed chat may number its own lines from 1 again. Answers the lines that were new, in `seq` order. */
   store(props: {
     taskId: string;
+    claimId: string;
     entries: NewTranscriptEntry[];
     now: Date;
   }): Promise<TranscriptEntry[]>;
@@ -40,6 +41,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
 
   async store(props: {
     taskId: string;
+    claimId: string;
     entries: NewTranscriptEntry[];
     now: Date;
   }): Promise<TranscriptEntry[]> {
@@ -57,6 +59,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
         .where(
           and(
             eq(taskTranscriptEntryTable.taskId, props.taskId),
+            eq(taskTranscriptEntryTable.claimId, props.claimId),
             inArray(
               taskTranscriptEntryTable.benchSeq,
               props.entries.map((entry) => entry.seq),
@@ -78,6 +81,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
         .values(
           fresh.map((entry, index) => ({
             taskId: props.taskId,
+            claimId: props.claimId,
             seq: last + 1 + index,
             benchSeq: entry.seq,
             role: entry.role,

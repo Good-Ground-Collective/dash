@@ -12,6 +12,7 @@ CREATE TABLE "task_transcript_entry" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"task_id" uuid NOT NULL,
 	"seq" integer NOT NULL,
+	"claim_id" uuid,
 	"bench_seq" integer,
 	"role" text NOT NULL,
 	"text" text NOT NULL,
@@ -19,7 +20,7 @@ CREATE TABLE "task_transcript_entry" (
 	"image_ids" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "task_transcript_entry_task_seq_unique" UNIQUE("task_id","seq"),
-	CONSTRAINT "task_transcript_entry_task_bench_seq_unique" UNIQUE("task_id","bench_seq"),
+	CONSTRAINT "task_transcript_entry_task_claim_bench_seq_unique" UNIQUE("task_id","claim_id","bench_seq"),
 	CONSTRAINT "task_transcript_entry_role_check" CHECK ("task_transcript_entry"."role" in ('owner', 'agent', 'tool'))
 );
 --> statement-breakpoint

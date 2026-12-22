@@ -1,5 +1,5 @@
 {
-  "id": "9e24838a-a02b-4fdb-a273-807518805a00",
+  "id": "eb33c277-8be4-478c-920a-b872004bf837",
   "prevId": "f53a78bb-56ce-4e1d-b52f-173629273f6a",
   "version": "7",
   "dialect": "postgresql",
@@ -10086,6 +10086,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "bench_seq": {
           "name": "bench_seq",
           "type": "integer",
@@ -10151,11 +10157,12 @@
             "seq"
           ]
         },
-        "task_transcript_entry_task_bench_seq_unique": {
-          "name": "task_transcript_entry_task_bench_seq_unique",
+        "task_transcript_entry_task_claim_bench_seq_unique": {
+          "name": "task_transcript_entry_task_claim_bench_seq_unique",
           "nullsNotDistinct": false,
           "columns": [
             "task_id",
+            "claim_id",
             "bench_seq"
           ]
         }

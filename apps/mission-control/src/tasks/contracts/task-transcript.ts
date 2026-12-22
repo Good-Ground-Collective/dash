@@ -36,7 +36,7 @@ export const newTranscriptEntrySchema = z
       .int()
       .min(1)
       .describe(
-        "The bench's own number for the line, unique within the task. Mission Control gives the stored line its place in the transcript, so this number only identifies the line: sending the same number again changes nothing.",
+        "The bench's own number for the line, unique within the task and the claim it is sent under. Mission Control gives the stored line its place in the transcript, so this number only identifies the line: sending the same number again under the same claim changes nothing, and a later claim of a resumed chat may number its lines from 1 again.",
       ),
     role: z
       .enum(['agent', 'tool'])
