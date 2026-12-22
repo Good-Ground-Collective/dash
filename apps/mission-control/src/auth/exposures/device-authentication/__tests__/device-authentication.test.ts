@@ -20,9 +20,13 @@ class Requests {
   }
 }
 
+const verified: string[] = [];
 const authentication = new RegistryDeviceAuthentication({
   registry: {
-    verify: async ({ token }) => (token === 'dash_device_known' ? known : null),
+    verify: async ({ token }) => {
+      verified.push(token);
+      return token === 'dash_device_known' ? known : null;
+    },
   },
 });
 
@@ -44,6 +48,16 @@ describe('RegistryDeviceAuthentication', () => {
     await expect(
       authentication.require()(Requests.with(header)),
     ).rejects.toBeInstanceOf(DeviceTokenRequiredError);
+  });
+
+  it('does not ask the registry about a bearer that is not a device token', async () => {
+    verified.length = 0;
+
+    await expect(
+      authentication.require()(Requests.with('Bearer dash_other')),
+    ).rejects.toBeInstanceOf(DeviceTokenRequiredError);
+
+    expect(verified).toEqual([]);
   });
 
   it('says the hook did not run when the route asks for a device without it', () => {

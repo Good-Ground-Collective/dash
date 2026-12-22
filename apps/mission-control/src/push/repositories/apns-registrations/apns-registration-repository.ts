@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -17,7 +17,7 @@ export interface ApnsTarget {
 }
 
 export interface ApnsRegistrationRepository {
-  /** Stores the device's APNs token. A device keeps one row and takes the new token and environment. A token another device held moves to this one. */
+  /** Stores the device's APNs token. A device keeps one row and takes the new token and environment. A token another device held moves to this one. Registrations of one token run one at a time, so two devices claiming it cannot collide on its unique index. */
   save(props: {
     deviceTokenId: string;
     userId: string;
@@ -46,6 +46,9 @@ export class DrizzleApnsRegistrationRepository implements ApnsRegistrationReposi
     environment: ApnsEnvironment;
   }): Promise<void> {
     await this.database.orm.transaction(async (transaction) => {
+      await transaction.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${props.apnsToken}))`,
+      );
       await transaction
         .delete(apnsRegistrationTable)
         .where(

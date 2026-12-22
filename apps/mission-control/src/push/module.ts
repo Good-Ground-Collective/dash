@@ -46,9 +46,11 @@ const pushModulePropsSchema = z.object({
 });
 
 /**
- * Browser push notifications: each browser's subscription (`/api/push/*` for signed-in
- * people), each phone's APNs registration (`/api/push/apns` for a device token) and a durable push to every subscribed browser of the person a Needs you item is
- * opened for. With no `webPush` the browser routes answer 409 and nothing is sent; the APNs routes do not depend on it.
+ * Push notifications: each browser's subscription (`/api/push/*` for signed-in
+ * people), each phone's APNs registration (`/api/push/apns` for a device token)
+ * and a durable push to every subscribed browser of the person a Needs you item
+ * is opened for. With no `webPush` the browser routes answer 409 and nothing is
+ * sent; the APNs routes do not depend on it.
  */
 export class PushModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;

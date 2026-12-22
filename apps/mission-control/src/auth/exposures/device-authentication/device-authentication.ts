@@ -6,9 +6,8 @@ import {
   DeviceCallerMissingError,
   DeviceTokenRequiredError,
 } from '#src/auth/exposures/device-authentication/device-authentication-errors.ts';
+import { deviceBearerPattern } from '#src/auth/services/identity/identity.ts';
 import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
-
-const bearerPattern = /^Bearer\s+(?<token>\S+)\s*$/iu;
 
 const authenticationPropsSchema = z.object({
   registry: z.custom<Pick<DeviceRegistry, 'verify'>>(),
@@ -35,8 +34,9 @@ export class RegistryDeviceAuthentication implements DeviceAuthentication {
 
   require(): DeviceRequestHook {
     return async (request) => {
-      const token = bearerPattern.exec(request.headers.authorization ?? '')
-        ?.groups?.['token'];
+      const token = deviceBearerPattern.exec(
+        request.headers.authorization ?? '',
+      )?.[1];
       if (token === undefined) {
         throw new DeviceTokenRequiredError();
       }

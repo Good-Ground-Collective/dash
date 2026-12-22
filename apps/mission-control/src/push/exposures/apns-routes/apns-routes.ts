@@ -45,7 +45,7 @@ export class ApnsRoutes {
         await this.registrations.save({
           deviceTokenId: device.deviceId,
           userId: device.personId,
-          apnsToken: request.body.token.toLowerCase(),
+          apnsToken: request.body.token,
           environment: request.body.environment,
         });
         return reply.code(204).send();

@@ -6,6 +6,7 @@ import { apnsEnvironments } from '#src/push/definitions/apns-environments/apns-e
 export const apnsRegistrationSchema = z.object({
   token: z
     .string()
+    .toLowerCase()
     .regex(/^[0-9a-f]+$/iu, 'Expected a hexadecimal token')
     .min(32)
     .max(200)

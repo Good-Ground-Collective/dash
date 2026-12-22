@@ -98,6 +98,37 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleApnsRegistrationRepository saves concurrently',
+  () => {
+    it('leaves one row holding a token two devices register at once', async () => {
+      const { apnsRegistrations, database } = PushDatabase.required(store);
+
+      await Promise.all([
+        apnsRegistrations.save({
+          deviceTokenId: adaPhoneId,
+          userId: adaId,
+          apnsToken: first,
+          environment: 'sandbox',
+        }),
+        apnsRegistrations.save({
+          deviceTokenId: gracePhoneId,
+          userId: graceId,
+          apnsToken: first,
+          environment: 'sandbox',
+        }),
+      ]);
+
+      await expect(
+        database.orm
+          .select()
+          .from(apnsRegistrationTable)
+          .where(eq(apnsRegistrationTable.apnsToken, first)),
+      ).resolves.toHaveLength(1);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleApnsRegistrationRepository lists',
   () => {
     it('lists a person’s registrations oldest first, and no one else’s', async () => {
