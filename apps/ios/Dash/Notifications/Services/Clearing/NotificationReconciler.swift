@@ -9,9 +9,10 @@ struct NotificationReconciler {
     let removeDelivered: ([String]) -> Void
     let setBadgeCount: (Int) async throws -> Void
 
-    /// The notifications about nothing that is still open. A permission ask's notification goes by its
-    /// question, and every other by its item. One delivered after the list was asked for is kept, because
-    /// the list may be too old to name it.
+    /// The server pushes about nothing that is still open. Only a UUID identifier is a server push: the app's
+    /// own notices and any other identifier it does not recognise are kept. A permission ask's push goes by
+    /// its question, and every other by its item. One delivered after the list was asked for is kept,
+    /// because the list may be too old to name it.
     nonisolated static func staleIdentifiers(
         among delivered: [DeliveredNotification],
         openItems: [NeedsYouItem],
@@ -26,7 +27,7 @@ struct NotificationReconciler {
             .filter { $0.deliveredAt < askedAt }
             .map(\.identifier)
             .filter { identifier in
-                UUID(uuidString: identifier).map { !liveIds.contains($0) } ?? true
+                UUID(uuidString: identifier).map { !liveIds.contains($0) } ?? false
             }
     }
 

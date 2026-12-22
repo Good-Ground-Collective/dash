@@ -3,7 +3,8 @@ import UserNotifications
 
 /// A notification still in Notification Center.
 nonisolated struct DeliveredNotification: Equatable, Sendable {
-    /// A push's collapse id, exactly as Mission Control sent it.
+    /// The notification's request identifier: a server push's collapse id, or the id of a notice the app posted
+    /// itself.
     let identifier: String
     let deliveredAt: Date
 }

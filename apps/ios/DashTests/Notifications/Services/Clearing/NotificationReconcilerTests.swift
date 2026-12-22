@@ -28,12 +28,23 @@ struct NotificationReconcilerTests {
         let closedId = try #require(closed.itemId).uuidString.lowercased()
         let fallbackNotice = "answer-failed-\(openId.uppercased())"
 
-        #expect(stale([openId, closedId, fallbackNotice], openItems: [open]) == [closedId, fallbackNotice])
+        #expect(stale([openId, closedId, fallbackNotice], openItems: [open]) == [closedId])
+    }
+
+    @Test(arguments: ["answer-failed-A0000000-0000-4000-8000-000000000001", "answer-failed", "unrecognised"])
+    func keepsANotificationThatIsNotAServerPush(identifier: String) {
+        #expect(stale([identifier], openItems: []) == [])
     }
 
     @Test func keepsWhatArrivedAfterTheListWasAskedFor() {
-        let late = DeliveredNotification(identifier: "late", deliveredAt: askedAt.addingTimeInterval(1))
-        let early = DeliveredNotification(identifier: "early", deliveredAt: askedAt.addingTimeInterval(-1))
+        let late = DeliveredNotification(
+            identifier: "B0000000-0000-4000-8000-000000000002",
+            deliveredAt: askedAt.addingTimeInterval(1)
+        )
+        let early = DeliveredNotification(
+            identifier: "B0000000-0000-4000-8000-000000000001",
+            deliveredAt: askedAt.addingTimeInterval(-1)
+        )
 
         let identifiers = NotificationReconciler.staleIdentifiers(
             among: [late, early],
@@ -41,7 +52,7 @@ struct NotificationReconcilerTests {
             askedAt: askedAt
         )
 
-        #expect(identifiers == ["early"])
+        #expect(identifiers == [early.identifier])
     }
 
     private func stale(_ identifiers: [String], openItems: [NeedsYouItem]) -> [String] {
