@@ -1,5 +1,5 @@
 import type { StubAskPermission } from './stub-ask-permissions.ts';
-import type { StubNeedsYouAsk } from './stub-ask-items.ts';
+import type { StubNeedsYouAsk } from './stub-needs-you-ask.ts';
 
 /** An ask as the fixtures write it, a permission ask saying how many seconds from now it expires, which is negative once it has. */
 export type StubAskBody = Omit<StubNeedsYouAsk, 'openedAt' | 'permission'> & {

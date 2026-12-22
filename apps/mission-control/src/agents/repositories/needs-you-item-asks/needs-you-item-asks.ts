@@ -35,6 +35,9 @@ export class NeedsYouItemAsks {
     if (payload.links !== undefined) {
       ask.links = payload.links;
     }
+    if (payload.actions !== undefined) {
+      ask.actions = payload.actions;
+    }
     if (payload.permission !== undefined) {
       ask.permission = payload.permission;
     }

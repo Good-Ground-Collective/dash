@@ -1,43 +1,13 @@
 import { missionSessionId } from '#support/objectives/mission/objectives-mission-stub.ts';
-import {
-  StubAskArtifacts,
-  type StubAskArtifact,
-} from './stub-ask-artifacts.ts';
+import { StubAskActions } from './actions/stub-ask-actions.ts';
+import { StubAskArtifacts } from './stub-ask-artifacts.ts';
 import { StubAskDating, type StubAskBody } from './stub-ask-dating.ts';
-import {
-  StubAskPermissions,
-  type StubAskPermission,
-} from './stub-ask-permissions.ts';
+import { StubAskPermissions } from './stub-ask-permissions.ts';
 import { StubAskStudio } from './stub-ask-studio.ts';
 import type { StubAgentNeedsYouItem, StubSession } from './needs-you-items.ts';
+import type { StubNeedsYouAsk } from './stub-needs-you-ask.ts';
 
-/** The full question an agent asked through its mailbox. */
-export interface StubNeedsYouAsk {
-  context: string;
-  links?: {
-    repository?: string;
-    branch?: string;
-    ticket?: string;
-    pullRequest?: string;
-  };
-  questions: {
-    question: string;
-    header: string;
-    multiSelect: boolean;
-    options: {
-      label: string;
-      description?: string;
-      preview?: string;
-      variant?: { artifactId: string; key: string };
-    }[];
-    recommended?: string;
-  }[];
-  artifacts?: StubAskArtifact[];
-  blocking: boolean;
-  permission?: StubAskPermission;
-  questionId: string;
-  openedAt: string;
-}
+export type { StubNeedsYouAsk };
 
 /** An agent item whose mailbox question reached Mission Control. */
 export type StubAskNeedsYouItem = StubAgentNeedsYouItem & {
@@ -209,6 +179,7 @@ const sessions = [
   ...StubAskArtifacts.SESSIONS,
   ...StubAskStudio.SESSIONS,
   ...StubAskPermissions.SESSIONS,
+  ...StubAskActions.SESSIONS,
   {
     reportedBy,
     sessionId: missionSessionId,
@@ -231,6 +202,7 @@ export class StubAskItems {
     ...StubAskArtifacts.NAMES,
     ...StubAskStudio.NAMES,
     ...StubAskPermissions.NAMES,
+    ...StubAskActions.NAMES,
   ] as const;
 
   /** The session behind an ask item, `null` for any other session. */
@@ -306,6 +278,7 @@ export class StubAskItems {
       ...StubAskArtifacts.asked(),
       ...StubAskStudio.asked(),
       ...StubAskPermissions.asked(),
+      ...StubAskActions.asked(),
       'ask-boundary': {
         sessionId: missionSessionId,
         id: 'b0000000-0000-4000-8000-000000000021',

@@ -109,6 +109,13 @@ export const needsYouAskSchema = z.object({
     })
     .optional()
     .describe('Where the question comes from.'),
+  actions: z
+    .array(z.object({ label: z.string(), url: z.string() }))
+    .max(4)
+    .optional()
+    .describe(
+      'Pages the agent asks the person to open before answering, shown as buttons above the options. Each url is untrusted, so only an https one is shown. Absent when the ask has none.',
+    ),
   questions: z.array(needsYouAskQuestionSchema).min(1).max(4),
   artifacts: z
     .array(needsYouAskArtifactSchema)

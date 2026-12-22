@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { QuestionActionsDriver } from './support/live/needs-you/actions/question-actions-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -35,6 +36,13 @@ class Stack {
       .getByRole('button', { name: /^Needs you, \d+ waiting$/u })
       .click();
     await expect(Stack.dialog()).toBeVisible();
+  }
+
+  static async openScenario(name: string): Promise<void> {
+    await Stack.scenario(name);
+    await page.goto('/');
+    await briefing.listening();
+    await Stack.openFromBubble();
   }
 
   static async overflow(): Promise<number> {
@@ -253,5 +261,31 @@ test('repeated option labels and repeated question text all render without an er
   await expect(dialog.getByText('second copy')).toBeVisible();
   await expect(dialog.getByText('Beta')).toBeVisible();
   expect(errors).toEqual([]);
+  await page.keyboard.press('Escape');
+});
+
+test('action links open in a new tab, above the options', async () => {
+  await Stack.openScenario('actions');
+
+  await QuestionActionsDriver.expectShown(Stack.dialog());
+  await page.keyboard.press('Escape');
+});
+
+test('at 390px the action links fit the card and are 44px tall', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await Stack.openScenario('actions');
+
+  expect(await Stack.overflow()).toBeLessThanOrEqual(0);
+  await QuestionActionsDriver.expectFits({
+    dialog: Stack.dialog(),
+    width: 390,
+  });
+  await page.keyboard.press('Escape');
+});
+
+test('an ask without actions shows none', async () => {
+  await Stack.openScenario('asks');
+
+  await expect(QuestionActionsDriver.links(Stack.dialog())).toHaveCount(0);
   await page.keyboard.press('Escape');
 });

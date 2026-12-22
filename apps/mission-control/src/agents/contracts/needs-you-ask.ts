@@ -75,6 +75,7 @@ export const needsYouAskSchema = agentQuestion.payload
   .pick({
     context: true,
     links: true,
+    actions: true,
     questions: true,
     blocking: true,
     permission: true,
