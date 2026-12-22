@@ -289,6 +289,9 @@ export class InMemoryTasks implements TaskRepository {
       found === undefined ||
       !openTaskStates.some((state) => state === found.state) ||
       (props.onlyIfState !== undefined && found.state !== props.onlyIfState) ||
+      (props.lastProgressAt !== undefined &&
+        (found.lastProgressAt?.getTime() ?? null) !==
+          (props.lastProgressAt?.getTime() ?? null)) ||
       TaskLeases.leaseRenewedSince(found, props)
     ) {
       return null;
@@ -311,12 +314,7 @@ export class InMemoryTasks implements TaskRepository {
 
   private select(
     fits: (task: Task) => boolean,
-    orderBy:
-      | 'queuedAt'
-      | 'endedAt'
-      | 'leaseExpiresAt'
-      | 'startedAt'
-      | 'lastProgressAt',
+    orderBy: 'queuedAt' | 'endedAt' | 'leaseExpiresAt',
   ): Task[] {
     const time = (task: Task): number => task[orderBy]?.getTime() ?? 0;
     return [...this.stored.values()]

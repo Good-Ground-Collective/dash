@@ -32,7 +32,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
   }
 
   async overTime(now: Date): Promise<Task[]> {
-    const limit = DrizzleTaskLimitRepository.limitMinutes(
+    const limit = DrizzleTaskLimitRepository.limitInterval(
       taskBenchSettingsTable.taskTimeLimitMinutes,
       taskLimits.taskTimeLimitMs,
     );
@@ -41,7 +41,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
       .from(taskTable)
       .leftJoin(
         taskBenchSettingsTable,
-        DrizzleTaskLimitRepository.benchSettings(),
+        DrizzleTaskLimitRepository.ownBenchSettingsJoin(),
       )
       .where(
         and(
@@ -55,7 +55,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
   }
 
   async silent(now: Date): Promise<Task[]> {
-    const limit = DrizzleTaskLimitRepository.limitMinutes(
+    const limit = DrizzleTaskLimitRepository.limitInterval(
       taskBenchSettingsTable.chatSilenceLimitMinutes,
       taskLimits.chatSilenceLimitMs,
     );
@@ -64,7 +64,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
       .from(taskTable)
       .leftJoin(
         taskBenchSettingsTable,
-        DrizzleTaskLimitRepository.benchSettings(),
+        DrizzleTaskLimitRepository.ownBenchSettingsJoin(),
       )
       .where(
         and(
@@ -77,7 +77,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
     return rows.map((row) => TaskRows.task(row.task));
   }
 
-  private static benchSettings() {
+  private static ownBenchSettingsJoin() {
     return and(
       eq(taskBenchSettingsTable.ownerUserId, taskTable.ownerUserId),
       eq(taskBenchSettingsTable.benchId, taskTable.serviceProfileId),
@@ -85,7 +85,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
   }
 
   /** The bench's chosen limit as an interval, or the default when the bench has no row. */
-  private static limitMinutes(
+  private static limitInterval(
     chosen: AnyPgColumn,
     defaultMilliseconds: number,
   ) {

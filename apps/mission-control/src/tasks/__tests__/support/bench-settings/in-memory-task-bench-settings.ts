@@ -2,10 +2,8 @@ import { z } from 'zod';
 
 import type { TaskBenchLimits } from '#src/tasks/contracts/task.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
-import {
-  defaultTaskBenchLimits,
-  type TaskBenchSettingsRepository,
-} from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
+import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
+import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 
 /** One bench's chosen limits and who owns them. */
 export interface StoredTaskBenchLimits {

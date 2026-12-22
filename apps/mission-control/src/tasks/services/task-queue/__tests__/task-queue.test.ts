@@ -54,9 +54,6 @@ describe('OwnedTaskQueue bench ownership', () => {
       }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
-      services.settings.save({ ownerUserId: ada, defaultBenchId: foreign }),
-    ).rejects.toThrow(BenchNotFoundError);
-    await expect(
       services.queue.create({
         ownerUserId: ada,
         question,
@@ -97,9 +94,6 @@ describe('OwnedTaskQueue default bench', () => {
     await expect(
       services.queue.create({ ownerUserId: ada, question }),
     ).rejects.toThrow(TaskNoBenchError);
-    expect(
-      (await services.settings.read({ ownerUserId: ada })).defaultBenchId,
-    ).toBeNull();
 
     await services.settings.save({
       ownerUserId: ada,
@@ -116,9 +110,6 @@ describe('OwnedTaskQueue default bench', () => {
       state: 'queued',
       question,
     });
-    expect(
-      (await services.settings.read({ ownerUserId: ada })).defaultBenchId,
-    ).toBe(taskIds.spareBench);
   });
 });
 

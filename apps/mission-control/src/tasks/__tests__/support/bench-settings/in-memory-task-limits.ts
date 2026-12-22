@@ -2,10 +2,8 @@ import { z } from 'zod';
 
 import type { Task, TaskBenchLimits } from '#src/tasks/contracts/task.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
-import {
-  defaultTaskBenchLimits,
-  type TaskBenchSettingsRepository,
-} from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
+import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
+import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskLimitRepository } from '#src/tasks/repositories/tasks/task-limit-repository.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 

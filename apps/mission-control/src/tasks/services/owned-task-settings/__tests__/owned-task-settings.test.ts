@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+
+import { BenchNotFoundError } from '#src/benches/errors.ts';
+import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
+import { TaskBenchNotPairedForTasksError } from '#src/tasks/errors.ts';
+
+const ada = taskIds.ada;
+const chosen = {
+  taskTimeLimitMinutes: 90,
+  chatSilenceLimitMinutes: 20,
+  chatIdleTimeoutMinutes: 5,
+};
+
+describe('StoredOwnedTaskSettings read', () => {
+  it('answers the defaults for each owned bench, and the chosen limits once saved', async () => {
+    const services = new TaskServicesWorld();
+
+    expect(await services.settings.read({ ownerUserId: ada })).toEqual({
+      defaultBenchId: null,
+      benches: [
+        { benchId: taskIds.deskBench, ...defaultTaskBenchLimits },
+        { benchId: taskIds.spareBench, ...defaultTaskBenchLimits },
+      ],
+    });
+
+    await services.settings.save({
+      ownerUserId: ada,
+      defaultBenchId: null,
+      benches: [{ benchId: taskIds.spareBench, ...chosen }],
+    });
+
+    expect(await services.settings.read({ ownerUserId: ada })).toEqual({
+      defaultBenchId: null,
+      benches: [
+        { benchId: taskIds.deskBench, ...defaultTaskBenchLimits },
+        { benchId: taskIds.spareBench, ...chosen },
+      ],
+    });
+  });
+});
+
+describe('StoredOwnedTaskSettings save', () => {
+  it('sets the default bench, and clears it with null', async () => {
+    const services = new TaskServicesWorld();
+
+    const set = await services.settings.save({
+      ownerUserId: ada,
+      defaultBenchId: taskIds.spareBench,
+    });
+    expect(set.defaultBenchId).toBe(taskIds.spareBench);
+
+    const cleared = await services.settings.save({
+      ownerUserId: ada,
+      defaultBenchId: null,
+    });
+    expect(cleared.defaultBenchId).toBeNull();
+  });
+
+  it('answers "bench not found" and stores nothing for a foreign bench, as the default or among the limits', async () => {
+    const services = new TaskServicesWorld();
+    await services.settings.save({
+      ownerUserId: ada,
+      defaultBenchId: taskIds.deskBench,
+    });
+    const before = await services.settings.read({ ownerUserId: ada });
+
+    await expect(
+      services.settings.save({
+        ownerUserId: ada,
+        defaultBenchId: taskIds.graceBench,
+      }),
+    ).rejects.toThrow(BenchNotFoundError);
+    await expect(
+      services.settings.save({
+        ownerUserId: ada,
+        defaultBenchId: taskIds.spareBench,
+        benches: [
+          { benchId: taskIds.deskBench, ...chosen },
+          { benchId: taskIds.graceBench, ...chosen },
+        ],
+      }),
+    ).rejects.toThrow(BenchNotFoundError);
+
+    expect(await services.settings.read({ ownerUserId: ada })).toEqual(before);
+  });
+
+  it('refuses a default bench without bench:tasks, and leaves the default alone', async () => {
+    const services = new TaskServicesWorld({
+      unpairedBenches: new Set([taskIds.spareBench]),
+    });
+    await services.settings.save({
+      ownerUserId: ada,
+      defaultBenchId: taskIds.deskBench,
+    });
+
+    await expect(
+      services.settings.save({
+        ownerUserId: ada,
+        defaultBenchId: taskIds.spareBench,
+      }),
+    ).rejects.toThrow(TaskBenchNotPairedForTasksError);
+
+    expect(
+      (await services.settings.read({ ownerUserId: ada })).defaultBenchId,
+    ).toBe(taskIds.deskBench);
+  });
+});

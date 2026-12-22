@@ -12,6 +12,7 @@ export class BenchLimitCases {
   static define(world: () => TaskWorld): void {
     BenchLimitCases.findsTasksOverTheirBenchLimit(world);
     BenchLimitCases.findsSilentChats(world);
+    BenchLimitCases.sparesChatsThatMovedSinceListed(world);
   }
 
   private static findsTasksOverTheirBenchLimit(world: () => TaskWorld): void {
@@ -106,6 +107,57 @@ export class BenchLimitCases {
           (task) => task.id,
         ),
       ).toEqual([spare.id]);
+    });
+  }
+
+  private static sparesChatsThatMovedSinceListed(world: () => TaskWorld): void {
+    it('does not fail a listed chat that reported progress or began waiting on the owner after it was listed', async () => {
+      const progressed = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        kind: 'chat',
+      });
+      const waiting = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        kind: 'chat',
+      });
+      const listed = await world().tasks.silent(TaskFixtures.after(3601));
+      expect(listed.map((task) => task.id).sort()).toEqual(
+        [progressed.id, waiting.id].sort(),
+      );
+
+      await world().tasks.applyUpdate({
+        taskId: progressed.id,
+        claimId: TaskQueueing.claimIdOf(progressed),
+        state: 'running',
+        seq: 1,
+        now: TaskFixtures.after(3600),
+      });
+      await world().tasks.applyUpdate({
+        taskId: waiting.id,
+        claimId: TaskQueueing.claimIdOf(waiting),
+        state: 'waiting_on_you',
+        questionId: 'question-1',
+        seq: 1,
+        now: TaskFixtures.after(3600),
+      });
+
+      for (const task of listed) {
+        expect(
+          await world().tasks.failBySweep({
+            taskId: task.id,
+            reason: 'silence_limit',
+            state: 'failed',
+            onlyIfState: 'running',
+            lastProgressAt: task.lastProgressAt,
+            now: TaskFixtures.after(3601),
+          }),
+        ).toBeNull();
+      }
+      expect(
+        (await world().tasks.silent(TaskFixtures.after(3601))).map(
+          (task) => task.state,
+        ),
+      ).toEqual([]);
     });
   }
 }

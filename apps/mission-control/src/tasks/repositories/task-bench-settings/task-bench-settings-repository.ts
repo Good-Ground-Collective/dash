@@ -6,7 +6,7 @@ import {
   type TaskBenchLimits,
   taskBenchLimitsSchema,
 } from '#src/tasks/contracts/task.ts';
-import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
+import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
 import { taskBenchSettingsTable } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-table.ts';
@@ -14,13 +14,6 @@ import { taskBenchSettingsTable } from '#src/tasks/repositories/task-bench-setti
 const drizzleTaskBenchSettingsRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
-
-/** The limits a bench holds its tasks to when its owner chose none. */
-export const defaultTaskBenchLimits: TaskBenchLimits = {
-  taskTimeLimitMinutes: taskLimits.taskTimeLimitMs / 60_000,
-  chatSilenceLimitMinutes: taskLimits.chatSilenceLimitMs / 60_000,
-  chatIdleTimeoutMinutes: taskLimits.chatIdleTimeoutMs / 60_000,
-};
 
 export interface TaskBenchSettingsRepository {
   /** The limits of the owner's bench, or the defaults when the owner chose none. */

@@ -42,6 +42,9 @@ export class TaskAssignment {
         links: task.links,
         repository: task.repository ?? undefined,
         leaseExpiresAt: task.leaseExpiresAt.toISOString(),
+        /**
+         * `maxRunSeconds` is the research-task time limit and must not end a chat; a chat is bounded by `silenceLimitSeconds` and `idleTimeoutSeconds`. The bench daemon still applies a fixed 30 minutes to every task until issue #1162 makes it honour these limits.
+         */
         limits: {
           maxRunSeconds: limits.taskTimeLimitMinutes * 60,
           permissionWaitSeconds: taskLimits.permissionWaitMs / 1000,

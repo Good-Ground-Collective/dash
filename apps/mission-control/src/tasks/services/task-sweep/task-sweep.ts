@@ -55,6 +55,8 @@ export class EndingTaskSweep implements TaskSweep {
         taskId: task.id,
         reason: 'silence_limit',
         state: 'failed',
+        onlyIfState: 'running',
+        lastProgressAt: task.lastProgressAt,
         now,
       });
     }

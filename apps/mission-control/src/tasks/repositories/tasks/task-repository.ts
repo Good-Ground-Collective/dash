@@ -317,6 +317,9 @@ export class DrizzleTaskRepository implements TaskRepository {
           props.leaseExpiredBefore === undefined
             ? undefined
             : lt(taskTable.leaseExpiresAt, props.leaseExpiredBefore),
+          props.lastProgressAt === undefined
+            ? undefined
+            : sql`${taskTable.lastProgressAt} is not distinct from ${props.lastProgressAt?.toISOString() ?? null}::timestamptz`,
         ),
       )
       .returning();
