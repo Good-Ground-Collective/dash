@@ -16,7 +16,7 @@ import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-fol
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const addressSchema = z.object({ port: z.number() });
-const tableNamesSchema = z.array(z.object({ table_name: z.string() }));
+const tableNamesSchema = z.array(z.object({ tableName: z.string() }));
 
 /**
  * Mission Control's auth on a migrated Postgres of its own, listening on a local port so a
@@ -70,19 +70,26 @@ export class DeviceSignInWorld {
     return z.object({ sessions: z.number() }).parse(counted.rows[0]).sessions;
   }
 
+  async deviceCount(): Promise<number> {
+    const counted = await this.database.orm.execute(
+      sql`select count(*)::int as devices from device_token`,
+    );
+    return z.object({ devices: z.number() }).parse(counted.rows[0]).devices;
+  }
+
   /** Every table's rows as text, to look for something that should never be stored. */
   async everythingStored(): Promise<string> {
     const tables = tableNamesSchema.parse(
       (
         await this.database.orm.execute(
-          sql`select table_name from information_schema.tables where table_schema = 'public'`,
+          sql`select table_name as "tableName" from information_schema.tables where table_schema = 'public'`,
         )
       ).rows,
     );
     const dumps = await Promise.all(
       tables.map((table) =>
         this.database.orm.execute(
-          sql`select coalesce(string_agg(t::text, ' '), '') as dump from ${sql.identifier(table.table_name)} t`,
+          sql`select coalesce(string_agg(t::text, ' '), '') as dump from ${sql.identifier(table.tableName)} t`,
         ),
       ),
     );

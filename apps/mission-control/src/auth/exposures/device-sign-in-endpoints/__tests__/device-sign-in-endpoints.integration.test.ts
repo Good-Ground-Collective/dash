@@ -13,7 +13,7 @@ import { DeviceSignInWorld } from '#src/auth/__tests__/support/device-sign-in/de
 import {
   deviceListResponseSchema,
   mintDeviceTokenResponseSchema,
-} from '#src/auth/contracts/device-tokens.ts';
+} from '#src/auth/contracts/device-sign-in.ts';
 
 const databaseUrl = inject('databaseUrl');
 let started: DeviceSignInWorld | undefined;
@@ -124,6 +124,40 @@ describe.skipIf(databaseUrl === null)('Minting a device token', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)('Minting twice at once', () => {
+  it('gives one sign-in exactly one device', async () => {
+    const person = DeviceSignInPerson.required(signedIn);
+    const phone = person.phone();
+    await phone.signIn();
+
+    const responses = await Promise.all([
+      phone.mint({ name: 'First' }),
+      phone.mint({ name: 'Second' }),
+    ]);
+    await person.browser.signIn();
+    const listed = deviceListResponseSchema.parse(
+      await (await person.browser.get('/device-tokens/list')).json(),
+    );
+
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 401,
+    ]);
+    expect(listed.devices).toHaveLength(1);
+  });
+
+  it('refuses a mint without an Origin header', async () => {
+    const world = DeviceSignInWorld.required(started);
+    const person = DeviceSignInPerson.required(signedIn);
+    const phone = person.phone();
+    await phone.signIn();
+
+    const refused = await phone.mintWithoutOrigin({ name: 'No origin' });
+
+    expect(refused.status).toBe(403);
+    expect(await world.deviceCount()).toBe(0);
+  });
+});
+
 describe.skipIf(databaseUrl === null)('Managing devices from the web', () => {
   it('lists devices oldest first without hashes, and revokes one by id', async () => {
     const person = DeviceSignInPerson.required(signedIn);
@@ -140,7 +174,8 @@ describe.skipIf(databaseUrl === null)('Managing devices from the web', () => {
     await person.browser.signIn();
 
     const listed = await person.browser.get('/device-tokens/list');
-    const { devices } = deviceListResponseSchema.parse(await listed.json());
+    const listedBody: unknown = await listed.json();
+    const { devices } = deviceListResponseSchema.parse(listedBody);
     const revoked = await person.browser.post(
       '/device-tokens/revoke',
       JSON.stringify({ deviceId: secondMinted.device.id }),
@@ -158,7 +193,7 @@ describe.skipIf(databaseUrl === null)('Managing devices from the web', () => {
       'Old phone',
       'New phone',
     ]);
-    expect(JSON.stringify(devices)).not.toMatch(/hash/iu);
+    expect(JSON.stringify(listedBody)).not.toMatch(/hash/iu);
     expect(revoked.status).toBe(200);
     expect(await revoked.json()).toEqual({ success: true });
     expect(revokedAgain.status).toBe(404);
@@ -172,6 +207,28 @@ describe.skipIf(databaseUrl === null)('Managing devices from the web', () => {
     expect(
       (await second.saveTimeZone({ token: secondMinted.token })).status,
     ).toBe(401);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('Revoking a device', () => {
+  it('needs a sign-in under fifteen minutes old', async () => {
+    const world = DeviceSignInWorld.required(started);
+    const person = DeviceSignInPerson.required(signedIn);
+    const phone = person.phone();
+    await phone.signIn();
+    const { device } = mintDeviceTokenResponseSchema.parse(
+      await (await phone.mint({ name: 'Seth’s iPhone' })).json(),
+    );
+    await person.browser.signIn();
+    await world.ageSessions({ minutes: 16 });
+
+    const stale = await person.browser.post(
+      '/device-tokens/revoke',
+      JSON.stringify({ deviceId: device.id }),
+    );
+
+    expect(stale.status).toBe(403);
+    expect(await stale.json()).toMatchObject({ code: 'SESSION_NOT_FRESH' });
   });
 
   it('needs a cookie session to list', async () => {

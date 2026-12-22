@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { devicePlatformSchema } from '#src/auth/contracts/device-token.ts';
+import {
+  devicePlatformSchema,
+  deviceSummarySchema,
+} from '#src/auth/contracts/device-token.ts';
 
 export const mintDeviceTokenRequestSchema = z.object({
   name: z
@@ -16,12 +19,15 @@ export type MintDeviceTokenRequest = z.input<
   typeof mintDeviceTokenRequestSchema
 >;
 
-export const mintedDeviceSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string(),
-  platform: devicePlatformSchema,
-  createdAt: z.iso.datetime({ offset: true }),
+/** A date that crosses the wire as an ISO string: `encode` writes it, `parse` reads it back. */
+const wireDateSchema = z.codec(z.iso.datetime({ offset: true }), z.date(), {
+  decode: (iso) => new Date(iso),
+  encode: (date) => date.toISOString(),
 });
+
+export const mintedDeviceSchema = deviceSummarySchema
+  .pick({ id: true, name: true, platform: true })
+  .extend({ createdAt: wireDateSchema });
 
 export const mintDeviceTokenResponseSchema = z.object({
   token: z
@@ -32,19 +38,13 @@ export const mintDeviceTokenResponseSchema = z.object({
   device: mintedDeviceSchema,
 });
 
-export type MintDeviceTokenResponse = z.infer<
+export type MintDeviceTokenResponse = z.output<
   typeof mintDeviceTokenResponseSchema
 >;
 
-export const deviceListItemSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string(),
-  platform: devicePlatformSchema,
-  tokenStart: z
-    .string()
-    .describe('The token prefix and its first characters, to recognise it by.'),
-  createdAt: z.iso.datetime({ offset: true }),
-  lastUsedAt: z.iso.datetime({ offset: true }).nullable(),
+export const deviceListItemSchema = deviceSummarySchema.extend({
+  createdAt: wireDateSchema,
+  lastUsedAt: wireDateSchema.nullable(),
 });
 
 export const deviceListResponseSchema = z.object({

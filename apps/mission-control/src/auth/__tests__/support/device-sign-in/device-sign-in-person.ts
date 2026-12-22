@@ -1,15 +1,23 @@
+import { z } from 'zod';
+
 import { NativeDeviceClient } from '#src/auth/__tests__/support/device-sign-in/native-device-client.ts';
-import type { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
+import { PasskeyBrowser } from '#src/auth/__tests__/support/passkey-browser.ts';
 import { passkeyWebOrigin } from '#src/auth/__tests__/support/passkey-identity.ts';
+
+const deviceSignInPersonPropsSchema = z.object({
+  browser: z.instanceof(PasskeyBrowser),
+  baseUrl: z.url(),
+});
 
 /** A person with a passkey, who signs in on the web in `browser` and on any number of phones holding the same passkey. */
 export class DeviceSignInPerson {
   readonly browser: PasskeyBrowser;
   private readonly baseUrl: string;
 
-  constructor(props: { browser: PasskeyBrowser; baseUrl: string }) {
-    this.browser = props.browser;
-    this.baseUrl = props.baseUrl;
+  constructor(props: z.input<typeof deviceSignInPersonPropsSchema>) {
+    const parsed = deviceSignInPersonPropsSchema.parse(props);
+    this.browser = parsed.browser;
+    this.baseUrl = parsed.baseUrl;
   }
 
   /** A phone that has not signed in yet. */

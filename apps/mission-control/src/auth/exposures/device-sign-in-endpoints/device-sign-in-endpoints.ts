@@ -7,7 +7,8 @@ import {
   mintDeviceTokenRequestSchema,
   mintDeviceTokenResponseSchema,
   revokeDeviceRequestSchema,
-} from '#src/auth/contracts/device-tokens.ts';
+} from '#src/auth/contracts/device-sign-in.ts';
+import { SessionAlreadySpentError } from '#src/auth/exposures/device-sign-in-endpoints/device-sign-in-errors.ts';
 import {
   DeviceNotFoundError,
   DeviceTokenMissingError,
@@ -60,6 +61,7 @@ export class DeviceSignInEndpoints {
     ];
   }
 
+  /** The session is the single-use gate: mint claims it before issuing, so a racing mint finds nothing to claim and a failed delete never leaves a token behind. */
   private mint(): Endpoints {
     return {
       mintDeviceToken: createAuthEndpoint(
@@ -75,28 +77,32 @@ export class DeviceSignInEndpoints {
             session: context.context.session,
             action: 'add a device',
           });
+          const claimed = await context.context.adapter.deleteMany({
+            model: 'session',
+            where: [
+              {
+                field: 'token',
+                value: context.context.session.session.token,
+              },
+            ],
+          });
+          if (claimed === 0) {
+            throw new SessionAlreadySpentError();
+          }
+          deleteSessionCookie(context);
+
           const issued = await this.deviceRegistry.issue({
             personId,
             name: context.body.name,
             platform: context.body.platform,
           });
 
-          await context.context.internalAdapter.deleteSession(
-            context.context.session.session.token,
-          );
-          deleteSessionCookie(context);
-
           context.setHeader('Cache-Control', 'no-store');
           context.setHeader('Pragma', 'no-cache');
           return context.json(
-            mintDeviceTokenResponseSchema.parse({
+            mintDeviceTokenResponseSchema.encode({
               token: issued.token,
-              device: {
-                id: issued.id,
-                name: issued.name,
-                platform: issued.platform,
-                createdAt: issued.createdAt.toISOString(),
-              },
+              device: issued,
             }),
           );
         },
@@ -113,18 +119,7 @@ export class DeviceSignInEndpoints {
           const devices = await this.deviceRegistry.listFor({
             personId: this.owner(context.context.session),
           });
-          return context.json(
-            deviceListResponseSchema.parse({
-              devices: devices.map((device) => ({
-                id: device.id,
-                name: device.name,
-                platform: device.platform,
-                tokenStart: device.tokenStart,
-                createdAt: device.createdAt.toISOString(),
-                lastUsedAt: device.lastUsedAt?.toISOString() ?? null,
-              })),
-            }),
-          );
+          return context.json(deviceListResponseSchema.encode({ devices }));
         },
       ),
     };
