@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { sidebarChoiceCookie } from '#lib/shell/sidebar/sidebar-choice-cookie.ts';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 import { ShellLayout } from './support/shell/shell-layout.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
@@ -55,7 +56,9 @@ for (const { width, sidebarWidth } of [
       page,
     }) => {
       test.slow();
-      if (sidebarWidth === 68) await page.context().clearCookies();
+      if (sidebarWidth === 68) {
+        await page.context().clearCookies({ name: sidebarChoiceCookie.name });
+      }
       await Sweep.prepare(page, width);
 
       for (const swept of group.pages) {

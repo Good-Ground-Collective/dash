@@ -5,14 +5,14 @@
 
   let {
     expanded,
-    named,
+    iconOnly,
     ontoggle,
-  }: { expanded: boolean; named: boolean; ontoggle: () => void } = $props();
+  }: { expanded: boolean; iconOnly: boolean; ontoggle: () => void } = $props();
 
   const label = $derived(expanded ? 'Collapse sidebar' : 'Expand sidebar');
 </script>
 
-<SidebarName name={label} shown={named}>
+<SidebarName name={label} tooltip={iconOnly}>
   {#snippet children(props)}
     <button
       {...mergeProps(props, { onclick: ontoggle })}

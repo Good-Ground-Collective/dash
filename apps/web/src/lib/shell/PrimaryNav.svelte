@@ -4,15 +4,17 @@
   import ShellIcon from '#lib/shell/ShellIcon.svelte';
   import SidebarName from '#lib/shell/sidebar/SidebarName.svelte';
 
-  let { named }: { named: boolean } = $props();
+  let { iconOnly }: { iconOnly: boolean } = $props();
+
+  const listed = $derived(NavItems.listed({ items: navItems, iconOnly }));
 </script>
 
 <nav class="primary-nav" aria-label="Primary">
   <ul>
-    {#each navItems as item (item.href)}
+    {#each listed as item (item.href)}
       <li>
         {#if item.available}
-          <SidebarName name={item.label} shown={named}>
+          <SidebarName name={item.label} tooltip={iconOnly}>
             {#snippet children(props)}
               <a
                 {...props}

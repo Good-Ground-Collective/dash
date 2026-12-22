@@ -38,6 +38,14 @@ export class NavItems {
     );
   }
 
+  /** The entries the navigation lists, in order. A page that isn't built has no link, so an icon alone would say nothing about it. */
+  static listed(props: {
+    items: readonly NavItem[];
+    iconOnly: boolean;
+  }): readonly NavItem[] {
+    return props.items.filter((item) => item.available || !props.iconOnly);
+  }
+
   /** The longest of `hrefs` that `pathname` is current for, or undefined when none is. */
   static mostSpecific(props: {
     pathname: string;

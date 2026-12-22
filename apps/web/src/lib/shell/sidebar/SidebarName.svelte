@@ -4,12 +4,12 @@
 
   let {
     name,
-    shown,
+    tooltip,
     children,
   }: {
     name: string;
-    /** Whether the part shows only its icon, so its name has to be offered beside it. */
-    shown: boolean;
+    /** Whether to offer the name in a tooltip, for a part that shows only its icon. */
+    tooltip: boolean;
     /** The part itself, which spreads the props it is given. */
     children: Snippet<[Record<string, unknown>]>;
   } = $props();
@@ -18,8 +18,8 @@
 </script>
 
 <Tooltip.Root
-  disabled={!shown}
-  bind:open={() => shown && open, (next) => (open = next)}
+  disabled={!tooltip}
+  bind:open={() => tooltip && open, (next) => (open = next)}
 >
   <Tooltip.Trigger>
     {#snippet child({ props: { type: _type, disabled: _disabled, ...props } })}

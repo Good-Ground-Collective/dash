@@ -28,7 +28,7 @@
   /** Taken once: a later load can't undo a choice a blocked cookie jar never stored. */
   let choice = $state(untrack(() => rendered));
   const expanded = $derived(choice === 'expanded');
-  const named = $derived(wideEnoughForSidebar.current && !expanded);
+  const iconOnly = $derived(wideEnoughForSidebar.current && !expanded);
 
   function toggleSidebar(): void {
     choice = expanded ? 'collapsed' : 'expanded';
@@ -65,7 +65,7 @@
     <div class="sidebar" bind:this={sidebar}>
       <header class="topbar">
         <div class="topbar-inner">
-          <SidebarName name="Dash" shown={named}>
+          <SidebarName name="Dash" tooltip={iconOnly}>
             {#snippet children(props)}
               <a {...props} class="brand" href="/">
                 <img class="app-icon" src="/favicon.svg" alt="" />
@@ -73,11 +73,11 @@
               </a>
             {/snippet}
           </SidebarName>
-          <PrimaryNav {named} />
-          <SidebarToggle {expanded} {named} ontoggle={toggleSidebar} />
+          <PrimaryNav {iconOnly} />
+          <SidebarToggle {expanded} {iconOnly} ontoggle={toggleSidebar} />
           <div class="actions">
             {#if viewer}
-              <AwayPill />
+              <AwayPill compact={!expanded} />
             {/if}
             <ViewerAvatar {viewer} {build} />
           </div>
@@ -85,7 +85,7 @@
       </header>
 
       <div class="needs-you-slot" bind:this={needsYou}>
-        <NeedsYou {named} />
+        <NeedsYou {iconOnly} />
       </div>
     </div>
 

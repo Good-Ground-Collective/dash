@@ -14,7 +14,7 @@
   import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
-  let { named }: { named: boolean } = $props();
+  let { iconOnly }: { iconOnly: boolean } = $props();
 
   const feed = getNeedsYouFeed();
   const selection = getNeedsYouSelection();
@@ -70,7 +70,7 @@
 <div class="needs-you">
   <p class="visually-hidden" aria-live="polite">{announcement}</p>
   <Popover.Root bind:open={() => open, setOpen}>
-    <SidebarName name={NeedsYouBubbleWording.NAME} shown={named && !open}>
+    <SidebarName name={NeedsYouBubbleWording.NAME} tooltip={iconOnly && !open}>
       {#snippet children(nameProps)}
         <Popover.Trigger>
           {#snippet child({ props })}
