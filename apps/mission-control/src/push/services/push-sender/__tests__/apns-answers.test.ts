@@ -9,7 +9,6 @@ describe('ApnsAnswers', () => {
     [410, 'Unregistered'],
     [410, 'ExpiredToken'],
     [400, 'BadDeviceToken'],
-    [400, 'DeviceTokenNotForTopic'],
     [400, 'Unregistered'],
   ])('reads %i %s as the device being gone', (code, reason) => {
     expect(ApnsAnswers.ofFailure(RefusedApnsErrors.with(code, reason))).toBe(
@@ -19,6 +18,7 @@ describe('ApnsAnswers', () => {
 
   it.each([
     [400, 'BadTopic'],
+    [400, 'DeviceTokenNotForTopic'],
     [400, 'PayloadEmpty'],
     [403, 'InvalidProviderToken'],
     [403, 'BadCertificate'],
