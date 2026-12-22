@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
 import { RegistryDeviceAuthentication } from '#src/auth/exposures/device-authentication/device-authentication.ts';
 import {
@@ -12,6 +14,7 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { FakeApnsSender } from '#src/push/__tests__/support/fake-apns-sender.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
 import { InMemoryApnsRegistrations } from '#src/push/__tests__/support/in-memory-apns-registrations.ts';
 import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory-push-subscriptions.ts';
@@ -21,6 +24,12 @@ import {
 } from '#src/push/__tests__/support/push-ids.ts';
 import { PushModule } from '#src/push/module.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+
+const pushHarnessPropsSchema = z.object({
+  configured: z.boolean().default(true),
+  apns: z.boolean().default(false),
+  stampsOrigin: z.boolean().default(true),
+});
 
 export const harnessPublicKey = 'B'.repeat(87);
 
@@ -37,12 +46,14 @@ export class PushHarness {
   readonly subscriptions = new InMemoryPushSubscriptions();
   readonly apnsRegistrations = new InMemoryApnsRegistrations();
   readonly sender = new FakePushSender();
+  readonly apnsSender = new FakeApnsSender();
   readonly module: PushModule;
   private readonly stampsOrigin: boolean;
   private app: ZodFastifyInstance | undefined;
 
-  constructor(props: { configured?: boolean; stampsOrigin?: boolean } = {}) {
-    this.stampsOrigin = props.stampsOrigin ?? true;
+  constructor(input: z.input<typeof pushHarnessPropsSchema> = {}) {
+    const props = pushHarnessPropsSchema.parse(input);
+    this.stampsOrigin = props.stampsOrigin;
     this.module = new PushModule({
       subscriptions: this.subscriptions,
       apnsRegistrations: this.apnsRegistrations,
@@ -64,10 +75,10 @@ export class PushHarness {
             harnessDevices.get(token) ?? null,
         },
       }),
-      webPush:
-        props.configured === false
-          ? null
-          : { publicKey: harnessPublicKey, sender: this.sender },
+      webPush: props.configured
+        ? { publicKey: harnessPublicKey, sender: this.sender }
+        : null,
+      apns: props.apns ? { sender: this.apnsSender } : null,
     });
   }
 

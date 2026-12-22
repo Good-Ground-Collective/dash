@@ -26,8 +26,8 @@ export interface ApnsRegistrationRepository {
   }): Promise<void>;
   /** Deletes the device's registration. A device with none is left alone. */
   deleteForDevice(props: { deviceTokenId: string }): Promise<void>;
-  /** Deletes the registration Apple reported gone. */
-  deleteById(props: { id: string }): Promise<void>;
+  /** Deletes the registration only while it still holds the token Apple reported gone, so a device that has since registered a new token keeps it. */
+  deleteGone(props: { id: string; apnsToken: string }): Promise<void>;
   /** The person's registrations, oldest first. */
   listForUser(props: { userId: string }): Promise<ApnsTarget[]>;
 }
@@ -77,10 +77,15 @@ export class DrizzleApnsRegistrationRepository implements ApnsRegistrationReposi
       .where(eq(apnsRegistrationTable.deviceTokenId, props.deviceTokenId));
   }
 
-  async deleteById(props: { id: string }): Promise<void> {
+  async deleteGone(props: { id: string; apnsToken: string }): Promise<void> {
     await this.database.orm
       .delete(apnsRegistrationTable)
-      .where(eq(apnsRegistrationTable.id, props.id));
+      .where(
+        and(
+          eq(apnsRegistrationTable.id, props.id),
+          eq(apnsRegistrationTable.apnsToken, props.apnsToken),
+        ),
+      );
   }
 
   async listForUser(props: { userId: string }): Promise<ApnsTarget[]> {

@@ -56,11 +56,3 @@ export const pushPublicKeySchema = z.object({
     .string()
     .describe('The VAPID public key a browser subscribes with'),
 });
-
-/** A stored subscription as delivery uses it. */
-export interface PushTarget {
-  id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-}

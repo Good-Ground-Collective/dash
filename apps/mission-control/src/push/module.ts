@@ -9,6 +9,7 @@ import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { ApnsRoutes } from '#src/push/exposures/apns-routes/apns-routes.ts';
 import { PushRoutes } from '#src/push/exposures/push-routes/push-routes.ts';
+import type { ApnsSettings } from '#src/platform/definitions/config/apns-environment.ts';
 import type { WebPushSettings } from '#src/platform/definitions/config/web-push-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import {
@@ -27,6 +28,10 @@ import {
   DbosPushDeliveryWorkflows,
   type PushDeliveryWorkflows,
 } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
+import {
+  ClientApnsSender,
+  type ApnsSender,
+} from '#src/push/services/push-sender/apns-sender.ts';
 import type { PushSender } from '#src/push/services/push-sender/push-sender.ts';
 import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
 
@@ -41,16 +46,22 @@ const pushModulePropsSchema = z.object({
     .object({ publicKey: z.string(), sender: z.custom<PushSender>() })
     .nullable()
     .describe(
-      'The VAPID public key browsers subscribe with and the sender that signs with its private half. Null turns push off.',
+      'The VAPID public key browsers subscribe with and the sender that signs with its private half. Null turns Web Push off.',
     ),
+  apns: z
+    .object({ sender: z.custom<ApnsSender>() })
+    .nullable()
+    .describe('The sender for iPhones. Null turns APNs push off.'),
 });
 
 /**
  * Push notifications: each browser's subscription (`/api/push/*` for signed-in
  * people), each phone's APNs registration (`/api/push/apns` for a device token)
- * and a durable push to every subscribed browser of the person a Needs you item
- * is opened for. With no `webPush` the browser routes answer 409 and nothing is
- * sent; the APNs routes do not depend on it.
+ * and a durable push to every browser (Web Push subscription) and iPhone (APNs
+ * registration) of the person a Needs you item is opened for, forgetting each
+ * one its push service reports gone. With no `webPush` the browser routes
+ * answer 409 and no browser is pushed to; the APNs routes work either way, and
+ * with no `apns` no iPhone is pushed to. With neither nothing is sent.
  */
 export class PushModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -60,11 +71,13 @@ export class PushModule implements HttpModule, WorkflowModule {
   constructor(input: z.input<typeof pushModulePropsSchema>) {
     const props = pushModulePropsSchema.parse(input);
     this.delivery =
-      props.webPush === null
+      props.webPush === null && props.apns === null
         ? null
         : new DbosPushDeliveryWorkflows({
             subscriptions: props.subscriptions,
-            sender: props.webPush.sender,
+            apnsRegistrations: props.apnsRegistrations,
+            webPushSender: props.webPush?.sender ?? null,
+            apnsSender: props.apns?.sender ?? null,
           });
     this.bridge =
       this.delivery === null
@@ -100,15 +113,16 @@ export class PushModule implements HttpModule, WorkflowModule {
     this.bridge?.start();
   }
 
-  /** Wires the module from what the composition root already holds, signing pushes with `webPush` when it is set. */
+  /** Wires the module from what the composition root already holds, signing browser pushes with `webPush` and phone pushes with `apns` when they are set. */
   static on(props: {
     database: Database;
     liveEvents: LiveEvents;
     auth: Pick<AuthModule, 'identity' | 'deviceAuthentication'>;
     webOrigin: string;
     webPush: WebPushSettings | null;
+    apns: ApnsSettings | null;
   }): PushModule {
-    const { webPush } = props;
+    const { webPush, apns } = props;
     return new PushModule({
       subscriptions: new DrizzlePushSubscriptionRepository({
         database: props.database,
@@ -127,6 +141,8 @@ export class PushModule implements HttpModule, WorkflowModule {
               publicKey: webPush.publicKey,
               sender: new WebPushSender({ settings: webPush }),
             },
+      apns:
+        apns === null ? null : { sender: ClientApnsSender.fromSettings(apns) },
     });
   }
 }
