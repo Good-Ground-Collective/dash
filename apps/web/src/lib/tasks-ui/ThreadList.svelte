@@ -17,7 +17,7 @@
     showing: 'open' | 'answered';
     /** What to say when there are no threads, instead of the Tasks page's wording. */
     empty?: string | null;
-    /** Link each done thread to its answer document. */
+    /** Show each thread's next-step link: the answer document once done, or the question it waits on you for. */
     answerLinks?: boolean;
   } = $props();
 

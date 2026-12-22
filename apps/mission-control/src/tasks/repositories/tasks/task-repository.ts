@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
-import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
+import type { NewTask, Task, TaskLinks } from '#src/tasks/contracts/task.ts';
 import type {
   TaskCancelProps,
   TaskClaimResult,
@@ -47,6 +47,8 @@ export interface TaskRepository extends TaskClaimRepository {
   find(ownerUserId: string, taskId: string): Promise<Task | null>;
   /** The thread's tasks, oldest first. */
   listForThread(threadId: string): Promise<Task[]>;
+  /** The links of the thread's oldest task, or `{}` when the thread has no task. */
+  firstLinksForThread(threadId: string): Promise<TaskLinks>;
   /** The most recently queued task of each given thread. A thread with no task has no entry. */
   latestForThreads(threadIds: string[]): Promise<Map<string, Task>>;
   /** The thread's most recently ended `done` task, or `null` when none is. */
@@ -121,6 +123,16 @@ export class DrizzleTaskRepository implements TaskRepository {
       .where(eq(taskTable.threadId, threadId))
       .orderBy(asc(taskTable.queuedAt));
     return rows.map((row) => TaskRows.task(row));
+  }
+
+  async firstLinksForThread(threadId: string): Promise<TaskLinks> {
+    const [row] = await this.database.orm
+      .select({ links: taskTable.links })
+      .from(taskTable)
+      .where(eq(taskTable.threadId, threadId))
+      .orderBy(asc(taskTable.queuedAt))
+      .limit(1);
+    return row?.links ?? {};
   }
 
   async latestForThreads(threadIds: string[]): Promise<Map<string, Task>> {

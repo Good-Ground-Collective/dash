@@ -141,7 +141,7 @@ export class OwnedTaskQueue implements TaskQueue {
     const thread = await this.ownedThread(props);
     const bench = await this.benches.choose(props);
     const parent = await this.tasks.latestDone(thread.id);
-    const first = (await this.tasks.listForThread(thread.id)).at(0);
+    const links = await this.tasks.firstLinksForThread(thread.id);
     const now = new Date();
 
     await this.reopen({ thread, now });
@@ -155,7 +155,7 @@ export class OwnedTaskQueue implements TaskQueue {
       kind: 'research',
       question,
       repository: thread.repository,
-      links: first?.links ?? {},
+      links,
       queuedAt: now,
     });
     await this.announcements.announce({ task, now });
