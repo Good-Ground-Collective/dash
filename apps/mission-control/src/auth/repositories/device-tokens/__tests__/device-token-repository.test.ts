@@ -173,3 +173,23 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleDeviceTokenRepository deleting by hash',
+  () => {
+    it('deletes the row with a token hash', async () => {
+      const { tokens } = DeviceTokensDatabase.required(store);
+      await tokens.insert({ userId: adaId, tokenHash: 'hash-1', ...phone });
+
+      await expect(tokens.deleteByHash({ tokenHash: 'nope' })).resolves.toBe(
+        false,
+      );
+      await expect(tokens.deleteByHash({ tokenHash: 'hash-1' })).resolves.toBe(
+        true,
+      );
+      await expect(
+        tokens.findByHash({ tokenHash: 'hash-1' }),
+      ).resolves.toBeNull();
+    });
+  },
+);

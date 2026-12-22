@@ -50,6 +50,8 @@ export interface DeviceRegistry {
   listFor(props: { personId: string }): Promise<DeviceSummary[]>;
   /** Deletes the device when the person owns it. Returns whether a device was deleted. */
   revoke(props: { personId: string; deviceId: string }): Promise<boolean>;
+  /** Deletes the device a presented token belongs to, without recording a use. Returns whether a device was deleted. */
+  signOut(props: { token: string }): Promise<boolean>;
 }
 
 /**
@@ -124,6 +126,13 @@ export class StoredDeviceRegistry implements DeviceRegistry {
       userId: props.personId,
       id: props.deviceId,
     });
+  }
+
+  async signOut(props: { token: string }): Promise<boolean> {
+    if (!props.token.startsWith(tokenPrefix)) {
+      return false;
+    }
+    return this.tokens.deleteByHash({ tokenHash: this.hash(props.token) });
   }
 
   private hash(token: string): string {

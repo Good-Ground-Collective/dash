@@ -23,7 +23,7 @@ type Endpoints = NonNullable<BetterAuthPlugin['endpoints']>;
 /** The part of the device registry these endpoints use. */
 export type DeviceSignInRegistry = Pick<
   DeviceRegistry,
-  'issue' | 'verify' | 'listFor' | 'revoke'
+  'issue' | 'verify' | 'listFor' | 'revoke' | 'signOut'
 >;
 
 /**
@@ -164,12 +164,10 @@ export class DeviceSignInEndpoints {
             throw new DeviceTokenMissingError();
           }
 
-          const device = await this.deviceRegistry.verify({ token });
-          if (device === null) {
+          if (!(await this.deviceRegistry.signOut({ token }))) {
             throw new DeviceTokenRejectedError();
           }
 
-          await this.deviceRegistry.revoke(device);
           return context.json({ success: true });
         },
       ),

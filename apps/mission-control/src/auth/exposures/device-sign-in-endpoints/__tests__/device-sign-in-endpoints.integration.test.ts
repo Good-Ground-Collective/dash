@@ -122,28 +122,6 @@ describe.skipIf(databaseUrl === null)('Minting a device token', () => {
     expect(stored).not.toContain(token);
     expect(stored).not.toContain(token.slice('dash_device_'.length));
   });
-});
-
-describe.skipIf(databaseUrl === null)('Minting twice at once', () => {
-  it('gives one sign-in exactly one device', async () => {
-    const person = DeviceSignInPerson.required(signedIn);
-    const phone = person.phone();
-    await phone.signIn();
-
-    const responses = await Promise.all([
-      phone.mint({ name: 'First' }),
-      phone.mint({ name: 'Second' }),
-    ]);
-    await person.browser.signIn();
-    const listed = deviceListResponseSchema.parse(
-      await (await person.browser.get('/device-tokens/list')).json(),
-    );
-
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      200, 401,
-    ]);
-    expect(listed.devices).toHaveLength(1);
-  });
 
   it('refuses a mint without an Origin header', async () => {
     const world = DeviceSignInWorld.required(started);
@@ -155,6 +133,28 @@ describe.skipIf(databaseUrl === null)('Minting twice at once', () => {
 
     expect(refused.status).toBe(403);
     expect(await world.deviceCount()).toBe(0);
+  });
+
+  describe.skipIf(databaseUrl === null)('Minting twice at once', () => {
+    it('gives one sign-in exactly one device', async () => {
+      const person = DeviceSignInPerson.required(signedIn);
+      const phone = person.phone();
+      await phone.signIn();
+
+      const responses = await Promise.all([
+        phone.mint({ name: 'First' }),
+        phone.mint({ name: 'Second' }),
+      ]);
+      await person.browser.signIn();
+      const listed = deviceListResponseSchema.parse(
+        await (await person.browser.get('/device-tokens/list')).json(),
+      );
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200, 401,
+      ]);
+      expect(listed.devices).toHaveLength(1);
+    });
   });
 });
 

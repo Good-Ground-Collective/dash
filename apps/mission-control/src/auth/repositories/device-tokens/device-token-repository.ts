@@ -40,6 +40,8 @@ export interface DeviceTokenRepository {
   listFor(props: { userId: string }): Promise<DeviceTokenRecord[]>;
   /** Deletes the row when the person owns it. Returns whether a row was deleted. */
   deleteOwn(props: { userId: string; id: string }): Promise<boolean>;
+  /** Deletes the row whose token has this hash. Returns whether a row was deleted. */
+  deleteByHash(props: { tokenHash: string }): Promise<boolean>;
 }
 
 export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
@@ -121,6 +123,14 @@ export class DrizzleDeviceTokenRepository implements DeviceTokenRepository {
           eq(deviceTokenTable.id, props.id),
         ),
       )
+      .returning({ id: deviceTokenTable.id });
+    return deleted.length > 0;
+  }
+
+  async deleteByHash(props: { tokenHash: string }): Promise<boolean> {
+    const deleted = await this.database.orm
+      .delete(deviceTokenTable)
+      .where(eq(deviceTokenTable.tokenHash, props.tokenHash))
       .returning({ id: deviceTokenTable.id });
     return deleted.length > 0;
   }

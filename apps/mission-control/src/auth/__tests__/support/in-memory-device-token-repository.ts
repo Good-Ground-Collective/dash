@@ -72,4 +72,15 @@ export class InMemoryDeviceTokenRepository implements DeviceTokenRepository {
     this.rows.splice(index, 1);
     return true;
   }
+
+  async deleteByHash(props: { tokenHash: string }): Promise<boolean> {
+    const index = this.rows.findIndex(
+      (row) => row.tokenHash === props.tokenHash,
+    );
+    if (index < 0) {
+      return false;
+    }
+    this.rows.splice(index, 1);
+    return true;
+  }
 }

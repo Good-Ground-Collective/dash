@@ -49,13 +49,13 @@ export interface HarnessRow {
 }
 
 /** Device tokens held in a map from token to the person who owns it, for tests that sign a phone in, ahead of a registry over memory that mints, lists and revokes the rest. */
-class MapDeviceRegistry implements DeviceRegistry {
-  private readonly tokens: ReadonlyMap<string, string>;
+export class MapDeviceRegistry implements DeviceRegistry {
+  private readonly tokens: Map<string, string>;
   private readonly minted = new StoredDeviceRegistry({
     tokens: new InMemoryDeviceTokenRepository(),
   });
 
-  constructor(props: { tokens: ReadonlyMap<string, string> }) {
+  constructor(props: { tokens: Map<string, string> }) {
     this.tokens = props.tokens;
   }
 
@@ -81,6 +81,10 @@ class MapDeviceRegistry implements DeviceRegistry {
   revoke(props: { personId: string; deviceId: string }): Promise<boolean> {
     return this.minted.revoke(props);
   }
+
+  async signOut(props: { token: string }): Promise<boolean> {
+    return this.tokens.delete(props.token) || this.minted.signOut(props);
+  }
 }
 
 /** The auth module over Better Auth's memory adapter, with people to sign in and owner calls to make. */
@@ -101,11 +105,14 @@ export class ServiceAccountHarness {
   readonly repository = new InMemoryServicePrincipalRepository({
     users: this.tables.user,
   });
+  readonly deviceRegistry = new MapDeviceRegistry({
+    tokens: this.deviceTokens,
+  });
   readonly auth = new AuthModule({
     store: { storage: memoryAdapter(this.tables) },
     servicePrincipalRepository: this.repository,
     apiKeyPrefix: 'dash_dev_',
-    deviceRegistry: new MapDeviceRegistry({ tokens: this.deviceTokens }),
+    deviceRegistry: this.deviceRegistry,
     secret,
     baseUrl: 'http://localhost:3000',
     webOrigin: harnessWebOrigin,
