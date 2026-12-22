@@ -15,7 +15,7 @@ struct ArtifactViewerCoordinatorTests {
     }
 
     /// WebKit skips a delegate method whose signature does not match, which would let every
-    /// navigation through, so each one is looked up by the name WebKit calls.
+    /// navigation and permission request through, so each one is looked up by the name WebKit calls.
     @Test(arguments: [
         "webView:decidePolicyForNavigationAction:decisionHandler:",
         "webView:decidePolicyForNavigationResponse:decisionHandler:",
@@ -24,6 +24,9 @@ struct ArtifactViewerCoordinatorTests {
         "webView:didFailNavigation:withError:",
         "webViewWebContentProcessDidTerminate:",
         "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:",
+        "webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:",
+        "webView:requestDeviceOrientationAndMotionPermissionForOrigin:initiatedByFrame:decisionHandler:",
+        "webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:",
     ])
     func answersWebKit(method: String) {
         #expect(coordinator.responds(to: NSSelectorFromString(method)))

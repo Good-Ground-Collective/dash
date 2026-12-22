@@ -1,7 +1,7 @@
 import WebKit
 
-/// Loads an artifact into its web view and holds it there: no leaving the frame's page and no new
-/// windows.
+/// Loads an artifact into its web view and holds it there: no leaving the frame's page, no new
+/// windows, and every request for a permission on the phone is refused.
 final class ArtifactViewerCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     var onOutcome: (ArtifactLoadOutcome) -> Void
 
@@ -80,6 +80,32 @@ final class ArtifactViewerCoordinator: NSObject, WKNavigationDelegate, WKUIDeleg
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         nil
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo,
+        type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
+        .deny
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+    ) {
+        decisionHandler(.deny)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        requestGeolocationPermissionFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo
+    ) async -> WKPermissionDecision {
+        .deny
     }
 
     private func report(_ error: any Error, from failed: WKNavigation?) {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "Open in Dash" button every Needs you screen carries in its toolbar.
+/// The "Open in Dash" button a screen carries in its toolbar.
 private struct OpenInDashToolbar: ViewModifier {
     let url: URL
 

@@ -5,13 +5,16 @@ import Testing
 struct ArtifactLoadTests {
     @Test(arguments: [
         (ArtifactLoad.loading(.first), ArtifactLoadOutcome.loaded, ArtifactLoad.loaded(.first)),
-        (.loading(.first), .notFound, .waitingToRetry),
+        (.loading(.first), .notFound, .waitingToRetry(.quickRetry)),
         (.loading(.first), .failed, .failed),
-        (.loading(.retry), .loaded, .loaded(.retry)),
-        (.loading(.retry), .notFound, .failed),
-        (.loading(.retry), .failed, .failed),
+        (.loading(.quickRetry), .loaded, .loaded(.quickRetry)),
+        (.loading(.quickRetry), .notFound, .waitingToRetry(.lastRetry)),
+        (.loading(.quickRetry), .failed, .failed),
+        (.loading(.lastRetry), .loaded, .loaded(.lastRetry)),
+        (.loading(.lastRetry), .notFound, .failed),
+        (.loading(.lastRetry), .failed, .failed),
         (.loaded(.first), .failed, .failed),
-        (.waitingToRetry, .failed, .waitingToRetry),
+        (.waitingToRetry(.quickRetry), .failed, .waitingToRetry(.quickRetry)),
         (.failed, .loaded, .failed),
     ])
     func movesOnByHowTheTryEnded(start: ArtifactLoad, outcome: ArtifactLoadOutcome, end: ArtifactLoad) {
@@ -23,7 +26,8 @@ struct ArtifactLoadTests {
     }
 
     @Test(arguments: [
-        (ArtifactLoad.waitingToRetry, ArtifactLoad.loading(.retry)),
+        (ArtifactLoad.waitingToRetry(.quickRetry), ArtifactLoad.loading(.quickRetry)),
+        (.waitingToRetry(.lastRetry), .loading(.lastRetry)),
         (.failed, .failed),
         (.loaded(.first), .loaded(.first)),
     ])
@@ -33,5 +37,20 @@ struct ArtifactLoadTests {
         load.retry()
 
         #expect(load == end)
+    }
+
+    @Test func keepsTryingUntilTheOriginHasForgottenTheVersionWasMissing() {
+        var load = ArtifactLoad.loading(.first)
+        var waited = Duration.zero
+
+        load.record(.notFound)
+        while case .waitingToRetry(let attempt) = load {
+            waited += attempt.delay
+            load.retry()
+            load.record(.notFound)
+        }
+
+        #expect(load == .failed)
+        #expect(waited > .seconds(10))
     }
 }

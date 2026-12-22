@@ -11,24 +11,17 @@ struct ArtifactView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private let origin = ArtifactOrigin(infoDictionary: Bundle.main.infoDictionary)
-
     var body: some View {
-        Group {
-            if let origin {
-                let frameURL = ArtifactFrameURL(
-                    origin: origin,
-                    versionId: versionId,
-                    variantKey: variantKey,
-                    mode: ArtifactMode(colorScheme)
-                )
-                ArtifactLoadView(frameURL: frameURL, questionId: questionId)
-                    .id(frameURL)
-            } else {
-                ArtifactUnavailableView(questionId: questionId)
-            }
-        }
-        .frame(height: Self.height)
+        let frameURL = ArtifactFrameURL(
+            origin: .configured,
+            versionId: versionId,
+            variantKey: variantKey,
+            mode: ArtifactMode(colorScheme)
+        )
+
+        ArtifactLoadView(frameURL: frameURL, questionId: questionId)
+            .id(frameURL)
+            .frame(height: Self.height)
     }
 }
 

@@ -40,10 +40,8 @@ struct ArtifactViewer: UIViewRepresentable {
 }
 
 #Preview {
-    if let origin = ArtifactOrigin(infoDictionary: Bundle.main.infoDictionary) {
-        ArtifactViewer(
-            frameURL: ArtifactFrameURL(origin: origin, versionId: UUID(), variantKey: "a", mode: .light),
-            onOutcome: { _ in }
-        )
-    }
+    ArtifactViewer(
+        frameURL: ArtifactFrameURL(origin: .configured, versionId: UUID(), variantKey: "a", mode: .light),
+        onOutcome: { _ in }
+    )
 }

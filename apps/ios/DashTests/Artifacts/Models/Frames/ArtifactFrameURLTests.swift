@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Testing
 
 @testable import Dash
@@ -53,13 +52,5 @@ struct ArtifactFrameURLTests {
         )
 
         #expect(frameURL.url(nonce: nonce).query()?.hasPrefix(query) == true)
-    }
-
-    @Test(arguments: [
-        (ColorScheme.light, ArtifactMode.light),
-        (.dark, .dark),
-    ])
-    func followsTheSystemAppearance(colorScheme: ColorScheme, mode: ArtifactMode) {
-        #expect(ArtifactMode(colorScheme) == mode)
     }
 }

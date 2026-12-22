@@ -31,7 +31,9 @@ struct ArtifactLoadView: View {
             }
         }
         .task(id: load) {
-            guard load == .waitingToRetry, (try? await Task.sleep(for: ArtifactLoad.retryDelay)) != nil else {
+            guard case .waitingToRetry(let attempt) = load,
+                (try? await Task.sleep(for: attempt.delay)) != nil
+            else {
                 return
             }
             load.retry()
@@ -40,10 +42,8 @@ struct ArtifactLoadView: View {
 }
 
 #Preview {
-    if let origin = ArtifactOrigin(infoDictionary: Bundle.main.infoDictionary) {
-        ArtifactLoadView(
-            frameURL: ArtifactFrameURL(origin: origin, versionId: UUID(), variantKey: "a", mode: .light),
-            questionId: UUID()
-        )
-    }
+    ArtifactLoadView(
+        frameURL: ArtifactFrameURL(origin: .configured, versionId: UUID(), variantKey: "a", mode: .light),
+        questionId: UUID()
+    )
 }
