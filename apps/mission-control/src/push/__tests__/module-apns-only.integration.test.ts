@@ -144,16 +144,15 @@ describe.skipIf(databaseUrl === null)('Push clearing with APNs only', () => {
     fixture.begin();
     await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
     const questionId = crypto.randomUUID();
+    const startedBefore = (await fixture.startedClears()).length;
 
     fixture.closeQuestion(questionId);
     await fixture.untilApnsCleared(1);
     await fixture.untilSettled();
     fixture.closeQuestion(questionId);
     await fixture.untilSettled();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 500);
-    });
 
+    expect((await fixture.startedClears()).length - startedBefore).toBe(1);
     expect(fixture.apnsSender.cleared).toHaveLength(1);
   });
 

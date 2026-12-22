@@ -78,6 +78,41 @@ export class NeedsYouEvents {
     };
   }
 
+  /** Open items of the kinds that are never pushed, each with why it is quiet. */
+  static silentItems(): { reason: string; data: EventData }[] {
+    return [
+      {
+        reason: 'a due Jira issue, since a sync can open dozens at once',
+        data: {
+          id: crypto.randomUUID(),
+          kind: 'jira_due_issue',
+          issue: {
+            key: 'DL-10',
+            summary: 'Draft the synthetic report',
+            url: 'https://example.atlassian.net/browse/DL-10',
+            dueDate: '2026-11-27',
+          },
+        },
+      },
+      {
+        reason:
+          'a session that stopped responding, which the Agents page shows',
+        data: NeedsYouEvents.needsInput({ kind: 'stopped_responding' }),
+      },
+      {
+        reason: 'an artifact an agent made without a question, which is quiet',
+        data: {
+          id: crypto.randomUUID(),
+          kind: 'artifact_to_look_at',
+          artifactId: crypto.randomUUID(),
+          title: 'Synthetic mockup',
+          thumbnailUrl: null,
+          agentName: 'Synthetic agent',
+        },
+      },
+    ];
+  }
+
   static opened(props: { userId: string; data: EventData }): LiveEvent {
     return NeedsYouEvents.event({ type: 'needs-you.opened', ...props });
   }

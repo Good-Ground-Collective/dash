@@ -28,19 +28,23 @@ const needsYouPushBridgePropsSchema = z.object({
 export interface NeedsYouPushBridge {
   /** Starts listening for `needs-you.opened`, `needs-you.resolved` and `question.closed` events from now on, and holds them until `release`. */
   start(): void;
-  /** Queues a push for every event held since `start`, and for each one after it as it arrives. */
+  /** Queues a push or a clear for every event held since `start`, and for each one after it as it arrives. */
   release(): void;
 }
 
 /**
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
- * owner, and withdraws them from iPhones when the item resolves (`needs-you.resolved`, except for
- * silent kinds) or its question closes (`question.closed`), by queueing a clear of the collapse id. It listens to the live event stream rather than to the code that opens items, so an
- * item opened by any module is pushed, except the kinds in `silentKinds`. An item is pushed once, but each permission
- * ask listed on it is pushed on its own, keyed by its question, because the person has to answer it before it expires. Events for the
- * whole workspace send nothing, and neither does an item of a silent kind: a lost session, which is on the
- * Agents page the person already checks, an artifact to look at, which asks nothing of them, or a
+ * owner. It listens to the live event stream rather than to the code that opens items, so an
+ * item opened by any module is pushed, except the kinds in `silentKinds`. An item is pushed
+ * once, but each permission ask listed on it is pushed on its own, keyed by its question,
+ * because the person has to answer it before it expires. Events for the whole workspace send
+ * nothing, and neither does an item of a silent kind: a lost session, which is on the Agents
+ * page the person already checks, an artifact to look at, which asks nothing of them, or a
  * retired Jira due issue.
+ *
+ * It also withdraws a push from iPhones when the item resolves (`needs-you.resolved`, except
+ * for silent kinds) or its question closes (`question.closed`), by queueing a clear of the
+ * collapse id.
  *
  * It listens before the workflow queue exists and holds what it hears until `release`. Events
  * are handled outside the context of whoever published them: an item opened inside a DBOS

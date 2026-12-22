@@ -1,9 +1,7 @@
-import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
-import { LiveNeedsYouPushBridge } from '#src/push/services/needs-you-push-bridge/needs-you-push-bridge.ts';
 import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
 
-/** The bridge over a live event stream and a workflow queue that only records what it is asked to queue. */
+/** A workflow queue that records each push and clear it is asked to queue instead of starting a workflow. */
 export class RecordedDeliveries implements Pick<
   PushDeliveryWorkflows,
   'deliver' | 'clear'
@@ -33,23 +31,5 @@ export class RecordedDeliveries implements Pick<
     questionId?: string;
   }): Promise<void> {
     this.requests.push(props);
-  }
-}
-
-export class Bridged {
-  readonly liveEvents = new InProcessLiveEvents();
-  readonly deliveries = new RecordedDeliveries();
-
-  readonly bridge = new LiveNeedsYouPushBridge({
-    liveEvents: this.liveEvents,
-    workflows: this.deliveries,
-    webOrigin: 'https://dash.example.com',
-  });
-
-  constructor(props: { released?: boolean } = {}) {
-    this.bridge.start();
-    if (props.released !== false) {
-      this.bridge.release();
-    }
   }
 }

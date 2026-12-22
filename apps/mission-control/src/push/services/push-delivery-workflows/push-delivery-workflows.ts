@@ -9,6 +9,7 @@ import {
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import {
   pushTargetsSchema,
+  type ApnsPushTarget,
   type PushTarget,
 } from '#src/push/contracts/push-target.ts';
 import { PushDeliveryNotRegisteredError } from '#src/push/errors.ts';
@@ -120,10 +121,11 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
         this.deliverTo({ userId, notification }),
       { name: deliverWorkflowName },
     );
-    if (this.apnsSender !== null) {
+    const { apnsSender } = this;
+    if (apnsSender !== null) {
       this.registeredClear = DBOS.registerWorkflow(
         async (userId: string, collapseIds: string[]) =>
-          this.clearFor({ userId, collapseIds }),
+          this.clearFor({ userId, collapseIds, apnsSender }),
         { name: clearWorkflowName },
       );
     }
@@ -196,28 +198,27 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   private async clearFor(props: {
     userId: string;
     collapseIds: string[];
+    apnsSender: ApnsSender;
   }): Promise<void> {
     const recorded = await DBOS.runStep(
       () => this.apnsTargets.listForUser({ userId: props.userId }),
       { name: 'apnsClearTargets' },
     );
-    const targets = pushTargetsSchema.parse(recorded);
+    const targets = pushTargetsSchema
+      .parse(recorded)
+      .filter((target): target is ApnsPushTarget => target.kind === 'apns');
 
     for (const target of targets) {
-      if (target.kind !== 'apns') {
-        continue;
-      }
-      let outcome: PushOutcome | 'failed' | 'skipped';
+      let outcome: PushOutcome | 'failed';
       try {
-        outcome = await DBOS.runStep(async () => {
-          if (this.apnsSender === null) {
-            return 'skipped';
-          }
-          return this.apnsSender.clear({
-            registration: target,
-            collapseIds: props.collapseIds,
-          });
-        }, apnsClearStepOptions);
+        outcome = await DBOS.runStep(
+          async () =>
+            props.apnsSender.clear({
+              registration: target,
+              collapseIds: props.collapseIds,
+            }),
+          apnsClearStepOptions,
+        );
       } catch (error) {
         DBOS.logger.warn(
           `Push clear to APNs target ${target.id} failed: ${
