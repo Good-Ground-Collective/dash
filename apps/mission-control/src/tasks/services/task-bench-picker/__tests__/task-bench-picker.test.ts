@@ -21,15 +21,30 @@ const principal: ServicePrincipal = {
 };
 
 class BenchCases {
-  static state(lastReportedAt: string | null): BenchState {
+  static state(
+    lastReportedAt: string | null,
+    info: BenchState['info'] = null,
+  ): BenchState {
     return {
       benchId: 'desk',
       name: 'Desk',
       hue: 'neutral',
-      info: null,
+      info,
       processes: null,
       harnesses: null,
       lastReportedAt,
+    };
+  }
+
+  static reporting(chat: { chat?: boolean }): NonNullable<BenchState['info']> {
+    return {
+      hostname: 'desk',
+      os: { name: 'darwin', version: '15.0' },
+      architecture: 'arm64',
+      cpu: { model: 'M4', cores: 10 },
+      memoryTotalBytes: 17_179_869_184,
+      daemonVersion: '1.0.0',
+      tasks: { ready: true, ...chat },
     };
   }
 
@@ -109,6 +124,27 @@ describe('OwnerTaskBenchPicker', () => {
       online: false,
       allowed: true,
       ready: false,
+      chat: false,
     });
   });
+});
+
+describe('OwnerTaskBenchPicker chat support', () => {
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])(
+    'reads a daemon that reports chat as %s as chat %s',
+    async (reported, chat) => {
+      const state = BenchCases.state(
+        BenchCases.minutesAgo(1),
+        BenchCases.reporting(reported === undefined ? {} : { chat: reported }),
+      );
+
+      const [bench] = await BenchCases.benches(state).list({ ownerUserId });
+
+      expect(bench).toMatchObject({ ready: true, chat });
+    },
+  );
 });

@@ -23,7 +23,7 @@ const unreadableQuestion =
 
 /**
  * The task pages' form actions: `?/ask` on Tasks starts a research thread and opens it, and
- * `?/followUp`, `?/markAnswered`, `?/cancel` and `?/retry` on a thread change it. Each calls
+ * `?/followUp`, `?/markAnswered`, `?/cancel`, `?/interrupt` (halts a chat's turn, leaving it open) and `?/retry` on a thread change it. Each calls
  * Mission Control from the web server and answers with a message when it was refused.
  */
 export interface TaskActions {
@@ -31,6 +31,7 @@ export interface TaskActions {
   readonly followUp: (event: TaskActionEvent) => Promise<Reply>;
   readonly markAnswered: (event: TaskActionEvent) => Promise<Reply>;
   readonly cancel: (event: TaskActionEvent) => Promise<Reply>;
+  readonly interrupt: (event: TaskActionEvent) => Promise<Reply>;
   readonly retry: (event: TaskActionEvent) => Promise<Reply>;
 }
 
@@ -111,6 +112,23 @@ export class MissionControlTaskActions implements TaskActions {
         form: 'cancel',
         error,
         didNot: 'cancel that task',
+        taskId,
+      });
+    }
+  };
+
+  readonly interrupt = async (event: TaskActionEvent): Promise<Reply> => {
+    const taskId = await this.taskIdOf(event);
+    if (taskId === null) return this.unreadable({ form: 'interrupt', taskId });
+
+    try {
+      await this.client(event).interrupt({ taskId });
+      return this.done({ form: 'interrupt', taskId });
+    } catch (error) {
+      return this.refusal({
+        form: 'interrupt',
+        error,
+        didNot: 'interrupt that chat',
         taskId,
       });
     }

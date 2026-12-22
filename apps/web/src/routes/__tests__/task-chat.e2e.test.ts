@@ -1,0 +1,265 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { z } from 'zod';
+import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { QuestionStackDriver } from './support/live/needs-you/question-stack-driver.ts';
+import { chatThreadId } from './support/tasks/stub-task-chat.ts';
+
+const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
+const receivedSchema = z.object({
+  sent: z.array(z.string()),
+  interrupts: z.number(),
+});
+const touchTarget = 44;
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let missionControl = '';
+let briefing: BriefingDriver;
+let stack: QuestionStackDriver;
+
+/** The chat on the thread page as the person sees it, and the stub's control over what Mission Control says. */
+class Chat {
+  static transcript(): Locator {
+    return page.getByRole('list', { name: 'Transcript' });
+  }
+
+  static composer(): Locator {
+    return page.getByLabel('Message');
+  }
+
+  static send(): Locator {
+    return page.getByRole('button', { name: 'Send', exact: true });
+  }
+
+  static interrupt(): Locator {
+    return page.getByRole('button', { name: 'Interrupt', exact: true });
+  }
+
+  static cancel(): Locator {
+    return page.getByRole('button', { name: 'Cancel', exact: true });
+  }
+
+  static question(): Locator {
+    return page.locator('[data-part="chat-question"]');
+  }
+
+  static async control(path: string): Promise<void> {
+    await page.request.post(`${missionControl}/api/tasks/__stub/chat/${path}`);
+  }
+
+  static async open(state = 'running'): Promise<void> {
+    await Chat.control(`start?state=${state}`);
+    await page.goto(`/tasks/${chatThreadId}`);
+    await briefing.listening();
+  }
+
+  static async received(): Promise<z.infer<typeof receivedSchema>> {
+    const response = await page.request.get(
+      `${missionControl}/api/tasks/__stub/chat/received`,
+    );
+    return receivedSchema.parse(await response.json());
+  }
+
+  static async overflow(): Promise<number> {
+    return page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  }
+}
+
+test.beforeAll(async ({ browser, baseURL }, testInfo) => {
+  missionControl = projectSettingsSchema.parse(
+    testInfo.project.metadata,
+  ).missionControlUrl;
+  const context = await browser.newContext({ baseURL: baseURL ?? '' });
+  page = await context.newPage();
+  briefing = new BriefingDriver({ page, missionControl });
+  stack = new QuestionStackDriver({ page, missionControl, briefing });
+});
+
+test.beforeEach(async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.request.post(`${missionControl}/api/auth/__stub/reset`);
+  await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
+  await stack.post('answer-mode?mode=ok');
+});
+
+test('the page lists the transcript in order, with the tool input folded away', async () => {
+  await Chat.open();
+
+  const lines = Chat.transcript().getByRole('listitem');
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText('Why is the importer slow?');
+  await expect(lines.nth(1)).toContainText('Let me look at the importer.');
+  await expect(lines.nth(2)).toContainText('Read');
+  await expect(lines.nth(2).locator('pre')).toBeHidden();
+
+  await lines.nth(2).getByText('Read', { exact: true }).click();
+  await expect(lines.nth(2).locator('pre')).toContainText('src/importer.ts');
+});
+
+test('streamed text shows as it is written and is replaced by the stored line', async () => {
+  await Chat.open();
+
+  await Chat.control('delta?text=The%20queue%20');
+  await Chat.control('delta?text=is%20the%20slow%20part');
+  const streamed = Chat.transcript().getByText('The queue is the slow part');
+  await expect(streamed).toBeVisible();
+  await expect(Chat.transcript().getByRole('listitem')).toHaveCount(4);
+
+  await Chat.control('says?text=The%20queue%20is%20the%20slow%20part.');
+
+  await expect(
+    Chat.transcript().getByText('The queue is the slow part.'),
+  ).toBeVisible();
+  await expect(Chat.transcript().getByRole('listitem')).toHaveCount(4);
+});
+
+test('a line stored while the stream was down is read again once it reconnects', async () => {
+  await Chat.open();
+
+  await Chat.control('says?text=Said%20while%20away&silent=1');
+  await briefing.control('drop');
+
+  await expect(Chat.transcript()).toContainText('Said while away');
+});
+
+test('a message shows at once, clears the box, and is stored', async () => {
+  await Chat.open();
+
+  await Chat.composer().fill('Try the batch size first');
+  await Chat.send().click();
+
+  await expect(Chat.composer()).toHaveValue('');
+  await expect(Chat.transcript()).toContainText('Try the batch size first');
+  expect((await Chat.received()).sent).toEqual(['Try the batch size first']);
+  await expect(Chat.transcript().getByRole('listitem')).toHaveCount(4);
+});
+
+test('a refused message shows the reason and comes back into the box', async () => {
+  await Chat.open();
+  await Chat.control('refuse-next');
+
+  await Chat.composer().fill('Hello again');
+  await Chat.send().click();
+
+  await expect(page.getByRole('alert')).toContainText('This chat has ended');
+  await expect(Chat.composer()).toHaveValue('Hello again');
+  await expect(Chat.transcript()).not.toContainText('Hello again');
+});
+
+test('Interrupt sits next to Cancel while the agent works, and calls the interrupt route', async () => {
+  await Chat.open();
+
+  await expect(Chat.cancel()).toBeVisible();
+  await expect(Chat.interrupt()).toBeVisible();
+  await Chat.interrupt().click();
+
+  await expect.poll(async () => (await Chat.received()).interrupts).toBe(1);
+  await expect(Chat.cancel()).toBeVisible();
+});
+
+test('Interrupt is not offered while the chat waits on the person or is paused', async () => {
+  await Chat.open('resumable');
+
+  await expect(Chat.cancel()).toBeVisible();
+  await expect(Chat.interrupt()).toHaveCount(0);
+
+  await Chat.control('state?state=waiting_on_you');
+  await expect(page.locator('[data-part="task-state"]')).toContainText(
+    'Waiting on you',
+  );
+  await expect(Chat.interrupt()).toHaveCount(0);
+});
+
+test('a paused chat says sending a message picks it back up, and sending queues it again', async () => {
+  await Chat.open('resumable');
+
+  await expect(page.locator('[data-part="task-state"]')).toContainText(
+    'Paused',
+  );
+  await expect(page.locator('[data-part="task-state"]')).toContainText(
+    'Send a message to pick up',
+  );
+
+  await Chat.composer().fill('Pick this back up');
+  await Chat.send().click();
+
+  await expect(page.locator('[data-part="task-state"]')).toContainText(
+    'Queued',
+  );
+});
+
+test('a chat that ended takes no more messages', async () => {
+  await Chat.open('done');
+
+  await expect(page.locator('[data-part="chat-ended"]')).toBeVisible();
+  await expect(Chat.composer()).toHaveCount(0);
+});
+
+test('a question the agent asks shows inline, and answering it there closes it in Needs you', async () => {
+  await Chat.open();
+  await stack.post('scenario?name=empty');
+  await Chat.control('ask');
+  await stack.post('open?item=ask-layout');
+
+  await expect(Chat.question()).toContainText('Which layout');
+  await Chat.question()
+    .getByRole('button', { name: /Dense table/u })
+    .click();
+  await Chat.question().getByRole('button', { name: '1 Tool' }).click();
+  await Chat.question().getByRole('button', { name: /^Send/u }).click();
+
+  await expect(Chat.question()).toHaveCount(0);
+  expect((await stack.received()).map(({ body }) => body.questionId)).toEqual([
+    'c0000000-0000-4000-8000-000000000012',
+  ]);
+  const listed = await page.request.get(`${missionControl}/api/needs-you`);
+  expect(
+    z.object({ items: z.array(z.unknown()) }).parse(await listed.json()),
+  ).toEqual({ items: [] });
+});
+
+test('answering the question in Needs you closes the inline one', async () => {
+  await Chat.open();
+  await stack.post('scenario?name=empty');
+  await Chat.control('ask');
+  await stack.post('open?item=ask-layout');
+  await expect(Chat.question()).toContainText('Which layout');
+
+  await stack.resolve('ask-layout');
+
+  await expect(Chat.question()).toHaveCount(0);
+});
+
+test('on a phone the chat fits without scrolling sideways and its buttons are touch size', async () => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await Chat.open();
+  await Chat.control(
+    'says?text=A%20very%20long%20line%20without%20a%20break%20in%20it%20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  );
+  await expect(Chat.transcript().getByRole('listitem')).toHaveCount(4);
+
+  expect(await Chat.overflow()).toBeLessThanOrEqual(0);
+  for (const button of [Chat.send(), Chat.interrupt(), Chat.cancel()]) {
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(touchTarget);
+  }
+});
+
+test('New task offers Chat only when the chosen bench supports chat', async () => {
+  await page.goto('/tasks');
+  const research = page.getByRole('region', { name: 'Research', exact: true });
+  const chat = research.getByRole('radio', { name: 'Chat', exact: true });
+
+  await expect(chat).toBeVisible();
+
+  await research.getByLabel('Bench').selectOption({ label: 'Attic' });
+  await expect(chat).toHaveCount(0);
+
+  await research.getByLabel('Bench').selectOption({ label: 'Studio Mac' });
+  await expect(chat).toBeVisible();
+});

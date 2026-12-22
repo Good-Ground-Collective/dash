@@ -1,5 +1,6 @@
 import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
+import { HttpTaskChat } from '#lib/api/tasks/http-task-chat.ts';
 import { HttpTasks, type TaskClient } from '#lib/api/tasks/http-tasks.ts';
 import type { ThreadDetail } from '#lib/api/tasks/task-contracts.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
@@ -9,6 +10,10 @@ import {
   type AuthPageLoadEvent,
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
+import {
+  TaskChatReader,
+  type TaskChatState,
+} from '#lib/server/tasks/task-chat-reader.ts';
 import { TaskBenchChoicesReader } from '#lib/server/tasks/task-bench-choices-reader.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 
@@ -31,6 +36,8 @@ export interface TaskThreadPageData {
   thread: TaskThreadState;
   /** `null` when Mission Control didn't send the benches. They also say which are online, for “Waiting for” a bench. */
   benches: TaskBenchChoices | null;
+  /** The latest task's chat, `null` when that task is not a chat. */
+  chat: TaskChatState | null;
 }
 
 /** Reads what a research thread's page shows. A failed read never fails the page. */
@@ -63,12 +70,30 @@ export class MissionControlTaskThreadLoader implements TaskThreadLoader {
       baseUrl: this.apiBaseUrl,
       fetch: event.fetch,
     });
-    const [thread, benches] = await Promise.all([
-      this.thread({ client, threadId }),
-      TaskBenchChoicesReader.read(client),
-    ]);
-    return { thread, benches };
+    const benches = TaskBenchChoicesReader.read(client);
+    const thread = await this.thread({ client, threadId });
+    return {
+      thread,
+      benches: await benches,
+      chat: await this.chat({ event, thread }),
+    };
   };
+
+  private async chat(props: {
+    event: TaskThreadPageEvent;
+    thread: TaskThreadState;
+  }): Promise<TaskChatState | null> {
+    const latest =
+      props.thread.status === 'loaded' ? props.thread.tasks.at(-1) : undefined;
+    if (latest?.kind !== 'chat') return null;
+    return TaskChatReader.read({
+      client: new HttpTaskChat({
+        baseUrl: this.apiBaseUrl,
+        fetch: props.event.fetch,
+      }),
+      taskId: latest.id,
+    });
+  }
 
   private async thread(props: {
     client: TaskClient;

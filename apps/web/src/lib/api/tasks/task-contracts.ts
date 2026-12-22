@@ -6,6 +6,7 @@ export const taskStateSchema = z.enum([
   'queued',
   'running',
   'waiting_on_you',
+  'resumable',
   'done',
   'failed',
   'cancelled',
@@ -27,6 +28,12 @@ export const taskSchema = z.object({
   threadId: z.uuid(),
   benchId: z.uuid().nullable().describe('`null` once the bench was removed.'),
   benchName: z.string(),
+  kind: z
+    .string()
+    .default('research')
+    .describe(
+      'What the task is: `research`, `chat`, or a newer kind. A daemon that predates kinds sends none, which reads as research.',
+    ),
   question: z.string(),
   state: taskStateSchema,
   failureReason: z.string().nullable(),
@@ -72,6 +79,12 @@ export const taskBenchSchema = z.object({
   allowed: z.boolean().describe('Whether the bench holds `bench:tasks`.'),
   ready: z.boolean().describe('Whether the daemon says it can run tasks.'),
   reason: z.string().nullable(),
+  chat: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether the daemon says it runs chats. Absent from a Mission Control that predates chat, which reads as false.',
+    ),
 });
 
 export const taskBenchesSchema = z.object({

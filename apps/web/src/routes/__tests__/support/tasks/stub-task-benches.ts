@@ -5,6 +5,7 @@ export interface StubBench {
   allowed: boolean;
   ready: boolean;
   reason: string | null;
+  chat: boolean;
 }
 
 export const studioMacId = '30000000-0000-4000-8000-000000000001';
@@ -12,7 +13,7 @@ export const atticId = '30000000-0000-4000-8000-000000000002';
 export const oldLinuxId = '30000000-0000-4000-8000-000000000003';
 export const deskId = '30000000-0000-4000-8000-000000000004';
 
-/** The benches the stub's one person owns: one that can run tasks, one offline, one never paired for tasks and one that is not ready. */
+/** The benches the stub's one person owns: one that can run tasks and chats, one offline, one never paired for tasks and one that is not ready. */
 export class StubTaskBenches {
   static seed(): StubBench[] {
     return [
@@ -23,6 +24,7 @@ export class StubTaskBenches {
         allowed: true,
         ready: true,
         reason: null,
+        chat: true,
       },
       {
         benchId: atticId,
@@ -31,6 +33,7 @@ export class StubTaskBenches {
         allowed: true,
         ready: true,
         reason: null,
+        chat: false,
       },
       {
         benchId: oldLinuxId,
@@ -39,6 +42,7 @@ export class StubTaskBenches {
         allowed: false,
         ready: false,
         reason: 'Paired without the task permission',
+        chat: false,
       },
       {
         benchId: deskId,
@@ -47,6 +51,7 @@ export class StubTaskBenches {
         allowed: true,
         ready: false,
         reason: 'Node is missing',
+        chat: false,
       },
     ];
   }

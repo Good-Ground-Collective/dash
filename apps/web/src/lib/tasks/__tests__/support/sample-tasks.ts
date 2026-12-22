@@ -8,6 +8,7 @@ export class SampleTasks {
       threadId: '20000000-0000-4000-8000-000000000001',
       benchId: '30000000-0000-4000-8000-000000000001',
       benchName: 'Studio Mac',
+      kind: 'research',
       question: 'Which queue should the importer use?',
       state: 'queued',
       failureReason: null,

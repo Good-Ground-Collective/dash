@@ -45,6 +45,8 @@ export interface TaskClient {
     question: string;
     benchId?: string | undefined;
     objectiveId?: string | undefined;
+    /** `research` when left out. A chat needs a bench whose daemon reports chat. */
+    kind?: 'research' | 'chat' | undefined;
   }): Promise<CreatedTask>;
   followUp(props: {
     threadId: string;
@@ -53,6 +55,8 @@ export interface TaskClient {
   }): Promise<ResearchTask>;
   markAnswered(props: { threadId: string }): Promise<ResearchThread>;
   cancel(props: { taskId: string }): Promise<ResearchTask>;
+  /** Halts the chat's current turn and leaves the chat open; 409 for a task that is not a chat or has ended. */
+  interrupt(props: { taskId: string }): Promise<ResearchTask>;
   retry(props: { taskId: string }): Promise<ResearchTask>;
 }
 
@@ -132,6 +136,7 @@ export class HttpTasks implements TaskClient {
     question: string;
     benchId?: string | undefined;
     objectiveId?: string | undefined;
+    kind?: 'research' | 'chat' | undefined;
   }): Promise<CreatedTask> {
     return this.send({
       path: 'api/tasks',
@@ -166,6 +171,14 @@ export class HttpTasks implements TaskClient {
   cancel(props: { taskId: string }): Promise<ResearchTask> {
     return this.send({
       path: `api/tasks/${encodeURIComponent(props.taskId)}/cancel`,
+      method: 'POST',
+      schema: taskSchema,
+    });
+  }
+
+  interrupt(props: { taskId: string }): Promise<ResearchTask> {
+    return this.send({
+      path: `api/tasks/${encodeURIComponent(props.taskId)}/interrupt`,
       method: 'POST',
       schema: taskSchema,
     });

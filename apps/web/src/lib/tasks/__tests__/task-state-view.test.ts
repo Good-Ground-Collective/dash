@@ -131,3 +131,76 @@ describe('TaskStateView.of links', () => {
     expect(done.link?.href).toBe('/artifacts/a%2F1%3Fx%23y');
   });
 });
+
+describe('TaskStateView.of for a chat', () => {
+  const chat = (changes: Parameters<typeof SampleTasks.task>[0] = {}) =>
+    SampleTasks.task({ kind: 'chat', ...changes });
+
+  it('offers Interrupt beside Cancel only while the agent is working', () => {
+    expect(
+      TaskStateView.of({ task: chat({ state: 'running' }), benchOnline: true }),
+    ).toMatchObject({
+      kind: 'running',
+      label: 'Working',
+      canCancel: true,
+      canInterrupt: true,
+    });
+    expect(
+      TaskStateView.of({
+        task: chat({ state: 'waiting_on_you' }),
+        benchOnline: true,
+      }),
+    ).toMatchObject({ canCancel: true, canInterrupt: false });
+    expect(TaskStateView.of({ task: chat(), benchOnline: true })).toMatchObject(
+      { canInterrupt: false },
+    );
+  });
+
+  it('takes Interrupt away once a cancel was asked for', () => {
+    expect(
+      TaskStateView.of({
+        task: chat({
+          state: 'running',
+          cancelRequestedAt: '2026-12-05T10:05:00.000Z',
+        }),
+        benchOnline: true,
+      }),
+    ).toMatchObject({ canCancel: false, canInterrupt: false });
+  });
+});
+
+describe('TaskStateView.of for a chat that is paused or over', () => {
+  const chat = (changes: Parameters<typeof SampleTasks.task>[0] = {}) =>
+    SampleTasks.task({ kind: 'chat', ...changes });
+
+  it('reads a resumable chat as paused, and tells the person to send a message', () => {
+    expect(
+      TaskStateView.of({
+        task: chat({ state: 'resumable' }),
+        benchOnline: false,
+      }),
+    ).toMatchObject({
+      kind: 'resumable',
+      label: 'Paused',
+      note: 'Send a message to pick up',
+      canCancel: true,
+      canInterrupt: false,
+    });
+  });
+
+  it('reads an ended chat as ended, with nothing to answer and nothing to retry', () => {
+    expect(
+      TaskStateView.of({ task: chat({ state: 'done' }), benchOnline: true }),
+    ).toMatchObject({
+      kind: 'done',
+      label: 'Ended',
+      link: null,
+      note: null,
+      canCancel: false,
+      canRetry: false,
+    });
+    expect(
+      TaskStateView.of({ task: chat({ state: 'failed' }), benchOnline: true }),
+    ).toMatchObject({ kind: 'failed', canRetry: false });
+  });
+});

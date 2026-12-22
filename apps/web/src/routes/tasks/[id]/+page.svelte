@@ -7,8 +7,10 @@
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import PageTitle from '#lib/shell/PageTitle.svelte';
+  import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
   import FollowUpBox from '#lib/tasks-ui/FollowUpBox.svelte';
   import ThreadTask from '#lib/tasks-ui/ThreadTask.svelte';
+  import { TaskStateView } from '#lib/tasks/task-state-view.ts';
   import { TaskBenchPresence } from '#lib/tasks/task-bench-presence.ts';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
@@ -40,6 +42,13 @@
 
   const latest = $derived(
     data.thread.status === 'loaded' ? (data.thread.tasks.at(-1) ?? null) : null,
+  );
+
+  const chatting = $derived(latest?.kind === 'chat');
+  const chatState = $derived(
+    latest === null || !chatting
+      ? null
+      : TaskStateView.of({ task: latest, benchOnline: true }).kind,
   );
 </script>
 
@@ -90,11 +99,33 @@
       {/each}
     </HomeSection>
 
-    <FollowUpBox
-      benches={data.benches}
-      sameBenchId={latest?.benchId ?? null}
-      refusal={form?.taskForm ?? null}
-    />
+    {#if chatting}
+      {#if data.chat?.status === 'loaded'}
+        {#key data.chat.task.id}
+          <TaskChat
+            task={data.chat.task}
+            entries={data.chat.entries}
+            ended={chatState === 'done' ||
+              chatState === 'failed' ||
+              chatState === 'cancelled'}
+            paused={chatState === 'resumable'}
+          />
+        {/key}
+      {:else}
+        <div class="notice" role="status">
+          <h2 class="title">The chat didn’t load</h2>
+          <p class="body">
+            Mission Control didn’t send it. Reload to try again.
+          </p>
+        </div>
+      {/if}
+    {:else}
+      <FollowUpBox
+        benches={data.benches}
+        sameBenchId={latest?.benchId ?? null}
+        refusal={form?.taskForm ?? null}
+      />
+    {/if}
   {/if}
 </section>
 
