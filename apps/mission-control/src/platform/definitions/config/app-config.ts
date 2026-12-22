@@ -11,6 +11,11 @@ import {
   type GithubAppSettings,
   githubAppVariableSchemas,
 } from '#src/platform/definitions/github-app/github-app-environment.ts';
+import {
+  ApnsEnvironment,
+  type ApnsSettings,
+  apnsVariableSchemas,
+} from '#src/platform/definitions/config/apns-environment.ts';
 import { GithubGuestTokenEnvironment } from '#src/platform/definitions/config/github-guest-token-environment.ts';
 import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
 import {
@@ -121,6 +126,7 @@ export const appConfigSchema = z
         'Turns the AI briefing on. Unset or empty, the briefing is off and production still boots.',
       ),
     ...webPushVariableSchemas,
+    ...apnsVariableSchemas,
     ...artifactStorageVariableSchemas,
     ...summaryVariableSchemas,
     ...mentionVariableSchemas,
@@ -131,6 +137,7 @@ export const appConfigSchema = z
   .superRefine((env, context) => {
     GithubAppEnvironment.report({ env, context });
     WebPushEnvironment.report({ env, context });
+    ApnsEnvironment.report({ env, context });
     ArtifactStorageEnvironment.report({ env, context });
     ProjectsTokenEnvironment.report({ env, context });
     JiraTokenEnvironment.report({ env, context });
@@ -186,6 +193,7 @@ export const appConfigSchema = z
     },
     githubApp: GithubAppEnvironment.settings(env),
     webPush: WebPushEnvironment.settings(env),
+    apns: ApnsEnvironment.settings(env),
     artifactStorage: ArtifactStorageEnvironment.settings(env),
     briefing: BriefingEnvironment.settings({
       env,
@@ -246,6 +254,8 @@ export class AppConfig {
   readonly reviewPicks: ReviewPickSettings | null;
   /** The VAPID keys and contact for browser push notifications, or null outside production when they aren't configured. */
   readonly webPush: WebPushSettings | null;
+  /** The Apple Push Notification service key and app identity for native push to the iPhone app, or null when none of the four `APNS_` variables is set. */
+  readonly apns: ApnsSettings | null;
   /** The web app's origin, where passkey ceremonies run: production's, or `DEV_WEB_ORIGIN` in development. */
   readonly webOrigin: string;
 
@@ -272,6 +282,7 @@ export class AppConfig {
     this.githubApp = config.githubApp;
     this.briefing = config.briefing;
     this.webPush = config.webPush;
+    this.apns = config.apns;
     this.artifactStorage = config.artifactStorage;
     this.summaries = config.summaries;
     this.mentions = config.mentions;

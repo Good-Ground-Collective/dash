@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { usdSchema } from '#src/platform/definitions/config/usd-schema.ts';
-import { wholeNumberSchema } from '#src/platform/definitions/config/whole-number-schema.ts';
+import { usdSchema } from '#src/platform/definitions/number-schemas/usd-schema.ts';
+import { wholeNumberSchema } from '#src/platform/definitions/number-schemas/whole-number-schema.ts';
 
 export interface BriefingPrices {
   inputUsdPerMTok: number;

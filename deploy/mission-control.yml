@@ -36,6 +36,9 @@ env:
     BETTER_AUTH_URL: https://dash.doublel.studio/mc
     LOG_LEVEL: info
     WEB_PUSH_SUBJECT: https://dash.doublel.studio
+    APNS_KEY_ID: '<%= ENV.fetch(%q(DASH_APNS_KEY_ID), %q()) %>'
+    APNS_TEAM_ID: '<%= ENV.fetch(%q(DASH_APNS_TEAM_ID), %q()) %>'
+    APNS_BUNDLE_ID: '<%= ENV.fetch(%q(DASH_APNS_BUNDLE_ID), %q()) %>'
     PGSSLMODE: verify-full
     DATABASE_TLS_DIR: /etc/dash/db-tls
     ARTIFACT_S3_ENDPOINT: https://us-southeast-1.linodeobjects.com
@@ -57,6 +60,7 @@ env:
     - OPENAI_API_KEY
     - WEB_PUSH_VAPID_PUBLIC_KEY
     - WEB_PUSH_VAPID_PRIVATE_KEY
+    - APNS_PRIVATE_KEY
     - ARTIFACT_S3_ACCESS_KEY_ID
     - ARTIFACT_S3_SECRET_ACCESS_KEY
 
