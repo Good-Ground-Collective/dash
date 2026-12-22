@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { libraryArtifactIds } from '#support/artifacts/artifact-library-samples.ts';
+import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 import { desktop, phone, TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -45,7 +46,7 @@ class Surfaces {
   static async misplacedBubbleText(): Promise<string[]> {
     return page.locator('.needs-you .bubble').evaluate((bubble) => {
       const pill = bubble.getBoundingClientRect();
-      return [...bubble.children].flatMap((piece) => {
+      return [...bubble.querySelectorAll(':scope > span')].flatMap((piece) => {
         const range = document.createRange();
         range.selectNodeContents(piece);
         const rects = [...range.getClientRects()].filter(
@@ -139,6 +140,7 @@ for (const theme of ['characters', 'disciplined']) {
         data: { theme, mode: 'light' },
       });
       await Surfaces.crowd({ waiting, toLookAt });
+      await SidebarChoiceSetup.expanded(page);
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 

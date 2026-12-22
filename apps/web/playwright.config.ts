@@ -140,7 +140,7 @@ export default defineConfig({
         '**/task-settings.e2e.test.ts',
         '**/task-chat.e2e.test.ts',
         '**/objective-research.e2e.test.ts',
-        '**/shell-sidebar.e2e.test.ts',
+        '**/shell-sidebar{,-collapsed}.e2e.test.ts',
         '**/shell-width-sweep.e2e.test.ts',
       ],
       use: {
