@@ -168,6 +168,7 @@ export class MissionControlHttpModules {
     webhookEvents: this.sources.webhookEvents,
     githubFeed: this.githubFeed,
   });
+
   private readonly artifacts = ArtifactsModule.on({
     database: this.sources.database,
     settings: this.sources.config.artifactStorage,
@@ -188,10 +189,12 @@ export class MissionControlHttpModules {
     memory: this.memory,
   });
   private readonly composed: MissionControlModules;
+
   constructor() {
     for (const handler of this.objectives.webhookHandlers) {
       this.sources.webhookEvents.register(handler);
     }
+
     const strandedWorkflows = new DbosStrandedWorkflowRecovery();
     this.composed = new MissionControlModules({
       config: this.sources.config,

@@ -24,7 +24,7 @@ export class InMemoryTaskImages implements TaskImageRepository {
 
   async record(
     image: NewTaskImage,
-    props: { write?: () => Promise<void> } = {},
+    props: { ensureObject?: () => Promise<void> } = {},
   ): Promise<{ image: TaskImage; created: boolean }> {
     return this.locks.holding([image.objectKey], async () => {
       const held = await this.find(image);
@@ -32,7 +32,7 @@ export class InMemoryTaskImages implements TaskImageRepository {
         return { image: held, created: false };
       }
 
-      await props.write?.();
+      await props.ensureObject?.();
       const row: TaskImage = {
         ...image,
         id: randomUUID(),

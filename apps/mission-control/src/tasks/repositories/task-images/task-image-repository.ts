@@ -17,10 +17,10 @@ const drizzleTaskImageRepositoryPropsSchema = z.object({
 });
 
 export interface TaskImageRepository {
-  /** Notes the image for its task. An image the task already holds is left as it was and comes back with `created` false. Otherwise `write`, which puts the image's object in the store, runs before the row is noted, while nothing can remove the object the row names. */
+  /** Notes the image for its task. An image the task already holds is left as it was and comes back with `created` false. Otherwise `ensureObject` runs before the row is noted, while nothing can remove the object the row names, and puts the image's object back in the store if a removal took it. The object itself is stored before `record` is called, so the database connection is held only for the lock, that check and the row, never for a full upload. */
   record(
     image: NewTaskImage,
-    props?: { write?: () => Promise<void> },
+    props?: { ensureObject?: () => Promise<void> },
   ): Promise<{ image: TaskImage; created: boolean }>;
   /** The task's image with this sha256, or `null` when it has none. */
   find(props: { taskId: string; sha256: string }): Promise<TaskImage | null>;
@@ -45,7 +45,7 @@ export class DrizzleTaskImageRepository implements TaskImageRepository {
 
   async record(
     image: NewTaskImage,
-    props: { write?: () => Promise<void> } = {},
+    props: { ensureObject?: () => Promise<void> } = {},
   ): Promise<{ image: TaskImage; created: boolean }> {
     return this.database.orm.transaction(async (transaction) => {
       await this.lock(transaction, [image.objectKey]);
@@ -62,7 +62,7 @@ export class DrizzleTaskImageRepository implements TaskImageRepository {
         return { image: held, created: false };
       }
 
-      await props.write?.();
+      await props.ensureObject?.();
       const [row] = await transaction
         .insert(taskImageTable)
         .values(image)

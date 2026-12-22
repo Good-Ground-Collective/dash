@@ -17,7 +17,8 @@ export class TaskImageCases {
     TaskImageCases.keepsOneRowPerTaskAndDigest(world);
     TaskImageCases.readsOnlyTheTasksOwnImages(world);
     TaskImageCases.namesObjectsNoTaskStillHolds(world);
-    TaskImageCases.deletesImagesWithTheirTask(world);
+    TaskImageCases.deletesImagesWithTheirOwner(world);
+    TaskImageCases.recordsAfterARemovalFinishes(world);
   }
 
   private static image(taskId: string, changes: Partial<NewTaskImage> = {}) {
@@ -98,7 +99,7 @@ export class TaskImageCases {
     });
   }
 
-  private static deletesImagesWithTheirTask(world: () => TaskWorld): void {
+  private static deletesImagesWithTheirOwner(world: () => TaskWorld): void {
     it('deletes a person’s images when the person is deleted', async () => {
       const chat = await TaskQueueing.queue(world(), {
         kind: 'chat',
@@ -113,6 +114,48 @@ export class TaskImageCases {
       await world().removeUser(taskIds.grace);
 
       expect(await world().images.find({ taskId: chat.id, sha256 })).toBeNull();
+    });
+  }
+
+  private static recordsAfterARemovalFinishes(world: () => TaskWorld): void {
+    it('lets a record of an object wait for the removal that is deleting it, then restores the object', async () => {
+      const first = await TaskQueueing.queue(world(), { kind: 'chat' });
+      const second = await TaskQueueing.queue(world(), { kind: 'chat' });
+      await world().images.record(TaskImageCases.image(first.id));
+      const events: string[] = [];
+      const removalStarted = Promise.withResolvers<void>();
+      const releaseRemoval = Promise.withResolvers<void>();
+
+      const removal = world().images.removeForTask(first.id, {
+        remove: async () => {
+          events.push('removal started');
+          removalStarted.resolve();
+          await releaseRemoval.promise;
+          events.push('removal finished');
+        },
+      });
+      await removalStarted.promise;
+      const recording = world().images.record(TaskImageCases.image(second.id), {
+        ensureObject: async () => {
+          events.push('object ensured');
+        },
+      });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+      const eventsWhileRemoving = [...events];
+      releaseRemoval.resolve();
+      await Promise.all([removal, recording]);
+
+      expect(eventsWhileRemoving).toEqual(['removal started']);
+      expect(events).toEqual([
+        'removal started',
+        'removal finished',
+        'object ensured',
+      ]);
+      expect(
+        await world().images.find({ taskId: second.id, sha256 }),
+      ).not.toBeNull();
     });
   }
 }

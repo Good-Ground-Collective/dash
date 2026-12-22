@@ -4,10 +4,9 @@ import { z } from 'zod';
 
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import {
-  TaskAlreadyEndedError,
-  TaskNotChatError,
-  TaskNotFoundError,
-} from '#src/tasks/errors.ts';
+  type OpenTaskChatLookup,
+  RepositoryOpenTaskChatLookup,
+} from '#src/tasks/chat/services/open-task-chat-lookup/open-task-chat-lookup.ts';
 import { TaskImageObjectKeys } from '#src/tasks/images/contracts/task-image-object-keys.ts';
 import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-image.ts';
 import {
@@ -19,7 +18,6 @@ import {
   TaskImagesUnavailableError,
 } from '#src/tasks/images/errors.ts';
 import { TaskImageMedia } from '#src/tasks/images/services/owned-task-images/task-image-media.ts';
-import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { chatMessageImagesMax } from '#src/tasks/definitions/task-transcript/task-transcript.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -55,7 +53,7 @@ export interface OwnedTaskImages {
 
 /** The images a person sends their chats, kept in the object store under their own key namespace and noted for the task they were sent to. */
 export class StoredOwnedTaskImages implements OwnedTaskImages {
-  private readonly tasks: Pick<TaskRepository, 'find'>;
+  private readonly openChats: OpenTaskChatLookup;
   private readonly images: Pick<
     TaskImageRepository,
     'record' | 'find' | 'findMany'
@@ -64,7 +62,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
 
   constructor(props: z.input<typeof storedOwnedTaskImagesPropsSchema>) {
     const parsed = storedOwnedTaskImagesPropsSchema.parse(props);
-    this.tasks = parsed.tasks;
+    this.openChats = new RepositoryOpenTaskChatLookup({ tasks: parsed.tasks });
     this.images = parsed.images;
     this.store = parsed.store;
   }
@@ -82,33 +80,27 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     if (this.store === null) {
       throw new TaskImagesUnavailableError();
     }
-    const task = await this.tasks.find(props.ownerUserId, props.taskId);
-    if (task === null) {
-      throw new TaskNotFoundError({ taskId: props.taskId });
-    }
-    if (task.kind !== 'chat') {
-      throw new TaskNotChatError({ taskId: task.id });
-    }
-    if (!openTaskStates.some((state) => state === task.state)) {
-      throw new TaskAlreadyEndedError({ taskId: task.id });
-    }
+    const task = await this.openChats.find(props);
 
     const { sha256, body } = props;
-    const refusal = await this.refusal({ sha256, body });
-    if (refusal.mediaType === null) {
-      return refusal.result;
+    const inspected = await this.inspect({ sha256, body });
+    if (inspected.outcome === 'refused') {
+      return inspected.result;
     }
-    const { mediaType } = refusal;
+    const { mediaType } = inspected;
 
     const held = await this.images.find({ taskId: task.id, sha256 });
     if (held !== null) {
       return { outcome: 'duplicate', image: held };
     }
+
     const objectKey = TaskImageObjectKeys.of({
       ownerUserId: task.ownerUserId,
       sha256,
     });
-    const { store } = this;
+    const ensureObject = (): Promise<void> =>
+      this.ensureStored({ objectKey, body, mediaType });
+    await ensureObject();
     const { image, created } = await this.images.record(
       {
         ownerUserId: task.ownerUserId,
@@ -118,7 +110,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
         bytes: body.byteLength,
         objectKey,
       },
-      { write: () => store.put(objectKey, body, mediaType) },
+      { ensureObject },
     );
     return { outcome: created ? 'created' : 'duplicate', image };
   }
@@ -152,18 +144,33 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     }
   }
 
-  /** The media type of an image that is within the size cap, hashes to `sha256` and is a PNG, JPEG or WebP image, or the refusal that says why it is not. */
-  private async refusal(props: {
+  /** Puts the image's object in the store unless it is already there. Content addressing means an object under the key already holds these bytes. */
+  private async ensureStored(props: {
+    objectKey: string;
+    body: Buffer;
+    mediaType: TaskImageMediaType;
+  }): Promise<void> {
+    const { store } = this;
+    if (store === null) {
+      throw new TaskImagesUnavailableError();
+    }
+    if ((await store.head(props.objectKey)) === null) {
+      await store.put(props.objectKey, props.body, props.mediaType);
+    }
+  }
+
+  /** Whether an image is within the size cap, hashes to `sha256` and is a PNG, JPEG or WebP image: its media type when it is, the refusal that says why not when it is not. */
+  private async inspect(props: {
     sha256: string;
     body: Buffer;
   }): Promise<
-    | { mediaType: TaskImageMediaType; result?: undefined }
-    | { mediaType: null; result: TaskImageUploadResult }
+    | { outcome: 'admitted'; mediaType: TaskImageMediaType }
+    | { outcome: 'refused'; result: TaskImageUploadResult }
   > {
     const { sha256, body } = props;
     if (body.byteLength > taskImageMaxBytes) {
       return {
-        mediaType: null,
+        outcome: 'refused',
         result: {
           outcome: 'refused',
           issue: 'too-large',
@@ -173,7 +180,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     }
     if (createHash('sha256').update(body).digest('hex') !== sha256) {
       return {
-        mediaType: null,
+        outcome: 'refused',
         result: {
           outcome: 'refused',
           issue: 'hash-mismatch',
@@ -184,7 +191,7 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
     const mediaType = await TaskImageMedia.of(body);
     if (mediaType === null) {
       return {
-        mediaType: null,
+        outcome: 'refused',
         result: {
           outcome: 'refused',
           issue: 'unsupported-media-type',
@@ -192,6 +199,6 @@ export class StoredOwnedTaskImages implements OwnedTaskImages {
         },
       };
     }
-    return { mediaType };
+    return { outcome: 'admitted', mediaType };
   }
 }

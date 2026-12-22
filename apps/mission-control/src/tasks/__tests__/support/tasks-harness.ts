@@ -179,6 +179,7 @@ export class TasksHarness {
       },
       payload: props.body,
     });
+
     return {
       statusCode: response.statusCode,
       body: response.body === '' ? null : response.json(),
