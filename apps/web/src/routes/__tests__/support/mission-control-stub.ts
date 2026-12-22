@@ -7,6 +7,7 @@ import {
 import { ApiStubs } from './api/api-stubs.ts';
 import { AppearanceStub } from './appearance-stub.ts';
 import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
+import { DeviceRegistryStub } from './device-registry/device-registry-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
 import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
@@ -47,6 +48,9 @@ export class MissionControlStub {
   private readonly timeZone = new TimeZoneStub();
   private readonly api = new ApiStubs({ live: () => this.live });
   private readonly serviceAccounts = new ServiceAccountsStub();
+  private readonly deviceRegistry = new DeviceRegistryStub({
+    stale: () => this.sessionStale,
+  });
   private readonly setup = new SetupStub();
   private readonly jira = new JiraSitesStub();
   private readonly github = new GithubStub({ webOrigin: () => this.webOrigin });
@@ -109,16 +113,7 @@ export class MissionControlStub {
       return;
     }
     if (await this.api.serve({ request, response, url, signedIn })) return;
-    if (url.pathname.startsWith('/api/people/me/time-zone')) {
-      const reply = url.pathname.endsWith('/__stub/saves')
-        ? this.timeZone.count()
-        : this.timeZone.save({
-            body: await StubRequest.body(request),
-            signedIn,
-          });
-      StubRequest.respond({ response, answer: reply });
-      return;
-    }
+    if (await this.timeZone.serve({ request, response, url, signedIn })) return;
     const body = ['POST', 'PATCH'].includes(request.method ?? '')
       ? await StubRequest.body(request)
       : '';
@@ -180,6 +175,8 @@ export class MissionControlStub {
         return this.signOut(session);
       case '/__stub/bench-pairings':
         return this.serviceAccounts.route(props);
+      case '/__stub/device-tokens':
+        return this.deviceRegistry.seed(props) ?? this.fail(404, 'NOT_FOUND');
       default:
         return this.recovery.route(props) ?? this.manage(props);
     }
@@ -195,7 +192,9 @@ export class MissionControlStub {
       return this.fail(401, 'UNAUTHORIZED');
     }
     const handled =
-      this.recoveryCodes.route(props) ?? this.passkeys.route(props);
+      this.recoveryCodes.route(props) ??
+      this.deviceRegistry.route(props) ??
+      this.passkeys.route(props);
     if (handled !== null) return handled;
     switch (props.path) {
       case '/appearance/update':
@@ -223,6 +222,7 @@ export class MissionControlStub {
     this.serviceAccounts.reset();
     this.recovery.reset();
     this.recoveryCodes.reset();
+    this.deviceRegistry.reset();
     this.github.reset();
     this.jira.reset();
     this.objectives.reset();

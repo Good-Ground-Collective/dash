@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { z } from 'zod';
+import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
 import {
   missionControlBaseUrlSchema,
   type Passkey,
@@ -53,10 +54,10 @@ export interface SettingsLoader {
   readonly viewer: (event: AuthPageLoadEvent) => Promise<{ viewer: Viewer }>;
   /** `/settings` itself: sends a signed-in viewer to the first section, so old links land somewhere sensible. */
   readonly index: (event: AuthPageLoadEvent) => Promise<never>;
-  /** `passkeys` is `null` when Mission Control couldn't list them. */
-  readonly passkeys: (
+  /** `passkeys` and `devices` are each `null` when Mission Control couldn't list them. */
+  readonly security: (
     event: AuthPageLoadEvent,
-  ) => Promise<{ passkeys: Passkey[] | null }>;
+  ) => Promise<{ passkeys: Passkey[] | null; devices: DeviceToken[] | null }>;
   /** `github` is the feed's state, `{ status: 'failed' }` when it couldn't be read; `null` only for a signed-out viewer, who is sent to sign in first. */
   readonly github: (
     event: AuthPageLoadEvent,
@@ -112,12 +113,10 @@ export class MissionControlSettingsLoader implements SettingsLoader {
     redirect(307, SettingsSections.first().href);
   };
 
-  readonly passkeys = async (
+  readonly security = async (
     event: AuthPageLoadEvent,
-  ): Promise<{ passkeys: Passkey[] | null }> => {
-    const { passkeys } = await this.auth.settings(event);
-    return { passkeys };
-  };
+  ): Promise<{ passkeys: Passkey[] | null; devices: DeviceToken[] | null }> =>
+    this.auth.security(event);
 
   readonly github = async (
     event: AuthPageLoadEvent,
