@@ -6,6 +6,9 @@ struct AppRootView: View {
     let signInState: SignInState
     let client: DashClient
     let signIn: SignIn
+    let router: NotificationRouter
+    let pushRegistration: PushRegistration
+    let signOut: () async -> Void
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -15,7 +18,12 @@ struct AppRootView: View {
             case .unknown:
                 ProgressView()
             case .signedIn:
-                SignedInView(client: client)
+                SignedInView(
+                    client: client,
+                    router: router,
+                    pushRegistration: pushRegistration,
+                    signOut: signOut
+                )
             case .signedOut:
                 SignInView(signIn: signIn, didSignIn: signInState.markSignedIn)
             case .unreadable(let canSignInAgain):
@@ -34,45 +42,19 @@ struct AppRootView: View {
     }
 }
 
-/// Home and Settings. The inbox is read again each time the app comes to the foreground.
-private struct SignedInView: View {
-    let client: DashClient
-
-    @State private var inbox: InboxModel
-    @State private var showsSettings = false
-    @Environment(\.scenePhase) private var scenePhase
-
-    init(client: DashClient) {
-        self.client = client
-        _inbox = State(initialValue: InboxModel(client: client))
-    }
-
-    var body: some View {
-        NavigationStack {
-            HomeView(inbox: inbox)
-                .toolbar {
-                    Button("Settings", systemImage: "gearshape") {
-                        showsSettings = true
-                    }
-                }
-                .sheet(isPresented: $showsSettings) {
-                    NavigationStack {
-                        SettingsView(client: client)
-                    }
-                }
-        }
-        .task(id: scenePhase) {
-            if scenePhase == .active {
-                await inbox.refresh()
-            }
-        }
-    }
-}
-
 #Preview {
+    let client = DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {})
     AppRootView(
         signInState: SignInState(loadToken: { nil }),
-        client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}),
-        signIn: SignIn(authenticate: PlatformPasskeyCeremony().authenticate, saveToken: { _ in })
+        client: client,
+        signIn: SignIn(authenticate: PlatformPasskeyCeremony().authenticate, saveToken: { _ in }),
+        router: NotificationRouter(),
+        pushRegistration: PushRegistration(
+            client: client,
+            environment: .sandbox,
+            requestAuthorization: { _ in false },
+            registerForRemoteNotifications: {}
+        ),
+        signOut: {}
     )
 }

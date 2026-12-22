@@ -107,6 +107,7 @@ struct DashClientTests {
 
         await client.signOut()
 
+        #expect(server.requests.count == 1)
         let request = try #require(server.requests.first)
         #expect(request.method == "POST")
         #expect(request.path == "/mc/api/auth/device-tokens/sign-out")

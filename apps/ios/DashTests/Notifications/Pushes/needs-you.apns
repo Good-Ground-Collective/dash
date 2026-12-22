@@ -1,0 +1,14 @@
+{
+  "Simulator Target Bundle": "studio.doublel.dash",
+  "aps": {
+    "alert": {
+      "title": "builder",
+      "body": "Waiting for your input"
+    },
+    "category": "NEEDS_YOU",
+    "thread-id": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099:session-1"
+  },
+  "url": "https://dash.doublel.studio/agents?reportedBy=2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099&session=session-1&needsYou=open",
+  "itemId": "a0000000-0000-4000-8000-000000000004",
+  "kind": "needs_input"
+}
