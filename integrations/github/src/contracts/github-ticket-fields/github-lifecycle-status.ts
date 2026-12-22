@@ -57,6 +57,12 @@ export class GithubLifecycleStatus {
     return lifecycle.indexOf(stageMapping.stageOf({ name, category: null }));
   }
 
+  /**
+   * The suffix as a display name: its first letter uppercased. An all-caps
+   * suffix such as `IN_REVIEW` reads in sentence case, and any other casing is
+   * kept as the label's author wrote it, so `QA` reads "Qa" while
+   * `In Progress` stays "In Progress".
+   */
   private static capitalised(suffix: string): string {
     const rest = suffix.slice(1);
     const shouted = suffix === suffix.toUpperCase();
