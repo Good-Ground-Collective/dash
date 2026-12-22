@@ -53,7 +53,7 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 // nobody picked up for resumeWindow, and answers the chats left, by task id.
 // A chat in the running state is never dropped. The bench protocol carries no
 // signal that a resumable chat was closed or cancelled, so a chat is released
-// only by this expiry until the chat relay (#1163) carries one.
+// only by this expiry.
 func (s *Supervisor) dropExpiredChats(ctx context.Context, chats []LedgerEntry) map[string]LedgerEntry {
 	kept := map[string]LedgerEntry{}
 	for _, chat := range chats {

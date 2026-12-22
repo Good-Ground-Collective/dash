@@ -175,8 +175,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 // Dash sends the bench no signal that a resumable chat was closed or cancelled
 // (HeldTask has only a task and a claim id, and cancelRequested comes only on
 // the renewal of a claim the bench holds), so expiry is the only release a
-// resumable chat gets while the daemon runs; the chat relay (#1163) carries
-// the close signal. A chat being run is left alone.
+// resumable chat gets while the daemon runs. A chat being run is left alone.
 func (s *Supervisor) pruneWhenDue(ctx context.Context) {
 	if !s.swept {
 		return

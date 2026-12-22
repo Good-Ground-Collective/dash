@@ -104,6 +104,10 @@ func runHelper(behaviour string) int {
 		time.Sleep(quietFor)
 		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
 		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "permission-stuck":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		time.Sleep(time.Hour)
 	case "settled-then-silent":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)

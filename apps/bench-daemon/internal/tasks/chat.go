@@ -20,7 +20,9 @@ func (t *taskRun) leavesIdle() bool {
 
 // keepsFolder says whether the task's folder outlives runTask. A chat's does
 // while it waits to be resumed and while the daemon stops, and is removed once
-// the task is cancelled, closed or has failed.
+// the task has failed or its runner is stopped or cancelled. A resumable chat
+// is released only by its expiry: Dash gives the bench no close or cancel
+// signal for it.
 func (t *taskRun) keepsFolder() bool {
 	return t.isChat() && (t.suspended || t.shutDown)
 }
@@ -95,8 +97,8 @@ func (t *taskRun) remember(ctx context.Context, state string) {
 }
 
 // rememberClaim writes the claim a resumed chat is now held under to its
-// ledger entry and counts it as a message, so a daemon that stops before the runner
-// starts still finds the chat under the claim Dash holds.
+// ledger entry, so a daemon that stops before the runner starts still finds
+// the chat under the claim Dash holds.
 func (t *taskRun) rememberClaim(ctx context.Context) {
 	if !t.isChat() || t.assigned.ResumeSessionID == nil {
 		return
@@ -122,9 +124,11 @@ func (t *taskRun) write(ctx context.Context, session Session) {
 
 // noteOutput starts or restarts a chat's silence limit, because its runner
 // wrote a line or has just started. The limit is for an agent that works
-// without writing, so it stops while the runner waits on a permission prompt,
-// from permission.waiting to permission.settled, and starts again on the
-// settled line. A stopping task keeps the limit it has.
+// without writing, so while the runner waits on a permission prompt, from
+// permission.waiting to permission.settled, the limit becomes the runner's own
+// permission timeout plus the cancel grace, which a prompt that settles never
+// reaches and a runner that never settles it does. The silence limit applies
+// again on the settled line. A stopping task keeps the limit it has.
 func (t *taskRun) noteOutput(limit *time.Timer, line any) {
 	if !t.isChat() || t.stopping {
 		return
@@ -136,7 +140,7 @@ func (t *taskRun) noteOutput(limit *time.Timer, line any) {
 		t.waitingOnPermission = false
 	}
 	if t.waitingOnPermission {
-		limit.Stop()
+		limit.Reset(t.permissionWait() + t.supervisor.cancelGrace())
 		return
 	}
 	limit.Reset(t.silenceLimit())

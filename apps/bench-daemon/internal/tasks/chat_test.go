@@ -420,8 +420,21 @@ func TestSupervisorLeavesAChatWaitingOnAPermissionPromptOrItsIdleTimeoutAlone(t 
 		name        string
 		behaviour   string
 		idleTimeout *int
+		permission  int
 		want        ending
 	}{
+		{
+			name:       "a prompt that settles within the permission wait does not stop the chat",
+			behaviour:  "permission-quiet",
+			permission: 3,
+			want:       ending{Outcome: standards.TaskResultV1PayloadOutcomeDone},
+		},
+		{
+			name:       "a prompt never settled fails the chat once the permission wait has passed",
+			behaviour:  "permission-stuck",
+			permission: 1,
+			want:       ending{Outcome: standards.TaskResultV1PayloadOutcomeFailed, Code: "silence_limit"},
+		},
 		{
 			name:      "a permission prompt waits longer than the silence limit",
 			behaviour: "permission-quiet",
@@ -448,9 +461,15 @@ func TestSupervisorLeavesAChatWaitingOnAPermissionPromptOrItsIdleTimeoutAlone(t 
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, tc.behaviour)
+			busy := &tasks.Busy{}
+			b.supervisor.Busy = busy
+			permission := 900
+			if tc.permission > 0 {
+				permission = tc.permission
+			}
 			b.link.limits = &standards.TaskAssignedV1PayloadLimits{
 				MaxRunSeconds:         1800,
-				PermissionWaitSeconds: 900,
+				PermissionWaitSeconds: permission,
 				SilenceLimitSeconds:   new(1),
 				IdleTimeoutSeconds:    tc.idleTimeout,
 			}
@@ -472,6 +491,9 @@ func TestSupervisorLeavesAChatWaitingOnAPermissionPromptOrItsIdleTimeoutAlone(t 
 				}
 			}
 
+			if tc.want.Code != "" {
+				waitFor(t, "the failed chat to give up its slot", func() bool { return busy.Running() == 0 })
+			}
 			if diff := cmp.Diff(tc.want, got); diff != "" {
 				t.Errorf("how the chat ended with the %s behaviour (-want +got):\n%s", tc.behaviour, diff)
 			}
@@ -574,9 +596,10 @@ func TestSupervisorLeavesNoHeldChatFailedWithItsFolderBehindWhenTheLedgerCannotB
 	if got.TaskID != chat || got.Failure == nil || got.Failure.Code != "daemon_restarted" {
 		t.Errorf("result = %q %+v, want task %s failed daemon_restarted", got.TaskID, got.Failure, chat)
 	}
-	if _, err := os.Stat(entry.Dir); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("Stat(%s) = %v, want the folder of the failed chat removed", entry.Dir, err)
-	}
+	waitFor(t, "the folder of the failed chat to be removed", func() bool {
+		_, err := os.Stat(entry.Dir)
+		return errors.Is(err, os.ErrNotExist)
+	})
 	waitForEmptyLedger(t, root)
 }
 
