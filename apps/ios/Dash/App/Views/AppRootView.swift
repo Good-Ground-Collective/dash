@@ -8,6 +8,7 @@ struct AppRootView: View {
     let signIn: SignIn
     let router: NotificationRouter
     let pushRegistration: PushRegistration
+    let notificationReconciler: NotificationReconciler
     let signOut: () async -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -22,6 +23,7 @@ struct AppRootView: View {
                     client: client,
                     router: router,
                     pushRegistration: pushRegistration,
+                    notificationReconciler: notificationReconciler,
                     signOut: signOut
                 )
             case .signedOut:
@@ -54,6 +56,11 @@ struct AppRootView: View {
             environment: .sandbox,
             requestAuthorization: { _ in false },
             registerForRemoteNotifications: {}
+        ),
+        notificationReconciler: NotificationReconciler(
+            deliveredNotifications: { [] },
+            removeDelivered: { _ in },
+            setBadgeCount: { _ in }
         ),
         signOut: {}
     )

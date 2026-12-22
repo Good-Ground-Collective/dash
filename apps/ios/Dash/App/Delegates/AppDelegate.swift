@@ -2,8 +2,9 @@ import OSLog
 import UIKit
 import UserNotifications
 
-/// Builds what the app runs on and takes the launch and push registration callbacks SwiftUI has no
-/// form of. A notification action can launch the app with no screen, so none of this waits for one.
+/// Builds what the app runs on and takes the launch and push callbacks SwiftUI has no form of. A
+/// notification action or a background push can launch the app with no screen, so none of this waits for
+/// one.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     private static let logger = Logger(subsystem: "studio.doublel.dash", category: "push-registration")
 
@@ -13,6 +14,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let router: NotificationRouter
     let pushRegistration: PushRegistration
     let signOut: SignOut
+    let notificationReconciler: NotificationReconciler
+    private let clearPushHandler: ClearPushHandler
     private let notificationDelegate: NotificationCenterDelegate
 
     override init() {
@@ -44,6 +47,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             environment: environment,
             requestAuthorization: { try await UNUserNotificationCenter.current().requestAuthorization(options: $0) },
             registerForRemoteNotifications: { UIApplication.shared.registerForRemoteNotifications() }
+        )
+        let notificationReconciler = NotificationReconciler(
+            deliveredNotifications: {
+                await UNUserNotificationCenter.current().deliveredNotifications().map(DeliveredNotification.init)
+            },
+            removeDelivered: { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: $0) },
+            setBadgeCount: { try await UNUserNotificationCenter.current().setBadgeCount($0) }
+        )
+        self.notificationReconciler = notificationReconciler
+        clearPushHandler = ClearPushHandler(
+            reconciler: notificationReconciler,
+            openItems: { try await actionClient.needsYou() }
         )
         notificationDelegate = NotificationCenterDelegate(
             router: router,
@@ -82,5 +97,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         didFailToRegisterForRemoteNotificationsWithError error: any Error
     ) {
         Self.logger.error("Registering with Apple failed: \(String(describing: error), privacy: .private)")
+    }
+
+    /// A silent push. The completion handler waits for the clearing work, so iOS keeps the app running
+    /// until it is done. For a push with `clear`, that work removes the named notifications, then reads
+    /// the Needs you list again and sets the badge from it. A list that cannot be read leaves the badge as
+    /// it is, and a push without `clear` does nothing. The completion handler is called from the main
+    /// actor for the reason given on `NotificationCenterDelegate`.
+    nonisolated func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping @Sendable (UIBackgroundFetchResult) -> Void
+    ) {
+        let identifiers = ClearPush.identifiers(in: userInfo)
+        Task { @MainActor in
+            await clearPushHandler.run(identifiers)
+            completionHandler(.noData)
+        }
     }
 }

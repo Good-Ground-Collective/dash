@@ -28,10 +28,6 @@ nonisolated extension PushPayload {
     }
 
     init(userInfo: [AnyHashable: Any]) throws {
-        guard JSONSerialization.isValidJSONObject(userInfo) else {
-            throw UnreadablePushPayload()
-        }
-        let data = try JSONSerialization.data(withJSONObject: userInfo)
-        self = try JSONDecoder().decode(PushPayload.self, from: data)
+        self = try JSONDecoder().decode(PushPayload.self, fromUserInfo: userInfo)
     }
 }

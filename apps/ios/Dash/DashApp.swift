@@ -12,6 +12,7 @@ struct DashApp: App {
                 signIn: appDelegate.signIn,
                 router: appDelegate.router,
                 pushRegistration: appDelegate.pushRegistration,
+                notificationReconciler: appDelegate.notificationReconciler,
                 signOut: appDelegate.signOut.run
             )
         }

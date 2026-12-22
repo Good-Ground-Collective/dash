@@ -75,6 +75,21 @@ struct InboxModelTests {
         #expect(model.items?.count == 1)
     }
 
+    @Test func givesAnOlderReadItsOwnListAfterANewerOneReplacedIt() async throws {
+        let gate = StubGate()
+        let newer = try listingOfOne()
+        let model = InboxModel.stubbed(by: server(holdingTheFirst: StubResponse(body: listing, gate: gate), newer))
+
+        let older = Task { await model.refreshedItems() }
+        await gate.waitUntilHeld()
+        await model.refresh()
+        gate.open()
+        let fetched = await older.value
+
+        #expect(fetched?.count == 8)
+        #expect(model.items?.count == 1)
+    }
+
     @Test func ignoresAnOlderReadThatFailsAfterANewerOne() async throws {
         let gate = StubGate()
         let failure = StubResponse(status: 500, gate: gate)
