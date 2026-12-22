@@ -141,3 +141,22 @@ test('the attach control is not shown when Mission Control has nowhere to keep i
   await expect(page.getByLabel('Message')).toBeVisible();
   await expect(chatImages.picker()).toHaveCount(0);
 });
+
+test('a message goes without the picked images once Mission Control can’t take them', async () => {
+  await chatImages.open();
+  await chatImages.picker().setInputFiles(ChatPictures.png('held.png'));
+  await expect(chatImages.previews()).toHaveCount(1);
+
+  await chatImages.control('images?on=0');
+  await chatImages.control('state?state=running');
+  await expect(chatImages.picker()).toHaveCount(0);
+  await page.getByLabel('Message').fill('Just the words');
+  await chatImages.send().click();
+
+  await expect(page.locator('[data-part="chat-owner"]').last()).toContainText(
+    'Just the words',
+  );
+  const received = await chatImages.received();
+  expect(received.uploaded).toEqual([]);
+  expect(received.sentImages).toEqual([[]]);
+});

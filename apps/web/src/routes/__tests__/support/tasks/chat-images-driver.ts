@@ -72,6 +72,7 @@ export class ChatImagesDriver {
         const data = new DataTransfer();
         if (text !== null) data.setData('text/plain', text);
         data.items.add(new File([new Uint8Array(bytes)], name, { type }));
+
         return box.dispatchEvent(
           new ClipboardEvent('paste', {
             clipboardData: data,

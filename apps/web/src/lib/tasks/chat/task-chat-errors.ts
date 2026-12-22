@@ -2,7 +2,7 @@
 export class ImageUploadError extends Error {
   override name = 'ImageUploadError';
 
-  constructor(cause: unknown) {
-    super('An image would not upload', { cause });
+  constructor(props: { cause: unknown }) {
+    super('An image would not upload', { cause: props.cause });
   }
 }

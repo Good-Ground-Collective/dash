@@ -184,7 +184,7 @@ export class TaskChatSvelte {
           await this.writes.uploadImage({ taskId: this.taskId, file }),
         );
       } catch (cause) {
-        throw new ImageUploadError(cause);
+        throw new ImageUploadError({ cause });
       }
     }
     return imageIds;

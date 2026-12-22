@@ -33,6 +33,7 @@ export class ChatArtifactCards {
     const { item, detail } = props;
     const questionId = detail?.openQuestionId ?? null;
     const newest = detail?.versions.at(-1);
+    const artifactId = encodeURIComponent(item.artifactId);
     return {
       id: item.artifactId,
       title: item.title,
@@ -43,8 +44,8 @@ export class ChatArtifactCards {
       thumbnailUrl: item.thumbnails.compact ?? item.thumbnails.wide ?? null,
       href:
         questionId === null
-          ? `/artifacts/${encodeURIComponent(item.artifactId)}`
-          : `/questions/${questionId}?artifact=${item.artifactId}`,
+          ? `/artifacts/${artifactId}`
+          : `/questions/${encodeURIComponent(questionId)}?artifact=${artifactId}`,
       questionId,
       variantKey: newest?.variants[0]?.key ?? 'a',
       widths: item.widths,

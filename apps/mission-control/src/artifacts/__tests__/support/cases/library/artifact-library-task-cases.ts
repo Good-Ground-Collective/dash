@@ -67,6 +67,7 @@ export class ArtifactLibraryTaskCases {
       ])
       .returning({ id: researchThreadTable.id });
     const [mineThread, otherThread] = threads.map(({ id }) => id);
+
     const chat = {
       origin: 'new',
       benchName: 'desk',
@@ -91,6 +92,7 @@ export class ArtifactLibraryTaskCases {
         { ...chat, threadId: mineThread ?? '', ownerUserId: own },
       ])
       .returning({ id: taskTable.id });
+
     const [mine, foreign, bare] = rows.map(({ id }) => id);
     return { mine: mine ?? '', foreign: foreign ?? '', bare: bare ?? '' };
   }

@@ -22,7 +22,7 @@ export class TaskImageRefusedError extends Error {
   }
 }
 
-/** The bench asked for an image that the task it holds does not have, or for a task it does not hold. Fastify answers with `statusCode` and `code`. */
+/** An image that was asked for is not there to give: the bench looked one up on a task it does not hold, or that the task it holds does not have, or the owner read one with `GET /api/tasks/:taskId/images/:sha256` that is not stored for a task of theirs. Fastify answers with `statusCode` and `code`. */
 export class TaskImageNotFoundError extends Error {
   override name = 'TaskImageNotFoundError';
   readonly statusCode = 404;
