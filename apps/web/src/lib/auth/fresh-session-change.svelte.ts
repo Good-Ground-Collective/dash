@@ -9,7 +9,7 @@ export class FreshSessionChangeSvelte {
   private readonly auth: Pick<PasskeyAuth, 'signIn'>;
   private readonly explain: (cause: unknown) => string;
   private readonly onChanged: Action;
-  private readonly onDeviceNotFound: Action;
+  private readonly refreshOn: ReadonlySet<string>;
   private working = $state(false);
   private message = $state<string | null>(null);
   private parked = $state<Action | null>(null);
@@ -20,13 +20,13 @@ export class FreshSessionChangeSvelte {
     explain: (cause: unknown) => string;
     /** Runs after a change succeeds, to refresh what the page shows. */
     onChanged?: Action;
-    /** Runs when Mission Control says the device is already gone, to refresh what the page shows. */
-    onDeviceNotFound?: Action;
+    /** Mission Control codes that, after a failure, also run `onChanged` because what the page shows is out of date. */
+    refreshOn?: ReadonlySet<string>;
   }) {
     this.auth = props.auth;
     this.explain = props.explain;
     this.onChanged = props.onChanged ?? (async () => undefined);
-    this.onDeviceNotFound = props.onDeviceNotFound ?? (async () => undefined);
+    this.refreshOn = props.refreshOn ?? new Set();
   }
 
   /** True while a change runs. */
@@ -99,9 +99,9 @@ export class FreshSessionChangeSvelte {
     this.message = this.explain(cause);
     if (
       cause instanceof MissionControlError &&
-      cause.code === 'DEVICE_NOT_FOUND'
+      this.refreshOn.has(cause.code)
     ) {
-      await this.onDeviceNotFound();
+      await this.onChanged();
     }
   }
 }

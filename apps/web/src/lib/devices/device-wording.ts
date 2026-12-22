@@ -1,11 +1,14 @@
 import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
 import { LastUsedWording } from '#lib/wording/last-used-wording.ts';
+import { MissionControlErrorWording } from '#lib/wording/mission-control-error-wording.ts';
 
 const platformLabels: ReadonlyMap<string, string> = new Map([
   ['ios', 'iPhone'],
 ]);
 
-const lastUsed = new LastUsedWording({
+const lastUsed = new LastUsedWording();
+
+const errors = new MissionControlErrorWording({
   messages: new Map([
     [
       'SESSION_NOT_FRESH',
@@ -49,7 +52,7 @@ export class EnglishDeviceWording implements DeviceWording {
   }
 
   explain(cause: unknown): string {
-    return lastUsed.explain(cause);
+    return errors.explain(cause);
   }
 }
 

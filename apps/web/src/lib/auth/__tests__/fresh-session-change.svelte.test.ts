@@ -16,9 +16,7 @@ class Harness {
     onChanged: async () => {
       this.refreshes.push('changed');
     },
-    onDeviceNotFound: async () => {
-      this.refreshes.push('not-found');
-    },
+    refreshOn: new Set(['DEVICE_NOT_FOUND']),
   });
 
   static refused(code: string): MissionControlError {
@@ -93,7 +91,20 @@ describe('FreshSessionChangeSvelte running', () => {
 
     expect(harness.change.pending).toBeNull();
     expect(harness.change.error).not.toBeNull();
-    expect(harness.refreshes).toEqual(['not-found']);
+    expect(harness.refreshes).toEqual(['changed']);
+  });
+});
+
+describe('FreshSessionChangeSvelte refreshOn', () => {
+  it('does not refresh for a code outside refreshOn', async () => {
+    const harness = new Harness();
+
+    await harness.change.run(() =>
+      Promise.reject(Harness.refused('SOMETHING_ELSE')),
+    );
+
+    expect(harness.change.error).not.toBeNull();
+    expect(harness.refreshes).toEqual([]);
   });
 });
 

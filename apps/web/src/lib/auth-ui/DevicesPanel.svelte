@@ -29,7 +29,7 @@
     auth,
     explain: (cause) => wording.explain(cause),
     onChanged: refresh,
-    onDeviceNotFound: refresh,
+    refreshOn: new Set(['DEVICE_NOT_FOUND']),
   });
 </script>
 

@@ -34,9 +34,11 @@ export interface DeviceRegistryReply {
 }
 
 /**
- * Mission Control's `/device-tokens/{list,revoke}` for one person. No web flow creates a device,
- * so `POST /__stub/device-tokens` seeds them, and can make the list fail. A `remove` name drops that device, as if it were revoked elsewhere. Revoking needs a fresh
- * sign-in, as it does there.
+ * Mission Control's `/device-tokens/{list,revoke}` for one person.
+ * No web flow creates a device, so `POST /__stub/device-tokens` seeds them,
+ * and can make the list fail.
+ * A `remove` name drops that device, as if it were revoked elsewhere.
+ * Revoking needs a fresh sign-in, as it does there.
  */
 export class DeviceRegistryStub {
   private readonly stale: () => boolean;

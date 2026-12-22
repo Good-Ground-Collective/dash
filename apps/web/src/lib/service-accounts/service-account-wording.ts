@@ -5,6 +5,7 @@ import type {
   ServiceAccountKind,
 } from '#lib/api/service-account-contracts.ts';
 import { LastUsedWording } from '#lib/wording/last-used-wording.ts';
+import { MissionControlErrorWording } from '#lib/wording/mission-control-error-wording.ts';
 
 const scopeLabels = {
   'heartbeat:write': 'Heartbeats',
@@ -33,7 +34,9 @@ const kindLabels = {
   service: 'Service',
 } as const satisfies Record<ServiceAccountKind, string>;
 
-const lastUsed = new LastUsedWording({
+const lastUsed = new LastUsedWording();
+
+const errors = new MissionControlErrorWording({
   messages: new Map([
     [
       'SESSION_NOT_FRESH',
@@ -116,7 +119,7 @@ export class EnglishServiceAccountWording implements ServiceAccountWording {
   }
 
   explain(cause: unknown): string {
-    return lastUsed.explain(cause);
+    return errors.explain(cause);
   }
 }
 
