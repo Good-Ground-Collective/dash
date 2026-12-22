@@ -28,14 +28,13 @@
     closedAt={answered.closedAt}
   />
 {:else}
-  <p class="failed" role="alert" data-layout="full">
+  <p class="failed" role="alert">
     {StudioWording.LOAD_FAILED}
   </p>
 {/if}
 
 <style>
   .failed {
-    padding: var(--space-6) var(--space-5);
     color: var(--ink-muted);
   }
 </style>

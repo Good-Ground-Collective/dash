@@ -14,13 +14,30 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   page = studio.page;
 });
 
-test('renders full width, outside the 72rem content cap', async () => {
+test('fills the window from its top left, with no main navigation', async () => {
   await studio.open();
 
   await studio.expectFrames();
   const box = await studio.studio().boundingBox();
   expect(box?.x).toBe(0);
+  expect(box?.y).toBe(0);
   expect(box?.width).toBe(1440);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(900);
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeHidden();
+});
+
+test('the main bar gives way to Studio’s Dash link from 1168 px', async () => {
+  await studio.open({ size: { width: 1167, height: 800 } });
+  const navigation = page.getByRole('navigation', { name: 'Primary' });
+  const home = studio.topBar().locator('a[href="/"]');
+
+  await expect(navigation).toBeVisible();
+  await expect(home).toBeHidden();
+
+  await page.setViewportSize({ width: 1168, height: 800 });
+  await expect(navigation).toBeHidden();
+  await expect(home).toHaveText('Dash');
+  await expect(home).toBeVisible();
 });
 
 test('the top bar has the way back, the question, who asked and when, and the switches', async () => {
@@ -268,3 +285,35 @@ test('a signed-out visitor goes to sign in and comes back', async ({
   );
   await context.close();
 });
+
+for (const state of ['answered', 'failed'] as const) {
+  test(`the ${state} page is an ordinary page with the main navigation and Needs you, and scrolls when tall`, async () => {
+    await page.goto('about:blank');
+    await studio.stack.post('scenario?name=studio');
+    await studio.stack.post(
+      state === 'failed'
+        ? 'fail?lists=2'
+        : `close?question=${questionId}&outcome=withdrawn&answeredIn=none&reason=agent`,
+    );
+    await page.setViewportSize({ width: 1280, height: 160 });
+    await page.goto(`/questions/${questionId}`);
+    const content =
+      state === 'failed'
+        ? page.getByRole('alert')
+        : page.locator('[data-part="studio-answered"]');
+
+    await expect(content).toBeVisible();
+    for (const width of [1280, 1167, 390]) {
+      await page.setViewportSize({ width, height: 160 });
+      await expect(
+        page.getByRole('navigation', { name: 'Primary' }),
+      ).toBeVisible();
+      await expect(page.locator('.needs-you')).toBeVisible();
+    }
+
+    await page.mouse.wheel(0, 2000);
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+  });
+}
