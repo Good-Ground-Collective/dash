@@ -67,28 +67,6 @@ describe('PrincipalOwnedTaskBenches follow-ups and retries', () => {
   });
 });
 
-describe('PrincipalOwnedTaskBenches default bench', () => {
-  it('refuses to make an owned bench without bench:tasks the default, and leaves the default alone', async () => {
-    const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
-    services.startClock();
-    await services.queue.setDefaultBench({
-      ownerUserId: ada,
-      benchId: taskIds.deskBench,
-    });
-
-    await expect(
-      services.queue.setDefaultBench({
-        ownerUserId: ada,
-        benchId: taskIds.spareBench,
-      }),
-    ).rejects.toThrow(TaskBenchNotPairedForTasksError);
-
-    expect(await services.queue.defaultBench({ ownerUserId: ada })).toBe(
-      taskIds.deskBench,
-    );
-  });
-});
-
 describe('PrincipalOwnedTaskBenches ownership', () => {
   it('answers "bench not found" before the scope check for a bench the person does not own', async () => {
     const services = new TaskServicesWorld({

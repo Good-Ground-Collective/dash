@@ -14,6 +14,12 @@ let missionControl = '';
 
 /** Settings → Tasks as the person sees it. */
 class TaskSettings {
+  /** Opens Settings → Tasks and waits for the page to hydrate before the form is used. */
+  static async open(): Promise<void> {
+    await page.goto('/settings/tasks');
+    await page.waitForLoadState('networkidle');
+  }
+
   static bench(name: string): Locator {
     return page.getByRole('radio', { name: new RegExp(`^${name}`, 'u') });
   }
@@ -61,7 +67,7 @@ test('Tasks is listed under Agents and opens the page with the saved default ben
 });
 
 test('each bench shows whether it is online and whether it can run tasks', async () => {
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
 
   const studio = page.locator('label', { hasText: 'Studio Mac' });
   await expect(studio).toContainText('Online');
@@ -78,7 +84,7 @@ test('each bench shows whether it is online and whether it can run tasks', async
 });
 
 test('choosing a default bench saves it and shows it as saved', async () => {
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
 
   await TaskSettings.bench('Attic').check();
   await TaskSettings.save();
@@ -89,7 +95,7 @@ test('choosing a default bench saves it and shows it as saved', async () => {
 });
 
 test('None clears the default bench', async () => {
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
   expect(await TaskSettings.defaultBench()).toBe(studioMac);
 
   await page.getByRole('radio', { name: 'None' }).check();
@@ -101,7 +107,7 @@ test('None clears the default bench', async () => {
 });
 
 test('saving twice keeps the chosen bench selected', async () => {
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
 
   await TaskSettings.bench('Attic').check();
   await TaskSettings.save();
@@ -114,7 +120,7 @@ test('saving twice keeps the chosen bench selected', async () => {
 });
 
 test('Saved goes away once another bench is chosen', async () => {
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
 
   await TaskSettings.bench('Attic').check();
   await TaskSettings.save();
@@ -126,7 +132,7 @@ test('Saved goes away once another bench is chosen', async () => {
 });
 
 test('a bench not paired for tasks cannot be chosen as the default', async () => {
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
 
   await expect(TaskSettings.bench('Old Linux')).toBeDisabled();
   await expect(TaskSettings.bench('Attic')).toBeEnabled();
@@ -136,7 +142,7 @@ test('a stored default bench that is not paired for tasks stays chosen and can b
   await page.request.post(
     `${missionControl}/api/tasks/__stub/default-bench?benchId=${oldLinux}`,
   );
-  await page.goto('/settings/tasks');
+  await TaskSettings.open();
 
   await expect(TaskSettings.bench('Old Linux')).toBeChecked();
   await expect(TaskSettings.bench('Old Linux')).toBeEnabled();

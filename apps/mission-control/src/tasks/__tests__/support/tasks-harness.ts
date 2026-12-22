@@ -21,6 +21,7 @@ import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-w
 import { TasksModule } from '#src/tasks/module.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import { StoredOwnedTaskSettings } from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -237,8 +238,13 @@ export class TasksHarness {
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const tasksModule = new TasksModule({
       authentication: accounts.auth.agentAuthentication,
+      settings: TasksHarness.settingsOf({ accounts, world }),
       queue: TasksHarness.queueOf({ accounts, world, announcements }),
-      benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
+      benchQueue: new LeasedBenchTaskQueue({
+        tasks,
+        benchSettings: world.benchSettings,
+        announcements,
+      }),
       sweep: new EndingTaskSweep({
         tasks,
         principals: accounts.repository,
@@ -276,6 +282,21 @@ export class TasksHarness {
     });
   }
 
+  private static settingsOf(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+  }): StoredOwnedTaskSettings {
+    const { accounts, world } = props;
+    return new StoredOwnedTaskSettings({
+      benches: new PrincipalOwnedTaskBenches({
+        principals: accounts.repository,
+        settings: world.settings,
+      }),
+      settings: world.settings,
+      benchSettings: world.benchSettings,
+    });
+  }
+
   private static queueOf(props: {
     accounts: ServiceAccountHarness;
     world: InMemoryTaskWorld;
@@ -289,7 +310,6 @@ export class TasksHarness {
       }),
       threads: props.world.threads,
       tasks: props.world.tasks,
-      settings: props.world.settings,
       announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({

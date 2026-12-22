@@ -18,6 +18,7 @@ import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-ta
 import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
 import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
+import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import {
@@ -25,6 +26,10 @@ import {
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import {
+  StoredOwnedTaskSettings,
+  type OwnedTaskSettings,
+} from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import {
   type OwnedTaskThreads,
@@ -54,6 +59,7 @@ import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows
 const tasksModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   queue: z.custom<TaskQueue>(),
+  settings: z.custom<OwnedTaskSettings>(),
   benchQueue: z.custom<BenchTaskQueue>(),
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
@@ -91,7 +97,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       identity: props.identity,
     });
     const settingsRoutes = new TaskSettingsRoutes({
-      queue: props.queue,
+      settings: props.settings,
       benchPicker: props.benchPicker,
       identity: props.identity,
     });
@@ -131,27 +137,35 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
+    const benchSettings = new DrizzleTaskBenchSettingsRepository({ database });
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
     changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
+    const benches = new PrincipalOwnedTaskBenches({ principals, settings });
+
     return new TasksModule({
       authentication: props.auth.agentAuthentication,
+      settings: new StoredOwnedTaskSettings({
+        benches,
+        settings,
+        benchSettings,
+      }),
       queue: new OwnedTaskQueue({
-        benches: new PrincipalOwnedTaskBenches({
-          principals,
-          settings,
-        }),
+        benches,
         threads,
         tasks,
-        settings,
         announcements,
         objectives: new StoredObjectiveLinks({
           objectives: new DrizzleObjectiveLinkReader({ database }),
         }),
       }),
-      benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
+      benchQueue: new LeasedBenchTaskQueue({
+        tasks,
+        benchSettings,
+        announcements,
+      }),
       sweep: new EndingTaskSweep({ tasks, principals, announcements }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),

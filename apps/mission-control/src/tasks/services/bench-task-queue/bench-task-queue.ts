@@ -14,6 +14,7 @@ import {
   TaskLeaseLostError,
   TaskNotClaimableError,
 } from '#src/tasks/errors.ts';
+import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { EarlierTurns } from '#src/tasks/services/bench-task-queue/earlier-turns.ts';
 import {
@@ -24,6 +25,7 @@ import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/t
 
 const leasedBenchTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
+  benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
   announcements: z.custom<TaskAnnouncements>(),
 });
 
@@ -54,11 +56,13 @@ export interface BenchTaskQueue {
 /** The bench's side of the research queue. Every call after the claim is fenced by the claim id, and a bench can only touch tasks queued to it. */
 export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private readonly tasks: TaskRepository;
+  private readonly benchSettings: Pick<TaskBenchSettingsRepository, 'get'>;
   private readonly announcements: TaskAnnouncements;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
     this.tasks = parsed.tasks;
+    this.benchSettings = parsed.benchSettings;
     this.announcements = parsed.announcements;
   }
 
@@ -95,6 +99,10 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     const message = TaskAssignment.message({
       task: result.task,
       earlier: EarlierTurns.before({ task: result.task, thread }),
+      limits: await this.benchSettings.get(
+        result.task.ownerUserId,
+        props.benchId,
+      ),
       now,
     });
     await this.announcements.announce({ task: result.task, now });
