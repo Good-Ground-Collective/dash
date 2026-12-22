@@ -4,7 +4,7 @@
   import BenchReadiness from '#lib/tasks-ui/BenchReadiness.svelte';
   import { taskBenchLimitRanges } from '#lib/api/tasks/task-contracts.ts';
   import {
-    TaskSettingsForms,
+    loadedLimitFieldNames,
     taskLimitFields,
     type TaskLimitField,
   } from '#lib/tasks/task-settings-forms.ts';
@@ -101,7 +101,7 @@
           <label for="{name}-{limit.benchId}">{fields[name].label}</label>
           <input
             type="hidden"
-            name={TaskSettingsForms.loadedFieldName(name)}
+            name={loadedLimitFieldNames[name]}
             value={limit[name]}
           />
           <input

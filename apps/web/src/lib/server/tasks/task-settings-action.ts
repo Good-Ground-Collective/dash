@@ -7,7 +7,7 @@ import {
 import { TaskRefusals } from '#lib/server/tasks/task-refusals.ts';
 import {
   taskLimitFields,
-  TaskSettingsForms,
+  loadedLimitFieldNames,
   taskLimitsRangeMessage,
   taskSettingsFormSchema,
 } from '#lib/tasks/task-settings-forms.ts';
@@ -44,10 +44,11 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
       loaded: Object.fromEntries(
         taskLimitFields.map((field) => [
           field,
-          posted.getAll(TaskSettingsForms.loadedFieldName(field)),
+          posted.getAll(loadedLimitFieldNames[field]),
         ]),
       ),
     });
+
     if (!form.success) {
       const limitRefused = form.error.issues.some(
         (issue) => issue.path[0] === 'limits',

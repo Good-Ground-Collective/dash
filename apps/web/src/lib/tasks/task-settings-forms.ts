@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   type TaskBenchLimitsEntry,
   taskBenchLimitRanges,
-  taskBenchLimitsEntrySchema,
   taskBenchLimitsSchema,
 } from '#lib/api/tasks/task-contracts.ts';
 
@@ -12,11 +11,11 @@ export const taskLimitFields = taskBenchLimitsSchema.keyof().options;
 export type TaskLimitField = (typeof taskLimitFields)[number];
 
 /** The hidden field that carries the value the page loaded for a limit, so Save can tell which benches were edited. */
-export class TaskSettingsForms {
-  static loadedFieldName(field: TaskLimitField): string {
-    return `loaded:${field}`;
-  }
-}
+export const loadedLimitFieldNames = {
+  taskTimeLimitMinutes: 'loaded:taskTimeLimitMinutes',
+  chatSilenceLimitMinutes: 'loaded:chatSilenceLimitMinutes',
+  chatIdleTimeoutMinutes: 'loaded:chatIdleTimeoutMinutes',
+} as const satisfies Record<TaskLimitField, `loaded:${TaskLimitField}`>;
 
 const wholeMinutes = z
   .string()
@@ -52,6 +51,7 @@ export const taskSettingsFormSchema = z
           });
         }
       });
+
       for (const column of ['limits', 'loaded'] as const) {
         if (form[column][field].length !== form.benchId.length) {
           ctx.addIssue({
@@ -67,14 +67,24 @@ export const taskSettingsFormSchema = z
     const benches: TaskBenchLimitsEntry[] = [];
     for (const [index, benchId] of form.benchId.entries()) {
       const columns = taskLimitFields.map((field) => ({
-        field,
         minutes: form.limits[field][index],
         loaded: form.loaded[field][index],
       }));
+      const {
+        taskTimeLimitMinutes,
+        chatSilenceLimitMinutes,
+        chatIdleTimeoutMinutes,
+      } = {
+        taskTimeLimitMinutes: form.limits.taskTimeLimitMinutes[index],
+        chatSilenceLimitMinutes: form.limits.chatSilenceLimitMinutes[index],
+        chatIdleTimeoutMinutes: form.limits.chatIdleTimeoutMinutes[index],
+      };
+
       if (
-        columns.some(
-          (one) => one.minutes === undefined || one.loaded === undefined,
-        )
+        taskTimeLimitMinutes === undefined ||
+        chatSilenceLimitMinutes === undefined ||
+        chatIdleTimeoutMinutes === undefined ||
+        columns.some((one) => one.loaded === undefined)
       ) {
         ctx.addIssue({
           code: 'custom',
@@ -83,12 +93,16 @@ export const taskSettingsFormSchema = z
         });
         return z.NEVER;
       }
-      const edited = {
-        benchId,
-        ...Object.fromEntries(columns.map((one) => [one.field, one.minutes])),
-      };
+
       const changed = columns.some((one) => one.minutes !== one.loaded);
-      if (changed) benches.push(taskBenchLimitsEntrySchema.parse(edited));
+      if (changed) {
+        benches.push({
+          benchId,
+          taskTimeLimitMinutes,
+          chatSilenceLimitMinutes,
+          chatIdleTimeoutMinutes,
+        });
+      }
     }
     return { defaultBenchId: form.defaultBenchId, benches };
   });
