@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { StartAgent } from '#src/protocol/contracts/start-agent.schema.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
-import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options.ts';
+import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
 import { DenyingTaskPermissions } from '#src/run/services/task-run/__tests__/support/denying-task-permissions.ts';
 import { RunContexts } from '#src/run/services/task-run/__tests__/support/run-contexts.ts';
 

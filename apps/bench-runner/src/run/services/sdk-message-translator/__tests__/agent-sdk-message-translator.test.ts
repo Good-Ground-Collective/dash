@@ -23,6 +23,7 @@ describe('AgentSdkMessageTranslator rate limit', () => {
         status: 'allowed_warning',
         utilization: 0.82,
         resetsAt: 1_767_240_000,
+        rateLimitType: 'seven_day',
       }),
     );
 
@@ -31,6 +32,7 @@ describe('AgentSdkMessageTranslator rate limit', () => {
       status: 'allowed_warning',
       utilization: 0.82,
       resetsAt: '2026-01-01T04:00:00.000Z',
+      rateLimitType: 'seven_day',
       observedAt,
     });
   });
@@ -52,6 +54,21 @@ describe('AgentSdkMessageTranslator rate limit', () => {
 
     expect(line?.utilization).toBe(1);
   });
+
+  it.each([7, 'x'.repeat(65)])(
+    'leaves out only an unreadable limit type',
+    (rateLimitType) => {
+      const line = translator.rateLimit(
+        fixtures.rateLimit({ status: 'rejected', rateLimitType }),
+      );
+
+      expect(line).toEqual({
+        type: 'rate_limit',
+        status: 'rejected',
+        observedAt,
+      });
+    },
+  );
 
   it('drops a reading whose status Dash does not know', () => {
     expect(

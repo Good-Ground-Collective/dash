@@ -6,8 +6,8 @@ const latestEpochSeconds = 8_640_000_000_000;
 
 /**
  * The SDK's `rate_limit_info` as a rate-limit reading. A status Dash does not know makes the whole
- * reading unusable; an unreadable `utilization` or `resetsAt` only leaves that field out.
- * `resetsAt` arrives as epoch seconds.
+ * reading unusable; an unreadable `utilization`, `resetsAt` or `rateLimitType` only leaves that
+ * field out. `resetsAt` arrives as epoch seconds.
  */
 export const rateLimitReadingSchema = z.object({
   status: rateLimitStatusSchema,
@@ -24,4 +24,5 @@ export const rateLimitReadingSchema = z.object({
     .transform((seconds) => new Date(seconds * 1000).toISOString())
     .optional()
     .catch(undefined),
+  rateLimitType: z.string().max(64).optional().catch(undefined),
 });

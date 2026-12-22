@@ -52,6 +52,7 @@ export class SdkFixtures {
     status: string;
     utilization?: number;
     resetsAt?: number;
+    rateLimitType?: unknown;
   }): SDKMessage {
     const message = {
       type: 'rate_limit_event',

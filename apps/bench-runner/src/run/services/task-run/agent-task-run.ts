@@ -19,8 +19,8 @@ import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-ch
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
-import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options.ts';
-import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options.ts';
+import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
+import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
 import type { AgentTaskRunProps } from '#src/run/services/task-run/agent-task-run-props.ts';
 import { RunTimeLimit } from '#src/run/services/task-run/run-time-limit.ts';

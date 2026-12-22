@@ -18,6 +18,11 @@ export const rateLimitLineSchema = z.object({
     .optional()
     .describe('Share of the limit already used'),
   resetsAt: z.iso.datetime().optional().describe('When the limit resets'),
+  rateLimitType: z
+    .string()
+    .max(64)
+    .optional()
+    .describe('Which limit the reading is for'),
   observedAt: z.iso.datetime().describe('When the runner saw the reading'),
 });
 

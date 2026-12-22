@@ -1,35 +1,13 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk/core';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import type { StartAgent } from '#src/protocol/contracts/start-agent.schema.ts';
-import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
-import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
-import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
-import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
-import type { TaskPrompt } from '#src/run/services/task-prompt/task-prompt.ts';
+import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
+import type { RunContext } from '#src/run/services/task-run/agent-run-options/run-context.ts';
+import { sdkAgentRunOptionsPropsSchema } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options-props.ts';
 
 /** Without its heartbeats Dash cannot follow a run, so no agent turns this plugin off. */
 const heartbeatsPlugin = 'dash-heartbeats@dash';
-
-export interface RunContext {
-  start: StartLine;
-  abort: RunAbort;
-  facts: SessionFacts;
-}
-
-export interface AgentRunOptions {
-  /** The options a research query runs with. */
-  research(context: RunContext): Options;
-  /** The research options with chat instructions, streamed text, and the session to resume when there is one. */
-  chat(context: RunContext): Options;
-}
-
-const sdkAgentRunOptionsPropsSchema = z.object({
-  taskPrompt: z.custom<TaskPrompt>().describe('Writes the instructions.'),
-  permissions: z
-    .custom<TaskPermissions>()
-    .describe('Decides each tool call that needs permission.'),
-});
 
 /**
  * The SDK options of a run. The task's folder is a fresh worktree of a repository the bench owner
