@@ -4,7 +4,8 @@ import { TaskWording } from '#lib/tasks/task-wording.ts';
 describe('TaskWording.failedLabel', () => {
   it.each([
     ['bench_lost', 'Failed: The bench stopped answering'],
-    ['time_limit', 'Failed: Ran past 30 minutes'],
+    ['time_limit', 'Failed: Ran past its time limit'],
+    ['silence_limit', 'Failed: The chat went quiet for too long'],
     ['bench_removed', 'Failed: The bench was removed'],
     ['no_clone', 'Failed: No clone of the repository on that bench'],
     ['runner_error', 'Failed'],

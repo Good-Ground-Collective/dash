@@ -5,35 +5,28 @@ import type {
 import type { InjectOptions } from 'fastify';
 import { z } from 'zod';
 
-import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
-import {
-  harnessWebOrigin,
-  ServiceAccountHarness,
-} from '#src/auth/__tests__/support/service-account-harness.ts';
+import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import { BenchTaskApp } from '#src/tasks/__tests__/support/services/bench-task-app.ts';
+import { BenchChatHarness } from '#src/tasks/__tests__/support/chat/bench-chat-harness.ts';
 import { BenchTaskEnvelopes } from '#src/tasks/__tests__/support/bench/bench-task-envelopes.ts';
+import type { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
-import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
-import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
-import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
-import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-import { TaskQuestionCloser } from '#src/tasks/services/task-question-closer/task-question-closer.ts';
-import {
-  EndingTaskSweep,
-  type TaskSweep,
-} from '#src/tasks/services/task-sweep/task-sweep.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import type { TaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 
 const bodySchema = z.union([z.record(z.string(), z.json()), z.null()]);
 
 const benchTasksHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   world: z.instanceof(InMemoryTaskWorld),
-  questions: z.instanceof(RecordedSessionQuestions),
+  records: z.instanceof(InMemoryBenchRecords),
+  published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
+  questions: z.custom<RecordedSessionQuestions>(),
   sweep: z.custom<TaskSweep>(),
   app: z.custom<ZodFastifyInstance>(),
   cookie: z.string().min(1),
@@ -55,21 +48,28 @@ export interface PairedBench {
 export class BenchTasksHarness {
   readonly accounts: ServiceAccountHarness;
   readonly world: InMemoryTaskWorld;
+  readonly records: InMemoryBenchRecords;
+  /** The live events the routes published, in order. */
+  readonly published: LiveEvent[];
   readonly questions: RecordedSessionQuestions;
   readonly sweep: TaskSweep;
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
   readonly ownerUserId: string;
+  readonly chat: BenchChatHarness;
 
   private constructor(props: z.input<typeof benchTasksHarnessPropsSchema>) {
     const parsed = benchTasksHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.world = parsed.world;
+    this.records = parsed.records;
+    this.published = parsed.published;
     this.questions = parsed.questions;
     this.sweep = parsed.sweep;
     this.app = parsed.app;
     this.cookie = parsed.cookie;
     this.ownerUserId = parsed.ownerUserId;
+    this.chat = new BenchChatHarness({ harness: this });
   }
 
   /** Pairs a bench of the owner's, with `bench:tasks` when `tasks` is set. */
@@ -88,6 +88,11 @@ export class BenchTasksHarness {
     this.world.addBench({
       benchId: principalId,
       ownerUserId: this.ownerUserId,
+    });
+    this.records.addBench({
+      principalId,
+      benchId: props.name,
+      name: props.name,
     });
 
     await this.accounts.repository.updateScopes({
@@ -280,47 +285,6 @@ export class BenchTasksHarness {
   }
 
   static async start(): Promise<BenchTasksHarness> {
-    const accounts = new ServiceAccountHarness();
-    const world = new InMemoryTaskWorld();
-    const questions = new RecordedSessionQuestions();
-    const changes = new ListenedTaskChanges();
-    changes.listen(new TaskQuestionCloser({ questions }));
-    const { threads, tasks } = world;
-    const announcements = new ThreadedTaskAnnouncements({ threads, changes });
-    const routes = new BenchTaskRoutes({
-      authentication: accounts.auth.agentAuthentication,
-      queue: new LeasedBenchTaskQueue({ tasks, announcements }),
-    });
-
-    const app = await new HttpServer({
-      config: {
-        corsOrigins: [harnessWebOrigin],
-        environment: 'test',
-        logLevel: 'silent',
-      },
-      modules: [
-        BrowserOrigin.stamping(harnessWebOrigin),
-        accounts.auth,
-        {
-          plugin: async (scope) => {
-            routes.register(scope);
-          },
-        },
-      ],
-    }).build();
-    const cookie = await accounts.signIn();
-    return new BenchTasksHarness({
-      accounts,
-      world,
-      questions,
-      sweep: new EndingTaskSweep({
-        tasks,
-        principals: accounts.repository,
-        announcements,
-      }),
-      app,
-      cookie,
-      ownerUserId: accounts.personIdOf({ email: 'ada@example.com' }),
-    });
+    return new BenchTasksHarness(await BenchTaskApp.launch());
   }
 }

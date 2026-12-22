@@ -31,3 +31,33 @@ export const taskThreadUpdatedEventSchema = z.object({
 export type TaskThreadUpdatedEvent = z.infer<
   typeof taskThreadUpdatedEventSchema
 >;
+
+/** Sent to the chat's owner when lines were added to its transcript, so an open page reads the newer lines. It carries ids and the newest line's number only, never the text. */
+export const taskTranscriptUpdatedEventType = 'task.transcript-updated';
+
+export const taskTranscriptUpdatedEventSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  seq: z
+    .int()
+    .describe(
+      'The number of the newest line stored, so a page knows where to read from.',
+    ),
+});
+
+export type TaskTranscriptUpdatedEvent = z.infer<
+  typeof taskTranscriptUpdatedEventSchema
+>;
+
+/** Sent to the chat's owner as the agent writes, so the page shows text before the agent has finished it. The one task event that carries content: it goes to the owner alone and is never stored, so a page that opens late reads the finished text from the transcript instead. */
+export const taskTextDeltaEventType = 'task.text-delta';
+
+export const taskTextDeltaEventSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  text: z
+    .string()
+    .describe('The text the agent has written since the last delta.'),
+});
+
+export type TaskTextDeltaEvent = z.infer<typeof taskTextDeltaEventSchema>;

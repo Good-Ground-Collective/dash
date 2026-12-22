@@ -7,6 +7,7 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import {
   TaskAlreadyEndedError,
+  TaskBenchCannotChatError,
   TaskNoBenchError,
   TaskNotFoundError,
   TaskNotRetryableError,
@@ -54,9 +55,6 @@ describe('OwnedTaskQueue bench ownership', () => {
       }),
     ).rejects.toThrow(BenchNotFoundError);
     await expect(
-      services.queue.setDefaultBench({ ownerUserId: ada, benchId: foreign }),
-    ).rejects.toThrow(BenchNotFoundError);
-    await expect(
       services.queue.create({
         ownerUserId: ada,
         question,
@@ -97,11 +95,10 @@ describe('OwnedTaskQueue default bench', () => {
     await expect(
       services.queue.create({ ownerUserId: ada, question }),
     ).rejects.toThrow(TaskNoBenchError);
-    expect(await services.queue.defaultBench({ ownerUserId: ada })).toBeNull();
 
-    await services.queue.setDefaultBench({
+    await services.settings.save({
       ownerUserId: ada,
-      benchId: taskIds.spareBench,
+      defaultBenchId: taskIds.spareBench,
     });
     const { task } = await services.queue.create({
       ownerUserId: ada,
@@ -114,9 +111,6 @@ describe('OwnedTaskQueue default bench', () => {
       state: 'queued',
       question,
     });
-    expect(await services.queue.defaultBench({ ownerUserId: ada })).toBe(
-      taskIds.spareBench,
-    );
   });
 });
 
@@ -284,5 +278,45 @@ describe('OwnedTaskQueue linked research', () => {
       }),
     ).rejects.toThrow(ObjectiveNotFoundError);
     expect(services.heard.changes).toEqual([]);
+  });
+});
+
+describe('OwnedTaskQueue chats', () => {
+  it('starts a chat on a bench that reports chat, with the first message as its question', async () => {
+    const task = await services.chatAsked({ question: 'Can you look?' });
+
+    expect(task).toMatchObject({
+      kind: 'chat',
+      state: 'queued',
+      question: 'Can you look?',
+    });
+  });
+
+  it('refuses a chat on a bench that does not report chat', async () => {
+    await expect(
+      services.queue.create({
+        ownerUserId: ada,
+        kind: 'chat',
+        question,
+        benchId: taskIds.deskBench,
+      }),
+    ).rejects.toThrow(TaskBenchCannotChatError);
+  });
+
+  it('cancels a resumable chat at once', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.benchQueue.update({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+    });
+
+    const cancelled = await services.queue.cancel({
+      ownerUserId: ada,
+      taskId: task.id,
+    });
+
+    expect(cancelled.state).toBe('cancelled');
   });
 });

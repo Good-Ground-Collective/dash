@@ -5,6 +5,14 @@ import type {
   TaskState,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
+/** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats. */
+export interface TaskClaimProps {
+  benchId: string;
+  taskId: string;
+  now: Date;
+  chat?: boolean;
+}
+
 /** What a bench's claim on a task came to. */
 export type TaskClaimResult =
   | { kind: 'claimed'; task: Task }
@@ -22,7 +30,7 @@ export type TaskFinishResult =
 export interface TaskUpdateProps {
   taskId: string;
   claimId: string;
-  state: Extract<TaskState, 'running' | 'waiting_on_you'>;
+  state: Extract<TaskState, 'running' | 'waiting_on_you' | 'resumable'>;
   sessionId?: string;
   questionId?: string;
   seq?: number;
@@ -51,6 +59,8 @@ export interface TaskSweepFailureProps {
   leaseExpiredBefore?: Date;
   /** Fails the task only while it is still in this state, so a task claimed after the sweep read it is left alone. */
   onlyIfState?: TaskState;
+  /** Fails the task only while its last progress is still this moment (`null` for none yet), so a chat that reported after the sweep read it is left alone. */
+  lastProgressAt?: Date | null;
   now: Date;
 }
 

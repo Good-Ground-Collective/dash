@@ -15,6 +15,8 @@ const principalOwnedTaskBenchesPropsSchema = z.object({
 });
 
 export interface OwnedTaskBenches {
+  /** The benches the person owns, paired for tasks or not. */
+  list(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
   /** The bench account `benchId` when the person owns it. Rejects with `BenchNotFoundError` for an unknown bench and for another person's, so a bench id cannot be probed, and with `TaskBenchNotPairedForTasksError` for one of theirs that lacks the `bench:tasks` scope. */
   require(props: {
     ownerUserId: string;
@@ -38,17 +40,17 @@ export class PrincipalOwnedTaskBenches implements OwnedTaskBenches {
     this.settings = parsed.settings;
   }
 
+  async list(props: { ownerUserId: string }): Promise<ServicePrincipal[]> {
+    const owned = await this.principals.listOwnedBy(props);
+    return owned.filter((principal) => principal.benchId !== null);
+  }
+
   async require(props: {
     ownerUserId: string;
     benchId: string;
   }): Promise<ServicePrincipal> {
-    const owned = await this.principals.listOwnedBy({
-      ownerUserId: props.ownerUserId,
-    });
-    const bench = owned.find(
-      (principal) =>
-        principal.id === props.benchId && principal.benchId !== null,
-    );
+    const owned = await this.list({ ownerUserId: props.ownerUserId });
+    const bench = owned.find((principal) => principal.id === props.benchId);
     if (bench === undefined) {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }

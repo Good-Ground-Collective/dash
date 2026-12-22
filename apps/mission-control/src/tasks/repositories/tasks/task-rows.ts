@@ -27,6 +27,8 @@ export class TaskRows {
       startedAt: row.startedAt,
       endedAt: row.endedAt,
       cancelRequestedAt: row.cancelRequestedAt,
+      interruptRequestedAt: row.interruptRequestedAt,
+      resumableAt: row.resumableAt,
       sessionId: row.sessionId,
       questionId: row.questionId,
       resultArtifactId: row.resultArtifactId,
@@ -34,6 +36,7 @@ export class TaskRows {
       answer: row.answer,
       costUsd: row.costUsd,
       numTurns: row.numTurns,
+      lastProgressAt: row.lastProgressAt,
       lastSeq: row.lastSeq,
       queuedAt: row.queuedAt,
     };

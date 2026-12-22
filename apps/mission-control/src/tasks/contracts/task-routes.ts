@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
+import { taskBenchLimitsSchema } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
 import {
+  taskKindSchema,
   taskOriginSchema,
   taskStateSchema,
   threadScopeKindSchema,
@@ -23,6 +25,11 @@ export const followUpTaskBodySchema = z.object({
 });
 
 export const createTaskBodySchema = followUpTaskBodySchema.extend({
+  kind: taskKindSchema
+    .default('research')
+    .describe(
+      '`research` queues a question for a bench to answer alone. `chat` starts a conversation whose first message is `question`, on a bench whose daemon reports chat.',
+    ),
   objectiveId: z
     .string()
     .min(1)
@@ -117,11 +124,32 @@ export const retryTaskBodySchema = z
   .nullish()
   .describe('Optional: a retry may be sent with no body at all.');
 
+export const taskBenchLimitsEntrySchema = taskBenchLimitsSchema.extend({
+  benchId: z.uuid().describe("The bench's service account id."),
+});
+
+export type TaskBenchLimitsEntry = z.infer<typeof taskBenchLimitsEntrySchema>;
+
 export const taskSettingsSchema = z.object({
   defaultBenchId: z.uuid().nullable(),
+  benches: z
+    .array(taskBenchLimitsEntrySchema)
+    .describe(
+      "Each of the person's benches with its task limits in minutes: the defaults for a bench they never chose for.",
+    ),
 });
 
 export type TaskSettingsView = z.infer<typeof taskSettingsSchema>;
+
+export const saveTaskSettingsBodySchema = z.object({
+  defaultBenchId: z.uuid().nullable(),
+  benches: z
+    .array(taskBenchLimitsEntrySchema)
+    .optional()
+    .describe(
+      'Limits to save, for the benches named. A bench left out keeps its limits.',
+    ),
+});
 
 export const taskBenchSchema = z.object({
   benchId: z.uuid().describe("The bench's service account id."),

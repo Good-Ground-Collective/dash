@@ -97,6 +97,18 @@ export const taskSchema = z.object({
   startedAt: z.date().nullable(),
   endedAt: z.date().nullable(),
   cancelRequestedAt: z.date().nullable(),
+  interruptRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the owner asked a chat to stop what it is doing, until the bench's next read of its messages takes the request, or `null` when none waits.",
+    ),
+  resumableAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When a chat became resumable, or `null` while it is not. A chat resumable for seven days closes as done.',
+    ),
   sessionId: z.string().nullable(),
   questionId: z
     .string()
@@ -115,6 +127,12 @@ export const taskSchema = z.object({
     .describe('The final answer text, so a follow-up can quote it.'),
   costUsd: z.number().nullable(),
   numTurns: z.int().nullable(),
+  lastProgressAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When the bench last reported anything for the task, or `null` before it was claimed.',
+    ),
   lastSeq: z
     .int()
     .nullable()
@@ -152,3 +170,35 @@ export const taskSettingsSchema = z.object({
 });
 
 export type TaskSettings = z.infer<typeof taskSettingsSchema>;
+
+/** How far an owner may move each bench task limit, in minutes. */
+export const taskBenchLimitRanges = {
+  taskTimeLimitMinutes: { min: 5, max: 480 },
+  chatSilenceLimitMinutes: { min: 5, max: 480 },
+  chatIdleTimeoutMinutes: { min: 1, max: 120 },
+} as const;
+
+/** The limits one bench holds its tasks to, in minutes. */
+export const taskBenchLimitsSchema = z.object({
+  taskTimeLimitMinutes: z
+    .int()
+    .min(taskBenchLimitRanges.taskTimeLimitMinutes.min)
+    .max(taskBenchLimitRanges.taskTimeLimitMinutes.max)
+    .describe('How long a research task may run from its start.'),
+  chatSilenceLimitMinutes: z
+    .int()
+    .min(taskBenchLimitRanges.chatSilenceLimitMinutes.min)
+    .max(taskBenchLimitRanges.chatSilenceLimitMinutes.max)
+    .describe(
+      'How long a chat may work without sending anything back before it fails.',
+    ),
+  chatIdleTimeoutMinutes: z
+    .int()
+    .min(taskBenchLimitRanges.chatIdleTimeoutMinutes.min)
+    .max(taskBenchLimitRanges.chatIdleTimeoutMinutes.max)
+    .describe(
+      'How long a chat waits for the owner after a turn before its runner exits.',
+    ),
+});
+
+export type TaskBenchLimits = z.infer<typeof taskBenchLimitsSchema>;
