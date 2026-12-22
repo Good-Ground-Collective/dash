@@ -19,8 +19,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     private let notificationDelegate: NotificationCenterDelegate
 
     override init() {
-        guard let environment = ApnsEnvironment(infoDictionary: Bundle.main.infoDictionary) else {
-            preconditionFailure("Info.plist names no APNs environment")
+        let environment: ApnsEnvironment
+        do {
+            environment = try ApnsEnvironment.ofRunningBuild()
+        } catch {
+            preconditionFailure("The provisioning profile names no APNs environment: \(error)")
         }
         let store = KeychainDeviceTokenStore()
         let signInState = SignInState(loadToken: store.loadToken)
