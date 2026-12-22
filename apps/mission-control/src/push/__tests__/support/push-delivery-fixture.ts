@@ -20,6 +20,8 @@ import { RulesNeedsYouTriage } from '#src/agents/services/needs-you-triage/needs
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { RegistryDeviceAuthentication } from '#src/auth/exposures/device-authentication/device-authentication.ts';
+import { InMemoryApnsRegistrations } from '#src/push/__tests__/support/in-memory-apns-registrations.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
 import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory-push-subscriptions.ts';
 import { reporterId } from '#src/push/__tests__/support/needs-you-events.ts';
@@ -80,9 +82,13 @@ export class PushDeliveryFixture {
     );
     const module = new PushModule({
       subscriptions: this.subscriptions,
+      apnsRegistrations: new InMemoryApnsRegistrations(),
       liveEvents: this.liveEvents,
       webOrigin: 'https://dash.example.com',
       identity: { session: async () => null },
+      devices: new RegistryDeviceAuthentication({
+        registry: { verify: async () => null },
+      }),
       webPush: { publicKey: 'B'.repeat(87), sender: this.sender },
     });
     module.registerWorkflows();
