@@ -124,18 +124,19 @@ describe('StoredDeviceRegistry.listFor and revoke', () => {
 });
 
 describe('StoredDeviceRegistry.signOut', () => {
-  it('deletes the device the token belongs to without recording a use', async () => {
+  it('deletes the device the token belongs to without writing last_used_at', async () => {
     const issued = await registry.issue({
       personId: adaId,
       name: 'phone',
       platform: 'ios',
     });
     await registry.issue({ personId: adaId, name: 'other', platform: 'ios' });
+    const touch = vi.spyOn(tokens, 'touch');
 
     await expect(registry.signOut({ token: issued.token })).resolves.toBe(true);
 
     expect(tokens.rows.map(({ name }) => name)).toEqual(['other']);
-    expect(tokens.rows[0]?.lastUsedAt).toBeNull();
+    expect(touch).not.toHaveBeenCalled();
     await expect(registry.verify({ token: issued.token })).resolves.toBeNull();
   });
 
@@ -152,18 +153,5 @@ describe('StoredDeviceRegistry.signOut', () => {
 
     expect(touch).not.toHaveBeenCalled();
     expect(tokens.rows).toHaveLength(1);
-  });
-
-  it('never writes last_used_at when it signs a device out', async () => {
-    const issued = await registry.issue({
-      personId: adaId,
-      name: 'phone',
-      platform: 'ios',
-    });
-    const touch = vi.spyOn(tokens, 'touch');
-
-    await registry.signOut({ token: issued.token });
-
-    expect(touch).not.toHaveBeenCalled();
   });
 });

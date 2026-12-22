@@ -135,7 +135,7 @@ describe.skipIf(databaseUrl === null)('Minting a device token', () => {
     expect(await world.deviceCount()).toBe(0);
   });
 
-  describe.skipIf(databaseUrl === null)('Minting twice at once', () => {
+  describe('Minting twice at once', () => {
     it('gives one sign-in exactly one device', async () => {
       const person = DeviceSignInPerson.required(signedIn);
       const phone = person.phone();

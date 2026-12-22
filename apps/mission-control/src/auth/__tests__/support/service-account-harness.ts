@@ -49,7 +49,7 @@ export interface HarnessRow {
 }
 
 /** Device tokens held in a map from token to the person who owns it, for tests that sign a phone in, ahead of a registry over memory that mints, lists and revokes the rest. */
-export class MapDeviceRegistry implements DeviceRegistry {
+class MapDeviceRegistry implements DeviceRegistry {
   private readonly tokens: Map<string, string>;
   private readonly minted = new StoredDeviceRegistry({
     tokens: new InMemoryDeviceTokenRepository(),
