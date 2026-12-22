@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { githubEpicAssigneesSchema } from '#src/contracts/github-epic-assignees.ts';
-import { githubPriorityNameSchema } from '#src/contracts/github-ticket-status/github-priority-name-schema.ts';
-import { githubStatusLabelsSchema } from '#src/contracts/github-ticket-status/github-status-labels-schema.ts';
+import { githubPriorityNameSchema } from '#src/contracts/github-ticket-fields/github-priority-name-schema.ts';
+import { githubStatusLabelsSchema } from '#src/contracts/github-ticket-fields/github-status-labels-schema.ts';
 import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });

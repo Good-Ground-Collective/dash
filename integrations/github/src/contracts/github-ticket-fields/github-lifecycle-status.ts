@@ -38,6 +38,6 @@ export class GithubLifecycleStatus {
   }
 
   private static capitalised(suffix: string): string {
-    return `${suffix.charAt(0).toUpperCase()}${suffix.slice(1)}`;
+    return `${suffix.charAt(0).toUpperCase()}${suffix.slice(1).toLowerCase()}`;
   }
 }

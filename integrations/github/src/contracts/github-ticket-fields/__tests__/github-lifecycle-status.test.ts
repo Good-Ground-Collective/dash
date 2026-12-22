@@ -47,6 +47,34 @@ describe('GithubLifecycleStatus labels', () => {
       ['In review', 'review'],
     ]);
   });
+});
+
+describe('GithubLifecycleStatus label spelling', () => {
+  it('reads renamed, recased or oddly spaced status labels', async () => {
+    expect(
+      await TicketStages.read([
+        TrackerNodes.ticket({
+          number: 11,
+          labels: ['Status: In Progress'],
+          projectStatus: todo,
+        }),
+        TrackerNodes.ticket({
+          number: 12,
+          labels: ['STATUS:IN_REVIEW'],
+          projectStatus: todo,
+        }),
+        TrackerNodes.ticket({
+          number: 13,
+          labels: [' status : in  review '],
+          projectStatus: todo,
+        }),
+      ]),
+    ).toEqual([
+      ['In progress', 'doing'],
+      ['In review', 'review'],
+      ['In review', 'review'],
+    ]);
+  });
 
   it('keeps the project Status, or Open, when there is no status label', async () => {
     expect(

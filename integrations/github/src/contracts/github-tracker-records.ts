@@ -8,7 +8,7 @@ import {
   type WorkItemStage,
 } from '@dash/integrations-core';
 
-import { GithubLifecycleStatus } from '#src/contracts/github-ticket-status/github-lifecycle-status.ts';
+import { GithubLifecycleStatus } from '#src/contracts/github-ticket-fields/github-lifecycle-status.ts';
 import type {
   GithubEpicIssue,
   GithubEpicItem,

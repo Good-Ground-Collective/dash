@@ -9,6 +9,6 @@ const statusLabelPattern = /^\s*status\s*:\s*(?<suffix>\S.*?)\s*$/iu;
 export const githubStatusLabelsSchema = z.array(z.string()).transform((names) =>
   names.flatMap((name) => {
     const suffix = statusLabelPattern.exec(name)?.groups?.['suffix'];
-    return suffix === undefined ? [] : [suffix.replace(/[-_]+/gu, ' ')];
+    return suffix === undefined ? [] : [suffix.replace(/[\s_-]+/gu, ' ')];
   }),
 );
