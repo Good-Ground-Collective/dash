@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import type { AgentsModule } from '#src/agents/module.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import type { BenchesModule } from '#src/benches/module.ts';
@@ -120,6 +121,7 @@ export class MissionControlModules {
       props.renderer,
       memory,
       MissionsModule.on({ database, auth, liveEvents, memory }),
+      AgentProfilesModule.on({ database, auth, liveEvents }),
       props.tasks,
     ];
   }
