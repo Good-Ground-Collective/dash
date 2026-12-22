@@ -38,6 +38,10 @@ type taskStore struct {
 	results []json.RawMessage
 	refuse  bool
 
+	// hideChats leaves the list of open chats out of the offers, as a Dash that
+	// predates it does.
+	hideChats bool
+
 	assignments int
 }
 
@@ -54,6 +58,8 @@ type fakeTask struct {
 	claims          int
 	lastSeq         int
 	resumeSessionID *string
+
+	chat chatRecord
 }
 
 // QueueTask records that a person asked the bench a question, and answers the
@@ -111,8 +117,8 @@ func (s *Server) TaskResults() []json.RawMessage {
 	return slices.Clone(s.tasks.results)
 }
 
-// RequestTaskCancel is the owner cancelling a task. A queued task is cancelled
-// at once; a claimed one is told to stop in the answer to its next lease
+// RequestTaskCancel is the owner cancelling a task. A queued or resumable task
+// is cancelled at once; a claimed one is told to stop in the answer to its next lease
 // renewal or update.
 func (s *Server) RequestTaskCancel(taskID string) {
 	s.tasks.mu.Lock()
@@ -123,7 +129,7 @@ func (s *Server) RequestTaskCancel(taskID string) {
 		return
 	}
 	switch task.state {
-	case taskQueued:
+	case taskQueued, taskResumable:
 		task.state = taskCancelled
 	case taskClaimed:
 		task.cancelRequested = true
@@ -216,6 +222,9 @@ func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, task := range held {
 		answer.Held = append(answer.Held, dash.HeldTask{TaskID: task.id, ClaimID: task.claimID})
+	}
+	if !s.tasks.hideChats {
+		answer.Chats = s.tasks.openChats()
 	}
 	writeJSON(w, answer)
 }
@@ -341,6 +350,9 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 		if update.payload.State == "resumable" && task.kind == "chat" {
 			task.state = taskResumable
 			task.resumeSessionID = update.payload.SessionID
+			if task.chat.hasPending() {
+				task.state = taskQueued
+			}
 		}
 	}
 	writeJSON(w, lease)

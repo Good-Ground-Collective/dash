@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import { ChatListingCases } from '#src/tasks/__tests__/support/cases/chat-listing/chat-listing-cases.ts';
 import {
   taskIds,
   TaskFixtures,
@@ -20,6 +21,7 @@ export class ChatTaskCases {
     ChatTaskCases.neverTimesAChatOut(world);
     ChatTaskCases.findsOpenTasksOfASession(world);
     ChatTaskCases.cancelsAResumableChat(world);
+    ChatListingCases.define(world);
   }
 
   private static async resumableChat(

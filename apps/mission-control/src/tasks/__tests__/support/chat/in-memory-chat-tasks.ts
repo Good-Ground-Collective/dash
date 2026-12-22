@@ -118,4 +118,16 @@ export class InMemoryChatTasks implements ChatTaskRepository {
       .sort((left, right) => left.queuedAt.getTime() - right.queuedAt.getTime())
       .map((task) => structuredClone(task));
   }
+
+  async openForBench(benchId: string): Promise<Task[]> {
+    return [...this.stored.values()]
+      .filter(
+        (task) =>
+          task.benchId === benchId &&
+          task.kind === 'chat' &&
+          openTaskStates.some((state) => state === task.state),
+      )
+      .sort((left, right) => left.queuedAt.getTime() - right.queuedAt.getTime())
+      .map((task) => structuredClone(task));
+  }
 }

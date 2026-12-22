@@ -18,7 +18,6 @@ const (
 	maxLineBytes   = 1 << 20
 	stderrTailSize = 8 << 10
 	pipeDelay      = 2 * time.Second
-	outboxSize     = 4
 )
 
 // lineEvent is one line of the runner's stdout, decoded, or why it could not be.
@@ -40,7 +39,7 @@ type child struct {
 	// outbox holds the lines waiting to be written. One writer goroutine owns
 	// stdin, so a runner that does not read it never holds up the caller of
 	// send. closing stops the writer.
-	outbox  chan []byte
+	outbox  *outbox
 	closing chan struct{}
 
 	// release cancels the context the process runs under, which ends it.
@@ -63,7 +62,7 @@ func startChild(ctx context.Context, node, script, dir string, env []string) (*c
 		lines:   make(chan lineEvent),
 		exited:  make(chan struct{}),
 
-		outbox:  make(chan []byte, outboxSize),
+		outbox:  newOutbox(),
 		closing: make(chan struct{}),
 	}
 	c.cmd.Dir = dir
@@ -119,30 +118,44 @@ func (c *child) readLines(stdout io.Reader) {
 }
 
 // send queues one protocol line for the runner's stdin and never waits for the
-// runner to read it.
+// runner to read it. The queue is bounded by the bytes waiting, so a line is
+// refused only while a great many bytes are, and can be sent again.
 func (c *child) send(line any) error {
+	encoded, err := encodeLine(line)
+	if err != nil {
+		return err
+	}
+	return c.outbox.push(encoded)
+}
+
+// sendFirst queues one protocol line ahead of those waiting, whatever the queue
+// holds, for a line that must not wait behind messages, such as a cancel.
+func (c *child) sendFirst(line any) error {
+	encoded, err := encodeLine(line)
+	if err != nil {
+		return err
+	}
+	c.outbox.pushFirst(encoded)
+	return nil
+}
+
+func encodeLine(line any) ([]byte, error) {
 	encoded, err := json.Marshal(line)
 	if err != nil {
-		return fmt.Errorf("encode a runner line: %w", err)
+		return nil, fmt.Errorf("encode a runner line: %w", err)
 	}
-	select {
-	case c.outbox <- append(encoded, '\n'):
-		return nil
-	default:
-		return errors.New("queue a line for the runner: too many lines waiting")
-	}
+	return append(encoded, '\n'), nil
 }
 
 // writeLines writes the queued lines to stdin until the child is closed or a
 // write fails, which means the runner is gone or its input was closed.
 func (c *child) writeLines() {
 	for {
-		select {
-		case encoded := <-c.outbox:
-			if _, err := c.stdin.Write(encoded); err != nil {
-				return
-			}
-		case <-c.closing:
+		encoded, ok := c.outbox.next(c.closing)
+		if !ok {
+			return
+		}
+		if _, err := c.stdin.Write(encoded); err != nil {
 			return
 		}
 	}

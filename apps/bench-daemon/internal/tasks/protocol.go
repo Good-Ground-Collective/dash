@@ -98,6 +98,62 @@ func (l idleLine) turns() int {
 	return 0
 }
 
+// textDeltaLine is text the agent is writing, coalesced by the runner over
+// about 150 ms.
+type textDeltaLine struct {
+	Text string `json:"text"`
+}
+
+// textLine is one finished assistant text block.
+type textLine struct {
+	Text string `json:"text"`
+}
+
+// toolLine is a tool the agent called. Input is JSON text the runner cut to at
+// most 16 KiB, and Truncated says whether it did.
+type toolLine struct {
+	ToolName  string `json:"toolName"`
+	Input     string `json:"input"`
+	Truncated bool   `json:"truncated"`
+}
+
+// turnEndLine says a turn of a chat ended, whichever way. The session stays
+// open, and one turn may have answered several messages.
+type turnEndLine struct {
+	Outcome    string   `json:"outcome"`
+	SessionID  string   `json:"sessionId"`
+	Errors     []string `json:"errors"`
+	CostUSD    *float64 `json:"costUsd"`
+	NumTurns   *int     `json:"numTurns"`
+	DurationMs int64    `json:"durationMs"`
+}
+
+// messageAckLine says the runner queued the message with the id for the agent.
+// A message the runner did not queue, because its input was closed, gets none.
+type messageAckLine struct {
+	ID string `json:"id"`
+}
+
+// messageLine is one owner message for a chat's runner. Images are always
+// present, though maybe empty, and at most maxMessageImages.
+type messageLine struct {
+	Type   string         `json:"type"`
+	ID     string         `json:"id"`
+	Text   string         `json:"text"`
+	Images []messageImage `json:"images"`
+}
+
+// messageImage is an image an owner attached, its bytes base64 encoded.
+type messageImage struct {
+	MediaType string `json:"mediaType"`
+	Data      string `json:"data"`
+}
+
+// interruptLine asks a chat's runner to stop the turn it is working on.
+type interruptLine struct {
+	Type string `json:"type"`
+}
+
 type resultLine struct {
 	Outcome     string   `json:"outcome"`
 	FailureCode string   `json:"failureCode"`
@@ -135,6 +191,16 @@ func decodeLine(raw []byte) (any, error) {
 		return decodeAs[artifactLine](raw)
 	case "idle":
 		return decodeAs[idleLine](raw)
+	case "text.delta":
+		return decodeAs[textDeltaLine](raw)
+	case "text":
+		return decodeAs[textLine](raw)
+	case "tool":
+		return decodeAs[toolLine](raw)
+	case "turn.end":
+		return decodeAs[turnEndLine](raw)
+	case "message.ack":
+		return decodeAs[messageAckLine](raw)
 	case "result":
 		return decodeAs[resultLine](raw)
 	default:

@@ -45,6 +45,10 @@ type taskRun struct {
 	artifact  *artifactLine
 	result    *resultLine
 
+	// relay carries a chat's messages and text while its runner lives. A
+	// research task has none.
+	relay *chatRelay
+
 	abort          context.CancelFunc
 	stopping       bool
 	killTimer      *time.Timer
@@ -149,11 +153,16 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if err := runner.send(run.startLine(dir, environment.ClaudePath)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
+	if run.isChat() {
+		run.relay = newChatRelay(s, run.assigned.TaskID, run.assigned.ClaimID, runner)
+		run.relay.start(ctx)
+	}
 	run.noteOutput(limit, nil)
 	run.supervise(ctx, runner, renewal, limit)
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
+	run.relay.finish(ctx)
 
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped, nothing reported", run.assigned.TaskID)

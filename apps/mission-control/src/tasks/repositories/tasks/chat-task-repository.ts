@@ -33,6 +33,8 @@ export interface ChatTaskRepository {
     resumableBefore: Date;
     now: Date;
   }): Promise<Task | null>;
+  /** The bench's chats that have not ended, in any open state, oldest first. A `resumable` chat is listed though no bench holds it, so the bench can tell the owner has not closed it. */
+  openForBench(benchId: string): Promise<Task[]>;
   /** The owner's open tasks that ran under the harness session, oldest first. */
   openForSession(props: {
     ownerUserId: string;
@@ -157,6 +159,21 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
         and(
           eq(taskTable.ownerUserId, props.ownerUserId),
           eq(taskTable.sessionId, props.sessionId),
+          inArray(taskTable.state, openTaskStates),
+        ),
+      )
+      .orderBy(asc(taskTable.queuedAt));
+    return rows.map((row) => TaskRows.task(row));
+  }
+
+  async openForBench(benchId: string): Promise<Task[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.serviceProfileId, benchId),
+          eq(taskTable.kind, 'chat'),
           inArray(taskTable.state, openTaskStates),
         ),
       )
