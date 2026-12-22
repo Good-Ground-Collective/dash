@@ -95,6 +95,7 @@ export class AgentTaskRun implements TaskRun {
     return parsed.data;
   }
 
+  /** The time the run may take. A chat session is capped by the start line's `timeLimitMs` and `deadline` too, and reaching the cap ends it with an aborted `result` rather than `idle`. */
   private timeAllowed(start: StartLine): number {
     return Math.min(start.timeLimitMs, Date.parse(start.deadline) - Date.now());
   }

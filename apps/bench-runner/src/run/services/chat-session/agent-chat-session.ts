@@ -68,6 +68,10 @@ export class AgentChatSession implements ChatSession {
 
   async *prompt(): AsyncGenerator<SDKUserMessage> {
     for await (const message of this.props.queue.messages()) {
+      if (!this.inTurn) {
+        this.interruptRequested = false;
+        this.readSinceResult = false;
+      }
       this.followUpRead = this.inTurn;
       this.inTurn = true;
       yield message;
