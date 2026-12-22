@@ -231,19 +231,20 @@ Limits count 16-bit code units, which is what Zod's `.max()` measures. JSON Sche
 
 `agent.question` (`agentQuestion`) is what an agent writes to its mailbox outbox when it wants a person and the person may be away from the terminal. It carries an `AskUserQuestion` faithfully: several questions, options with descriptions and previews, and multi-select. The `question` field on `agent.heartbeat` can't do that and stays a summary for the board.
 
-| Field        | Required | What it holds                                                                                                                              |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                                            |
-| `agentId`    | no       | Set only for a subagent                                                                                                                    |
-| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters                         |
-| `links`      | no       | `{ repository?, branch?, ticket?, epic?, initiative?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL |
-| `to`         | no       | Reserved, 1 to 200 characters. Dash ignores it and asks the owner, because only the owner can answer today                                 |
-| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                                      |
-| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets                     |
-| `questions`  | yes      | One to four questions, below                                                                                                               |
-| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                                       |
-| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                                                  |
-| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)                              |
+| Field        | Required | What it holds                                                                                                                                                                                  |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessionId`  | yes      | The harness session. A subagent carries its parent's session ID                                                                                                                                |
+| `agentId`    | no       | Set only for a subagent                                                                                                                                                                        |
+| `harness`    | yes      | An open enum, as on heartbeats: `claude-code`, `codex` or any lowercase dotted or dashed name, up to 64 characters                                                                             |
+| `links`      | no       | `{ repository?, branch?, ticket?, epic?, initiative?, pullRequest? }`: where the question comes from. Each is a string, a reference or URL                                                     |
+| `actions`    | no       | One to four `{ label, url }`: pages the owner is asked to visit, shown as buttons above the options. `label` is 1 to 60 characters and `url` an absolute `https` URL of up to 2,048 characters |
+| `to`         | no       | Reserved, 1 to 200 characters. Dash ignores it and asks the owner, because only the owner can answer today                                                                                     |
+| `artifacts`  | no       | One to four `{ artifactId }`, each the UUID `artifactId` of an `agent.artifact` the question is about                                                                                          |
+| `context`    | yes      | Markdown for someone who isn't in the session: what the agent is doing and why it asks, in short paragraphs or bullets                                                                         |
+| `questions`  | yes      | One to four questions, below                                                                                                                                                                   |
+| `blocking`   | yes      | `true` when the agent is stopped until it is answered; `false` when it continues on its own judgment                                                                                           |
+| `toolUseId`  | no       | The ID of the harness tool call the question mirrors, when it mirrors one                                                                                                                      |
+| `permission` | no       | `{ tool, command, cwd, reason?, expiresAt }`: set when the question asks permission to run a tool (see below)                                                                                  |
 
 Each entry of `questions`:
 
@@ -277,6 +278,9 @@ Consumers check that a permission ask has exactly one question with exactly thos
 | `questions[].options[].description`                                   | 500 characters   |
 | `questions[].options[].preview`                                       | 4,000 characters |
 | `artifacts`                                                           | 1 to 4 entries   |
+| `actions`                                                             | 1 to 4 entries   |
+| `actions[].label`                                                     | 60 characters    |
+| `actions[].url`                                                       | 2,048 characters |
 | `questions[].options[].variant.key`                                   | 32 characters    |
 | `questions[].recommended`                                             | 200 characters   |
 | `sessionId`, `agentId`, `toolUseId`                                   | 256 characters   |
@@ -301,7 +305,7 @@ The schema can't express these, because wire schemas use no `refine`. A writer m
 - The message never lists an "Other" option. Consumers always offer a free-text "Other" answer next to the options.
 - Every `variant.artifactId` is listed in `artifacts`.
 - Each artifact a question references is sent before the question or in the same batch.
-  `agent.question` is at 1.3: 1.1 added the optional `artifacts` and `variant`, 1.2 added the optional `permission`, and 1.3 added the optional `links.epic`, `links.initiative`, `to` and `questions[].keepDecision`, each a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every older 1.x message is still valid, and an older 1.x reader strips the new fields and still reads a 1.3 message.
+  `agent.question` is at 1.4: 1.4 added the optional `actions`, a minor bump. 1.1 added the optional `artifacts` and `variant`, 1.2 added the optional `permission`, and 1.3 added the optional `links.epic`, `links.initiative`, `to` and `questions[].keepDecision`, each a minor bump. A question references an artifact and never carries one; content and metadata live in `agent.artifact`, and comments travel as `artifact.comment`. The registry holds one version per kind, so the 1.0 definition was edited in place and the file names (`schemas/agent.question.v1.json`, `go/agent_question_v1.go`) stay. Every older 1.x message is still valid, and an older 1.x reader strips the new fields and still reads a 1.4 message.
 
 A question with `artifacts` can only come from the mailbox. `AskUserQuestion` has no attachment field, so a hook that mirrors a real tool call never produces one.
 

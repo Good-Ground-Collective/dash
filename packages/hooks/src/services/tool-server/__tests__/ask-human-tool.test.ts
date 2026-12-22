@@ -157,6 +157,45 @@ describe('AskHumanTool refusing a call', () => {
   });
 });
 
+describe('AskHumanTool carrying actions', () => {
+  it('passes actions through to the envelope', async () => {
+    const actions = [
+      { label: 'Open thread on #1085', url: 'https://github.com/o/r/pull/1' },
+    ];
+
+    await scratch.askTool(asking).call({ ...call, actions });
+
+    const [question] = await scratch.questions('startup-session');
+    expect(question!.payload.actions).toEqual(actions);
+  });
+
+  it('refuses an http action URL and a fifth action', async () => {
+    const entry = { label: 'Open', url: 'https://example.com/a' };
+
+    const reply = await scratch.askTool(asking).call({
+      ...call,
+      actions: [
+        { label: 'Open', url: 'http://example.com' },
+        entry,
+        entry,
+        entry,
+        entry,
+      ],
+    });
+
+    expect(reply).toEqual(
+      ToolServerScratch.refusal({
+        tool: 'ask_human',
+        problems: [
+          'actions: Too big: expected array to have <=4 items',
+          'actions.0.url: Invalid string: must match pattern /^https:\\/\\/[A-Za-z0-9\\[][!-~]*$/',
+        ],
+      }),
+    );
+    expect(await scratch.outboxNames('startup-session')).toEqual([]);
+  });
+});
+
 describe('AskHumanTool linking the question', () => {
   it('adds the folder’s repository and branch and the running mission’s epic to the links the agent gave', async () => {
     const cwd = await scratch.repository({

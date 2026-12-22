@@ -5,7 +5,7 @@ import type {
   StubAgentNeedsYouItem,
   StubNeedsYouItem,
 } from './needs-you-items.ts';
-import type { StubNeedsYouAsk } from './stub-ask-items.ts';
+import type { StubNeedsYouAsk } from './stub-needs-you-ask.ts';
 import {
   type StubClosed,
   StubClosedQuestions,

@@ -14,7 +14,8 @@ import {
   StubUnknownKindItems,
   type StubUnknownKindNeedsYouItem,
 } from './item-kinds/stub-unknown-kind-items.ts';
-import { StubAskItems, type StubNeedsYouAsk } from './stub-ask-items.ts';
+import { StubAskItems } from './stub-ask-items.ts';
+import type { StubNeedsYouAsk } from './stub-needs-you-ask.ts';
 
 const reportedBy = '2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099';
 
@@ -127,16 +128,7 @@ export class NeedsYouItems {
       | StubUnknownKindNeedsYouItem
       | Pick<StubAgentNeedsYouItem, 'kind' | 'reportedBy' | 'sessionId'>,
   ): StubSession | null {
-    if (
-      item.kind === 'orphaned_objective' ||
-      item.kind === 'jira_due_issue' ||
-      item.kind === 'major_break' ||
-      item.kind === 'mention' ||
-      item.kind === 'artifact_to_look_at' ||
-      item.kind === 'future_kind'
-    ) {
-      return null;
-    }
+    if (!('sessionId' in item)) return null;
     const asked = StubAskItems.sessionOf(item.sessionId);
     if (asked !== null) return asked;
     const base = { reportedBy: item.reportedBy, sessionId: item.sessionId };
