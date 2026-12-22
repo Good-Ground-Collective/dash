@@ -79,15 +79,22 @@ describe('BenchPairingFlow approving', () => {
     const step = await pairing.flow().approve(review, {
       benchId: ' mac-studio ',
       harnessUpdate: true,
+      tasks: true,
     });
 
     expect(step).toEqual({
       step: 'approved',
       benchId: 'mac-studio',
       harnessUpdate: true,
+      tasks: true,
     });
     expect(pairing.approved).toEqual([
-      { userCode: 'KXQF-7HPM', benchId: 'mac-studio', harnessUpdate: true },
+      {
+        userCode: 'KXQF-7HPM',
+        benchId: 'mac-studio',
+        harnessUpdate: true,
+        tasks: true,
+      },
     ]);
   });
 
@@ -97,6 +104,7 @@ describe('BenchPairingFlow approving', () => {
     const step = await pairing.flow().approve(review, {
       benchId: 'mac studio',
       harnessUpdate: false,
+      tasks: false,
     });
 
     expect(step).toEqual({
@@ -118,12 +126,13 @@ describe('BenchPairingFlow approving when Mission Control refuses', () => {
     const step = await pairing.flow().approve(review, {
       benchId: 'mac-studio',
       harnessUpdate: true,
+      tasks: true,
     });
 
     expect(step).toEqual({
       step: 'reauth',
       pairing: waiting,
-      choice: { benchId: 'mac-studio', harnessUpdate: true },
+      choice: { benchId: 'mac-studio', harnessUpdate: true, tasks: true },
       error: null,
     });
   });
@@ -141,6 +150,7 @@ describe('BenchPairingFlow approving when Mission Control refuses', () => {
     const step = await pairing.flow().approve(review, {
       benchId: 'mac-studio',
       harnessUpdate: false,
+      tasks: false,
     });
 
     expect(step).toMatchObject({
@@ -155,7 +165,7 @@ describe('BenchPairingFlow confirming with a passkey', () => {
   const reauth = {
     step: 'reauth',
     pairing: waiting,
-    choice: { benchId: 'mac-studio', harnessUpdate: true },
+    choice: { benchId: 'mac-studio', harnessUpdate: true, tasks: true },
     error: null,
   } as const;
 
@@ -170,6 +180,7 @@ describe('BenchPairingFlow confirming with a passkey', () => {
       step: 'approved',
       benchId: 'mac-studio',
       harnessUpdate: true,
+      tasks: true,
     });
   });
 

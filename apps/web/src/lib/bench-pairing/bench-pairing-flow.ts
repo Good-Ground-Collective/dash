@@ -9,10 +9,11 @@ import type { PasskeyAuth } from '#lib/auth/passkey-auth.ts';
 import type { PasskeyWording } from '#lib/auth/passkey-wording.ts';
 import type { BenchPairingWording } from '#lib/bench-pairing/bench-pairing-wording.ts';
 
-/** What the person chose for the bench: which bench it is, and whether Dash may run harness updates on it. */
+/** What the person chose for the bench: which bench it is, and whether Dash may run harness updates and research tasks on it. */
 export interface BenchChoice {
   benchId: string;
   harnessUpdate: boolean;
+  tasks: boolean;
 }
 
 /**
@@ -29,7 +30,12 @@ export type PairingStep =
       choice: BenchChoice;
       error: string | null;
     }
-  | { step: 'approved'; benchId: string; harnessUpdate: boolean }
+  | {
+      step: 'approved';
+      benchId: string;
+      harnessUpdate: boolean;
+      tasks: boolean;
+    }
   | { step: 'denied' };
 
 export type ReviewStep = Extract<PairingStep, { step: 'review' }>;
@@ -93,6 +99,7 @@ export class BenchPairingFlow {
     const decided = {
       benchId: benchId.data,
       harnessUpdate: choice.harnessUpdate,
+      tasks: choice.tasks,
     };
     try {
       await this.pairing.approve({

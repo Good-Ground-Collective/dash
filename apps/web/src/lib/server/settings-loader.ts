@@ -27,10 +27,15 @@ import {
   MissionControlGithubFeedLoader,
 } from '#lib/server/github-feed-loader.ts';
 import {
+  MissionControlTaskSettingsLoader,
+  type TaskSettingsLoader,
+} from '#lib/server/tasks/task-settings-loader.ts';
+import {
   MissionControlWatchedChecksLoader,
   type WatchedChecksLoader,
 } from '#lib/server/watched-checks/watched-checks-loader.ts';
 import { SettingsSections } from '#lib/settings/settings-sections.ts';
+import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 import type { WatchedChecksState } from '#lib/watched-checks/watched-checks-view.ts';
 
 export const settingsLoaderPropsSchema = z.object({
@@ -64,6 +69,10 @@ export interface SettingsLoader {
   readonly benches: (
     event: AuthPageLoadEvent,
   ) => Promise<{ benches: BenchSettingsState }>;
+  /** The person's benches and default bench, `taskSettings` `null` when Mission Control didn't send them. */
+  readonly tasks: (
+    event: AuthPageLoadEvent,
+  ) => Promise<{ taskSettings: TaskBenchChoices | null }>;
   /** What Mission Control stored for the briefing, whose budget Settings reads out. */
   readonly briefing: (
     event: AuthPageLoadEvent,
@@ -76,6 +85,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   private readonly briefings: BriefingLoader;
   private readonly watchedChecksLoader: WatchedChecksLoader;
   private readonly benchSettings: BenchSettingsLoader;
+  private readonly taskSettings: TaskSettingsLoader;
 
   constructor(props: SettingsLoaderProps) {
     const { apiBaseUrl } = settingsLoaderPropsSchema.parse(props);
@@ -86,6 +96,7 @@ export class MissionControlSettingsLoader implements SettingsLoader {
       apiBaseUrl,
     });
     this.benchSettings = new MissionControlBenchSettingsLoader({ apiBaseUrl });
+    this.taskSettings = new MissionControlTaskSettingsLoader({ apiBaseUrl });
   }
 
   readonly viewer = async (
@@ -127,6 +138,13 @@ export class MissionControlSettingsLoader implements SettingsLoader {
   ): Promise<{ benches: BenchSettingsState }> => {
     await this.viewer(event);
     return { benches: await this.benchSettings.read(event) };
+  };
+
+  readonly tasks = async (
+    event: AuthPageLoadEvent,
+  ): Promise<{ taskSettings: TaskBenchChoices | null }> => {
+    await this.viewer(event);
+    return { taskSettings: await this.taskSettings.read(event) };
   };
 
   readonly briefing = async (

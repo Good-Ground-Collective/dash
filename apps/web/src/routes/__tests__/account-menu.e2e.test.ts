@@ -87,6 +87,7 @@ const settingsSections = [
   { href: '/settings/status-mapping', label: 'Status mapping' },
   { href: '/settings/service-accounts', label: 'Service accounts' },
   { href: '/settings/benches', label: 'Benches' },
+  { href: '/settings/tasks', label: 'Tasks' },
   { href: '/settings/summaries', label: 'Session summaries' },
   { href: '/settings/filtered-mentions', label: 'Filtered mentions' },
   {

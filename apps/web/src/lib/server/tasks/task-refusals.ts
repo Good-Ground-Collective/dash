@@ -4,6 +4,10 @@ const refusals = new Map<string, string>([
   ['SIGN_IN_REQUIRED', 'Sign in again to ask or change a task.'],
   ['TASK_NO_BENCH', 'Choose a bench to run it on.'],
   ['TASK_BENCH_NOT_PAIRED', 'Pair again to allow tasks'],
+  [
+    'BENCH_NOT_FOUND',
+    'That bench is gone, or isn’t yours. Reload to see the latest.',
+  ],
   ['TASK_NOT_FOUND', 'That task is gone. Reload to see the latest.'],
   ['THREAD_NOT_FOUND', 'That thread is gone. Reload to see the latest.'],
   [
