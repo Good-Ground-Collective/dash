@@ -1,0 +1,151 @@
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type {
+  AgentProfileChanges,
+  NewAgentProfile,
+} from '#src/agent-profiles/contracts/agent-profiles.ts';
+import {
+  AgentProfileNameTakenError,
+  AgentProfileStoreWriteError,
+} from '#src/agent-profiles/errors.ts';
+import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+
+const drizzleAgentProfileRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+/** Postgres's unique_violation on the one-name-per-owner index, as node-postgres reports it under Drizzle's query error. */
+const nameTakenSchema = z.object({
+  cause: z.object({
+    code: z.literal('23505'),
+    constraint: z.literal('agent_profile_owner_name_unique'),
+  }),
+});
+
+export type AgentProfile = typeof agentProfileTable.$inferSelect;
+
+/** Names one of a person's profiles. Another person's profile is never matched. */
+export interface AgentProfileKey {
+  ownerUserId: string;
+  id: string;
+}
+
+export interface AgentProfileRepository {
+  /** The owner's profiles, oldest first, with the archived ones only when `archived` is true. */
+  list(props: {
+    ownerUserId: string;
+    archived: boolean;
+  }): Promise<AgentProfile[]>;
+  get(key: AgentProfileKey): Promise<AgentProfile | null>;
+  /** Throws `AgentProfileNameTakenError` when the owner already has the name, whatever its letter case. */
+  create(
+    props: NewAgentProfile & { ownerUserId: string },
+  ): Promise<AgentProfile>;
+  /** Replaces what `changes` names, or answers `null` for no such profile. Throws `AgentProfileNameTakenError` as `create` does. */
+  update(
+    props: AgentProfileKey & { changes: AgentProfileChanges },
+  ): Promise<AgentProfile | null>;
+  /** Archiving an archived profile keeps when it was first archived. Answers `null` for no such profile. */
+  setArchived(
+    props: AgentProfileKey & { archived: boolean },
+  ): Promise<AgentProfile | null>;
+}
+
+export class DrizzleAgentProfileRepository implements AgentProfileRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleAgentProfileRepositoryPropsSchema>) {
+    this.database =
+      drizzleAgentProfileRepositoryPropsSchema.parse(props).database;
+  }
+
+  async list(props: {
+    ownerUserId: string;
+    archived: boolean;
+  }): Promise<AgentProfile[]> {
+    return this.database.orm
+      .select()
+      .from(agentProfileTable)
+      .where(
+        and(
+          eq(agentProfileTable.ownerUserId, props.ownerUserId),
+          props.archived ? undefined : isNull(agentProfileTable.archivedAt),
+        ),
+      )
+      .orderBy(asc(agentProfileTable.createdAt), asc(agentProfileTable.id));
+  }
+
+  async get(key: AgentProfileKey): Promise<AgentProfile | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(agentProfileTable)
+      .where(this.matching(key));
+    return row ?? null;
+  }
+
+  async create(
+    props: NewAgentProfile & { ownerUserId: string },
+  ): Promise<AgentProfile> {
+    try {
+      const [row] = await this.database.orm
+        .insert(agentProfileTable)
+        .values(props)
+        .returning();
+      if (row === undefined) {
+        throw new AgentProfileStoreWriteError();
+      }
+      return row;
+    } catch (cause) {
+      if (nameTakenSchema.safeParse(cause).success) {
+        throw new AgentProfileNameTakenError({ profileName: props.name });
+      }
+      throw cause;
+    }
+  }
+
+  async update(
+    props: AgentProfileKey & { changes: AgentProfileChanges },
+  ): Promise<AgentProfile | null> {
+    const { changes } = props;
+    try {
+      const [row] = await this.database.orm
+        .update(agentProfileTable)
+        .set({ ...changes, updatedAt: sql`now()` })
+        .where(this.matching(props))
+        .returning();
+      return row ?? null;
+    } catch (cause) {
+      if (nameTakenSchema.safeParse(cause).success) {
+        throw new AgentProfileNameTakenError({
+          profileName: changes.name ?? '',
+        });
+      }
+      throw cause;
+    }
+  }
+
+  async setArchived(
+    props: AgentProfileKey & { archived: boolean },
+  ): Promise<AgentProfile | null> {
+    const [row] = await this.database.orm
+      .update(agentProfileTable)
+      .set({
+        archivedAt: props.archived
+          ? sql`coalesce(${agentProfileTable.archivedAt}, now())`
+          : null,
+        updatedAt: sql`now()`,
+      })
+      .where(this.matching(props))
+      .returning();
+    return row ?? null;
+  }
+
+  private matching(key: AgentProfileKey) {
+    return and(
+      eq(agentProfileTable.id, key.id),
+      eq(agentProfileTable.ownerUserId, key.ownerUserId),
+    );
+  }
+}

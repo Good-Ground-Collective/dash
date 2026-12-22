@@ -1,0 +1,75 @@
+import pg from 'pg';
+import { z } from 'zod';
+
+import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { DrizzleAgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
+import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
+import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+
+const agentProfilesDatabasePropsSchema = z.object({ url: z.url() });
+
+/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace, and no agent profiles. */
+export class AgentProfilesDatabase {
+  readonly database: PostgresDatabase;
+  readonly profiles: DrizzleAgentProfileRepository;
+
+  private constructor(props: z.input<typeof agentProfilesDatabasePropsSchema>) {
+    this.database = new PostgresDatabase({
+      url: agentProfilesDatabasePropsSchema.parse(props).url,
+      queryTimeoutMilliseconds: 0,
+    });
+    this.profiles = new DrizzleAgentProfileRepository({
+      database: this.database,
+    });
+  }
+
+  /** Deleting the people takes their profiles with them. */
+  async reset(): Promise<void> {
+    await this.database.orm.delete(userTable);
+    await this.database.orm.insert(userTable).values([
+      {
+        id: agentProfileOwners.ada,
+        name: 'Ada',
+        email: 'ada@example.com',
+      },
+      {
+        id: agentProfileOwners.grace,
+        name: 'Grace',
+        email: 'grace@example.com',
+      },
+    ]);
+  }
+
+  async close(): Promise<void> {
+    await this.database.close();
+  }
+
+  /** Creates `name` on the server at `serverUrl` when it is missing, and migrates it. */
+  static async open(props: {
+    serverUrl: string;
+    name: string;
+  }): Promise<AgentProfilesDatabase> {
+    const server = new pg.Client({ connectionString: props.serverUrl });
+    await server.connect();
+    try {
+      const existing = await server.query(
+        'select 1 from pg_database where datname = $1',
+        [props.name],
+      );
+      if (existing.rowCount === 0) {
+        await server.query(`create database "${props.name}"`);
+      }
+    } finally {
+      await server.end();
+    }
+
+    const url = new URL(props.serverUrl);
+    url.pathname = `/${props.name}`;
+    const opened = new AgentProfilesDatabase({ url: url.toString() });
+    await opened.database.migrate({
+      migrationsFolder: MigrationsFolder.path(),
+    });
+    return opened;
+  }
+}

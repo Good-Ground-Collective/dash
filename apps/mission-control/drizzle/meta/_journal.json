@@ -694,6 +694,13 @@
       "when": 1797917908559,
       "tag": "0099_task_image",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1797975731839,
+      "tag": "0100_agent_profile",
+      "breakpoints": true
     }
   ]
 }
