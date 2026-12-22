@@ -26,9 +26,21 @@ export class ChatLines {
     });
   }
 
-  /** The `idle` line a chat session writes when it exits idle. */
-  idle(sessionId = 'session-1'): string {
-    return JSON.stringify({ type: 'idle', sessionId });
+  /** The `idle` line a chat session writes when it exits idle, carrying the spend of the last result seen (`none` when no turn ended). */
+  idle(
+    sessionId = 'session-1',
+    last: 'completed' | 'failed' | 'none' = 'completed',
+  ): string {
+    if (last === 'none') {
+      return JSON.stringify({ type: 'idle', sessionId });
+    }
+    const completed = last === 'completed';
+    return JSON.stringify({
+      type: 'idle',
+      sessionId,
+      costUsd: completed ? 0.25 : 0.5,
+      numTurns: completed ? 3 : 2,
+    });
   }
 
   /** Everything after the `ready` line. */

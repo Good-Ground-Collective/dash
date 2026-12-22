@@ -12,6 +12,16 @@ export type WorkOutcome =
   | { kind: 'failed'; errors: string[]; failureCode: string }
   | { kind: 'aborted'; reason: AbortReason };
 
-/** How a chat session ended: like a task, or by closing its input after the idle timeout. */
+/**
+ * How a chat session ended: like a task, or by closing its input after the idle timeout. An idle
+ * end carries the spend and turn count of the last SDK result seen in this runner life, and
+ * neither when no turn ended.
+ */
 export type SessionEnd =
-  WorkOutcome | { kind: 'idle'; sessionId: string | undefined };
+  | WorkOutcome
+  | {
+      kind: 'idle';
+      sessionId: string | undefined;
+      costUsd?: number | undefined;
+      numTurns?: number | undefined;
+    };

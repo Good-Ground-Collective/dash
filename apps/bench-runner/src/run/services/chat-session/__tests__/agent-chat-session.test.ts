@@ -253,7 +253,7 @@ describe('AgentChatSession idle exit and resume', () => {
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle());
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1', 'failed'));
   });
 });
 
@@ -323,6 +323,8 @@ describe('AgentChatSession resume', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('earlier-session'));
+    expect(harness.stdoutLines.at(-1)).toBe(
+      chat.idle('earlier-session', 'none'),
+    );
   });
 });

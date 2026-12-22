@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
+import type { TurnEndLine } from '#src/protocol/contracts/chat/turn-end-line.schema.ts';
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
 import type { AgentQueryHandle } from '#src/run/definitions/agent-query/agent-query.ts';
 import type { SessionEnd } from '#src/run/definitions/work-outcome/work-outcome.ts';
@@ -47,6 +48,7 @@ export class AgentChatSession implements ChatSession {
   private idleTimer: NodeJS.Timeout | null = null;
   private idleFired = false;
   private readonly turn = new ChatTurnState();
+  private spend: Pick<TurnEndLine, 'costUsd' | 'numTurns'> = {};
 
   constructor(props: z.input<typeof agentChatSessionPropsSchema>) {
     this.props = agentChatSessionPropsSchema.parse(props);
@@ -114,7 +116,7 @@ export class AgentChatSession implements ChatSession {
         sessionId = this.play(message) ?? sessionId;
       }
       return this.idleFired
-        ? { kind: 'idle', sessionId }
+        ? { kind: 'idle', sessionId, ...this.spend }
         : { kind: 'finished', summary: null, artifact: null };
     } catch (error) {
       if (abort.reason !== null) {
@@ -124,7 +126,7 @@ export class AgentChatSession implements ChatSession {
         this.props.writer.diagnostic(
           `Session closed after an interrupt: ${String(error)}`,
         );
-        return { kind: 'idle', sessionId };
+        return { kind: 'idle', sessionId, ...this.spend };
       }
       throw error;
     } finally {
@@ -162,6 +164,7 @@ export class AgentChatSession implements ChatSession {
     }
     this.coalescer.discard();
     writer.write(turnEnd);
+    this.spend = { costUsd: turnEnd.costUsd, numTurns: turnEnd.numTurns };
     this.turn.turnEnded({ interrupted: turnEnd.outcome === 'interrupted' });
     if (!this.props.queue.hasUnread()) {
       this.startIdleTimer();

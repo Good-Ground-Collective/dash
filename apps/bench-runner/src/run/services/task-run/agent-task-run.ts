@@ -48,7 +48,9 @@ export class AgentTaskRun implements TaskRun {
     });
 
     const abort = new RunAbort();
-    abort.startTimer(this.timeAllowed(start));
+    if (start.kind !== 'chat') {
+      abort.startTimer(this.timeAllowed(start));
+    }
     this.chat = start.kind === 'chat' ? this.chatSession(start) : null;
     void this.listenToStdin(abort);
 
@@ -62,6 +64,8 @@ export class AgentTaskRun implements TaskRun {
         type: 'idle',
         sessionId:
           outcome.sessionId ?? facts.sessionId ?? start.resumeSessionId,
+        costUsd: outcome.costUsd,
+        numTurns: outcome.numTurns,
       });
       this.props.reader.close();
       return exitCodes.done;
@@ -95,7 +99,7 @@ export class AgentTaskRun implements TaskRun {
     return parsed.data;
   }
 
-  /** The time the run may take. A chat session is capped by the start line's `timeLimitMs` and `deadline` too, and reaching the cap ends it with an aborted `result` rather than `idle`. */
+  /** The time a research run may take, from the start line's `timeLimitMs` and `deadline`. Chats are not capped by it: the daemon ends a chat on its silence limit and the runner ends it on its idle timeout. */
   private timeAllowed(start: StartLine): number {
     return Math.min(start.timeLimitMs, Date.parse(start.deadline) - Date.now());
   }

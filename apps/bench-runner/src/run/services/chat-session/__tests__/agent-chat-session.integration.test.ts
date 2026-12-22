@@ -175,7 +175,7 @@ describe('AgentChatSession interrupt after read-ahead', () => {
       chat.turnEnd('completed'),
       JSON.stringify({ type: 'text.delta', text: 'Working' }),
       chat.turnEnd('interrupted'),
-      chat.idle(),
+      chat.idle('session-1', 'failed'),
     ]);
   });
 });
@@ -322,6 +322,6 @@ describe('AgentChatSession init on resume', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1'));
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1', 'none'));
   });
 });
