@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MessageDefinition } from '#src/envelope/message-definition.js';
+import { agentQuestionActions } from '#src/messages/agent/agent-question-actions.js';
 import {
   harnessName,
   identifier,
@@ -55,7 +56,7 @@ const optionLabel = z.string().min(1).max(200);
 /** What an agent writes to its mailbox outbox when it needs a person, in `AskUserQuestion` shape. */
 export const agentQuestion = new MessageDefinition({
   kind: 'agent.question',
-  version: '1.3',
+  version: '1.4',
   payload: z.object({
     sessionId: identifier.describe(
       "The harness session. A subagent carries its parent's session ID.",
@@ -84,6 +85,11 @@ export const agentQuestion = new MessageDefinition({
       .optional()
       .describe(
         'The artifacts the question is about, by reference. Each is sent before or in the same batch as the question; consumers check this.',
+      ),
+    actions: agentQuestionActions
+      .optional()
+      .describe(
+        'Pages the person is asked to visit before answering, shown as buttons above the options. A reader that does not know this field ignores it.',
       ),
     to: z
       .string()

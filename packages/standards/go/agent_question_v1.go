@@ -26,6 +26,10 @@ type AgentQuestionV1 struct {
 }
 
 type AgentQuestionV1Payload struct {
+	// Pages the person is asked to visit before answering, shown as buttons above the
+	// options. A reader that does not know this field ignores it.
+	Actions []AgentQuestionV1PayloadActionsElem `json:"actions,omitempty,omitzero"`
+
 	// Set only for a subagent, so readers can roll it up under its parent session.
 	AgentID *string `json:"agentId,omitempty,omitzero"`
 
@@ -67,6 +71,55 @@ type AgentQuestionV1Payload struct {
 
 	// The ID of the harness tool call this question mirrors, when it mirrors one.
 	ToolUseID *string `json:"toolUseId,omitempty,omitzero"`
+}
+
+type AgentQuestionV1PayloadActionsElem struct {
+	// What the person does there, as a short button label, such as "Open thread on
+	// #1085".
+	Label string `json:"label"`
+
+	// An absolute `https` URL, opened in a new tab. It only opens a page and never
+	// answers the question.
+	URL string `json:"url"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AgentQuestionV1PayloadActionsElem) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictAgentQuestionV1PayloadActionsElem, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["label"]; raw != nil && !ok {
+		return fmt.Errorf("field label in AgentQuestionV1PayloadActionsElem: required")
+	}
+	if _, ok := raw["url"]; raw != nil && !ok {
+		return fmt.Errorf("field url in AgentQuestionV1PayloadActionsElem: required")
+	}
+	type Plain AgentQuestionV1PayloadActionsElem
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Label)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "label", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Label)) > 60 {
+		return fmt.Errorf("field %s length: must be <= %d", "label", 60)
+	}
+	if matched, _ := regexp.MatchString(`^https:\/\/[!-~]+$`, string(plain.URL)); !matched {
+		return fmt.Errorf("field %s pattern match: must match %s", "URL", `^https:\/\/[!-~]+$`)
+	}
+	if utf8.RuneCountInString(string(plain.URL)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
+	}
+	if utf8.RuneCountInString(string(plain.URL)) > 2048 {
+		return fmt.Errorf("field %s length: must be <= %d", "url", 2048)
+	}
+	*j = AgentQuestionV1PayloadActionsElem(plain)
+	return nil
 }
 
 type AgentQuestionV1PayloadArtifactsElem struct {
@@ -452,6 +505,12 @@ func (j *AgentQuestionV1Payload) UnmarshalJSON(value []byte) error {
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
+	}
+	if plain.Actions != nil && len(plain.Actions) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "actions", 1)
+	}
+	if len(plain.Actions) > 4 {
+		return fmt.Errorf("field %s length: must be <= %d", "actions", 4)
 	}
 	if plain.AgentID != nil && utf8.RuneCountInString(string(*plain.AgentID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "agentId", 1)

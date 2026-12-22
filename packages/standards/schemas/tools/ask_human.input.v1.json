@@ -1,6 +1,31 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "actions": {
+      "description": "Pages the person is asked to visit before answering, shown as buttons above the options. A reader that does not know this field ignores it.",
+      "items": {
+        "properties": {
+          "label": {
+            "description": "What the person does there, as a short button label, such as \"Open thread on #1085\".",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "An absolute `https` URL, opened in a new tab. It only opens a page and never answers the question.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^https:\\/\\/[!-~]+$",
+            "type": "string"
+          }
+        },
+        "required": ["label", "url"],
+        "type": "object"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "type": "array"
+    },
     "artifacts": {
       "description": "The artifacts the question is about, by reference. Each is sent before or in the same batch as the question; consumers check this.",
       "items": {

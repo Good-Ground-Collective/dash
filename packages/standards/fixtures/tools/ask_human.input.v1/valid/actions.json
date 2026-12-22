@@ -1,0 +1,24 @@
+{
+  "context": "Choosing the settings layout.",
+  "questions": [
+    {
+      "question": "Which layout?",
+      "header": "Layout",
+      "options": [
+        {
+          "label": "Tabs"
+        },
+        {
+          "label": "Sidebar"
+        }
+      ]
+    }
+  ],
+  "blocking": true,
+  "actions": [
+    {
+      "label": "Open thread on #1085",
+      "url": "https://github.com/o/r/pull/1#discussion_r1"
+    }
+  ]
+}
