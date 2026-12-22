@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Keeps Blacksmith macOS minutes for the iOS app build: scans every *.yml and
 # *.yaml in a workflows directory and fails when a file other than ios.yml
-# mentions a blacksmith- label, when ios.yml mentions any blacksmith- label but
-# blacksmith-6vcpu-macos-26, or when a runs-on value in ios.yml (inline, flow,
-# or the indented lines of a block or list) contains an expression. Labels are
-# matched case-insensitively, as GitHub does. Failures print as GitHub ::error annotations on stderr. Exits 0
-# when the directory is clean (a missing ios.yml is fine), 1 on a violation,
-# and 2 on a usage error.
+# mentions a blacksmith- label, when ios.yml mentions any blacksmith- label
+# but blacksmith-6vcpu-macos-26, or when a runs-on value in ios.yml (inline,
+# flow, or the indented lines of a block or list) contains an expression.
+# Labels are matched case-insensitively, as GitHub does.
+# Failures print as GitHub ::error annotations on stderr. Exits 0 when the
+# directory is clean (a missing ios.yml is fine), 1 on a violation, and 2 on a
+# usage error.
 # Usage: bin/check-runner-labels [workflows-dir]
 set -euo pipefail
 
