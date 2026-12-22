@@ -1,0 +1,159 @@
+import { ApnsError, type ApnsClient, Notification } from 'apns2';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { PushNotification } from '#src/push/contracts/push-notification.ts';
+import { notificationTimeToLiveSeconds } from '#src/push/definitions/push-limits/push-limits.ts';
+import { PushDeliveryFailedError } from '#src/push/errors.ts';
+import { ClientApnsSender } from '#src/push/services/push-sender/apns-sender.ts';
+
+class FakeApnsClient implements Pick<ApnsClient, 'send'> {
+  readonly sent: Notification[] = [];
+  failure: Error | null = null;
+
+  async send(notification: Notification) {
+    this.sent.push(notification);
+    if (this.failure !== null) {
+      throw this.failure;
+    }
+    return { notification, statusCode: 200 as const, headers: {} };
+  }
+}
+
+class Refused {
+  static with(statusCode: number, reason: string): ApnsError {
+    return new ApnsError({
+      statusCode,
+      notification: new Notification('a'.repeat(64)),
+      response: { reason, timestamp: Date.now() },
+    });
+  }
+}
+
+const bundleId = 'studio.doublel.dash';
+const apnsToken = 'b'.repeat(64);
+const notification: PushNotification = {
+  title: 'Planner',
+  body: 'Ship it?',
+  url: 'https://dash.doublel.studio/needs-you/1',
+};
+
+let sandbox: FakeApnsClient;
+let production: FakeApnsClient;
+let sender: ClientApnsSender;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+  sandbox = new FakeApnsClient();
+  production = new FakeApnsClient();
+  sender = new ClientApnsSender({
+    clients: { sandbox, production },
+    bundleId,
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('ClientApnsSender routing', () => {
+  it('sends a sandbox registration through the sandbox client', async () => {
+    const outcome = await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification,
+    });
+
+    expect(outcome).toBe('delivered');
+    expect(sandbox.sent).toHaveLength(1);
+    expect(production.sent).toHaveLength(0);
+  });
+
+  it('sends a production registration through the production client', async () => {
+    await sender.send({
+      registration: { apnsToken, environment: 'production' },
+      notification,
+    });
+
+    expect(production.sent).toHaveLength(1);
+    expect(sandbox.sent).toHaveLength(0);
+  });
+
+  it('sends an alert to the device with the app as topic and a link to open', async () => {
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification,
+    });
+
+    const [sent] = sandbox.sent;
+    expect(sent?.deviceToken).toBe(apnsToken);
+    expect(sent?.options.topic).toBe(bundleId);
+    expect(sent?.pushType).toBe('alert');
+    expect(sent?.buildApnsOptions()).toMatchObject({
+      aps: { alert: { title: 'Planner', body: 'Ship it?' } },
+      url: notification.url,
+    });
+  });
+});
+
+describe('ClientApnsSender notification', () => {
+  it('expires the notification after the time to live', async () => {
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification,
+    });
+
+    expect(sandbox.sent[0]?.options.expiration).toBe(
+      Date.parse('2026-01-01T00:00:00Z') / 1000 + notificationTimeToLiveSeconds,
+    );
+  });
+
+  it('marks the notification mutable only when it has an image', async () => {
+    const image = 'https://dash.doublel.studio/thumb.png';
+
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification,
+    });
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification: { ...notification, image },
+    });
+
+    expect(sandbox.sent[0]?.options.mutableContent).toBe(false);
+    expect(sandbox.sent[1]?.options.mutableContent).toBe(true);
+    expect(sandbox.sent[1]?.buildApnsOptions()).toMatchObject({ image });
+  });
+
+  it('reads a 410 as the device being gone', async () => {
+    sandbox.failure = Refused.with(410, 'Unregistered');
+
+    await expect(
+      sender.send({
+        registration: { apnsToken, environment: 'sandbox' },
+        notification,
+      }),
+    ).resolves.toBe('gone');
+  });
+
+  it('reads a refusal that a retry cannot change as refused', async () => {
+    production.failure = Refused.with(400, 'BadTopic');
+
+    await expect(
+      sender.send({
+        registration: { apnsToken, environment: 'production' },
+        notification,
+      }),
+    ).resolves.toBe('refused');
+  });
+
+  it('throws a failure to try again on a 503', async () => {
+    sandbox.failure = Refused.with(503, 'ServiceUnavailable');
+
+    await expect(
+      sender.send({
+        registration: { apnsToken, environment: 'sandbox' },
+        notification,
+      }),
+    ).rejects.toBeInstanceOf(PushDeliveryFailedError);
+  });
+});
