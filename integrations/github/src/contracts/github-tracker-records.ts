@@ -8,6 +8,7 @@ import {
   type WorkItemStage,
 } from '@dash/integrations-core';
 
+import { GithubLifecycleStatus } from '#src/contracts/github-ticket-status/github-lifecycle-status.ts';
 import type {
   GithubEpicIssue,
   GithubEpicItem,
@@ -98,11 +99,14 @@ export class GithubTrackerRecords {
   }): Ticket {
     const { node, detail } = props;
     const projectItems = detail.projectItems;
-    const projectStatus =
-      (
-        projectItems.find(({ projectId }) => projectId === props.projectId) ??
-        projectItems[0]
-      )?.name ?? null;
+    const projectStatus = GithubLifecycleStatus.furthest({
+      projectStatus:
+        (
+          projectItems.find(({ projectId }) => projectId === props.projectId) ??
+          projectItems[0]
+        )?.name ?? null,
+      statusLabels: detail.labels.statusLabels,
+    });
     return {
       provider: 'github',
       externalId: node.id,
