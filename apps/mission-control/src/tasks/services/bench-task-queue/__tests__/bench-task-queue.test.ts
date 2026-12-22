@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
-import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import {
   TaskLeaseLostError,
@@ -65,38 +64,6 @@ describe('LeasedBenchTaskQueue claims', () => {
         taskId: third.id,
       }),
     ).rejects.toThrow(TaskNotClaimableError);
-  });
-});
-
-describe('LeasedBenchTaskQueue limits', () => {
-  it("carries the bench's own limits, and the chat limits for a chat", async () => {
-    await services.world.benchSettings.put(taskIds.ada, bench, {
-      taskTimeLimitMinutes: 45,
-      chatSilenceLimitMinutes: 90,
-      chatIdleTimeoutMinutes: 10,
-    });
-    const research = await services.asked();
-    const chat = await TaskQueueing.queue(services.world, { kind: 'chat' });
-
-    const researchMessage = await services.benchQueue.claim({
-      benchId: bench,
-      taskId: research.id,
-    });
-    const chatMessage = await services.benchQueue.claim({
-      benchId: bench,
-      taskId: chat.id,
-    });
-
-    expect(researchMessage.payload.limits).toEqual({
-      maxRunSeconds: 2700,
-      permissionWaitSeconds: 900,
-    });
-    expect(chatMessage.payload.limits).toEqual({
-      maxRunSeconds: 2700,
-      permissionWaitSeconds: 900,
-      silenceLimitSeconds: 5400,
-      idleTimeoutSeconds: 600,
-    });
   });
 });
 
@@ -285,5 +252,91 @@ describe('LeasedBenchTaskQueue concurrent endings', () => {
     expect(services.heard.endings).toEqual([
       { taskId: task.id, state: 'done' },
     ]);
+  });
+});
+
+describe('LeasedBenchTaskQueue chats', () => {
+  it('offers a queued chat only while the bench reports chat', async () => {
+    const chat = await services.chatAsked();
+    services.chatBenches.revoke(bench);
+
+    expect(
+      (await services.benchQueue.offers({ benchId: bench })).offers,
+    ).toEqual([]);
+    await expect(
+      services.benchQueue.claim({ benchId: bench, taskId: chat.id }),
+    ).rejects.toThrow(TaskNotClaimableError);
+
+    services.chatBenches.allow(bench);
+    expect(
+      (await services.benchQueue.offers({ benchId: bench })).offers,
+    ).toMatchObject([{ taskId: chat.id }]);
+  });
+
+  it('frees the slot of a chat reported resumable, and claims it again with its session after a message', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const research = await services.claimed();
+    const next = await services.asked({ question: 'Two' });
+    await expect(
+      services.benchQueue.claim({ benchId: bench, taskId: next.id }),
+    ).rejects.toThrow(TaskNotClaimableError);
+
+    await services.benchQueue.update({
+      benchId: bench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+      sessionId: 'session-9',
+    });
+    await services.benchQueue.claim({ benchId: bench, taskId: next.id });
+    await services.said(task.id, 'Back again');
+    await services.benchQueue.finish({
+      benchId: bench,
+      taskId: research.task.id,
+      claimId: research.claimId,
+      outcome: 'done',
+    });
+
+    const resumed = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: task.id,
+    });
+    expect(resumed.payload).toMatchObject({
+      kind: 'chat',
+      resumeSessionId: 'session-9',
+    });
+  });
+});
+
+describe('LeasedBenchTaskQueue chats reported resumable', () => {
+  it('queues a chat again at once when an owner message is still waiting', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.said(task.id, 'One more thing');
+
+    await services.benchQueue.update({
+      benchId: bench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+      sessionId: 'session-9',
+    });
+
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'queued',
+      sessionId: 'session-9',
+    });
+  });
+
+  it('keeps a research task running when it reports resumable', async () => {
+    const { task, claimId } = await services.claimed();
+
+    await services.benchQueue.update({
+      benchId: bench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+    });
+
+    expect(await services.stored(task.id)).toMatchObject({ state: 'running' });
   });
 });

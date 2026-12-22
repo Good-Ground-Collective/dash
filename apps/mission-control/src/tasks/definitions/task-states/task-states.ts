@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
-/** Where a research task stands. "Waiting for a bench" is not a state: it is a `queued` task whose bench is offline. */
+/** Where a task stands. "Waiting for a bench" is not a state: it is a `queued` task whose bench is offline. `resumable` is a chat whose runner has exited: no bench holds it, and the owner's next message queues it again. */
 export const taskStates = [
   'queued',
   'running',
   'waiting_on_you',
+  'resumable',
   'done',
   'failed',
   'cancelled',
@@ -19,12 +20,19 @@ export const openTaskStates = [
   'queued',
   'running',
   'waiting_on_you',
+  'resumable',
 ] as const satisfies readonly TaskState[];
 
 /** The states in which a bench holds the task and takes one of its slots, so a task waiting on a prompt still counts. */
 export const heldTaskStates = [
   'running',
   'waiting_on_you',
+] as const satisfies readonly TaskState[];
+
+/** The open states in which no bench holds the task, so the owner may cancel it at once. */
+export const unheldTaskStates = [
+  'queued',
+  'resumable',
 ] as const satisfies readonly TaskState[];
 
 /** How a bench ends a task it held. */
@@ -68,3 +76,10 @@ export const taskFailureReasons = [
 ] as const;
 
 export type TaskFailureReason = (typeof taskFailureReasons)[number];
+
+/** What a task is: a question a bench researches alone, or a conversation the owner keeps having with a bench's agent. */
+export const taskKinds = ['research', 'chat'] as const;
+
+export const taskKindSchema = z.enum(taskKinds);
+
+export type TaskKind = z.infer<typeof taskKindSchema>;

@@ -36,6 +36,11 @@ export interface AgentQuestionRepository {
   listOpenForNeedsYouItem(
     needsYouItemId: string,
   ): Promise<AgentQuestionRecord[]>;
+  /** The open questions the principal's session asked, newest first. */
+  listOpenForSession(props: {
+    principalId: string;
+    sessionId: string;
+  }): Promise<AgentQuestionRecord[]>;
   /** The question, or `null` when it does not exist or the principal did not ask it. */
   findForPrincipal(
     id: string,

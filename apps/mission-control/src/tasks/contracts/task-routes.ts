@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { taskBenchLimitsSchema } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
 import {
+  taskKindSchema,
   taskOriginSchema,
   taskStateSchema,
   threadScopeKindSchema,
@@ -24,6 +25,11 @@ export const followUpTaskBodySchema = z.object({
 });
 
 export const createTaskBodySchema = followUpTaskBodySchema.extend({
+  kind: taskKindSchema
+    .default('research')
+    .describe(
+      '`research` queues a question for a bench to answer alone. `chat` starts a conversation whose first message is `question`, on a bench whose daemon reports chat.',
+    ),
   objectiveId: z
     .string()
     .min(1)

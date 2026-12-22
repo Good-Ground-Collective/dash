@@ -680,6 +680,13 @@
       "when": 1797915595427,
       "tag": "0097_task_bench_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797916657921,
+      "tag": "0098_task_chat",
+      "breakpoints": true
     }
   ]
 }

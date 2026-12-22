@@ -51,6 +51,7 @@ export class TaskSweepOnDbos {
     const workflows = new DbosTaskSweepWorkflows({
       sweep: new EndingTaskSweep({
         tasks: store.tasks,
+        chatTasks: store.chatTasks,
         principals: new TaskBenchPrincipals(),
         announcements: new ThreadedTaskAnnouncements({
           threads: store.threads,

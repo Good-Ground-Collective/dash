@@ -13,14 +13,14 @@ type BenchFinish = Omit<TaskFinishProps, 'now'>;
 
 /** What the bench's `task.update` and `task.result` messages mean for the queue. */
 export class BenchTaskMessages {
-  /** `waiting-on-you` is the only state that waits; `starting`, `running` and any newer state keep the task running while they renew its lease. */
+  /** `waiting-on-you` waits. `resumable` releases a chat, so the bench must store its last lines and acknowledge its messages before reporting it: once the claim is released, both are refused with `TASK_LEASE_LOST`. `starting`, `running` and any newer state keep the task running while they renew its lease. */
   static update(props: { benchId: string; message: TaskUpdate }): BenchUpdate {
     const { payload } = props.message;
     const update: BenchUpdate = {
       benchId: props.benchId,
       taskId: payload.taskId,
       claimId: payload.claimId,
-      state: payload.state === 'waiting-on-you' ? 'waiting_on_you' : 'running',
+      state: BenchTaskMessages.stateOf(payload.state),
     };
     if (payload.sessionId !== undefined) {
       update.sessionId = payload.sessionId;
@@ -72,5 +72,12 @@ export class BenchTaskMessages {
     }
 
     return finish;
+  }
+
+  private static stateOf(reported: string): BenchUpdate['state'] {
+    if (reported === 'waiting-on-you') {
+      return 'waiting_on_you';
+    }
+    return reported === 'resumable' ? 'resumable' : 'running';
   }
 }

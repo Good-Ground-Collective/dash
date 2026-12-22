@@ -36,10 +36,10 @@ export class TaskQueueing {
   ): Promise<Task> {
     const benchId = props.benchId ?? taskIds.deskBench;
     const queued = await TaskQueueing.queue(world, {
+      kind: props.kind ?? 'research',
       benchId,
       ownerUserId: props.ownerUserId ?? taskIds.ada,
       queuedAt: props.queuedAt ?? props.now,
-      kind: props.kind ?? 'research',
     });
     const result = await world.tasks.claim({
       benchId,

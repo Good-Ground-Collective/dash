@@ -10,7 +10,7 @@ import type { EarlierTurn } from '#src/tasks/services/bench-task-queue/earlier-t
 
 export type TaskAssignedMessage = z.infer<typeof taskAssigned.schema>;
 
-/** What a bench is told when it claims a task, with the limits of its own bench in seconds. */
+/** What a bench is told when it claims a task, with the limits of its own bench in seconds. A chat claimed again carries the session its earlier runner left, so the bench resumes it. */
 export class TaskAssignment {
   /**
    * The `task.assigned` message for a task just claimed, checked against the standards schema. Rejects with `TaskLeaseLostError` for a task that holds no claim.
@@ -57,6 +57,8 @@ export class TaskAssignment {
             : undefined,
         },
         queuedAt: task.queuedAt.toISOString(),
+        resumeSessionId:
+          task.kind === 'chat' ? (task.sessionId ?? undefined) : undefined,
       },
     });
   }

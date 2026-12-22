@@ -3,13 +3,19 @@ import { z } from 'zod';
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
 import {
+  type TaskKind,
+  unheldTaskStates,
+} from '#src/tasks/definitions/task-states/task-states.ts';
+import {
   TaskAlreadyEndedError,
+  TaskBenchCannotChatError,
   TaskNotFoundError,
   TaskNotRetryableError,
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -20,14 +26,16 @@ const ownedTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
   objectives: z.custom<ObjectiveLinks>(),
+  chatSupport: z.custom<BenchChatSupport>(),
 });
 
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench the person does not own and with `TaskNoBenchError` when there is no bench to use. */
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench the person does not own, with `TaskNoBenchError` when there is no bench to use, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
   create(props: {
     ownerUserId: string;
+    kind?: TaskKind | undefined;
     question: string;
     benchId?: string | undefined;
     objectiveId?: string | undefined;
@@ -45,7 +53,7 @@ export interface TaskQueue {
     taskId: string;
     benchId?: string | undefined;
   }): Promise<Task>;
-  /** Cancels a `queued` task at once. A `running` or `waiting_on_you` task is asked to stop: its bench hears so on its next renewal. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskAlreadyEndedError` for one that ended. */
+  /** Cancels a `queued` task, or a `resumable` chat, at once. A `running` or `waiting_on_you` task is asked to stop: its bench hears so on its next renewal. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskAlreadyEndedError` for one that ended. */
   cancel(props: { ownerUserId: string; taskId: string }): Promise<Task>;
   /** Closes the person's thread as answered. Rejects with `ThreadNotFoundError` for a thread that is not the person's. */
   markAnswered(props: {
@@ -61,6 +69,7 @@ export class OwnedTaskQueue implements TaskQueue {
   private readonly tasks: TaskRepository;
   private readonly announcements: TaskAnnouncements;
   private readonly objectives: ObjectiveLinks;
+  private readonly chatSupport: BenchChatSupport;
 
   constructor(props: z.input<typeof ownedTaskQueuePropsSchema>) {
     const parsed = ownedTaskQueuePropsSchema.parse(props);
@@ -69,10 +78,12 @@ export class OwnedTaskQueue implements TaskQueue {
     this.tasks = parsed.tasks;
     this.announcements = parsed.announcements;
     this.objectives = parsed.objectives;
+    this.chatSupport = parsed.chatSupport;
   }
 
   async create(props: {
     ownerUserId: string;
+    kind?: TaskKind | undefined;
     question: string;
     benchId?: string | undefined;
     objectiveId?: string | undefined;
@@ -86,6 +97,13 @@ export class OwnedTaskQueue implements TaskQueue {
             objectiveId: props.objectiveId,
           });
     const bench = await this.benches.choose(props);
+    const kind = props.kind ?? 'research';
+    if (
+      kind === 'chat' &&
+      !(await this.chatSupport.supports({ benchId: bench.id }))
+    ) {
+      throw new TaskBenchCannotChatError({ benchId: bench.id });
+    }
     const now = new Date();
 
     const thread = await this.threads.insert({
@@ -106,7 +124,7 @@ export class OwnedTaskQueue implements TaskQueue {
       ownerUserId: props.ownerUserId,
       benchId: bench.id,
       benchName: bench.name,
-      kind: 'research',
+      kind,
       question,
       repository: objective?.repository ?? null,
       links: objective?.links ?? {},
@@ -196,8 +214,9 @@ export class OwnedTaskQueue implements TaskQueue {
 
     const now = new Date();
     const request = { ownerUserId: props.ownerUserId, taskId: task.id, now };
-    const cancelled =
-      task.state === 'queued' ? await this.tasks.cancelQueued(request) : null;
+    const cancelled = unheldTaskStates.some((state) => state === task.state)
+      ? await this.tasks.cancelQueued(request)
+      : null;
     if (cancelled !== null) {
       await this.announcements.announce({ task: cancelled, now });
       return cancelled;

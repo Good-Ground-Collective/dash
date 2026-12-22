@@ -1,0 +1,75 @@
+import { randomUUID } from 'node:crypto';
+
+import { z } from 'zod';
+
+import type {
+  ChatMessage,
+  TranscriptEntry,
+} from '#src/tasks/contracts/task-transcript.ts';
+import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
+import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+
+const inMemoryTaskChatMessagesPropsSchema = z.object({
+  stored: z.custom<ChatMessage[]>((value) => Array.isArray(value)),
+  transcript: z.instanceof(InMemoryTaskTranscript),
+});
+
+/** Chat messages held in memory, pending until acknowledged as the Postgres repository keeps them. */
+export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
+  private readonly stored: ChatMessage[];
+  private readonly transcript: InMemoryTaskTranscript;
+
+  constructor(props: z.input<typeof inMemoryTaskChatMessagesPropsSchema>) {
+    const parsed = inMemoryTaskChatMessagesPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.transcript = parsed.transcript;
+  }
+
+  async recordOwnerMessage(props: {
+    taskId: string;
+    text: string;
+    imageIds: string[];
+    now: Date;
+  }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
+    const entry = this.transcript.appendOwner(props);
+    const message: ChatMessage = {
+      id: randomUUID(),
+      taskId: props.taskId,
+      seq: entry.seq,
+      text: props.text,
+      imageIds: [...props.imageIds],
+      createdAt: props.now,
+      ackedAt: null,
+    };
+    this.stored.push(message);
+    return { entry, message: structuredClone(message) };
+  }
+
+  async pending(taskId: string): Promise<ChatMessage[]> {
+    return this.stored
+      .filter(
+        (message) => message.taskId === taskId && message.ackedAt === null,
+      )
+      .toSorted((left, right) => left.seq - right.seq)
+      .map((message) => structuredClone(message));
+  }
+
+  async acknowledge(props: {
+    taskId: string;
+    ids: readonly string[];
+    now: Date;
+  }): Promise<number> {
+    let acknowledged = 0;
+    for (const message of this.stored) {
+      if (
+        message.taskId === props.taskId &&
+        message.ackedAt === null &&
+        props.ids.includes(message.id)
+      ) {
+        message.ackedAt = props.now;
+        acknowledged += 1;
+      }
+    }
+    return acknowledged;
+  }
+}

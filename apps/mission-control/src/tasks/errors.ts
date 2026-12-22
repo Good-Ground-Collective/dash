@@ -4,7 +4,12 @@ export class TaskStoreWriteError extends Error {
 
   constructor(props: {
     record:
-      'task' | 'research thread' | 'task settings' | 'task bench settings';
+      | 'task'
+      | 'research thread'
+      | 'task settings'
+      | 'task bench settings'
+      | 'transcript entry'
+      | 'chat message';
   }) {
     super(`Storing the ${props.record} returned no row.`);
   }
@@ -139,5 +144,27 @@ export class TasksSignInRequiredError extends Error {
 
   constructor() {
     super('Sign in to Dash as a person to use tasks.');
+  }
+}
+
+/** A chat was started on a bench whose daemon does not report chat support. Fastify answers with `statusCode` and `code`. */
+export class TaskBenchCannotChatError extends Error {
+  override name = 'TaskBenchCannotChatError';
+  readonly statusCode = 422;
+  readonly code = 'TASK_BENCH_CANNOT_CHAT';
+
+  constructor(props: { benchId: string }) {
+    super(`Bench “${props.benchId}” does not run chats yet.`);
+  }
+}
+
+/** A chat call was made on a task that is not a chat. Fastify answers with `statusCode` and `code`. */
+export class TaskNotChatError extends Error {
+  override name = 'TaskNotChatError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_NOT_CHAT';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” is not a chat.`);
   }
 }

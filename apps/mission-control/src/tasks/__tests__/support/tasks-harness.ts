@@ -6,7 +6,6 @@ import {
 } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
 import { BenchFixtures } from '#src/benches/__tests__/support/bench-fixtures.ts';
-import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import type { BenchInfoPayload } from '#src/benches/contracts/bench-state.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
@@ -15,20 +14,10 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
+import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
-import { TasksModule } from '#src/tasks/module.ts';
-import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
-import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
-import { StoredOwnedTaskSettings } from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
-import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
-import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
-import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
-import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
-import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
-import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
 /** The status code and JSON body of an answer from Mission Control; `body` is `null` when it had none. */
 export interface TasksHttpAnswer {
@@ -40,6 +29,7 @@ const tasksHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   world: z.instanceof(InMemoryTaskWorld),
   records: z.instanceof(InMemoryBenchRecords),
+  questions: z.instanceof(InMemoryAgentQuestions),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   liveEvents: z.instanceof(InProcessLiveEvents),
@@ -53,6 +43,8 @@ export class TasksHarness {
   readonly accounts: ServiceAccountHarness;
   readonly world: InMemoryTaskWorld;
   readonly records: InMemoryBenchRecords;
+  /** The questions agents asked, as the chat view reads them. */
+  readonly questions: InMemoryAgentQuestions;
   readonly published: LiveEvent[];
   readonly liveEvents: InProcessLiveEvents;
   readonly app: ZodFastifyInstance;
@@ -65,6 +57,7 @@ export class TasksHarness {
     this.accounts = parsed.accounts;
     this.world = parsed.world;
     this.records = parsed.records;
+    this.questions = parsed.questions;
     this.benchOwners = parsed.benchOwners;
     this.published = parsed.published;
     this.liveEvents = parsed.liveEvents;
@@ -129,6 +122,14 @@ export class TasksHarness {
       change: {
         info: { ...BenchFixtures.info().payload, ...props.payload },
       },
+    });
+  }
+
+  /** Records that the bench's daemon reported just now and can run chats. */
+  async reportChat(benchPrincipalId: string): Promise<void> {
+    await this.report({
+      benchPrincipalId,
+      payload: { tasks: { ready: true, chat: true } },
     });
   }
 
@@ -229,35 +230,16 @@ export class TasksHarness {
     const benchOwners = new Map<string, string>();
     const world = new InMemoryTaskWorld({ benchOwners });
     const records = new InMemoryBenchRecords();
+    const questions = new InMemoryAgentQuestions();
     const published: LiveEvent[] = [];
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
 
-    const { threads, tasks } = world;
-    const changes = new ListenedTaskChanges();
-    const announcements = new ThreadedTaskAnnouncements({ threads, changes });
-    const tasksModule = new TasksModule({
-      authentication: accounts.auth.agentAuthentication,
-      settings: TasksHarness.settingsOf({ accounts, world }),
-      queue: TasksHarness.queueOf({ accounts, world, announcements }),
-      benchQueue: new LeasedBenchTaskQueue({
-        tasks,
-        benchSettings: world.benchSettings,
-        announcements,
-      }),
-      sweep: new EndingTaskSweep({
-        tasks,
-        principals: accounts.repository,
-        announcements,
-      }),
-      changes,
-      threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
-      benchPicker: new OwnerTaskBenchPicker({
-        principals: accounts.repository,
-        states: records,
-        configs: new InMemoryBenchConfigs(),
-      }),
-      identity: accounts.auth.identity,
+    const tasksModule = TasksModuleWiring.over({
+      accounts,
+      world,
+      records,
+      questions,
       liveEvents,
     });
 
@@ -273,49 +255,13 @@ export class TasksHarness {
       accounts,
       world,
       records,
+      questions,
       benchOwners,
       published,
       liveEvents,
       app,
       cookie: await accounts.signIn(),
       otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
-    });
-  }
-
-  private static settingsOf(props: {
-    accounts: ServiceAccountHarness;
-    world: InMemoryTaskWorld;
-  }): StoredOwnedTaskSettings {
-    const { accounts, world } = props;
-    return new StoredOwnedTaskSettings({
-      benches: new PrincipalOwnedTaskBenches({
-        principals: accounts.repository,
-        settings: world.settings,
-      }),
-      settings: world.settings,
-      benchSettings: world.benchSettings,
-    });
-  }
-
-  private static queueOf(props: {
-    accounts: ServiceAccountHarness;
-    world: InMemoryTaskWorld;
-    announcements: ThreadedTaskAnnouncements;
-  }): OwnedTaskQueue {
-    const { accounts, announcements } = props;
-    return new OwnedTaskQueue({
-      benches: new PrincipalOwnedTaskBenches({
-        principals: accounts.repository,
-        settings: props.world.settings,
-      }),
-      threads: props.world.threads,
-      tasks: props.world.tasks,
-      announcements,
-      objectives: new StoredObjectiveLinks({
-        objectives: new InMemoryObjectiveLinks({
-          visibleTo: () => accounts.personIdOf({ email: 'ada@example.com' }),
-        }),
-      }),
     });
   }
 }

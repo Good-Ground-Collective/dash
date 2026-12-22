@@ -10,6 +10,7 @@ import type {
 } from '#src/tasks/contracts/task.ts';
 import type {
   TaskCancelProps,
+  TaskClaimProps,
   TaskClaimResult,
   TaskFinishProps,
   TaskFinishResult,
@@ -75,6 +76,8 @@ export class InMemoryTasks implements TaskRepository {
       startedAt: null,
       endedAt: null,
       cancelRequestedAt: null,
+      interruptRequestedAt: null,
+      resumableAt: null,
       sessionId: null,
       questionId: null,
       resultArtifactId: null,
@@ -125,9 +128,13 @@ export class InMemoryTasks implements TaskRepository {
     return done.at(-1) ?? null;
   }
 
-  async offers(benchId: string, limit: number): Promise<Task[]> {
+  async offers(
+    benchId: string,
+    limit: number,
+    options: { chat?: boolean } = {},
+  ): Promise<Task[]> {
     return this.select(
-      (task) => task.benchId === benchId && task.state === 'queued',
+      (task) => TaskLeases.isClaimableBy(task, { benchId, ...options }),
       'queuedAt',
     ).slice(0, limit);
   }
@@ -139,13 +146,9 @@ export class InMemoryTasks implements TaskRepository {
     );
   }
 
-  async claim(props: {
-    benchId: string;
-    taskId: string;
-    now: Date;
-  }): Promise<TaskClaimResult> {
+  async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
     const found = this.stored.get(props.taskId);
-    if (found?.state !== 'queued' || found.benchId !== props.benchId) {
+    if (found === undefined || !TaskLeases.isClaimableBy(found, props)) {
       return { kind: 'unavailable' };
     }
     if (
@@ -191,6 +194,7 @@ export class InMemoryTasks implements TaskRepository {
       found.sessionId = props.sessionId ?? found.sessionId;
       found.questionId =
         props.state === 'waiting_on_you' ? (props.questionId ?? null) : null;
+      found.resumableAt = props.state === 'resumable' ? props.now : null;
       found.lastSeq = props.seq ?? found.lastSeq;
       found.lastProgressAt = props.now;
       found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
@@ -241,7 +245,10 @@ export class InMemoryTasks implements TaskRepository {
 
   async cancelQueued(props: TaskCancelProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
-    if (found?.ownerUserId !== props.ownerUserId || found.state !== 'queued') {
+    if (
+      found?.ownerUserId !== props.ownerUserId ||
+      !TaskLeases.isUnheldAndOpen(found)
+    ) {
       return null;
     }
     found.state = 'cancelled';

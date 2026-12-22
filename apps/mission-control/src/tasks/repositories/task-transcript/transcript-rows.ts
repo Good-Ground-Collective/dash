@@ -1,0 +1,47 @@
+import { eq, sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
+import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
+import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+
+type TaskTransaction = Parameters<
+  Parameters<NodePgDatabase['transaction']>[0]
+>[0];
+
+/** What the repositories that write a task's transcript share: taking the task's turn, and reading a stored line. */
+export class TranscriptRows {
+  /** Takes the task's row for update, so writers of one task's transcript take turns, and answers the highest `seq` the task holds, or 0. The lock lasts until the transaction ends. */
+  static async lockAndReadLastSeq(
+    transaction: TaskTransaction,
+    taskId: string,
+  ): Promise<number> {
+    await transaction
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(eq(taskTable.id, taskId))
+      .for('update');
+    const [last] = await transaction
+      .select({
+        seq: sql<number>`coalesce(max(${taskTranscriptEntryTable.seq}), 0)`,
+      })
+      .from(taskTranscriptEntryTable)
+      .where(eq(taskTranscriptEntryTable.taskId, taskId));
+    return last?.seq ?? 0;
+  }
+
+  static entryOf(
+    row: typeof taskTranscriptEntryTable.$inferSelect,
+  ): TranscriptEntry {
+    return {
+      id: row.id,
+      taskId: row.taskId,
+      seq: row.seq,
+      role: row.role,
+      text: row.text,
+      toolName: row.toolName,
+      imageIds: row.imageIds,
+      createdAt: row.createdAt,
+    };
+  }
+}
