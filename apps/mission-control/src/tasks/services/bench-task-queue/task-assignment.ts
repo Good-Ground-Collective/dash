@@ -3,22 +3,24 @@ import { randomUUID } from 'node:crypto';
 import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
 import type { z } from 'zod';
 
-import type { Task } from '#src/tasks/contracts/task.ts';
+import type { Task, TaskBenchLimits } from '#src/tasks/contracts/task.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { TaskLeaseLostError } from '#src/tasks/errors.ts';
 import type { EarlierTurn } from '#src/tasks/services/bench-task-queue/earlier-turns.ts';
 
 export type TaskAssignedMessage = z.infer<typeof taskAssigned.schema>;
 
-/** What a bench is told when it claims a task. */
+/** What a bench is told when it claims a task, with the limits of its own bench in seconds. */
 export class TaskAssignment {
   /** The `task.assigned` message for a task just claimed, checked against the standards schema. Rejects with `TaskLeaseLostError` for a task that holds no claim. */
   static message(props: {
     task: Task;
     earlier: readonly EarlierTurn[];
+    limits: TaskBenchLimits;
     now: Date;
   }): TaskAssignedMessage {
-    const { task } = props;
+    const { task, limits } = props;
+    const isChat = task.kind === 'chat';
     if (task.claimId === null || task.leaseExpiresAt === null) {
       throw new TaskLeaseLostError({ taskId: task.id });
     }
@@ -41,8 +43,14 @@ export class TaskAssignment {
         repository: task.repository ?? undefined,
         leaseExpiresAt: task.leaseExpiresAt.toISOString(),
         limits: {
-          maxRunSeconds: taskLimits.taskTimeLimitMs / 1000,
+          maxRunSeconds: limits.taskTimeLimitMinutes * 60,
           permissionWaitSeconds: taskLimits.permissionWaitMs / 1000,
+          silenceLimitSeconds: isChat
+            ? limits.chatSilenceLimitMinutes * 60
+            : undefined,
+          idleTimeoutSeconds: isChat
+            ? limits.chatIdleTimeoutMinutes * 60
+            : undefined,
         },
         queuedAt: task.queuedAt.toISOString(),
       },

@@ -289,7 +289,11 @@ export class BenchTasksHarness {
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const routes = new BenchTaskRoutes({
       authentication: accounts.auth.agentAuthentication,
-      queue: new LeasedBenchTaskQueue({ tasks, announcements }),
+      queue: new LeasedBenchTaskQueue({
+        tasks,
+        benchSettings: world.benchSettings,
+        announcements,
+      }),
     });
 
     const app = await new HttpServer({

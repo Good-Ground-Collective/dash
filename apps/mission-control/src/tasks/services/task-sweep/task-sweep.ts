@@ -12,7 +12,7 @@ const endingTaskSweepPropsSchema = z.object({
 });
 
 export interface TaskSweep {
-  /** Ends the tasks nobody is working on, as of `now`, and answers how many it ended. A task whose bench stopped renewing ends `failed` as `bench_lost`, or `cancelled` when its owner had asked it to stop. A task past its time limit ends `failed` as `time_limit`. A task whose bench was removed ends `failed` as `bench_removed`, and so does a `queued` task whose bench account no longer holds `bench:tasks`, since that bench can never claim it. An ended task is never queued again: a full agent may already have changed things, so the owner decides on a retry. */
+  /** Ends the tasks nobody is working on, as of `now`, and answers how many it ended. A task whose bench stopped renewing ends `failed` as `bench_lost`, or `cancelled` when its owner had asked it to stop. A research task past its bench's task time limit ends `failed` as `time_limit`, and a chat that its bench has not reported on for longer than the bench's silence limit ends `failed` as `silence_limit`; time a chat spends waiting on the owner never counts toward its silence. A task whose bench was removed ends `failed` as `bench_removed`, and so does a `queued` task whose bench account no longer holds `bench:tasks`, since that bench can never claim it. An ended task is never queued again: a full agent may already have changed things, so the owner decides on a retry. */
   run(props: { now: Date }): Promise<number>;
 }
 
@@ -46,6 +46,14 @@ export class EndingTaskSweep implements TaskSweep {
       ended += await this.end({
         taskId: task.id,
         reason: 'time_limit',
+        state: 'failed',
+        now,
+      });
+    }
+    for (const task of await this.tasks.silent(now)) {
+      ended += await this.end({
+        taskId: task.id,
+        reason: 'silence_limit',
         state: 'failed',
         now,
       });

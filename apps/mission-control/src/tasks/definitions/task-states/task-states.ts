@@ -63,6 +63,7 @@ export type ThreadScopeKind = z.infer<typeof threadScopeKindSchema>;
 export const taskFailureReasons = [
   'bench_lost',
   'time_limit',
+  'silence_limit',
   'bench_removed',
 ] as const;
 

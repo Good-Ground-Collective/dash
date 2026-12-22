@@ -1,0 +1,111 @@
+import { expect, it } from 'vitest';
+
+import {
+  TaskFixtures,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+
+/** The queries that find tasks past what their own bench's owner allows. */
+export class BenchLimitCases {
+  static define(world: () => TaskWorld): void {
+    BenchLimitCases.findsTasksOverTheirBenchLimit(world);
+    BenchLimitCases.findsSilentChats(world);
+  }
+
+  private static findsTasksOverTheirBenchLimit(world: () => TaskWorld): void {
+    it("holds each research task to its own bench's time limit, and a chat to none of them", async () => {
+      await world().benchSettings.put(taskIds.ada, taskIds.spareBench, {
+        taskTimeLimitMinutes: 60,
+        chatSilenceLimitMinutes: 60,
+        chatIdleTimeoutMinutes: 15,
+      });
+      const desk = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+      });
+      const spare = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        benchId: taskIds.spareBench,
+      });
+      await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        kind: 'chat',
+      });
+
+      const afterDeskLimit = TaskFixtures.after(30 * 60 + 121);
+      const afterSpareLimit = TaskFixtures.after(60 * 60 + 121);
+
+      expect(
+        (await world().tasks.overTime(afterDeskLimit)).map((task) => task.id),
+      ).toEqual([desk.id]);
+      expect(
+        (await world().tasks.overTime(afterSpareLimit)).map((task) => task.id),
+      ).toEqual([desk.id, spare.id]);
+    });
+  }
+
+  private static findsSilentChats(world: () => TaskWorld): void {
+    it("returns a running chat only once its bench has been silent past the bench's limit, and never one waiting on the owner", async () => {
+      await world().benchSettings.put(taskIds.ada, taskIds.spareBench, {
+        taskTimeLimitMinutes: 30,
+        chatSilenceLimitMinutes: 10,
+        chatIdleTimeoutMinutes: 15,
+      });
+      const desk = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        kind: 'chat',
+      });
+      const spare = await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        benchId: taskIds.spareBench,
+        kind: 'chat',
+      });
+      await TaskQueueing.claimed(world(), {
+        now: TaskFixtures.after(0),
+        benchId: taskIds.graceBench,
+        ownerUserId: taskIds.grace,
+      });
+
+      expect(await world().tasks.silent(TaskFixtures.after(600))).toEqual([]);
+      expect(
+        (await world().tasks.silent(TaskFixtures.after(601))).map(
+          (task) => task.id,
+        ),
+      ).toEqual([spare.id]);
+
+      await world().tasks.applyUpdate({
+        taskId: spare.id,
+        claimId: TaskQueueing.claimIdOf(spare),
+        state: 'running',
+        seq: 1,
+        now: TaskFixtures.after(500),
+      });
+      await world().tasks.renew({
+        taskId: desk.id,
+        claimId: TaskQueueing.claimIdOf(desk),
+        now: TaskFixtures.after(3500),
+      });
+      expect(await world().tasks.silent(TaskFixtures.after(1100))).toEqual([]);
+      expect(
+        (await world().tasks.silent(TaskFixtures.after(3601))).map(
+          (task) => task.id,
+        ),
+      ).toEqual([desk.id, spare.id]);
+
+      await world().tasks.applyUpdate({
+        taskId: desk.id,
+        claimId: TaskQueueing.claimIdOf(desk),
+        state: 'waiting_on_you',
+        questionId: 'question-1',
+        seq: 1,
+        now: TaskFixtures.after(3600),
+      });
+      expect(
+        (await world().tasks.silent(TaskFixtures.after(20_000))).map(
+          (task) => task.id,
+        ),
+      ).toEqual([spare.id]);
+    });
+  }
+}

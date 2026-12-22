@@ -7,6 +7,10 @@ import type {
 } from '#src/tasks/contracts/task.ts';
 import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
+import {
+  InMemoryTaskBenchSettings,
+  type StoredTaskBenchLimits,
+} from '#src/tasks/__tests__/support/bench-settings/in-memory-task-bench-settings.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
@@ -22,19 +26,26 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly threads: InMemoryResearchThreads;
   readonly tasks: InMemoryTasks;
   readonly settings: InMemoryTaskSettings;
+  readonly benchSettings: InMemoryTaskBenchSettings;
 
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
   private readonly settingRows = new Map<string, TaskSettings>();
+  private readonly benchSettingRows = new Map<string, StoredTaskBenchLimits>();
   private readonly benchOwners: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
     this.benchOwners = inMemoryTaskWorldPropsSchema.parse(props).benchOwners;
     this.threads = new InMemoryResearchThreads({ stored: this.threadRows });
+    this.benchSettings = new InMemoryTaskBenchSettings({
+      stored: this.benchSettingRows,
+      benchOwners: this.benchOwners,
+    });
     this.tasks = new InMemoryTasks({
       stored: this.taskRows,
       threads: this.threadRows,
       benchOwners: this.benchOwners,
+      benchSettings: this.benchSettings,
     });
     this.settings = new InMemoryTaskSettings({
       stored: this.settingRows,
@@ -59,6 +70,11 @@ export class InMemoryTaskWorld implements TaskWorld {
         settings.defaultBenchId = null;
       }
     }
+    for (const [key, row] of this.benchSettingRows) {
+      if (row.benchId === benchId) {
+        this.benchSettingRows.delete(key);
+      }
+    }
   }
 
   async removeUser(userId: string): Promise<void> {
@@ -78,5 +94,10 @@ export class InMemoryTaskWorld implements TaskWorld {
       }
     }
     this.settingRows.delete(userId);
+    for (const [key, row] of this.benchSettingRows) {
+      if (row.ownerUserId === userId) {
+        this.benchSettingRows.delete(key);
+      }
+    }
   }
 }

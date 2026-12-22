@@ -56,7 +56,7 @@ export class TaskServicesWorld {
     this.principals = principals;
     const { changes } = this;
     changes.listen(this.heard);
-    const { threads, tasks, settings } = this.world;
+    const { threads, tasks, settings, benchSettings } = this.world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
     this.queue = new OwnedTaskQueue({
@@ -74,7 +74,11 @@ export class TaskServicesWorld {
         }),
       }),
     });
-    this.benchQueue = new LeasedBenchTaskQueue({ tasks, announcements });
+    this.benchQueue = new LeasedBenchTaskQueue({
+      tasks,
+      benchSettings,
+      announcements,
+    });
     this.sweep = new EndingTaskSweep({ tasks, principals, announcements });
   }
 

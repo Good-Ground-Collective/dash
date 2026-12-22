@@ -22,7 +22,6 @@ import type {
   TaskSweepFailureProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
-import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import {
   heldTaskStates,
   openTaskStates,
@@ -32,6 +31,10 @@ import {
   DrizzleTaskClaimRepository,
   type TaskClaimRepository,
 } from '#src/tasks/repositories/tasks/task-claim-repository.ts';
+import {
+  DrizzleTaskLimitRepository,
+  type TaskLimitRepository,
+} from '#src/tasks/repositories/tasks/task-limit-repository.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { TaskOwnership } from '#src/tasks/repositories/tasks/task-ownership.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
@@ -40,7 +43,8 @@ const drizzleTaskRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-export interface TaskRepository extends TaskClaimRepository {
+export interface TaskRepository
+  extends TaskClaimRepository, TaskLimitRepository {
   /** Queues a task at its `queuedAt`. Throws `TaskOwnershipError` and stores nothing when the task's bench or thread is not its owner's. A task with no bench is allowed. */
   insert(task: NewTask): Promise<Task>;
   /** The owner's task, or `null` when the owner has none with that id. */
@@ -63,8 +67,6 @@ export interface TaskRepository extends TaskClaimRepository {
   cancelQueued(props: TaskCancelProps): Promise<Task | null>;
   /** The held tasks whose lease ran out before `now`. */
   lapsed(now: Date): Promise<Task[]>;
-  /** The held tasks that started more than the time limit and one lease before `now`. */
-  overTime(now: Date): Promise<Task[]>;
   /** The unfinished tasks whose bench was removed. */
   orphaned(): Promise<Task[]>;
   /** The `queued` tasks that have a bench, oldest `queuedAt` first. */
@@ -76,10 +78,12 @@ export interface TaskRepository extends TaskClaimRepository {
 export class DrizzleTaskRepository implements TaskRepository {
   private readonly database: Database;
   private readonly claims: TaskClaimRepository;
+  private readonly limits: TaskLimitRepository;
 
   constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
     this.database = drizzleTaskRepositoryPropsSchema.parse(props).database;
     this.claims = new DrizzleTaskClaimRepository({ database: this.database });
+    this.limits = new DrizzleTaskLimitRepository({ database: this.database });
   }
 
   async insert(task: NewTask): Promise<Task> {
@@ -256,21 +260,12 @@ export class DrizzleTaskRepository implements TaskRepository {
     return rows.map((row) => TaskRows.task(row));
   }
 
-  async overTime(now: Date): Promise<Task[]> {
-    const startedBefore = new Date(
-      now.getTime() - taskLimits.taskTimeLimitMs - taskLimits.leaseTtlMs,
-    );
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          inArray(taskTable.state, heldTaskStates),
-          lt(taskTable.startedAt, startedBefore),
-        ),
-      )
-      .orderBy(asc(taskTable.startedAt));
-    return rows.map((row) => TaskRows.task(row));
+  overTime(now: Date): Promise<Task[]> {
+    return this.limits.overTime(now);
+  }
+
+  silent(now: Date): Promise<Task[]> {
+    return this.limits.silent(now);
   }
 
   async orphaned(): Promise<Task[]> {

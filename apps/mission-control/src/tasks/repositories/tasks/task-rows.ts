@@ -34,6 +34,7 @@ export class TaskRows {
       answer: row.answer,
       costUsd: row.costUsd,
       numTurns: row.numTurns,
+      lastProgressAt: row.lastProgressAt,
       lastSeq: row.lastSeq,
       queuedAt: row.queuedAt,
     };
