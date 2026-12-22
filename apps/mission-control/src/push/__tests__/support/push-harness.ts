@@ -1,6 +1,9 @@
 import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
 import { RegistryDeviceAuthentication } from '#src/auth/exposures/device-authentication/device-authentication.ts';
-import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
+import {
+  deviceBearerPattern,
+  type PrincipalSession,
+} from '#src/auth/services/identity/identity.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   adaId,
@@ -29,15 +32,17 @@ const harnessDevices: ReadonlyMap<string, VerifiedDevice> = new Map([
   ],
 ]);
 
-/** The push module over in-memory subscriptions. A `session=<user id>` cookie signs that person in, and `Bearer dash_device_<phone id>` signs in Ada's or Grace's phone. */
+/** The push module over in-memory subscriptions. A `session=<user id>` cookie signs that person in, and `Bearer dash_device_<phone id>` signs in Ada's or Grace's phone. Requests get a trusted `Origin` unless `stampsOrigin` is false, as a native app sends none. */
 export class PushHarness {
   readonly subscriptions = new InMemoryPushSubscriptions();
   readonly apnsRegistrations = new InMemoryApnsRegistrations();
   readonly sender = new FakePushSender();
   readonly module: PushModule;
+  private readonly stampsOrigin: boolean;
   private app: ZodFastifyInstance | undefined;
 
-  constructor(props: { configured?: boolean } = {}) {
+  constructor(props: { configured?: boolean; stampsOrigin?: boolean } = {}) {
+    this.stampsOrigin = props.stampsOrigin ?? true;
     this.module = new PushModule({
       subscriptions: this.subscriptions,
       apnsRegistrations: this.apnsRegistrations,
@@ -73,7 +78,11 @@ export class PushHarness {
         environment: 'test',
         logLevel: 'silent',
       },
-      modules: [BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN), this.module],
+      modules: this.stampsOrigin
+        ? [BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN), this.module]
+        : [this.module],
+      carriesNativeCredential: (authorization) =>
+        deviceBearerPattern.test(authorization),
     }).build();
     return this.app;
   }

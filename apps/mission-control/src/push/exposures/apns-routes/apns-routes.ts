@@ -34,9 +34,7 @@ export class ApnsRoutes {
     app.put(
       '/api/push/apns',
       {
-        config: RouteWrites.machine(
-          'The Dash iPhone app registers its APNs token with its device bearer token.',
-        ),
+        config: RouteWrites.browser(),
         onRequest: this.devices.require(),
         schema: { body: apnsRegistrationSchema },
       },
@@ -55,9 +53,7 @@ export class ApnsRoutes {
     app.delete(
       '/api/push/apns',
       {
-        config: RouteWrites.machine(
-          'The Dash iPhone app removes its APNs token with its device bearer token.',
-        ),
+        config: RouteWrites.browser(),
         onRequest: this.devices.require(),
       },
       async (request, reply) => {

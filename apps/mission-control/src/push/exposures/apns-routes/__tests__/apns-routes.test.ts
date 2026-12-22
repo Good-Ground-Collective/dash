@@ -129,6 +129,40 @@ describe('PUT /api/push/apns registering again', () => {
   });
 });
 
+describe('PUT /api/push/apns from a native app', () => {
+  it('accepts a device bearer with no Origin', async () => {
+    const harness = Served.harness({ stampsOrigin: false });
+
+    const response = await Served.register({
+      harness,
+      headers: PushHarness.bearer(adaPhoneId),
+      body: { token, environment: 'sandbox' },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(harness.apnsRegistrations.rows).toHaveLength(1);
+  });
+
+  it('refuses a text/plain body from a device bearer with 415', async () => {
+    const harness = Served.harness({ stampsOrigin: false });
+
+    const response = await (
+      await harness.start()
+    ).inject({
+      method: 'PUT',
+      url: '/api/push/apns',
+      headers: {
+        'content-type': 'text/plain',
+        ...PushHarness.bearer(adaPhoneId),
+      },
+      payload: JSON.stringify({ token, environment: 'sandbox' }),
+    });
+
+    expect(response.statusCode).toBe(415);
+    expect(harness.apnsRegistrations.rows).toEqual([]);
+  });
+});
+
 describe('PUT /api/push/apns without Web Push', () => {
   it('works when Web Push is not configured', async () => {
     const harness = Served.harness({ configured: false });
