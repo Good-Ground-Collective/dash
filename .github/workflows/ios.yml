@@ -57,14 +57,19 @@ jobs:
           echo "Using simulator $UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
 
-      - name: Build and test
+      - name: Lint Swift format
+        run: xcrun swift-format lint --strict --recursive apps/ios
+
+      - name: Build and test (ad-hoc signed so the simulator embeds the entitlements Keychain needs)
         run: |
           xcodebuild test \
             -project apps/ios/Dash.xcodeproj \
             -scheme Dash \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=YES
 
   testflight:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
