@@ -49,15 +49,22 @@ export class ApnsPayloadBudget {
     return options;
   }
 
-  /** The notification with the image, then the answer, then the thread dropped, in that order, until its payload fits. The item, question and link are never dropped. */
+  /** The notification with the image, then the answer, then the thread dropped, in that order, until its payload fits. The item, question and link are never dropped. Dropping the answer from a QUESTION_SINGLE_SELECT notification also changes its category to NEEDS_YOU, because that category has no options to show without the answer. A PERMISSION_ASK category is never changed. */
   static fit(notification: PushNotification): PushNotification {
     let fitted = notification;
     for (const droppable of ['image', 'answer', 'threadId'] as const) {
       if (ApnsPayloadBudget.bytesOf(fitted) <= apnsPayloadByteLimit) {
         break;
       }
-      const { [droppable]: _dropped, ...rest } = fitted;
+      const { [droppable]: dropped, ...rest } = fitted;
       fitted = rest;
+      if (
+        droppable === 'answer' &&
+        dropped !== undefined &&
+        fitted.category === 'QUESTION_SINGLE_SELECT'
+      ) {
+        fitted = { ...fitted, category: 'NEEDS_YOU' };
+      }
     }
     return fitted;
   }

@@ -86,8 +86,26 @@ describe('ApnsPayloadBudget.fit', () => {
     const fitted = ApnsPayloadBudget.fit(heavy);
 
     expect(fitted).not.toHaveProperty('answer');
+    expect(fitted.category).toBe('NEEDS_YOU');
     expect(fitted.threadId).toBe('reporter:session');
     expect(Sized.bytes(fitted)).toBeLessThanOrEqual(apnsPayloadByteLimit);
+  });
+});
+
+describe('ApnsPayloadBudget.fit categories and limits', () => {
+  it('keeps a PERMISSION_ASK category when trimming drops the answer', () => {
+    const { image: _image, ...withoutImage } = askWithLongOptions;
+    const fitted = ApnsPayloadBudget.fit({
+      ...withoutImage,
+      category: 'PERMISSION_ASK',
+      answer: {
+        questionId: 'q',
+        options: ['a', 'b'].map((letter) => letter.repeat(2500)),
+      },
+    });
+
+    expect(fitted).not.toHaveProperty('answer');
+    expect(fitted.category).toBe('PERMISSION_ASK');
   });
 
   it('counts bytes, not characters', () => {
