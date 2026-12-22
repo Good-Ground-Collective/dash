@@ -32,7 +32,7 @@ class Worded {
 
 describe('NeedsYouNotifications for a question', () => {
   it('names the agent that reports, carries the question and opens Dash', () => {
-    expect(Worded.of(NeedsYouEvents.needsInput())).toEqual({
+    expect(Worded.of(NeedsYouEvents.needsInput())).toMatchObject({
       title: 'Studio Mac',
       body: 'Which database should the migration target?',
       url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
@@ -168,7 +168,7 @@ describe('NeedsYouNotifications for a major break', () => {
   };
 
   it('names the repository and the workflow', () => {
-    expect(Worded.of(broken)).toEqual({
+    expect(Worded.of(broken)).toMatchObject({
       title: 'Workflow failing',
       body: 'acme/lps-api · Deploy to staging',
       url: 'https://dash.example.com/?needsYou=open',
@@ -193,7 +193,7 @@ describe('NeedsYouNotifications for a mention', () => {
   };
 
   it('names who mentioned the person and what they wrote', () => {
-    expect(Worded.of(mentioned)).toEqual({
+    expect(Worded.of(mentioned)).toMatchObject({
       title: 'Mentioned by Grace Example',
       body: 'Could you review the cart change before Friday?',
       url: 'https://dash.example.com/?needsYou=open',
@@ -209,7 +209,7 @@ describe('NeedsYouNotifications for anything else', () => {
     ['data that is not an object', 'oops'],
     ['no data', null],
   ])('still notifies for %s', (_label, data) => {
-    expect(Worded.of(data)).toEqual({
+    expect(Worded.of(data)).toMatchObject({
       title: 'Dash',
       body: 'Something needs you',
       url: 'https://dash.example.com/?needsYou=open',
@@ -224,7 +224,7 @@ describe('NeedsYouNotifications for anything else', () => {
       agentId: ['x'],
     });
 
-    expect(notification).toEqual({
+    expect(notification).toMatchObject({
       title: 'An agent',
       body: 'Waiting for your input',
       url: 'https://dash.example.com/?needsYou=open',

@@ -26,7 +26,7 @@ describe('NeedsYouNotifications for a permission ask', () => {
       NeedsYouEvents.permissionAsk({ questionId, command: 'pnpm test' }),
     );
 
-    expect(notification).toEqual({
+    expect(notification).toMatchObject({
       title: 'Studio Mac wants to run Bash',
       body: 'pnpm test',
       url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open&permissionAsk=${questionId}`,
@@ -83,7 +83,12 @@ describe('NeedsYouNotifications url for a permission ask', () => {
         ],
       }),
       webOrigin,
-      ask: { questionId: older, tool: 'Bash', command: 'pnpm test' },
+      ask: {
+        questionId: older,
+        tool: 'Bash',
+        command: 'pnpm test',
+        expiresAt: null,
+      },
     });
 
     expect(new URL(notification.url).searchParams.get('permissionAsk')).toBe(

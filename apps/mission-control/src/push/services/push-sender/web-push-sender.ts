@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { WebPushSettings } from '#src/platform/definitions/config/web-push-environment.ts';
 import { notificationTimeToLiveSeconds } from '#src/push/definitions/push-limits/push-limits.ts';
+import { WebPushPayload } from '#src/push/services/push-sender/web-push-payload.ts';
 import { PushServiceAnswers } from '#src/push/services/push-sender/push-service-answers.ts';
 import type {
   PushOutcome,
@@ -31,7 +32,7 @@ export class WebPushSender implements PushSender {
           endpoint: target.endpoint,
           keys: { p256dh: target.p256dh, auth: target.auth },
         },
-        JSON.stringify(notification),
+        WebPushPayload.of(notification),
         {
           vapidDetails: {
             subject: this.settings.subject,

@@ -3,7 +3,10 @@ import { type ApnsClient } from 'apns2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
-import { notificationTimeToLiveSeconds } from '#src/push/definitions/push-limits/push-limits.ts';
+import {
+  apnsPayloadByteLimit,
+  notificationTimeToLiveSeconds,
+} from '#src/push/definitions/push-limits/push-limits.ts';
 import { PushDeliveryFailedError } from '#src/push/errors.ts';
 import { ApnsEnvironmentValues } from '#src/platform/definitions/config/__tests__/support/apns-environment-values.ts';
 import { RefusedApnsErrors } from '#src/push/services/push-sender/__tests__/support/refused-apns-errors.ts';
@@ -148,6 +151,93 @@ describe('ClientApnsSender notification', () => {
         notification,
       }),
     ).rejects.toBeInstanceOf(PushDeliveryFailedError);
+  });
+});
+
+describe('ClientApnsSender rich notification', () => {
+  const rich: PushNotification = {
+    ...notification,
+    itemId: 'item-1',
+    questionId: 'question-1',
+    kind: 'needs_input',
+    category: 'QUESTION_SINGLE_SELECT',
+    threadId: 'reporter:session',
+    collapseId: 'item-1',
+    answer: { questionId: 'question-1', options: ['Yes', 'No'] },
+  };
+
+  it('maps the category, thread and collapse id and carries the item beside aps', async () => {
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification: rich,
+    });
+
+    const [sent] = sandbox.sent;
+    expect(sent?.options.collapseId).toBe('item-1');
+    expect(sent?.buildApnsOptions()).toMatchObject({
+      aps: {
+        category: 'QUESTION_SINGLE_SELECT',
+        'thread-id': 'reporter:session',
+        'mutable-content': 1,
+      },
+      itemId: 'item-1',
+      questionId: 'question-1',
+      kind: 'needs_input',
+      answer: { questionId: 'question-1', options: ['Yes', 'No'] },
+      url: notification.url,
+    });
+  });
+
+  it('expires a permission ask when it expires', async () => {
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification: { ...rich, expiresAt: '2026-01-01T00:05:00.000Z' },
+    });
+
+    expect(sandbox.sent[0]?.options.expiration).toBe(
+      Date.parse('2026-01-01T00:05:00Z') / 1000,
+    );
+  });
+});
+
+describe('ClientApnsSender expiry and size', () => {
+  const rich: PushNotification = {
+    ...notification,
+    itemId: 'item-1',
+    questionId: 'question-1',
+    collapseId: 'item-1',
+  };
+
+  it('sets no collapse id when the notification has none', async () => {
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification,
+    });
+
+    expect(sandbox.sent[0]?.options.collapseId).toBeUndefined();
+  });
+
+  it('trims a four-option ask of 200-character labels to fit 4 KB, keeping the item, question and link', async () => {
+    const options = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(200));
+    await sender.send({
+      registration: { apnsToken, environment: 'sandbox' },
+      notification: {
+        ...rich,
+        image: `https://artifacts.example.com/t/${'i'.repeat(3600)}.png`,
+        answer: { questionId: 'question-1', options },
+      },
+    });
+
+    const payload = sandbox.sent[0]?.buildApnsOptions();
+    expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThanOrEqual(
+      apnsPayloadByteLimit,
+    );
+    expect(payload).not.toHaveProperty('image');
+    expect(payload).toMatchObject({
+      itemId: 'item-1',
+      questionId: 'question-1',
+      url: notification.url,
+    });
   });
 });
 

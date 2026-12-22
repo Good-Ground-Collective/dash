@@ -69,11 +69,11 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
       {
         userId: adaId,
         itemId: 'item-1',
-        notification: {
+        notification: expect.objectContaining({
           title: 'Studio Mac',
           body: 'Which database should the migration target?',
           url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
-        },
+        }),
       },
       {
         userId: graceId,

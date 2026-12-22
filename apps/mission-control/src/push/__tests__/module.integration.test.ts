@@ -76,7 +76,7 @@ describe.skipIf(databaseUrl === null)(
       expect(fixture.sender.endpointsPushed().toSorted()).toEqual(
         [laptop, phone].toSorted(),
       );
-      expect(fixture.sender.sent[0]?.notification).toEqual({
+      expect(fixture.sender.sent[0]?.notification).toMatchObject({
         title: 'code-reviewer',
         body: 'Which database should the migration target?',
         url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
