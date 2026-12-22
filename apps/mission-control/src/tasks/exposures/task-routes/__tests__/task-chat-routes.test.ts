@@ -57,11 +57,12 @@ describe('POST /api/tasks with kind chat', () => {
 describe('POST /api/tasks/:taskId/messages', () => {
   it('stores the owner’s line and a pending message', async () => {
     const { taskId } = await ChatScenarios.held(harness, deskId);
+    const imageId = await harness.uploadedImage({ taskId });
 
     const answer = await harness.request({
       method: 'POST',
       url: `/api/tasks/${taskId}/messages`,
-      payload: { text: '  And the tests?  ', imageIds: ['image-1'] },
+      payload: { text: '  And the tests?  ', imageIds: [imageId] },
     });
 
     expect(answer.statusCode).toBe(201);
@@ -69,7 +70,7 @@ describe('POST /api/tasks/:taskId/messages', () => {
       seq: 1,
       role: 'owner',
       text: 'And the tests?',
-      imageIds: ['image-1'],
+      imageIds: [imageId],
     });
     expect(await harness.world.chatMessages.pending(taskId)).toMatchObject([
       { text: 'And the tests?', seq: 1 },

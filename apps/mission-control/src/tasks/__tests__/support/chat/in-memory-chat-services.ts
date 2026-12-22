@@ -8,6 +8,7 @@ import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-w
 import { ReportedBenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 import { FencedBenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 import { StoredOwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
+import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import { LiveTaskQuestionWatch } from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
@@ -20,6 +21,7 @@ const inMemoryChatServicesPropsSchema = z.object({
   questions: z.custom<InMemoryAgentQuestions>().optional(),
   liveEvents: z.custom<LiveEvents>(),
   announcements: z.custom<TaskAnnouncements>(),
+  images: z.custom<Pick<OwnedTaskImages, 'check'>>(),
 });
 
 /** The chat services over the in-memory task world, as the harnesses wire them. */
@@ -50,6 +52,7 @@ export class InMemoryChatServices {
       questions: new SessionTaskQuestions({
         questions: parsed.questions ?? { listOpenForSession: async () => [] },
       }),
+      images: parsed.images,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,

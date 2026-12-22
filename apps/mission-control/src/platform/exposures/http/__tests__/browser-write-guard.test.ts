@@ -29,6 +29,7 @@ class GuardedServer {
               config,
               handler: () => ({ ok: true }),
             });
+            GuardedServer.registerUpload(scope);
             scope.post('/api/auth/thing', { config }, () => ({ ok: true }));
             scope.post(
               '/open/:id',
@@ -45,6 +46,25 @@ class GuardedServer {
     }).build();
     await app.ready();
     return app;
+  }
+
+  /** A route that takes a raw body, whose only body parser keeps the bytes. */
+  private static registerUpload(scope: ZodFastifyInstance): void {
+    void scope.register(async (raw) => {
+      raw.removeAllContentTypeParsers();
+      raw.addContentTypeParser(
+        '*',
+        { parseAs: 'buffer' },
+        (_request, body, done) => {
+          done(null, body);
+        },
+      );
+      raw.put(
+        '/upload/:id',
+        { config: RouteWrites.browser({ rawBody: true }) },
+        () => ({ ok: true }),
+      );
+    });
   }
 }
 
@@ -108,6 +128,34 @@ describe('BrowserWriteGuard on a browser route', () => {
     const response = await app.inject({ method: 'DELETE', url: '/things/1' });
 
     expect(response.statusCode).toBe(403);
+  });
+});
+
+describe('BrowserWriteGuard on a route that takes a raw body', () => {
+  let app: ZodFastifyInstance;
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('lets a route that takes a raw body have a body that is not JSON from the exact origin, and refuses it from another', async () => {
+    app = await GuardedServer.start();
+
+    const trusted = await app.inject({
+      method: 'PUT',
+      url: '/upload/1',
+      headers: { origin: webOrigin, 'content-type': 'image/png' },
+      payload: Buffer.from([1, 2, 3]),
+    });
+    const foreign = await app.inject({
+      method: 'PUT',
+      url: '/upload/1',
+      headers: { origin: 'https://evil.example', 'content-type': 'image/png' },
+      payload: Buffer.from([1, 2, 3]),
+    });
+
+    expect(trusted.statusCode).toBe(200);
+    expect(foreign.statusCode).toBe(403);
   });
 });
 

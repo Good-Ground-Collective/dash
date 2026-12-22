@@ -46,11 +46,13 @@ export class BrowserWriteGuard {
     this.carriesNativeCredential = parsed.carriesNativeCredential;
   }
 
-  /** A Fastify `onRequest` hook, so it runs before the body is read. Reads and requests to `exceptPaths` pass unchecked, so a route that serves both reads and writes can carry it. A native-client credential skips only the origin check. Rejects with `UntrustedOriginError` (403) or `UnsupportedWriteMediaTypeError` (415). */
+  /** A Fastify `onRequest` hook, so it runs before the body is read. Reads and requests to `exceptPaths` pass unchecked, so a route that serves both reads and writes can carry it. A native-client credential skips only the origin check. A route that declares `rawBody` takes any body type, and keeps the Origin check. Rejects with `UntrustedOriginError` (403) or `UnsupportedWriteMediaTypeError` (415). */
   hook(props?: {
     exceptPaths?: readonly string[];
+    rawBody?: boolean;
   }): (request: FastifyRequest) => Promise<void> {
     const exceptPaths = props?.exceptPaths ?? [];
+    const rawBody = props?.rawBody ?? false;
     return async (request) => {
       if (!writeMethods.has(request.method)) {
         return;
@@ -67,6 +69,7 @@ export class BrowserWriteGuard {
       }
 
       if (
+        !rawBody &&
         this.hasBody(request) &&
         this.mediaType(request) !== 'application/json'
       ) {

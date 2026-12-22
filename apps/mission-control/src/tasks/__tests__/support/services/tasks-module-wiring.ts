@@ -3,6 +3,7 @@ import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-b
 import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import type { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { InMemoryChatServices } from '#src/tasks/__tests__/support/chat/in-memory-chat-services.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
@@ -27,6 +28,7 @@ export class TasksModuleWiring {
     records: InMemoryBenchRecords;
     questions: InMemoryAgentQuestions;
     liveEvents: InProcessLiveEvents;
+    images: InMemoryTaskImageServices;
   }): TasksModule {
     const { accounts, world, records, liveEvents } = props;
     const { threads, tasks, chatTasks } = world;
@@ -39,6 +41,7 @@ export class TasksModuleWiring {
       questions: props.questions,
       liveEvents,
       announcements,
+      images: props.images.owned,
     });
 
     return new TasksModule({
@@ -75,6 +78,9 @@ export class TasksModuleWiring {
       }),
       identity: accounts.auth.identity,
       liveEvents,
+      images: props.images.owned,
+      benchImages: props.images.bench,
+      imageRemoval: props.images.removal,
     });
   }
 

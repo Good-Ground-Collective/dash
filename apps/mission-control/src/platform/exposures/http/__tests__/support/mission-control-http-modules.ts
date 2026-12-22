@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- This file mirrors main.ts, which wires every module, so it grows with each module main.ts lists. */
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
@@ -300,6 +301,7 @@ export class MissionControlHttpModules {
         auth: this.auth,
         liveEvents: this.liveEvents,
         sessionQuestions: this.sessionQuestions,
+        store: this.artifacts.store,
       }),
     });
   }

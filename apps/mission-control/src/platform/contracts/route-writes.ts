@@ -10,6 +10,12 @@ export const routeWritesSchema = z.discriminatedUnion('kind', [
       .describe(
         'Exact paths under this route that callers without a browser use, which the guard lets through.',
       ),
+    rawBody: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether the route takes a body that is not JSON, such as an uploaded file, and checks its content itself. The Origin check still applies.',
+      ),
   }),
   z.object({
     kind: z.literal('machine'),
@@ -38,8 +44,15 @@ export class RouteWrites {
   /** A route a signed-in browser or a native device calls: only Dash's exact web origins, or a native client's bearer credential, may write. */
   static browser(props?: {
     exceptPaths?: readonly string[];
+    rawBody?: boolean;
   }): RouteWriteConfig {
-    return { writes: { kind: 'browser', exceptPaths: props?.exceptPaths } };
+    return {
+      writes: {
+        kind: 'browser',
+        exceptPaths: props?.exceptPaths,
+        rawBody: props?.rawBody,
+      },
+    };
   }
 
   /** A route called with an API key or a signature, which a browser never calls. */

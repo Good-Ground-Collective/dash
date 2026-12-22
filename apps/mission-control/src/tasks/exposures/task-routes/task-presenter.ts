@@ -69,11 +69,13 @@ export class TaskPresenter {
   static chatTask(props: {
     task: Task;
     openQuestions: TaskOpenQuestion[];
+    imagesAvailable: boolean;
   }): ChatTaskView {
     return {
       ...TaskPresenter.task(props.task),
       interruptRequestedAt:
         props.task.interruptRequestedAt?.toISOString() ?? null,
+      imagesAvailable: props.imagesAvailable,
       openQuestions: props.openQuestions,
     };
   }

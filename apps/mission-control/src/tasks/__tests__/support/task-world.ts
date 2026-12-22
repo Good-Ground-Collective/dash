@@ -1,5 +1,6 @@
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
@@ -14,6 +15,7 @@ export interface TaskWorld {
   settings: TaskSettingsRepository;
   transcript: TaskTranscriptRepository;
   chatMessages: TaskChatMessageRepository;
+  images: TaskImageRepository;
   benchSettings: TaskBenchSettingsRepository;
   /** Removes the bench's service account, as deleting a bench does. */
   removeBench(benchId: string): Promise<void>;

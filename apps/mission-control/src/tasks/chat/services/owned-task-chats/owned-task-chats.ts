@@ -13,6 +13,7 @@ import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-tran
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskChatEvents } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import type {
   TaskOpenQuestion,
@@ -28,10 +29,11 @@ const storedOwnedTaskChatsPropsSchema = z.object({
   announcements: z.custom<TaskAnnouncements>(),
   events: z.custom<TaskChatEvents>(),
   questions: z.custom<TaskQuestions>(),
+  images: z.custom<Pick<OwnedTaskImages, 'check'>>(),
 });
 
 export interface OwnedTaskChats {
-  /** Says something in the owner's chat: the line joins the transcript, and the message waits for the bench until it acknowledges it. A `resumable` chat is queued again. Rejects with `TaskNotFoundError` for a task that is not the person's, with `TaskNotChatError` for one that is not a chat, and with `TaskAlreadyEndedError` for a chat that ended. */
+  /** Says something in the owner's chat: the line joins the transcript, and the message waits for the bench until it acknowledges it. A `resumable` chat is queued again. Rejects with `TaskNotFoundError` for a task that is not the person's, with `TaskNotChatError` for one that is not a chat, with `TaskAlreadyEndedError` for a chat that ended, and with `TaskImageRefusedError` for more than 4 images or one the person did not upload for this chat. */
   send(props: {
     ownerUserId: string;
     taskId: string;
@@ -69,6 +71,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
   private readonly announcements: TaskAnnouncements;
   private readonly events: TaskChatEvents;
   private readonly questions: TaskQuestions;
+  private readonly images: Pick<OwnedTaskImages, 'check'>;
 
   constructor(props: z.input<typeof storedOwnedTaskChatsPropsSchema>) {
     const parsed = storedOwnedTaskChatsPropsSchema.parse(props);
@@ -79,6 +82,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     this.announcements = parsed.announcements;
     this.events = parsed.events;
     this.questions = parsed.questions;
+    this.images = parsed.images;
   }
 
   async send(props: {
@@ -88,6 +92,11 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     imageIds: string[];
   }): Promise<TranscriptEntry> {
     const task = await this.openChat(props);
+    await this.images.check({
+      ownerUserId: task.ownerUserId,
+      taskId: task.id,
+      imageIds: props.imageIds,
+    });
     const now = new Date();
 
     const { entry } = await this.messages.recordOwnerMessage({

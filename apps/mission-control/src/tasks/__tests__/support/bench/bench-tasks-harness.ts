@@ -13,6 +13,7 @@ import { BenchTaskApp } from '#src/tasks/__tests__/support/services/bench-task-a
 import { BenchChatHarness } from '#src/tasks/__tests__/support/chat/bench-chat-harness.ts';
 import { BenchTaskEnvelopes } from '#src/tasks/__tests__/support/bench/bench-task-envelopes.ts';
 import type { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
+import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
@@ -24,6 +25,7 @@ const bodySchema = z.union([z.record(z.string(), z.json()), z.null()]);
 const benchTasksHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   world: z.instanceof(InMemoryTaskWorld),
+  images: z.instanceof(InMemoryTaskImageServices),
   records: z.instanceof(InMemoryBenchRecords),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   questions: z.custom<RecordedSessionQuestions>(),
@@ -48,6 +50,8 @@ export interface PairedBench {
 export class BenchTasksHarness {
   readonly accounts: ServiceAccountHarness;
   readonly world: InMemoryTaskWorld;
+  /** The images the owner sends, and the object store that keeps them. */
+  readonly images: InMemoryTaskImageServices;
   readonly records: InMemoryBenchRecords;
   /** The live events the routes published, in order. */
   readonly published: LiveEvent[];
@@ -62,6 +66,7 @@ export class BenchTasksHarness {
     const parsed = benchTasksHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.world = parsed.world;
+    this.images = parsed.images;
     this.records = parsed.records;
     this.published = parsed.published;
     this.questions = parsed.questions;

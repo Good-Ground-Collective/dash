@@ -14,7 +14,7 @@ export const transcriptTextMax = 65_536;
 export const transcriptToolInputMax = 16_384;
 
 /** The most images one message carries. */
-export const chatMessageImagesMax = 10;
+export const chatMessageImagesMax = 4;
 
 /** The most lines a bench stores in one call. */
 export const transcriptBatchMax = 100;

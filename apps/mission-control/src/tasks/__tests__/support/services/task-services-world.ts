@@ -5,6 +5,8 @@ import { ChatCapableBenches } from '#src/tasks/__tests__/support/chat/chat-capab
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
+import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
+import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { RecordedTaskChatEvents } from '#src/tasks/__tests__/support/services/recorded-task-chat-events.ts';
 import { RecordedTaskChanges } from '#src/tasks/__tests__/support/services/recorded-task-changes.ts';
 import { TaskBenchPrincipals } from '#src/tasks/__tests__/support/services/task-bench-principals.ts';
@@ -12,6 +14,7 @@ import {
   taskEpoch,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-images.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import {
   type BenchTaskQueue,
@@ -71,6 +74,8 @@ export class TaskServicesWorld {
   readonly principals: TaskBenchPrincipals;
   /** The benches whose daemon reports chat. None does until a test allows it. */
   readonly chatBenches = new ChatCapableBenches();
+  /** The images Ada sends, and the object store that keeps them. */
+  readonly images = new InMemoryTaskImageServices({ world: this.world });
 
   constructor(props: z.input<typeof taskServicesWorldPropsSchema> = {}) {
     const parsed = taskServicesWorldPropsSchema.parse(props);
@@ -117,6 +122,7 @@ export class TaskServicesWorld {
       announcements,
       events: this.chatEvents,
       questions: new SessionTaskQuestions({ questions: this.questions }),
+      images: this.images.owned,
     });
     this.benchChat = new FencedBenchTaskChat({
       tasks,
@@ -186,6 +192,28 @@ export class TaskServicesWorld {
       taskId,
       text,
       imageIds,
+    });
+  }
+
+  /** Ada uploads a new image for the chat and answers its id. */
+  async uploaded(taskId: string, shade = 0): Promise<string> {
+    const result = await this.upload(
+      taskId,
+      await TaskImageFixtures.png(shade),
+    );
+    if (result.outcome === 'refused') {
+      throw new TypeError(result.message);
+    }
+    return result.image.sha256;
+  }
+
+  /** Ada sends `body` for the chat, named by its own digest. */
+  async upload(taskId: string, body: Buffer): Promise<TaskImageUploadResult> {
+    return this.images.owned.upload({
+      ownerUserId: taskIds.ada,
+      taskId,
+      sha256: TaskImageFixtures.sha256(body),
+      body,
     });
   }
 
