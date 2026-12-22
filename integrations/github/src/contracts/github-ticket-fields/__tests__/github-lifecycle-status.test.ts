@@ -91,6 +91,22 @@ describe('GithubLifecycleStatus label spelling', () => {
       ['Open', 'todo'],
     ]);
   });
+
+  it('keeps the current behaviour for an unrecognised status label such as status:blocked', async () => {
+    expect(
+      await TicketStages.read([
+        TrackerNodes.ticket({ number: 13, labels: ['status:blocked'] }),
+        TrackerNodes.ticket({
+          number: 14,
+          labels: ['status:blocked'],
+          projectStatus: todo,
+        }),
+      ]),
+    ).toEqual([
+      ['Blocked', 'todo'],
+      ['Todo', 'todo'],
+    ]);
+  });
 });
 
 describe('GithubLifecycleStatus precedence', () => {

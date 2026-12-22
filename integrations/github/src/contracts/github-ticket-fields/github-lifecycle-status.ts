@@ -24,6 +24,12 @@ export class GithubLifecycleStatus {
    * or won't do (`status:closed`, `status:done`, `status:wont-do`, `status:duplicate`) are
    * ignored, since only closing the issue finishes it. A tie keeps the project Status, and a
    * ticket with no usable label keeps it unchanged, null included.
+   *
+   * Limit: the label-versus-project-Status ranking uses the default stage mapping
+   * (`stageMapping`) and does not see the owner's Settings stage overrides. A custom project
+   * Status the owner maps to a later stage (say "Testing" mapped to Review) ranks by its default
+   * stage, so it can lose to an earlier-ranked `status:` label. Honouring the overrides is
+   * follow-up ticket #1156, which does the comparison in Mission Control.
    */
   static furthest(props: {
     projectStatus: string | null;
