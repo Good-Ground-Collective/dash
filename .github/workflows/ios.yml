@@ -1,6 +1,7 @@
 name: ios
 
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -11,12 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ios-${{ github.event.pull_request.number || 'testflight' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
-    if: ${{ !github.event.pull_request.draft }}
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 20
     env:
@@ -64,3 +65,97 @@ jobs:
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: blacksmith-6vcpu-macos-26
+    timeout-minutes: 30
+    environment: testflight
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      IOS_DEV_CERT_P12_BASE64: ${{ secrets.IOS_DEV_CERT_P12_BASE64 }}
+      IOS_DEV_CERT_P12_PASSWORD: ${{ secrets.IOS_DEV_CERT_P12_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check secrets
+        run: |
+          for name in APP_STORE_CONNECT_API_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID IOS_DEV_CERT_P12_BASE64 IOS_DEV_CERT_P12_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::$name is missing: add it to the testflight environment"
+              exit 1
+            fi
+          done
+
+      - name: Write App Store Connect key
+        run: |
+          umask 077
+          printf '%s\n' "$APP_STORE_CONNECT_API_KEY_P8" > "$RUNNER_TEMP/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+
+      - name: Import development certificate
+        run: |
+          umask 077
+          printf '%s' "$IOS_DEV_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dev.p12"
+          KC_PW=$(openssl rand -base64 24)
+          KEYCHAIN="$RUNNER_TEMP/dash-signing.keychain-db"
+          echo "KEYCHAIN_PATH=$KEYCHAIN" >> "$GITHUB_ENV"
+          security create-keychain -p "$KC_PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PW" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/dev.p12" -P "$IOS_DEV_CERT_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PW" "$KEYCHAIN"
+          KEYCHAINS=("$KEYCHAIN")
+          while IFS= read -r existing; do
+            KEYCHAINS+=("$existing")
+          done < <(security list-keychains -d user | tr -d '"' | sed 's/^ *//')
+          security list-keychain -d user -s "${KEYCHAINS[@]}"
+          IDENTITIES=$(security find-identity -v -p codesigning "$KEYCHAIN")
+          COUNT=$(printf '%s\n' "$IDENTITIES" | grep -c 'Apple Development' || true)
+          echo "Apple Development identities in the temporary keychain: $COUNT"
+          if [[ "$COUNT" -lt 1 ]]; then
+            echo "::error::IOS_DEV_CERT_P12_BASE64 holds no Apple Development signing identity: re-export it with its private key into the testflight environment"
+            exit 1
+          fi
+          printf '%s\n' "$IDENTITIES" | grep 'Apple Development' | sed 's/^ *[0-9]*) //'
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project apps/ios/Dash.xcodeproj \
+            -scheme Dash \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Dash.xcarchive" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            | tee "$RUNNER_TEMP/archive.log"
+          echo "Signing identity used by the archive:"
+          grep -m1 -E 'Signing Identity:' "$RUNNER_TEMP/archive.log" || echo "::warning::no 'Signing Identity' line in the archive log"
+
+      - name: Export and upload to TestFlight
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Dash.xcarchive" \
+            -exportOptionsPlist apps/ios/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Delete temporary keychain and key files
+        if: always()
+        run: |
+          if [[ -n "$KEYCHAIN_PATH" ]]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+          rm -f "$RUNNER_TEMP/dev.p12" "$RUNNER_TEMP"/AuthKey_*.p8
