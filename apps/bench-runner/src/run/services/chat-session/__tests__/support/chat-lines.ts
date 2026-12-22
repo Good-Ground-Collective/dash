@@ -10,7 +10,10 @@ export class ChatLines {
   }
 
   /** The `turn.end` line the success or failure fixture produces. */
-  turnEnd(outcome: 'completed' | 'interrupted' | 'failed'): string {
+  turnEnd(
+    outcome: 'completed' | 'interrupted' | 'failed',
+    errors: string[] = [],
+  ): string {
     const completed = outcome === 'completed';
     return JSON.stringify({
       type: 'turn.end',
@@ -19,7 +22,7 @@ export class ChatLines {
       numTurns: completed ? 3 : 2,
       durationMs: completed ? 1234 : 99,
       outcome,
-      errors: [],
+      errors,
     });
   }
 

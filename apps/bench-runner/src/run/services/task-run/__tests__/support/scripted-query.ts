@@ -59,6 +59,15 @@ export class ScriptedQuery {
     }
   }
 
+  /** Lets stream callbacks run, without moving the faked clock, until `count` interrupts reached the SDK. */
+  async untilInterrupts(count: number): Promise<void> {
+    for (let turn = 0; turn < 200 && this.interrupts < count; turn += 1) {
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+  }
+
   readonly query: AgentQuery = (params): AgentQueryHandle => {
     this.calls.push(params);
     return {

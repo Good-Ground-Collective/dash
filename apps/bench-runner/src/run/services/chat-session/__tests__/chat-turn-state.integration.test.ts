@@ -17,9 +17,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('AgentChatSession interrupt after a merged turn', () => {
+describe('ChatTurnState after a merged turn', () => {
   it('reports a later failure as failed after an idle interrupt', async () => {
-    const { harness } = TaskHarness.create([
+    const { query, harness } = TaskHarness.create([
       { awaitMessage: true },
       { awaitMessage: true },
       { yield: fixtures.success({ result: 'both' }) },
@@ -33,14 +33,14 @@ describe('AgentChatSession interrupt after a merged turn', () => {
     harness.sendMessage('second', [], 'm-2');
     await harness.untilLines(3);
     harness.sendInterrupt();
-    await harness.untilStderr('Interrupt');
+    await query.untilInterrupts(1);
     harness.sendMessage('third', [], 'm-3');
     await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines).toContain(
-      chat.turnEnd('failed').replace('"errors":[]', '"errors":["boom"]'),
-    );
+    expect(query.interrupts).toBe(1);
+    expect(harness.stderrText).not.toContain('Ignored interrupt');
+    expect(harness.stdoutLines).toContain(chat.turnEnd('failed', ['boom']));
   });
 });

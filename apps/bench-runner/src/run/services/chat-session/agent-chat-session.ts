@@ -6,6 +6,7 @@ import type { AgentQueryHandle } from '#src/run/definitions/agent-query/agent-qu
 import type { SessionEnd } from '#src/run/definitions/work-outcome/work-outcome.ts';
 import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
+import { ChatTurnState } from '#src/run/services/chat-session/chat-turn-state.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { IntervalTextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/interval-text-delta-coalescer.ts';
@@ -45,13 +46,7 @@ export class AgentChatSession implements ChatSession {
   private handle: AgentQueryHandle | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
   private idleFired = false;
-  private inTurn = false;
-  private interruptRequested = false;
-  /** A prompt message was read during the current turn, ahead of its result. */
-  private followUpRead = false;
-  /** A prompt message was read during the turn that just ended, so the next turn may already be running. */
-  private readSinceResult = false;
-  private lastTurnInterrupted = false;
+  private readonly turn = new ChatTurnState();
 
   constructor(props: z.input<typeof agentChatSessionPropsSchema>) {
     this.props = agentChatSessionPropsSchema.parse(props);
@@ -68,12 +63,7 @@ export class AgentChatSession implements ChatSession {
 
   async *prompt(): AsyncGenerator<SDKUserMessage> {
     for await (const message of this.props.queue.messages()) {
-      if (!this.inTurn) {
-        this.interruptRequested = false;
-        this.readSinceResult = false;
-      }
-      this.followUpRead = this.inTurn;
-      this.inTurn = true;
+      this.turn.promptRead();
       yield message;
     }
   }
@@ -89,16 +79,16 @@ export class AgentChatSession implements ChatSession {
   async interrupt(): Promise<void> {
     if (
       this.handle === null ||
-      !(this.inTurn || this.readSinceResult || this.props.queue.hasUnread())
+      !(this.turn.turnMayBeRunning || this.props.queue.hasUnread())
     ) {
       this.props.writer.diagnostic('Ignored interrupt: no turn is running');
       return;
     }
-    this.interruptRequested = true;
+    this.turn.interruptRequestedNow();
     try {
       await this.handle.interrupt();
     } catch (error) {
-      this.interruptRequested = false;
+      this.turn.interruptFailed();
       this.props.writer.diagnostic(`Interrupt failed: ${String(error)}`);
     }
   }
@@ -111,7 +101,7 @@ export class AgentChatSession implements ChatSession {
     const { query, observe, abort } = props;
     this.handle = query;
     let sessionId: string | undefined;
-    if (!this.inTurn && !this.props.queue.hasUnread()) {
+    if (!this.turn.running && !this.props.queue.hasUnread()) {
       this.startIdleTimer();
     }
 
@@ -130,7 +120,7 @@ export class AgentChatSession implements ChatSession {
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
       }
-      if (this.idleFired && this.lastTurnInterrupted) {
+      if (this.idleFired && this.turn.lastTurnInterrupted) {
         this.props.writer.diagnostic(
           `Session closed after an interrupt: ${String(error)}`,
         );
@@ -147,8 +137,7 @@ export class AgentChatSession implements ChatSession {
     const { translator, writer } = this.props;
 
     if (this.isTurnActivity(message)) {
-      this.inTurn = true;
-      this.readSinceResult = false;
+      this.turn.activity();
       this.stopIdleTimer();
     }
 
@@ -167,17 +156,13 @@ export class AgentChatSession implements ChatSession {
       return undefined;
     }
 
-    const turnEnd = translator.turnEnd(message, this.interruptRequested);
+    const turnEnd = translator.turnEnd(message, this.turn.interruptRequested);
     if (turnEnd === null) {
       return undefined;
     }
     this.coalescer.discard();
     writer.write(turnEnd);
-    this.interruptRequested = false;
-    this.inTurn = false;
-    this.readSinceResult = this.followUpRead;
-    this.followUpRead = false;
-    this.lastTurnInterrupted = turnEnd.outcome === 'interrupted';
+    this.turn.turnEnded({ interrupted: turnEnd.outcome === 'interrupted' });
     if (!this.props.queue.hasUnread()) {
       this.startIdleTimer();
     }
@@ -196,7 +181,7 @@ export class AgentChatSession implements ChatSession {
     return (
       message.type === 'system' &&
       message.subtype === 'init' &&
-      (this.inTurn || this.readSinceResult)
+      this.turn.turnMayBeRunning
     );
   }
 
