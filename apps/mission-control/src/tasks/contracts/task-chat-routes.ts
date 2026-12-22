@@ -24,7 +24,7 @@ export const chatMessageBodySchema = z.object({
     .max(chatMessageImagesMax)
     .default([])
     .describe(
-      'Images attached to the message, as uploaded for the chat. The ids are not yet checked against the owner\'s uploads; #1161 adds that check at send time.',
+      "Images attached to the message, as uploaded for the chat. The ids are not yet checked against the owner's uploads; #1161 adds that check at send time.",
     ),
 });
 
