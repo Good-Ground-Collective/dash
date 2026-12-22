@@ -81,6 +81,8 @@ const dismissPath = /^\/api\/needs-you\/([^/]+)\/dismiss$/u;
 
 const itemNameSchema = z.enum(NeedsYouItems.NAMES);
 
+const listsToFailSchema = z.coerce.number().int().positive().default(1);
+
 /**
  * Mission Control's `GET /api/needs-you` for `MissionControlStub`, with `needs-you.opened` and
  * `needs-you.resolved` on the shared event stream. `POST /api/needs-you/__stub/scenario?name=`
@@ -181,7 +183,9 @@ export class NeedsYouStub {
       return { status: 200, body: { resolved: this.resolves(searchParams) } };
     }
     if (pathname === '/api/needs-you/__stub/fail') {
-      this.listsToFail = Number(searchParams.get('lists') ?? 1);
+      this.listsToFail = listsToFailSchema.parse(
+        searchParams.get('lists') ?? undefined,
+      );
       return { status: 200, body: { failing: true } };
     }
     if (pathname === '/api/needs-you/__stub/fail-dismiss') {
