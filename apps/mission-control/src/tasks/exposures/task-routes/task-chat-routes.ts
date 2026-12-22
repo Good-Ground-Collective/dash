@@ -16,23 +16,27 @@ import {
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
+import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 
 const taskChatRoutesPropsSchema = z.object({
   chats: z.custom<OwnedTaskChats>(),
+  images: z.custom<Pick<OwnedTaskImages, 'available'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
 /**
- * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. Every route is scoped to the person, so a task that is not theirs answers 404, and a message or interrupt for a chat that ended answers 409.
+ * For the signed-in person's chats: read a chat with the questions its agent is waiting on, read its transcript a page at a time, say something in it, and interrupt it. Every route is scoped to the person, so a task that is not theirs answers 404, and a message or interrupt for a chat that ended answers 409. A message naming more than 4 images, or one the person did not upload for the chat, answers 422.
  */
 export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
+  private readonly images: Pick<OwnedTaskImages, 'available'>;
   private readonly owner: TaskOwner;
 
   constructor(props: z.input<typeof taskChatRoutesPropsSchema>) {
     const parsed = taskChatRoutesPropsSchema.parse(props);
     this.chats = parsed.chats;
+    this.images = parsed.images;
     this.owner = new TaskOwner({ identity: parsed.identity });
   }
 
@@ -51,12 +55,13 @@ export class TaskChatRoutes {
         },
       },
       async (request) =>
-        TaskPresenter.chatTask(
-          await this.chats.view({
+        TaskPresenter.chatTask({
+          ...(await this.chats.view({
             ownerUserId: await this.owner.of(request),
             taskId: request.params.taskId,
-          }),
-        ),
+          })),
+          imagesAvailable: this.images.available,
+        }),
     );
 
     app.get(

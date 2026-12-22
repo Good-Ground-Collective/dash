@@ -19,6 +19,8 @@ import {
   InMemoryTaskTranscript,
   type HeldTranscriptLine,
 } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
+import { InMemoryTaskImages } from '#src/tasks/__tests__/support/images/in-memory-task-images.ts';
+import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
@@ -36,6 +38,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly settings: InMemoryTaskSettings;
   readonly transcript: InMemoryTaskTranscript;
   readonly chatMessages: InMemoryTaskChatMessages;
+  readonly images: InMemoryTaskImages;
   readonly benchSettings: InMemoryTaskBenchSettings;
 
   private readonly threadRows = new Map<string, ResearchThread>();
@@ -43,6 +46,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly settingRows = new Map<string, TaskSettings>();
   private readonly transcriptRows: HeldTranscriptLine[] = [];
   private readonly messageRows: ChatMessage[] = [];
+  private readonly imageRows: TaskImage[] = [];
   private readonly benchSettingRows = new Map<string, StoredTaskBenchLimits>();
   private readonly benchOwners: Map<string, string>;
 
@@ -71,6 +75,7 @@ export class InMemoryTaskWorld implements TaskWorld {
       stored: this.messageRows,
       transcript: this.transcript,
     });
+    this.images = new InMemoryTaskImages({ stored: this.imageRows });
   }
 
   /** Records a bench account the owner holds, as the database does for the account a pairing creates. */
@@ -131,5 +136,9 @@ export class InMemoryTaskWorld implements TaskWorld {
       this.taskRows.has(row.taskId),
     );
     this.messageRows.splice(0, this.messageRows.length, ...messages);
+    const images = this.imageRows.filter((row) =>
+      this.taskRows.has(row.taskId),
+    );
+    this.imageRows.splice(0, this.imageRows.length, ...images);
   }
 }

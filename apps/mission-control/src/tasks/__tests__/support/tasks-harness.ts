@@ -16,6 +16,9 @@ import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { taskImageStoredSchema } from '#src/tasks/images/contracts/task-image-routes.ts';
+import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
+import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 
@@ -28,6 +31,7 @@ export interface TasksHttpAnswer {
 const tasksHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   world: z.instanceof(InMemoryTaskWorld),
+  images: z.instanceof(InMemoryTaskImageServices),
   records: z.instanceof(InMemoryBenchRecords),
   questions: z.instanceof(InMemoryAgentQuestions),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
@@ -42,6 +46,8 @@ const tasksHarnessPropsSchema = z.object({
 export class TasksHarness {
   readonly accounts: ServiceAccountHarness;
   readonly world: InMemoryTaskWorld;
+  /** The image services, and the object store that keeps the bytes; the store is absent when artifact storage is not configured. */
+  readonly images: InMemoryTaskImageServices;
   readonly records: InMemoryBenchRecords;
   /** The questions agents asked, as the chat view reads them. */
   readonly questions: InMemoryAgentQuestions;
@@ -56,6 +62,7 @@ export class TasksHarness {
     const parsed = tasksHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.world = parsed.world;
+    this.images = parsed.images;
     this.records = parsed.records;
     this.questions = parsed.questions;
     this.benchOwners = parsed.benchOwners;
@@ -152,6 +159,45 @@ export class TasksHarness {
     };
   }
 
+  /** Sends `body` as the image `sha256` of the task, the image's own digest unless said otherwise, as `cookie`, the owner unless said otherwise. */
+  async putImage(props: {
+    taskId: string;
+    body: Buffer;
+    sha256?: string;
+    contentType?: string;
+    cookie?: string | null | undefined;
+  }): Promise<TasksHttpAnswer> {
+    const cookie = props.cookie === undefined ? this.cookie : props.cookie;
+    const sha256 = props.sha256 ?? TaskImageFixtures.sha256(props.body);
+    const response = await this.app.inject({
+      method: 'PUT',
+      url: `/api/tasks/${props.taskId}/images/${sha256}`,
+      headers: {
+        origin: harnessWebOrigin,
+        cookie: cookie ?? '',
+        'content-type': props.contentType ?? 'image/png',
+      },
+      payload: props.body,
+    });
+
+    return {
+      statusCode: response.statusCode,
+      body: response.body === '' ? null : response.json(),
+    };
+  }
+
+  /** The owner uploads a PNG of `shade` for the task and answers the image's id. */
+  async uploadedImage(props: {
+    taskId: string;
+    shade?: number;
+  }): Promise<string> {
+    const answer = await this.putImage({
+      taskId: props.taskId,
+      body: await TaskImageFixtures.png(props.shade ?? 0),
+    });
+    return taskImageStoredSchema.parse(answer.body).id;
+  }
+
   /** Asks as `cookie`, the owner unless said otherwise, to start a task. */
   async createTask(props: {
     question: string;
@@ -225,7 +271,10 @@ export class TasksHarness {
     await this.app.close();
   }
 
-  static async start(): Promise<TasksHarness> {
+  /** Starts Mission Control with artifact storage configured unless `imagesConfigured` is false. */
+  static async start(
+    props: { imagesConfigured?: boolean } = {},
+  ): Promise<TasksHarness> {
     const accounts = new ServiceAccountHarness();
     const benchOwners = new Map<string, string>();
     const world = new InMemoryTaskWorld({ benchOwners });
@@ -235,9 +284,14 @@ export class TasksHarness {
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
 
+    const images = new InMemoryTaskImageServices({
+      world,
+      configured: props.imagesConfigured ?? true,
+    });
     const tasksModule = TasksModuleWiring.over({
       accounts,
       world,
+      images,
       records,
       questions,
       liveEvents,
@@ -254,6 +308,7 @@ export class TasksHarness {
     return new TasksHarness({
       accounts,
       world,
+      images,
       records,
       questions,
       benchOwners,

@@ -3,11 +3,9 @@ import {
   taskUpdate,
   taskResult,
 } from '@good-ground-collective/agentic-communication-standards';
-import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
-import { BenchCallers } from '#src/benches/services/bench-callers/bench-callers.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import {
@@ -19,6 +17,7 @@ import {
 } from '#src/tasks/contracts/bench-task-routes.ts';
 import type { TaskLeaseGrant } from '#src/tasks/contracts/task-leases.ts';
 import { TaskIdMismatchError } from '#src/tasks/errors.ts';
+import { AuthorizedBench } from '#src/tasks/exposures/bench-task-routes/authorized-bench.ts';
 import { BenchTaskMessages } from '#src/tasks/exposures/bench-task-routes/bench-task-messages.ts';
 import type { BenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 
@@ -48,13 +47,6 @@ export class BenchTaskRoutes {
     this.registerResult(app);
   }
 
-  private authorizedBenchId(request: FastifyRequest): string {
-    const caller = this.authentication.caller(request);
-    const { benchId } = benchTasksParamsSchema.parse(request.params);
-    BenchCallers.checkIsBenchAccount({ caller, benchId });
-    return benchId;
-  }
-
   private registerOffers(app: ZodFastifyInstance): void {
     app.get(
       '/api/benches/:benchId/tasks',
@@ -67,7 +59,10 @@ export class BenchTaskRoutes {
       },
       async (request) => {
         const { offers, held } = await this.queue.offers({
-          benchId: this.authorizedBenchId(request),
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
         });
         return {
           offers: offers.map((offer) => ({
@@ -95,7 +90,10 @@ export class BenchTaskRoutes {
       },
       async (request) =>
         this.queue.claim({
-          benchId: this.authorizedBenchId(request),
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
           taskId: request.params.taskId,
         }),
     );
@@ -118,7 +116,10 @@ export class BenchTaskRoutes {
       async (request) =>
         BenchTaskRoutes.toLeaseBody(
           await this.queue.renew({
-            benchId: this.authorizedBenchId(request),
+            benchId: AuthorizedBench.idOf({
+              authentication: this.authentication,
+              request,
+            }),
             taskId: request.params.taskId,
             claimId: request.body.claimId,
           }),
@@ -141,7 +142,10 @@ export class BenchTaskRoutes {
         },
       },
       async (request) => {
-        const benchId = this.authorizedBenchId(request);
+        const benchId = AuthorizedBench.idOf({
+          authentication: this.authentication,
+          request,
+        });
         BenchTaskRoutes.checkEnvelopeNamesTask(
           request.params.taskId,
           request.body.payload.taskId,
@@ -169,7 +173,10 @@ export class BenchTaskRoutes {
         },
       },
       async (request, reply) => {
-        const benchId = this.authorizedBenchId(request);
+        const benchId = AuthorizedBench.idOf({
+          authentication: this.authentication,
+          request,
+        });
         BenchTaskRoutes.checkEnvelopeNamesTask(
           request.params.taskId,
           request.body.payload.taskId,

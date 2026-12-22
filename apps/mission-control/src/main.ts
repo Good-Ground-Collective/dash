@@ -249,6 +249,7 @@ const tasks = TasksModule.on({
   auth,
   liveEvents,
   sessionQuestions,
+  store: artifacts.store,
 });
 const modules = new MissionControlModules({
   config,

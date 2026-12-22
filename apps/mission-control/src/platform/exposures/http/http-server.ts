@@ -118,7 +118,10 @@ export class HttpServer {
       }
       if (declared.data.kind === 'browser') {
         route.onRequest = [
-          guard.hook({ exceptPaths: declared.data.exceptPaths ?? [] }),
+          guard.hook({
+            exceptPaths: declared.data.exceptPaths ?? [],
+            rawBody: declared.data.rawBody ?? false,
+          }),
           ...[route.onRequest ?? []].flat(),
         ];
       }

@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { taskViewSchema } from '#src/tasks/contracts/task-routes.ts';
 import {
-  chatMessageImagesMax,
   transcriptBatchMax,
   transcriptPageMax,
   transcriptRoleSchema,
@@ -21,10 +20,9 @@ export const chatMessageBodySchema = z.object({
     .describe('What the owner says: 1 to 65,536 characters after trimming.'),
   imageIds: z
     .array(z.string().min(1).max(200))
-    .max(chatMessageImagesMax)
     .default([])
     .describe(
-      "Images attached to the message, as uploaded for the chat. The ids are not yet checked against the owner's uploads; #1161 adds that check at send time.",
+      'Images attached to the message, as `PUT /api/tasks/:taskId/images/:sha256` answered their ids. At most 4, each uploaded by the owner for this chat, or the message is refused with 422.',
     ),
 });
 
@@ -70,6 +68,11 @@ export const transcriptPageSchema = z.object({
 
 export const chatTaskViewSchema = taskViewSchema.extend({
   interruptRequestedAt: timestampSchema.nullable(),
+  imagesAvailable: z
+    .boolean()
+    .describe(
+      'Whether the owner can send images to the chat: true when artifact storage is configured. When false, the upload route answers 503.',
+    ),
   openQuestions: z
     .array(
       z.object({

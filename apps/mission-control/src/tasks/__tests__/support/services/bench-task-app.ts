@@ -10,6 +10,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BenchTaskRoutesWiring } from '#src/tasks/__tests__/support/services/bench-task-routes-wiring.ts';
+import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
@@ -23,6 +24,7 @@ import {
 export interface BenchTaskAppParts {
   accounts: ServiceAccountHarness;
   world: InMemoryTaskWorld;
+  images: InMemoryTaskImageServices;
   records: InMemoryBenchRecords;
   published: LiveEvent[];
   questions: RecordedSessionQuestions;
@@ -46,13 +48,14 @@ export class BenchTaskApp {
     changes.listen(new TaskQuestionCloser({ questions }));
     const { threads, tasks } = world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
-    const { routes, chatRoutes } = new BenchTaskRoutesWiring({
-      accounts,
-      world,
-      records,
-      liveEvents,
-      announcements,
-    });
+    const { routes, chatRoutes, imageRoutes, images } =
+      new BenchTaskRoutesWiring({
+        accounts,
+        world,
+        records,
+        liveEvents,
+        announcements,
+      });
 
     const app = await new HttpServer({
       config: {
@@ -67,6 +70,7 @@ export class BenchTaskApp {
           plugin: async (scope) => {
             routes.register(scope);
             chatRoutes.register(scope);
+            imageRoutes.register(scope);
           },
         },
       ],
@@ -75,6 +79,7 @@ export class BenchTaskApp {
     return {
       accounts,
       world,
+      images,
       records,
       published,
       questions,

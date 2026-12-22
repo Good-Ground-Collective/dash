@@ -22,6 +22,7 @@ import {
   type OwnedTaskChats,
   StoredOwnedTaskChats,
 } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
+import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import {
@@ -51,6 +52,7 @@ export class DrizzleTaskChatModule {
     principals: Pick<ServicePrincipalRepository, 'find'>;
     tasks: TaskRepository;
     announcements: TaskAnnouncements;
+    images: Pick<OwnedTaskImages, 'check'>;
   }): TaskChatModule {
     const { database, tasks, announcements } = props;
     const chatTasks = new DrizzleChatTaskRepository({ database });
@@ -77,6 +79,7 @@ export class DrizzleTaskChatModule {
         questions: new SessionTaskQuestions({
           questions: new DrizzleAgentQuestionRepository({ database }),
         }),
+        images: props.images,
       }),
       benchChat: new FencedBenchTaskChat({
         tasks,

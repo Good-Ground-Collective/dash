@@ -7,6 +7,7 @@ import type {
   BenchTasksResponse,
   PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
+import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { TranscriptLines } from '#src/tasks/__tests__/support/chat/transcript-lines.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
@@ -65,6 +66,39 @@ export class BenchChatHarness {
       imageIds: [],
       now: new Date(),
     });
+  }
+
+  /** The owner uploads `body` for the chat and answers the image's id. */
+  async uploadedImage(props: {
+    taskId: string;
+    body: Buffer;
+  }): Promise<string> {
+    const sha256 = TaskImageFixtures.sha256(props.body);
+    const result = await this.harness.images.owned.upload({
+      ownerUserId: this.harness.ownerUserId,
+      taskId: props.taskId,
+      sha256,
+      body: props.body,
+    });
+    if (result.outcome === 'refused') {
+      throw new TypeError(result.message);
+    }
+    return sha256;
+  }
+
+  /** The bench reads an image of the chat: the status, the content type and the bytes. */
+  async image(props: ChatCall & { sha256: string }): Promise<BenchImageAnswer> {
+    const benchId = props.benchId ?? props.bench.principalId;
+    const response = await this.harness.app.inject({
+      method: 'GET',
+      url: `/api/benches/${benchId}/tasks/${props.taskId}/images/${props.sha256}?claimId=${props.claimId}`,
+      headers: props.headers ?? { authorization: props.bench.authorization },
+    });
+    return {
+      statusCode: response.statusCode,
+      contentType: String(response.headers['content-type'] ?? ''),
+      bytes: response.rawPayload,
+    };
   }
 
   /** The bench reads the owner's pending messages and interrupt flag. */
@@ -175,6 +209,13 @@ export class BenchChatHarness {
         response.body === '' ? null : answerBodySchema.parse(response.json()),
     };
   }
+}
+
+/** What the bench got back for an image. */
+export interface BenchImageAnswer {
+  statusCode: number;
+  contentType: string;
+  bytes: Buffer;
 }
 
 /** Who calls a chat route of which task, and under which claim. */

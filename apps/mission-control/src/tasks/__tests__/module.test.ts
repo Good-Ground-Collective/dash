@@ -46,6 +46,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       auth: new ServiceAccountHarness().auth,
       liveEvents: new InProcessLiveEvents(),
       sessionQuestions,
+      store: null,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };

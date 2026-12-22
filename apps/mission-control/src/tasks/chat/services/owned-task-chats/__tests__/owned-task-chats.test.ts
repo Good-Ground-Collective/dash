@@ -24,16 +24,18 @@ describe('StoredOwnedTaskChats messages', () => {
   it('adds the owner’s line to the transcript, keeps a message for the bench and tells the owner', async () => {
     const { task } = await services.chatClaimed();
 
-    const entry = await services.said(task.id, 'And the tests?', ['image-1']);
+    const imageId = await services.uploaded(task.id);
+
+    const entry = await services.said(task.id, 'And the tests?', [imageId]);
 
     expect(entry).toMatchObject({
       seq: 1,
       role: 'owner',
       text: 'And the tests?',
-      imageIds: ['image-1'],
+      imageIds: [imageId],
     });
     expect(await services.world.chatMessages.pending(task.id)).toMatchObject([
-      { seq: 1, text: 'And the tests?', imageIds: ['image-1'] },
+      { seq: 1, text: 'And the tests?', imageIds: [imageId] },
     ]);
     expect(services.chatEvents.transcriptUpdates).toEqual([
       { taskId: task.id, seq: 1 },

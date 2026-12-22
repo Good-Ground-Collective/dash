@@ -9,7 +9,8 @@ export class TaskStoreWriteError extends Error {
       | 'task settings'
       | 'task bench settings'
       | 'transcript entry'
-      | 'chat message';
+      | 'chat message'
+      | 'task image';
   }) {
     super(`Storing the ${props.record} returned no row.`);
   }
