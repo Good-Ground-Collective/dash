@@ -1,0 +1,53 @@
+import Foundation
+import OSLog
+import Observation
+
+/// One ask on an item's screen: the reply being written and what became of it.
+@Observable
+final class AskSubmission: Identifiable {
+    private static let logger = Logger(subsystem: "studio.doublel.dash", category: "needs-you")
+
+    let ask: NeedsYouAsk
+    var draft: AnswerDraft
+    private(set) var state = SubmissionState.ready
+
+    private let send: (NeedsYouAnswerRequest) async throws -> Void
+
+    init(ask: NeedsYouAsk, send: @escaping (NeedsYouAnswerRequest) async throws -> Void) {
+        self.ask = ask
+        self.draft = AnswerDraft(ask: ask)
+        self.send = send
+    }
+
+    var id: UUID { ask.questionId }
+
+    func submitAnswers() async {
+        await submit { () throws(AnswerDraftError) in try draft.answers() }
+    }
+
+    func allow() async {
+        await submit { () throws(AnswerDraftError) in draft.allowance() }
+    }
+
+    func deny() async {
+        await submit { () throws(AnswerDraftError) in try draft.denial() }
+    }
+
+    private func submit(_ makeRequest: () throws(AnswerDraftError) -> NeedsYouAnswerRequest) async {
+        guard state.acceptsInput else { return }
+
+        do {
+            let request = try makeRequest()
+            state = .sending
+            try await send(request)
+            state = .sent
+        } catch {
+            Self.logger.error("Answering failed: \(String(describing: error), privacy: .private)")
+            if let closed = NeedsYouFailureMessage.closedQuestion(for: error) {
+                state = .closed(closed)
+            } else {
+                state = .failed(NeedsYouFailureMessage.action(for: error))
+            }
+        }
+    }
+}

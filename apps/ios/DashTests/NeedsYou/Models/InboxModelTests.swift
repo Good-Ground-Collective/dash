@@ -1,0 +1,99 @@
+import Foundation
+import Testing
+
+@testable import Dash
+
+struct InboxModelTests {
+    private let listing: Data
+
+    init() throws {
+        listing = try NeedsYouFixtures.data(named: NeedsYouFixtures.listingName)
+    }
+
+    @Test func keepsTheServersNewestFirstOrder() async throws {
+        let sent = try #require(
+            NeedsYouFixtures.jsonObject(named: NeedsYouFixtures.listingName)["items"] as? [[String: Any]]
+        )
+        let model = InboxModel.stubbed(by: server())
+
+        await model.refresh()
+
+        let shown = try #require(model.items).compactMap { $0.itemId?.uuidString.lowercased() }
+        #expect(shown == sent.compactMap { $0["id"] as? String })
+    }
+
+    @Test func countsEverythingButLostAgentsAndArtifactCards() async throws {
+        let model = InboxModel.stubbed(by: server())
+
+        await model.refresh()
+
+        let items = try #require(model.items)
+        #expect(items.count == 8)
+        #expect(model.waitingCount == 6)
+    }
+
+    @Test func skipsKindsItDoesNotKnow() async throws {
+        var body = try NeedsYouFixtures.jsonObject(named: NeedsYouFixtures.listingName)
+        let known = try #require(body["items"] as? [Any])
+        body["items"] = [["kind": "orphaned_objective"]] + known
+        let data = try JSONSerialization.data(withJSONObject: body)
+        let model = InboxModel.stubbed(by: StubServer { _ in StubResponse(body: data) })
+
+        await model.refresh()
+
+        #expect(model.items?.count == known.count)
+    }
+
+    @Test func keepsTheLastListWhenALoadFails() async {
+        let listing = listing
+        let calls = Counter()
+        let model = InboxModel.stubbed(
+            by: StubServer { _ in
+                calls.increment() == 1
+                    ? StubResponse(body: listing) : .json(#"{"code":"BROKEN","message":"boom"}"#, status: 500)
+            }
+        )
+
+        await model.refresh()
+        await model.refresh()
+
+        #expect(model.items?.count == 8)
+        #expect(model.loadError == "Couldn't load Needs you. Pull to try again.")
+    }
+
+    @Test func answersThenReadsTheListAgain() async throws {
+        let server = server()
+        let model = InboxModel.stubbed(by: server)
+        let itemId = try #require(UUID(uuidString: "A0000000-0000-4000-8000-000000000001"))
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
+
+        try await model.answer(itemId: itemId, request: AnswerDraft(ask: ask).allowance())
+
+        let sent = try #require(server.requests.first)
+        #expect(sent.method == "POST")
+        #expect(sent.path == "/mc/api/needs-you/a0000000-0000-4000-8000-000000000001/answer")
+        #expect(sent.header("Content-Type") == "application/json")
+        #expect(sent.header("Authorization") == "Bearer fake-token")
+        #expect(sent.header("Origin") == nil)
+        #expect(server.requests.map(\.method) == ["POST", "GET"])
+    }
+
+    @Test func dismissesThenReadsTheListAgain() async throws {
+        let server = server()
+        let model = InboxModel.stubbed(by: server)
+        let itemId = try #require(UUID(uuidString: "A0000000-0000-4000-8000-000000000005"))
+
+        try await model.dismiss(itemId: itemId)
+
+        let sent = try #require(server.requests.first)
+        #expect(sent.path == "/mc/api/needs-you/a0000000-0000-4000-8000-000000000005/dismiss")
+        #expect(sent.header("Content-Type") == "application/json")
+        #expect(sent.header("Origin") == nil)
+        #expect(server.requests.map(\.method) == ["POST", "GET"])
+    }
+
+    private func server() -> StubServer {
+        let listing = listing
+        return StubServer { _ in StubResponse(body: listing) }
+    }
+}

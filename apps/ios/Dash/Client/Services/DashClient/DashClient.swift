@@ -36,9 +36,13 @@ final class DashClient {
         return URLSession(configuration: configuration)
     }
 
-    func get<Response: Decodable>(_ path: String, as type: Response.Type) async throws -> Response {
+    func get<Response: Decodable>(
+        _ path: String,
+        as type: Response.Type,
+        decoder: JSONDecoder = JSONDecoder()
+    ) async throws -> Response {
         let data = try await sendWithBearer(method: "GET", path: path, body: nil)
-        return try DashTransport.decode(type, from: data)
+        return try DashTransport.decode(type, from: data, using: decoder)
     }
 
     func post<Body: Encodable, Response: Decodable>(

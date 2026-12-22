@@ -64,7 +64,7 @@ struct DashClientTests {
 
         await #expect(
             throws: DashClientError.server(
-                .init(status: 403, code: "SOME_CODE", message: "Nope", retryAfterSeconds: nil)
+                .init(status: 403, code: "SOME_CODE", message: "Nope", retryAfterSeconds: nil, conflictBody: nil)
             )
         ) {
             try await client.get("/api/ping", as: Pong.self)

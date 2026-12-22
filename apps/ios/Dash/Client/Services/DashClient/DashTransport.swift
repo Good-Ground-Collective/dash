@@ -60,9 +60,13 @@ nonisolated enum DashTransport {
         return data
     }
 
-    static func decode<Response: Decodable>(_ type: Response.Type, from data: Data) throws -> Response {
+    static func decode<Response: Decodable>(
+        _ type: Response.Type,
+        from data: Data,
+        using decoder: JSONDecoder = JSONDecoder()
+    ) throws -> Response {
         do {
-            return try JSONDecoder().decode(type, from: data)
+            return try decoder.decode(type, from: data)
         } catch {
             throw DashClientError.invalidResponse
         }
