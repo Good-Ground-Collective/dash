@@ -114,6 +114,15 @@ jobs:
           umask 077
           printf '%s' "$IOS_DEV_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dev.p12"
 
+          WWDR_G3="$RUNNER_TEMP/AppleWWDRCAG3.cer"
+          WWDR_G3_SHA256=dcf21878c77f4198e4b4614f03d696d89c66c66008d4244e1b99161aac91601f
+          curl -fsSL --retry 3 --proto '=https' -o "$WWDR_G3" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
+          DOWNLOADED_SHA256=$(shasum -a 256 "$WWDR_G3" | cut -d ' ' -f 1)
+          if [[ "$DOWNLOADED_SHA256" != "$WWDR_G3_SHA256" ]]; then
+            echo "::error::Apple WWDR G3 intermediate has SHA-256 $DOWNLOADED_SHA256, expected $WWDR_G3_SHA256"
+            exit 1
+          fi
+
           KC_PW=$(openssl rand -base64 24)
           KEYCHAIN="$RUNNER_TEMP/dash-signing.keychain-db"
           echo "KEYCHAIN_PATH=$KEYCHAIN" >> "$GITHUB_ENV"
@@ -122,6 +131,9 @@ jobs:
           security unlock-keychain -p "$KC_PW" "$KEYCHAIN"
           security import "$RUNNER_TEMP/dev.p12" -P "$IOS_DEV_CERT_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
           security set-key-partition-list -S apple-tool:,apple: -k "$KC_PW" "$KEYCHAIN"
+          if ! security find-certificate -a -Z -c 'Apple Worldwide Developer Relations Certification Authority' "$KEYCHAIN" | grep -qiF "$WWDR_G3_SHA256"; then
+            security import "$WWDR_G3" -t cert -f x509 -k "$KEYCHAIN"
+          fi
 
           KEYCHAINS=("$KEYCHAIN")
           while IFS= read -r existing; do
@@ -133,7 +145,13 @@ jobs:
           COUNT=$(printf '%s\n' "$IDENTITIES" | grep -c 'Apple Development' || true)
           echo "Apple Development identities in the temporary keychain: $COUNT"
           if [[ "$COUNT" -lt 1 ]]; then
-            echo "::error::IOS_DEV_CERT_P12_BASE64 holds no Apple Development signing identity: re-export it with its private key into the testflight environment"
+            ALL_IDENTITIES=$(security find-identity -p codesigning "$KEYCHAIN")
+            printf '%s\n' "$ALL_IDENTITIES"
+            if printf '%s\n' "$ALL_IDENTITIES" | grep -q 'Apple Development'; then
+              echo "::error::The Apple Development certificate isn't trusted, though its private key imported: check its issuing intermediate, expiry and revocation against the reason listed above"
+            else
+              echo "::error::No private key in the .p12 for an Apple Development certificate: re-export IOS_DEV_CERT_P12_BASE64 with its private key into the testflight environment"
+            fi
             exit 1
           fi
           printf '%s\n' "$IDENTITIES" | grep 'Apple Development' | sed 's/^ *[0-9]*) //'
@@ -179,4 +197,4 @@ jobs:
           if [[ -n "$KEYCHAIN_PATH" ]]; then
             security delete-keychain "$KEYCHAIN_PATH" || true
           fi
-          rm -f "$RUNNER_TEMP/dev.p12" "$RUNNER_TEMP"/AuthKey_*.p8
+          rm -f "$RUNNER_TEMP/dev.p12" "$RUNNER_TEMP/AppleWWDRCAG3.cer" "$RUNNER_TEMP"/AuthKey_*.p8
