@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HttpTaskChat } from '#lib/api/tasks/http-task-chat.ts';
 import { HttpTasks, type TaskClient } from '#lib/api/tasks/http-tasks.ts';
 import type { ThreadDetail } from '#lib/api/tasks/task-contracts.ts';
+import { TaskThreadDependencies } from '#lib/tasks/thread/task-thread-dependencies.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
@@ -26,7 +27,7 @@ export const taskThreadLoaderPropsSchema = z.object({
 export type TaskThreadLoaderProps = z.input<typeof taskThreadLoaderPropsSchema>;
 
 export type TaskThreadPageEvent = AuthPageLoadEvent &
-  Pick<ServerLoadEvent, 'params' | 'url'>;
+  Pick<ServerLoadEvent, 'params' | 'url' | 'depends'>;
 
 /** The thread with its tasks, or `failed` when Mission Control didn't send it. */
 export type TaskThreadState =
@@ -56,6 +57,7 @@ export class MissionControlTaskThreadLoader implements TaskThreadLoader {
   readonly load = async (
     event: TaskThreadPageEvent,
   ): Promise<TaskThreadPageData> => {
+    event.depends(TaskThreadDependencies.THREAD);
     const shell = shellDataSchema.parse(await event.parent());
     if (shell.viewer === null) {
       redirect(
@@ -72,11 +74,8 @@ export class MissionControlTaskThreadLoader implements TaskThreadLoader {
     });
     const benches = TaskBenchChoicesReader.read(client);
     const thread = await this.thread({ client, threadId });
-    return {
-      thread,
-      benches: await benches,
-      chat: await this.chat({ event, thread }),
-    };
+    const chat = this.chat({ event, thread });
+    return { thread, benches: await benches, chat: await chat };
   };
 
   private async chat(props: {

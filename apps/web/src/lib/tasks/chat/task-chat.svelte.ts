@@ -97,8 +97,9 @@ export class TaskChatSvelte {
     };
   }
 
-  /** Reads the lines stored since the last read. A line that arrives with a finished agent text replaces the streamed text. A read that fails leaves the chat as it was. */
+  /** Reads the lines stored since the last read. A line that arrives with a finished agent text replaces the text streamed before the read began; text that arrived during the read stays. A read that fails leaves the chat as it was. */
   async refresh(): Promise<void> {
+    const streamedBefore = this.streamedText.length;
     try {
       const added = await this.reads.transcriptAfter({
         taskId: this.taskId,
@@ -110,7 +111,9 @@ export class TaskChatSvelte {
         ...added.map(({ seq }) => seq),
       );
       this.held = TaskChatSvelte.inOrder([...this.held, ...added]);
-      if (added.some(({ role }) => role === 'agent')) this.streamedText = '';
+      if (added.some(({ role }) => role === 'agent')) {
+        this.streamedText = this.streamedText.slice(streamedBefore);
+      }
     } catch {
       return;
     }

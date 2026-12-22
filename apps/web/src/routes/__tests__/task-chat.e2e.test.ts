@@ -235,6 +235,28 @@ test('answering the question in Needs you closes the inline one', async () => {
   await expect(Chat.question()).toHaveCount(0);
 });
 
+test('with two questions open the newest shows inline, and answering it closes only it in Needs you', async () => {
+  await Chat.open();
+  await stack.post('scenario?name=empty');
+  await Chat.control('ask?two=1');
+  await stack.post('open?item=ask-layout');
+  await stack.post('open?item=ask-banner');
+
+  await expect(Chat.question()).toContainText('merge-policy');
+  await expect(Chat.question()).not.toContainText('Which layout');
+  await Chat.question().getByRole('button', { name: /Yes/u }).click();
+  await Chat.question().getByRole('button', { name: /^Send/u }).click();
+
+  await expect(Chat.question()).toContainText('Which layout');
+  expect((await stack.received()).map(({ body }) => body.questionId)).toEqual([
+    'c0000000-0000-4000-8000-000000000013',
+  ]);
+  const listed = await page.request.get(`${missionControl}/api/needs-you`);
+  expect(
+    z.object({ items: z.array(z.unknown()) }).parse(await listed.json()).items,
+  ).toHaveLength(1);
+});
+
 test('on a phone the chat fits without scrolling sideways and its buttons are touch size', async () => {
   await page.setViewportSize({ width: 390, height: 800 });
   await Chat.open();

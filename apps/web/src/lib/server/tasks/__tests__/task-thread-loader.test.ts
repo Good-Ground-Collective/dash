@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SampleTasks } from '#lib/tasks/__tests__/support/sample-tasks.ts';
+import { ChatAnswers } from '#lib/server/tasks/__tests__/support/chat-answers.ts';
 import {
   benches,
-  ChatAnswers,
   thread,
   threadId,
   TaskVisit,
@@ -53,7 +53,7 @@ describe('MissionControlTaskThreadLoader', () => {
 describe('MissionControlTaskThreadLoader for a chat', () => {
   const loader = new MissionControlTaskThreadLoader({ apiBaseUrl });
 
-  it('reads the chat and its transcript when the latest task is a chat', async () => {
+  it('reads the chat and no transcript, however often the page loads again', async () => {
     const chatTask = SampleTasks.task({ threadId, kind: 'chat' });
     const visit = new TaskVisit({
       path: `/tasks/${threadId}`,
@@ -61,12 +61,18 @@ describe('MissionControlTaskThreadLoader for a chat', () => {
     });
 
     const data = await loader.load(visit.event);
+    await loader.load(visit.event);
 
     expect(data.chat).toMatchObject({
       status: 'loaded',
       task: { openQuestions: [{ questionId: 'q1' }] },
-      entries: [{ seq: 1, text: 'Hello' }],
     });
+    expect(visit.asked.filter((key) => key.includes('/transcript'))).toEqual(
+      [],
+    );
+    expect(
+      visit.asked.filter((key) => key === `/api/tasks/${chatTask.id}`),
+    ).toHaveLength(2);
   });
 
   it('keeps the page when the chat did not load, and reads no chat for research', async () => {

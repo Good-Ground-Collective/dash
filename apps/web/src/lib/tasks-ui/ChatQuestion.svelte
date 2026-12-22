@@ -1,67 +1,47 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
-  import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
+  import { QuestionCardClosingSvelte } from '#lib/questions/answering/closing/question-card-closing.svelte.ts';
   import { getQuestionClosings } from '#lib/questions/answering/closing/question-closings-context.ts';
   import { getQuestionDeck } from '#lib/questions/answering/question-deck-context.ts';
   import { getQuestionSender } from '#lib/questions/answering/sending/question-sender-context.ts';
-  import { PermissionClockSvelte } from '#lib/questions/permission/permission-clock.svelte.ts';
-  import { PermissionExpiry } from '#lib/questions/permission/permission-expiry.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import PermissionAnswerBar from '#lib/questions-ui/PermissionAnswerBar.svelte';
   import PermissionCard from '#lib/questions-ui/PermissionCard.svelte';
   import QuestionAnswerBar from '#lib/questions-ui/QuestionAnswerBar.svelte';
   import QuestionCard from '#lib/questions-ui/QuestionCard.svelte';
 
-  /** The question a chat's agent is waiting on, in the chat. It is the card Needs you shows, answered from the same drafts through the same sender, so answering here settles it there and answering there settles it here. Only the newest open question is drawn, because the card listens for the keys 1 to 4. Later folds it away until the person asks for it back. */
+  /** The question a chat's agent is waiting on, in the chat. It is the card Needs you shows, answered from the same drafts through the same sender, so answering here settles it there and answering there settles it here. Only the newest open question is drawn, the first of `questionIds`, because the card listens for the keys 1 to 4. Later folds it away until the person asks for it back. */
   let { questionIds }: { questionIds: readonly string[] } = $props();
 
   const deck = getQuestionDeck();
   const closings = getQuestionClosings();
   const sender = getQuestionSender();
-  const clock = new PermissionClockSvelte();
   let now = $state(new Date());
   let folded = $state(false);
 
+  // `questionIds` come newest first: Mission Control lists a chat's open questions by `openedAt` descending
+  // (apps/mission-control/src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts:120).
+  // The drawn card is the first of them the deck holds, not the deck's own order.
   let card = $derived(
-    deck.cards.find((candidate) =>
-      questionIds.includes(candidate.ask.questionId),
-    ),
+    questionIds
+      .map((questionId) =>
+        deck.cards.find((candidate) => candidate.ask.questionId === questionId),
+      )
+      .find((candidate) => candidate !== undefined),
   );
   let draft = $derived(card === undefined ? undefined : deck.draftOf(card));
-  let closed = $derived(
-    card === undefined ? null : closings.closing(card.ask.questionId),
-  );
-  let permission = $derived(card?.ask.permission);
-  let expired = $derived(
-    permission !== undefined &&
-      PermissionExpiry.isPast({
-        expiresAt: permission.expiresAt,
-        now: clock.now,
-      }),
-  );
-  let closing = $derived.by(() => {
-    if (card === undefined) return null;
-    const agent = QuestionWording.agent(card);
-    if (closed !== null) {
-      return QuestionClosingWording.of({
-        closed: closed.state,
-        reason: closed.reason,
-        agent,
-        permissionAsk: permission !== undefined,
-      });
-    }
-    return expired
-      ? QuestionClosingWording.expired({
-          agent,
-          sendState: draft?.sendState ?? 'idle',
-        })
-      : null;
+  const cardClosing = new QuestionCardClosingSvelte({
+    card: () => card,
+    draft: () => draft,
+    closings,
   });
+  let closing = $derived(cardClosing.closing);
+  let permission = $derived(card?.ask.permission);
 
   $effect(() => {
     if (permission === undefined) return;
-    return clock.start();
+    return cardClosing.start();
   });
 
   onMount(() =>
@@ -92,7 +72,7 @@
           <PermissionCard
             question={card}
             {now}
-            clock={clock.now}
+            clock={cardClosing.now}
             struck={closing?.nobodyWaiting ?? false}
           />
           <PermissionAnswerBar

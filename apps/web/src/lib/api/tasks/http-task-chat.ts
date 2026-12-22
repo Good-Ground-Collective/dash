@@ -18,7 +18,8 @@ export const httpTaskChatPropsSchema = z.object({
 
 export type HttpTaskChatProps = z.input<typeof httpTaskChatPropsSchema>;
 
-const transcriptPagesMax = 50;
+/** The most pages one read of a transcript follows. */
+export const transcriptPagesMax = 50;
 
 /** What the owner can read of a chat. */
 export interface TaskChatReads {

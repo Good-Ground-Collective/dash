@@ -4,6 +4,7 @@
   import { UsdFormat } from '#lib/currency/usd-format.ts';
   import type { ResearchTask } from '#lib/api/tasks/task-contracts.ts';
   import type { TaskFormOutcome } from '#lib/tasks/task-action-result.ts';
+  import { TaskThreadRefresh } from '#lib/tasks/thread/task-thread-refresh.ts';
   import { TaskStateView } from '#lib/tasks/task-state-view.ts';
   import { TaskWording } from '#lib/tasks/task-wording.ts';
 
@@ -78,7 +79,11 @@
   {#if view.canCancel || view.canRetry || view.canInterrupt}
     <div class="actions">
       {#if view.canInterrupt}
-        <form method="POST" action="?/interrupt" use:enhance>
+        <form
+          method="POST"
+          action="?/interrupt"
+          use:enhance={TaskThreadRefresh.submitted}
+        >
           <input type="hidden" name="taskId" value={task.id} />
           <button type="submit" class="auth-button quiet small">
             Interrupt
@@ -86,13 +91,21 @@
         </form>
       {/if}
       {#if view.canCancel}
-        <form method="POST" action="?/cancel" use:enhance>
+        <form
+          method="POST"
+          action="?/cancel"
+          use:enhance={TaskThreadRefresh.submitted}
+        >
           <input type="hidden" name="taskId" value={task.id} />
           <button type="submit" class="auth-button quiet small">Cancel</button>
         </form>
       {/if}
       {#if view.canRetry}
-        <form method="POST" action="?/retry" use:enhance>
+        <form
+          method="POST"
+          action="?/retry"
+          use:enhance={TaskThreadRefresh.submitted}
+        >
           <input type="hidden" name="taskId" value={task.id} />
           <button type="submit" class="auth-button quiet small">Retry</button>
         </form>

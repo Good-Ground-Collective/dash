@@ -5,6 +5,8 @@ import { studioMacId } from '#support/tasks/stub-task-benches.ts';
 export const chatThreadId = '20000000-0000-4000-8000-0000000000c1';
 export const chatTaskId = '10000000-0000-4000-8000-0000000000c1';
 export const chatQuestionId = 'c0000000-0000-4000-8000-000000000012';
+/** The question of the `ask-banner` item, which the chat lists ahead of `chatQuestionId` when it asks two. */
+export const chatNewerQuestionId = 'c0000000-0000-4000-8000-000000000013';
 
 interface ChatAnswer {
   status: number;
@@ -24,6 +26,14 @@ const messageBodySchema = z.object({ text: z.string().trim().min(1) });
 const controlPath = /^\/api\/tasks\/__stub\/chat\/(?<action>[\w-]+)$/u;
 const chatPath = /^\/api\/tasks\/(?<id>[\w-]+)(?:\/(?<action>[\w-]+))?$/u;
 
+export const stubTaskChatPropsSchema = z.object({
+  publish: z.custom<(frame: { type: string; data: object }) => void>(
+    (value) => value instanceof Function,
+  ),
+});
+
+export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
+
 /**
  * One chat in Mission Control's task routes for the e2e tests: a thread with one chat task on
  * Studio Mac, served the way `GET /api/tasks/:taskId`, `GET .../transcript`, `POST .../messages`,
@@ -32,7 +42,7 @@ const chatPath = /^\/api\/tasks\/(?<id>[\w-]+)(?:\/(?<action>[\w-]+))?$/u;
  * tool line stored. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
  * `task.text-delta`, `says?text=&silent=` stores an agent line and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
- * `task.updated`, `ask` opens a question on the task, `refuse-next` makes the next message answer
+ * `task.updated`, `ask?two=` opens a question on the task (two, newest first, with `two=1`), `refuse-next` makes the next message answer
  * 409, and `received` counts the messages and interrupts taken.
  */
 export class StubTaskChat {
@@ -46,10 +56,8 @@ export class StubTaskChat {
   private refuseNext = false;
   private clock = 0;
 
-  constructor(props: {
-    publish: (frame: { type: string; data: object }) => void;
-  }) {
-    this.publish = props.publish;
+  constructor(props: StubTaskChatProps) {
+    this.publish = stubTaskChatPropsSchema.parse(props).publish;
   }
 
   reset(): void {
@@ -139,7 +147,7 @@ export class StubTaskChat {
     else if (action === 'says') {
       this.store('agent', text, { silent: query.get('silent') === '1' });
     } else if (action === 'state') this.moveTo(query.get('state') ?? 'running');
-    else if (action === 'ask') this.ask();
+    else if (action === 'ask') this.ask({ two: query.get('two') === '1' });
     else if (action === 'refuse-next') this.refuseNext = true;
     else if (action === 'received') {
       return {
@@ -162,8 +170,11 @@ export class StubTaskChat {
     });
   }
 
-  private ask(): void {
-    this.questionIds = [chatQuestionId];
+  /** Opens the layout question, or with `two` the banner question as well, listed first as the newer one. */
+  private ask(props: { two: boolean }): void {
+    this.questionIds = props.two
+      ? [chatNewerQuestionId, chatQuestionId]
+      : [chatQuestionId];
     this.moveTo('waiting_on_you');
   }
 

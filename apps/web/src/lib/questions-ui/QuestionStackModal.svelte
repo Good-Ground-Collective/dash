@@ -15,12 +15,10 @@
   import type { QuestionStackStart } from '#lib/questions/question-stack.ts';
   import { QuestionStackStarts } from '#lib/questions/question-stack-starts.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
+  import { QuestionCardClosingSvelte } from '#lib/questions/answering/closing/question-card-closing.svelte.ts';
   import type { QuestionClosings } from '#lib/questions/answering/closing/question-closings.ts';
-  import { QuestionClosingWording } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import type { QuestionDeckSvelte } from '#lib/questions/answering/question-deck.svelte.ts';
   import type { QuestionSender } from '#lib/questions/answering/sending/question-sender.ts';
-  import { PermissionClockSvelte } from '#lib/questions/permission/permission-clock.svelte.ts';
-  import { PermissionExpiry } from '#lib/questions/permission/permission-expiry.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
   import PermissionAnswerBar from '#lib/questions-ui/PermissionAnswerBar.svelte';
   import PermissionCard from '#lib/questions-ui/PermissionCard.svelte';
@@ -73,41 +71,17 @@
   );
   let card = $derived(cards[position]);
   let draft = $derived(card === undefined ? undefined : deck.draftOf(card));
-  let closed = $derived(
-    card === undefined ? null : closings.closing(card.ask.questionId),
-  );
-  const clock = new PermissionClockSvelte();
-  let permission = $derived(card?.ask.permission);
-  let expired = $derived(
-    permission !== undefined &&
-      PermissionExpiry.isPast({
-        expiresAt: permission.expiresAt,
-        now: clock.now,
-      }),
-  );
-  let closing = $derived.by(() => {
-    if (card === undefined) return null;
-    const agent = QuestionWording.agent(card);
-    if (closed !== null) {
-      return QuestionClosingWording.of({
-        closed: closed.state,
-        reason: closed.reason,
-        agent,
-        permissionAsk: permission !== undefined,
-      });
-    }
-    return expired
-      ? QuestionClosingWording.expired({
-          agent,
-          sendState: draft?.sendState ?? 'idle',
-        })
-      : null;
+  const cardClosing = new QuestionCardClosingSvelte({
+    card: () => card,
+    draft: () => draft,
+    closings: untrack(() => closings),
   });
-  let asksPermission = $derived(permission !== undefined);
+  let closing = $derived(cardClosing.closing);
+  let asksPermission = $derived(cardClosing.asksPermission);
 
   $effect(() => {
     if (!asksPermission) return;
-    return clock.start();
+    return cardClosing.start();
   });
 
   $effect.pre(() => {
@@ -267,7 +241,7 @@
                     <PermissionCard
                       question={card}
                       {now}
-                      clock={clock.now}
+                      clock={cardClosing.now}
                       struck={closing?.nobodyWaiting ?? false}
                     />
                   {:else}

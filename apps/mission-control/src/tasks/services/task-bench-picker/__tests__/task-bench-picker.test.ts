@@ -36,7 +36,7 @@ class BenchCases {
     };
   }
 
-  static reporting(chat: { chat?: boolean }): NonNullable<BenchState['info']> {
+  static reporting(tasks: { chat?: boolean }): NonNullable<BenchState['info']> {
     return {
       hostname: 'desk',
       os: { name: 'darwin', version: '15.0' },
@@ -44,7 +44,7 @@ class BenchCases {
       cpu: { model: 'M4', cores: 10 },
       memoryTotalBytes: 17_179_869_184,
       daemonVersion: '1.0.0',
-      tasks: { ready: true, ...chat },
+      tasks: { ready: true, ...tasks },
     };
   }
 

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
+import { ChatHandStream } from '#lib/tasks/chat/__tests__/support/chat-hand-stream.ts';
 import {
-  ChatHandStream,
   ChatSamples,
-  FakeChatBackend,
   taskId,
   threadId,
 } from '#lib/tasks/chat/__tests__/support/chat-samples.ts';
+import { FakeChatBackend } from '#lib/tasks/chat/__tests__/support/fake-chat-backend.ts';
 
 const { entry } = ChatSamples;
 
@@ -72,6 +72,24 @@ describe('TaskChatSvelte streaming', () => {
     await vi.waitFor(() => expect(chat.entries).toHaveLength(1));
 
     expect(chat.streaming).toBe('');
+  });
+
+  it('keeps text streamed while the read was out when the stored line lands', async () => {
+    const backend = new FakeChatBackend();
+    const stream = new ChatHandStream();
+    const chat = Chats.of({ backend });
+    chat.follow(stream);
+    const release = Promise.withResolvers<void>();
+    backend.holdReads = release.promise;
+
+    stream.publish('task.text-delta', { taskId, threadId, text: 'Hello' });
+    backend.stored = [{ ...entry(1), text: 'Hello' }];
+    stream.publish('task.transcript-updated', { taskId, threadId, seq: 1 });
+    stream.publish('task.text-delta', { taskId, threadId, text: ' Next' });
+    release.resolve();
+    await vi.waitFor(() => expect(chat.entries).toHaveLength(1));
+
+    expect(chat.streaming).toBe(' Next');
   });
 
   it('keeps the streamed text while only a tool line lands', async () => {
