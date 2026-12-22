@@ -1,28 +1,11 @@
 import Foundation
 import Security
-import Synchronization
 import Testing
 
 @testable import Dash
 
-private struct FakePasskeyCeremony: PasskeyCeremony {
-    var result: Result<PasskeyAssertion, Error> = .success(
-        PasskeyAssertion(
-            credentialID: Data([1, 2, 3]),
-            clientDataJSON: Data("client".utf8),
-            authenticatorData: Data([4]),
-            signature: Data([5]),
-            userHandle: Data([6])
-        )
-    )
-
-    func authenticate(options: PasskeyRequestOptions) async throws -> PasskeyAssertion {
-        try result.get()
-    }
-}
-
 struct SignInTests {
-    nonisolated private static let optionsJSON = #"{"challenge":"AQID","rpId":"dash.doublel.studio"}"#
+    nonisolated static let optionsJSON = #"{"challenge":"AQID","rpId":"dash.doublel.studio"}"#
     nonisolated private static let mintJSON =
         #"{"token":"dash_device_fake","device":{"id":"d1","name":"iPhone","platform":"ios","createdAt":"2026-01-01T00:00:00.000Z"}}"#
 
@@ -244,66 +227,5 @@ struct SignInTests {
         }
         #expect(server.requests.count == 1)
         #expect(try store.loadToken() == nil)
-    }
-
-    @Test func unregisteredPasskeyHasItsOwnMessage() async {
-        let server = StubServer { request in
-            if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
-            }
-            return .json(#"{"code":"PASSKEY_NOT_FOUND","message":"no"}"#, status: 401)
-        }
-        let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
-            saveToken: MemoryTokenStore().saveToken,
-            makeSession: server.makeSession
-        )
-
-        do {
-            try await signIn.run(deviceName: "iPhone")
-            Issue.record("expected sign-in to fail")
-        } catch {
-            #expect(SignIn.message(for: error) == "This passkey isn't registered with Dash")
-        }
-    }
-
-    @Test(arguments: [
-        (1, "Too many attempts. Try again in 1 second."),
-        (7, "Too many attempts. Try again in 7 seconds."),
-        (nil, "Too many attempts."),
-    ])
-    func rateLimitMessageNamesTheWaitWhenTheServerDoes(retryAfterSeconds: Int?, message: String) {
-        let error = DashClientError.server(
-            .init(status: 429, code: nil, message: nil, retryAfterSeconds: retryAfterSeconds)
-        )
-        #expect(SignIn.message(for: error) == message)
-    }
-
-    @Test func originRejectionGetsAGenericMessage() {
-        let error = DashClientError.server(
-            .init(status: 403, code: "INVALID_ORIGIN", message: nil, retryAfterSeconds: nil)
-        )
-        #expect(SignIn.message(for: error) == "Sign-in didn't work. Try again.")
-    }
-}
-
-nonisolated private final class Counter: Sendable {
-    private let value = Mutex(0)
-
-    func increment() -> Int {
-        value.withLock {
-            $0 += 1
-            return $0
-        }
-    }
-}
-
-nonisolated private final class CodeLog: Sendable {
-    private let stored = Mutex<[String]>([])
-
-    var codes: [String] { stored.withLock { $0 } }
-
-    func append(_ code: String) {
-        stored.withLock { $0.append(code) }
     }
 }

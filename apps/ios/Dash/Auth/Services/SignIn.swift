@@ -5,7 +5,7 @@ import OSLog
 /// verification and the mint all run on one ephemeral session, because the sign-in cookies live only
 /// there. The session is discarded afterwards, so no cookie outlives the mint.
 final class SignIn {
-    private static let logger = Logger(subsystem: "studio.doublel.dash", category: "sign-in")
+    nonisolated private static let logger = Logger(subsystem: "studio.doublel.dash", category: "sign-in")
 
     private let baseURL: URL
     private let ceremony: any PasskeyCeremony
@@ -18,16 +18,19 @@ final class SignIn {
         ceremony: any PasskeyCeremony,
         saveToken: @escaping (String) throws -> Void,
         makeSession: @escaping () -> URLSession = { URLSession(configuration: .ephemeral) },
-        reportOriginRejection: @escaping (String) -> Void = { code in
-            Logger(subsystem: "studio.doublel.dash", category: "sign-in")
-                .error("Mission Control rejected the sign-in origin: \(code, privacy: .public)")
-        }
+        reportOriginRejection: @escaping (String) -> Void = SignIn.logOriginRejection
     ) {
         self.baseURL = baseURL
         self.ceremony = ceremony
         self.saveToken = saveToken
         self.makeSession = makeSession
         self.reportOriginRejection = reportOriginRejection
+    }
+
+    /// The default report of a rejected origin. A rejection means the app and Mission Control disagree
+    /// about where sign-in comes from, so the code is logged publicly to be readable from a device.
+    nonisolated static func logOriginRejection(_ code: String) {
+        logger.error("Mission Control rejected the sign-in origin: \(code, privacy: .public)")
     }
 
     /// Runs the whole sign-in. A challenge that went missing is retried once from the start.
