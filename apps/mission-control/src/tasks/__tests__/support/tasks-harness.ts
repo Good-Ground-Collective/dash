@@ -310,7 +310,6 @@ export class TasksHarness {
       }),
       threads: props.world.threads,
       tasks: props.world.tasks,
-      settings: props.world.settings,
       announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({

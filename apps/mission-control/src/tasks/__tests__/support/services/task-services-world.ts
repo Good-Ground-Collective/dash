@@ -19,6 +19,10 @@ import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benche
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import {
+  StoredOwnedTaskSettings,
+  type OwnedTaskSettings,
+} from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
+import {
   OwnedTaskQueue,
   type TaskQueue,
 } from '#src/tasks/services/task-queue/task-queue.ts';
@@ -43,6 +47,7 @@ export class TaskServicesWorld {
   readonly heard = new RecordedTaskChanges();
   readonly changes = new ListenedTaskChanges();
   readonly queue: TaskQueue;
+  readonly settings: OwnedTaskSettings;
   readonly benchQueue: BenchTaskQueue;
   readonly sweep: TaskSweep;
   /** The bench accounts the services look up, with a record of each lookup. */
@@ -59,14 +64,16 @@ export class TaskServicesWorld {
     const { threads, tasks, settings, benchSettings } = this.world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
+    const benches = new PrincipalOwnedTaskBenches({ principals, settings });
+    this.settings = new StoredOwnedTaskSettings({
+      benches,
+      settings,
+      benchSettings,
+    });
     this.queue = new OwnedTaskQueue({
-      benches: new PrincipalOwnedTaskBenches({
-        principals,
-        settings,
-      }),
+      benches,
       threads,
       tasks,
-      settings,
       announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({

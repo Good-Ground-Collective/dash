@@ -71,21 +71,21 @@ describe('PrincipalOwnedTaskBenches default bench', () => {
   it('refuses to make an owned bench without bench:tasks the default, and leaves the default alone', async () => {
     const services = new TaskServicesWorld({ unpairedBenches: spareUnpaired });
     services.startClock();
-    await services.queue.setDefaultBench({
+    await services.settings.save({
       ownerUserId: ada,
-      benchId: taskIds.deskBench,
+      defaultBenchId: taskIds.deskBench,
     });
 
     await expect(
-      services.queue.setDefaultBench({
+      services.settings.save({
         ownerUserId: ada,
-        benchId: taskIds.spareBench,
+        defaultBenchId: taskIds.spareBench,
       }),
     ).rejects.toThrow(TaskBenchNotPairedForTasksError);
 
-    expect(await services.queue.defaultBench({ ownerUserId: ada })).toBe(
-      taskIds.deskBench,
-    );
+    expect(
+      (await services.settings.read({ ownerUserId: ada })).defaultBenchId,
+    ).toBe(taskIds.deskBench);
   });
 });
 

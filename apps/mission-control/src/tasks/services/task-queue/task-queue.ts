@@ -1,10 +1,6 @@
 import { z } from 'zod';
 
-import type {
-  ResearchThread,
-  Task,
-  TaskSettings,
-} from '#src/tasks/contracts/task.ts';
+import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
 import {
   TaskAlreadyEndedError,
@@ -13,7 +9,6 @@ import {
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
-import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
@@ -23,7 +18,6 @@ const ownedTaskQueuePropsSchema = z.object({
   benches: z.custom<OwnedTaskBenches>(),
   threads: z.custom<ResearchThreadRepository>(),
   tasks: z.custom<TaskRepository>(),
-  settings: z.custom<TaskSettingsRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
   objectives: z.custom<ObjectiveLinks>(),
 });
@@ -58,13 +52,6 @@ export interface TaskQueue {
     ownerUserId: string;
     threadId: string;
   }): Promise<ResearchThread>;
-  /** The bench tasks go to unless one is named, or `null` when none is set. */
-  defaultBench(props: { ownerUserId: string }): Promise<string | null>;
-  /** Sets the person's default bench, or clears it with `null`. Rejects with `BenchNotFoundError` for a bench the person does not own. */
-  setDefaultBench(props: {
-    ownerUserId: string;
-    benchId: string | null;
-  }): Promise<TaskSettings>;
 }
 
 /** The person's side of the research queue. Every call is scoped to the person: another person's bench, thread or task is "not found", never "forbidden". */
@@ -72,7 +59,6 @@ export class OwnedTaskQueue implements TaskQueue {
   private readonly benches: OwnedTaskBenches;
   private readonly threads: ResearchThreadRepository;
   private readonly tasks: TaskRepository;
-  private readonly settings: TaskSettingsRepository;
   private readonly announcements: TaskAnnouncements;
   private readonly objectives: ObjectiveLinks;
 
@@ -81,7 +67,6 @@ export class OwnedTaskQueue implements TaskQueue {
     this.benches = parsed.benches;
     this.threads = parsed.threads;
     this.tasks = parsed.tasks;
-    this.settings = parsed.settings;
     this.announcements = parsed.announcements;
     this.objectives = parsed.objectives;
   }
@@ -245,24 +230,6 @@ export class OwnedTaskQueue implements TaskQueue {
       await this.announcements.announceThread({ task: latest, thread });
     }
     return thread;
-  }
-
-  async defaultBench(props: { ownerUserId: string }): Promise<string | null> {
-    const settings = await this.settings.get(props.ownerUserId);
-    return settings?.defaultBenchId ?? null;
-  }
-
-  async setDefaultBench(props: {
-    ownerUserId: string;
-    benchId: string | null;
-  }): Promise<TaskSettings> {
-    if (props.benchId !== null) {
-      await this.benches.require({
-        ownerUserId: props.ownerUserId,
-        benchId: props.benchId,
-      });
-    }
-    return this.settings.put(props.ownerUserId, props.benchId);
   }
 
   private async ownedThread(props: {

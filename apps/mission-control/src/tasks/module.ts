@@ -156,7 +156,6 @@ export class TasksModule implements HttpModule, WorkflowModule {
         benches,
         threads,
         tasks,
-        settings,
         announcements,
         objectives: new StoredObjectiveLinks({
           objectives: new DrizzleObjectiveLinkReader({ database }),
