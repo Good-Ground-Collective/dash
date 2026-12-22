@@ -5,12 +5,11 @@ import {
   agentProfileListQuerySchema,
   agentProfileListSchema,
   agentProfileParamsSchema,
-  type AgentProfileView,
   agentProfileViewSchema,
   newAgentProfileSchema,
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import { AgentProfileOwner } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-owner.ts';
-import type { AgentProfile } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
+import { AgentProfileViews } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-views.ts';
 import type { OwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -23,7 +22,7 @@ const agentProfileRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
-/** List, create, edit, archive and unarchive the signed-in person's agent profiles. */
+/** List, read, create, edit, archive and unarchive the signed-in person's agent profiles. */
 export class AgentProfileRoutes {
   private readonly profiles: OwnedAgentProfiles;
   private readonly owner: AgentProfileOwner;
@@ -36,7 +35,7 @@ export class AgentProfileRoutes {
 
   register(app: ZodFastifyInstance): void {
     this.registerCollection(app);
-    this.registerEdit(app);
+    this.registerProfile(app);
     this.registerArchiving(app, { action: 'archive', archived: true });
     this.registerArchiving(app, { action: 'unarchive', archived: false });
   }
@@ -55,7 +54,9 @@ export class AgentProfileRoutes {
           ownerUserId: await this.owner.of(request),
           includeArchived: request.query.archived,
         });
-        return { profiles: profiles.map((profile) => this.view(profile)) };
+        return {
+          profiles: profiles.map((profile) => AgentProfileViews.of(profile)),
+        };
       },
     );
 
@@ -73,12 +74,29 @@ export class AgentProfileRoutes {
           ownerUserId: await this.owner.of(request),
           ...request.body,
         });
-        return reply.code(201).send(this.view(created));
+        return reply.code(201).send(AgentProfileViews.of(created));
       },
     );
   }
 
-  private registerEdit(app: ZodFastifyInstance): void {
+  private registerProfile(app: ZodFastifyInstance): void {
+    app.get(
+      `${agentProfilesPath}/:id`,
+      {
+        schema: {
+          params: agentProfileParamsSchema,
+          response: { 200: agentProfileViewSchema },
+        },
+      },
+      async (request) =>
+        AgentProfileViews.of(
+          await this.profiles.get({
+            ownerUserId: await this.owner.of(request),
+            id: request.params.id,
+          }),
+        ),
+    );
+
     app.patch(
       `${agentProfilesPath}/:id`,
       {
@@ -90,7 +108,7 @@ export class AgentProfileRoutes {
         },
       },
       async (request) =>
-        this.view(
+        AgentProfileViews.of(
           await this.profiles.update({
             ownerUserId: await this.owner.of(request),
             id: request.params.id,
@@ -114,7 +132,7 @@ export class AgentProfileRoutes {
         },
       },
       async (request) =>
-        this.view(
+        AgentProfileViews.of(
           await this.profiles.setArchived({
             ownerUserId: await this.owner.of(request),
             id: request.params.id,
@@ -122,18 +140,5 @@ export class AgentProfileRoutes {
           }),
         ),
     );
-  }
-
-  private view(profile: AgentProfile): AgentProfileView {
-    return {
-      id: profile.id,
-      name: profile.name,
-      persona: profile.persona,
-      personaEnabled: profile.personaEnabled,
-      plugins: profile.plugins,
-      archivedAt: profile.archivedAt?.toISOString() ?? null,
-      createdAt: profile.createdAt.toISOString(),
-      updatedAt: profile.updatedAt.toISOString(),
-    };
   }
 }

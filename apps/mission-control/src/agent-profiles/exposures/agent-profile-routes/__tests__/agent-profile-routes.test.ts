@@ -203,7 +203,7 @@ describe('live events', () => {
     }
 
     expect(harness.published).toEqual(
-      Array.from({ length: 4 }, () => ({
+      Array.from({ length: 5 }, () => ({
         type: 'agent-profiles.updated',
         audience: { kind: 'person', userId: harness.ownerId() },
         data: { id },
