@@ -109,7 +109,7 @@ describe('task.assigned', () => {
       'a 960 second permission wait',
       TaskMessages.permissionWait(taskPermissionWaitMaxSeconds),
     ],
-    ['a kind it does not know', { kind: 'chat' }],
+    ['a kind it does not know', { kind: 'review' }],
     ['an owner/repo repository', { repository: 'acme/app' }],
   ])('parses %s, in Zod and in the JSON Schema', (_name, payload) => {
     const message = TaskMessages.assigned(payload);

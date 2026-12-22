@@ -39,7 +39,8 @@ type TaskAssignedV1Payload struct {
 	// When the claim lapses unless a bench renews it.
 	LeaseExpiresAt time.Time `json:"leaseExpiresAt"`
 
-	// How long the task and a permission wait may last.
+	// How long the task, a permission wait, runner silence and chat idleness may
+	// last.
 	Limits TaskAssignedV1PayloadLimits `json:"limits"`
 
 	// Where the task comes from: the initiative, epic and ticket it is about.
@@ -125,7 +126,7 @@ func (j *TaskAssignedV1PayloadEarlierElem) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
-// How long the task and a permission wait may last.
+// How long the task, a permission wait, runner silence and chat idleness may last.
 type TaskAssignedV1PayloadLimits struct {
 	// How long a chat may sit idle, in seconds, before the bench closes its runner.
 	// Absent: the bench default.

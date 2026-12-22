@@ -64,7 +64,7 @@
           "type": "string"
         },
         "limits": {
-          "description": "How long the task and a permission wait may last.",
+          "description": "How long the task, a permission wait, runner silence and chat idleness may last.",
           "properties": {
             "idleTimeoutSeconds": {
               "description": "How long a chat may sit idle, in seconds, before the bench closes its runner. Absent: the bench default.",

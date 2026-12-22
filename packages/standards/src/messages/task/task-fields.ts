@@ -109,7 +109,9 @@ export const taskFields = {
   leaseExpiresAt: time.describe(
     'When the claim lapses unless a bench renews it.',
   ),
-  limits: limits.describe('How long the task and a permission wait may last.'),
+  limits: limits.describe(
+    'How long the task, a permission wait, runner silence and chat idleness may last.',
+  ),
   queuedAt: time.describe('When the task was queued.'),
   state: openStringSchema(knownTaskStates).describe(
     'Where the task stands. Open: `starting`, `running`, `waiting-on-you`, `resumable` (a chat whose runner has exited and can be resumed), or a newer state.',
