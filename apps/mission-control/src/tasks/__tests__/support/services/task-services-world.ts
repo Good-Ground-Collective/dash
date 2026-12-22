@@ -31,6 +31,10 @@ import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benche
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import {
+  StoredOwnedTaskSettings,
+  type OwnedTaskSettings,
+} from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
+import {
   OwnedTaskQueue,
   type TaskQueue,
 } from '#src/tasks/services/task-queue/task-queue.ts';
@@ -58,6 +62,7 @@ export class TaskServicesWorld {
   /** The questions agents asked, which a chat shows while they are open. */
   readonly questions = new InMemoryAgentQuestions();
   readonly queue: TaskQueue;
+  readonly settings: OwnedTaskSettings;
   readonly benchQueue: BenchTaskQueue;
   readonly chats: OwnedTaskChats;
   readonly benchChat: BenchTaskChat;
@@ -75,17 +80,19 @@ export class TaskServicesWorld {
     this.principals = principals;
     const { changes } = this;
     changes.listen(this.heard);
-    const { threads, tasks, settings } = this.world;
+    const { threads, tasks, settings, benchSettings } = this.world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
 
+    const benches = new PrincipalOwnedTaskBenches({ principals, settings });
+    this.settings = new StoredOwnedTaskSettings({
+      benches,
+      settings,
+      benchSettings,
+    });
     this.queue = new OwnedTaskQueue({
-      benches: new PrincipalOwnedTaskBenches({
-        principals,
-        settings,
-      }),
+      benches,
       threads,
       tasks,
-      settings,
       announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({
@@ -96,6 +103,7 @@ export class TaskServicesWorld {
     });
     this.benchQueue = new LeasedBenchTaskQueue({
       tasks,
+      benchSettings,
       announcements,
       messages: this.world.chatMessages,
       chatTasks: this.world.chatTasks,

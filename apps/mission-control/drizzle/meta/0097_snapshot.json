@@ -1,5 +1,5 @@
 {
-  "id": "eb33c277-8be4-478c-920a-b872004bf837",
+  "id": "41c10a9f-6e98-4e48-ae3d-4c16e9f4d930",
   "prevId": "f53a78bb-56ce-4e1d-b52f-173629273f6a",
   "version": "7",
   "dialect": "postgresql",
@@ -9904,104 +9904,102 @@
       },
       "isRLSEnabled": false
     },
-    "public.task_chat_message": {
-      "name": "task_chat_message",
+    "public.task_bench_settings": {
+      "name": "task_bench_settings",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "task_id": {
-          "name": "task_id",
+        "owner_user_id": {
+          "name": "owner_user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "seq": {
-          "name": "seq",
+        "bench_id": {
+          "name": "bench_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_time_limit_minutes": {
+          "name": "task_time_limit_minutes",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "text": {
-          "name": "text",
-          "type": "text",
+        "chat_silence_limit_minutes": {
+          "name": "chat_silence_limit_minutes",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "image_ids": {
-          "name": "image_ids",
-          "type": "jsonb",
+        "chat_idle_timeout_minutes": {
+          "name": "chat_idle_timeout_minutes",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
+          "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "acked_at": {
-          "name": "acked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "task_chat_message_pending_idx": {
-          "name": "task_chat_message_pending_idx",
-          "columns": [
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "acked_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "task_chat_message_task_id_task_id_fk": {
-          "name": "task_chat_message_task_id_task_id_fk",
-          "tableFrom": "task_chat_message",
-          "tableTo": "task",
+        "task_bench_settings_owner_user_id_user_id_fk": {
+          "name": "task_bench_settings_owner_user_id_user_id_fk",
+          "tableFrom": "task_bench_settings",
+          "tableTo": "user",
           "columnsFrom": [
-            "task_id"
+            "owner_user_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "task_bench_settings_bench_id_service_profile_principal_id_fk": {
+          "name": "task_bench_settings_bench_id_service_profile_principal_id_fk",
+          "tableFrom": "task_bench_settings",
+          "tableTo": "service_profile",
+          "columnsFrom": [
+            "bench_id"
+          ],
+          "columnsTo": [
+            "principal_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "task_bench_settings_owner_user_id_bench_id_pk": {
+          "name": "task_bench_settings_owner_user_id_bench_id_pk",
+          "columns": [
+            "owner_user_id",
+            "bench_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "task_bench_settings_task_time_check": {
+          "name": "task_bench_settings_task_time_check",
+          "value": "\"task_bench_settings\".\"task_time_limit_minutes\" between 5 and 480"
+        },
+        "task_bench_settings_chat_silence_check": {
+          "name": "task_bench_settings_chat_silence_check",
+          "value": "\"task_bench_settings\".\"chat_silence_limit_minutes\" between 5 and 480"
+        },
+        "task_bench_settings_chat_idle_check": {
+          "name": "task_bench_settings_chat_idle_check",
+          "value": "\"task_bench_settings\".\"chat_idle_timeout_minutes\" between 1 and 120"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.task_settings": {
@@ -10061,119 +10059,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.task_transcript_entry": {
-      "name": "task_transcript_entry",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "claim_id": {
-          "name": "claim_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bench_seq": {
-          "name": "bench_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tool_name": {
-          "name": "tool_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_ids": {
-          "name": "image_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "task_transcript_entry_task_id_task_id_fk": {
-          "name": "task_transcript_entry_task_id_task_id_fk",
-          "tableFrom": "task_transcript_entry",
-          "tableTo": "task",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "task_transcript_entry_task_seq_unique": {
-          "name": "task_transcript_entry_task_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "task_id",
-            "seq"
-          ]
-        },
-        "task_transcript_entry_task_claim_bench_seq_unique": {
-          "name": "task_transcript_entry_task_claim_bench_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "task_id",
-            "claim_id",
-            "bench_seq"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "task_transcript_entry_role_check": {
-          "name": "task_transcript_entry_role_check",
-          "value": "\"task_transcript_entry\".\"role\" in ('owner', 'agent', 'tool')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.task": {
@@ -10303,18 +10188,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "interrupt_requested_at": {
-          "name": "interrupt_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resumable_at": {
-          "name": "resumable_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "session_id": {
           "name": "session_id",
           "type": "text",
@@ -10354,6 +10227,12 @@
         "num_turns": {
           "name": "num_turns",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_progress_at": {
+          "name": "last_progress_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -10526,7 +10405,7 @@
       "checkConstraints": {
         "task_state_check": {
           "name": "task_state_check",
-          "value": "\"task\".\"state\" in ('queued', 'running', 'waiting_on_you', 'resumable', 'done', 'failed', 'cancelled')"
+          "value": "\"task\".\"state\" in ('queued', 'running', 'waiting_on_you', 'done', 'failed', 'cancelled')"
         },
         "task_origin_check": {
           "name": "task_origin_check",

@@ -32,7 +32,7 @@ export interface TaskClaimRepository {
     claimId: string;
     now: Date;
   }): Promise<TaskLeaseResult>;
-  /** Records a reported state and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer held: it keeps its session and takes no slot. Changes nothing when the claim is not the task's. */
+  /** Records a reported state, notes the bench made progress and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer held: it keeps its session and takes no slot. Changes nothing when the claim is not the task's. */
   applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
   /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s. */
   finish(props: TaskFinishProps): Promise<TaskFinishResult>;
@@ -95,6 +95,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           claimId: crypto.randomUUID(),
           claimedAt: props.now,
           startedAt: props.now,
+          lastProgressAt: props.now,
           leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         })
         .where(eq(taskTable.id, props.taskId))
@@ -147,6 +148,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
               : null,
           resumableAt: props.state === 'resumable' ? props.now : null,
           lastSeq: props.seq ?? seen,
+          lastProgressAt: props.now,
           leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         })
         .where(eq(taskTable.id, props.taskId))

@@ -7,6 +7,7 @@ export class TaskStoreWriteError extends Error {
       | 'task'
       | 'research thread'
       | 'task settings'
+      | 'task bench settings'
       | 'transcript entry'
       | 'chat message';
   }) {

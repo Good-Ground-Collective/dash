@@ -12,6 +12,8 @@ import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/researc
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import { DrizzleTaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import { DrizzleTaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
+import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
+import { taskBenchSettingsTable } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-table.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
@@ -33,6 +35,7 @@ export class TasksDatabase implements TaskWorld {
   readonly settings: DrizzleTaskSettingsRepository;
   readonly transcript: DrizzleTaskTranscriptRepository;
   readonly chatMessages: DrizzleTaskChatMessageRepository;
+  readonly benchSettings: DrizzleTaskBenchSettingsRepository;
 
   private constructor(props: z.input<typeof tasksDatabasePropsSchema>) {
     const parsed = tasksDatabasePropsSchema.parse(props);
@@ -48,6 +51,9 @@ export class TasksDatabase implements TaskWorld {
       database: this.database,
     });
     this.settings = new DrizzleTaskSettingsRepository({
+      database: this.database,
+    });
+    this.benchSettings = new DrizzleTaskBenchSettingsRepository({
       database: this.database,
     });
     this.transcript = new DrizzleTaskTranscriptRepository({
@@ -79,6 +85,7 @@ export class TasksDatabase implements TaskWorld {
     await orm.delete(taskTable);
     await orm.delete(researchThreadTable);
     await orm.delete(taskSettingsTable);
+    await orm.delete(taskBenchSettingsTable);
     await orm.delete(serviceProfileTable);
     await orm.delete(userTable);
     await orm.insert(userTable).values([

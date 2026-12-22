@@ -21,7 +21,9 @@ import type {
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
+import { InMemoryTaskLimits } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-limits.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
+import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 
 const inMemoryTasksPropsSchema = z.object({
@@ -30,6 +32,7 @@ const inMemoryTasksPropsSchema = z.object({
     (value) => value instanceof Map,
   ),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
+  benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
 });
 
 /** Tasks held in memory, with the same rules as the Postgres repository. */
@@ -37,12 +40,17 @@ export class InMemoryTasks implements TaskRepository {
   private readonly stored: Map<string, Task>;
   private readonly threads: Map<string, ResearchThread>;
   private readonly benchOwners: Map<string, string>;
+  private readonly limits: InMemoryTaskLimits;
 
   constructor(props: z.input<typeof inMemoryTasksPropsSchema>) {
     const parsed = inMemoryTasksPropsSchema.parse(props);
     this.stored = parsed.stored;
     this.threads = parsed.threads;
     this.benchOwners = parsed.benchOwners;
+    this.limits = new InMemoryTaskLimits({
+      stored: this.stored,
+      benchSettings: parsed.benchSettings,
+    });
   }
 
   async insert(task: NewTask): Promise<Task> {
@@ -77,6 +85,7 @@ export class InMemoryTasks implements TaskRepository {
       answer: null,
       costUsd: null,
       numTurns: null,
+      lastProgressAt: null,
       lastSeq: null,
     };
     this.stored.set(created.id, created);
@@ -125,10 +134,7 @@ export class InMemoryTasks implements TaskRepository {
     options: { chat?: boolean } = {},
   ): Promise<Task[]> {
     return this.select(
-      (task) =>
-        task.benchId === benchId &&
-        task.state === 'queued' &&
-        (options.chat !== false || task.kind !== 'chat'),
+      (task) => TaskLeases.isClaimableBy(task, { benchId, ...options }),
       'queuedAt',
     ).slice(0, limit);
   }
@@ -154,6 +160,7 @@ export class InMemoryTasks implements TaskRepository {
     found.claimId = randomUUID();
     found.claimedAt = props.now;
     found.startedAt = props.now;
+    found.lastProgressAt = props.now;
     found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
     return { kind: 'claimed', task: structuredClone(found) };
   }
@@ -189,6 +196,7 @@ export class InMemoryTasks implements TaskRepository {
         props.state === 'waiting_on_you' ? (props.questionId ?? null) : null;
       found.resumableAt = props.state === 'resumable' ? props.now : null;
       found.lastSeq = props.seq ?? found.lastSeq;
+      found.lastProgressAt = props.now;
       found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
     }
     return { kind: 'held', task: structuredClone(found) };
@@ -258,17 +266,12 @@ export class InMemoryTasks implements TaskRepository {
     );
   }
 
-  async overTime(now: Date): Promise<Task[]> {
-    const startedBefore =
-      now.getTime() - taskLimits.taskTimeLimitMs - taskLimits.leaseTtlMs;
-    return this.select(
-      (task) =>
-        TaskLeases.isHeld(task) &&
-        task.kind !== 'chat' &&
-        task.startedAt !== null &&
-        task.startedAt.getTime() < startedBefore,
-      'startedAt',
-    );
+  overTime(now: Date): Promise<Task[]> {
+    return this.limits.overTime(now);
+  }
+
+  silent(now: Date): Promise<Task[]> {
+    return this.limits.silent(now);
   }
 
   async orphaned(): Promise<Task[]> {
@@ -293,6 +296,9 @@ export class InMemoryTasks implements TaskRepository {
       found === undefined ||
       !openTaskStates.some((state) => state === found.state) ||
       (props.onlyIfState !== undefined && found.state !== props.onlyIfState) ||
+      (props.lastProgressAt !== undefined &&
+        (found.lastProgressAt?.getTime() ?? null) !==
+          (props.lastProgressAt?.getTime() ?? null)) ||
       TaskLeases.leaseRenewedSince(found, props)
     ) {
       return null;
@@ -315,8 +321,7 @@ export class InMemoryTasks implements TaskRepository {
 
   private select(
     fits: (task: Task) => boolean,
-    orderBy:
-      'queuedAt' | 'endedAt' | 'leaseExpiresAt' | 'startedAt' | 'resumableAt',
+    orderBy: 'queuedAt' | 'endedAt' | 'leaseExpiresAt',
   ): Task[] {
     const time = (task: Task): number => task[orderBy]?.getTime() ?? 0;
     return [...this.stored.values()]

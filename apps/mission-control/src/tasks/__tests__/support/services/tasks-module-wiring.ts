@@ -9,6 +9,7 @@ import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-t
 import { TasksModule } from '#src/tasks/module.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import { StoredOwnedTaskSettings } from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -42,6 +43,7 @@ export class TasksModuleWiring {
 
     return new TasksModule({
       authentication: accounts.auth.agentAuthentication,
+      settings: TasksModuleWiring.settingsOf(props),
       queue: TasksModuleWiring.queueOf({
         ...props,
         announcements,
@@ -49,6 +51,7 @@ export class TasksModuleWiring {
       }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
+        benchSettings: world.benchSettings,
         announcements,
         messages: world.chatMessages,
         chatTasks,
@@ -75,6 +78,21 @@ export class TasksModuleWiring {
     });
   }
 
+  private static settingsOf(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+  }): StoredOwnedTaskSettings {
+    const { accounts, world } = props;
+    return new StoredOwnedTaskSettings({
+      benches: new PrincipalOwnedTaskBenches({
+        principals: accounts.repository,
+        settings: world.settings,
+      }),
+      settings: world.settings,
+      benchSettings: world.benchSettings,
+    });
+  }
+
   private static queueOf(props: {
     accounts: ServiceAccountHarness;
     world: InMemoryTaskWorld;
@@ -90,7 +108,6 @@ export class TasksModuleWiring {
       }),
       threads,
       tasks,
-      settings,
       announcements: props.announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new InMemoryObjectiveLinks({

@@ -59,6 +59,8 @@ export interface TaskSweepFailureProps {
   leaseExpiredBefore?: Date;
   /** Fails the task only while it is still in this state, so a task claimed after the sweep read it is left alone. */
   onlyIfState?: TaskState;
+  /** Fails the task only while its last progress is still this moment (`null` for none yet), so a chat that reported after the sweep read it is left alone. */
+  lastProgressAt?: Date | null;
   now: Date;
 }
 

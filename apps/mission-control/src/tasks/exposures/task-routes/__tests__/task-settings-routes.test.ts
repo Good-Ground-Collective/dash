@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 
+const defaultLimits = {
+  taskTimeLimitMinutes: 30,
+  chatSilenceLimitMinutes: 60,
+  chatIdleTimeoutMinutes: 15,
+};
 const unreadyReason = "This bench's daemon does not run tasks yet";
 
 let harness: TasksHarness;
@@ -31,9 +36,9 @@ describe('/api/tasks/settings', () => {
       payload: { defaultBenchId: null },
     });
 
-    expect(empty.body).toEqual({ defaultBenchId: null });
-    expect(set.body).toEqual({ defaultBenchId: deskId });
-    expect(cleared.body).toEqual({ defaultBenchId: null });
+    expect(empty.body).toMatchObject({ defaultBenchId: null });
+    expect(set.body).toMatchObject({ defaultBenchId: deskId });
+    expect(cleared.body).toMatchObject({ defaultBenchId: null });
   });
 
   it("answers 404 for a bench that is not the caller's", async () => {
@@ -49,6 +54,118 @@ describe('/api/tasks/settings', () => {
     });
 
     expect(refused.statusCode).toBe(404);
+  });
+});
+
+describe('/api/tasks/settings bench limits', () => {
+  it('reads thirty, sixty and fifteen minutes for each of the caller’s benches until they choose', async () => {
+    const spareId = await harness.pairBench({ benchId: 'spare' });
+    await harness.pairBench({
+      benchId: 'grace-desk',
+      cookie: harness.otherCookie,
+    });
+
+    const answer = await harness.request({
+      method: 'GET',
+      url: '/api/tasks/settings',
+    });
+
+    expect(answer.body).toMatchObject({
+      benches: expect.arrayContaining([
+        { benchId: deskId, ...defaultLimits },
+        { benchId: spareId, ...defaultLimits },
+      ]),
+    });
+    expect(answer.body).toMatchObject({ benches: { length: 2 } });
+  });
+
+  it('saves the limits of the benches named and reads them back', async () => {
+    const spareId = await harness.pairBench({ benchId: 'spare' });
+    const chosen = {
+      taskTimeLimitMinutes: 90,
+      chatSilenceLimitMinutes: 480,
+      chatIdleTimeoutMinutes: 1,
+    };
+
+    const saved = await harness.request({
+      method: 'PUT',
+      url: '/api/tasks/settings',
+      payload: {
+        defaultBenchId: deskId,
+        benches: [{ benchId: deskId, ...chosen }],
+      },
+    });
+    const read = await harness.request({
+      method: 'GET',
+      url: '/api/tasks/settings',
+    });
+
+    const expected = {
+      defaultBenchId: deskId,
+      benches: expect.arrayContaining([
+        { benchId: deskId, ...chosen },
+        { benchId: spareId, ...defaultLimits },
+      ]),
+    };
+    expect(saved.body).toMatchObject(expected);
+    expect(read.body).toMatchObject(expected);
+  });
+});
+
+describe('/api/tasks/settings refused limits', () => {
+  it.each([
+    ['a task limit under five minutes', { taskTimeLimitMinutes: 4 }],
+    ['a task limit over 480 minutes', { taskTimeLimitMinutes: 481 }],
+    ['a silence limit under five minutes', { chatSilenceLimitMinutes: 4 }],
+    ['a silence limit over 480 minutes', { chatSilenceLimitMinutes: 481 }],
+    ['an idle timeout of zero', { chatIdleTimeoutMinutes: 0 }],
+    ['an idle timeout over 120 minutes', { chatIdleTimeoutMinutes: 121 }],
+  ])('refuses %s and saves nothing', async (_name, change) => {
+    const refused = await harness.request({
+      method: 'PUT',
+      url: '/api/tasks/settings',
+      payload: {
+        defaultBenchId: null,
+        benches: [{ benchId: deskId, ...defaultLimits, ...change }],
+      },
+    });
+    const read = await harness.request({
+      method: 'GET',
+      url: '/api/tasks/settings',
+    });
+
+    expect(refused.statusCode).toBe(400);
+    expect(read.body).toMatchObject({
+      benches: [{ benchId: deskId, ...defaultLimits }],
+    });
+  });
+
+  it("answers 404 and saves nothing for another person's bench in the limits", async () => {
+    const graceBench = await harness.pairBench({
+      benchId: 'grace-desk',
+      cookie: harness.otherCookie,
+    });
+
+    const refused = await harness.request({
+      method: 'PUT',
+      url: '/api/tasks/settings',
+      payload: {
+        defaultBenchId: null,
+        benches: [
+          { benchId: deskId, ...defaultLimits, taskTimeLimitMinutes: 99 },
+          { benchId: graceBench, ...defaultLimits },
+        ],
+      },
+    });
+    const read = await harness.request({
+      method: 'GET',
+      url: '/api/tasks/settings',
+    });
+
+    expect(refused.statusCode).toBe(404);
+    expect(read.body).toMatchObject({
+      benches: [{ benchId: deskId, ...defaultLimits }],
+    });
   });
 });
 

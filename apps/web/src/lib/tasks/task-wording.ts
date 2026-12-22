@@ -1,6 +1,7 @@
 const failureReasons = new Map<string, string>([
   ['bench_lost', 'The bench stopped answering'],
-  ['time_limit', 'Ran past 30 minutes'],
+  ['time_limit', 'Ran past its time limit'],
+  ['silence_limit', 'The chat went quiet for too long'],
   ['bench_removed', 'The bench was removed'],
   ['no_clone', 'No clone of the repository on that bench'],
 ]);
@@ -13,7 +14,7 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
 
 /** How the Tasks pages word what Mission Control reports about a task. */
 export class TaskWording {
-  /** “Failed: Ran past 30 minutes”, or just “Failed” when the reason has no wording. */
+  /** “Failed: Ran past its time limit”, or just “Failed” when the reason has no wording. */
   static failedLabel(code: string | null): string {
     const reason = TaskWording.failureReason(code);
     return reason === null ? 'Failed' : `Failed: ${reason}`;

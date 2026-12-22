@@ -20,6 +20,7 @@ import { TaskChatRoutes } from '#src/tasks/exposures/task-routes/task-chat-route
 import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
 import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
+import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
@@ -32,6 +33,10 @@ import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-suppo
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import { DrizzleTaskChatModule } from '#src/tasks/chat/module.ts';
 import type { TaskQuestionWatch } from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
+import {
+  StoredOwnedTaskSettings,
+  type OwnedTaskSettings,
+} from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import {
   type OwnedTaskThreads,
@@ -61,6 +66,7 @@ import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows
 const tasksModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   queue: z.custom<TaskQueue>(),
+  settings: z.custom<OwnedTaskSettings>(),
   benchQueue: z.custom<BenchTaskQueue>(),
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
@@ -102,7 +108,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       identity: props.identity,
     });
     const settingsRoutes = new TaskSettingsRoutes({
-      queue: props.queue,
+      settings: props.settings,
       benchPicker: props.benchPicker,
       identity: props.identity,
     });
@@ -153,6 +159,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const threads = new DrizzleResearchThreadRepository({ database });
     const tasks = new DrizzleTaskRepository({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
+    const benchSettings = new DrizzleTaskBenchSettingsRepository({ database });
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
     changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
@@ -166,19 +173,22 @@ export class TasksModule implements HttpModule, WorkflowModule {
     });
     const { chatTasks } = chat;
 
+    const benches = new PrincipalOwnedTaskBenches({ principals, settings });
+
     return new TasksModule({
       authentication: props.auth.agentAuthentication,
+      settings: TasksModule.settingsOn({ benches, settings, benchSettings }),
       queue: TasksModule.queueOn({
         database,
+        benches,
         threads,
         tasks,
-        settings,
-        principals,
         announcements,
         chatSupport: chat.support,
       }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
+        benchSettings,
         announcements,
         messages: chat.messages,
         chatTasks,
@@ -192,11 +202,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
-      benchPicker: new OwnerTaskBenchPicker({
-        principals,
-        states: new DrizzleBenchStateRepository({ database }),
-        configs: new DrizzleBenchConfigRepository({ database }),
-      }),
+      benchPicker: TasksModule.benchPickerOn({ database, principals }),
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       chats: chat.chats,
@@ -205,23 +211,38 @@ export class TasksModule implements HttpModule, WorkflowModule {
     });
   }
 
+  private static settingsOn(props: {
+    benches: PrincipalOwnedTaskBenches;
+    settings: DrizzleTaskSettingsRepository;
+    benchSettings: DrizzleTaskBenchSettingsRepository;
+  }): OwnedTaskSettings {
+    return new StoredOwnedTaskSettings(props);
+  }
+
+  private static benchPickerOn(props: {
+    database: Database;
+    principals: DrizzleServicePrincipalRepository;
+  }): TaskBenchPicker {
+    const { database, principals } = props;
+    return new OwnerTaskBenchPicker({
+      principals,
+      states: new DrizzleBenchStateRepository({ database }),
+      configs: new DrizzleBenchConfigRepository({ database }),
+    });
+  }
+
   private static queueOn(props: {
     database: Database;
+    benches: PrincipalOwnedTaskBenches;
     threads: DrizzleResearchThreadRepository;
     tasks: DrizzleTaskRepository;
-    settings: DrizzleTaskSettingsRepository;
-    principals: DrizzleServicePrincipalRepository;
     announcements: ThreadedTaskAnnouncements;
     chatSupport: BenchChatSupport;
   }): TaskQueue {
     return new OwnedTaskQueue({
-      benches: new PrincipalOwnedTaskBenches({
-        principals: props.principals,
-        settings: props.settings,
-      }),
+      benches: props.benches,
       threads: props.threads,
       tasks: props.tasks,
-      settings: props.settings,
       announcements: props.announcements,
       objectives: new StoredObjectiveLinks({
         objectives: new DrizzleObjectiveLinkReader({

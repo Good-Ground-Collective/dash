@@ -21,7 +21,10 @@ export class TaskLeases {
   }
 
   /** Whether the bench may claim the task: it is queued for that bench, and is not a chat for a bench that does not run them. */
-  static isClaimableBy(task: Task, claim: TaskClaimProps): boolean {
+  static isClaimableBy(
+    task: Task,
+    claim: Pick<TaskClaimProps, 'benchId' | 'chat'>,
+  ): boolean {
     return (
       task.state === 'queued' &&
       task.benchId === claim.benchId &&

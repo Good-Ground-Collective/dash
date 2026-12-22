@@ -1,0 +1,49 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+
+let services: TaskServicesWorld;
+beforeEach(() => {
+  services = new TaskServicesWorld();
+  services.startClock();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const bench = taskIds.deskBench;
+
+describe('TaskAssignment limits', () => {
+  it("carries the bench's own limits, and the chat limits for a chat", async () => {
+    await services.world.benchSettings.put(taskIds.ada, bench, {
+      taskTimeLimitMinutes: 45,
+      chatSilenceLimitMinutes: 90,
+      chatIdleTimeoutMinutes: 10,
+    });
+    const research = await services.asked();
+    services.chatBenches.allow(bench);
+    const chat = await TaskQueueing.queue(services.world, { kind: 'chat' });
+
+    const researchMessage = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: research.id,
+    });
+    const chatMessage = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: chat.id,
+    });
+
+    expect(researchMessage.payload.limits).toEqual({
+      maxRunSeconds: 2700,
+      permissionWaitSeconds: 900,
+    });
+    expect(chatMessage.payload.limits).toEqual({
+      maxRunSeconds: 2700,
+      permissionWaitSeconds: 900,
+      silenceLimitSeconds: 5400,
+      idleTimeoutSeconds: 600,
+    });
+  });
+});

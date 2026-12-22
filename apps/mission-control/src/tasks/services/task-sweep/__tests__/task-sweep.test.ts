@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
-import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  TaskFixtures,
+  taskIds,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { TaskNotClaimableError } from '#src/tasks/errors.ts';
 
@@ -89,6 +93,55 @@ describe('EndingTaskSweep time limit', () => {
       state: 'failed',
       failureReason: 'time_limit',
     });
+  });
+});
+
+describe('EndingTaskSweep silence limit', () => {
+  it('fails a chat silent past the silence limit as silence_limit, and leaves one waiting on the owner alone', async () => {
+    const silent = await TaskQueueing.claimed(services.world, {
+      now: TaskFixtures.after(0),
+      kind: 'chat',
+    });
+    const waiting = await TaskQueueing.claimed(services.world, {
+      now: TaskFixtures.after(0),
+      kind: 'chat',
+    });
+    await services.world.tasks.applyUpdate({
+      taskId: waiting.id,
+      claimId: TaskQueueing.claimIdOf(waiting),
+      state: 'waiting_on_you',
+      questionId: 'question-1',
+      seq: 1,
+      now: TaskFixtures.after(60),
+    });
+    const heardBefore = services.heard.changes.length;
+    const silenceSeconds = taskLimits.chatSilenceLimitMs / 1000;
+    for (const task of [silent, waiting]) {
+      await services.world.tasks.renew({
+        taskId: task.id,
+        claimId: TaskQueueing.claimIdOf(task),
+        now: TaskFixtures.after(silenceSeconds),
+      });
+    }
+
+    const ended = await services.sweep.run({
+      now: TaskFixtures.after(silenceSeconds + 1),
+    });
+
+    expect(ended).toBe(1);
+    expect(await services.stored(silent.id)).toMatchObject({
+      state: 'failed',
+      failureReason: 'silence_limit',
+    });
+    expect(await services.stored(waiting.id)).toMatchObject({
+      state: 'waiting_on_you',
+    });
+    expect(services.heard.endings).toEqual([
+      { taskId: silent.id, state: 'failed' },
+    ]);
+    expect(services.heard.changes.slice(heardBefore)).toEqual([
+      { taskId: silent.id, state: 'failed', threadStatus: 'open' },
+    ]);
   });
 });
 

@@ -97,7 +97,7 @@ describe('TaskStateView.of for tasks that ended', () => {
         benchOnline: true,
       }),
     ).toMatchObject({
-      label: 'Failed: Ran past 30 minutes',
+      label: 'Failed: Ran past its time limit',
       canCancel: false,
       canRetry: true,
     });

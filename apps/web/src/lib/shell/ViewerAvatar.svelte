@@ -16,6 +16,7 @@
     settingsSection,
   } from '#lib/settings/settings-sections.ts';
   import { NavItems } from '#lib/shell/nav-items.ts';
+  import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
 
   let { viewer, build }: { viewer: Viewer | null; build: BuildStamp } =
     $props();
@@ -162,7 +163,12 @@
       {/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content align="end" sideOffset={8} collisionPadding={8}>
+      <DropdownMenu.Content
+        side={wideEnoughForSidebar.current ? 'top' : 'bottom'}
+        align={wideEnoughForSidebar.current ? 'start' : 'end'}
+        sideOffset={8}
+        collisionPadding={8}
+      >
         {#snippet child({ wrapperProps, props })}
           <div {...wrapperProps}>
             <div {...props} class="menu">
@@ -350,6 +356,8 @@
     position: relative;
     z-index: 30;
     width: 15rem;
+    max-height: var(--bits-dropdown-menu-content-available-height);
+    overflow-y: auto;
     padding: 0.375rem;
     display: flex;
     flex-direction: column;
@@ -385,6 +393,7 @@
   }
 
   .menu :global(.separator) {
+    flex: none;
     height: var(--border-hairline);
     margin: var(--space-1) 0;
     background: var(--line);

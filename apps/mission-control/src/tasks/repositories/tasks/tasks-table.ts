@@ -72,6 +72,7 @@ export const taskTable = pgTable(
     answer: text('answer'),
     costUsd: numeric('cost_usd', { mode: 'number' }),
     numTurns: integer('num_turns'),
+    lastProgressAt: timestamp('last_progress_at', { withTimezone: true }),
     lastSeq: integer('last_seq'),
     queuedAt: timestamp('queued_at', { withTimezone: true })
       .notNull()

@@ -39,6 +39,7 @@ export class BenchTaskRoutesWiring {
       authentication,
       queue: new LeasedBenchTaskQueue({
         tasks: world.tasks,
+        benchSettings: world.benchSettings,
         announcements,
         messages: world.chatMessages,
         chatTasks: world.chatTasks,
