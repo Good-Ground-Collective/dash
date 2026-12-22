@@ -24,6 +24,26 @@ struct PushPayloadTests {
         #expect(payload.questionId == nil)
     }
 
+    @Test(
+        arguments: [
+            ("", nil, nil),
+            (#", "kind": "something_new""#, "something_new", nil),
+            (#", "kind": 7"#, nil, nil),
+            (#", "url": 5"#, nil, nil),
+            (#", "url": """#, nil, nil),
+        ] as [(String, String?, URL?)]
+    )
+    func keepsTheItemAndQuestionWhateverElseItHolds(extra: String, kind: String?, url: URL?) throws {
+        let itemId = UUID()
+        let questionId = UUID()
+        let json = #"{"itemId": "\#(itemId)", "questionId": "\#(questionId)"\#(extra)}"#
+        let userInfo = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [AnyHashable: Any])
+
+        let payload = try PushPayload(userInfo: userInfo)
+
+        #expect(payload == PushPayload(itemId: itemId, questionId: questionId, kind: kind, url: url))
+    }
+
     @Test(arguments: [
         ("permission-ask", NotificationCategoryID.permissionAsk),
         ("question", .questionSingleSelect),

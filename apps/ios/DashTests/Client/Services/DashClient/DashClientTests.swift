@@ -107,7 +107,8 @@ struct DashClientTests {
 
         await client.signOut()
 
-        let request = try #require(server.requests.last)
+        #expect(server.requests.count == 1)
+        let request = try #require(server.requests.first)
         #expect(request.method == "POST")
         #expect(request.path == "/mc/api/auth/device-tokens/sign-out")
         #expect(request.header("Authorization") == "Bearer fake-token")
