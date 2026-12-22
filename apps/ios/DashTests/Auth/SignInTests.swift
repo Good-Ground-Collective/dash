@@ -127,6 +127,53 @@ struct SignInTests {
         #expect((try? store.loadToken()) == nil)
     }
 
+    @Test func logsAnOriginRejectionThatFollowsTheRetry() async {
+        let attempts = Counter()
+        let server = StubServer { request in
+            if request.path.hasSuffix("generate-authenticate-options") {
+                return .json(Self.optionsJSON)
+            }
+            if attempts.increment() == 1 {
+                return .json(#"{"code":"CHALLENGE_NOT_FOUND"}"#, status: 400)
+            }
+            return .json(#"{"code":"ORIGIN_NOT_TRUSTED"}"#, status: 403)
+        }
+        let logged = CodeLog()
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            tokenStore: MemoryTokenStore(),
+            makeSession: server.makeSession,
+            reportOriginRejection: { logged.append($0) }
+        )
+
+        await #expect(throws: DashClientError.self) {
+            try await signIn.run(deviceName: "iPhone")
+        }
+        #expect(server.requests.count == 4)
+        #expect(logged.codes == ["ORIGIN_NOT_TRUSTED"])
+    }
+
+    @Test func logsAnOriginRejectionOnTheFirstAttempt() async {
+        let server = StubServer { request in
+            if request.path.hasSuffix("generate-authenticate-options") {
+                return .json(Self.optionsJSON)
+            }
+            return .json(#"{"code":"INVALID_ORIGIN"}"#, status: 403)
+        }
+        let logged = CodeLog()
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            tokenStore: MemoryTokenStore(),
+            makeSession: server.makeSession,
+            reportOriginRejection: { logged.append($0) }
+        )
+
+        await #expect(throws: DashClientError.self) {
+            try await signIn.run(deviceName: "iPhone")
+        }
+        #expect(logged.codes == ["INVALID_ORIGIN"])
+    }
+
     @Test func storesNothingWhenTheCeremonyIsCancelled() async {
         let server = happyServer()
         let store = MemoryTokenStore()
@@ -175,5 +222,16 @@ nonisolated private final class Counter: @unchecked Sendable {
             value += 1
             return value
         }
+    }
+}
+
+nonisolated private final class CodeLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String] = []
+
+    var codes: [String] { lock.withLock { stored } }
+
+    func append(_ code: String) {
+        lock.withLock { stored.append(code) }
     }
 }

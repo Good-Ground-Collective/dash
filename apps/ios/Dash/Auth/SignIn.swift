@@ -11,29 +11,40 @@ final class SignIn {
     private let ceremony: any PasskeyCeremony
     private let tokenStore: any DeviceTokenStoring
     private let makeSession: () -> URLSession
-    private let logger = Logger(subsystem: "studio.doublel.dash", category: "sign-in")
+    private let reportOriginRejection: (String) -> Void
 
     init(
         baseURL: URL = DashClient.productionBaseURL,
         ceremony: any PasskeyCeremony,
         tokenStore: any DeviceTokenStoring,
-        makeSession: @escaping () -> URLSession = { URLSession(configuration: .ephemeral) }
+        makeSession: @escaping () -> URLSession = { URLSession(configuration: .ephemeral) },
+        reportOriginRejection: @escaping (String) -> Void = { code in
+            Logger(subsystem: "studio.doublel.dash", category: "sign-in")
+                .error("Mission Control rejected the sign-in origin: \(code, privacy: .public)")
+        }
     ) {
         self.baseURL = baseURL
         self.ceremony = ceremony
         self.tokenStore = tokenStore
         self.makeSession = makeSession
+        self.reportOriginRejection = reportOriginRejection
     }
 
     /** Runs the whole sign-in. A challenge that went missing is retried once from the start. */
     func run(deviceName: String) async throws {
         do {
-            try await attempt(deviceName: deviceName)
-        } catch let error as DashClientError where error.code == "CHALLENGE_NOT_FOUND" {
-            try await attempt(deviceName: deviceName)
+            try await attemptRetryingLostChallenge(deviceName: deviceName)
         } catch let error as DashClientError {
             logIfUnexpectedOriginRejection(error)
             throw error
+        }
+    }
+
+    private func attemptRetryingLostChallenge(deviceName: String) async throws {
+        do {
+            try await attempt(deviceName: deviceName)
+        } catch let error as DashClientError where error.code == "CHALLENGE_NOT_FOUND" {
+            try await attempt(deviceName: deviceName)
         }
     }
 
@@ -98,7 +109,7 @@ final class SignIn {
 
     private func logIfUnexpectedOriginRejection(_ error: DashClientError) {
         if let code = error.code, code == "INVALID_ORIGIN" || code == "ORIGIN_NOT_TRUSTED" {
-            logger.error("Mission Control rejected the sign-in origin: \(code, privacy: .public)")
+            reportOriginRejection(code)
         }
     }
 
