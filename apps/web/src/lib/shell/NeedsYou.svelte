@@ -9,7 +9,7 @@
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
   import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
-  import { sidebarBreakpoint } from '#lib/shell/sidebar-breakpoint.ts';
+  import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
@@ -83,8 +83,8 @@
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content
-        side={sidebarBreakpoint.current ? 'right' : 'top'}
-        align={sidebarBreakpoint.current ? 'end' : 'start'}
+        side={wideEnoughForSidebar.current ? 'right' : 'top'}
+        align={wideEnoughForSidebar.current ? 'end' : 'start'}
         sideOffset={8}
         collisionPadding={12}
       >

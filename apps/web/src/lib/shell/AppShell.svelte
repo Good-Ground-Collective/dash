@@ -5,7 +5,7 @@
   import AwayPill from '#lib/presence-ui/AwayPill.svelte';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
   import PrimaryNav from '#lib/shell/PrimaryNav.svelte';
-  import { sidebarBreakpoint } from '#lib/shell/sidebar-breakpoint.ts';
+  import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import ViewerAvatar from '#lib/shell/ViewerAvatar.svelte';
 
   let {
@@ -23,7 +23,7 @@
    * The one element is moved, so an open panel and what has been announced stay as they are.
    */
   function keepNeedsYouInKeyboardOrder(): void {
-    const inPlace = sidebarBreakpoint.current
+    const inPlace = wideEnoughForSidebar.current
       ? needsYou.parentElement === sidebar
       : needsYou.previousElementSibling === content;
     if (inPlace) return;
@@ -31,7 +31,7 @@
     const focused = document.activeElement;
     const heldFocus =
       focused instanceof HTMLElement && needsYou.contains(focused);
-    if (sidebarBreakpoint.current) sidebar.append(needsYou);
+    if (wideEnoughForSidebar.current) sidebar.append(needsYou);
     else content.after(needsYou);
     if (heldFocus) focused.focus({ preventScroll: true });
   }

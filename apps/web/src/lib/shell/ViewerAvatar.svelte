@@ -16,7 +16,7 @@
     settingsSection,
   } from '#lib/settings/settings-sections.ts';
   import { NavItems } from '#lib/shell/nav-items.ts';
-  import { sidebarBreakpoint } from '#lib/shell/sidebar-breakpoint.ts';
+  import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
 
   let { viewer, build }: { viewer: Viewer | null; build: BuildStamp } =
     $props();
@@ -164,8 +164,8 @@
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content
-        side={sidebarBreakpoint.current ? 'top' : 'bottom'}
-        align={sidebarBreakpoint.current ? 'start' : 'end'}
+        side={wideEnoughForSidebar.current ? 'top' : 'bottom'}
+        align={wideEnoughForSidebar.current ? 'start' : 'end'}
         sideOffset={8}
         collisionPadding={8}
       >
