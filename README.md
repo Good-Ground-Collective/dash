@@ -15,6 +15,7 @@ apps/artifact-renderer  Headless Chromium service that draws agent-made artifact
 packages/standards    Zod message schemas shared between components, published as @good-ground-collective/agentic-communication-standards
 packages/hooks        Claude Code hooks that write agent heartbeats to a local outbox, published as @good-ground-collective/dash-hooks
 packages/config       Shared tsconfig, ESLint and Stylelint config
+assets/brand          Dash icon master SVG and the Icon Composer bundle the web icons and iOS app icon come from; see assets/brand/README.md
 plugins/dash-heartbeats  Claude Code plugin that installs and registers the hooks and the Dash tool server; .claude-plugin/marketplace.json lists it
 ```
 
