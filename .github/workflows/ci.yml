@@ -304,6 +304,8 @@ jobs:
       BOOT_PROJECTS_TOKEN_SECRET: image-check-throwaway-projects-token-secret
       BOOT_JIRA_TOKEN_SECRET: image-check-throwaway-jira-token-secret-value
       BOOT_GITHUB_GUEST_TOKEN_SECRET: image-check-throwaway-github-guest-token-secret
+      BOOT_AGENT_APP_KEY_SECRET: image-check-throwaway-agent-app-key-secret-value
+      BOOT_CLAUDE_TOKEN_SECRET: image-check-throwaway-claude-token-secret-value
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -343,7 +345,7 @@ jobs:
         run: |
           args=(--detach --name "$APP" --network host)
           if [[ $APP == mission-control ]]; then
-            args+=(-e DATABASE_URL="$BOOT_DATABASE_URL" -e BETTER_AUTH_SECRET="$BOOT_AUTH_SECRET" -e PROJECTS_TOKEN_SECRET="$BOOT_PROJECTS_TOKEN_SECRET" -e JIRA_TOKEN_SECRET="$BOOT_JIRA_TOKEN_SECRET" -e GITHUB_GUEST_TOKEN_SECRET="$BOOT_GITHUB_GUEST_TOKEN_SECRET" -e BETTER_AUTH_URL=https://dash.doublel.studio/mc -e PGSSLMODE=disable)
+            args+=(-e DATABASE_URL="$BOOT_DATABASE_URL" -e BETTER_AUTH_SECRET="$BOOT_AUTH_SECRET" -e PROJECTS_TOKEN_SECRET="$BOOT_PROJECTS_TOKEN_SECRET" -e JIRA_TOKEN_SECRET="$BOOT_JIRA_TOKEN_SECRET" -e GITHUB_GUEST_TOKEN_SECRET="$BOOT_GITHUB_GUEST_TOKEN_SECRET" -e AGENT_APP_KEY_SECRET="$BOOT_AGENT_APP_KEY_SECRET" -e CLAUDE_TOKEN_SECRET="$BOOT_CLAUDE_TOKEN_SECRET" -e BETTER_AUTH_URL=https://dash.doublel.studio/mc -e PGSSLMODE=disable)
             args+=(-e GITHUB_APP_ID=1 -e GITHUB_APP_SLUG=image-check -e GITHUB_APP_CLIENT_ID=image-check -e GITHUB_APP_CLIENT_SECRET=image-check -e GITHUB_WEBHOOK_SECRET=image-check)
             args+=(-e GITHUB_APP_PRIVATE_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null)")
             vapid_der="$(mktemp)"
@@ -642,6 +644,8 @@ jobs:
           DASH_PROJECTS_TOKEN_SECRET: ${{ secrets.DASH_PROJECTS_TOKEN_SECRET }}
           DASH_JIRA_TOKEN_SECRET: ${{ secrets.DASH_JIRA_TOKEN_SECRET }}
           DASH_GITHUB_GUEST_TOKEN_SECRET: ${{ secrets.DASH_GITHUB_GUEST_TOKEN_SECRET }}
+          DASH_AGENT_APP_KEY_SECRET: ${{ secrets.DASH_AGENT_APP_KEY_SECRET }}
+          DASH_CLAUDE_TOKEN_SECRET: ${{ secrets.DASH_CLAUDE_TOKEN_SECRET }}
           DASH_GITHUB_APP_CLIENT_SECRET: ${{ secrets.DASH_GITHUB_APP_CLIENT_SECRET }}
           DASH_GITHUB_APP_PRIVATE_KEY: ${{ secrets.DASH_GITHUB_APP_PRIVATE_KEY }}
           DASH_GITHUB_WEBHOOK_SECRET: ${{ secrets.DASH_GITHUB_WEBHOOK_SECRET }}
@@ -716,6 +720,8 @@ jobs:
           DASH_PROJECTS_TOKEN_SECRET: ${{ secrets.DASH_PROJECTS_TOKEN_SECRET }}
           DASH_JIRA_TOKEN_SECRET: ${{ secrets.DASH_JIRA_TOKEN_SECRET }}
           DASH_GITHUB_GUEST_TOKEN_SECRET: ${{ secrets.DASH_GITHUB_GUEST_TOKEN_SECRET }}
+          DASH_AGENT_APP_KEY_SECRET: ${{ secrets.DASH_AGENT_APP_KEY_SECRET }}
+          DASH_CLAUDE_TOKEN_SECRET: ${{ secrets.DASH_CLAUDE_TOKEN_SECRET }}
           DASH_GITHUB_APP_ID: ${{ vars.DASH_GITHUB_APP_ID }}
           DASH_GITHUB_APP_SLUG: ${{ vars.DASH_GITHUB_APP_SLUG }}
           DASH_GITHUB_APP_CLIENT_ID: ${{ vars.DASH_GITHUB_APP_CLIENT_ID }}

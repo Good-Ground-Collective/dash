@@ -16,8 +16,10 @@ import {
   type ApnsSettings,
   apnsVariableSchemas,
 } from '#src/platform/definitions/config/apns-environment.ts';
-import { GithubGuestTokenEnvironment } from '#src/platform/definitions/config/github-guest-token-environment.ts';
-import { JiraTokenEnvironment } from '#src/platform/definitions/config/jira-token-environment.ts';
+import { AgentAppKeyEnvironment } from '#src/platform/definitions/sealed-secrets/agent-app-key-environment.ts';
+import { ClaudeTokenEnvironment } from '#src/platform/definitions/sealed-secrets/claude-token-environment.ts';
+import { GithubGuestTokenEnvironment } from '#src/platform/definitions/sealed-secrets/github-guest-token-environment.ts';
+import { JiraTokenEnvironment } from '#src/platform/definitions/sealed-secrets/jira-token-environment.ts';
 import {
   BriefingEnvironment,
   type BriefingPrices,
@@ -32,7 +34,7 @@ import {
 import {
   ProjectsTokenEnvironment,
   projectsTokenVariableSchemas,
-} from '#src/platform/definitions/config/projects-token-environment.ts';
+} from '#src/platform/definitions/sealed-secrets/projects-token-environment.ts';
 import { reviewBotVariableSchemas } from '#src/platform/definitions/config/review-bot-environment.ts';
 import {
   ReviewPickEnvironment,
@@ -116,6 +118,8 @@ export const appConfigSchema = z
     ...projectsTokenVariableSchemas,
     ...JiraTokenEnvironment.variableSchemas(),
     ...GithubGuestTokenEnvironment.variableSchemas(),
+    ...AgentAppKeyEnvironment.variableSchemas(),
+    ...ClaudeTokenEnvironment.variableSchemas(),
     ...githubAppVariableSchemas,
     OPENAI_API_KEY: z
       .preprocess(
@@ -142,6 +146,8 @@ export const appConfigSchema = z
     ProjectsTokenEnvironment.report({ env, context });
     JiraTokenEnvironment.report({ env, context });
     GithubGuestTokenEnvironment.report({ env, context });
+    AgentAppKeyEnvironment.report({ env, context });
+    ClaudeTokenEnvironment.report({ env, context });
   })
   .refine(
     (env) =>
@@ -185,6 +191,8 @@ export const appConfigSchema = z
     projectsTokenSecret: env.PROJECTS_TOKEN_SECRET ?? null,
     jiraTokenSecret: env.JIRA_TOKEN_SECRET ?? null,
     githubGuestTokenSecret: env.GITHUB_GUEST_TOKEN_SECRET ?? null,
+    agentAppKeySecret: env.AGENT_APP_KEY_SECRET ?? null,
+    claudeTokenSecret: env.CLAUDE_TOKEN_SECRET ?? null,
     reviewBotLogin: env.GITHUB_REVIEW_BOT_LOGIN,
     authBaseUrl: env.BETTER_AUTH_URL,
     build: {
@@ -219,6 +227,8 @@ export type Environment = z.infer<typeof environmentSchema>;
 
 /** Typed settings parsed once from the environment at boot. */
 export class AppConfig {
+  /** Keys the encrypted private keys of agent GitHub Apps, or null outside production when unset and the agent apps are off. */
+  readonly agentAppKeySecret: string | null;
   /** Service account keys start `dash_live_` in production and `dash_dev_` elsewhere, so a key shows where it works. */
   readonly apiKeyPrefix: 'dash_live_' | 'dash_dev_';
   readonly authBaseUrl: string;
@@ -229,6 +239,8 @@ export class AppConfig {
   readonly build: { version: string; commit: string | null };
   /** The AI briefing's OpenAI settings, or null when `OPENAI_API_KEY` is unset or empty and the briefing is off. */
   readonly briefing: BriefingSettings | null;
+  /** Keys the encrypted Claude tokens engineers add, or null outside production when unset and the Claude tokens are off. */
+  readonly claudeTokenSecret: string | null;
   readonly corsOrigins: readonly string[];
   readonly databaseUrl: string;
   readonly environment: Environment;
@@ -277,6 +289,8 @@ export class AppConfig {
     this.projectsTokenSecret = config.projectsTokenSecret;
     this.jiraTokenSecret = config.jiraTokenSecret;
     this.githubGuestTokenSecret = config.githubGuestTokenSecret;
+    this.agentAppKeySecret = config.agentAppKeySecret;
+    this.claudeTokenSecret = config.claudeTokenSecret;
     this.reviewBotLogin = config.reviewBotLogin;
     this.build = config.build;
     this.githubApp = config.githubApp;
