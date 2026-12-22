@@ -26,21 +26,32 @@ export class ChatLines {
     });
   }
 
-  /** The `idle` line a chat session writes when it exits idle, carrying the spend of the last result seen (`none` when no turn ended). */
+  /**
+   * The `idle` line a chat session writes when it exits idle. `completed` and `failed` are a life
+   * of that one turn; a `x-then-y` life is of both turns, with the last result's cost and the
+   * turns summed; `none` is a life with no turn end.
+   */
   idle(
     sessionId = 'session-1',
-    last: 'completed' | 'failed' | 'none' = 'completed',
+    last:
+      | 'completed'
+      | 'failed'
+      | 'completed-then-failed'
+      | 'failed-then-completed'
+      | 'completed-twice'
+      | 'none' = 'completed',
   ): string {
     if (last === 'none') {
       return JSON.stringify({ type: 'idle', sessionId });
     }
-    const completed = last === 'completed';
-    return JSON.stringify({
-      type: 'idle',
-      sessionId,
-      costUsd: completed ? 0.25 : 0.5,
-      numTurns: completed ? 3 : 2,
-    });
+    const spend = {
+      completed: { costUsd: 0.25, numTurns: 3 },
+      failed: { costUsd: 0.5, numTurns: 2 },
+      'completed-then-failed': { costUsd: 0.5, numTurns: 5 },
+      'failed-then-completed': { costUsd: 0.25, numTurns: 5 },
+      'completed-twice': { costUsd: 0.25, numTurns: 6 },
+    }[last];
+    return JSON.stringify({ type: 'idle', sessionId, ...spend });
   }
 
   /** Everything after the `ready` line. */

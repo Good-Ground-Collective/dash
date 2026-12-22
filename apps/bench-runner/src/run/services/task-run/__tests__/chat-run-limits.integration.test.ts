@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('AgentTaskRun chat without a time cap', () => {
+describe('ChatRunLimits in a chat run', () => {
   it('keeps a chat running past timeLimitMs and the deadline, then ends it idle', async () => {
     const { harness } = TaskHarness.create([
       { awaitMessage: true },
@@ -50,7 +50,6 @@ describe('AgentTaskRun chat without a time cap', () => {
       'turn.end',
       'idle',
     ]);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle());
   });
 
   it('still cancels a chat on a cancel line', async () => {
@@ -63,26 +62,5 @@ describe('AgentTaskRun chat without a time cap', () => {
 
     expect(await done).toBe(3);
     expect(harness.lineTypes.at(-1)).toBe('result');
-  });
-});
-
-describe('AgentTaskRun chat idle spend', () => {
-  it('carries the last result spend after two turns', async () => {
-    const { harness } = TaskHarness.create([
-      { awaitMessage: true },
-      { yield: fixtures.success({ result: 'one' }) },
-      { awaitMessage: true },
-      { yield: fixtures.failure({ errors: ['x'] }) },
-      { awaitInputEnd: true },
-    ]);
-    harness.send(chat.start({ idleTimeoutMs: 1000 }));
-    const done = harness.run();
-    await harness.untilLines(2);
-    harness.sendMessage('again', [], 'm-2');
-    await harness.untilLines(4);
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1', 'failed'));
   });
 });

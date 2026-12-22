@@ -175,7 +175,7 @@ describe('AgentChatSession interrupt after read-ahead', () => {
       chat.turnEnd('completed'),
       JSON.stringify({ type: 'text.delta', text: 'Working' }),
       chat.turnEnd('interrupted'),
-      chat.idle('session-1', 'failed'),
+      chat.idle('session-1', 'completed-then-failed'),
     ]);
   });
 });
@@ -244,7 +244,9 @@ describe('AgentChatSession idle after read-ahead', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle());
+    expect(harness.stdoutLines.at(-1)).toBe(
+      chat.idle('session-1', 'completed-twice'),
+    );
   });
 });
 

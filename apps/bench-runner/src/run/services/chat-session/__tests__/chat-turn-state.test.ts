@@ -41,7 +41,7 @@ describe('ChatTurnState', () => {
     const state = new ChatTurnState();
     state.promptRead();
 
-    state.interruptRequestedNow();
+    state.interruptSent();
     expect(state.interruptRequested).toBe(true);
     state.turnEnded({ interrupted: true });
 
@@ -52,7 +52,7 @@ describe('ChatTurnState', () => {
   it('clears a pending interrupt the SDK refused', () => {
     const state = new ChatTurnState();
     state.promptRead();
-    state.interruptRequestedNow();
+    state.interruptSent();
 
     state.interruptFailed();
 
@@ -62,9 +62,9 @@ describe('ChatTurnState', () => {
   it('drops a stale interrupt when a prompt is read between turns', () => {
     const state = new ChatTurnState();
     state.promptRead();
-    state.interruptRequestedNow();
+    state.interruptSent();
     state.turnEnded({ interrupted: false });
-    state.interruptRequestedNow();
+    state.interruptSent();
 
     state.promptRead();
 

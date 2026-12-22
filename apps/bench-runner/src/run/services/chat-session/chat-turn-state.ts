@@ -48,7 +48,7 @@ export class ChatTurnState {
   }
 
   /** An interrupt was sent to the SDK. */
-  interruptRequestedNow(): void {
+  interruptSent(): void {
     this.interruptPending = true;
   }
 

@@ -191,7 +191,7 @@ describe('AgentChatSession interrupt', () => {
       chat.turnEnd('interrupted'),
       JSON.stringify({ type: 'message.ack', id: 'message-1' }),
       chat.turnEnd('completed'),
-      chat.idle(),
+      chat.idle('session-1', 'failed-then-completed'),
     ]);
   });
 

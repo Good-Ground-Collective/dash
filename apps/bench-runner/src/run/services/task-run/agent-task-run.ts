@@ -1,7 +1,6 @@
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import type { z } from 'zod';
 
-import { stdinLineSchema } from '#src/protocol/contracts/stdin-line.schema.ts';
 import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 import type { JsonLineParser } from '#src/protocol/services/json-line-parser/json-line-parser.ts';
@@ -19,13 +18,16 @@ import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-ch
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
+import { ChatRunLimits } from '#src/run/services/task-run/chat-run-limits.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
 import type { AgentTaskRunProps } from '#src/run/services/task-run/agent-task-run-props.ts';
+import { StdinListener } from '#src/run/services/task-run/stdin-listener.ts';
 import type { TaskRun } from '#src/run/services/task-run/task-run.ts';
 
 export class AgentTaskRun implements TaskRun {
   private readonly props: AgentTaskRunProps;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
+  private readonly limits = new ChatRunLimits();
   private publishing = false;
   private chat: ChatSession | null = null;
 
@@ -48,11 +50,12 @@ export class AgentTaskRun implements TaskRun {
     });
 
     const abort = new RunAbort();
-    if (start.kind !== 'chat') {
-      abort.startTimer(this.timeAllowed(start));
+    const timeAllowed = this.limits.timeAllowed({ start, now: Date.now() });
+    if (timeAllowed !== null) {
+      abort.startTimer(timeAllowed);
     }
     this.chat = start.kind === 'chat' ? this.chatSession(start) : null;
-    void this.listenToStdin(abort);
+    void new StdinListener(this.props).listen({ abort, chat: this.chat });
 
     const startedAt = Date.now();
     const facts: SessionFacts = { sessionId: undefined, pluginErrors: [] };
@@ -97,39 +100,6 @@ export class AgentTaskRun implements TaskRun {
       return null;
     }
     return parsed.data;
-  }
-
-  /** The time a research run may take, from the start line's `timeLimitMs` and `deadline`. Chats are not capped by it: the daemon ends a chat on its silence limit and the runner ends it on its idle timeout. */
-  private timeAllowed(start: StartLine): number {
-    return Math.min(start.timeLimitMs, Date.parse(start.deadline) - Date.now());
-  }
-
-  private async listenToStdin(abort: RunAbort): Promise<void> {
-    const { reader, writer } = this.props;
-    for (let line = await reader.next(); line !== null;) {
-      const parsed = this.parser.parse(stdinLineSchema, line);
-      if (!parsed.success) {
-        writer.diagnostic(`Ignored stdin line: ${parsed.reason}`);
-      } else if (parsed.data.type === 'cancel') {
-        writer.diagnostic(`Cancel requested: ${parsed.data.reason}`);
-        abort.cancel();
-      } else if (this.chat === null) {
-        writer.diagnostic(
-          `Ignored stdin line: ${parsed.data.type} needs a chat session`,
-        );
-      } else if (parsed.data.type === 'message') {
-        if (this.chat.receive(parsed.data)) {
-          writer.write({ type: 'message.ack', id: parsed.data.id });
-        } else {
-          writer.diagnostic(
-            `Message ${parsed.data.id} not queued: the session is closing`,
-          );
-        }
-      } else {
-        await this.chat.interrupt();
-      }
-      line = await reader.next();
-    }
   }
 
   private chatSession(start: StartLine): ChatSession {

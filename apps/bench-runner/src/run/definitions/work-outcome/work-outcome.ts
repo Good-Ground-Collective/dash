@@ -14,8 +14,10 @@ export type WorkOutcome =
 
 /**
  * How a chat session ended: like a task, or by closing its input after the idle timeout. An idle
- * end carries the spend and turn count of the last SDK result seen in this runner life, and
- * neither when no turn ended.
+ * end carries `costUsd`, the session-cumulative `total_cost_usd` of the last SDK result of this
+ * runner life, unchanged, and `numTurns`, the sum of every result's own `num_turns` in this life.
+ * It carries neither when no turn ended. The daemon takes the latest life's `costUsd` and sums
+ * `numTurns` across lives.
  */
 export type SessionEnd =
   | WorkOutcome
