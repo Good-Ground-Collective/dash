@@ -52,6 +52,7 @@ type fakeTask struct {
 
 	kind            string
 	claims          int
+	lastSeq         int
 	resumeSessionID *string
 }
 
@@ -325,6 +326,15 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 
 	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
 	lease := dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested}
+	// As Mission Control does, ignore an update whose seq is no higher than the
+	// last applied, whichever claim sent it. The seq is never reset.
+	if update != nil && update.payload.Seq != nil {
+		if *update.payload.Seq <= task.lastSeq {
+			update = nil
+		} else {
+			task.lastSeq = *update.payload.Seq
+		}
+	}
 	if update != nil {
 		s.tasks.updates = append(s.tasks.updates, update.raw)
 		if update.payload.State == "resumable" && task.kind == "chat" {

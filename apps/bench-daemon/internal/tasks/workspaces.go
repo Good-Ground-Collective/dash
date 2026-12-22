@@ -107,6 +107,7 @@ func (w *TempWorkspaces) Remember(_ context.Context, taskID string, session Sess
 	}
 	entry.CostUSD = max(entry.CostUSD, session.CostUSD)
 	entry.Turns = max(entry.Turns, session.Turns)
+	entry.Seq = max(entry.Seq, session.Seq)
 	w.entries[taskID] = entry
 	return nil
 }

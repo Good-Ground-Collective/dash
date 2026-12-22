@@ -87,16 +87,11 @@ type artifactLine struct {
 type idleLine struct {
 	SessionID string   `json:"sessionId"`
 	CostUSD   *float64 `json:"costUsd"`
-	Turns     *int     `json:"turns"`
 	NumTurns  *int     `json:"numTurns"`
 }
 
-// turns is the turns the runner life took, whichever name the runner used for
-// them, or 0.
+// turns is the turns the runner life took, or 0 when the line has none.
 func (l idleLine) turns() int {
-	if l.Turns != nil {
-		return *l.Turns
-	}
 	if l.NumTurns != nil {
 		return *l.NumTurns
 	}

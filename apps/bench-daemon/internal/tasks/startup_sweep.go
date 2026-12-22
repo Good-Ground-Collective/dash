@@ -39,6 +39,9 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 			s.reportInterrupted(ctx, task, entry)
 		} else {
 			s.reportHeld(ctx, task)
+			if _, ok := kept[task.TaskID]; ok {
+				s.releaseChatFolder(ctx, task.TaskID)
+			}
 		}
 		if ctx.Err() != nil {
 			return
@@ -72,6 +75,7 @@ func (s *Supervisor) reportInterrupted(ctx context.Context, task dash.HeldTask, 
 		supervisor: s,
 		assigned:   standards.TaskAssignedV1Payload{TaskID: task.TaskID, ClaimID: task.ClaimID, Kind: chatKind},
 		sessionID:  entry.SessionID,
+		seq:        entry.Seq,
 		abort:      func() {},
 	}
 	if entry.State == sessionRunning {
@@ -80,6 +84,14 @@ func (s *Supervisor) reportInterrupted(ctx context.Context, task dash.HeldTask, 
 		s.say("task %s: chat held by this bench before it started, reporting it resumable", task.TaskID)
 	}
 	run.reportState(ctx, stateResumable)
+}
+
+// releaseChatFolder removes the folder of a chat Dash no longer lets this bench
+// resume, because the claim it holds is not the one the chat was kept under.
+func (s *Supervisor) releaseChatFolder(ctx context.Context, taskID string) {
+	if err := s.Workspaces.Release(context.WithoutCancel(ctx), taskID); err != nil {
+		s.say("task %s: %v", taskID, err)
+	}
 }
 
 func (s *Supervisor) reportHeld(ctx context.Context, task dash.HeldTask) {

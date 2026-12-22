@@ -37,6 +37,9 @@ type LedgerEntry struct {
 	// CostUSD and Turns are the totals of the runner lives the chat has had.
 	CostUSD float64 `json:"costUsd,omitempty"`
 	Turns   int     `json:"turns,omitempty"`
+	// Seq is the last seq sent in a task.update of the chat. Dash ignores a seq
+	// no higher than the last it applied, across claims, so it only grows.
+	Seq int `json:"seq,omitempty"`
 }
 
 // isChat says whether the entry is a chat's, which outlives its runner.
@@ -53,6 +56,8 @@ type Session struct {
 	// They only grow, so a zero leaves what is recorded.
 	CostUSD float64
 	Turns   int
+	// Seq is the last seq sent for the chat. It only grows too.
+	Seq int
 }
 
 // Ledger keeps the folders made for tasks in a file, so a daemon that was
@@ -130,6 +135,7 @@ func (l *Ledger) SetSession(taskID string, session Session) error {
 	}
 	entry.CostUSD = max(entry.CostUSD, session.CostUSD)
 	entry.Turns = max(entry.Turns, session.Turns)
+	entry.Seq = max(entry.Seq, session.Seq)
 	if entry.State == sessionResumable {
 		entry.Runner = nil
 	}

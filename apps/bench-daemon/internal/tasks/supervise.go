@@ -136,6 +136,7 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 // another way.
 func (t *taskRun) update(ctx context.Context, runner *child, state string, questionID *string) bool {
 	t.seq++
+	t.rememberSeq(ctx)
 	payload := standards.TaskUpdateV1Payload{
 		TaskID:     t.assigned.TaskID,
 		ClaimID:    t.assigned.ClaimID,

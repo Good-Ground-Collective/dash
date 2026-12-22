@@ -84,6 +84,15 @@ func runHelper(behaviour string) int {
 	case "idle-exit":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"idle","sessionId":"session-1"}`)
+	case "idle-lives":
+		// The first life starts a session and goes idle; every later one goes
+		// idle at once, with fewer updates than the first.
+		life := countLives(out, taskID) + 1
+		keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+		if life == 1 {
+			line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		}
+		line(`{"type":"idle","sessionId":"session-1"}`)
 	case "idle-then-done":
 		return idleThenDone(out, taskID)
 	case "chatty":
@@ -121,6 +130,17 @@ func runHelper(behaviour string) int {
 	return 0
 }
 
+// countLives counts the lives the runner has had for the task, by their markers.
+func countLives(out, taskID string) int {
+	lives := 0
+	for {
+		if _, err := os.Stat(filepath.Join(out, fmt.Sprintf("life-%s-%d", taskID, lives+1))); err != nil {
+			return lives
+		}
+		lives++
+	}
+}
+
 // idleThenDone goes idle the first time it runs for a chat and finishes the
 // chat the next time, as a runner resumed with the session does.
 func idleThenDone(out, taskID string) int {
@@ -131,7 +151,7 @@ func idleThenDone(out, taskID string) int {
 	}
 	keep(out, "idled-"+taskID, "")
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
-	line(`{"type":"idle","sessionId":"session-1","costUsd":0.25,"turns":2}`)
+	line(`{"type":"idle","sessionId":"session-1","costUsd":0.25,"numTurns":2}`)
 	return 0
 }
 

@@ -3,6 +3,7 @@ package tasks_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -327,5 +328,93 @@ func TestLedgerSetSessionKeepsWhatTheCallLeavesOutAndDropsTheRunnerOnceResumable
 	}
 	if err := ledger.SetSession("task-unknown", tasks.Session{State: "running"}); err != nil {
 		t.Errorf("SetSession(task-unknown) = %v, want no error", err)
+	}
+}
+
+func TestSupervisorKeepsAChatResumableAcrossLivesWithFewerUpdates(t *testing.T) {
+	b := newBench(t, "idle-lives")
+	chat := b.server.QueueChat("Are you there?")
+	b.start()
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+
+	for range 2 {
+		b.server.ResumeChat(chat)
+		waitFor(t, "the chat to be reported resumable again", func() bool {
+			return b.server.IsResumable(chat)
+		})
+	}
+
+	var last int
+	for _, update := range b.updates() {
+		if update.Payload.Seq == nil || *update.Payload.Seq <= last {
+			t.Errorf("update seqs = %v, want them to rise across lives", b.updates())
+			break
+		}
+		last = *update.Payload.Seq
+	}
+	if got := len(b.updates()); got != 4 {
+		t.Errorf("accepted %d updates, want 4 (running and resumable, then one per resumed life)", got)
+	}
+}
+
+func TestSupervisorReportsASweptChatResumableAboveItsEarlierSeq(t *testing.T) {
+	b, _, root := scratchBench(t, "done")
+	chat := b.server.QueueChat("Held when the daemon died.")
+	if _, err := b.link.Link.ClaimTask(t.Context(), chat); err != nil {
+		t.Fatalf("ClaimTask(%s) failed: %v", chat, err)
+	}
+	for seq := 1; seq <= 3; seq++ {
+		message := standards.TaskUpdateV1{
+			SchemaVersion: standards.TaskUpdateV1Version,
+			Kind:          "task.update",
+			ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", seq),
+			EmittedAt:     time.Now().UTC(),
+			Payload:       standards.TaskUpdateV1Payload{TaskID: chat, ClaimID: "claim-" + chat, State: "running", Seq: &seq},
+		}
+		if _, err := b.link.Link.ReportTaskUpdate(t.Context(), message); err != nil {
+			t.Fatalf("ReportTaskUpdate(seq %d) failed: %v", seq, err)
+		}
+	}
+	entry := chatEntry(root, chat, "running")
+	entry.Seq = 3
+	seedChat(t, root, entry)
+	b.start()
+
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+
+	if got := chatLedger(t, root); len(got) != 1 || got[0].Seq <= 3 {
+		t.Errorf("ledger = %+v, want the seq of the report recorded above 3", got)
+	}
+}
+
+func TestSupervisorReleasesTheFolderOfAHeldChatItCannotResume(t *testing.T) {
+	b, _, root := scratchBench(t, "done")
+	stale := b.server.QueueChat("Held under another claim.")
+	if _, err := b.link.Link.ClaimTask(t.Context(), stale); err != nil {
+		t.Fatalf("ClaimTask(%s) failed: %v", stale, err)
+	}
+	kept := b.server.QueueChat("Held under its claim.")
+	if _, err := b.link.Link.ClaimTask(t.Context(), kept); err != nil {
+		t.Fatalf("ClaimTask(%s) failed: %v", kept, err)
+	}
+	other := chatEntry(root, stale, "resumable")
+	other.ClaimID = "claim-older"
+	seedChat(t, root, other)
+	same := chatEntry(root, kept, "resumable")
+	seedChat(t, root, same)
+	b.start()
+
+	waitFor(t, "the mismatched chat to be reported failed", func() bool { return len(b.server.TaskResults()) == 1 })
+	waitFor(t, "the matching chat to be reported resumable", func() bool { return b.server.IsResumable(kept) })
+
+	got := b.results()[0].Payload
+	if got.TaskID != stale || got.Failure == nil || got.Failure.Code != "daemon_restarted" {
+		t.Errorf("result = %q %+v, want task %s failed daemon_restarted", got.TaskID, got.Failure, stale)
+	}
+	if _, err := os.Stat(other.Dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Stat(%s) = %v, want the folder of the failed chat removed", other.Dir, err)
+	}
+	if _, err := os.Stat(same.Dir); err != nil {
+		t.Errorf("Stat(%s) = %v, want the matching chat's folder kept", same.Dir, err)
 	}
 }

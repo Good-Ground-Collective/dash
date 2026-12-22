@@ -197,8 +197,8 @@ func (t *taskRun) reportState(ctx context.Context, state string) {
 	}
 }
 
-// loadTotals picks up the cost and turns the earlier lives of a chat being
-// resumed had, from the ledger.
+// loadTotals picks up the cost, turns and last seq the earlier lives of a chat
+// being resumed had, from the ledger.
 func (t *taskRun) loadTotals(ctx context.Context) {
 	if !t.isChat() {
 		return
@@ -211,7 +211,7 @@ func (t *taskRun) loadTotals(ctx context.Context) {
 	}
 	for _, entry := range entries {
 		if entry.TaskID == t.assigned.TaskID {
-			t.costUSD, t.turns = entry.CostUSD, entry.Turns
+			t.costUSD, t.turns, t.seq = entry.CostUSD, entry.Turns, entry.Seq
 		}
 	}
 }
@@ -232,6 +232,18 @@ func (t *taskRun) remember(ctx context.Context, state string) {
 	})
 	if err != nil {
 		s.say("task %s: could not record the session: %v", t.assigned.TaskID, err)
+	}
+}
+
+// rememberSeq writes the last seq sent for a chat to the ledger, so a later
+// life or daemon continues from it. Only the seq changes.
+func (t *taskRun) rememberSeq(ctx context.Context) {
+	if !t.isChat() {
+		return
+	}
+	s := t.supervisor
+	if err := s.Workspaces.Remember(context.WithoutCancel(ctx), t.assigned.TaskID, Session{Seq: t.seq}); err != nil {
+		s.say("task %s: could not record the update seq: %v", t.assigned.TaskID, err)
 	}
 }
 
