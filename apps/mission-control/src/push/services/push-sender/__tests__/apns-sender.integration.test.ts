@@ -12,7 +12,10 @@ interface RecordedRequest {
   body: string;
 }
 
-/** Stands in for the undici pool an `ApnsClient` sends through, and keeps what it was asked to send. */
+/**
+ * Stands in for the undici pool an `ApnsClient` sends through (apns2 14.0.0's private `client`
+ * field), and keeps what it was asked to send.
+ */
 class RecordingTransport {
   readonly requests: RecordedRequest[] = [];
 
@@ -47,6 +50,8 @@ beforeEach(async () => {
     defaultTopic: bundleId,
   });
   await client.close();
+  expect(Object.hasOwn(client, 'client')).toBe(true);
+  expect(client).toHaveProperty('client', expect.any(Object));
   Object.defineProperty(client, 'client', { value: transport });
   sender = new ClientApnsSender({
     clients: { sandbox: client, production: client },
