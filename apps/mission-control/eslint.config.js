@@ -9,4 +9,10 @@ export default [
       'no-restricted-syntax': 'off',
     },
   },
+  {
+    files: ['src/push/__tests__/module-*.integration.test.ts'],
+    rules: {
+      'preflight/test-file-naming': ['error', { matchSource: 'off' }],
+    },
+  },
 ];

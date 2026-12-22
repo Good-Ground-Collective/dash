@@ -1,4 +1,4 @@
-import type { WebPushTarget } from '#src/push/contracts/push-subscription.ts';
+import type { WebPushTarget } from '#src/push/contracts/push-target.ts';
 import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 
 interface StoredSubscription extends Omit<WebPushTarget, 'kind'> {
@@ -65,7 +65,6 @@ export class InMemoryPushSubscriptions implements PushSubscriptionRepository {
     );
   }
 
-  /** Puts the subscriptions back to listing with a `kind`. */
   listWithKind(): void {
     this.recordsKind = true;
   }

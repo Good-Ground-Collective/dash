@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { WebPushTarget } from '#src/push/contracts/push-subscription.ts';
+import type { WebPushTarget } from '#src/push/contracts/push-target.ts';
 import { pushSubscriptionTable } from '#src/push/repositories/push-subscriptions/push-subscriptions-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 

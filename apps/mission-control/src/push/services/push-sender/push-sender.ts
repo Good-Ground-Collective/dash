@@ -1,5 +1,5 @@
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
-import type { WebPushTarget } from '#src/push/contracts/push-subscription.ts';
+import type { WebPushTarget } from '#src/push/contracts/push-target.ts';
 
 /**
  * `gone` means the push service no longer knows the subscription, so it will never work again.

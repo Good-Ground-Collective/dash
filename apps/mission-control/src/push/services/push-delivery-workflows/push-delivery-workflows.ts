@@ -2,16 +2,19 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { z } from 'zod';
 
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
+import {
+  RepositoryDeliveryTargetLister,
+  type DeliveryTargetLister,
+} from '#src/push/services/delivery-target-lister/delivery-target-lister.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import {
   pushTargetsSchema,
   type PushTarget,
-} from '#src/push/contracts/push-subscription.ts';
+} from '#src/push/contracts/push-target.ts';
 import { PushDeliveryNotRegisteredError } from '#src/push/errors.ts';
 import type { ApnsRegistrationRepository } from '#src/push/repositories/apns-registrations/apns-registration-repository.ts';
 import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 import type { ApnsSender } from '#src/push/services/push-sender/apns-sender.ts';
-import type { PushTargets } from '#src/push/services/push-targets/push-targets.ts';
 import type {
   PushOutcome,
   PushSender,
@@ -31,7 +34,6 @@ const sendStepOptions = {
 const apnsSendStepOptions = { ...sendStepOptions, name: 'apnsSend' };
 
 const pushDeliveryWorkflowsPropsSchema = z.object({
-  targets: z.custom<PushTargets>(),
   subscriptions: z.custom<PushSubscriptionRepository>(),
   apnsRegistrations: z.custom<ApnsRegistrationRepository>(),
   webPushSender: z.custom<PushSender>().nullable(),
@@ -46,7 +48,7 @@ type DeliverWorkflow = (
 ) => Promise<void>;
 
 export interface PushDeliveryWorkflows extends WorkflowModule {
-  /** Queues a notification to every browser the person subscribed. A push for the same `questionId` is queued once, however often it is asked for, and it is queued even when a push for its item already went out. Without a `questionId`, a push for the same non-null `itemId` is queued once. */
+  /** Queues a notification to every browser and iPhone the person registered. A push for the same `questionId` is queued once, however often it is asked for, and it is queued even when a push for its item already went out. Without a `questionId`, a push for the same non-null `itemId` is queued once. */
   deliver(props: {
     userId: string;
     notification: PushNotification;
@@ -56,15 +58,16 @@ export interface PushDeliveryWorkflows extends WorkflowModule {
 }
 
 /**
- * Durable push delivery. A notification is queued as a workflow, so a Mission Control restart
- * resumes it at the browser it had reached instead of losing it. The workflow reads the person's
- * subscriptions once, then sends to each in a step of its own: a browser whose push service keeps
- * failing is logged and skipped after three attempts and never holds up the others, a push
- * service that refuses the notification for good is logged and not retried, and a subscription
- * the push service reports gone is deleted.
+ * Durable push delivery to a person's browsers (Web Push subscriptions) and iPhones (APNs
+ * registrations). A notification is queued as a workflow, so a Mission Control restart resumes it
+ * at the device it had reached instead of losing it. The workflow reads the person's targets once,
+ * for each kind that has a sender, then sends to each in a step of its own: a device whose push
+ * service keeps failing is logged and skipped after three attempts and never holds up the others,
+ * a push service that refuses the notification for good is logged and not retried, and a
+ * subscription or registration the push service reports gone is deleted.
  */
 export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
-  private readonly targets: PushTargets;
+  private readonly targets: DeliveryTargetLister;
   private readonly subscriptions: PushSubscriptionRepository;
   private readonly apnsRegistrations: ApnsRegistrationRepository;
   private readonly webPushSender: PushSender | null;
@@ -73,11 +76,18 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
 
   constructor(props: z.input<typeof pushDeliveryWorkflowsPropsSchema>) {
     const parsed = pushDeliveryWorkflowsPropsSchema.parse(props);
-    this.targets = parsed.targets;
     this.subscriptions = parsed.subscriptions;
     this.apnsRegistrations = parsed.apnsRegistrations;
     this.webPushSender = parsed.webPushSender;
     this.apnsSender = parsed.apnsSender;
+    this.targets = new RepositoryDeliveryTargetLister({
+      subscriptions: parsed.subscriptions,
+      apnsRegistrations: parsed.apnsRegistrations,
+      deliverableKinds: {
+        webpush: parsed.webPushSender !== null,
+        apns: parsed.apnsSender !== null,
+      },
+    });
   }
 
   async activate(): Promise<void> {
@@ -145,7 +155,11 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   private async forget(target: PushTarget): Promise<void> {
     if (target.kind === 'apns') {
       await DBOS.runStep(
-        () => this.apnsRegistrations.deleteById({ id: target.id }),
+        () =>
+          this.apnsRegistrations.deleteGone({
+            id: target.id,
+            apnsToken: target.apnsToken,
+          }),
         { name: 'apnsForget' },
       );
       return;
@@ -172,6 +186,7 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
           return this.apnsSender.send({ registration: target, notification });
         }, apnsSendStepOptions);
       }
+
       return await DBOS.runStep(async () => {
         if (this.webPushSender === null) {
           DBOS.logger.warn(
@@ -187,6 +202,7 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
           error instanceof Error ? error.message : 'non-error thrown'
         }`,
       );
+
       return 'failed';
     }
   }

@@ -33,7 +33,6 @@ import {
   type ApnsSender,
 } from '#src/push/services/push-sender/apns-sender.ts';
 import type { PushSender } from '#src/push/services/push-sender/push-sender.ts';
-import { RepositoryPushTargets } from '#src/push/services/push-targets/push-targets.ts';
 import { WebPushSender } from '#src/push/services/push-sender/web-push-sender.ts';
 
 const pushModulePropsSchema = z.object({
@@ -58,10 +57,11 @@ const pushModulePropsSchema = z.object({
 /**
  * Push notifications: each browser's subscription (`/api/push/*` for signed-in
  * people), each phone's APNs registration (`/api/push/apns` for a device token)
- * and a durable push to every subscribed browser of the person a Needs you item
- * is opened for. With no `webPush` the browser routes answer 409 and no browser is
- * pushed to; the APNs routes work either way. With neither `webPush` nor `apns`
- * nothing is sent.
+ * and a durable push to every browser (Web Push subscription) and iPhone (APNs
+ * registration) of the person a Needs you item is opened for, forgetting each
+ * one its push service reports gone. With no `webPush` the browser routes
+ * answer 409 and no browser is pushed to; the APNs routes work either way, and
+ * with no `apns` no iPhone is pushed to. With neither nothing is sent.
  */
 export class PushModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -74,14 +74,6 @@ export class PushModule implements HttpModule, WorkflowModule {
       props.webPush === null && props.apns === null
         ? null
         : new DbosPushDeliveryWorkflows({
-            targets: new RepositoryPushTargets({
-              subscriptions: props.subscriptions,
-              apnsRegistrations: props.apnsRegistrations,
-              senders: {
-                webpush: props.webPush !== null,
-                apns: props.apns !== null,
-              },
-            }),
             subscriptions: props.subscriptions,
             apnsRegistrations: props.apnsRegistrations,
             webPushSender: props.webPush?.sender ?? null,

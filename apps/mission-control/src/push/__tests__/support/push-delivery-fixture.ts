@@ -2,6 +2,7 @@ import { RecordedSessionQuestions } from '#src/agents/services/session-questions
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
+import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
@@ -28,6 +29,11 @@ import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory
 import { reporterId } from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushModule } from '#src/push/module.ts';
 
+const pushDeliveryFixturePropsSchema = z.object({
+  webPush: z.boolean().default(true),
+  apns: z.boolean().default(false),
+});
+
 export const settle = { timeout: 20_000, interval: 100 };
 
 /** The push module on a DBOS runtime of its own, fed by the real Needs you triage over in-memory items and subscriptions, with a push service the test scripts. */
@@ -45,14 +51,11 @@ export class PushDeliveryFixture {
   private publisher: ((event: LiveEvent) => Promise<void>) | undefined;
   private watchdogWorkflows: AgentSessionWatchdogWorkflows | undefined;
   private runtime: DbosWorkflowRuntime | undefined;
-  private readonly configured: { webPush: boolean; apns: boolean };
+  private readonly configured: z.output<typeof pushDeliveryFixturePropsSchema>;
 
   /** Web Push is configured unless `webPush` is false. APNs is configured only when `apns` is true. */
-  constructor(props: { webPush?: boolean; apns?: boolean } = {}) {
-    this.configured = {
-      webPush: props.webPush ?? true,
-      apns: props.apns ?? false,
-    };
+  constructor(props: z.input<typeof pushDeliveryFixturePropsSchema> = {}) {
+    this.configured = pushDeliveryFixturePropsSchema.parse(props);
   }
 
   /** `whileStarting` runs once DBOS has launched and the push queue does not exist yet. */

@@ -26,18 +26,21 @@ export class FakeApnsSender implements ApnsSender {
   }): Promise<PushOutcome> {
     const { apnsToken } = props.registration;
     this.attempts.push(apnsToken);
+
     if (this.goneTokens.has(apnsToken)) {
       return 'gone';
     }
     if (this.refusingTokens.has(apnsToken)) {
       return 'refused';
     }
+
     if (this.failingTokens.has(apnsToken)) {
       throw new PushDeliveryFailedError({
         pushStatusCode: 503,
         cause: new Error('Service Unavailable'),
       });
     }
+
     this.sent.push({ apnsToken, notification: props.notification });
     return 'delivered';
   }

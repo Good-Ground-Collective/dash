@@ -80,6 +80,20 @@ describe.skipIf(databaseUrl === null)(
       });
     });
 
+    it('never lists an iPhone when APNs is not configured', async () => {
+      await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+      await fixture.registerApns({
+        userId: fixture.owner,
+        apnsToken: 'a'.repeat(64),
+      });
+
+      await fixture.openQuestion('Ship it?');
+      await fixture.untilPushed(1);
+
+      expect(fixture.apnsSender.attempts).toEqual([]);
+      expect(fixture.apnsRegistrations.rows).toHaveLength(1);
+    });
+
     it('sends a question trimmed to fit', async () => {
       await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
 

@@ -4,7 +4,6 @@ import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/age
 import { DrizzleAgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
-import { NeedsYouMentionAttention } from '#src/agents/services/needs-you-mention-attention/needs-you-mention-attention.ts';
 import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -28,7 +27,6 @@ import { GithubFeedModule } from '#src/github-feed/module.ts';
 import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { MentionsModule } from '#src/mentions/module.ts';
 import { MemoryModule } from '#src/memory/module.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
@@ -39,12 +37,11 @@ import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
-import { PushModule } from '#src/push/module.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { RendererModule } from '#src/renderer/module.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
-import { ReviewPicksModule } from '#src/review-picks/module.ts';
+import { AttentionHttpModules } from '#src/platform/exposures/http/__tests__/support/attention-http-modules.ts';
 import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/support/inventory-environment.ts';
 import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
 import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
@@ -210,49 +207,33 @@ export class MissionControlHttpModules {
     identity: this.auth.identity,
     settings: this.config.briefing,
   });
-
-  private readonly push = PushModule.on({
-    webOrigin: this.config.webOrigin,
-    webPush: this.config.webPush,
-    apns: this.config.apns,
+  private readonly attention = new AttentionHttpModules({
     database: this.database,
     liveEvents: this.liveEvents,
     auth: this.auth,
-  });
-  private readonly mentions = MentionsModule.on({
-    database: this.database,
+    config: this.config,
     integrations: this.integrations,
     vaults: this.vaults,
     connections: this.connectionRepository,
     webhookEvents: this.webhookEvents,
-    attention: NeedsYouMentionAttention.on({
-      database: this.database,
-      liveEvents: this.liveEvents,
-    }),
-    identity: this.auth.identity,
-    settings: this.config.mentions,
+    githubFeed: this.githubFeed,
   });
-  private readonly reviewPicks = ReviewPicksModule.on({
-    database: this.database,
-    config: this.config,
-    liveEvents: this.liveEvents,
-    feed: this.githubFeed,
-    identity: this.auth.identity,
-  });
+
   private readonly artifacts = ArtifactsModule.on({
     database: this.database,
     settings: this.config.artifactStorage,
     auth: this.auth,
     liveEvents: this.liveEvents,
   });
-  private readonly shared = {
+  private readonly memory = MemoryModule.on({
     database: this.database,
     auth: this.auth,
     liveEvents: this.liveEvents,
-  };
-  private readonly memory = MemoryModule.on(this.shared);
+  });
   private readonly questions = QuestionsModule.on({
-    ...this.shared,
+    database: this.database,
+    auth: this.auth,
+    liveEvents: this.liveEvents,
     artifacts: this.artifacts,
     webOrigin: this.config.webOrigin,
     memory: this.memory,
@@ -283,11 +264,11 @@ export class MissionControlHttpModules {
       githubFeed: this.githubFeed,
       objectives: this.objectives,
       briefing: this.briefing,
-      push: this.push,
+      push: this.attention.push,
       artifacts: this.artifacts,
       summaries: this.summaries,
-      mentions: this.mentions,
-      reviewPicks: this.reviewPicks,
+      mentions: this.attention.mentions,
+      reviewPicks: this.attention.reviewPicks,
       questions: this.questions,
       renderer: RendererModule.on({
         auth: this.auth,
@@ -296,7 +277,9 @@ export class MissionControlHttpModules {
       }),
       memory: this.memory,
       tasks: TasksModule.on({
-        ...this.shared,
+        database: this.database,
+        auth: this.auth,
+        liveEvents: this.liveEvents,
         sessionQuestions: this.sessionQuestions,
       }),
     });

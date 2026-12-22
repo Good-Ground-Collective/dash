@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
 import { RegistryDeviceAuthentication } from '#src/auth/exposures/device-authentication/device-authentication.ts';
 import {
@@ -23,6 +25,12 @@ import {
 import { PushModule } from '#src/push/module.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 
+const pushHarnessPropsSchema = z.object({
+  configured: z.boolean().default(true),
+  apns: z.boolean().default(false),
+  stampsOrigin: z.boolean().default(true),
+});
+
 export const harnessPublicKey = 'B'.repeat(87);
 
 const harnessDevices: ReadonlyMap<string, VerifiedDevice> = new Map([
@@ -43,14 +51,9 @@ export class PushHarness {
   private readonly stampsOrigin: boolean;
   private app: ZodFastifyInstance | undefined;
 
-  constructor(
-    props: {
-      configured?: boolean;
-      apns?: boolean;
-      stampsOrigin?: boolean;
-    } = {},
-  ) {
-    this.stampsOrigin = props.stampsOrigin ?? true;
+  constructor(input: z.input<typeof pushHarnessPropsSchema> = {}) {
+    const props = pushHarnessPropsSchema.parse(input);
+    this.stampsOrigin = props.stampsOrigin;
     this.module = new PushModule({
       subscriptions: this.subscriptions,
       apnsRegistrations: this.apnsRegistrations,
@@ -72,11 +75,10 @@ export class PushHarness {
             harnessDevices.get(token) ?? null,
         },
       }),
-      webPush:
-        props.configured === false
-          ? null
-          : { publicKey: harnessPublicKey, sender: this.sender },
-      apns: props.apns === true ? { sender: this.apnsSender } : null,
+      webPush: props.configured
+        ? { publicKey: harnessPublicKey, sender: this.sender }
+        : null,
+      apns: props.apns ? { sender: this.apnsSender } : null,
     });
   }
 

@@ -215,9 +215,40 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleApnsRegistrationRepository deletes by id and by cascade',
+  'DrizzleApnsRegistrationRepository deletes a registration that Apple reported gone',
   () => {
-    it('deletes a registration by id', async () => {
+    it('keeps the new token of a device that registered again after the old one went gone', async () => {
+      const { apnsRegistrations } = PushDatabase.required(store);
+      await apnsRegistrations.save({
+        deviceTokenId: adaPhoneId,
+        userId: adaId,
+        apnsToken: first,
+        environment: 'sandbox',
+      });
+      const [recorded] = await apnsRegistrations.listForUser({ userId: adaId });
+      await apnsRegistrations.save({
+        deviceTokenId: adaPhoneId,
+        userId: adaId,
+        apnsToken: second,
+        environment: 'sandbox',
+      });
+
+      await apnsRegistrations.deleteGone({
+        id: recorded?.id ?? '',
+        apnsToken: first,
+      });
+
+      await expect(
+        apnsRegistrations.listForUser({ userId: adaId }),
+      ).resolves.toMatchObject([{ id: recorded?.id, apnsToken: second }]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleApnsRegistrationRepository deletes what is gone and by cascade',
+  () => {
+    it('deletes a registration whose token Apple reported gone', async () => {
       const { apnsRegistrations } = PushDatabase.required(store);
       await apnsRegistrations.save({
         deviceTokenId: adaPhoneId,
@@ -227,7 +258,10 @@ describe.skipIf(databaseUrl === null)(
       });
       const [gone] = await apnsRegistrations.listForUser({ userId: adaId });
 
-      await apnsRegistrations.deleteById({ id: gone?.id ?? '' });
+      await apnsRegistrations.deleteGone({
+        id: gone?.id ?? '',
+        apnsToken: first,
+      });
 
       await expect(
         apnsRegistrations.listForUser({ userId: adaId }),

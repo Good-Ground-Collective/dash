@@ -60,6 +60,31 @@ describe.skipIf(databaseUrl === null)('Push delivery with APNs only', () => {
   });
 });
 
+describe.skipIf(databaseUrl === null)(
+  'Push delivery with APNs refusing',
+  () => {
+    it('sends a refused notification once, keeps the registration and still pushes to the rest', async () => {
+      fixture.begin();
+      await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
+      await fixture.registerApns({
+        userId: fixture.owner,
+        apnsToken: otherPhone,
+      });
+      fixture.apnsSender.answerRefused(phone);
+
+      await fixture.openQuestion('Ship it?');
+      await fixture.untilApnsPushed(1);
+      await fixture.untilSettled();
+
+      expect(fixture.apnsSender.tokensPushed()).toEqual([otherPhone]);
+      expect(
+        fixture.apnsSender.attempts.filter((token) => token === phone),
+      ).toHaveLength(1);
+      expect(fixture.apnsRegistrations.rows).toHaveLength(2);
+    });
+  },
+);
+
 describe.skipIf(databaseUrl === null)('Push delivery with APNs failing', () => {
   it('tries a failing registration three times, then keeps it and pushes to the rest', async () => {
     fixture.begin();

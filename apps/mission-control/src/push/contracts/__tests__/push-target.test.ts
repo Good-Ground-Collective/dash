@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pushTargetsSchema } from '#src/push/contracts/push-subscription.ts';
+import { pushTargetsSchema } from '#src/push/contracts/push-target.ts';
 
 describe('Reading recorded push targets', () => {
   it('reads a target recorded without a kind as Web Push', () => {
@@ -27,7 +27,23 @@ describe('Reading recorded push targets', () => {
     expect(pushTargetsSchema.parse([apns])).toEqual([apns]);
   });
 
-  it('rejects a target of an unknown kind', () => {
-    expect(() => pushTargetsSchema.parse([{ kind: 'sms', id: 'x' }])).toThrow();
+  it('does not read a target without a kind as APNs because it carries an APNs token', () => {
+    const legacy = {
+      id: 's1',
+      endpoint: 'https://x.example',
+      p256dh: 'k',
+      auth: 'a',
+      apnsToken: 'ab',
+    };
+
+    expect(pushTargetsSchema.parse([legacy])).toEqual([
+      {
+        kind: 'webpush',
+        id: 's1',
+        endpoint: 'https://x.example',
+        p256dh: 'k',
+        auth: 'a',
+      },
+    ]);
   });
 });
