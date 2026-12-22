@@ -33,10 +33,10 @@ nonisolated final class NotificationDelivery: Sendable {
         let task = Task {
             do {
                 deliver(attaching: try await download.attachment(from: url))
+            } catch let error where error.isCancellation {
+                deliver()
             } catch {
-                if !Task.isCancelled {
-                    Self.logger.error("Fetching a thumbnail failed: \(String(describing: error), privacy: .private)")
-                }
+                Self.logger.error("Fetching a thumbnail failed: \(String(describing: error), privacy: .private)")
                 deliver()
             }
         }

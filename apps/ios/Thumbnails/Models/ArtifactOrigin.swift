@@ -1,7 +1,7 @@
 import Foundation
 
-/// Where artifacts and their thumbnails are served from. A push can name any URL as its image, so only
-/// one served from here over HTTPS is downloaded.
+/// Where artifacts and their thumbnails are served from. A push can name any URL as its image, so the
+/// URL it names must be an HTTPS URL on this host.
 nonisolated struct ArtifactOrigin: Equatable, Sendable {
     static let infoKey = "DashArtifactOrigin"
 
