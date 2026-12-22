@@ -11,6 +11,14 @@ const lifecycle: readonly WorkItemStage[] = [
 /** Picks the status further along the lifecycle from a ticket's `status:` labels and its project Status. */
 export class GithubLifecycleStatus {
   /**
+   * The furthest lifecycle rank a `status:` label may claim. Labels cap at review because an open
+   * issue never reads done or won't do from a label.
+   */
+  private static get furthestLabelRank(): number {
+    return lifecycle.indexOf('review');
+  }
+
+  /**
    * For an open issue: the project Status, or the furthest-along `status:` label when that is
    * further along than the project Status (todo < in progress < in review). Labels ranking done
    * or won't do (`status:closed`, `status:done`, `status:wont-do`, `status:duplicate`) are
@@ -22,10 +30,11 @@ export class GithubLifecycleStatus {
     statusLabels: readonly string[];
   }): string | null {
     const { projectStatus } = props;
+    const furthestLabelRank = GithubLifecycleStatus.furthestLabelRank;
     const labelled = props.statusLabels
       .map((suffix) => GithubLifecycleStatus.capitalised(suffix))
       .map((name) => ({ name, rank: GithubLifecycleStatus.rankOf(name) }))
-      .filter(({ rank }) => rank <= lifecycle.indexOf('review'))
+      .filter(({ rank }) => rank <= furthestLabelRank)
       .toSorted((left, right) => right.rank - left.rank)
       .at(0);
     if (labelled === undefined) {
