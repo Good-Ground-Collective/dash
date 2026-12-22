@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -113,15 +114,37 @@ func (g *GitWorkspaces) Prepare(ctx context.Context, task standards.TaskAssigned
 	if err := os.MkdirAll(g.Root, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder for task %s: %w", taskID, err)
 	}
+	if kept, err := g.keptFolder(task); err != nil || kept != "" {
+		return kept, err
+	}
 
 	if task.Payload.Repository == nil || *task.Payload.Repository == "" {
-		return g.scratch(ctx, taskID, dir)
+		return g.scratch(ctx, task, dir)
 	}
-	return g.worktree(ctx, taskID, *task.Payload.Repository, dir)
+	return g.worktree(ctx, task, *task.Payload.Repository, dir)
 }
 
-func (g *GitWorkspaces) scratch(ctx context.Context, taskID, dir string) (string, error) {
-	if err := g.ledger.Add(LedgerEntry{TaskID: taskID, Dir: dir}); err != nil {
+// keptFolder answers the folder the ledger keeps for a chat that is resumed,
+// or nothing for a task that is not, or whose folder is gone.
+func (g *GitWorkspaces) keptFolder(task standards.TaskAssignedV1) (string, error) {
+	if task.Payload.Kind != chatKind {
+		return "", nil
+	}
+	entries, err := g.ledger.Entries()
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		if entry.TaskID == task.Payload.TaskID && entry.isChat() && exists(entry.Dir) {
+			return entry.Dir, nil
+		}
+	}
+	return "", nil
+}
+
+func (g *GitWorkspaces) scratch(ctx context.Context, task standards.TaskAssignedV1, dir string) (string, error) {
+	taskID := task.Payload.TaskID
+	if err := g.ledger.Add(newEntry(task, dir, "")); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -130,12 +153,13 @@ func (g *GitWorkspaces) scratch(ctx context.Context, taskID, dir string) (string
 	return dir, nil
 }
 
-func (g *GitWorkspaces) worktree(ctx context.Context, taskID, repository, dir string) (string, error) {
+func (g *GitWorkspaces) worktree(ctx context.Context, task standards.TaskAssignedV1, repository, dir string) (string, error) {
+	taskID := task.Payload.TaskID
 	clone, err := g.findClone(ctx, repository)
 	if err != nil {
 		return "", err
 	}
-	if err := g.attach(ctx, clone, taskID, dir); err != nil {
+	if err := g.attach(ctx, clone, task, dir); err != nil {
 		return "", g.abandon(ctx, taskID, err)
 	}
 	return dir, nil
@@ -143,7 +167,7 @@ func (g *GitWorkspaces) worktree(ctx context.Context, taskID, repository, dir st
 
 // attach adds the task's worktree to the clone, from the remote's default
 // branch as just fetched. It holds the clone's lock throughout.
-func (g *GitWorkspaces) attach(ctx context.Context, clone, taskID, dir string) error {
+func (g *GitWorkspaces) attach(ctx context.Context, clone string, task standards.TaskAssignedV1, dir string) error {
 	defer g.clones.lock(clone)()
 
 	if _, err := g.git(ctx, clone, "fetch", remoteName); err != nil {
@@ -153,7 +177,7 @@ func (g *GitWorkspaces) attach(ctx context.Context, clone, taskID, dir string) e
 	if err != nil {
 		return err
 	}
-	if err := g.ledger.Add(LedgerEntry{TaskID: taskID, Dir: dir, Clone: clone}); err != nil {
+	if err := g.ledger.Add(newEntry(task, dir, clone)); err != nil {
 		return err
 	}
 	_, err = g.git(ctx, clone, "worktree", "add", "--detach", dir, "refs/remotes/"+remoteName+"/"+branch)
@@ -254,9 +278,25 @@ func (g *GitWorkspaces) Started(_ context.Context, taskID string, runner RunnerP
 	return g.ledger.SetRunner(taskID, runner)
 }
 
-// ReleaseAll removes every folder in the ledger. A runner the ledger records
-// as working in a folder is stopped first, and a folder whose runner could not
-// be stopped is left, so nothing is removed from under a process still using it.
+// Remember records the chat's session in its ledger entry, so the next daemon
+// can resume it.
+func (g *GitWorkspaces) Remember(_ context.Context, taskID string, session Session) error {
+	return g.ledger.SetSession(taskID, session)
+}
+
+// Sessions answers the ledger's entries of chats.
+func (g *GitWorkspaces) Sessions(context.Context) ([]LedgerEntry, error) {
+	entries, err := g.ledger.Entries()
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(entries, func(entry LedgerEntry) bool { return !entry.isChat() }), nil
+}
+
+// ReleaseAll removes every folder in the ledger except those of chats, which
+// are kept and marked resumable. A runner the ledger records as working in a
+// folder is stopped first, and a folder whose runner could not be stopped is
+// left, so nothing is removed from under a process still using it.
 func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 	entries, err := g.ledger.Entries()
 	if err != nil {
@@ -269,6 +309,10 @@ func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 				failures = append(failures, fmt.Errorf("stop the runner of task %s: %w", entry.TaskID, err))
 				continue
 			}
+		}
+		if entry.isChat() {
+			failures = append(failures, g.ledger.SetSession(entry.TaskID, Session{State: sessionResumable}))
+			continue
 		}
 		failures = append(failures, g.remove(ctx, entry))
 	}

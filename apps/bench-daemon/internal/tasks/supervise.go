@@ -33,11 +33,12 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 				lines = nil
 				continue
 			}
+			t.noteOutput(limit)
 			t.handle(ctx, runner, event)
 		case <-renewal.C:
 			t.renew(ctx, runner)
 		case <-limit.C:
-			t.timedOut = true
+			t.limitReached()
 			t.stop(runner, reasonShutdown)
 		case <-kill:
 			t.killRunner(runner)
@@ -115,6 +116,7 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 	switch line := event.line.(type) {
 	case sessionLine:
 		t.sessionID = line.SessionID
+		t.remember(ctx, sessionRunning)
 		t.update(ctx, runner, stateRunning, nil)
 	case permissionWaitingLine:
 		t.update(ctx, runner, stateWaiting, &line.QuestionID)
@@ -122,6 +124,8 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 		t.update(ctx, runner, stateRunning, nil)
 	case artifactLine:
 		t.artifact = &line
+	case idleLine:
+		t.idle = &line
 	case resultLine:
 		t.result = &line
 	}

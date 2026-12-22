@@ -22,8 +22,10 @@ func TestCheckerReadFillsTheTasksField(t *testing.T) {
 	}
 	checker := toolchain.Checker{Store: store, Runner: runner}
 
+	chat := true
 	wantReady := &standards.BenchInfoV1PayloadTasks{
 		Ready:  true,
+		Chat:   &chat,
 		Node:   &standards.BenchInfoV1PayloadTasksNode{Path: record.Node.Path, Version: "24.15.0"},
 		Claude: &standards.BenchInfoV1PayloadTasksClaude{Path: record.Claude.Path, Version: "2.1.0"},
 		Git:    &standards.BenchInfoV1PayloadTasksGit{Path: record.Git.Path, Version: "2.50.1"},

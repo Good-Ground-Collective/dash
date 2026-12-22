@@ -81,6 +81,17 @@ func runHelper(behaviour string) int {
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"artifact","artifactId":"artifact-1","version":3,"verdict":"accepted"}`)
 		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Because.","artifactId":"artifact-1","version":3,"errors":[],"costUsd":0.25,"numTurns":4,"durationMs":10}`)
+	case "idle-exit":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"idle","sessionId":"session-1"}`)
+	case "idle-then-done":
+		return idleThenDone(out, taskID)
+	case "chatty":
+		for range 8 {
+			time.Sleep(200 * time.Millisecond)
+			line(`{"type":"future.thing","anything":true}`)
+		}
+		line(`{"type":"result","outcome":"done","answer":"Still here.","errors":[],"durationMs":10}`)
 	case "permission":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
@@ -107,6 +118,20 @@ func runHelper(behaviour string) int {
 	case "stubborn":
 		return stayWithGrandchild(out, taskID)
 	}
+	return 0
+}
+
+// idleThenDone goes idle the first time it runs for a chat and finishes the
+// chat the next time, as a runner resumed with the session does.
+func idleThenDone(out, taskID string) int {
+	marker := filepath.Join(out, "idled-"+taskID)
+	if _, err := os.Stat(marker); err == nil {
+		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Resumed.","errors":[],"costUsd":0.5,"numTurns":3,"durationMs":10}`)
+		return 0
+	}
+	keep(out, "idled-"+taskID, "")
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	line(`{"type":"idle","sessionId":"session-1","costUsd":0.25,"turns":2}`)
 	return 0
 }
 

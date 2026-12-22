@@ -22,6 +22,12 @@ type startLine struct {
 	TimeLimitMs         int64         `json:"timeLimitMs"`
 	PermissionTimeoutMs int64         `json:"permissionTimeoutMs"`
 	ClaudePath          string        `json:"claudePath"`
+
+	// Kind is chat for a chat and absent for research. IdleTimeoutMs and
+	// ResumeSessionID are for a chat only.
+	Kind            string  `json:"kind,omitempty"`
+	IdleTimeoutMs   *int64  `json:"idleTimeoutMs,omitempty"`
+	ResumeSessionID *string `json:"resumeSessionId,omitempty"`
 }
 
 type earlierTurn struct {
@@ -76,6 +82,27 @@ type artifactLine struct {
 	Verdict    string `json:"verdict"`
 }
 
+// idleLine says a chat's runner has waited out its idle timeout and is
+// leaving. SessionID is the session to resume from, when the runner has one.
+type idleLine struct {
+	SessionID string   `json:"sessionId"`
+	CostUSD   *float64 `json:"costUsd"`
+	Turns     *int     `json:"turns"`
+	NumTurns  *int     `json:"numTurns"`
+}
+
+// turns is the turns the runner life took, whichever name the runner used for
+// them, or 0.
+func (l idleLine) turns() int {
+	if l.Turns != nil {
+		return *l.Turns
+	}
+	if l.NumTurns != nil {
+		return *l.NumTurns
+	}
+	return 0
+}
+
 type resultLine struct {
 	Outcome     string   `json:"outcome"`
 	FailureCode string   `json:"failureCode"`
@@ -91,7 +118,7 @@ type resultLine struct {
 
 // decodeLine reads one line the runner wrote to stdout. It answers the line as
 // one of the line types above, or nil for a type this daemon does not know, so a
-// newer runner never breaks an older daemon.
+// newer runner never breaks an older daemon. A line of either kind is output.
 func decodeLine(raw []byte) (any, error) {
 	var head struct {
 		Type string `json:"type"`
@@ -111,6 +138,8 @@ func decodeLine(raw []byte) (any, error) {
 		return decodeAs[permissionSettledLine](raw)
 	case "artifact":
 		return decodeAs[artifactLine](raw)
+	case "idle":
+		return decodeAs[idleLine](raw)
 	case "result":
 		return decodeAs[resultLine](raw)
 	default:

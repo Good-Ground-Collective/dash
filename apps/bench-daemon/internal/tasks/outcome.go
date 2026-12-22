@@ -16,6 +16,11 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 	switch {
 	case reported != nil && reported.Outcome == outcomeDone:
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeDone, nil)
+	case t.silent:
+		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
+			Code:    codeSilenceLimit,
+			Message: messageSilenceLimit,
+		})
 	case t.timedOut || (reported != nil && reported.Outcome == outcomeTimedOut):
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 			Code:    codeTimeLimit,
@@ -64,6 +69,9 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 			}
 		}
 	}
+	if t.isChat() {
+		t.sumLives(&payload)
+	}
 	if outcome == standards.TaskResultV1PayloadOutcomeDone && payload.ArtifactID == nil && t.artifact != nil && t.artifact.Verdict == "accepted" {
 		payload.ArtifactID = &t.artifact.ArtifactID
 		payload.ArtifactVersion = &t.artifact.Version
@@ -72,6 +80,24 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 		payload.SessionID = &sessionID
 	}
 	return payload
+}
+
+// sumLives makes the payload's cost and turns the totals over every runner life
+// of the chat: the lives before this one, which went idle, and this one's.
+func (t *taskRun) sumLives(payload *standards.TaskResultV1Payload) {
+	cost, turns := t.costUSD, t.turns
+	if payload.CostUsd != nil {
+		cost += *payload.CostUsd
+	}
+	if payload.NumTurns != nil {
+		turns += *payload.NumTurns
+	}
+	if payload.CostUsd != nil || t.costUSD != 0 {
+		payload.CostUsd = &cost
+	}
+	if payload.NumTurns != nil || t.turns != 0 {
+		payload.NumTurns = &turns
+	}
 }
 
 // redacted masks secrets in text and keeps the end of it that Dash accepts.

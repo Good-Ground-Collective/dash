@@ -23,6 +23,7 @@ const NotPermittedReason = "Paired without the task permission"
 
 const (
 	researchKind = "research"
+	chatKind     = "chat"
 	maxRunning   = 2
 
 	defaultPollEvery      = 10 * time.Second
@@ -38,9 +39,10 @@ const (
 	resultAttempts        = 5
 )
 
-// Supervisor asks Dash for research tasks while the bench has a free slot,
-// claims them and runs each in a runner process of its own, at most two at a
-// time.
+// Supervisor asks Dash for research tasks and chats while the bench has a free
+// slot, claims them and runs each in a runner process of its own, at most two
+// at a time. A chat that goes idle gives its slot back and keeps its folder, and
+// a runner starts again when Dash offers the chat again.
 type Supervisor struct {
 	Link       Link
 	Runner     RunnerSource
@@ -68,8 +70,10 @@ type Supervisor struct {
 	// LeaseEvery is the time between lease renewals. Zero means 30 seconds.
 	LeaseEvery time.Duration
 
-	// TimeLimit is how long a task may run, waiting included. Zero means 30
-	// minutes.
+	// TimeLimit is how long a research task may run, waiting included, in place
+	// of the task's own maxRunSeconds. Zero means the task's limit, or 30 minutes
+	// when it names none. A chat without a silence limit of its own may write
+	// nothing for this long.
 	TimeLimit time.Duration
 
 	// LimitGrace is how long past TimeLimit the runner has to stop on its own
@@ -80,8 +84,9 @@ type Supervisor struct {
 	// process group is killed. Zero means 10 seconds.
 	CancelGrace time.Duration
 
-	// PermissionWait is how long the runner lets one permission prompt wait. Zero
-	// means 15 minutes.
+	// PermissionWait is how long the runner lets one permission prompt wait, in
+	// place of the task's own limit. Zero means the task's limit, or 15 minutes
+	// when it names none.
 	PermissionWait time.Duration
 
 	// ResultRetry is the time between attempts to deliver a result. Zero means 2
@@ -293,10 +298,6 @@ func (s *Supervisor) limitGrace() time.Duration { return cmp.Or(s.LimitGrace, de
 
 func (s *Supervisor) cancelGrace() time.Duration {
 	return cmp.Or(s.CancelGrace, defaultCancelGrace)
-}
-
-func (s *Supervisor) permissionWait() time.Duration {
-	return cmp.Or(s.PermissionWait, defaultPermissionWait)
 }
 
 func (s *Supervisor) resultRetry() time.Duration {
