@@ -12,7 +12,11 @@ export type TaskAssignedMessage = z.infer<typeof taskAssigned.schema>;
 
 /** What a bench is told when it claims a task, with the limits of its own bench in seconds. */
 export class TaskAssignment {
-  /** The `task.assigned` message for a task just claimed, checked against the standards schema. Rejects with `TaskLeaseLostError` for a task that holds no claim. */
+  /**
+   * The `task.assigned` message for a task just claimed, checked against the standards schema. Rejects with `TaskLeaseLostError` for a task that holds no claim.
+   *
+   * `limits.maxRunSeconds` is the research-task time limit and never ends a chat. A chat is bounded by `silenceLimitSeconds` and `idleTimeoutSeconds`, which only chats carry.
+   */
   static message(props: {
     task: Task;
     earlier: readonly EarlierTurn[];
@@ -42,9 +46,6 @@ export class TaskAssignment {
         links: task.links,
         repository: task.repository ?? undefined,
         leaseExpiresAt: task.leaseExpiresAt.toISOString(),
-        /**
-         * `maxRunSeconds` is the research-task time limit and must not end a chat; a chat is bounded by `silenceLimitSeconds` and `idleTimeoutSeconds`. The bench daemon still applies a fixed 30 minutes to every task until issue #1162 makes it honour these limits.
-         */
         limits: {
           maxRunSeconds: limits.taskTimeLimitMinutes * 60,
           permissionWaitSeconds: taskLimits.permissionWaitMs / 1000,
