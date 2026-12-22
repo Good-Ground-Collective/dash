@@ -1,3 +1,4 @@
+import { agentQuestion } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AskScenario } from '#src/__tests__/support/ask-scenario/ask-scenario.js';
@@ -30,10 +31,10 @@ class Built {
 }
 
 describe('PermissionQuestion', () => {
-  it('is a blocking agent.question 1.3 with one question offering exactly "Allow once" and "Deny"', () => {
+  it('is a blocking agent.question with one question offering exactly "Allow once" and "Deny"', () => {
     const question = Built.question();
 
-    expect(question.schemaVersion).toBe('1.3');
+    expect(question.schemaVersion).toBe(agentQuestion.version);
     expect(question.payload).toMatchObject({
       sessionId: AskScenario.SESSION,
       harness: 'claude-code',

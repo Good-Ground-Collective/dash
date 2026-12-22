@@ -184,6 +184,29 @@ describe('mailboxQuestionSchema refusing the rules across a question', () => {
   });
 });
 
+describe('mailboxQuestionSchema taking and refusing actions', () => {
+  const action = { label: 'Open thread', url: 'https://github.com/o/r/pull/1' };
+
+  it('takes an action and keeps it', () => {
+    const message = AgentQuestionFixtures.message();
+    message.payload.actions = [action];
+
+    const parsed = mailboxQuestionSchema.parse(message);
+
+    expect(parsed.payload.actions).toEqual([action]);
+  });
+
+  it.each([
+    ['an http URL', [{ ...action, url: 'http://example.com' }]],
+    ['five entries', [action, action, action, action, action]],
+  ])('refuses %s', (_, actions) => {
+    const message = AgentQuestionFixtures.message();
+    message.payload.actions = actions;
+
+    expect(mailboxQuestionSchema.safeParse(message).success).toBe(false);
+  });
+});
+
 describe('mailboxQuestionSchema still taking what it always took', () => {
   it('takes repeated question texts, repeated labels and an option called "Other"', () => {
     const message = AgentQuestionFixtures.message();

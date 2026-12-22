@@ -1,22 +1,30 @@
 import pg from 'pg';
 
+import { deviceTokenTable } from '#src/auth/repositories/device-tokens/device-tokens-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import {
+  adaPhoneId,
+  gracePhoneId,
+} from '#src/push/__tests__/support/push-ids.ts';
 import {
   adaId,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { DrizzleApnsRegistrationRepository } from '#src/push/repositories/apns-registrations/apns-registration-repository.ts';
+import { apnsRegistrationTable } from '#src/push/repositories/apns-registrations/apns-registrations-table.ts';
 import { DrizzlePushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 import { pushSubscriptionTable } from '#src/push/repositories/push-subscriptions/push-subscriptions-table.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
- * never reset each other's rows. It holds Ada and Grace, reset before each test.
+ * never reset each other's rows. It holds Ada and Grace, each with a phone, reset before each test.
  */
 export class PushDatabase {
   readonly database: PostgresDatabase;
   readonly subscriptions: DrizzlePushSubscriptionRepository;
+  readonly apnsRegistrations: DrizzleApnsRegistrationRepository;
 
   private constructor(props: { url: string }) {
     this.database = new PostgresDatabase({
@@ -26,11 +34,16 @@ export class PushDatabase {
     this.subscriptions = new DrizzlePushSubscriptionRepository({
       database: this.database,
     });
+    this.apnsRegistrations = new DrizzleApnsRegistrationRepository({
+      database: this.database,
+    });
   }
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
     await orm.delete(pushSubscriptionTable);
+    await orm.delete(apnsRegistrationTable);
+    await orm.delete(deviceTokenTable);
     await orm.delete(userTable);
     await orm.insert(userTable).values([
       {
@@ -44,6 +57,24 @@ export class PushDatabase {
         name: 'Grace',
         email: 'grace@example.com',
         createdAt: new Date('2026-02-01T00:00:00Z'),
+      },
+    ]);
+    await orm.insert(deviceTokenTable).values([
+      {
+        id: adaPhoneId,
+        userId: adaId,
+        tokenHash: 'hash-ada-phone',
+        tokenStart: 'adaph1',
+        name: 'Ada’s iPhone',
+        platform: 'ios',
+      },
+      {
+        id: gracePhoneId,
+        userId: graceId,
+        tokenHash: 'hash-grace-phone',
+        tokenStart: 'grace1',
+        name: 'Grace’s iPhone',
+        platform: 'ios',
       },
     ]);
   }

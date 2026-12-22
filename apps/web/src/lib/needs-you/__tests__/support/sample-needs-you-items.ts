@@ -46,6 +46,7 @@ export class SampleNeedsYouItems {
     askedAt?: string;
     context?: string;
     links?: NeedsYouAsk['links'];
+    actions?: NeedsYouAsk['actions'];
     questions?: NeedsYouAsk['questions'];
     sessionId?: string;
     reportedBy?: string;
@@ -61,6 +62,7 @@ export class SampleNeedsYouItems {
         (questionId) => ({
           context: props.context ?? 'Two calls before I build the list.',
           links: props.links,
+          actions: props.actions,
           questions: props.questions ?? [
             {
               question: 'Which layout?',

@@ -4,7 +4,9 @@
   import type { QuestionClosingLine } from '#lib/questions/answering/closing/question-closing-wording.ts';
   import { QuestionDraftControls } from '#lib/questions/answering/draft/question-draft-controls.ts';
   import type { QuestionDraft } from '#lib/questions/answering/draft/question-draft.ts';
+  import { QuestionActions } from '#lib/questions/question-actions.ts';
   import { QuestionWording } from '#lib/questions/question-wording.ts';
+  import QuestionActionLinks from '#lib/questions-ui/QuestionActionLinks.svelte';
   import ContextBody from '#lib/questions-ui/ContextBody.svelte';
   import QuestionAsker from '#lib/questions-ui/QuestionAsker.svelte';
   import QuestionBlock from '#lib/questions-ui/QuestionBlock.svelte';
@@ -26,6 +28,7 @@
     attachment?: Snippet<[{ locked: boolean }]> | undefined;
   } = $props();
 
+  let actions = $derived(QuestionActions.of(question.ask));
   let locked = $derived(closing !== null || draft.sendState !== 'idle');
 
   function onOptionKey(event: KeyboardEvent): void {
@@ -47,6 +50,10 @@
     <div class="attachment" data-part="question-attachment">
       {@render attachment({ locked })}
     </div>
+  {/if}
+
+  {#if actions.length > 0}
+    <QuestionActionLinks {actions} />
   {/if}
 
   {#each question.ask.questions as block, index (index)}

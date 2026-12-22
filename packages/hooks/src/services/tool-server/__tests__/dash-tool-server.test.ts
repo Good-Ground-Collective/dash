@@ -49,7 +49,10 @@ describe('DashToolServer', () => {
 const hookedFields = ['sessionId', 'agentId', 'agentType', 'cwd'];
 
 const advertised: [string, string[]][] = [
-  ['ask_human', ['links', 'artifacts', 'context', 'questions', 'blocking']],
+  [
+    'ask_human',
+    ['links', 'artifacts', 'actions', 'context', 'questions', 'blocking'],
+  ],
   ['get_answer', ['questionId']],
   [
     'publish_artifact',

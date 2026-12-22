@@ -64,3 +64,17 @@ describe('needsYouAskSchema artifacts', () => {
     expect(needsYouAskSchema.parse(ask).artifacts).toBeUndefined();
   });
 });
+
+describe('needsYouAskSchema actions', () => {
+  it('keeps the actions an ask carries', () => {
+    const actions = [{ label: 'Open', url: 'https://example.com/a' }];
+
+    expect(needsYouAskSchema.parse({ ...ask, actions }).actions).toEqual(
+      actions,
+    );
+  });
+
+  it('leaves actions out of an ask that has none', () => {
+    expect(needsYouAskSchema.parse(ask)).not.toHaveProperty('actions');
+  });
+});
