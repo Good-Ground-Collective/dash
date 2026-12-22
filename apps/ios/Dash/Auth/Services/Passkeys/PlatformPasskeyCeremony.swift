@@ -2,7 +2,7 @@ import AuthenticationServices
 import UIKit
 
 /// The system passkey sheet for `dash.doublel.studio`, presented over the key window.
-final class PlatformPasskeyCeremony: NSObject, PasskeyCeremony {
+final class PlatformPasskeyCeremony: NSObject {
     private static let relyingPartyIdentifier = "dash.doublel.studio"
 
     private var continuation: CheckedContinuation<PasskeyAssertion, Error>?

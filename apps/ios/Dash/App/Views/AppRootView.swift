@@ -60,6 +60,6 @@ private struct SignedInView: View {
     AppRootView(
         signInState: SignInState(loadToken: { nil }),
         client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}),
-        signIn: SignIn(ceremony: PlatformPasskeyCeremony(), saveToken: { _ in })
+        signIn: SignIn(authenticate: PlatformPasskeyCeremony().authenticate, saveToken: { _ in })
     )
 }

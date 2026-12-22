@@ -15,7 +15,7 @@ struct DashApp: App {
             deleteToken: store.deleteToken,
             didSignOut: { signInState.markSignedOut() }
         )
-        signIn = SignIn(ceremony: PlatformPasskeyCeremony(), saveToken: store.saveToken)
+        signIn = SignIn(authenticate: PlatformPasskeyCeremony().authenticate, saveToken: store.saveToken)
     }
 
     var body: some Scene {

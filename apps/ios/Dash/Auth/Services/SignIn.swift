@@ -8,20 +8,20 @@ final class SignIn {
     nonisolated private static let logger = Logger(subsystem: "studio.doublel.dash", category: "sign-in")
 
     private let baseURL: URL
-    private let ceremony: any PasskeyCeremony
+    private let authenticate: (PasskeyRequestOptions) async throws -> PasskeyAssertion
     private let saveToken: (String) throws -> Void
     private let makeSession: () -> URLSession
     private let reportOriginRejection: (String) -> Void
 
     init(
         baseURL: URL = DashTransport.productionBaseURL,
-        ceremony: any PasskeyCeremony,
+        authenticate: @escaping (PasskeyRequestOptions) async throws -> PasskeyAssertion,
         saveToken: @escaping (String) throws -> Void,
         makeSession: @escaping () -> URLSession = { URLSession(configuration: .ephemeral) },
         reportOriginRejection: @escaping (String) -> Void = SignIn.logOriginRejection
     ) {
         self.baseURL = baseURL
-        self.ceremony = ceremony
+        self.authenticate = authenticate
         self.saveToken = saveToken
         self.makeSession = makeSession
         self.reportOriginRejection = reportOriginRejection
@@ -80,7 +80,7 @@ final class SignIn {
         )
         let options = try DashTransport.decode(PasskeyRequestOptions.self, from: optionsData)
 
-        let assertion = try await ceremony.authenticate(options: options)
+        let assertion = try await authenticate(options)
 
         _ = try await DashTransport.send(
             cookieRequest(

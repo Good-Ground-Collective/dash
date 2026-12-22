@@ -25,7 +25,7 @@ struct SignInTests {
         let server = happyServer()
         let store = MemoryTokenStore()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: store.saveToken,
             makeSession: server.makeSession
         )
@@ -52,7 +52,7 @@ struct SignInTests {
     @Test func postsTheAssertionAndMintBodies() async throws {
         let server = happyServer()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: MemoryTokenStore().saveToken,
             makeSession: server.makeSession
         )
@@ -73,7 +73,7 @@ struct SignInTests {
         let server = happyServer()
         let store = MemoryTokenStore()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: store.saveToken,
             makeSession: server.makeSession
         )
@@ -99,7 +99,7 @@ struct SignInTests {
         }
         let saveFailure = KeychainFailure(status: errSecMissingEntitlement)
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: { _ in throw saveFailure },
             makeSession: server.makeSession
         )
@@ -134,7 +134,7 @@ struct SignInTests {
         }
         let store = MemoryTokenStore()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: store.saveToken,
             makeSession: server.makeSession
         )
@@ -154,7 +154,7 @@ struct SignInTests {
         }
         let store = MemoryTokenStore()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: store.saveToken,
             makeSession: server.makeSession
         )
@@ -179,7 +179,7 @@ struct SignInTests {
         }
         let logged = CodeLog()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: MemoryTokenStore().saveToken,
             makeSession: server.makeSession,
             reportOriginRejection: { logged.append($0) }
@@ -201,7 +201,7 @@ struct SignInTests {
         }
         let logged = CodeLog()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: MemoryTokenStore().saveToken,
             makeSession: server.makeSession,
             reportOriginRejection: { logged.append($0) }
@@ -217,7 +217,7 @@ struct SignInTests {
         let server = happyServer()
         let store = MemoryTokenStore()
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(result: .failure(PasskeyCeremonyError.cancelled)),
+            authenticate: { _ in throw PasskeyCeremonyError.cancelled },
             saveToken: store.saveToken,
             makeSession: server.makeSession
         )

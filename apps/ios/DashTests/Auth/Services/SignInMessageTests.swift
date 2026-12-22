@@ -11,7 +11,7 @@ struct SignInMessageTests {
             return .json(#"{"code":"PASSKEY_NOT_FOUND","message":"no"}"#, status: 401)
         }
         let signIn = SignIn(
-            ceremony: FakePasskeyCeremony(),
+            authenticate: { _ in .stub },
             saveToken: MemoryTokenStore().saveToken,
             makeSession: server.makeSession
         )

@@ -52,5 +52,5 @@ struct SignInView: View {
 }
 
 #Preview {
-    SignInView(signIn: SignIn(ceremony: PlatformPasskeyCeremony(), saveToken: { _ in }), didSignIn: {})
+    SignInView(signIn: SignIn(authenticate: PlatformPasskeyCeremony().authenticate, saveToken: { _ in }), didSignIn: {})
 }
