@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Tests bin/check-runner-labels against fixture workflow directories.
-# Usage: bin/__tests__/check-runner-labels.test.sh
 set -euo pipefail
 
 check="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/check-runner-labels"
@@ -71,8 +70,10 @@ jobs:
 YAML
 expect 'label inside a matrix fails' "$dir" 1 "file=$dir/ci.yml,line=5"
 
-if [[ $(grep -c '^::error' <<<"$("$check" "$work/matrix" 2>&1 >/dev/null || true)") != 1 ]]; then
-  echo 'FAIL: matrix reports more than one line' >&2
+matrix_errors=$("$check" "$work/matrix" 2>&1 >/dev/null || true)
+count=$(grep -c '^::error' <<<"$matrix_errors" || true)
+if [[ $count != 1 ]]; then
+  echo "FAIL: matrix reports $count error lines, want 1" >&2
   failures=$((failures + 1))
 fi
 
