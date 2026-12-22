@@ -9,12 +9,19 @@ export interface SentApnsPush {
   notification: PushNotification;
 }
 
+/** A clear that reached the fake APNs. */
+export interface ClearedApnsPush {
+  apnsToken: string;
+  collapseIds: string[];
+}
+
 /**
  * APNs as the test scripts it: every token takes the notification unless the test made it answer
  * `gone` (410), refuse it (a 400 for the topic) or fail (a 503).
  */
 export class FakeApnsSender implements ApnsSender {
   readonly sent: SentApnsPush[] = [];
+  readonly cleared: ClearedApnsPush[] = [];
   readonly attempts: string[] = [];
   private readonly goneTokens = new Set<string>();
   private readonly failingTokens = new Set<string>();
@@ -45,6 +52,20 @@ export class FakeApnsSender implements ApnsSender {
     return 'delivered';
   }
 
+  async clear(props: {
+    registration: { apnsToken: string };
+    collapseIds: string[];
+  }): Promise<PushOutcome> {
+    const { apnsToken } = props.registration;
+    this.attempts.push(apnsToken);
+
+    if (this.goneTokens.has(apnsToken)) {
+      return 'gone';
+    }
+    this.cleared.push({ apnsToken, collapseIds: props.collapseIds });
+    return 'delivered';
+  }
+
   answerGone(apnsToken: string): void {
     this.goneTokens.add(apnsToken);
   }
@@ -59,6 +80,7 @@ export class FakeApnsSender implements ApnsSender {
 
   reset(): void {
     this.sent.length = 0;
+    this.cleared.length = 0;
     this.attempts.length = 0;
     this.goneTokens.clear();
     this.failingTokens.clear();

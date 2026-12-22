@@ -22,11 +22,11 @@ describe('Which senders switch push delivery on', () => {
     {
       name: 'APNs only',
       props: { configured: false, apns: true },
-      workflows: 1,
+      workflows: 2,
     },
-    { name: 'both', props: { configured: true, apns: true }, workflows: 1 },
+    { name: 'both', props: { configured: true, apns: true }, workflows: 2 },
   ])(
-    'registers $workflows delivery workflows with $name',
+    'registers $workflows push workflows with $name',
     ({ props, workflows }) => {
       const register = vi
         .spyOn(DBOS, 'registerWorkflow')

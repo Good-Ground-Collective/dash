@@ -258,3 +258,59 @@ describe('ClientApnsSender.fromSettings', () => {
     });
   });
 });
+
+describe('ClientApnsSender clear', () => {
+  it('sends a silent background push carrying the ids to clear', async () => {
+    const outcome = await sender.clear({
+      registration: { apnsToken, environment: 'sandbox' },
+      collapseIds: ['item-1', 'question-1'],
+    });
+
+    expect(outcome).toBe('delivered');
+    const [sent] = sandbox.sent;
+    expect(sent?.pushType).toBe('background');
+    expect(sent?.priority).toBe(5);
+    expect(sent?.options.expiration).toBe(0);
+    expect(sent?.options.topic).toBe(bundleId);
+    expect(sent?.buildApnsOptions()).toEqual({
+      aps: { 'content-available': 1 },
+      clear: ['item-1', 'question-1'],
+    });
+  });
+
+  it('sends through the host the token came from', async () => {
+    await sender.clear({
+      registration: { apnsToken, environment: 'production' },
+      collapseIds: ['item-1'],
+    });
+
+    expect(production.sent).toHaveLength(1);
+    expect(sandbox.sent).toHaveLength(0);
+  });
+
+  it('answers gone, refused and a failure to try again as a send does', async () => {
+    sandbox.failure = RefusedApnsErrors.with(410, 'Unregistered');
+    await expect(
+      sender.clear({
+        registration: { apnsToken, environment: 'sandbox' },
+        collapseIds: ['item-1'],
+      }),
+    ).resolves.toBe('gone');
+
+    sandbox.failure = RefusedApnsErrors.with(400, 'BadTopic');
+    await expect(
+      sender.clear({
+        registration: { apnsToken, environment: 'sandbox' },
+        collapseIds: ['item-1'],
+      }),
+    ).resolves.toBe('refused');
+
+    sandbox.failure = RefusedApnsErrors.with(503, 'ServiceUnavailable');
+    await expect(
+      sender.clear({
+        registration: { apnsToken, environment: 'sandbox' },
+        collapseIds: ['item-1'],
+      }),
+    ).rejects.toBeInstanceOf(PushDeliveryFailedError);
+  });
+});

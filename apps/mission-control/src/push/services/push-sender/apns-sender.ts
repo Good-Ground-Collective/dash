@@ -4,6 +4,7 @@ import {
   Notification,
   type NotificationOptions,
   PushType,
+  SilentNotification,
 } from 'apns2';
 import { z } from 'zod';
 
@@ -23,6 +24,11 @@ export interface ApnsSender {
   send(props: {
     registration: { apnsToken: string; environment: ApnsEnvironmentName };
     notification: PushNotification;
+  }): Promise<PushOutcome>;
+  /** Asks the app to remove the delivered notifications with these collapse ids, with a silent background push that APNs never stores. Answers and throws as `send` does. */
+  clear(props: {
+    registration: { apnsToken: string; environment: ApnsEnvironmentName };
+    collapseIds: string[];
   }): Promise<PushOutcome>;
 }
 
@@ -70,10 +76,30 @@ export class ClientApnsSender implements ApnsSender {
       options.collapseId = fitted.collapseId;
     }
 
+    return this.deliver({
+      environment: registration.environment,
+      notification: new Notification(registration.apnsToken, options),
+    });
+  }
+
+  async clear(props: Parameters<ApnsSender['clear']>[0]): Promise<PushOutcome> {
+    const { registration, collapseIds } = props;
+    return this.deliver({
+      environment: registration.environment,
+      notification: new SilentNotification(registration.apnsToken, {
+        topic: this.bundleId,
+        expiration: 0,
+        data: { clear: collapseIds },
+      }),
+    });
+  }
+
+  private async deliver(props: {
+    environment: ApnsEnvironmentName;
+    notification: Notification;
+  }): Promise<PushOutcome> {
     try {
-      await this.clients[registration.environment].send(
-        new Notification(registration.apnsToken, options),
-      );
+      await this.clients[props.environment].send(props.notification);
       return 'delivered';
     } catch (cause) {
       const answer = ApnsAnswers.ofFailure(

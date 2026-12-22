@@ -9,6 +9,7 @@ import {
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import {
   pushTargetsSchema,
+  type ApnsPushTarget,
   type PushTarget,
 } from '#src/push/contracts/push-target.ts';
 import { PushDeliveryNotRegisteredError } from '#src/push/errors.ts';
@@ -22,6 +23,7 @@ import type {
 
 const queueName = 'push-delivery';
 const deliverWorkflowName = 'pushDeliver';
+const clearWorkflowName = 'pushClear';
 
 const sendStepOptions = {
   name: 'pushSend',
@@ -32,6 +34,7 @@ const sendStepOptions = {
 };
 
 const apnsSendStepOptions = { ...sendStepOptions, name: 'apnsSend' };
+const apnsClearStepOptions = { ...sendStepOptions, name: 'apnsClear' };
 
 const pushDeliveryWorkflowsPropsSchema = z.object({
   subscriptions: z.custom<PushSubscriptionRepository>(),
@@ -47,6 +50,8 @@ type DeliverWorkflow = (
   notification: PushNotification,
 ) => Promise<void>;
 
+type ClearWorkflow = (userId: string, collapseIds: string[]) => Promise<void>;
+
 export interface PushDeliveryWorkflows extends WorkflowModule {
   /** Queues a notification to every browser and iPhone the person registered. A push for the same `questionId` is queued once, however often it is asked for, and it is queued even when a push for its item already went out. Without a `questionId`, a push for the same non-null `itemId` is queued once. */
   deliver(props: {
@@ -54,6 +59,12 @@ export interface PushDeliveryWorkflows extends WorkflowModule {
     notification: PushNotification;
     itemId: string | null;
     questionId?: string;
+  }): Promise<void>;
+  /** Queues a silent push that has the person's iPhones remove the delivered notifications with these collapse ids. Best effort, and only to APNs targets: with no APNs sender nothing is queued. A clear with the same `key` is queued once. */
+  clear(props: {
+    userId: string;
+    collapseIds: string[];
+    key: string;
   }): Promise<void>;
 }
 
@@ -68,11 +79,13 @@ export interface PushDeliveryWorkflows extends WorkflowModule {
  */
 export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
   private readonly targets: DeliveryTargetLister;
+  private readonly apnsTargets: DeliveryTargetLister;
   private readonly subscriptions: PushSubscriptionRepository;
   private readonly apnsRegistrations: ApnsRegistrationRepository;
   private readonly webPushSender: PushSender | null;
   private readonly apnsSender: ApnsSender | null;
   private registered: DeliverWorkflow | null = null;
+  private registeredClear: ClearWorkflow | null = null;
 
   constructor(props: z.input<typeof pushDeliveryWorkflowsPropsSchema>) {
     const parsed = pushDeliveryWorkflowsPropsSchema.parse(props);
@@ -87,6 +100,11 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
         webpush: parsed.webPushSender !== null,
         apns: parsed.apnsSender !== null,
       },
+    });
+    this.apnsTargets = new RepositoryDeliveryTargetLister({
+      subscriptions: parsed.subscriptions,
+      apnsRegistrations: parsed.apnsRegistrations,
+      deliverableKinds: { webpush: false, apns: true },
     });
   }
 
@@ -103,6 +121,31 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
         this.deliverTo({ userId, notification }),
       { name: deliverWorkflowName },
     );
+    const { apnsSender } = this;
+    if (apnsSender !== null) {
+      this.registeredClear = DBOS.registerWorkflow(
+        async (userId: string, collapseIds: string[]) =>
+          this.clearFor({ userId, collapseIds, apnsSender }),
+        { name: clearWorkflowName },
+      );
+    }
+  }
+
+  async clear(props: {
+    userId: string;
+    collapseIds: string[];
+    key: string;
+  }): Promise<void> {
+    if (this.apnsSender === null) {
+      return;
+    }
+    if (this.registeredClear === null) {
+      throw new PushDeliveryNotRegisteredError();
+    }
+    await DBOS.startWorkflow(this.registeredClear, {
+      queueName,
+      workflowID: `push-clear:${props.key}`,
+    })(props.userId, props.collapseIds);
   }
 
   async deliver(props: {
@@ -144,6 +187,49 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
       if (outcome === 'refused') {
         DBOS.logger.warn(
           `Push to ${target.kind} target ${target.id} was refused by its push service and will not be retried`,
+        );
+      }
+      if (outcome === 'gone') {
+        await this.forget(target);
+      }
+    }
+  }
+
+  private async clearFor(props: {
+    userId: string;
+    collapseIds: string[];
+    apnsSender: ApnsSender;
+  }): Promise<void> {
+    const recorded = await DBOS.runStep(
+      () => this.apnsTargets.listForUser({ userId: props.userId }),
+      { name: 'apnsClearTargets' },
+    );
+    const targets = pushTargetsSchema
+      .parse(recorded)
+      .filter((target): target is ApnsPushTarget => target.kind === 'apns');
+
+    for (const target of targets) {
+      let outcome: PushOutcome | 'failed';
+      try {
+        outcome = await DBOS.runStep(
+          async () =>
+            props.apnsSender.clear({
+              registration: target,
+              collapseIds: props.collapseIds,
+            }),
+          apnsClearStepOptions,
+        );
+      } catch (error) {
+        DBOS.logger.warn(
+          `Push clear to APNs target ${target.id} failed: ${
+            error instanceof Error ? error.message : 'non-error thrown'
+          }`,
+        );
+        outcome = 'failed';
+      }
+      if (outcome === 'refused') {
+        DBOS.logger.warn(
+          `Push clear to APNs target ${target.id} was refused by APNs and will not be retried`,
         );
       }
       if (outcome === 'gone') {
