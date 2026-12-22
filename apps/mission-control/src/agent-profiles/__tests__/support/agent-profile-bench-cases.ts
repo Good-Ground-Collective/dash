@@ -23,6 +23,7 @@ export class AgentProfileBenchCases {
   static define(stores: () => AgentProfileBenchStores): void {
     AgentProfileBenchCases.replaces(stores);
     AgentProfileBenchCases.refusesWhatIsNotTheOwners(stores);
+    AgentProfileBenchCases.refusesAPlainService(stores);
     AgentProfileBenchCases.followsARemovedBench(stores);
     AgentProfileBenchCases.hidesABenchTurnedService(stores);
   }
@@ -106,6 +107,41 @@ export class AgentProfileBenchCases {
         agentProfileIds: [agentProfileId],
       });
       expect(listed.get(agentProfileId)).toMatchObject([{ benchId: forge }]);
+    });
+  }
+
+  private static refusesAPlainService(
+    stores: () => AgentProfileBenchStores,
+  ): void {
+    it('keeps the benches as they were for a service account that is no bench', async () => {
+      const { assignments, principals } = stores();
+      const { agentProfileId, forge } =
+        await AgentProfileBenchCases.arrange(stores());
+      const replacement = {
+        ownerUserId: ada,
+        agentProfileId,
+        benchIds: [forge],
+        defaultBenchId: forge,
+      };
+      await assignments.replace(replacement);
+      const service = await principals.create({
+        ...AgentProfileFixtures.bench({ ownerUserId: ada, name: 'Courier' }),
+        benchId: null,
+      });
+
+      await expect(
+        assignments.replace({
+          ...replacement,
+          benchIds: [forge, service.id],
+        }),
+      ).rejects.toThrow(BenchNotFoundError);
+
+      const listed = await assignments.listFor({
+        agentProfileIds: [agentProfileId],
+      });
+      expect(listed.get(agentProfileId)).toEqual([
+        { benchId: forge, benchName: 'Forge', isDefault: true },
+      ]);
     });
   }
 

@@ -9,16 +9,14 @@ import {
   AgentProfileNotFoundError,
   DefaultBenchRequiredError,
 } from '#src/agent-profiles/errors.ts';
-import type {
-  AgentProfileBenchRepository,
-  AssignedBench,
-} from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
+import type { AgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
 import type {
   AgentProfile,
   AgentProfileKey,
   AgentProfileRepository,
 } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import type { AgentProfileUpdates } from '#src/agent-profiles/services/agent-profile-updates/agent-profile-updates.ts';
+import type { OwnedAgentProfile } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profile.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 
@@ -28,9 +26,6 @@ const storedOwnedAgentProfilesPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
   updates: z.custom<AgentProfileUpdates>(),
 });
-
-/** An agent profile together with the benches it may run on. */
-export type OwnedAgentProfile = AgentProfile & { benches: AssignedBench[] };
 
 /** A person's agent profiles, as that person manages them. Every change is announced to them. A profile that is unknown or another person's throws `AgentProfileNotFoundError`, so ids can't be probed. */
 export interface OwnedAgentProfiles {
@@ -106,6 +101,9 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
     return this.announced(await this.withItsBenches(updated));
   }
 
+  /**
+   * Bench ownership is checked twice on purpose. This service refuses a bench that is not the owner's before any write is attempted, by the same rule the owned task benches use: one of the owner's service accounts with a non-null `benchId`. The repository checks again inside the write transaction, holding the accounts so none is removed before its row is written. The two rules must stay in step.
+   */
   async assignBenches(
     props: AgentProfileKey & { assignment: AgentProfileBenchAssignment },
   ): Promise<OwnedAgentProfile> {

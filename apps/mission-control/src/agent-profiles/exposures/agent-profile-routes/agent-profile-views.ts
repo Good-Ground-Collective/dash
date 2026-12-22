@@ -1,5 +1,5 @@
 import type { AgentProfileView } from '#src/agent-profiles/contracts/agent-profiles.ts';
-import type { OwnedAgentProfile } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
+import type { OwnedAgentProfile } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profile.ts';
 
 /** An agent profile as its routes answer it. */
 export class AgentProfileViews {

@@ -1,11 +1,9 @@
 import { z } from 'zod';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
-import type {
-  AgentProfileBenchRepository,
-  AssignedBench,
-  BenchReplacement,
-} from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
+import type { AgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
+import type { AssignedBench } from '#src/agent-profiles/repositories/agent-profile-benches/assigned-bench.ts';
+import type { BenchReplacement } from '#src/agent-profiles/repositories/agent-profile-benches/bench-replacement.ts';
 import type { AgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';

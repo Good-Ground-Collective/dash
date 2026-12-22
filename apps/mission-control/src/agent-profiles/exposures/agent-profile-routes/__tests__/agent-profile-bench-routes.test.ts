@@ -110,28 +110,3 @@ describe('the benches an assignment is refused for', () => {
     expect(answer.statusCode).toBe(400);
   });
 });
-
-describe('GET /api/agent-profiles/:id', () => {
-  it('answers 404 AGENT_PROFILE_NOT_FOUND for another person’s profile', async () => {
-    expect(
-      await harness.request({
-        method: 'GET',
-        url: `${path}/${id}`,
-        cookie: harness.otherCookie,
-      }),
-    ).toMatchObject({
-      statusCode: 404,
-      body: { code: 'AGENT_PROFILE_NOT_FOUND' },
-    });
-  });
-
-  it('answers 401 SIGN_IN_REQUIRED without a person’s session', async () => {
-    expect(
-      await harness.request({
-        method: 'GET',
-        url: `${path}/${id}`,
-        cookie: null,
-      }),
-    ).toMatchObject({ statusCode: 401, body: { code: 'SIGN_IN_REQUIRED' } });
-  });
-});

@@ -2,6 +2,8 @@ import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
+import type { AssignedBench } from '#src/agent-profiles/repositories/agent-profile-benches/assigned-bench.ts';
+import type { BenchReplacement } from '#src/agent-profiles/repositories/agent-profile-benches/bench-replacement.ts';
 import { agentProfileBenchTable } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-benches-table.ts';
 import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -12,22 +14,6 @@ import type { Database } from '#src/platform/services/database/database.ts';
 const drizzleAgentProfileBenchRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
-
-/** A bench an agent profile may run on. */
-export interface AssignedBench {
-  benchId: string;
-  benchName: string;
-  isDefault: boolean;
-}
-
-/** The whole set of benches one of a person's profiles is to run on. */
-export interface BenchReplacement {
-  ownerUserId: string;
-  agentProfileId: string;
-  benchIds: readonly string[];
-  /** One of `benchIds`, or `null` when there are none. */
-  defaultBenchId: string | null;
-}
 
 export interface AgentProfileBenchRepository {
   /** Replaces the profile's benches all together, or changes nothing. Throws `AgentProfileNotFoundError` for a profile that is not the owner's, and `BenchNotFoundError` for a bench that is not. */
