@@ -28,8 +28,8 @@ export class GithubLifecycleStatus {
    * Limit: the label-versus-project-Status ranking uses the default stage mapping
    * (`stageMapping`) and does not see the owner's Settings stage overrides. A custom project
    * Status the owner maps to a later stage (say "Testing" mapped to Review) ranks by its default
-   * stage, so it can lose to an earlier-ranked `status:` label. Honouring the overrides is
-   * follow-up ticket #1156, which does the comparison in Mission Control.
+   * stage, so it can lose to an earlier-ranked `status:` label. Honouring the overrides needs
+   * the comparison to run after Mission Control applies them.
    */
   static furthest(props: {
     projectStatus: string | null;
@@ -43,9 +43,11 @@ export class GithubLifecycleStatus {
       .filter(({ rank }) => rank <= furthestLabelRank)
       .toSorted((left, right) => right.rank - left.rank)
       .at(0);
+
     if (labelled === undefined) {
       return projectStatus;
     }
+
     const projectRank =
       projectStatus === null ? -1 : GithubLifecycleStatus.rankOf(projectStatus);
     return labelled.rank > projectRank ? labelled.name : projectStatus;
@@ -56,6 +58,8 @@ export class GithubLifecycleStatus {
   }
 
   private static capitalised(suffix: string): string {
-    return `${suffix.charAt(0).toUpperCase()}${suffix.slice(1).toLowerCase()}`;
+    const rest = suffix.slice(1);
+    const shouted = suffix === suffix.toUpperCase();
+    return `${suffix.charAt(0).toUpperCase()}${shouted ? rest.toLowerCase() : rest}`;
   }
 }

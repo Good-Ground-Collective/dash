@@ -68,11 +68,13 @@ describe('GithubLifecycleStatus label spelling', () => {
           labels: [' status : in  review '],
           projectStatus: todo,
         }),
+        TrackerNodes.ticket({ number: 14, labels: ['status:needs PM'] }),
       ]),
     ).toEqual([
-      ['In progress', 'doing'],
+      ['In Progress', 'doing'],
       ['In review', 'review'],
       ['In review', 'review'],
+      ['Needs PM', 'todo'],
     ]);
   });
 
