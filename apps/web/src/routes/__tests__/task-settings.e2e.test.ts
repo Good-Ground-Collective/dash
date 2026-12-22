@@ -33,6 +33,36 @@ class TaskSettings {
       .parse(await response.json()).defaultBenchId;
   }
 
+  static limits(name: string): Locator {
+    return page.getByRole('group', { name: `${name} limits` });
+  }
+
+  static async savedLimits(): Promise<
+    | {
+        taskTimeLimitMinutes: number;
+        chatSilenceLimitMinutes: number;
+        chatIdleTimeoutMinutes: number;
+      }
+    | undefined
+  > {
+    const response = await page.request.get(
+      `${missionControl}/api/tasks/settings`,
+    );
+    return z
+      .object({
+        benches: z.array(
+          z.object({
+            benchId: z.string(),
+            taskTimeLimitMinutes: z.number(),
+            chatSilenceLimitMinutes: z.number(),
+            chatIdleTimeoutMinutes: z.number(),
+          }),
+        ),
+      })
+      .parse(await response.json())
+      .benches.find((one) => one.benchId === attic);
+  }
+
   static async save(): Promise<void> {
     await page.getByRole('button', { name: 'Save' }).click();
   }
@@ -153,4 +183,73 @@ test('a stored default bench that is not paired for tasks stays chosen and can b
   await expect(page.getByRole('status')).toHaveText('Saved');
   await expect(TaskSettings.bench('Attic')).toBeChecked();
   expect(await TaskSettings.defaultBench()).toBe(attic);
+});
+
+test('each bench lists its limits in minutes, at the defaults until saved', async () => {
+  await TaskSettings.open();
+
+  const attics = TaskSettings.limits('Attic');
+  await expect(attics.getByLabel('Task time limit (minutes)')).toHaveValue(
+    '30',
+  );
+  await expect(attics.getByLabel('Chat silence limit (minutes)')).toHaveValue(
+    '60',
+  );
+  await expect(attics.getByLabel('Chat idle timeout (minutes)')).toHaveValue(
+    '15',
+  );
+  await expect(TaskSettings.limits('Studio Mac')).toBeVisible();
+  await expect(attics).toContainText(
+    'counts only time the agent works without replying',
+  );
+});
+
+test('saving the limits sends them and shows Saved', async () => {
+  await TaskSettings.open();
+
+  const attics = TaskSettings.limits('Attic');
+  await attics.getByLabel('Task time limit (minutes)').fill('90');
+  await attics.getByLabel('Chat silence limit (minutes)').fill('120');
+  await attics.getByLabel('Chat idle timeout (minutes)').fill('5');
+  await TaskSettings.save();
+
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  expect(await TaskSettings.savedLimits()).toMatchObject({
+    taskTimeLimitMinutes: 90,
+    chatSilenceLimitMinutes: 120,
+    chatIdleTimeoutMinutes: 5,
+  });
+  await TaskSettings.open();
+  await expect(
+    TaskSettings.limits('Attic').getByLabel('Task time limit (minutes)'),
+  ).toHaveValue('90');
+  expect(await TaskSettings.defaultBench()).toBe(studioMac);
+});
+
+test('a limit outside its range is refused with a message and nothing is saved', async () => {
+  await TaskSettings.open();
+
+  await TaskSettings.limits('Attic')
+    .getByLabel('Chat idle timeout (minutes)')
+    .fill('121');
+  await TaskSettings.save();
+
+  await expect(page.getByRole('alert')).toContainText('1 to 120');
+  await expect(page.getByRole('status')).toHaveCount(0);
+  expect(await TaskSettings.savedLimits()).toMatchObject({
+    chatIdleTimeoutMinutes: 15,
+  });
+});
+
+test('at 390 px the form fits without scrolling sideways', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await TaskSettings.open();
+
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(TaskSettings.limits('Attic')).toBeVisible();
 });

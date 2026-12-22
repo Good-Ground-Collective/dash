@@ -14,12 +14,17 @@ class Post {
       defaultBenchId: string;
       status?: number;
       code?: string;
+      idle?: string;
     },
   ) {}
 
   run() {
     const form = new FormData();
     form.set('defaultBenchId', this.props.defaultBenchId);
+    form.append('benchId', attic);
+    form.append('taskTimeLimitMinutes', '45');
+    form.append('chatSilenceLimitMinutes', '90');
+    form.append('chatIdleTimeoutMinutes', this.props.idle ?? '10');
     return new MissionControlTaskSettingsAction({
       apiBaseUrl: 'https://mc.example.test',
     }).save({
@@ -42,6 +47,7 @@ class Post {
         }
         return Response.json({
           defaultBenchId: this.props.defaultBenchId || null,
+          benches: [],
         });
       },
     });
@@ -49,7 +55,7 @@ class Post {
 }
 
 describe('MissionControlTaskSettingsAction.save', () => {
-  it('puts the chosen bench as the default', async () => {
+  it('puts the chosen bench as the default with each bench’s limits', async () => {
     const post = new Post({ defaultBenchId: attic });
 
     const reply = await post.run();
@@ -58,7 +64,17 @@ describe('MissionControlTaskSettingsAction.save', () => {
       {
         method: 'PUT',
         path: '/api/tasks/settings',
-        body: { defaultBenchId: attic },
+        body: {
+          defaultBenchId: attic,
+          benches: [
+            {
+              benchId: attic,
+              taskTimeLimitMinutes: 45,
+              chatSilenceLimitMinutes: 90,
+              chatIdleTimeoutMinutes: 10,
+            },
+          ],
+        },
       },
     ]);
     expect(reply).toEqual({
@@ -71,7 +87,7 @@ describe('MissionControlTaskSettingsAction.save', () => {
 
     const reply = await post.run();
 
-    expect(post.sent[0]?.body).toEqual({ defaultBenchId: null });
+    expect(post.sent[0]?.body).toMatchObject({ defaultBenchId: null });
     expect(reply).toEqual({
       taskSettings: { defaultBenchId: null, message: null },
     });
@@ -89,6 +105,24 @@ describe('MissionControlTaskSettingsAction.save', () => {
 });
 
 describe('MissionControlTaskSettingsAction.save refusals', () => {
+  it('refuses a limit out of range with a message, without calling Mission Control', async () => {
+    const post = new Post({ defaultBenchId: attic, idle: '121' });
+
+    const reply = await post.run();
+
+    expect(post.sent).toEqual([]);
+    expect(isActionFailure(reply)).toBe(true);
+    expect(reply).toMatchObject({
+      status: 400,
+      data: {
+        taskSettings: {
+          message:
+            'Task and silence limits take 5 to 480 minutes, and the idle timeout 1 to 120.',
+        },
+      },
+    });
+  });
+
   it('says the bench is gone when it is not theirs', async () => {
     const post = new Post({
       defaultBenchId: attic,

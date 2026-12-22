@@ -19,7 +19,7 @@
   on the <a href="/pair">pairing page</a>.
 </p>
 
-<section class="panel" aria-label="Default bench">
+<section class="panel" aria-label="Default bench and limits">
   {#if data.taskSettings === null}
     <p class="muted">
       Mission Control didn’t send your benches. Reload to try again.

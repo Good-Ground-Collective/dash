@@ -2,14 +2,15 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import BenchReadiness from '#lib/tasks-ui/BenchReadiness.svelte';
-  import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
+  import { taskBenchLimitRanges } from '#lib/api/tasks/task-contracts.ts';
+  import type { TaskSettingsChoices } from '#lib/tasks/task-bench-choices.ts';
 
   let {
     choices,
     message,
     saved,
   }: {
-    choices: TaskBenchChoices;
+    choices: TaskSettingsChoices;
     /** Why the last save was refused, or `null`. */
     message: string | null;
     /** Whether the last save went through. */
@@ -17,6 +18,24 @@
   } = $props();
 
   const current = $derived(choices.defaultBenchId ?? '');
+  const ranges = taskBenchLimitRanges;
+  const fields = [
+    {
+      name: 'taskTimeLimitMinutes',
+      label: 'Task time limit (minutes)',
+      hint: 'How long a research task may run from its start before it fails.',
+    },
+    {
+      name: 'chatSilenceLimitMinutes',
+      label: 'Chat silence limit (minutes)',
+      hint: 'How long a chat may work without replying before it fails. It counts only time the agent works without replying; your own silence never ends a chat.',
+    },
+    {
+      name: 'chatIdleTimeoutMinutes',
+      label: 'Chat idle timeout (minutes)',
+      hint: 'How long a chat waits for your reply after a turn before the runner exits. The chat can be resumed.',
+    },
+  ] as const;
   /** Whether the selection moved since the last result, which makes that result stale. */
   let changed = $state(false);
 
@@ -32,6 +51,7 @@
   class="auth-form"
   method="POST"
   action="?/save"
+  novalidate
   use:enhance={submitted}
   onchange={() => {
     changed = true;
@@ -66,6 +86,36 @@
       </label>
     {/each}
   </fieldset>
+
+  {#each choices.limits as limit (limit.benchId)}
+    {@const bench = choices.benches.find(
+      (one) => one.benchId === limit.benchId,
+    )}
+    <fieldset>
+      <legend>{bench?.name ?? 'Bench'} limits</legend>
+      <input type="hidden" name="benchId" value={limit.benchId} />
+      {#each fields as field (field.name)}
+        <div class="auth-field">
+          <label for="{field.name}-{limit.benchId}">{field.label}</label>
+          <input
+            id="{field.name}-{limit.benchId}"
+            name={field.name}
+            type="number"
+            inputmode="numeric"
+            step="1"
+            min={ranges[field.name].min}
+            max={ranges[field.name].max}
+            value={limit[field.name]}
+            aria-describedby="{field.name}-{limit.benchId}-hint"
+          />
+          <span class="hint" id="{field.name}-{limit.benchId}-hint">
+            {field.hint}
+            {ranges[field.name].min} to {ranges[field.name].max} minutes.
+          </span>
+        </div>
+      {/each}
+    </fieldset>
+  {/each}
 
   {#if !changed && message !== null}
     <p class="auth-error" role="alert">{message}</p>
@@ -117,6 +167,10 @@
 
   .name {
     font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .hint {
     overflow-wrap: anywhere;
   }
 
