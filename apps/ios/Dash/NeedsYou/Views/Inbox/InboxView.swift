@@ -28,6 +28,7 @@ struct InboxView: View {
         }
         .navigationDestination(for: NeedsYouItem.self) { item in
             ItemDetailView(item: item, inbox: model)
+                .id(item)
         }
         .openInDash(DashWebPages.home)
     }

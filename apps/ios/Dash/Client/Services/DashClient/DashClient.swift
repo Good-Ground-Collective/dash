@@ -54,8 +54,23 @@ final class DashClient {
         return try DashTransport.decode(type, from: data)
     }
 
-    /// Tells the server to forget this phone, then deletes the token whether or not that worked.
+    func put<Body: Encodable>(_ path: String, body: Body) async throws {
+        _ = try await sendWithBearer(method: "PUT", path: path, body: JSONEncoder().encode(body))
+    }
+
+    func delete(_ path: String, signsOutOnUnauthorized: Bool = true) async throws {
+        _ = try await sendWithBearer(
+            method: "DELETE",
+            path: path,
+            body: nil,
+            signsOutOnUnauthorized: signsOutOnUnauthorized
+        )
+    }
+
+    /// Stops pushes to this phone and tells the server to forget it, then deletes the token whether
+    /// or not either worked.
     func signOut() async {
+        await removePushRegistration()
         do {
             _ = try await sendWithBearer(
                 method: "POST",
