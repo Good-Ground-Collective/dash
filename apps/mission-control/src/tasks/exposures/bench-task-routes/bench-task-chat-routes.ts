@@ -16,7 +16,7 @@ import {
   benchChatMessagesSchema,
   benchChatTranscriptBodySchema,
 } from '#src/tasks/contracts/task-chat-routes.ts';
-import type { BenchTaskChat } from '#src/tasks/services/bench-task-chat/bench-task-chat.ts';
+import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 
 const benchTaskChatRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),

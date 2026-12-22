@@ -20,12 +20,12 @@ import {
 import {
   type BenchTaskChat,
   FencedBenchTaskChat,
-} from '#src/tasks/services/bench-task-chat/bench-task-chat.ts';
+} from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 import {
   type OwnedTaskChats,
   StoredOwnedTaskChats,
-} from '#src/tasks/services/owned-task-chats/owned-task-chats.ts';
-import { SessionTaskQuestions } from '#src/tasks/services/task-questions/task-questions.ts';
+} from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
+import { SessionTaskQuestions } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -54,7 +54,6 @@ export class TaskServicesWorld {
   };
   readonly heard = new RecordedTaskChanges();
   readonly changes = new ListenedTaskChanges();
-  /** The chat events the chat services published. */
   readonly chatEvents = new RecordedTaskChatEvents();
   /** The questions agents asked, which a chat shows while they are open. */
   readonly questions = new InMemoryAgentQuestions();

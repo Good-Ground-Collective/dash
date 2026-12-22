@@ -22,16 +22,16 @@ import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-r
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
-import type { BenchTaskChat } from '#src/tasks/services/bench-task-chat/bench-task-chat.ts';
+import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 import {
   type BenchTaskQueue,
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
-import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
-import type { OwnedTaskChats } from '#src/tasks/services/owned-task-chats/owned-task-chats.ts';
-import { DrizzleTaskChatServices } from '#src/tasks/services/task-chat-services/task-chat-services.ts';
-import type { TaskQuestionWatch } from '#src/tasks/services/task-question-watch/task-question-watch.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
+import { DrizzleTaskChatModule } from '#src/tasks/chat/module.ts';
+import type { TaskQuestionWatch } from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import {
   type OwnedTaskThreads,
@@ -157,7 +157,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const changes = new ListenedTaskChanges();
     changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
-    const chat = DrizzleTaskChatServices.on({
+    const chat = DrizzleTaskChatModule.on({
       database,
       liveEvents: props.liveEvents,
       principals,

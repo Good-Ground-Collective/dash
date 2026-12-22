@@ -20,7 +20,7 @@ import {
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
-import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';

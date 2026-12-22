@@ -12,6 +12,7 @@ export class TranscriptCases {
   static define(world: () => TaskWorld): void {
     TranscriptCases.numbersOwnerLinesAfterTheLastLine(world);
     TranscriptCases.storesBenchLinesOnceBySeq(world);
+    TranscriptCases.keepsBenchLinesThatShareAnOwnerLinesNumber(world);
     TranscriptCases.pagesInSeqOrder(world);
     TranscriptCases.deletesLinesWithTheirTask(world);
   }
@@ -32,32 +33,72 @@ export class TranscriptCases {
         now: TaskFixtures.after(1),
       });
 
-      const first = await world().transcript.appendOwner({
+      const first = await world().chatMessages.recordOwnerMessage({
         taskId: chat.id,
         text: 'And the tests?',
         imageIds: ['image-1'],
         now: TaskFixtures.after(2),
       });
-      const alone = await world().transcript.appendOwner({
+      const alone = await world().chatMessages.recordOwnerMessage({
         taskId: other.id,
         text: 'Hello',
         imageIds: [],
         now: TaskFixtures.after(2),
       });
 
-      expect(first).toMatchObject({
-        seq: 5,
+      expect(first.entry).toMatchObject({
+        seq: 2,
         role: 'owner',
         text: 'And the tests?',
         imageIds: ['image-1'],
         toolName: null,
       });
-      expect(alone.seq).toBe(1);
+      expect(alone.entry.seq).toBe(1);
+    });
+  }
+
+  private static keepsBenchLinesThatShareAnOwnerLinesNumber(
+    world: () => TaskWorld,
+  ): void {
+    it("keeps a bench line numbered like an owner's line, and stores a re-posted bench line once", async () => {
+      const chat = await TranscriptCases.chat(world());
+      await world().chatMessages.recordOwnerMessage({
+        taskId: chat.id,
+        text: 'Question',
+        imageIds: [],
+        now: TaskFixtures.after(1),
+      });
+      const line = { seq: 1, role: 'agent' as const, text: 'Answer' };
+
+      const first = await world().transcript.store({
+        taskId: chat.id,
+        entries: [line],
+        now: TaskFixtures.after(2),
+      });
+      const again = await world().transcript.store({
+        taskId: chat.id,
+        entries: [line],
+        now: TaskFixtures.after(3),
+      });
+
+      expect(first).toMatchObject([{ seq: 2, role: 'agent', text: 'Answer' }]);
+      expect(again).toEqual([]);
+      const stored = await world().transcript.page({
+        taskId: chat.id,
+        afterSeq: 0,
+        limit: 10,
+      });
+      expect(
+        stored.map((entry) => [entry.seq, entry.role, entry.text]),
+      ).toEqual([
+        [1, 'owner', 'Question'],
+        [2, 'agent', 'Answer'],
+      ]);
     });
   }
 
   private static storesBenchLinesOnceBySeq(world: () => TaskWorld): void {
-    it('stores each numbered line once and answers only the lines that were new', async () => {
+    it('stores each line the bench numbered once and answers only the lines that were new', async () => {
       const chat = await TranscriptCases.chat(world());
       const batch = [
         { seq: 1, role: 'agent' as const, text: 'Reading the build.' },
@@ -128,7 +169,7 @@ export class TranscriptCases {
   private static deletesLinesWithTheirTask(world: () => TaskWorld): void {
     it('keeps nothing of a chat once its owner is deleted', async () => {
       const chat = await TranscriptCases.chat(world());
-      await world().transcript.appendOwner({
+      await world().chatMessages.recordOwnerMessage({
         taskId: chat.id,
         text: 'Hello',
         imageIds: [],

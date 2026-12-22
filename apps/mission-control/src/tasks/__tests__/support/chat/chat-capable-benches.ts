@@ -1,4 +1,4 @@
-import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 
 /** Benches whose daemon a test says runs chats, by the id of their service account. */
 export class ChatCapableBenches implements BenchChatSupport {

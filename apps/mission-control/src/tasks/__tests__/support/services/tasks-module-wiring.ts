@@ -14,7 +14,7 @@ import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threa
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 

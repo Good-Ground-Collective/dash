@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -6,23 +6,15 @@ import type {
   NewTranscriptEntry,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
-import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
-import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+import { TranscriptRows } from '#src/tasks/repositories/task-transcript/transcript-rows.ts';
 
 const drizzleTaskTranscriptRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 export interface TaskTranscriptRepository {
-  /** Adds the owner's line after the task's last one and answers it. Lines of one task take turns, so two messages never share a number. */
-  appendOwner(props: {
-    taskId: string;
-    text: string;
-    imageIds: string[];
-    now: Date;
-  }): Promise<TranscriptEntry>;
-  /** Stores the bench's finished lines. A line whose `seq` the task already holds changes nothing, so sending a batch again is safe. Answers the lines that were new, in `seq` order. */
+  /** Stores the bench's finished lines after the task's last one, numbering them itself, so a bench line never takes the number of an owner's line. The number the bench gave a line identifies it: a line whose number the task already holds from the bench changes nothing, so sending a batch again is safe. Answers the lines that were new, in `seq` order. */
   store(props: {
     taskId: string;
     entries: NewTranscriptEntry[];
@@ -46,43 +38,6 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       drizzleTaskTranscriptRepositoryPropsSchema.parse(props).database;
   }
 
-  async appendOwner(props: {
-    taskId: string;
-    text: string;
-    imageIds: string[];
-    now: Date;
-  }): Promise<TranscriptEntry> {
-    return this.database.orm.transaction(async (transaction) => {
-      await transaction
-        .select({ id: taskTable.id })
-        .from(taskTable)
-        .where(eq(taskTable.id, props.taskId))
-        .for('update');
-      const [last] = await transaction
-        .select({
-          seq: sql<number>`coalesce(max(${taskTranscriptEntryTable.seq}), 0)`,
-        })
-        .from(taskTranscriptEntryTable)
-        .where(eq(taskTranscriptEntryTable.taskId, props.taskId));
-
-      const [row] = await transaction
-        .insert(taskTranscriptEntryTable)
-        .values({
-          taskId: props.taskId,
-          seq: (last?.seq ?? 0) + 1,
-          role: 'owner',
-          text: props.text,
-          imageIds: props.imageIds,
-          createdAt: props.now,
-        })
-        .returning();
-      if (row === undefined) {
-        throw new TaskStoreWriteError({ record: 'transcript entry' });
-      }
-      return row;
-    });
-  }
-
   async store(props: {
     taskId: string;
     entries: NewTranscriptEntry[];
@@ -92,31 +47,49 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       return [];
     }
     return this.database.orm.transaction(async (transaction) => {
-      await transaction
-        .select({ id: taskTable.id })
-        .from(taskTable)
-        .where(eq(taskTable.id, props.taskId))
-        .for('update');
+      const last = await TranscriptRows.lockAndReadLastSeq(
+        transaction,
+        props.taskId,
+      );
+      const held = await transaction
+        .select({ benchSeq: taskTranscriptEntryTable.benchSeq })
+        .from(taskTranscriptEntryTable)
+        .where(
+          and(
+            eq(taskTranscriptEntryTable.taskId, props.taskId),
+            inArray(
+              taskTranscriptEntryTable.benchSeq,
+              props.entries.map((entry) => entry.seq),
+            ),
+          ),
+        );
+      const heldNumbers = new Set(held.map((row) => row.benchSeq));
+      const fresh = [
+        ...new Map(props.entries.map((entry) => [entry.seq, entry])).values(),
+      ]
+        .filter((entry) => !heldNumbers.has(entry.seq))
+        .toSorted((left, right) => left.seq - right.seq);
+      if (fresh.length === 0) {
+        return [];
+      }
+
       const rows = await transaction
         .insert(taskTranscriptEntryTable)
         .values(
-          props.entries.map((entry) => ({
+          fresh.map((entry, index) => ({
             taskId: props.taskId,
-            seq: entry.seq,
+            seq: last + 1 + index,
+            benchSeq: entry.seq,
             role: entry.role,
             text: entry.text,
             toolName: entry.role === 'tool' ? (entry.toolName ?? null) : null,
             createdAt: props.now,
           })),
         )
-        .onConflictDoNothing({
-          target: [
-            taskTranscriptEntryTable.taskId,
-            taskTranscriptEntryTable.seq,
-          ],
-        })
         .returning();
-      return rows.toSorted((left, right) => left.seq - right.seq);
+      return rows
+        .map((row) => TranscriptRows.entryOf(row))
+        .toSorted((left, right) => left.seq - right.seq);
     });
   }
 
@@ -125,7 +98,7 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
     afterSeq: number;
     limit: number;
   }): Promise<TranscriptEntry[]> {
-    return this.database.orm
+    const rows = await this.database.orm
       .select()
       .from(taskTranscriptEntryTable)
       .where(
@@ -136,5 +109,6 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       )
       .orderBy(asc(taskTranscriptEntryTable.seq))
       .limit(props.limit);
+    return rows.map((row) => TranscriptRows.entryOf(row));
   }
 }

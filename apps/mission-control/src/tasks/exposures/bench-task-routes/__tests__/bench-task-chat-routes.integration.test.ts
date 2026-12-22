@@ -138,6 +138,51 @@ describe('POST …/transcript', () => {
   });
 });
 
+describe('POST …/transcript after the owner spoke', () => {
+  it('keeps a bench line that carries the number of an owner line, and tells the owner of the last stored seq', async () => {
+    const { task, claimId } = await harness.chat.claimed({ bench: desk });
+    await harness.chat.say({ taskId: task.id, text: 'Question' });
+    const reply = [TranscriptLines.agent(1, 'Answer')];
+
+    const first = await harness.chat.storeEntries({
+      bench: desk,
+      taskId: task.id,
+      claimId,
+      entries: reply,
+    });
+    const again = await harness.chat.storeEntries({
+      bench: desk,
+      taskId: task.id,
+      claimId,
+      entries: reply,
+    });
+
+    expect([first.statusCode, again.statusCode]).toEqual([204, 204]);
+    const ownerPage = await harness.world.transcript.page({
+      taskId: task.id,
+      afterSeq: 0,
+      limit: 10,
+    });
+    expect(
+      ownerPage.map((entry) => [entry.seq, entry.role, entry.text]),
+    ).toEqual([
+      [1, 'owner', 'Question'],
+      [2, 'agent', 'Answer'],
+    ]);
+    expect(
+      harness.published.filter(
+        (event) => event.type === 'task.transcript-updated',
+      ),
+    ).toEqual([
+      {
+        type: 'task.transcript-updated',
+        audience: { kind: 'person', userId: harness.ownerUserId },
+        data: { taskId: task.id, threadId: task.threadId, seq: 2 },
+      },
+    ]);
+  });
+});
+
 describe('POST …/transcript caps', () => {
   it('refuses text over 64 KiB and tool input over 16 KiB, and stores nothing', async () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
@@ -174,7 +219,7 @@ describe('POST …/transcript caps', () => {
           limit: 10,
         })
       ).map((entry) => entry.seq),
-    ).toEqual([3, 4]);
+    ).toEqual([1, 2]);
   });
 });
 
@@ -273,7 +318,7 @@ describe('the chat routes of a bench that lost the chat or never held it', () =>
     });
   });
 
-  it('answers 401 or 403 without a key', async () => {
+  it('answers 401 API_KEY_MISSING without a key', async () => {
     const { task, claimId } = await harness.chat.claimed({ bench: desk });
 
     const answer = await harness.chat.messages({
@@ -283,6 +328,9 @@ describe('the chat routes of a bench that lost the chat or never held it', () =>
       headers: {},
     });
 
-    expect([401, 403]).toContain(answer.statusCode);
+    expect(answer).toMatchObject({
+      statusCode: 401,
+      body: { code: 'API_KEY_MISSING' },
+    });
   });
 });

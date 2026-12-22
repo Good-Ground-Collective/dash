@@ -22,7 +22,7 @@ import {
   type TaskAssignedMessage,
   TaskAssignment,
 } from '#src/tasks/services/bench-task-queue/task-assignment.ts';
-import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const leasedBenchTaskQueuePropsSchema = z.object({

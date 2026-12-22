@@ -59,19 +59,11 @@ export class BenchChatHarness {
 
   /** The owner says something in the chat. */
   async say(props: { taskId: string; text: string }): Promise<void> {
-    const now = new Date();
-    const entry = await this.harness.world.transcript.appendOwner({
+    await this.harness.world.chatMessages.recordOwnerMessage({
       taskId: props.taskId,
       text: props.text,
       imageIds: [],
-      now,
-    });
-    await this.harness.world.chatMessages.insert({
-      taskId: props.taskId,
-      seq: entry.seq,
-      text: props.text,
-      imageIds: [],
-      now,
+      now: new Date(),
     });
   }
 

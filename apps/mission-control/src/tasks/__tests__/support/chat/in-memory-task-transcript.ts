@@ -8,42 +8,38 @@ import type {
 } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 
+/** A transcript line with the number its bench gave it, which owner lines do not have. */
+export type HeldTranscriptLine = TranscriptEntry & { benchSeq: number | null };
+
 const inMemoryTaskTranscriptPropsSchema = z.object({
-  stored: z.custom<TranscriptEntry[]>((value) => Array.isArray(value)),
+  stored: z.custom<HeldTranscriptLine[]>((value) => Array.isArray(value)),
 });
 
-/** Transcript lines held in memory, numbered and de-duplicated as the Postgres repository does. */
+/** Transcript lines held in memory, numbered and de-duplicated as the Postgres repository does. The owner's lines are written through the message twin, which asks this one to number them. */
 export class InMemoryTaskTranscript implements TaskTranscriptRepository {
-  private readonly stored: TranscriptEntry[];
+  private readonly stored: HeldTranscriptLine[];
 
   constructor(props: z.input<typeof inMemoryTaskTranscriptPropsSchema>) {
     this.stored = inMemoryTaskTranscriptPropsSchema.parse(props).stored;
   }
 
-  async appendOwner(props: {
+  /** Adds the owner's line after the task's last, as recording an owner message does. */
+  appendOwner(props: {
     taskId: string;
     text: string;
     imageIds: string[];
     now: Date;
-  }): Promise<TranscriptEntry> {
-    const last = Math.max(
-      0,
-      ...this.stored
-        .filter((entry) => entry.taskId === props.taskId)
-        .map((entry) => entry.seq),
-    );
-    const entry: TranscriptEntry = {
-      id: randomUUID(),
+  }): TranscriptEntry {
+    const line = this.append({
       taskId: props.taskId,
-      seq: last + 1,
+      benchSeq: null,
       role: 'owner',
       text: props.text,
       toolName: null,
       imageIds: [...props.imageIds],
-      createdAt: props.now,
-    };
-    this.stored.push(entry);
-    return structuredClone(entry);
+      now: props.now,
+    });
+    return InMemoryTaskTranscript.entryOf(line);
   }
 
   async store(props: {
@@ -51,28 +47,31 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
     entries: NewTranscriptEntry[];
     now: Date;
   }): Promise<TranscriptEntry[]> {
-    const added: TranscriptEntry[] = [];
-    for (const entry of props.entries) {
-      const taken = this.stored.some(
-        (held) => held.taskId === props.taskId && held.seq === entry.seq,
-      );
-      if (taken) {
-        continue;
-      }
-      const created: TranscriptEntry = {
-        id: randomUUID(),
-        taskId: props.taskId,
-        seq: entry.seq,
-        role: entry.role,
-        text: entry.text,
-        toolName: entry.role === 'tool' ? (entry.toolName ?? null) : null,
-        imageIds: [],
-        createdAt: props.now,
-      };
-      this.stored.push(created);
-      added.push(structuredClone(created));
-    }
-    return added.toSorted((left, right) => left.seq - right.seq);
+    const fresh = [
+      ...new Map(props.entries.map((entry) => [entry.seq, entry])).values(),
+    ]
+      .filter(
+        (entry) =>
+          !this.stored.some(
+            (held) =>
+              held.taskId === props.taskId && held.benchSeq === entry.seq,
+          ),
+      )
+      .toSorted((left, right) => left.seq - right.seq);
+
+    return fresh.map((entry) =>
+      InMemoryTaskTranscript.entryOf(
+        this.append({
+          taskId: props.taskId,
+          benchSeq: entry.seq,
+          role: entry.role,
+          text: entry.text,
+          toolName: entry.role === 'tool' ? (entry.toolName ?? null) : null,
+          imageIds: [],
+          now: props.now,
+        }),
+      ),
+    );
   }
 
   async page(props: {
@@ -86,6 +85,49 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       )
       .toSorted((left, right) => left.seq - right.seq)
       .slice(0, props.limit)
-      .map((entry) => structuredClone(entry));
+      .map((entry) => InMemoryTaskTranscript.entryOf(entry));
+  }
+
+  private append(props: {
+    taskId: string;
+    benchSeq: number | null;
+    role: TranscriptEntry['role'];
+    text: string;
+    toolName: string | null;
+    imageIds: string[];
+    now: Date;
+  }): HeldTranscriptLine {
+    const last = Math.max(
+      0,
+      ...this.stored
+        .filter((held) => held.taskId === props.taskId)
+        .map((held) => held.seq),
+    );
+    const line: HeldTranscriptLine = {
+      id: randomUUID(),
+      taskId: props.taskId,
+      seq: last + 1,
+      benchSeq: props.benchSeq,
+      role: props.role,
+      text: props.text,
+      toolName: props.toolName,
+      imageIds: props.imageIds,
+      createdAt: props.now,
+    };
+    this.stored.push(line);
+    return line;
+  }
+
+  private static entryOf(line: HeldTranscriptLine): TranscriptEntry {
+    return structuredClone({
+      id: line.id,
+      taskId: line.taskId,
+      seq: line.seq,
+      role: line.role,
+      text: line.text,
+      toolName: line.toolName,
+      imageIds: line.imageIds,
+      createdAt: line.createdAt,
+    });
   }
 }

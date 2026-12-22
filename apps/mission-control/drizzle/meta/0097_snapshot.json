@@ -1,5 +1,5 @@
 {
-  "id": "44195d1a-9c97-4dce-9e98-1b8f58634b9d",
+  "id": "faa65617-d8dc-4682-a8bf-efe1622574ef",
   "prevId": "ce94a0de-8746-4955-8cbc-23ae94b6ba5a",
   "version": "7",
   "dialect": "postgresql",
@@ -9946,6 +9946,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "bench_seq": {
+          "name": "bench_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "role": {
           "name": "role",
           "type": "text",
@@ -10003,6 +10009,14 @@
           "columns": [
             "task_id",
             "seq"
+          ]
+        },
+        "task_transcript_entry_task_bench_seq_unique": {
+          "name": "task_transcript_entry_task_bench_seq_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "task_id",
+            "bench_seq"
           ]
         }
       },

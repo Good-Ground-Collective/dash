@@ -2,39 +2,47 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
-import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
+import type {
+  ChatMessage,
+  TranscriptEntry,
+} from '#src/tasks/contracts/task-transcript.ts';
+import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 
 const inMemoryTaskChatMessagesPropsSchema = z.object({
   stored: z.custom<ChatMessage[]>((value) => Array.isArray(value)),
+  transcript: z.instanceof(InMemoryTaskTranscript),
 });
 
 /** Chat messages held in memory, pending until acknowledged as the Postgres repository keeps them. */
 export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
   private readonly stored: ChatMessage[];
+  private readonly transcript: InMemoryTaskTranscript;
 
   constructor(props: z.input<typeof inMemoryTaskChatMessagesPropsSchema>) {
-    this.stored = inMemoryTaskChatMessagesPropsSchema.parse(props).stored;
+    const parsed = inMemoryTaskChatMessagesPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.transcript = parsed.transcript;
   }
 
-  async insert(props: {
+  async recordOwnerMessage(props: {
     taskId: string;
-    seq: number;
     text: string;
     imageIds: string[];
     now: Date;
-  }): Promise<ChatMessage> {
+  }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
+    const entry = this.transcript.appendOwner(props);
     const message: ChatMessage = {
       id: randomUUID(),
       taskId: props.taskId,
-      seq: props.seq,
+      seq: entry.seq,
       text: props.text,
       imageIds: [...props.imageIds],
       createdAt: props.now,
       ackedAt: null,
     };
     this.stored.push(message);
-    return structuredClone(message);
+    return { entry, message: structuredClone(message) };
   }
 
   async pending(taskId: string): Promise<ChatMessage[]> {

@@ -17,15 +17,14 @@ import type { TaskChatEvents } from '#src/tasks/services/task-live-updates/task-
 import type {
   TaskOpenQuestion,
   TaskQuestions,
-} from '#src/tasks/services/task-questions/task-questions.ts';
+} from '#src/tasks/chat/services/task-questions/task-questions.ts';
 
 const storedOwnedTaskChatsPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find'>>(),
   chatTasks:
     z.custom<Pick<ChatTaskRepository, 'resume' | 'requestInterrupt'>>(),
-  transcript:
-    z.custom<Pick<TaskTranscriptRepository, 'appendOwner' | 'page'>>(),
-  messages: z.custom<Pick<TaskChatMessageRepository, 'insert'>>(),
+  transcript: z.custom<Pick<TaskTranscriptRepository, 'page'>>(),
+  messages: z.custom<Pick<TaskChatMessageRepository, 'recordOwnerMessage'>>(),
   announcements: z.custom<TaskAnnouncements>(),
   events: z.custom<TaskChatEvents>(),
   questions: z.custom<TaskQuestions>(),
@@ -62,11 +61,11 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     ChatTaskRepository,
     'resume' | 'requestInterrupt'
   >;
-  private readonly lines: Pick<
-    TaskTranscriptRepository,
-    'appendOwner' | 'page'
+  private readonly lines: Pick<TaskTranscriptRepository, 'page'>;
+  private readonly messages: Pick<
+    TaskChatMessageRepository,
+    'recordOwnerMessage'
   >;
-  private readonly messages: Pick<TaskChatMessageRepository, 'insert'>;
   private readonly announcements: TaskAnnouncements;
   private readonly events: TaskChatEvents;
   private readonly questions: TaskQuestions;
@@ -91,28 +90,19 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     const task = await this.openChat(props);
     const now = new Date();
 
-    const entry = await this.lines.appendOwner({
+    const { entry } = await this.messages.recordOwnerMessage({
       taskId: task.id,
-      text: props.text,
-      imageIds: props.imageIds,
-      now,
-    });
-    await this.messages.insert({
-      taskId: task.id,
-      seq: entry.seq,
       text: props.text,
       imageIds: props.imageIds,
       now,
     });
 
-    if (task.state === 'resumable') {
-      const queued = await this.chatTasks.resume({
-        ownerUserId: task.ownerUserId,
-        taskId: task.id,
-      });
-      if (queued !== null) {
-        await this.announcements.announce({ task: queued, now });
-      }
+    const queued = await this.chatTasks.resume({
+      ownerUserId: task.ownerUserId,
+      taskId: task.id,
+    });
+    if (queued !== null) {
+      await this.announcements.announce({ task: queued, now });
     }
     this.events.transcriptUpdated({ task, seq: entry.seq });
     return entry;

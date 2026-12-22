@@ -56,7 +56,6 @@ export class BenchTasksHarness {
   readonly app: ZodFastifyInstance;
   readonly cookie: string;
   readonly ownerUserId: string;
-  /** The chat routes of a bench. */
   readonly chat: BenchChatHarness;
 
   private constructor(props: z.input<typeof benchTasksHarnessPropsSchema>) {

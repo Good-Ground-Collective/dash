@@ -13,27 +13,26 @@ import type { TaskRepository } from '#src/tasks/repositories/tasks/task-reposito
 import {
   type BenchChatSupport,
   ReportedBenchChatSupport,
-} from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
+} from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
 import {
   type BenchTaskChat,
   FencedBenchTaskChat,
-} from '#src/tasks/services/bench-task-chat/bench-task-chat.ts';
+} from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 import {
   type OwnedTaskChats,
   StoredOwnedTaskChats,
-} from '#src/tasks/services/owned-task-chats/owned-task-chats.ts';
+} from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import {
   LiveTaskQuestionWatch,
   type TaskQuestionWatch,
-} from '#src/tasks/services/task-question-watch/task-question-watch.ts';
-import { SessionTaskQuestions } from '#src/tasks/services/task-questions/task-questions.ts';
+} from '#src/tasks/chat/services/task-question-watch/task-question-watch.ts';
+import { SessionTaskQuestions } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 
-/** Everything a chat adds to the tasks module, built over one database. */
-export interface TaskChatServices {
-  /** The chat side of the task rows. */
+/** Everything the chat part of tasks adds to the tasks module, built over one database. */
+export interface TaskChatModule {
   chatTasks: ChatTaskRepository;
   /** The owner's messages waiting for their bench. */
   messages: TaskChatMessageRepository;
@@ -45,14 +44,14 @@ export interface TaskChatServices {
 }
 
 /** Builds the chat services on the database: the transcript and the waiting messages are stored there, and the owner is told over `liveEvents`. */
-export class DrizzleTaskChatServices {
+export class DrizzleTaskChatModule {
   static on(props: {
     database: Database;
     liveEvents: LiveEvents;
     principals: Pick<ServicePrincipalRepository, 'find'>;
     tasks: TaskRepository;
     announcements: TaskAnnouncements;
-  }): TaskChatServices {
+  }): TaskChatModule {
     const { database, tasks, announcements } = props;
     const chatTasks = new DrizzleChatTaskRepository({ database });
     const transcript = new DrizzleTaskTranscriptRepository({ database });

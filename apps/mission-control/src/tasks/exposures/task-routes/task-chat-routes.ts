@@ -16,7 +16,7 @@ import {
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
-import type { OwnedTaskChats } from '#src/tasks/services/owned-task-chats/owned-task-chats.ts';
+import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 
 const taskChatRoutesPropsSchema = z.object({
   chats: z.custom<OwnedTaskChats>(),

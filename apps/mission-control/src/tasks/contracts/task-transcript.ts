@@ -12,7 +12,9 @@ export const transcriptEntrySchema = z.object({
   seq: z
     .int()
     .min(1)
-    .describe('Orders the entries of one task. Unique within the task.'),
+    .describe(
+      'Orders the entries of one task, owner and bench lines alike. Assigned by Mission Control and unique within the task.',
+    ),
   role: transcriptRoleSchema,
   text: z
     .string()
@@ -34,7 +36,7 @@ export const newTranscriptEntrySchema = z
       .int()
       .min(1)
       .describe(
-        'Numbers the line within the task, after the last line the bench was told of. Sending the same number again changes nothing.',
+        "The bench's own number for the line, unique within the task. Mission Control gives the stored line its place in the transcript, so this number only identifies the line: sending the same number again changes nothing.",
       ),
     role: z
       .enum(['agent', 'tool'])

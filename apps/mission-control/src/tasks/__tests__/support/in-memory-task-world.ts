@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import type {
-  ChatMessage,
-  TranscriptEntry,
-} from '#src/tasks/contracts/task-transcript.ts';
+import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
 import type {
   ResearchThread,
   Task,
@@ -14,7 +11,10 @@ import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
-import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
+import {
+  InMemoryTaskTranscript,
+  type HeldTranscriptLine,
+} from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
@@ -36,7 +36,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
   private readonly settingRows = new Map<string, TaskSettings>();
-  private readonly transcriptRows: TranscriptEntry[] = [];
+  private readonly transcriptRows: HeldTranscriptLine[] = [];
   private readonly messageRows: ChatMessage[] = [];
   private readonly benchOwners: Map<string, string>;
 
@@ -58,6 +58,7 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
+      transcript: this.transcript,
     });
   }
 

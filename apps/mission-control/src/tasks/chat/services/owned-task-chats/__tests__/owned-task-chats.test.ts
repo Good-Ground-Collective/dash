@@ -87,6 +87,39 @@ describe('StoredOwnedTaskChats messages', () => {
   });
 });
 
+describe('StoredOwnedTaskChats messages written while the chat changes state', () => {
+  it('queues a chat again that became resumable after the owner’s message was read but before it was written', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const record = services.world.chatMessages.recordOwnerMessage.bind(
+      services.world.chatMessages,
+    );
+    vi.spyOn(
+      services.world.chatMessages,
+      'recordOwnerMessage',
+    ).mockImplementationOnce(async (props) => {
+      await services.benchQueue.update({
+        benchId: taskIds.deskBench,
+        taskId: task.id,
+        claimId,
+        state: 'resumable',
+      });
+      return record(props);
+    });
+    const announced = services.heard.changes.length;
+
+    await services.said(task.id, 'Back');
+
+    expect(await services.stored(task.id)).toMatchObject({ state: 'queued' });
+    expect(services.heard.changes.slice(announced)).toMatchObject([
+      { taskId: task.id, state: 'resumable' },
+      { taskId: task.id, state: 'queued' },
+    ]);
+    expect(await services.world.chatMessages.pending(task.id)).toMatchObject([
+      { text: 'Back' },
+    ]);
+  });
+});
+
 describe('StoredOwnedTaskChats interrupts', () => {
   it('keeps the request for the bench to take once', async () => {
     const { task, claimId } = await services.chatClaimed();
