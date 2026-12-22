@@ -63,7 +63,8 @@
                 "toolchain_missing",
                 "artifact_refused",
                 "daemon_restarted",
-                "unknown_kind"
+                "unknown_kind",
+                "claude_auth_failed"
               ],
               "maxLength": 64,
               "minLength": 1,

@@ -16,6 +16,12 @@
     "kind": { "const": "task.assigned", "type": "string" },
     "payload": {
       "properties": {
+        "agentId": {
+          "description": "The agent the task runs as. Absent: the task runs with the bench's own credentials.",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
         "claimId": {
           "description": "The fencing token for this claim. Every later bench call for the task sends it.",
           "maxLength": 256,
@@ -185,7 +191,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.1"],
+      "examples": ["1.2"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

@@ -13,6 +13,7 @@ import {
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
+  taskRateLimitStatuses,
   taskSummaryMax,
 } from '#src/messages/task/task-vocabulary.js';
 
@@ -69,6 +70,22 @@ const failure = z.object({
     .string()
     .max(taskFailureMessageMax)
     .describe('What went wrong, redacted by the daemon.'),
+});
+
+const rateLimit = z.object({
+  status: z
+    .enum(taskRateLimitStatuses)
+    .describe(
+      'Whether Claude is still taking requests on the token. `rejected` leaves no headroom until `resetsAt`.',
+    ),
+  utilization: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe('The share of the limit already used, from 0 to 1.'),
+  resetsAt: time.optional().describe('When the limit resets.'),
+  observedAt: time.describe('When the run saw this reading.'),
 });
 
 /** The fields the task messages are built from, each described once. */
@@ -140,6 +157,17 @@ export const taskFields = {
     .optional()
     .describe(
       'Monotonic per task. Mission Control ignores an update older than one it has seen.',
+    ),
+  agentId: z
+    .uuid()
+    .optional()
+    .describe(
+      "The agent the task runs as. Absent: the task runs with the bench's own credentials.",
+    ),
+  rateLimit: rateLimit
+    .optional()
+    .describe(
+      'A reading of the Claude rate limit on the token the run is using. Absent when there is nothing new to report.',
     ),
   outcome: z.enum(knownTaskOutcomes).describe('How the task ended.'),
   failure: failure

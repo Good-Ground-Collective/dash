@@ -22,6 +22,14 @@ export const knownTaskFailureCodes = [
   'artifact_refused',
   'daemon_restarted',
   'unknown_kind',
+  'claude_auth_failed',
+] as const;
+
+/** What Claude says about a token's rate limit. */
+export const taskRateLimitStatuses = [
+  'allowed',
+  'allowed_warning',
+  'rejected',
 ] as const;
 
 /** The longest question, in characters. */
