@@ -11,7 +11,7 @@ type JsonValue = z.infer<ReturnType<typeof z.json>>;
 
 /** Writes the golden JSON files the iOS app's tests decode, in `apps/ios/DashTests/NeedsYou/Fixtures`. A file is whatever Prettier makes of the value with keys sorted at every depth, so the same value always gives the same bytes. */
 export class IosFixtureWriter {
-  static readonly DIRECTORY = fileURLToPath(
+  private static readonly DIRECTORY = fileURLToPath(
     new URL(
       '../../../../../../../apps/ios/DashTests/NeedsYou/Fixtures',
       import.meta.url,
@@ -43,7 +43,7 @@ export class IosFixtureWriter {
     }
   }
 
-  static async render(name: string, value: JsonValue): Promise<string> {
+  private static async render(name: string, value: JsonValue): Promise<string> {
     const file = path.join(IosFixtureWriter.DIRECTORY, `${name}.json`);
     const config = await resolveConfig(file);
 
