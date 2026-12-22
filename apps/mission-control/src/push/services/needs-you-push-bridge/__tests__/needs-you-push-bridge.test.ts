@@ -310,17 +310,18 @@ describe('LiveNeedsYouPushBridge when queueing fails', () => {
   it.each([
     {
       name: 'a push',
-      keys: [adaId, graceId],
+      ids: [adaId, graceId],
       event: (userId: string) =>
         NeedsYouEvents.opened({ userId, data: NeedsYouEvents.needsInput() }),
     },
     {
       name: 'a clear',
-      keys: ['q-1', 'q-2'],
+      ids: ['q-1', 'q-2'],
+      want: ['question:q-1', 'question:q-2'],
       event: (questionId: string) =>
         NeedsYouEvents.questionClosed({ userId: adaId, questionId }),
     },
-  ])('keeps listening after queueing $name fails', async ({ keys, event }) => {
+  ])('keeps listening if $name fails', async ({ ids, want = ids, event }) => {
     const liveEvents = new InProcessLiveEvents();
     const attempts: string[] = [];
     const fail = async (props: { userId: string; key?: string }) => {
@@ -334,10 +335,8 @@ describe('LiveNeedsYouPushBridge when queueing fails', () => {
     });
     bridge.start();
     bridge.release();
-
-    keys.forEach((key) => liveEvents.publish(event(key)));
+    ids.forEach((id) => liveEvents.publish(event(id)));
     await new Promise(setImmediate);
-
-    expect(attempts).toHaveLength(2);
+    expect(attempts).toEqual(want);
   });
 });
