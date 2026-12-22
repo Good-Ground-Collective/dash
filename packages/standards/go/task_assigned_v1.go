@@ -32,8 +32,8 @@ type TaskAssignedV1Payload struct {
 	// The earlier turns of the thread, oldest first.
 	Earlier []TaskAssignedV1PayloadEarlierElem `json:"earlier"`
 
-	// What the task is. Open: `research` today. A daemon refuses a kind it does not
-	// know with `unknown_kind`.
+	// What the task is. Open: `research`, `chat`, or a newer kind. A daemon refuses a
+	// kind it does not know with `unknown_kind`.
 	Kind string `json:"kind"`
 
 	// When the claim lapses unless a bench renews it.
@@ -60,6 +60,10 @@ type TaskAssignedV1Payload struct {
 	// The repository the task works in, as `owner/repo`. Present only for a linked
 	// task whose objective resolves to one.
 	Repository *string `json:"repository,omitempty,omitzero"`
+
+	// The harness session a chat resumes, when an earlier runner for the thread has
+	// exited.
+	ResumeSessionID *string `json:"resumeSessionId,omitempty,omitzero"`
 
 	// The task.
 	TaskID string `json:"taskId"`
@@ -123,11 +127,19 @@ func (j *TaskAssignedV1PayloadEarlierElem) UnmarshalJSON(value []byte) error {
 
 // How long the task and a permission wait may last.
 type TaskAssignedV1PayloadLimits struct {
+	// How long a chat may sit idle, in seconds, before the bench closes its runner.
+	// Absent: the bench default.
+	IdleTimeoutSeconds *int `json:"idleTimeoutSeconds,omitempty,omitzero"`
+
 	// The longest the task may run, in seconds, waiting included.
 	MaxRunSeconds int `json:"maxRunSeconds"`
 
 	// The longest one permission question may wait for the owner, in seconds.
 	PermissionWaitSeconds int `json:"permissionWaitSeconds"`
+
+	// The longest the runner may stay silent, in seconds, before the bench treats it
+	// as stuck. Absent: the bench default.
+	SilenceLimitSeconds *int `json:"silenceLimitSeconds,omitempty,omitzero"`
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -150,6 +162,12 @@ func (j *TaskAssignedV1PayloadLimits) UnmarshalJSON(value []byte) error {
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
 	}
+	if plain.IdleTimeoutSeconds != nil && 9007199254740991 < *plain.IdleTimeoutSeconds {
+		return fmt.Errorf("field %s: must be <= %v", "idleTimeoutSeconds", 9007199254740991)
+	}
+	if plain.IdleTimeoutSeconds != nil && 1 > *plain.IdleTimeoutSeconds {
+		return fmt.Errorf("field %s: must be >= %v", "idleTimeoutSeconds", 1)
+	}
 	if 9007199254740991 < plain.MaxRunSeconds {
 		return fmt.Errorf("field %s: must be <= %v", "maxRunSeconds", 9007199254740991)
 	}
@@ -161,6 +179,12 @@ func (j *TaskAssignedV1PayloadLimits) UnmarshalJSON(value []byte) error {
 	}
 	if 1 > plain.PermissionWaitSeconds {
 		return fmt.Errorf("field %s: must be >= %v", "permissionWaitSeconds", 1)
+	}
+	if plain.SilenceLimitSeconds != nil && 9007199254740991 < *plain.SilenceLimitSeconds {
+		return fmt.Errorf("field %s: must be <= %v", "silenceLimitSeconds", 9007199254740991)
+	}
+	if plain.SilenceLimitSeconds != nil && 1 > *plain.SilenceLimitSeconds {
+		return fmt.Errorf("field %s: must be >= %v", "silenceLimitSeconds", 1)
 	}
 	*j = TaskAssignedV1PayloadLimits(plain)
 	return nil
@@ -300,6 +324,12 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if plain.Repository != nil && utf8.RuneCountInString(string(*plain.Repository)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "repository", 256)
+	}
+	if plain.ResumeSessionID != nil && utf8.RuneCountInString(string(*plain.ResumeSessionID)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "resumeSessionId", 1)
+	}
+	if plain.ResumeSessionID != nil && utf8.RuneCountInString(string(*plain.ResumeSessionID)) > 256 {
+		return fmt.Errorf("field %s length: must be <= %d", "resumeSessionId", 256)
 	}
 	if utf8.RuneCountInString(string(plain.TaskID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "taskId", 1)

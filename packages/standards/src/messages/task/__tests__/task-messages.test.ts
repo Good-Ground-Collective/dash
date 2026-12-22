@@ -159,8 +159,8 @@ describe('task.assigned limits', () => {
     expect(parsed.payload.links).toEqual({ ticket: '#12' });
   });
 
-  it('lists research as the known kind', () => {
-    expect(knownTaskKinds).toEqual(['research']);
+  it('lists research and chat as the known kinds', () => {
+    expect(knownTaskKinds).toEqual(['research', 'chat']);
   });
 });
 

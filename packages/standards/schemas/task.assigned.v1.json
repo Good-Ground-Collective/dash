@@ -51,8 +51,8 @@
           "type": "array"
         },
         "kind": {
-          "description": "What the task is. Open: `research` today. A daemon refuses a kind it does not know with `unknown_kind`.",
-          "examples": ["research"],
+          "description": "What the task is. Open: `research`, `chat`, or a newer kind. A daemon refuses a kind it does not know with `unknown_kind`.",
+          "examples": ["research", "chat"],
           "maxLength": 64,
           "minLength": 1,
           "type": "string"
@@ -66,6 +66,12 @@
         "limits": {
           "description": "How long the task and a permission wait may last.",
           "properties": {
+            "idleTimeoutSeconds": {
+              "description": "How long a chat may sit idle, in seconds, before the bench closes its runner. Absent: the bench default.",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
             "maxRunSeconds": {
               "description": "The longest the task may run, in seconds, waiting included.",
               "maximum": 9007199254740991,
@@ -75,6 +81,12 @@
             "permissionWaitSeconds": {
               "description": "The longest one permission question may wait for the owner, in seconds.",
               "maximum": 960,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "silenceLimitSeconds": {
+              "description": "The longest the runner may stay silent, in seconds, before the bench treats it as stuck. Absent: the bench default.",
+              "maximum": 9007199254740991,
               "minimum": 1,
               "type": "integer"
             }
@@ -137,6 +149,12 @@
           "pattern": "^[^/\\s]+\\/[^/\\s]+$",
           "type": "string"
         },
+        "resumeSessionId": {
+          "description": "The harness session a chat resumes, when an earlier runner for the thread has exited.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
         "taskId": {
           "description": "The task.",
           "maxLength": 256,
@@ -167,7 +185,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.0"],
+      "examples": ["1.1"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

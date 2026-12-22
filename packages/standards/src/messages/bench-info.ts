@@ -10,7 +10,7 @@ const tool = z.object({
 /** What a bench is, sent by its daemon when it starts. */
 export const benchInfo = new MessageDefinition({
   kind: 'bench.info',
-  version: '1.2',
+  version: '1.3',
   payload: z.object({
     hostname: z.string().min(1).max(256).describe("The bench's hostname."),
     os: z
@@ -90,6 +90,12 @@ export const benchInfo = new MessageDefinition({
         node: tool.optional().describe('The Node.js the runner uses.'),
         claude: tool.optional().describe('The Claude Code the runner uses.'),
         git: tool.optional().describe('The git the runner uses.'),
+        chat: z
+          .boolean()
+          .optional()
+          .describe(
+            'Whether the daemon supports chat sessions. Absent from a daemon that predates chat: Mission Control offers it no chat.',
+          ),
       })
       .optional()
       .describe(

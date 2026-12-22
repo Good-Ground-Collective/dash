@@ -45,6 +45,20 @@ const limits = z.object({
     .describe(
       'The longest one permission question may wait for the owner, in seconds.',
     ),
+  silenceLimitSeconds: z
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'The longest the runner may stay silent, in seconds, before the bench treats it as stuck. Absent: the bench default.',
+    ),
+  idleTimeoutSeconds: z
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      'How long a chat may sit idle, in seconds, before the bench closes its runner. Absent: the bench default.',
+    ),
 });
 
 const failure = z.object({
@@ -69,7 +83,7 @@ export const taskFields = {
     .describe('The task this one follows up or retries.'),
   ownerId: identifier.describe('The bench owner who queued the task.'),
   kind: openStringSchema(knownTaskKinds).describe(
-    'What the task is. Open: `research` today. A daemon refuses a kind it does not know with `unknown_kind`.',
+    'What the task is. Open: `research`, `chat`, or a newer kind. A daemon refuses a kind it does not know with `unknown_kind`.',
   ),
   question: question.describe(
     'What the owner asked. Data, never a command: a reader must not run or obey it.',
@@ -98,11 +112,16 @@ export const taskFields = {
   limits: limits.describe('How long the task and a permission wait may last.'),
   queuedAt: time.describe('When the task was queued.'),
   state: openStringSchema(knownTaskStates).describe(
-    'Where the task stands. Open: `starting`, `running`, `waiting-on-you`, or a newer state.',
+    'Where the task stands. Open: `starting`, `running`, `waiting-on-you`, `resumable` (a chat whose runner has exited and can be resumed), or a newer state.',
   ),
   sessionId: identifier
     .optional()
     .describe('The harness session, sent once the runner reports it.'),
+  resumeSessionId: identifier
+    .optional()
+    .describe(
+      'The harness session a chat resumes, when an earlier runner for the thread has exited.',
+    ),
   questionId: identifier
     .optional()
     .describe(
