@@ -177,7 +177,8 @@ struct NeedsYouContractsTests {
         arguments: [
             ("question-closed-answered", NeedsYouQuestionClosed.Closed.Outcome.answered, "terminal"),
             ("question-closed-expired", NeedsYouQuestionClosed.Closed.Outcome.withdrawn, nil),
-        ] as [(String, NeedsYouQuestionClosed.Closed.Outcome, String?)])
+        ] as [(String, NeedsYouQuestionClosed.Closed.Outcome, String?)]
+    )
     func readsAClosedBody(name: String, outcome: NeedsYouQuestionClosed.Closed.Outcome, answeredIn: String?) throws {
         let body = try JSONDecoder().decode(NeedsYouQuestionClosed.self, from: NeedsYouFixtures.data(named: name))
 
