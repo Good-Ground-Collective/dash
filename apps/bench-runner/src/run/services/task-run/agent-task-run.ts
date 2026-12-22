@@ -18,16 +18,16 @@ import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-ch
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
-import { ChatRunLimits } from '#src/run/services/task-run/chat-run-limits.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
 import type { AgentTaskRunProps } from '#src/run/services/task-run/agent-task-run-props.ts';
+import { RunTimeLimit } from '#src/run/services/task-run/run-time-limit.ts';
 import { StdinListener } from '#src/run/services/task-run/stdin-listener.ts';
 import type { TaskRun } from '#src/run/services/task-run/task-run.ts';
 
 export class AgentTaskRun implements TaskRun {
   private readonly props: AgentTaskRunProps;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
-  private readonly limits = new ChatRunLimits();
+  private readonly runTimeLimit = new RunTimeLimit();
   private publishing = false;
   private chat: ChatSession | null = null;
 
@@ -50,12 +50,18 @@ export class AgentTaskRun implements TaskRun {
     });
 
     const abort = new RunAbort();
-    const timeAllowed = this.limits.timeAllowed({ start, now: Date.now() });
+    const timeAllowed = this.runTimeLimit.timeAllowed({
+      start,
+      now: Date.now(),
+    });
     if (timeAllowed !== null) {
       abort.startTimer(timeAllowed);
     }
     this.chat = start.kind === 'chat' ? this.chatSession(start) : null;
-    void new StdinListener(this.props).listen({ abort, chat: this.chat });
+    void new StdinListener({
+      reader: this.props.reader,
+      writer: this.props.writer,
+    }).listen({ abort, chat: this.chat });
 
     const startedAt = Date.now();
     const facts: SessionFacts = { sessionId: undefined, pluginErrors: [] };

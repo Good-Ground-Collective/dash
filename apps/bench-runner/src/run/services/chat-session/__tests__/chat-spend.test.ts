@@ -26,6 +26,15 @@ describe('ChatSpend', () => {
     expect(spend.fields).toEqual({ costUsd: 0.5, numTurns: 5 });
   });
 
+  it('keeps the last known cost when a result carries none', () => {
+    const spend = new ChatSpend();
+
+    spend.record({ costUsd: 0.25, numTurns: 3 });
+    spend.record({ costUsd: undefined, numTurns: 1 });
+
+    expect(spend.fields).toEqual({ costUsd: 0.25, numTurns: 4 });
+  });
+
   it('sums turns across a result that carries no turn count', () => {
     const spend = new ChatSpend();
 

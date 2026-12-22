@@ -11,7 +11,7 @@ export class ChatTurnState {
   private readSinceResult = false;
   private interruptedLast = false;
 
-  /** True while a turn is known to be running. */
+  /** True once the turn's prompt or output was seen; unlike `turnMayBeRunning`, ignores a turn read ahead. */
   get running(): boolean {
     return this.inTurn;
   }
@@ -52,7 +52,7 @@ export class ChatTurnState {
     this.interruptPending = true;
   }
 
-  /** The SDK refused the interrupt. */
+  /** Clears the pending interrupt after the SDK refused it. */
   interruptFailed(): void {
     this.interruptPending = false;
   }

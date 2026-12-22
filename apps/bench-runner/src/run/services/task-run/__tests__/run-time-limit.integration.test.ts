@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ChatRunLimits in a chat run', () => {
+describe('RunTimeLimit in a chat run', () => {
   it('keeps a chat running past timeLimitMs and the deadline, then ends it idle', async () => {
     const { harness } = TaskHarness.create([
       { awaitMessage: true },

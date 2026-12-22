@@ -5,7 +5,7 @@ import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
  * `deadline`. A chat has no limit: the daemon ends it on its silence limit and the runner ends it
  * on its idle timeout.
  */
-export class ChatRunLimits {
+export class RunTimeLimit {
   /** Milliseconds the run may take from `now`, or null when it has no time limit. */
   timeAllowed(props: {
     start: Pick<StartLine, 'kind' | 'timeLimitMs' | 'deadline'>;
