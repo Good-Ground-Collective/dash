@@ -213,7 +213,7 @@ export class MissionControlHttpModules {
   private readonly push = PushModule.on({
     database: this.database,
     liveEvents: this.liveEvents,
-    identity: this.auth.identity,
+    auth: this.auth,
     webOrigin: this.config.webOrigin,
     webPush: this.config.webPush,
   });

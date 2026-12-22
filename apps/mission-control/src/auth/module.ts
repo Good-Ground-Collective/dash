@@ -5,6 +5,10 @@ import {
   type AgentAuthentication,
   ApiKeyAuthentication,
 } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
+import {
+  type DeviceAuthentication,
+  RegistryDeviceAuthentication,
+} from '#src/auth/exposures/device-authentication/device-authentication.ts';
 import { AppearanceEndpoints } from '#src/auth/exposures/appearance-endpoints/appearance-endpoints.ts';
 import {
   DeviceSignInEndpoints,
@@ -19,6 +23,7 @@ import type { AuthStore } from '#src/auth/repositories/auth-store/auth-store.ts'
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import {
   type ApiKeyPrefix,
+  type ApiKeys,
   PluginApiKeys,
 } from '#src/auth/services/api-keys/api-keys.ts';
 import { OwnedBenchPairing } from '#src/auth/services/bench-pairing/bench-pairing.ts';
@@ -45,13 +50,14 @@ import {
 } from '#src/auth/services/service-principals/service-principals.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 
-/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. Phones sign in with a device token minted from a fresh passkey sign-in. Benches pair with a device code a person approves with a fresh passkey sign-in. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
+/** Who is calling: Better Auth under `/api/auth`, with people and service principals in one `user` table. People sign in with passkeys and save their appearance and time zone; service accounts send API keys, which other modules check through `agentAuthentication`. Phones sign in with a device token minted from a fresh passkey sign-in, which other modules check through `deviceAuthentication`. Benches pair with a device code a person approves with a fresh passkey sign-in. The auth handler replaces every body parser, so it and the time zone routes each register in their own scope. */
 export class AuthModule implements HttpModule {
   readonly identity: Identity;
   readonly plugin: FastifyPluginAsyncZod;
   readonly servicePrincipals: ServicePrincipals;
   readonly serviceAccounts: ServiceAccounts;
   readonly agentAuthentication: AgentAuthentication;
+  readonly deviceAuthentication: DeviceAuthentication;
 
   constructor(
     props: {
@@ -81,14 +87,8 @@ export class AuthModule implements HttpModule {
       serviceAccounts: this.serviceAccounts,
       sessionOwner,
     });
-    const benchPairing = new BenchPairingEndpoints({
-      pairing: new OwnedBenchPairing({
-        repository: new BetterAuthBenchPairingRepository(),
-        pairedBenches: new ServiceAccountPairedBenches({
-          servicePrincipals: this.servicePrincipals,
-          apiKeys,
-        }),
-      }),
+    const benchPairing = this.benchPairing({
+      apiKeys,
       sessionOwner,
       webOrigin: props.webOrigin,
       pollIntervalSeconds: props.benchPairingPollSeconds,
@@ -115,8 +115,31 @@ export class AuthModule implements HttpModule {
       identity: this.identity,
       serviceAccounts: this.serviceAccounts,
     });
+    this.deviceAuthentication = new RegistryDeviceAuthentication({
+      registry: props.deviceRegistry ?? { verify: async () => null },
+    });
 
     this.plugin = this.scoped();
+  }
+
+  private benchPairing(props: {
+    apiKeys: ApiKeys;
+    sessionOwner: FreshSessionOwner;
+    webOrigin: string;
+    pollIntervalSeconds: number | undefined;
+  }): BenchPairingEndpoints {
+    return new BenchPairingEndpoints({
+      pairing: new OwnedBenchPairing({
+        repository: new BetterAuthBenchPairingRepository(),
+        pairedBenches: new ServiceAccountPairedBenches({
+          servicePrincipals: this.servicePrincipals,
+          apiKeys: props.apiKeys,
+        }),
+      }),
+      sessionOwner: props.sessionOwner,
+      webOrigin: props.webOrigin,
+      pollIntervalSeconds: props.pollIntervalSeconds,
+    });
   }
 
   private deviceSignIn(props: {
