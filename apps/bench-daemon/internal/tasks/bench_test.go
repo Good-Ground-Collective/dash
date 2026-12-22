@@ -55,6 +55,26 @@ func (l dashLink) ReportTaskResult(ctx context.Context, message standards.TaskRe
 	return l.client.ReportTaskResult(ctx, testBenchID, testKey, message)
 }
 
+func (l dashLink) FetchChatMessages(ctx context.Context, taskID, claimID string) (dash.ChatMessages, error) {
+	return l.client.FetchChatMessages(ctx, testBenchID, testKey, taskID, claimID)
+}
+
+func (l dashLink) AckChatMessages(ctx context.Context, taskID, claimID string, messageIDs []string) error {
+	return l.client.AckChatMessages(ctx, testBenchID, testKey, taskID, claimID, messageIDs)
+}
+
+func (l dashLink) ReportTranscript(ctx context.Context, taskID, claimID string, entries []dash.TranscriptEntry) error {
+	return l.client.ReportTranscript(ctx, testBenchID, testKey, taskID, claimID, entries)
+}
+
+func (l dashLink) ReportDeltas(ctx context.Context, taskID, claimID, text string) error {
+	return l.client.ReportDeltas(ctx, testBenchID, testKey, taskID, claimID, text)
+}
+
+func (l dashLink) FetchTaskImage(ctx context.Context, taskID, claimID, sha256 string) (dash.TaskImage, error) {
+	return l.client.FetchTaskImage(ctx, testBenchID, testKey, taskID, claimID, sha256)
+}
+
 // spyLink watches the calls to Dash, and can offer more than Dash does or
 // change what a claim answers.
 type spyLink struct {
@@ -69,6 +89,8 @@ type spyLink struct {
 	repository *string
 	limits     *standards.TaskAssignedV1PayloadLimits
 	earlier    []standards.TaskAssignedV1PayloadEarlierElem
+
+	chat chatSpy
 
 	waitingUpdateFailures int
 	resultFailures        int
@@ -130,7 +152,11 @@ func (l *spyLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
 	if offerAll == nil {
 		return l.Link.FetchTasks(ctx)
 	}
-	var offers dash.TaskOffers
+	offers, err := l.Link.FetchTasks(ctx)
+	if err != nil {
+		return dash.TaskOffers{}, err
+	}
+	offers.Offers = nil
 	for _, id := range offerAll {
 		offers.Offers = append(offers.Offers, dash.TaskOffer{TaskID: id})
 	}
@@ -334,6 +360,7 @@ func newBench(t *testing.T, behaviour string) *bench {
 			return append(os.Environ(), helperVariable+"=1", outputVariable+"="+b.out, "INHERITED=yes", "PATH=/usr/bin")
 		},
 		PollEvery:      5 * time.Millisecond,
+		MessagePoll:    5 * time.Millisecond,
 		LeaseEvery:     10 * time.Millisecond,
 		CancelGrace:    50 * time.Millisecond,
 		ResultRetry:    5 * time.Millisecond,

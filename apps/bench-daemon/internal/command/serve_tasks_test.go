@@ -32,6 +32,26 @@ while read -r line; do
 done
 `
 
+const chattingScript = `read -r start
+` + readyLine + `
+: > "$MARKER/started"
+while read -r line; do
+  case "$line" in
+    *'"type":"message"'*)
+      id=$(printf '%s' "$line" | sed 's/.*"id":"\([^"]*\)".*/\1/')
+      echo '{"type":"message.ack","id":"'"$id"'"}'
+      echo '{"type":"text.delta","text":"Sure"}'
+      sleep 0.1
+      echo '{"type":"text","text":"Sure thing."}'
+      ;;
+    *'"cancel"'*)
+      echo '{"type":"result","outcome":"cancelled","errors":[],"durationMs":1}'
+      exit 3
+      ;;
+  esac
+done
+`
+
 type shellRunner struct{ script string }
 
 func (r shellRunner) Command(context.Context) (string, string, error) {
@@ -119,6 +139,32 @@ func TestServeRunsTheTasksDashQueues(t *testing.T) {
 	got := taskResults(t, s.server)[0].Payload
 	if got.TaskID != taskID || got.Outcome != standards.TaskResultV1PayloadOutcomeDone || got.Answer == nil || *got.Answer != "ok" {
 		t.Errorf("result = task %q %q answer %v, want task %s done with answer ok", got.TaskID, got.Outcome, got.Answer, taskID)
+	}
+}
+
+func TestServeRelaysAChatsMessagesAndTextThroughTheBenchLink(t *testing.T) {
+	s := serveBench(t, dashtest.Options{})
+	template, where := newTaskBench(t, chattingScript)
+	template.MessagePoll = 10 * time.Millisecond
+	s.daemon.Tasks = template
+	chat := s.server.QueueChat("Hello?")
+
+	s.start(t)
+	where.read(t, "started")
+	message := s.server.SendChatMessage(chat, "Can you help?")
+	waitFor(t, "the chat's text and acknowledgement", func() bool {
+		return len(s.server.ChatTranscript(chat)) == 1 && len(s.server.AckedChatMessages(chat)) == 1 && len(s.server.ChatDeltas(chat)) > 0
+	})
+	s.stop()
+
+	if got := s.server.ChatTranscript(chat)[0]; got.Role != "agent" || got.Text != "Sure thing." || got.Seq != 1 {
+		t.Errorf("transcript line = %+v, want the agent's finished text as line 1", got)
+	}
+	if got := s.server.AckedChatMessages(chat); len(got) != 1 || got[0] != message {
+		t.Errorf("acknowledged messages = %v, want [%s]", got, message)
+	}
+	if got := strings.Join(s.server.ChatDeltas(chat), ""); got != "Sure" {
+		t.Errorf("streamed text = %q, want Sure", got)
 	}
 }
 

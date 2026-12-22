@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
+
 export const benchTasksParamsSchema = z.object({
   benchId: z
     .uuid()
@@ -15,6 +17,11 @@ export const benchTaskParamsSchema = benchTasksParamsSchema.extend({
 export const benchTaskOffersSchema = z.object({
   offers: z.array(z.object({ taskId: z.uuid(), queuedAt: z.iso.datetime() })),
   held: z.array(z.object({ taskId: z.uuid(), claimId: z.uuid() })),
+  chats: z
+    .array(z.object({ taskId: z.uuid(), state: taskStateSchema }))
+    .describe(
+      "Every chat of the bench that has not ended, held or not. A bench that keeps a resumable chat's folder releases it once the chat is no longer listed: the owner closed or cancelled it.",
+    ),
 });
 
 export const benchTaskLeaseBodySchema = z.object({

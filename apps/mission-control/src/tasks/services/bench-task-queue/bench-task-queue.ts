@@ -31,12 +31,12 @@ const leasedBenchTaskQueuePropsSchema = z.object({
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
   announcements: z.custom<TaskAnnouncements>(),
   messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
-  chatTasks: z.custom<Pick<ChatTaskRepository, 'resume'>>(),
+  chatTasks: z.custom<Pick<ChatTaskRepository, 'resume' | 'openForBench'>>(),
   chatSupport: z.custom<BenchChatSupport>(),
 });
 
 export interface BenchTaskQueue {
-  /** What the bench may claim and what it holds. A chat is offered only while the bench's latest `bench.info` reports chat. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
+  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
   offers(props: { benchId: string }): Promise<TaskOffers>;
   /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, or the bench already holds its two tasks. */
   claim(props: {
@@ -65,7 +65,10 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private readonly benchSettings: Pick<TaskBenchSettingsRepository, 'get'>;
   private readonly announcements: TaskAnnouncements;
   private readonly messages: Pick<TaskChatMessageRepository, 'pending'>;
-  private readonly chatTasks: Pick<ChatTaskRepository, 'resume'>;
+  private readonly chatTasks: Pick<
+    ChatTaskRepository,
+    'resume' | 'openForBench'
+  >;
   private readonly chatSupport: BenchChatSupport;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
@@ -98,6 +101,10 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
           ? []
           : [{ taskId: task.id, claimId: task.claimId }],
       ),
+      chats: (await this.chatTasks.openForBench(props.benchId)).map((chat) => ({
+        taskId: chat.id,
+        state: chat.state,
+      })),
     };
   }
 

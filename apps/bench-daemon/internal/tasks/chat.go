@@ -21,8 +21,7 @@ func (t *taskRun) leavesIdle() bool {
 // keepsFolder says whether the task's folder outlives runTask. A chat's does
 // while it waits to be resumed and while the daemon stops, and is removed once
 // the task has failed or its runner is stopped or cancelled. A resumable chat
-// is released only by its expiry: Dash gives the bench no close or cancel
-// signal for it.
+// is released when Dash stops listing it as open, or else by its expiry.
 func (t *taskRun) keepsFolder() bool {
 	return t.isChat() && (t.suspended || t.shutDown)
 }

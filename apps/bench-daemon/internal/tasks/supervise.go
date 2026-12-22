@@ -81,7 +81,7 @@ func (t *taskRun) stop(runner *child, reason string) {
 		return
 	}
 	t.supervisor.say("task %s: stopping the runner (%s)", t.assigned.TaskID, reason)
-	if err := runner.send(cancelLine{Type: "cancel", Reason: reason}); err != nil {
+	if err := runner.sendFirst(cancelLine{Type: "cancel", Reason: reason}); err != nil {
 		t.supervisor.say("task %s: %v", t.assigned.TaskID, err)
 	}
 	t.killTimer = time.NewTimer(t.supervisor.cancelGrace())
@@ -128,6 +128,8 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 		t.idle = &line
 	case resultLine:
 		t.result = &line
+	default:
+		t.relay.note(line)
 	}
 }
 

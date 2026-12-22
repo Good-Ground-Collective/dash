@@ -90,9 +90,13 @@ type Supervisor struct {
 	// when it names none.
 	PermissionWait time.Duration
 
-	// ResultRetry is the time between attempts to deliver a result. Zero means 2
-	// seconds.
+	// ResultRetry is the time between attempts to deliver a result, and a chat's
+	// transcript lines. Zero means 2 seconds.
 	ResultRetry time.Duration
+
+	// MessagePoll is the time between asking Dash for a chat's messages while its
+	// runner lives. Zero means 2 seconds.
+	MessagePoll time.Duration
 
 	// Busy counts the running tasks. Nil means the Supervisor counts its own.
 	Busy *Busy
@@ -125,6 +129,7 @@ func (s *Supervisor) Clone() *Supervisor {
 		CancelGrace:    s.CancelGrace,
 		PermissionWait: s.PermissionWait,
 		ResultRetry:    s.ResultRetry,
+		MessagePoll:    s.MessagePoll,
 		Busy:           s.Busy,
 	}
 }
@@ -172,10 +177,10 @@ func (s *Supervisor) Run(ctx context.Context) {
 
 // pruneWhenDue frees the folders of resumable chats nobody resumed for
 // resumeWindow, at most once in pruneEvery and only after the startup sweep.
-// Dash sends the bench no signal that a resumable chat was closed or cancelled
-// (HeldTask has only a task and a claim id, and cancelRequested comes only on
-// the renewal of a claim the bench holds), so expiry is the only release a
-// resumable chat gets while the daemon runs. A chat being run is left alone.
+// A resumable chat holds no lease, so Dash cannot tell the bench it was closed
+// or cancelled in a renewal; releaseClosedChats does that from the chats Dash
+// lists, and expiry is the release for a Dash that lists none. A chat being run
+// is left alone.
 func (s *Supervisor) pruneWhenDue(ctx context.Context) {
 	if !s.swept {
 		return
@@ -260,13 +265,12 @@ func (s *Supervisor) Reason() string {
 	return s.reason
 }
 
-// poll fetches the offers and claims them while slots are free, starting a
-// runner for each task it claims.
+// poll fetches the offers, releases the folders of chats Dash no longer lists,
+// and claims the offers while slots are free, starting a runner for each task it
+// claims. It asks even when no slot is free, since a closed chat's folder is
+// released whether or not the bench has room, and Dash offers no task to a bench
+// that has none.
 func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
-	if !s.hasFreeSlot() {
-		return nil
-	}
-
 	offers, err := s.Link.FetchTasks(ctx)
 	if err != nil {
 		return err
@@ -274,6 +278,10 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 	if !s.swept {
 		s.sweep(ctx, offers.Held)
 		s.swept = true
+		return nil
+	}
+	s.releaseClosedChats(ctx, offers.Chats)
+	if !s.hasFreeSlot() {
 		return nil
 	}
 
@@ -350,6 +358,10 @@ func (s *Supervisor) limitGrace() time.Duration { return cmp.Or(s.LimitGrace, de
 
 func (s *Supervisor) cancelGrace() time.Duration {
 	return cmp.Or(s.CancelGrace, defaultCancelGrace)
+}
+
+func (s *Supervisor) messagePoll() time.Duration {
+	return cmp.Or(s.MessagePoll, defaultMessagePoll)
 }
 
 func (s *Supervisor) resultRetry() time.Duration {

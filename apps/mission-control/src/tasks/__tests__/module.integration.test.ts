@@ -75,6 +75,36 @@ describe('the bench offers route', () => {
   });
 });
 
+describe('the bench offers route for chats', () => {
+  it('lists a chat that has not ended in every open state, a resumable one too, until it is cancelled', async () => {
+    const { task, claimId } = await harness.chat.claimed({ bench: desk });
+    const running = await harness.offers({ bench: desk });
+
+    await harness.update({
+      bench: desk,
+      taskId: task.id,
+      claimId,
+      payload: { state: 'resumable', sessionId: 'session-1' },
+    });
+    const resumable = await harness.offers({ bench: desk });
+    await harness.world.tasks.cancelQueued({
+      ownerUserId: harness.ownerUserId,
+      taskId: task.id,
+      now: new Date(),
+    });
+    const cancelled = await harness.offers({ bench: desk });
+
+    expect(running.body).toMatchObject({
+      chats: [{ taskId: task.id, state: 'running' }],
+    });
+    expect(resumable.body).toMatchObject({
+      held: [],
+      chats: [{ taskId: task.id, state: 'resumable' }],
+    });
+    expect(cancelled.body).toMatchObject({ chats: [] });
+  });
+});
+
 describe('the bench claim route', () => {
   it('answers a task.assigned envelope under a new claim', async () => {
     const task = await harness.queued({ bench: desk });

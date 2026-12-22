@@ -58,7 +58,7 @@ export class BenchTaskRoutes {
         },
       },
       async (request) => {
-        const { offers, held } = await this.queue.offers({
+        const { offers, held, chats } = await this.queue.offers({
           benchId: AuthorizedBench.idOf({
             authentication: this.authentication,
             request,
@@ -70,6 +70,7 @@ export class BenchTaskRoutes {
             queuedAt: offer.queuedAt.toISOString(),
           })),
           held,
+          chats,
         };
       },
     );

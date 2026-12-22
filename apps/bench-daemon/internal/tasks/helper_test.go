@@ -142,6 +142,31 @@ func runHelper(behaviour string) int {
 		return waitForCancel(stdin, out, taskID)
 	case "stubborn":
 		return stayWithGrandchild(out, taskID)
+	case "converse":
+		return converse(stdin, out, taskID)
+	case "idle-then-converse":
+		if life := countLives(out, taskID) + 1; life == 1 {
+			keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+			line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+			line(`{"type":"idle","sessionId":"session-1"}`)
+			return 0
+		}
+		return converse(stdin, out, taskID)
+	case "idle-on-message-then-converse":
+		if life := countLives(out, taskID) + 1; life == 1 {
+			keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+			return idleOnMessage(stdin, out, taskID)
+		}
+		return converse(stdin, out, taskID)
+	case "answer-then-idle":
+		return conversation(stdin, out, taskID, true)
+	case "flood":
+		return flood()
+	case "converse-after-release":
+		waitForRelease(out, taskID)
+		return converse(stdin, out, taskID)
+	case "answer-then-idle-on-release":
+		return answerThenIdleOnRelease(stdin, out, taskID)
 	}
 	return 0
 }

@@ -229,6 +229,7 @@ func chatLedger(t *testing.T, root string) []tasks.LedgerEntry {
 
 func TestSupervisorKeepsAResumableChatAndItsFolderAcrossARestart(t *testing.T) {
 	b, _, root := scratchBench(t, "done")
+	b.server.HideOpenChats(true)
 	kept := chatEntry(root, "task-kept", "resumable")
 	seedChat(t, root, kept)
 	b.server.QueueTask("Asked after the restart.")
@@ -699,6 +700,7 @@ func TestSupervisorPrunesResumableChatsPastTheResumeWindowWhileItRuns(t *testing
 	var clock atomic.Int64
 	clock.Store(start.UnixNano())
 	b.supervisor.Clock = func() time.Time { return time.Unix(0, clock.Load()).UTC() }
+	b.server.HideOpenChats(true)
 	expired := chatEntry(root, "task-expired", "resumable")
 	expired.UpdatedAt = start.Add(-6 * 24 * time.Hour)
 	younger := chatEntry(root, "task-younger", "resumable")
