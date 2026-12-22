@@ -1,0 +1,66 @@
+name: ios
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: blacksmith-6vcpu-macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: |
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Pick simulator
+        run: |
+          SDK=$(xcodebuild -showsdks -json | jq -r '
+            [.[] | select(.platform == "iphonesimulator") | .sdkVersion] | first // empty')
+          if [ -z "$SDK" ]; then
+            echo "::error::no iphonesimulator SDK in the pinned Xcode"
+            exit 1
+          fi
+          echo "iphonesimulator SDK $SDK"
+          UDID=$(xcrun simctl list -j devices available | jq -r --arg sdk "$SDK" '
+            ($sdk | split(".") | map(tonumber)) as $max
+            | [.devices | to_entries[]
+              | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))
+              | {version: (.key | ltrimstr("com.apple.CoreSimulator.SimRuntime.iOS-") | split("-") | map(tonumber)),
+                 udid: ([.value[] | select(.name | startswith("iPhone"))] | first | .udid)}
+              | select(.udid != null and .version[:2] <= $max)]
+            | sort_by(.version) | last | .udid // empty')
+          if [ -z "$UDID" ]; then
+            echo "::error::no available iPhone simulator on an iOS runtime"
+            exit 1
+          fi
+          echo "Using simulator $UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Build and test
+        run: |
+          xcodebuild test \
+            -project apps/ios/Dash.xcodeproj \
+            -scheme Dash \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO
