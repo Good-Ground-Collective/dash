@@ -55,21 +55,21 @@ final class DashClient {
         do {
             _ = try await sendWithBearer(
                 method: "POST",
-                path: "/api/auth/device-tokens/sign-out",
+                path: DashTransport.signOutPath,
                 body: Data("{}".utf8),
-                endsSessionOnUnauthorized: false
+                signsOutOnUnauthorized: false
             )
         } catch {
             Self.logger.error("Server sign-out failed: \(String(describing: error), privacy: .private)")
         }
-        endSession()
+        signOutLocally()
     }
 
     private func sendWithBearer(
         method: String,
         path: String,
         body: Data?,
-        endsSessionOnUnauthorized: Bool = true
+        signsOutOnUnauthorized: Bool = true
     ) async throws -> Data {
         guard let token = try loadToken() else {
             throw DashClientError.notSignedIn
@@ -85,13 +85,13 @@ final class DashClient {
 
         do {
             return try await DashTransport.send(request, using: session)
-        } catch let error as DashClientError where error.status == 401 && endsSessionOnUnauthorized {
-            endSession()
+        } catch let error as DashClientError where error.status == 401 && signsOutOnUnauthorized {
+            signOutLocally()
             throw error
         }
     }
 
-    private func endSession() {
+    private func signOutLocally() {
         do {
             try deleteToken()
         } catch {

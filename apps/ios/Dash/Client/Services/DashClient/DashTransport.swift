@@ -11,6 +11,9 @@ nonisolated enum DashTransport {
 
     static let webOrigin = "https://dash.doublel.studio"
 
+    /// Where a bearer asks the server to forget its device token.
+    static let signOutPath = "/api/auth/device-tokens/sign-out"
+
     /// Builds a request for `path` under the base URL.
     ///
     /// Bearer calls pass `bearer`; sign-in calls pass `origin`.

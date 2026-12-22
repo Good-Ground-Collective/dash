@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Synchronization
 import Testing
 
@@ -20,7 +21,6 @@ private struct FakePasskeyCeremony: PasskeyCeremony {
     }
 }
 
-@Suite(.serialized)
 struct SignInTests {
     nonisolated private static let optionsJSON = #"{"challenge":"AQID","rpId":"dash.doublel.studio"}"#
     nonisolated private static let mintJSON =
@@ -98,6 +98,41 @@ struct SignInTests {
         try await signIn.run(deviceName: "iPhone")
 
         #expect(try store.loadToken() == "dash_device_fake")
+    }
+
+    @Test(arguments: [200, 500])
+    func revokesTheMintedTokenWhenItCannotBeSaved(signOutStatus: Int) async throws {
+        let server = StubServer { request in
+            if request.path.hasSuffix("generate-authenticate-options") {
+                return .json(Self.optionsJSON)
+            }
+            if request.path.hasSuffix("device-tokens/mint") {
+                return .json(Self.mintJSON)
+            }
+            if request.path.hasSuffix("device-tokens/sign-out") {
+                return .json("{}", status: signOutStatus)
+            }
+            return .json("{}")
+        }
+        let saveFailure = KeychainFailure(status: errSecMissingEntitlement)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: { _ in throw saveFailure },
+            makeSession: server.makeSession
+        )
+
+        await #expect(throws: saveFailure) {
+            try await signIn.run(deviceName: "iPhone")
+        }
+
+        try #require(server.requests.count == 4)
+        let revocation = server.requests[3]
+        #expect(revocation.method == "POST")
+        #expect(revocation.path == "/mc/api/auth/device-tokens/sign-out")
+        #expect(revocation.header("Authorization") == "Bearer dash_device_fake")
+        #expect(revocation.header("Content-Type") == "application/json")
+        #expect(revocation.header("Origin") == nil)
+        #expect(revocation.header("Cookie") == nil)
     }
 
     @Test func retriesOnceWhenTheChallengeIsGone() async throws {
@@ -233,6 +268,7 @@ struct SignInTests {
     }
 
     @Test(arguments: [
+        (1, "Too many attempts. Try again in 1 second."),
         (7, "Too many attempts. Try again in 7 seconds."),
         (nil, "Too many attempts."),
     ])

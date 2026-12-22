@@ -33,4 +33,38 @@ struct SignInStateTests {
         state.readTokenIfUnknown()
         #expect(state.status == .signedIn)
     }
+
+    @Test func aReadThatUnlockingCannotFixIsUnreadable() {
+        let state = SignInState(loadToken: { throw KeychainFailure(status: errSecMissingEntitlement) })
+        #expect(state.status == .unreadable(canSignInAgain: false))
+
+        state.readTokenIfUnknown()
+        #expect(state.status == .unreadable(canSignInAgain: false))
+    }
+
+    @Test(arguments: ["fake-token", nil])
+    func aSuccessfulRetryFollowsTheStoredToken(storedToken: String?) {
+        var isBroken = true
+        let state = SignInState(loadToken: {
+            if isBroken {
+                throw KeychainFailure(status: errSecMissingEntitlement)
+            }
+            return storedToken
+        })
+
+        isBroken = false
+        state.retryReadingToken()
+
+        #expect(state.status == (storedToken == nil ? .signedOut : .signedIn))
+    }
+
+    @Test func aFailedRetryOffersSigningInAgain() {
+        let state = SignInState(loadToken: { throw KeychainFailure(status: errSecMissingEntitlement) })
+
+        state.retryReadingToken()
+        #expect(state.status == .unreadable(canSignInAgain: true))
+
+        state.markSignedOut()
+        #expect(state.status == .signedOut)
+    }
 }

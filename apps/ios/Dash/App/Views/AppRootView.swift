@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Home when a device token is stored, the sign-in screen when not, and a spinner until that is known.
+/// Home when a device token is stored, the sign-in screen when not, a spinner until that is known, and
+/// a way to recover when the token cannot be read.
 struct AppRootView: View {
     let signInState: SignInState
     let client: DashClient
@@ -17,6 +18,12 @@ struct AppRootView: View {
                 SignedInView(client: client)
             case .signedOut:
                 SignInView(signIn: signIn, didSignIn: signInState.markSignedIn)
+            case .unreadable(let canSignInAgain):
+                UnreadableSignInView(
+                    canSignInAgain: canSignInAgain,
+                    retry: signInState.retryReadingToken,
+                    signInAgain: signInState.markSignedOut
+                )
             }
         }
         .onChange(of: scenePhase, initial: true) {

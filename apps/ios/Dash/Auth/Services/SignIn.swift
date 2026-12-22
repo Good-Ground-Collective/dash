@@ -5,6 +5,8 @@ import OSLog
 /// verification and the mint all run on one ephemeral session, because the sign-in cookies live only
 /// there. The session is discarded afterwards, so no cookie outlives the mint.
 final class SignIn {
+    private static let logger = Logger(subsystem: "studio.doublel.dash", category: "sign-in")
+
     private let baseURL: URL
     private let ceremony: any PasskeyCeremony
     private let saveToken: (String) throws -> Void
@@ -59,7 +61,8 @@ final class SignIn {
             return generic
         }
         if let seconds = error.retryAfterSeconds {
-            return String(localized: "Too many attempts. Try again in \(seconds) seconds.")
+            let wait = Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide))
+            return String(localized: "Too many attempts. Try again in \(wait).")
         }
         return String(localized: "Too many attempts.")
     }
@@ -95,7 +98,35 @@ final class SignIn {
         )
         let minted = try DashTransport.decode(MintResponse.self, from: mintData)
 
-        try saveToken(minted.token)
+        try await saveOrRevoke(minted.token, using: session)
+    }
+
+    /// Stores the minted token. A token this phone cannot keep is revoked, so the server is not left
+    /// with a device that nothing holds.
+    private func saveOrRevoke(_ token: String, using session: URLSession) async throws {
+        do {
+            try saveToken(token)
+        } catch {
+            await revoke(token, using: session)
+            throw error
+        }
+    }
+
+    private func revoke(_ token: String, using session: URLSession) async {
+        let request = DashTransport.makeRequest(
+            baseURL: baseURL,
+            method: "POST",
+            path: DashTransport.signOutPath,
+            body: Data("{}".utf8),
+            bearer: token
+        )
+        do {
+            _ = try await DashTransport.send(request, using: session)
+        } catch {
+            Self.logger.error(
+                "Revoking the unsaved device token failed: \(String(describing: error), privacy: .private)"
+            )
+        }
     }
 
     private func cookieRequest(method: String, path: String, body: Data?) -> URLRequest {

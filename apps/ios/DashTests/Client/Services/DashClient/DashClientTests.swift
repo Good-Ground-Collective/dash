@@ -3,7 +3,6 @@ import Testing
 
 @testable import Dash
 
-@Suite(.serialized)
 struct DashClientTests {
     private struct Pong: Decodable, Equatable { let ok: Bool }
     private struct Ping: Encodable { let n: Int }
