@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "closed": {
+      "additionalProperties": false,
+      "description": "The `answers` are the winning answers, present when the question was answered and they are known.",
+      "properties": {
+        "answeredIn": {
+          "anyOf": [
+            { "enum": ["dash", "terminal"], "type": "string" },
+            { "type": "null" }
+          ],
+          "description": "`null` when Dash cancelled the question, which was answered nowhere."
+        },
+        "answers": {
+          "description": "One entry per question, in order. Empty unless `outcome` is `answered`; consumers check this. An entry with `selected: []` and no `other` is a skipped question, valid and kept so the list stays one entry per question; consumers accept it.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "other": {
+                "description": "Free text typed instead of, or beside, the labels.",
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "question": {
+                "description": "The question text this entry answers.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "selected": {
+                "description": "The labels chosen. Each must match a label the question offered; consumers check this.",
+                "items": { "maxLength": 200, "minLength": 1, "type": "string" },
+                "maxItems": 4,
+                "type": "array"
+              }
+            },
+            "required": ["question", "selected"],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "type": "array"
+        },
+        "outcome": {
+          "enum": ["answered", "withdrawn", "cancelled"],
+          "type": "string"
+        }
+      },
+      "required": ["outcome", "answeredIn"],
+      "type": "object"
+    },
+    "code": { "const": "QUESTION_CLOSED", "type": "string" },
+    "error": { "type": "string" },
+    "message": { "type": "string" },
+    "statusCode": { "const": 409, "type": "number" }
+  },
+  "required": ["statusCode", "code", "error", "message", "closed"],
+  "type": "object"
+}

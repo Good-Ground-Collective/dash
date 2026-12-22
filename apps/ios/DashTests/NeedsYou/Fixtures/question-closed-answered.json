@@ -1,0 +1,11 @@
+{
+  "closed": {
+    "answeredIn": "terminal",
+    "answers": [{ "question": "Which layout?", "selected": ["Table"] }],
+    "outcome": "answered"
+  },
+  "code": "QUESTION_CLOSED",
+  "error": "Conflict",
+  "message": "This question is no longer open to an answer.",
+  "statusCode": 409
+}

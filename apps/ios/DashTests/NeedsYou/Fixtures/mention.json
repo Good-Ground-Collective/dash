@@ -1,0 +1,15 @@
+{
+  "id": "b0000000-0000-4000-8000-000000000002",
+  "kind": "mention",
+  "mention": {
+    "author": "Grace Example",
+    "excerpt": "Could you review the cart change before Friday?",
+    "externalId": "IC_kwDOExample1",
+    "provider": "github",
+    "subject": "acme-widgets/storefront#3 Fix the cart",
+    "urgency": 3,
+    "url": "https://github.com/acme-widgets/storefront/issues/3#issuecomment-1"
+  },
+  "openedAt": "2026-11-27T03:45:00.000-05:00",
+  "resolvedAt": null
+}
