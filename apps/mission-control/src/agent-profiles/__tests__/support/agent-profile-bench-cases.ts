@@ -24,6 +24,24 @@ export class AgentProfileBenchCases {
     AgentProfileBenchCases.replaces(stores);
     AgentProfileBenchCases.refusesWhatIsNotTheOwners(stores);
     AgentProfileBenchCases.followsARemovedBench(stores);
+    AgentProfileBenchCases.hidesABenchTurnedService(stores);
+  }
+
+  /** A profile of Ada's, two benches of hers and one of Grace's. */
+  static async arrange({ profiles, principals }: AgentProfileBenchStores) {
+    const profile = await profiles.create(AgentProfileFixtures.adas('Scout'));
+    const bench = async (ownerUserId: string, name: string) =>
+      (
+        await principals.create(
+          AgentProfileFixtures.bench({ ownerUserId, name }),
+        )
+      ).id;
+    return {
+      agentProfileId: profile.id,
+      forge: await bench(ada, 'Forge'),
+      anvil: await bench(ada, 'Anvil'),
+      graces: await bench(grace, 'Loom'),
+    };
   }
 
   private static replaces(stores: () => AgentProfileBenchStores): void {
@@ -116,23 +134,37 @@ export class AgentProfileBenchCases {
     });
   }
 
-  /** A profile of Ada's, two benches of hers and one of Grace's. */
-  private static async arrange({
-    profiles,
-    principals,
-  }: AgentProfileBenchStores) {
-    const profile = await profiles.create(AgentProfileFixtures.adas('Scout'));
-    const bench = async (ownerUserId: string, name: string) =>
-      (
-        await principals.create(
-          AgentProfileFixtures.bench({ ownerUserId, name }),
-        )
-      ).id;
-    return {
-      agentProfileId: profile.id,
-      forge: await bench(ada, 'Forge'),
-      anvil: await bench(ada, 'Anvil'),
-      graces: await bench(grace, 'Loom'),
-    };
+  private static hidesABenchTurnedService(
+    stores: () => AgentProfileBenchStores,
+  ): void {
+    it('hides a bench turned into a service, leaving no default when it was the default', async () => {
+      const { assignments, principals } = stores();
+      const { agentProfileId, forge, anvil } =
+        await AgentProfileBenchCases.arrange(stores());
+      await assignments.replace({
+        ownerUserId: ada,
+        agentProfileId,
+        benchIds: [forge, anvil],
+        defaultBenchId: forge,
+      });
+
+      await principals.update({
+        id: forge,
+        change: {
+          name: 'Forge',
+          description: '',
+          hue: 'neutral',
+          scopes: ['artifact:render'],
+          benchId: null,
+        },
+      });
+
+      const listed = await assignments.listFor({
+        agentProfileIds: [agentProfileId],
+      });
+      expect(listed.get(agentProfileId)).toEqual([
+        { benchId: anvil, benchName: 'Anvil', isDefault: false },
+      ]);
+    });
   }
 }
