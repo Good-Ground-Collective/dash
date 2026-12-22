@@ -11,7 +11,7 @@ import { webUrlSchema } from '#lib/api/web-url/web-url-schema.ts';
 import {
   type DeviceToken,
   deviceTokenListSchema,
-} from '#lib/api/device-tokens/device-token-contracts.ts';
+} from '#lib/api/device-registry/device-token-contracts.ts';
 import {
   type ServiceAccount,
   serviceAccountListSchema,

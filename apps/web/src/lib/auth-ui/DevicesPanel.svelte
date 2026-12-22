@@ -2,59 +2,35 @@
   import '#lib/auth-ui/auth-form.css';
   import { invalidateAll } from '$app/navigation';
   import { API_BASE_URL } from '$app/env/public';
-  import type { DeviceToken } from '#lib/api/device-tokens/device-token-contracts.ts';
-  import { HttpDeviceTokens } from '#lib/api/device-tokens/device-tokens.ts';
-  import { MissionControlError } from '#lib/api/mission-control-error.ts';
+  import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
+  import { HttpDeviceRevocation } from '#lib/api/device-registry/device-revocation.ts';
+  import { FreshSessionChangeSvelte } from '#lib/auth/fresh-session-change.svelte.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
-  import { passkeyWording } from '#lib/auth/passkey-wording.ts';
   import { deviceWording as wording } from '#lib/devices/device-wording.ts';
-  import ConfirmDialog from '#lib/service-accounts-ui/ConfirmDialog.svelte';
+  import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
 
   let { devices: listed }: { devices: DeviceToken[] | null } = $props();
 
-  const deviceTokens = HttpDeviceTokens.inBrowser({ baseUrl: API_BASE_URL });
+  const deviceRevocation = HttpDeviceRevocation.inBrowser({
+    baseUrl: API_BASE_URL,
+  });
   const auth = HttpPasskeyAuth.inBrowser({ baseUrl: API_BASE_URL });
 
-  let busy = $state(false);
-  let error = $state<string | null>(null);
-  let pending = $state<(() => Promise<void>) | null>(null);
   let now = $state(new Date());
 
   let devices: DeviceToken[] = $derived(listed ?? []);
 
-  /** Runs a change. A stale session parks it for `confirmAndRetry`. */
-  const change = async (action: () => Promise<void>): Promise<void> => {
-    busy = true;
-    error = null;
-    try {
-      await action();
-      pending = null;
-      now = new Date();
-      await invalidateAll();
-    } catch (cause) {
-      if (
-        cause instanceof MissionControlError &&
-        cause.code === 'SESSION_NOT_FRESH'
-      ) {
-        pending = action;
-      } else if (passkeyWording.isCancellation(cause)) {
-        pending = null;
-      } else {
-        error = wording.explain(cause);
-      }
-    } finally {
-      busy = false;
-    }
+  const refresh = async (): Promise<void> => {
+    now = new Date();
+    await invalidateAll();
   };
 
-  const confirmAndRetry = async (): Promise<void> => {
-    const retry = pending;
-    if (retry === null) return;
-    await change(async () => {
-      await auth.signIn({ autofill: false });
-      await retry();
-    });
-  };
+  const change = new FreshSessionChangeSvelte({
+    auth,
+    explain: (cause) => wording.explain(cause),
+    onChanged: refresh,
+    onDeviceNotFound: refresh,
+  });
 </script>
 
 <section class="panel" id="devices" aria-labelledby="devices-title">
@@ -66,19 +42,23 @@
     </p>
   </header>
 
-  {#if pending}
+  {#if change.pending}
     <div class="auth-notice reauth" role="alert">
       <span>
         Confirm it’s you. Revoking a device needs a sign-in from the last 15
         minutes.
       </span>
-      <button class="auth-button" disabled={busy} onclick={confirmAndRetry}>
+      <button
+        class="auth-button"
+        disabled={change.busy}
+        onclick={() => change.confirmAndRetry()}
+      >
         Confirm with a passkey
       </button>
     </div>
   {/if}
-  {#if error}
-    <p class="auth-error" role="alert">{error}</p>
+  {#if change.error}
+    <p class="auth-error" role="alert">{change.error}</p>
   {/if}
 
   {#if listed === null}
@@ -104,9 +84,11 @@
             title={`Revoke “${wording.label(device)}”?`}
             description="It will be signed out of Dash and can’t sign back in until you add it again."
             confirmLabel="Revoke device"
-            disabled={busy}
+            disabled={change.busy}
             onConfirm={() =>
-              change(() => deviceTokens.revoke({ deviceId: device.id }))}
+              change.run(() =>
+                deviceRevocation.revoke({ deviceId: device.id }),
+              )}
           />
         </li>
       {/each}

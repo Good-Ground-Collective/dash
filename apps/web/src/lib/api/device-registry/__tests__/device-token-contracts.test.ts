@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviceTokenListSchema } from '#lib/api/device-tokens/device-token-contracts.ts';
+import { deviceTokenListSchema } from '#lib/api/device-registry/device-token-contracts.ts';
 
 describe('deviceTokenListSchema', () => {
   it('reads a device that was never used and ignores the token start', () => {

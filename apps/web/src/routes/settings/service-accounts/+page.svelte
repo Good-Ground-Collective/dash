@@ -12,7 +12,7 @@
   import { HttpServiceAccounts } from '#lib/api/service-accounts.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
   import { passkeyWording } from '#lib/auth/passkey-wording.ts';
-  import ConfirmDialog from '#lib/service-accounts-ui/ConfirmDialog.svelte';
+  import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
   import EditServiceAccountDialog from '#lib/service-accounts-ui/EditServiceAccountDialog.svelte';
   import CreateServiceAccountDialog from '#lib/service-accounts-ui/CreateServiceAccountDialog.svelte';
   import KeyRevealDialog from '#lib/service-accounts-ui/KeyRevealDialog.svelte';

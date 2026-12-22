@@ -12,6 +12,7 @@ let missionControl = '';
 interface Seed {
   devices?: { name: string; platform: string; lastUsedAt: string | null }[];
   listFails?: boolean;
+  remove?: string;
 }
 
 class Seeding {
@@ -21,6 +22,10 @@ class Seeding {
       { data: body },
     );
     expect(response.ok()).toBe(true);
+  }
+
+  static async remove(name: string): Promise<void> {
+    await Seeding.seed({ remove: name });
   }
 
   static async standard(): Promise<void> {
@@ -78,7 +83,7 @@ test('the Devices panel lists each phone below Passkeys', async () => {
   const rows = devices.getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Ada’s iPhone');
-  await expect(rows.nth(0)).toContainText('iPhone');
+  await expect(rows.nth(0).locator('.detail').first()).toHaveText('iPhone');
   await expect(rows.nth(0)).toContainText(/Added Nov 1, 2026/u);
   await expect(rows.nth(0)).toContainText('Used yesterday');
   await expect(rows.nth(1)).toContainText('Spare phone');
@@ -166,6 +171,32 @@ test('a stale session confirms with a passkey, then revokes the device', async (
   await expect(
     page.getByRole('button', { name: 'Confirm with a passkey' }),
   ).toBeHidden();
+});
+
+test('a device revoked elsewhere reads as already signed out', async () => {
+  await Seeding.seed({
+    devices: [{ name: 'Old tablet', platform: 'ios', lastUsedAt: null }],
+  });
+  await page.goto('/settings/security');
+  await page.request.post(`${missionControl}/api/auth/__stub/age-session`);
+
+  await page.getByRole('button', { name: 'Revoke Old tablet' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Revoke “Old tablet”?' })
+    .getByRole('button', { name: 'Revoke device' })
+    .click();
+  const confirm = page.getByRole('button', { name: 'Confirm with a passkey' });
+  await expect(confirm).toBeVisible();
+  await Seeding.remove('Old tablet');
+  await confirm.click();
+
+  await expect(
+    page.getByText('That device is already signed out.'),
+  ).toBeVisible();
+  await expect(confirm).toBeHidden();
+  await expect(
+    page.getByRole('list', { name: 'Your devices' }).getByText('Old tablet'),
+  ).toHaveCount(0);
 });
 
 test('when Mission Control can’t list devices the page still renders', async () => {

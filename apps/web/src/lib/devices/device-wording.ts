@@ -1,33 +1,19 @@
-import type { DeviceToken } from '#lib/api/device-tokens/device-token-contracts.ts';
-import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
+import { LastUsedWording } from '#lib/wording/last-used-wording.ts';
 
 const platformLabels: ReadonlyMap<string, string> = new Map([
   ['ios', 'iPhone'],
 ]);
 
-const messages: ReadonlyMap<string, string> = new Map([
-  [
-    'SESSION_NOT_FRESH',
-    'Confirm it’s you with a passkey to change your devices.',
-  ],
-  ['DEVICE_NOT_FOUND', 'That device is already signed out.'],
-]);
-
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
+const lastUsed = new LastUsedWording({
+  messages: new Map([
+    [
+      'SESSION_NOT_FRESH',
+      'Confirm it’s you with a passkey to change your devices.',
+    ],
+    ['DEVICE_NOT_FOUND', 'That device is already signed out.'],
+  ]),
 });
-
-const relativeFormat = new Intl.RelativeTimeFormat('en-US', {
-  numeric: 'auto',
-});
-
-const units: readonly { unit: Intl.RelativeTimeFormatUnit; seconds: number }[] =
-  [
-    { unit: 'day', seconds: 86_400 },
-    { unit: 'hour', seconds: 3600 },
-    { unit: 'minute', seconds: 60 },
-  ];
 
 /** What the Devices panel says about a person's signed-in phones and its errors. */
 export interface DeviceWording {
@@ -55,28 +41,15 @@ export class EnglishDeviceWording implements DeviceWording {
   }
 
   added(device: DeviceToken): string {
-    return `Added ${dateFormat.format(device.createdAt)}`;
+    return `Added ${lastUsed.date(device.createdAt)}`;
   }
 
   used(lastUsedAt: Date | null, now: Date): string {
-    if (lastUsedAt === null) return 'Never used';
-    const seconds = Math.round((lastUsedAt.getTime() - now.getTime()) / 1000);
-    if (Math.abs(seconds) < 60) return 'Used just now';
-    const scale = units.find(
-      (candidate) => Math.abs(seconds) >= candidate.seconds,
-    );
-    const unit = scale ?? { unit: 'minute', seconds: 60 };
-    if (unit.unit === 'day' && Math.abs(seconds) >= 30 * 86_400) {
-      return `Last used ${dateFormat.format(lastUsedAt)}`;
-    }
-    return `Used ${relativeFormat.format(Math.round(seconds / unit.seconds), unit.unit)}`;
+    return lastUsed.used(lastUsedAt, now);
   }
 
   explain(cause: unknown): string {
-    if (!(cause instanceof MissionControlError)) {
-      return 'Something went wrong. Try again.';
-    }
-    return messages.get(cause.code) ?? cause.message;
+    return lastUsed.explain(cause);
   }
 }
 

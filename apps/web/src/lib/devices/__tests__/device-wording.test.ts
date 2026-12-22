@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DeviceToken } from '#lib/api/device-tokens/device-token-contracts.ts';
+import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { deviceWording } from '#lib/devices/device-wording.ts';
 
@@ -49,6 +49,12 @@ describe('DeviceWording', () => {
     expect(deviceWording.used(minutesAgo(60 * 24 * 90), now)).toBe(
       'Last used Aug 28, 2026',
     );
+  });
+
+  it('says a use ahead of now was just now', () => {
+    const fiveMinutesAhead = new Date(now.getTime() + 5 * 60_000);
+
+    expect(deviceWording.used(fiveMinutesAhead, now)).toBe('Used just now');
   });
 
   it('explains known codes and passes others through', () => {

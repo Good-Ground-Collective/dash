@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HttpDeviceTokens } from '#lib/api/device-tokens/device-tokens.ts';
+import { HttpDeviceRevocation } from '#lib/api/device-registry/device-revocation.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 
 const baseUrl = 'https://api.example.test';
@@ -18,12 +18,15 @@ class RecordingFetch {
   };
 }
 
-describe('HttpDeviceTokens', () => {
+describe('HttpDeviceRevocation', () => {
   it('revokes a device with credentials and the device id', async () => {
     const recorder = new RecordingFetch({
       response: () => Response.json({ success: true }),
     });
-    const devices = new HttpDeviceTokens({ baseUrl, fetch: recorder.fetch });
+    const devices = new HttpDeviceRevocation({
+      baseUrl,
+      fetch: recorder.fetch,
+    });
 
     await devices.revoke({ deviceId: 'd1' });
 
@@ -44,7 +47,10 @@ describe('HttpDeviceTokens', () => {
     const recorder = new RecordingFetch({
       response: () => Response.json({ code, message: code }, { status }),
     });
-    const devices = new HttpDeviceTokens({ baseUrl, fetch: recorder.fetch });
+    const devices = new HttpDeviceRevocation({
+      baseUrl,
+      fetch: recorder.fetch,
+    });
 
     const failure = await devices.revoke({ deviceId: 'd1' }).catch((e) => e);
 

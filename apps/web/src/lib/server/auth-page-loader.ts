@@ -12,7 +12,7 @@ import {
   viewerSchema,
 } from '#lib/api/mission-control.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
-import type { DeviceToken } from '#lib/api/device-tokens/device-token-contracts.ts';
+import type { DeviceToken } from '#lib/api/device-registry/device-token-contracts.ts';
 import type { ServiceAccount } from '#lib/api/service-account-contracts.ts';
 
 export const authPageLoaderPropsSchema = z.object({
@@ -42,12 +42,6 @@ export interface SignInPageData {
   setupOpen: boolean;
   /** A path on this site to open once signed in. */
   returnTo: string;
-}
-
-export interface SettingsPageData {
-  viewer: Viewer;
-  /** `null` when Mission Control couldn't list them. */
-  passkeys: Passkey[] | null;
 }
 
 export interface SecurityPageData {
@@ -89,7 +83,6 @@ export interface AuthPageLoader {
   ) => Promise<SecondPasskeyPageData>;
   /** `/pair`, for a signed-in person approving a bench that asked to pair. */
   readonly pair: (event: AddressedPageLoadEvent) => Promise<PairPageData>;
-  readonly settings: (event: AuthPageLoadEvent) => Promise<SettingsPageData>;
   /** `/settings/security`: the passkeys and the phones signed in. */
   readonly security: (event: AuthPageLoadEvent) => Promise<SecurityPageData>;
   readonly serviceAccounts: (
@@ -160,14 +153,6 @@ export class MissionControlAuthPageLoader implements AuthPageLoader {
       );
       return { pairedBenchIds: [] };
     }
-  };
-
-  readonly settings = async (
-    event: AuthPageLoadEvent,
-  ): Promise<SettingsPageData> => {
-    const viewer = await this.viewer(event);
-    if (viewer === null) redirect(303, '/sign-in');
-    return { viewer, passkeys: await this.passkeys(event) };
   };
 
   readonly security = async (

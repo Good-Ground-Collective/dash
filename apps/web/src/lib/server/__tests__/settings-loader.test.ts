@@ -78,27 +78,6 @@ describe('MissionControlSettingsLoader', () => {
     });
   });
 
-  it('loads only the passkeys for the passkeys section', async () => {
-    const fetched: string[] = [];
-    const event = Visit.of({
-      '/api/auth/passkey/list-user-passkeys': () => {
-        fetched.push('passkeys');
-        return Response.json([]);
-      },
-      '/integrations/github/feed': () => {
-        fetched.push('feed');
-        return Response.json(feed);
-      },
-      '/briefings': () => {
-        fetched.push('briefings');
-        return Response.json(briefings);
-      },
-    });
-
-    await expect(loader.passkeys(event)).resolves.toEqual({ passkeys: [] });
-    expect(fetched).toEqual(['passkeys']);
-  });
-
   it('loads the GitHub feed for the connections section', async () => {
     const event = Visit.of({
       '/integrations/github/feed': () => Response.json(feed),
@@ -250,7 +229,6 @@ describe('MissionControlSettingsLoader briefing and sign-in', () => {
   it.each([
     'index',
     'viewer',
-    'passkeys',
     'security',
     'github',
     'watchedChecks',
