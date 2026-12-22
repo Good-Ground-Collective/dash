@@ -7,7 +7,10 @@ import {
   expect,
   inject,
   it,
+  vi,
 } from 'vitest';
+
+import { DBOS } from '@dbos-inc/dbos-sdk';
 
 import {
   NeedsYouEvents,
@@ -81,6 +84,7 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('never lists an iPhone when APNs is not configured', async () => {
+      const warn = vi.spyOn(DBOS.logger, 'warn');
       await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
       await fixture.registerApns({
         userId: fixture.owner,
@@ -89,7 +93,13 @@ describe.skipIf(databaseUrl === null)(
 
       await fixture.openQuestion('Ship it?');
       await fixture.untilPushed(1);
+      await fixture.untilSettled();
 
+      const warnings = warn.mock.calls.map(([message]) => String(message));
+      warn.mockRestore();
+      expect(warnings).not.toContainEqual(
+        expect.stringContaining('APNs is not configured'),
+      );
       expect(fixture.apnsSender.attempts).toEqual([]);
       expect(fixture.apnsRegistrations.rows).toHaveLength(1);
     });

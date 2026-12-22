@@ -190,7 +190,7 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
       return await DBOS.runStep(async () => {
         if (this.webPushSender === null) {
           DBOS.logger.warn(
-            `Push to subscription ${target.id} skipped: Web Push is not configured`,
+            `Push to ${target.kind} target ${target.id} skipped: Web Push is not configured`,
           );
           return 'skipped';
         }
