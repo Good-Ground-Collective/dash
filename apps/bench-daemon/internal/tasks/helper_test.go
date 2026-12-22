@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -15,6 +17,7 @@ const (
 	helperVariable = "BENCH_TASKS_HELPER"
 	outputVariable = "BENCH_TASKS_OUT"
 	launchPrefix   = "launch-"
+	readyFile      = "ready.txt"
 )
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -25,6 +28,16 @@ func runHelper(behaviour string) int {
 	if behaviour == "sleep" {
 		time.Sleep(time.Hour)
 		return 0
+	}
+
+	if behaviour == "ignore-term" {
+		signal.Ignore(syscall.SIGTERM)
+		keep(os.Getenv(outputVariable), readyFile, "")
+		time.Sleep(time.Hour)
+		return 0
+	}
+	if behaviour == "leave-group" {
+		return leaveGroupBehind(os.Getenv(outputVariable))
 	}
 
 	out := os.Getenv(outputVariable)
@@ -119,6 +132,17 @@ func stayWithGrandchild(out, taskID string) int {
 	}
 	keep(out, "grandchild-"+taskID+".pid", fmt.Sprint(grandchild.Process.Pid))
 	time.Sleep(time.Hour)
+	return 0
+}
+
+// leaveGroupBehind starts a process in the group it leads, then ends, so the
+// group stays after the process that led it is gone.
+func leaveGroupBehind(out string) int {
+	grandchild := exec.Command(os.Args[0], "sleep")
+	if err := grandchild.Start(); err != nil {
+		return 2
+	}
+	keep(out, readyFile, "")
 	return 0
 }
 

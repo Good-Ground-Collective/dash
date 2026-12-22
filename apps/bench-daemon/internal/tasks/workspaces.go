@@ -21,6 +21,13 @@ type Workspaces interface {
 	// Release cleans up the task's folder. A folder it could not clean up is
 	// an error.
 	Release(ctx context.Context, taskID string) error
+	// Started records the runner now working in the task's folder, so a later
+	// run of the daemon can stop it if this one dies first.
+	Started(ctx context.Context, taskID string, runner RunnerProcess) error
+	// ReleaseAll cleans up every folder an earlier run of the daemon left,
+	// stopping the runners it left working in them first. A folder it could not
+	// clean up is an error, and stays remembered.
+	ReleaseAll(ctx context.Context) error
 }
 
 // TempWorkspaces gives each task an empty folder under Root and removes it on
@@ -63,4 +70,24 @@ func (w *TempWorkspaces) Release(_ context.Context, taskID string) error {
 		return fmt.Errorf("remove the folder for task %s: %w", taskID, err)
 	}
 	return nil
+}
+
+// Started does nothing: the folders are not remembered across runs of the
+// daemon, so there is nothing for a later run to stop.
+func (w *TempWorkspaces) Started(context.Context, string, RunnerProcess) error { return nil }
+
+// ReleaseAll removes every folder Prepare made that Release has not.
+func (w *TempWorkspaces) ReleaseAll(context.Context) error {
+	w.mu.Lock()
+	dirs := w.dirs
+	w.dirs = nil
+	w.mu.Unlock()
+
+	var failures []error
+	for taskID, dir := range dirs {
+		if err := os.RemoveAll(dir); err != nil {
+			failures = append(failures, fmt.Errorf("remove the folder for task %s: %w", taskID, err))
+		}
+	}
+	return errors.Join(failures...)
 }

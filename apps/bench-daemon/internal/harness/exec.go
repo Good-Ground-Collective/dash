@@ -120,6 +120,30 @@ func (r ExecRunner) Output(ctx context.Context, program string, args ...string) 
 	return printed.buffer.Bytes(), nil
 }
 
+// Capture runs program with args in the daemon's environment with env added
+// to it, and answers what it printed on standard output, up to a megabyte, and
+// what it printed on standard error, up to the same limit as Run. A program
+// that fails answers its error and what it printed on standard error.
+func (r ExecRunner) Capture(ctx context.Context, env []string, program string, args ...string) (stdout, stderr []byte, err error) {
+	path, err := lookup(program, r.searchDirs())
+	if err != nil {
+		return nil, nil, err
+	}
+
+	command := exec.CommandContext(ctx, path, args...)
+	command.Env = append(r.Environ(), env...)
+
+	out := limitedBuffer{limit: maxListingBytes}
+	errs := limitedBuffer{}
+	command.Stdout = &out
+	command.Stderr = &errs
+	command.WaitDelay = killedProgramGrace
+	if err := command.Run(); err != nil {
+		return nil, errs.buffer.Bytes(), fmt.Errorf("run %s: %w", program, err)
+	}
+	return out.buffer.Bytes(), errs.buffer.Bytes(), nil
+}
+
 // Environ is the environment a program runs in: the daemon's own, with PATH
 // widened to every directory the runner searches.
 func (r ExecRunner) Environ() []string {

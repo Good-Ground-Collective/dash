@@ -8,6 +8,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/selfupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 )
 
 // ErrNoUpdater means this build was not given a way to update itself.
@@ -45,7 +46,8 @@ func (d *Daemon) updatesItself() bool {
 // updates itself. Once a new binary is in place the watch stops Serve through
 // the same context cancellation a SIGTERM causes, so heartbeat cursors and the
 // metrics backlog are saved, and `run` exits cleanly for the service manager to
-// start the new version.
+// start the new version. The stop, and the restart a harness update asks for,
+// wait for running tasks to end, for at most the Daemon's RestartWait.
 func (d *Daemon) serveWithUpdates(ctx context.Context) error {
 	if !d.runsAsService() {
 		return d.Serve(ctx)
@@ -60,13 +62,14 @@ func (d *Daemon) serveWithUpdates(ctx context.Context) error {
 	served := *d
 	served.Out = out
 	served.Updater = &updater
-	served.restart = stop
+	served.taskBusy = &tasks.Busy{}
+	served.restart = func() { served.stopWhenIdle(running, stop) }
 
 	var watching sync.WaitGroup
 	if d.updatesItself() {
 		watching.Go(func() {
 			if updater.Watch(running) {
-				stop()
+				served.stopWhenIdle(running, stop)
 			}
 		})
 	}

@@ -150,7 +150,10 @@ func (c *child) writeLines() {
 	}
 }
 
-// kill kills the runner and everything it started.
+func (c *child) pid() int { return c.cmd.Process.Pid }
+
+// kill ends the runner's process group and cancels the context it runs under.
+// A group with no member left is not an error.
 func (c *child) kill() error {
 	err := killProcessGroup(c.cmd)
 	c.release()

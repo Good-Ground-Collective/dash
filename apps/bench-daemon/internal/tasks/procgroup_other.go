@@ -3,9 +3,11 @@
 package tasks
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
+	"time"
 )
 
 // inOwnProcessGroup does nothing here: this system has no process groups to
@@ -24,3 +26,6 @@ func killProcessGroup(cmd *exec.Cmd) error {
 	}
 	return nil
 }
+
+// endGroup does nothing here: this system has no process groups to end.
+func endGroup(context.Context, int, time.Duration) error { return nil }

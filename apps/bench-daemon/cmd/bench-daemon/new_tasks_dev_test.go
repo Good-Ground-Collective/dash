@@ -1,0 +1,40 @@
+//go:build !runnerbundle
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
+)
+
+func TestNewTasksIsOffWithTheReasonWhenNoRunnerIsNamed(t *testing.T) {
+	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
+
+	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), nil)
+
+	if supervisor != nil {
+		t.Errorf("newTasks() supervisor = %v, want nil", supervisor)
+	}
+	if !strings.Contains(off, "tasks are off") {
+		t.Errorf("newTasks() reason = %q, want it to say tasks are off", off)
+	}
+}
+
+func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "runner.mjs")
+	if err := os.WriteFile(script, []byte("export {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
+
+	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), nil)
+
+	if supervisor == nil || off != "" {
+		t.Errorf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
+	}
+}
