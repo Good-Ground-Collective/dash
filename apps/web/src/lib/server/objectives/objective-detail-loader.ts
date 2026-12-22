@@ -9,14 +9,17 @@ import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detai
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
+import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
 import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts';
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
+import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
 import {
   type AuthPageLoadEvent,
   shellDataSchema,
 } from '#lib/server/auth-page-loader.ts';
+import { ObjectiveResearchReader } from '#lib/server/objectives/objective-research-reader.ts';
 import {
   MissionControlObjectivePageReads,
   type ObjectivePageReads,
@@ -66,6 +69,8 @@ export interface ObjectiveDetailPageData {
    * send it. Reading does not record the notes as seen; the Notes section does once it is shown.
    */
   notes: ObjectiveNotesState;
+  /** The research threads linked to the objective and the benches a new question can go to. */
+  research: ObjectiveResearchState;
   /** The area of problems the address asks to see, `null` for all of them. */
   area: string | null;
 }
@@ -104,13 +109,15 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const [read, mission, activity, profile, notes] = await Promise.all([
-      this.reads.everyObjective(event),
-      this.mission(event, id),
-      this.activity(event, id),
-      this.profile(event, id),
-      this.notes(event, id),
-    ]);
+    const [read, mission, activity, profile, notes, research] =
+      await Promise.all([
+        this.reads.everyObjective(event),
+        this.mission(event, id),
+        this.activity(event, id),
+        this.profile(event, id),
+        this.notes(event, id),
+        this.research(event, id),
+      ]);
     const area = ObjectiveNoteArea.of(event.url);
     if (read.status === 'failed') {
       return {
@@ -119,6 +126,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
         activity,
         profile,
         notes,
+        research,
         area,
       };
     }
@@ -134,9 +142,20 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       activity,
       profile,
       notes,
+      research,
       area,
     };
   };
+
+  private research(
+    event: ObjectiveDetailPageEvent,
+    id: string,
+  ): Promise<ObjectiveResearchState> {
+    return ObjectiveResearchReader.read({
+      client: new HttpTasks({ baseUrl: this.apiBaseUrl, fetch: event.fetch }),
+      objectiveId: id,
+    });
+  }
 
   private async notes(
     event: ObjectiveDetailPageEvent,

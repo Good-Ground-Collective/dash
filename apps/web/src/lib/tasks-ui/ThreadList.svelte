@@ -9,10 +9,16 @@
     threads,
     benches,
     showing,
+    empty = null,
+    answerLinks = false,
   }: {
     threads: ThreadSummary[];
     benches: TaskBenchChoices | null;
     showing: 'open' | 'answered';
+    /** What to say when there are no threads, instead of the Tasks page's wording. */
+    empty?: string | null;
+    /** Link each done thread to its answer document. */
+    answerLinks?: boolean;
   } = $props();
 
   const rows = $derived(
@@ -34,9 +40,10 @@
 
 {#if rows.length === 0}
   <p class="empty">
-    {showing === 'open'
-      ? 'No open research threads. Ask something above.'
-      : 'No answered threads yet.'}
+    {empty ??
+      (showing === 'open'
+        ? 'No open research threads. Ask something above.'
+        : 'No answered threads yet.')}
   </p>
 {:else}
   <ul class="threads" aria-label="Research threads">
@@ -46,6 +53,9 @@
         <span class="meta">
           {#if state !== null}
             <span class="state" data-state={state.kind}>{state.label}</span>
+            {#if answerLinks && state.link !== null}
+              <a class="answer" href={state.link.href}>{state.link.text}</a>
+            {/if}
           {/if}
           <time datetime={thread.updatedAt}>
             {TaskWording.time(thread.updatedAt)}
@@ -86,6 +96,12 @@
     gap: var(--space-3);
     font-size: var(--font-size-sm);
     color: var(--ink-muted);
+  }
+
+  .answer {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
   }
 
   .state[data-state='waiting-on-you'] {

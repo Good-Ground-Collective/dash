@@ -10,7 +10,7 @@ import {
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
-export const createTaskBodySchema = z.object({
+export const followUpTaskBodySchema = z.object({
   question: taskQuestionSchema.describe(
     'What to research: 1 to 4,000 characters after trimming.',
   ),
@@ -22,11 +22,26 @@ export const createTaskBodySchema = z.object({
     ),
 });
 
+export const createTaskBodySchema = followUpTaskBodySchema.extend({
+  objectiveId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'An initiative or epic to link the research to, as `GET /objectives` names it. Mission Control resolves its links and repository.',
+    ),
+});
+
 export type CreateTaskBody = z.infer<typeof createTaskBodySchema>;
 
 export const threadParamsSchema = z.object({ threadId: z.uuid() });
 
 export const taskParamsSchema = z.object({ taskId: z.uuid() });
+
+export const objectiveTasksParamsSchema = z.object({
+  id: z.string().min(1).max(200),
+});
 
 export const threadListQuerySchema = z.object({
   status: threadStatusSchema.optional(),
@@ -85,6 +100,8 @@ export const createdTaskSchema = z.object({
 export const threadSummarySchema = threadSchema.extend({
   latestTask: taskViewSchema.nullable(),
 });
+
+export type ThreadSummaryView = z.infer<typeof threadSummarySchema>;
 
 export const threadListSchema = z.object({
   threads: z.array(threadSummarySchema),

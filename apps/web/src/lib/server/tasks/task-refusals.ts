@@ -5,6 +5,10 @@ const refusals = new Map<string, string>([
   ['TASK_NO_BENCH', 'Choose a bench to run it on.'],
   ['TASK_BENCH_NOT_PAIRED', 'Pair again to allow tasks'],
   ['TASK_NOT_FOUND', 'That task is gone. Reload to see the latest.'],
+  [
+    'OBJECTIVE_NOT_FOUND',
+    'That objective isn’t in your trackers. Reload to see the latest.',
+  ],
   ['THREAD_NOT_FOUND', 'That thread is gone. Reload to see the latest.'],
   [
     'TASK_ALREADY_ENDED',

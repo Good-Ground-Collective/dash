@@ -15,6 +15,7 @@ import {
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
@@ -24,16 +25,18 @@ const ownedTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
   settings: z.custom<TaskSettingsRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
+  objectives: z.custom<ObjectiveLinks>(),
 });
 
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. Rejects with `BenchNotFoundError` for a bench the person does not own and with `TaskNoBenchError` when there is no bench to use. */
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench the person does not own and with `TaskNoBenchError` when there is no bench to use. */
   create(props: {
     ownerUserId: string;
     question: string;
     benchId?: string | undefined;
+    objectiveId?: string | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }>;
   /** Queues another question in the person's thread, following the thread's latest `done` task, and reopens the thread when it was answered. Rejects with `ThreadNotFoundError` for a thread that is not the person's, and as `create` does for the bench. */
   followUp(props: {
@@ -71,6 +74,7 @@ export class OwnedTaskQueue implements TaskQueue {
   private readonly tasks: TaskRepository;
   private readonly settings: TaskSettingsRepository;
   private readonly announcements: TaskAnnouncements;
+  private readonly objectives: ObjectiveLinks;
 
   constructor(props: z.input<typeof ownedTaskQueuePropsSchema>) {
     const parsed = ownedTaskQueuePropsSchema.parse(props);
@@ -79,14 +83,23 @@ export class OwnedTaskQueue implements TaskQueue {
     this.tasks = parsed.tasks;
     this.settings = parsed.settings;
     this.announcements = parsed.announcements;
+    this.objectives = parsed.objectives;
   }
 
   async create(props: {
     ownerUserId: string;
     question: string;
     benchId?: string | undefined;
+    objectiveId?: string | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }> {
     const question = taskQuestionSchema.parse(props.question);
+    const objective =
+      props.objectiveId === undefined
+        ? null
+        : await this.objectives.resolve({
+            ownerUserId: props.ownerUserId,
+            objectiveId: props.objectiveId,
+          });
     const bench = await this.benches.choose(props);
     const now = new Date();
 
@@ -94,10 +107,10 @@ export class OwnedTaskQueue implements TaskQueue {
       thread: {
         ownerUserId: props.ownerUserId,
         title: question.slice(0, threadTitleMax).trim(),
-        scopeKind: null,
-        scopeId: null,
+        scopeKind: objective?.scopeKind ?? null,
+        scopeId: objective?.scopeId ?? null,
         ticketRef: null,
-        repository: null,
+        repository: objective?.repository ?? null,
       },
       now,
     });
@@ -110,8 +123,8 @@ export class OwnedTaskQueue implements TaskQueue {
       benchName: bench.name,
       kind: 'research',
       question,
-      repository: null,
-      links: {},
+      repository: objective?.repository ?? null,
+      links: objective?.links ?? {},
       queuedAt: now,
     });
     await this.announcements.announce({ task, now });
@@ -128,6 +141,7 @@ export class OwnedTaskQueue implements TaskQueue {
     const thread = await this.ownedThread(props);
     const bench = await this.benches.choose(props);
     const parent = await this.tasks.latestDone(thread.id);
+    const first = (await this.tasks.listForThread(thread.id)).at(0);
     const now = new Date();
 
     await this.reopen({ thread, now });
@@ -141,7 +155,7 @@ export class OwnedTaskQueue implements TaskQueue {
       kind: 'research',
       question,
       repository: thread.repository,
-      links: parent?.links ?? {},
+      links: first?.links ?? {},
       queuedAt: now,
     });
     await this.announcements.announce({ task, now });

@@ -24,6 +24,7 @@ export class DetailVisit {
       activity?: () => Response;
       profile?: () => Response;
       notes?: () => Response;
+      research?: () => Response;
       query?: string;
     },
   ) {}
@@ -50,6 +51,17 @@ export class DetailVisit {
                 readAt: noteReadAt,
               }))
           )();
+        }
+        if (url.pathname.endsWith('/tasks')) {
+          return (
+            this.props.research ?? (() => Response.json({ threads: [] }))
+          )();
+        }
+        if (url.pathname === '/api/tasks/benches') {
+          return Response.json({ benches: [] });
+        }
+        if (url.pathname === '/api/tasks/settings') {
+          return Response.json({ defaultBenchId: null });
         }
         if (url.pathname.endsWith('/activity')) {
           return (

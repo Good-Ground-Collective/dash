@@ -6,6 +6,7 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import {
   createdTaskSchema,
   createTaskBodySchema,
+  followUpTaskBodySchema,
   retryTaskBodySchema,
   taskParamsSchema,
   taskViewSchema,
@@ -64,11 +65,7 @@ export class TaskThreadRoutes {
           status: request.query.status,
         });
         return {
-          threads: listed.map(({ thread, latestTask }) => ({
-            ...TaskPresenter.thread(thread),
-            latestTask:
-              latestTask === null ? null : TaskPresenter.task(latestTask),
-          })),
+          threads: listed.map((item) => TaskPresenter.threadSummary(item)),
         };
       },
     );
@@ -122,7 +119,7 @@ export class TaskThreadRoutes {
         config: RouteWrites.browser(),
         schema: {
           params: threadParamsSchema,
-          body: createTaskBodySchema,
+          body: followUpTaskBodySchema,
           response: { 201: taskViewSchema },
         },
       },

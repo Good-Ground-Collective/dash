@@ -11,6 +11,10 @@ import {
   MissionControlObjectiveNoteActions,
   type ObjectiveNoteActions,
 } from '#lib/server/objectives/objective-note-actions.ts';
+import {
+  MissionControlObjectiveResearchAction,
+  type ObjectiveResearchAction,
+} from '#lib/server/objectives/objective-research-action.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const detailLoader: ObjectiveDetailLoader =
@@ -22,10 +26,14 @@ const missionStopAction: MissionStopAction =
 const noteActions: ObjectiveNoteActions =
   new MissionControlObjectiveNoteActions({ apiBaseUrl: API_BASE_URL });
 
+const researchAction: ObjectiveResearchAction =
+  new MissionControlObjectiveResearchAction({ apiBaseUrl: API_BASE_URL });
+
 export const load: PageServerLoad = detailLoader.load;
 
 export const actions = {
   stopMission: missionStopAction.stopMission,
+  research: researchAction.research,
   editNote: noteActions.editNote,
   deleteNote: noteActions.deleteNote,
   markNotesSeen: noteActions.markNotesSeen,

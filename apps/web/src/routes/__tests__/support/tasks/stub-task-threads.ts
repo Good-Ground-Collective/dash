@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { atticId, studioMacId } from './stub-task-benches.ts';
 
 export type StubTaskState =
@@ -65,6 +66,22 @@ export class StubTaskThreads {
         ...StubTaskThreads.importerTasks(),
         ...StubTaskThreads.otherTasks(),
       ],
+    };
+  }
+
+  /** A task just queued on a bench, asking `question`. */
+  static queued(props: {
+    threadId: string;
+    question: string;
+    benchId: string;
+    benchName: string;
+    queuedAt: string;
+  }): StubTask {
+    return {
+      ...StubTaskThreads.base(),
+      ...props,
+      id: randomUUID(),
+      state: 'queued',
     };
   }
 

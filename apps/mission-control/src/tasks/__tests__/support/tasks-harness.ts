@@ -12,11 +12,15 @@ import type { BenchInfoPayload } from '#src/benches/contracts/bench-state.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
+import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
+import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -150,6 +154,7 @@ export class TasksHarness {
   async createTask(props: {
     question: string;
     benchId?: string;
+    objectiveId?: string;
     cookie?: string | null | undefined;
   }): Promise<TasksHttpAnswer> {
     const { cookie, ...payload } = props;
@@ -171,6 +176,45 @@ export class TasksHarness {
     return { threadId: created.thread.id, taskId: created.task.id };
   }
 
+  /** The bench takes the owner's task and ends it `done`, with the answer document `artifact` when given. */
+  async finishTask(props: {
+    taskId: string;
+    benchId: string;
+    artifact?: { id: string; version: number };
+  }): Promise<void> {
+    const now = new Date();
+    const claimed = await this.world.tasks.claim({
+      benchId: props.benchId,
+      taskId: props.taskId,
+      now,
+    });
+    if (claimed.kind !== 'claimed' || claimed.task.claimId === null) {
+      throw new TypeError(`The claim came to ${claimed.kind}`);
+    }
+    const ended: TaskFinishProps = {
+      benchId: props.benchId,
+      taskId: props.taskId,
+      claimId: claimed.task.claimId,
+      outcome: 'done',
+      answer: 'An answer.',
+      now,
+    };
+    if (props.artifact !== undefined) {
+      ended.artifact = props.artifact;
+    }
+    await this.world.tasks.finish(ended);
+  }
+
+  /** The id of the task a `POST /api/tasks` answered with. */
+  createdTaskId(answer: TasksHttpAnswer): string {
+    return createdTaskSchema.parse(answer.body).task.id;
+  }
+
+  /** The owner's stored task, as the database holds it. */
+  async storedTask(taskId: string): Promise<Task | null> {
+    return this.world.tasks.find(this.ownerId(), taskId);
+  }
+
   eventsOf(type: string): LiveEvent[] {
     return this.published.filter((event) => event.type === type);
   }
@@ -188,21 +232,12 @@ export class TasksHarness {
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
 
-    const { threads, tasks, settings } = world;
+    const { threads, tasks } = world;
     const changes = new ListenedTaskChanges();
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const tasksModule = new TasksModule({
       authentication: accounts.auth.agentAuthentication,
-      queue: new OwnedTaskQueue({
-        benches: new PrincipalOwnedTaskBenches({
-          principals: accounts.repository,
-          settings,
-        }),
-        threads,
-        tasks,
-        settings,
-        announcements,
-      }),
+      queue: TasksHarness.queueOf({ accounts, world, announcements }),
       benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
       sweep: new EndingTaskSweep({
         tasks,
@@ -238,6 +273,29 @@ export class TasksHarness {
       app,
       cookie: await accounts.signIn(),
       otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
+    });
+  }
+
+  private static queueOf(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+    announcements: ThreadedTaskAnnouncements;
+  }): OwnedTaskQueue {
+    const { accounts, announcements } = props;
+    return new OwnedTaskQueue({
+      benches: new PrincipalOwnedTaskBenches({
+        principals: accounts.repository,
+        settings: props.world.settings,
+      }),
+      threads: props.world.threads,
+      tasks: props.world.tasks,
+      settings: props.world.settings,
+      announcements,
+      objectives: new StoredObjectiveLinks({
+        objectives: new InMemoryObjectiveLinks({
+          visibleTo: () => accounts.personIdOf({ email: 'ada@example.com' }),
+        }),
+      }),
     });
   }
 }

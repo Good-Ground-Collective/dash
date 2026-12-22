@@ -15,8 +15,10 @@
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
+  import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
+  import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -31,6 +33,9 @@
         MissionLiveEvents.UPDATED,
         NotesLiveEvents.changedIn(() =>
           data.notes.status === 'loaded' ? data.notes.scope : null,
+        ),
+        TasksLiveEvents.threadUpdatedFor(() =>
+          data.detail.status === 'loaded' ? data.detail.objective.id : null,
         ),
         ArtifactLiveEvents.COMMENTS_CHANGED,
         NeedsYouLiveEvents.OPENED,
@@ -96,6 +101,10 @@
         />
       </div>
     </div>
+    <ObjectiveResearch
+      research={data.research}
+      refusal={form?.taskForm ?? null}
+    />
     <ObjectiveNotes
       notes={data.notes}
       area={data.area}

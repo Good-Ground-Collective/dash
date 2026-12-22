@@ -1,5 +1,9 @@
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
-import type { TaskView, ThreadView } from '#src/tasks/contracts/task-routes.ts';
+import type {
+  TaskView,
+  ThreadView,
+  ThreadSummaryView,
+} from '#src/tasks/contracts/task-routes.ts';
 
 /** Tasks and threads as the owner's browser reads them: times as ISO strings, and nothing of the bench's claim. */
 export class TaskPresenter {
@@ -15,6 +19,17 @@ export class TaskPresenter {
       createdAt: thread.createdAt.toISOString(),
       updatedAt: thread.updatedAt.toISOString(),
       answeredAt: thread.answeredAt?.toISOString() ?? null,
+    };
+  }
+
+  static threadSummary(props: {
+    thread: ResearchThread;
+    latestTask: Task | null;
+  }): ThreadSummaryView {
+    return {
+      ...TaskPresenter.thread(props.thread),
+      latestTask:
+        props.latestTask === null ? null : TaskPresenter.task(props.latestTask),
     };
   }
 

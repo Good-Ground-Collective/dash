@@ -1,0 +1,51 @@
+import { z } from 'zod';
+
+import type {
+  ObjectiveLink,
+  ObjectiveLinkReader,
+} from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
+
+/** The objectives the task tests link research to, by the id `GET /objectives` gives them. */
+export const taskObjectives = {
+  githubEpic: 'epic-github',
+  jiraEpic: 'epic-jira',
+  initiative: 'PVT_launch',
+  unseen: 'epic-unseen',
+} as const;
+
+const sampleObjectives: ReadonlyMap<string, ObjectiveLink> = new Map([
+  [
+    taskObjectives.githubEpic,
+    { level: 'epic', url: 'https://github.com/acme/app/issues/12' },
+  ],
+  [
+    taskObjectives.jiraEpic,
+    { level: 'epic', url: 'https://acme.atlassian.net/browse/APP-7' },
+  ],
+  [
+    taskObjectives.initiative,
+    { level: 'initiative', url: 'https://github.com/orgs/acme/projects/2' },
+  ],
+]);
+
+const inMemoryObjectiveLinksPropsSchema = z.object({
+  visibleTo: z.custom<() => string>(),
+});
+
+/** An initiative and two epics held in memory. Only the person `visibleTo` names can see them, and `unseen` is no one's. */
+export class InMemoryObjectiveLinks implements ObjectiveLinkReader {
+  private readonly visibleTo: () => string;
+
+  constructor(props: z.input<typeof inMemoryObjectiveLinksPropsSchema>) {
+    this.visibleTo = inMemoryObjectiveLinksPropsSchema.parse(props).visibleTo;
+  }
+
+  async linkFor(props: {
+    connectedBy: string;
+    nodeId: string;
+  }): Promise<ObjectiveLink | null> {
+    return props.connectedBy === this.visibleTo()
+      ? (sampleObjectives.get(props.nodeId) ?? null)
+      : null;
+  }
+}

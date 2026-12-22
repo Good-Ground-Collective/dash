@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { StubObjectiveLinks } from '#support/tasks/stub-objective-links.ts';
+import {
+  type StubQuestion,
+  StubTaskQuestion,
+} from '#support/tasks/stub-task-question.ts';
 import {
   type StubBench,
   StubTaskBenches,
@@ -16,11 +21,6 @@ interface TasksAnswer {
   status: number;
   body: object | null;
 }
-
-const questionBodySchema = z.object({
-  question: z.string(),
-  benchId: z.string().optional(),
-});
 
 const stateSchema = z.enum([
   'queued',
@@ -43,7 +43,9 @@ const threadPath =
  * offline. The default bench is Studio Mac. Controls: `POST /api/tasks/__stub/advance-latest?state=`
  * moves the newest task to a state and publishes `task.updated` and `task.thread-updated`,
  * `POST /api/tasks/__stub/default-bench?benchId=` sets the default bench (none without a value),
- * and `GET /api/tasks/__stub/created` counts the tasks started through `POST /api/tasks`.
+ * and `GET /api/tasks/__stub/created` counts the tasks started through `POST /api/tasks`. A task
+ * started with an `objectiveId` links its thread to that objective: `GET /objectives/:id/tasks`
+ * lists those threads newest first, and `task.thread-updated` carries the objective.
  */
 export class TasksStub {
   private readonly publish: (frame: { type: string; data: object }) => void;
@@ -51,6 +53,7 @@ export class TasksStub {
   private tasks: StubTask[] = [];
   private benches: StubBench[] = [];
   private defaultBenchId: string | null = studioMacId;
+  private readonly links = new StubObjectiveLinks();
   private created = 0;
   private clock = 0;
 
@@ -67,6 +70,7 @@ export class TasksStub {
     this.tasks = seeded.tasks;
     this.benches = StubTaskBenches.seed();
     this.defaultBenchId = studioMacId;
+    this.links.reset();
     this.created = 0;
     this.clock = 0;
   }
@@ -85,6 +89,8 @@ export class TasksStub {
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
+    const linked = StubObjectiveLinks.objectiveIn(pathname);
+    if (method === 'GET' && linked !== null) return this.readObjective(linked);
     if (method === 'GET') return this.read({ pathname, query });
     if (pathname === '/api/tasks') return this.start(props.body);
     const thread = threadPath.exec(pathname)?.groups;
@@ -125,6 +131,16 @@ export class TasksStub {
     };
   }
 
+  private readObjective(objectiveId: string): TasksAnswer {
+    const threads = this.links
+      .threadsOf({ objectiveId, threads: this.threads })
+      .map((thread) => ({
+        ...thread,
+        latestTask: this.tasksOf(thread.id).at(-1) ?? null,
+      }));
+    return { status: 200, body: { threads } };
+  }
+
   private start(body: string): TasksAnswer {
     const refused = this.refuse(body);
     if (!('benchName' in refused)) return refused;
@@ -138,6 +154,7 @@ export class TasksStub {
       answeredAt: null,
     };
     this.threads.push(thread);
+    this.links.link({ threadId: thread.id, objectiveId: refused.objectiveId });
     this.created += 1;
     const task = this.queue({ thread, ...refused });
     return { status: 201, body: { thread, task } };
@@ -220,26 +237,12 @@ export class TasksStub {
     return { status: 204, body: null };
   }
 
-  private refuse(
-    body: string,
-  ): TasksAnswer | { question: string; benchId: string; benchName: string } {
-    const parsed = questionBodySchema.safeParse(JSON.parse(body || '{}'));
-    const question = parsed.success ? parsed.data.question.trim() : '';
-    if (question === '' || question.length > 4000) {
-      return { status: 400, body: { code: 'VALIDATION' } };
-    }
-    const benchId = parsed.data?.benchId ?? this.defaultBenchId;
-    if (benchId === null || benchId === undefined) {
-      return { status: 422, body: { code: 'TASK_NO_BENCH' } };
-    }
-    const bench = this.benches.find(
-      (candidate) => candidate.benchId === benchId,
-    );
-    if (bench === undefined) return this.notFound();
-    if (!bench.allowed) {
-      return { status: 422, body: { code: 'TASK_BENCH_NOT_PAIRED' } };
-    }
-    return { question, benchId, benchName: bench.name };
+  private refuse(body: string): TasksAnswer | StubQuestion {
+    return StubTaskQuestion.read({
+      body,
+      benches: this.benches,
+      defaultBenchId: this.defaultBenchId,
+    });
   }
 
   private queue(props: {
@@ -249,23 +252,11 @@ export class TasksStub {
     benchName: string;
   }): StubTask {
     const now = this.tick();
-    const task: StubTask = {
-      id: randomUUID(),
+    const task = StubTaskThreads.queued({
+      ...props,
       threadId: props.thread.id,
-      benchId: props.benchId,
-      benchName: props.benchName,
-      question: props.question,
-      state: 'queued',
-      failureReason: null,
-      failureMessage: null,
-      questionId: null,
       queuedAt: now,
-      startedAt: null,
-      endedAt: null,
-      cancelRequestedAt: null,
-      resultArtifactId: null,
-      costUsd: null,
-    };
+    });
     this.tasks.push(task);
     props.thread.updatedAt = now;
     this.announce(task);
@@ -304,7 +295,11 @@ export class TasksStub {
   private announceThread(thread: StubThread): void {
     this.publish({
       type: 'task.thread-updated',
-      data: { threadId: thread.id, status: thread.status, objectiveId: null },
+      data: {
+        threadId: thread.id,
+        status: thread.status,
+        objectiveId: this.links.of(thread.id),
+      },
     });
   }
 
@@ -326,6 +321,10 @@ export class TasksStub {
   }
 
   static handles(pathname: string): boolean {
-    return pathname === '/api/tasks' || pathname.startsWith('/api/tasks/');
+    return (
+      pathname === '/api/tasks' ||
+      pathname.startsWith('/api/tasks/') ||
+      StubObjectiveLinks.objectiveIn(pathname) !== null
+    );
   }
 }
