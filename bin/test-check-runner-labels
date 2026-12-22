@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Tests bin/check-runner-labels against fixture workflow directories.
+# Usage: bin/test-check-runner-labels
+set -euo pipefail
+
+check="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-runner-labels"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+# expect <name> <dir> <exit code>
+expect() {
+  local name=$1 dir=$2 want_rc=$3 rc=0
+  "$check" "$dir" >/dev/null 2>&1 || rc=$?
+  if [[ $rc == "$want_rc" ]]; then
+    echo "ok: $name"
+  else
+    echo "FAIL: $name: got exit $rc, want exit $want_rc" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+fixture() {
+  mkdir -p "$work/$1"
+  echo "$work/$1"
+}
+
+dir=$(fixture empty)
+expect 'empty directory passes' "$dir" 0
+
+dir=$(fixture clean)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on: blacksmith-6vcpu-macos-26
+YAML
+cat >"$dir/ci.yml" <<'YAML'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+YAML
+expect 'clean ios.yml passes' "$dir" 0
+
+dir=$(fixture wrong-label)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on: blacksmith-12vcpu-macos-15
+YAML
+expect 'wrong label in ios.yml fails' "$dir" 1
+
+dir=$(fixture other-file)
+cat >"$dir/ci.yml" <<'YAML'
+jobs:
+  test:
+    runs-on: blacksmith-6vcpu-macos-26
+YAML
+expect 'Blacksmith label in another file fails' "$dir" 1
+
+dir=$(fixture matrix)
+cat >"$dir/ci.yml" <<'YAML'
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, blacksmith-4vcpu-ubuntu-2404]
+    runs-on: ${{ matrix.os }}
+YAML
+expect 'label inside a matrix fails' "$dir" 1
+
+dir=$(fixture expression)
+cat >"$dir/ios.yml" <<'YAML'
+jobs:
+  build:
+    runs-on: ${{ vars.IOS_RUNNER }}
+YAML
+expect 'expression in ios.yml runs-on fails' "$dir" 1
+
+dir=$(fixture yaml-extension)
+cat >"$dir/release.yaml" <<'YAML'
+jobs:
+  build:
+    runs-on: blacksmith-6vcpu-macos-26
+YAML
+expect 'label in a .yaml file fails' "$dir" 1
+
+expect 'missing directory is a usage error' "$work/does-not-exist" 2
+
+rc=0
+"$check" "$work/empty" extra >/dev/null 2>&1 || rc=$?
+if [[ $rc == 2 ]]; then
+  echo 'ok: two arguments are a usage error'
+else
+  echo "FAIL: two arguments: got exit $rc, want exit 2" >&2
+  failures=$((failures + 1))
+fi
+
+if ((failures)); then
+  echo "$failures test(s) failed" >&2
+  exit 1
+fi
