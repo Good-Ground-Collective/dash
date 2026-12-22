@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type {
-  ArtifactLibraryDetail,
-  ArtifactLibraryItem,
-} from '#lib/api/artifacts/artifact-library-contracts.ts';
-import type { ArtifactLibraryReads } from '#lib/api/artifacts/http-artifact-library.ts';
+import { ChatArtifactItems } from '#lib/tasks/chat/__tests__/support/chat-artifact-items.ts';
 import { ChatHandStream } from '#lib/tasks/chat/__tests__/support/chat-hand-stream.ts';
+import { FakeChatArtifactLibrary } from '#lib/tasks/chat/__tests__/support/fake-chat-artifact-library.ts';
 import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
 import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
 
@@ -13,76 +10,14 @@ const otherTaskId = 'f0000000-0000-4000-8000-000000000002';
 const threadId = 'f0000000-0000-4000-8000-000000000003';
 const questionId = 'c0000000-0000-4000-8000-000000000032';
 
-class Items {
-  static of(props: { n: number; reportedAt: string }): ArtifactLibraryItem {
-    return {
-      artifactId: `d0000000-0000-4000-8000-00000000000${String(props.n)}`,
-      versionId: `e0000000-0000-4000-8000-00000000000${String(props.n)}`,
-      title: `Artifact ${String(props.n)}`,
-      kind: 'html',
-      widths: ['compact'],
-      version: 2,
-      versions: 2,
-      reportedAt: new Date(props.reportedAt),
-      openComments: 0,
-      agent: 'juniper',
-      thumbnails: { compact: 'https://thumbs.test/a.png' },
-    };
-  }
-}
-
-class FakeLibrary implements ArtifactLibraryReads {
-  items: ArtifactLibraryItem[] = [];
-  down = false;
-  /** The open question that shows `Artifact 1`, `null` while none does. */
-  asking: string | null = questionId;
-  /** Held reads wait here until the test lets them answer. */
-  hold: Promise<void> | null = null;
-  readonly asked: (string | undefined)[] = [];
-
-  list(props: {
-    taskId?: string | undefined;
-  }): Promise<{ artifacts: ArtifactLibraryItem[]; next: null }> {
-    this.asked.push(props.taskId);
-    if (this.down) return Promise.reject(new Error('down'));
-    return Promise.resolve({ artifacts: this.items, next: null });
-  }
-
-  find(props: { artifactId: string }): Promise<ArtifactLibraryDetail> {
-    const found = this.items.find(
-      ({ artifactId }) => artifactId === props.artifactId,
-    )!;
-    const asking = found.title === 'Artifact 1' ? this.asking : null;
-    const held = this.hold ?? Promise.resolve();
-    return held.then(() => ({
-      artifactId: found.artifactId,
-      title: found.title,
-      kind: 'html',
-      openComments: 0,
-      openQuestionId: asking,
-      versions: [
-        {
-          versionId: found.versionId,
-          version: 2,
-          title: found.title,
-          kind: 'html',
-          widths: ['compact'],
-          links: null,
-          reportedAt: found.reportedAt,
-          variants: [{ key: 'b', label: 'B', thumbnails: {} }],
-        },
-      ],
-    }));
-  }
-}
-
 describe('ChatArtifactsSvelte', () => {
   it('makes cards of what Mission Control lists for the chat’s task, each opening where its question or its page is', async () => {
-    const library = new FakeLibrary();
+    const library = new FakeChatArtifactLibrary();
     library.items = [
-      Items.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' }),
-      Items.of({ n: 2, reportedAt: '2026-12-06T09:30:00Z' }),
+      ChatArtifactItems.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' }),
+      ChatArtifactItems.of({ n: 2, reportedAt: '2026-12-06T09:30:00Z' }),
     ];
+    library.asking = questionId;
     const artifacts = new ChatArtifactsSvelte({ taskId, library });
 
     await artifacts.refresh();
@@ -104,8 +39,10 @@ describe('ChatArtifactsSvelte', () => {
   });
 
   it('keeps its cards when a read fails', async () => {
-    const library = new FakeLibrary();
-    library.items = [Items.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' })];
+    const library = new FakeChatArtifactLibrary();
+    library.items = [
+      ChatArtifactItems.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' }),
+    ];
     const artifacts = new ChatArtifactsSvelte({ taskId, library });
     await artifacts.refresh();
 
@@ -116,10 +53,51 @@ describe('ChatArtifactsSvelte', () => {
   });
 });
 
+describe('ChatArtifactsSvelte, listing all of a chat’s artifacts', () => {
+  it('lists every artifact of the chat, page after page', async () => {
+    const library = new FakeChatArtifactLibrary();
+    library.items = Array.from({ length: 65 }, (_, index) =>
+      ChatArtifactItems.of({
+        n: index + 1,
+        reportedAt: '2026-12-06T10:00:00Z',
+      }),
+    );
+    const artifacts = new ChatArtifactsSvelte({ taskId, library });
+
+    await artifacts.refresh();
+
+    expect(artifacts.cards.map(({ id }) => id)).toEqual(
+      library.items.map(({ artifactId }) => artifactId),
+    );
+    expect(library.asked).toEqual([taskId, taskId, taskId]);
+  });
+
+  it('places a revised artifact when it was first published, and leaves it there while that cannot be read', async () => {
+    const library = new FakeChatArtifactLibrary();
+    const item = ChatArtifactItems.of({
+      n: 1,
+      reportedAt: '2026-12-06T10:00:00Z',
+    });
+    const first = new Date('2026-12-06T09:00:00Z');
+    library.items = [item];
+    library.firstReportedAt.set(item.artifactId, first);
+    const artifacts = new ChatArtifactsSvelte({ taskId, library });
+
+    await artifacts.refresh();
+    expect(artifacts.cards[0]?.publishedAt).toEqual(first);
+
+    library.detailsDown = true;
+    await artifacts.refresh();
+    expect(artifacts.cards[0]?.publishedAt).toEqual(first);
+  });
+});
+
 describe('ChatArtifactsSvelte, as questions open and close', () => {
   it('reads the question again when one opens on a published artifact, and when it closes', async () => {
-    const library = new FakeLibrary();
-    library.items = [Items.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' })];
+    const library = new FakeChatArtifactLibrary();
+    library.items = [
+      ChatArtifactItems.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' }),
+    ];
     library.asking = null;
     const page = `/artifacts/${library.items[0]!.artifactId}`;
     const artifacts = new ChatArtifactsSvelte({ taskId, library });
@@ -140,7 +118,7 @@ describe('ChatArtifactsSvelte, as questions open and close', () => {
   });
 
   it('reads nothing while the open questions stay the same', async () => {
-    const library = new FakeLibrary();
+    const library = new FakeChatArtifactLibrary();
     const artifacts = new ChatArtifactsSvelte({ taskId, library });
 
     await artifacts.questionsChanged([questionId]);
@@ -150,10 +128,13 @@ describe('ChatArtifactsSvelte, as questions open and close', () => {
   });
 
   it('keeps the newer read when an older one answers after it', async () => {
-    const library = new FakeLibrary();
-    library.items = [Items.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' })];
+    const library = new FakeChatArtifactLibrary();
+    library.items = [
+      ChatArtifactItems.of({ n: 1, reportedAt: '2026-12-06T10:00:00Z' }),
+    ];
     const artifacts = new ChatArtifactsSvelte({ taskId, library });
     const { promise, resolve } = Promise.withResolvers<void>();
+    library.asking = questionId;
     library.hold = promise;
     const older = artifacts.refresh();
     await vi.waitFor(() => expect(library.asked).toHaveLength(1));
@@ -171,7 +152,7 @@ describe('ChatArtifactsSvelte, as questions open and close', () => {
 
 describe('ChatArtifactsSvelte, following the chat’s stream', () => {
   it('reads for a line stored in its own chat, not in another, and whenever the stream opens', () => {
-    const library = new FakeLibrary();
+    const library = new FakeChatArtifactLibrary();
     const stream = new ChatHandStream();
     new ChatArtifactsSvelte({ taskId, library }).follow(stream);
     const { name } = TaskChatLiveEvents.TRANSCRIPT_UPDATED;

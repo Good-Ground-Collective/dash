@@ -4,13 +4,13 @@
   import { getArtifactSheet } from '#lib/artifacts/artifact-sheet.ts';
   import type { ChatArtifactCard } from '#lib/tasks/chat/chat-artifact-cards.ts';
 
-  /** What the chat's agent published while the chat ran, as cards. A card opens the artifact in the sheet on a phone, when the artifact is shown by a question and fits the phone, and on its own page otherwise. */
-  let { cards }: { cards: readonly ChatArtifactCard[] } = $props();
+  /** An artifact the chat's agent published, as a card in the transcript. It opens the artifact in the sheet on a phone, when the artifact is shown by a question and fits the phone, and on its own page otherwise. */
+  let { card }: { card: ChatArtifactCard } = $props();
 
   const sheet = getArtifactSheet();
   const phone = new MediaQuery('width < 40rem', false);
 
-  function open(event: MouseEvent, card: ChatArtifactCard): void {
+  function open(event: MouseEvent): void {
     if (
       !phone.current ||
       !sheet.isRendered ||
@@ -31,38 +31,22 @@
   }
 </script>
 
-{#if cards.length > 0}
-  <ul class="cards" aria-label="Artifacts" data-part="chat-artifacts">
-    {#each cards as card (card.id)}
-      <li data-artifact={card.id}>
-        <a
-          class="card"
-          href={card.href}
-          onclick={(event) => {
-            open(event, card);
-          }}
-        >
-          <span class="thumb" aria-hidden="true">
-            {#if card.thumbnailUrl !== null}
-              <img src={card.thumbnailUrl} alt="" loading="lazy" />
-            {/if}
-          </span>
-          <span class="text">
-            <span class="title">{card.title}</span>
-            <span class="meta">{card.meta}</span>
-          </span>
-        </a>
-      </li>
-    {/each}
-  </ul>
-{/if}
+<li class="artifact" data-part="chat-artifact" data-artifact={card.id}>
+  <a class="card" href={card.href} onclick={open}>
+    <span class="thumb" aria-hidden="true">
+      {#if card.thumbnailUrl !== null}
+        <img src={card.thumbnailUrl} alt="" loading="lazy" />
+      {/if}
+    </span>
+    <span class="text">
+      <span class="title">{card.title}</span>
+      <span class="meta">{card.meta}</span>
+    </span>
+  </a>
+</li>
 
 <style>
-  .cards {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
+  .artifact {
     list-style: none;
     min-width: 0;
   }

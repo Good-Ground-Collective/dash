@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   type LibraryScenario,
   ArtifactLibrarySamples,
+  libraryArtifactIds,
   type StubArtifact,
   type StubVersion,
 } from '#support/artifacts/artifact-library-samples.ts';
@@ -33,7 +34,10 @@ class LibraryNames {
   }
 
   static reportedAt(artifact: StubArtifact): string {
-    return new Date(Date.now() - artifact.minutesAgo * 60_000).toISOString();
+    return (
+      artifact.reportedAt ??
+      new Date(Date.now() - artifact.minutesAgo * 60_000).toISOString()
+    );
   }
 
   static newest(artifact: StubArtifact): StubVersion {
@@ -45,18 +49,20 @@ class LibraryNames {
  * Mission Control's `GET /api/artifacts` and `GET /api/artifacts/:artifactId` for `MissionControlStub`. `POST /api/artifacts/__stub/library?name=`
  * picks `few` (the default: a page with a Settings page of two versions and two variants, release notes shown by an open question, and a sketch),
  * `many` (45 reports, so the list needs a second page), `none` (nothing published) or `down` (every read answers 503).
- * The list takes `limit`, `cursor`, `kind`, `query` and `taskId` as Mission Control does. A library is nobody's chat until `…/library?name=few&task=<id>` names the task whose agent published it, and a `taskId` that is not that one lists nothing; with a task named, the library also holds the mockups a question shows. `…&asked=0` has no question show any artifact.
+ * The list takes `limit`, `cursor`, `kind`, `query` and `taskId` as Mission Control does. A library is nobody's chat until `…/library?name=few&task=<id>` names the task whose agent published it, and a `taskId` that is not that one lists nothing; with a task named, the library also holds the mockups a question shows. `…&asked=0` has no question show any artifact, and `…&mockupsAt=<time>` has the mockups published then.
  */
 export class ArtifactLibraryStub {
   private scenario: LibraryScenario = 'few';
   /** The task whose agent the library's artifacts belong to, once `POST …/library?task=` names one. */
   private chatTaskId: string | null = null;
   private asked = true;
+  private mockupsAt: string | null = null;
 
   reset(): void {
     this.scenario = 'few';
     this.chatTaskId = null;
     this.asked = true;
+    this.mockupsAt = null;
   }
 
   serve(props: {
@@ -78,6 +84,7 @@ export class ArtifactLibraryStub {
       this.scenario = scenarioSchema.parse(searchParams.get('name'));
       this.chatTaskId = searchParams.get('task');
       this.asked = searchParams.get('asked') !== '0';
+      this.mockupsAt = searchParams.get('mockupsAt');
       return { status: 200, body: { scenario: this.scenario } };
     }
     if (!props.signedIn) {
@@ -95,8 +102,15 @@ export class ArtifactLibraryStub {
   /** What the library holds: the chat's artifacts too once a task is named, so the global list shows them as well. */
   private held(): StubArtifact[] {
     return this.chatTaskId !== null && this.scenario === 'few'
-      ? ArtifactLibrarySamples.chat()
+      ? ArtifactLibrarySamples.chat().map((artifact) => this.placed(artifact))
       : ArtifactLibrarySamples.of(this.scenario);
+  }
+
+  private placed(artifact: StubArtifact): StubArtifact {
+    return this.mockupsAt !== null &&
+      artifact.artifactId === libraryArtifactIds.mockups
+      ? { ...artifact, reportedAt: this.mockupsAt }
+      : artifact;
   }
 
   private list(query: URLSearchParams): StubJson {

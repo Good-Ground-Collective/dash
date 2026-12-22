@@ -12,6 +12,8 @@ export interface StubArtifact {
   agent: string;
   ticket: string | undefined;
   minutesAgo: number;
+  /** When it was published, for one placed at a set time rather than `minutesAgo`. */
+  reportedAt?: string;
   openQuestionId: string | null;
   openComments: number;
   versions: StubVersion[];

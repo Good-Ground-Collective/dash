@@ -11,11 +11,12 @@
   import ChatComposer from '#lib/tasks-ui/ChatComposer.svelte';
   import ChatEntry from '#lib/tasks-ui/ChatEntry.svelte';
   import ChatQuestion from '#lib/tasks-ui/ChatQuestion.svelte';
-  import ChatArtifactCards from '#lib/tasks-ui/chat-artifacts/ChatArtifactCards.svelte';
+  import ChatArtifactEntry from '#lib/tasks-ui/chat-artifacts/ChatArtifactEntry.svelte';
   import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
+  import { ChatTranscriptItems } from '#lib/tasks/chat/chat-transcript-items.ts';
   import { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
-  /** A chat on the thread page: its lines in order, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
+  /** A chat on the thread page: its lines in order with what the agent published among them, the text the agent is writing now, the question it is waiting on, and the box to write back in. Writing to a paused chat picks it back up; a chat that has ended takes no more. */
   let {
     task,
     entries,
@@ -42,6 +43,10 @@
     library: HttpArtifactLibrary.inBrowser({ baseUrl: API_BASE_URL }),
   });
 
+  const items = $derived(
+    ChatTranscriptItems.of({ entries: chat.entries, cards: artifacts.cards }),
+  );
+
   $effect(() => chat.follow(stream));
   $effect(() => artifacts.follow(stream));
   $effect(() => {
@@ -56,13 +61,17 @@
   <h2 id="chat-title">Chat</h2>
 
   <ol class="lines" aria-label="Transcript">
-    {#each chat.entries as entry (entry.id)}
-      <ChatEntry
-        role={entry.role}
-        text={entry.text}
-        toolName={entry.toolName}
-        imageUrls={entry.imageIds.map((id) => chat.imageUrl(id))}
-      />
+    {#each items as item (item.key)}
+      {#if item.kind === 'line'}
+        <ChatEntry
+          role={item.entry.role}
+          text={item.entry.text}
+          toolName={item.entry.toolName}
+          imageUrls={item.entry.imageIds.map((id) => chat.imageUrl(id))}
+        />
+      {:else}
+        <ChatArtifactEntry card={item.card} />
+      {/if}
     {/each}
     {#each chat.unsent as message (message.key)}
       <ChatEntry
@@ -76,8 +85,6 @@
       <ChatEntry role="agent" text={chat.streaming} pending />
     {/if}
   </ol>
-
-  <ChatArtifactCards cards={artifacts.cards} />
 
   <ChatQuestion
     questionIds={task.openQuestions.map(({ questionId }) => questionId)}

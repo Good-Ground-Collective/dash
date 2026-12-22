@@ -38,7 +38,7 @@ for (const viewport of viewports) {
     await chatImages.publishedArtifacts();
     await chatImages.open();
 
-    const cards = page.locator('[data-part="chat-artifacts"] [data-artifact]');
+    const cards = page.locator('[data-part="chat-artifact"]');
     await expect(cards).toHaveCount(4);
     expect(await chatImages.overflow()).toBeLessThanOrEqual(0);
     await expect(
@@ -52,6 +52,29 @@ for (const viewport of viewports) {
     await expect(page).toHaveURL(
       new RegExp(`/artifacts/${libraryArtifactIds.settings}`, 'u'),
     );
+  });
+}
+
+for (const viewport of viewports) {
+  test(`at ${viewport.name} a card sits between the lines it was published between`, async () => {
+    await page.setViewportSize(viewport);
+    await chatImages.publishedArtifacts();
+    await chatImages.library({
+      asked: true,
+      mockupsAt: '2026-12-06T09:02:30Z',
+    });
+    await chatImages.open();
+    const transcript = page.getByRole('list', { name: 'Transcript' });
+    const inPlace = transcript.locator(
+      `:scope > [data-part="chat-agent"] + [data-artifact="${libraryArtifactIds.mockups}"] + [data-part="chat-tool"]`,
+    );
+    await expect(inPlace).toHaveCount(1);
+
+    await chatImages.control('says?text=It+reads+row+by+row.');
+
+    await expect(transcript).toContainText('It reads row by row.');
+    await expect(inPlace).toHaveCount(1);
+    expect(await chatImages.overflow()).toBeLessThanOrEqual(0);
   });
 }
 
@@ -107,5 +130,5 @@ test('a chat whose agent published nothing shows no cards', async () => {
   );
   await chatImages.open();
 
-  await expect(page.locator('[data-part="chat-artifacts"]')).toHaveCount(0);
+  await expect(page.locator('[data-part="chat-artifact"]')).toHaveCount(0);
 });

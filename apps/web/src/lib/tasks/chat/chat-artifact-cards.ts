@@ -18,14 +18,17 @@ export interface ChatArtifactCard {
   variantKey: string;
   /** The widths its newest version declares; one with only `wide` can't open in a phone's sheet. */
   widths: ArtifactLibraryItem['widths'];
+  /** When the artifact was first published, which is where it sits in the transcript. A revision does not move it. */
+  publishedAt: Date;
 }
 
 /** How a published artifact becomes a card in the chat. */
 export class ChatArtifactCards {
-  /** The card for `item`. `detail` says which question shows it and which variant opens first, and is `null` while that is not known, which sends the card to the artifact's own page. */
+  /** The card for `item`. `detail` says which question shows it, which variant opens first and when it was first published, and is `null` while that is not known, which sends the card to the artifact's own page and leaves it at `publishedAt`, where it was last known to sit, or else at its newest version's time. */
   static of(props: {
     item: ArtifactLibraryItem;
     detail: ArtifactLibraryDetail | null;
+    publishedAt?: Date | undefined;
   }): ChatArtifactCard {
     const { item, detail } = props;
     const questionId = detail?.openQuestionId ?? null;
@@ -45,6 +48,8 @@ export class ChatArtifactCards {
       questionId,
       variantKey: newest?.variants[0]?.key ?? 'a',
       widths: item.widths,
+      publishedAt:
+        detail?.versions[0]?.reportedAt ?? props.publishedAt ?? item.reportedAt,
     };
   }
 }

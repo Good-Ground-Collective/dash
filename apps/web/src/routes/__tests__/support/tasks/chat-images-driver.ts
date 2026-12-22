@@ -109,9 +109,11 @@ export class ChatImagesDriver {
     );
   }
 
-  async library(props: { asked: boolean }): Promise<void> {
+  async library(props: { asked: boolean; mockupsAt?: string }): Promise<void> {
+    const placed =
+      props.mockupsAt === undefined ? '' : `&mockupsAt=${props.mockupsAt}`;
     await this.page.request.post(
-      `${this.missionControl}/api/artifacts/__stub/library?name=few&task=${chatTaskId}&asked=${props.asked ? '1' : '0'}`,
+      `${this.missionControl}/api/artifacts/__stub/library?name=few&task=${chatTaskId}&asked=${props.asked ? '1' : '0'}${placed}`,
     );
   }
 
