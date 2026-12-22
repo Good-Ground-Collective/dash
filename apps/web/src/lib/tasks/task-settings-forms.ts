@@ -15,7 +15,7 @@ export const loadedLimitFieldNames = {
   taskTimeLimitMinutes: 'loaded:taskTimeLimitMinutes',
   chatSilenceLimitMinutes: 'loaded:chatSilenceLimitMinutes',
   chatIdleTimeoutMinutes: 'loaded:chatIdleTimeoutMinutes',
-} as const satisfies Record<TaskLimitField, `loaded:${TaskLimitField}`>;
+} as const satisfies { [K in TaskLimitField]: `loaded:${K}` };
 
 const wholeMinutes = z
   .string()
@@ -66,25 +66,21 @@ export const taskSettingsFormSchema = z
   .transform((form, ctx) => {
     const benches: TaskBenchLimitsEntry[] = [];
     for (const [index, benchId] of form.benchId.entries()) {
-      const columns = taskLimitFields.map((field) => ({
-        minutes: form.limits[field][index],
-        loaded: form.loaded[field][index],
-      }));
-      const {
-        taskTimeLimitMinutes,
-        chatSilenceLimitMinutes,
-        chatIdleTimeoutMinutes,
-      } = {
-        taskTimeLimitMinutes: form.limits.taskTimeLimitMinutes[index],
-        chatSilenceLimitMinutes: form.limits.chatSilenceLimitMinutes[index],
-        chatIdleTimeoutMinutes: form.limits.chatIdleTimeoutMinutes[index],
-      };
+      const taskTimeLimitMinutes = form.limits.taskTimeLimitMinutes[index];
+      const chatSilenceLimitMinutes =
+        form.limits.chatSilenceLimitMinutes[index];
+      const chatIdleTimeoutMinutes = form.limits.chatIdleTimeoutMinutes[index];
+      const loadedTaskTime = form.loaded.taskTimeLimitMinutes[index];
+      const loadedChatSilence = form.loaded.chatSilenceLimitMinutes[index];
+      const loadedChatIdle = form.loaded.chatIdleTimeoutMinutes[index];
 
       if (
         taskTimeLimitMinutes === undefined ||
         chatSilenceLimitMinutes === undefined ||
         chatIdleTimeoutMinutes === undefined ||
-        columns.some((one) => one.loaded === undefined)
+        loadedTaskTime === undefined ||
+        loadedChatSilence === undefined ||
+        loadedChatIdle === undefined
       ) {
         ctx.addIssue({
           code: 'custom',
@@ -94,7 +90,10 @@ export const taskSettingsFormSchema = z
         return z.NEVER;
       }
 
-      const changed = columns.some((one) => one.minutes !== one.loaded);
+      const changed =
+        taskTimeLimitMinutes !== loadedTaskTime ||
+        chatSilenceLimitMinutes !== loadedChatSilence ||
+        chatIdleTimeoutMinutes !== loadedChatIdle;
       if (changed) {
         benches.push({
           benchId,
