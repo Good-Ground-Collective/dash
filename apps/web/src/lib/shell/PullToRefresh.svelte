@@ -165,6 +165,12 @@
     transform: rotate(calc(var(--pull-progress) * 270deg));
   }
 
+  @media (width >= 73rem) {
+    .indicator {
+      left: calc(50% + var(--sidebar-width, 0rem) / 2);
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .indicator[data-phase='refreshing'] .spinner {
       animation: spin 0.8s linear infinite;

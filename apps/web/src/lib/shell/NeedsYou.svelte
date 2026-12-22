@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Popover } from 'bits-ui';
   import { onMount, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -24,6 +25,7 @@
   let announcement = $state('');
   let announcedSummary = untrack(() => summary);
   let open = $state(false);
+  const sidebarShown = new MediaQuery('width >= 73rem', false);
   let hasQuestions = $derived(selection.current.questions.length > 0);
 
   afterNavigate(() => {
@@ -81,7 +83,12 @@
       {/snippet}
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content side="top" align="start" sideOffset={8}>
+      <Popover.Content
+        side={sidebarShown.current ? 'right' : 'top'}
+        align={sidebarShown.current ? 'end' : 'start'}
+        sideOffset={8}
+        collisionPadding={12}
+      >
         {#snippet child({ wrapperProps, props, open })}
           {#if open}
             <div {...wrapperProps} style:z-index="var(--z-popover)">
@@ -204,6 +211,19 @@
     margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
+  }
+
+  @media (width >= 73rem) {
+    .needs-you {
+      position: relative;
+      inset: auto;
+      z-index: auto;
+    }
+
+    .bubble {
+      justify-content: space-between;
+      width: 100%;
+    }
   }
 
   @media (width < 40rem) {

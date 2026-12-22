@@ -222,7 +222,7 @@ test('the feed fits a phone without scrolling sideways', async () => {
 
 test('the last rows scroll clear of the Needs you pill', async () => {
   const pill = page.getByRole('button', { name: /^Needs you/u });
-  for (const width of [1280, 390]) {
+  for (const width of [1167, 390]) {
     await page.setViewportSize({ width, height: 800 });
     for (const path of [
       '/',
@@ -244,6 +244,19 @@ test('the last rows scroll clear of the Needs you pill', async () => {
     }
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('beside the sidebar the Needs you button leaves the feed uncovered', async () => {
+  await page.goto('/');
+  const button = await page
+    .getByRole('button', { name: /^Needs you/u })
+    .boundingBox();
+  const main = await page.getByRole('main').boundingBox();
+
+  expect(button).not.toBeNull();
+  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(
+    main?.x ?? 0,
+  );
 });
 
 test('Settings › Connections lists owned installs with where to manage them', async () => {

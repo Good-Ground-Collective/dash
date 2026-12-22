@@ -53,7 +53,7 @@ test.beforeAll(async ({}, testInfo) => {
   ).missionControlUrl;
 });
 
-test('the account menu switches I’m away, and the top bar shows the pill', async ({
+test('the account menu switches I’m away, and the shell shows the pill', async ({
   page,
 }) => {
   await page.setViewportSize(desktop);

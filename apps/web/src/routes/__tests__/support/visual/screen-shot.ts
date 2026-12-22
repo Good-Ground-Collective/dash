@@ -1,7 +1,8 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 
-/** Hides the shell's sticky top bar and floating chip, which would otherwise be painted over a part captured below them. */
-const floatingChrome = '.topbar, .needs-you { visibility: hidden !important; }';
+/** Hides the shell's sticky top bar or sidebar and its floating chip, which would otherwise be painted over a part captured below them. */
+const floatingChrome =
+  '.shell > .sidebar, .topbar, .needs-you { visibility: hidden !important; }';
 
 /** Attaches screenshots to the test report. */
 export class ScreenShot {
