@@ -2,11 +2,12 @@ import SwiftUI
 
 /// The questions of an ask, and the button that sends the answers.
 struct QuestionAskView: View {
-    @Bindable var submission: AskSubmission
+    @Binding var draft: QuestionsDraft
+    let submission: AskSubmission
 
     var body: some View {
-        ForEach($submission.draft.questions) { $draft in
-            QuestionSection(draft: $draft)
+        ForEach($draft.questions) { $question in
+            QuestionSection(draft: $question)
                 .disabled(!submission.state.acceptsInput)
         }
 
@@ -23,7 +24,9 @@ struct QuestionAskView: View {
 }
 
 #Preview {
+    @Previewable @State var draft = QuestionsDraft(ask: NeedsYouSample.questionSubmission.ask)
+
     Form {
-        QuestionAskView(submission: NeedsYouSample.questionSubmission)
+        QuestionAskView(draft: $draft, submission: NeedsYouSample.questionSubmission)
     }
 }

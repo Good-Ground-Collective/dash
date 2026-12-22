@@ -16,7 +16,7 @@ enum NeedsYouSample {
         )
     }
 
-    static var permissionRequest: NeedsYouItem {
+    private static var permissionRequest: NeedsYouItem {
         item(
             """
             {"kind":"needs_input","id":"a0000000-0000-4000-8000-000000000003",

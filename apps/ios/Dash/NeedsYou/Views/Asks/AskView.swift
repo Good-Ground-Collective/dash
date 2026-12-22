@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One open ask: why it is asked, what it is about, and the controls that reply to it.
 struct AskView: View {
-    @Bindable var submission: AskSubmission
+    let submission: AskSubmission
     let showsPageButton: Bool
 
     var body: some View {
@@ -19,10 +19,37 @@ struct AskView: View {
             }
         }
 
-        if let permission = submission.ask.permission {
-            PermissionAskView(permission: permission, submission: submission)
-        } else {
-            QuestionAskView(submission: submission)
+        switch submission.draft {
+        case .questions(let draft):
+            QuestionAskView(draft: questionsBinding(startingAt: draft), submission: submission)
+        case .permission(let draft):
+            if let permission = submission.ask.permission {
+                PermissionAskView(
+                    permission: permission,
+                    draft: permissionBinding(startingAt: draft),
+                    submission: submission
+                )
+            }
+        }
+    }
+
+    /// Reads the submission's current answers, so that two edits between renders both land.
+    private func questionsBinding(startingAt initial: QuestionsDraft) -> Binding<QuestionsDraft> {
+        Binding {
+            guard case .questions(let current) = submission.draft else { return initial }
+            return current
+        } set: {
+            submission.draft = .questions($0)
+        }
+    }
+
+    /// Reads the submission's current verdict, so that two edits between renders both land.
+    private func permissionBinding(startingAt initial: PermissionDraft) -> Binding<PermissionDraft> {
+        Binding {
+            guard case .permission(let current) = submission.draft else { return initial }
+            return current
+        } set: {
+            submission.draft = .permission($0)
         }
     }
 }

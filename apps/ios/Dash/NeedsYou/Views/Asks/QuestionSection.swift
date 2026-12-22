@@ -22,7 +22,7 @@ struct QuestionSection: View {
 }
 
 #Preview {
-    @Previewable @State var draft = NeedsYouSample.questionSubmission.draft.questions[0]
+    @Previewable @State var draft = QuestionsDraft(ask: NeedsYouSample.questionSubmission.ask).questions[0]
 
     Form {
         QuestionSection(draft: $draft)

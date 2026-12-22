@@ -31,4 +31,44 @@ struct AskSubmissionTests {
         let unanswered = AnswerDraftError.unanswered(header: ask.questions[0].header)
         #expect(submission.state == .failed(unanswered.localizedDescription))
     }
+
+    @Test func sendsTheNoteTypedOnADenial() async throws {
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
+        var sent: [NeedsYouAnswerRequest] = []
+        let submission = AskSubmission(ask: ask) { sent.append($0) }
+        var verdict = PermissionDraft(ask: ask)
+        verdict.note = "Not that directory"
+
+        submission.draft = .permission(verdict)
+        await submission.deny()
+
+        #expect(
+            sent == [
+                NeedsYouAnswerRequest(
+                    questionId: ask.questionId,
+                    reply: .decision(.deny(note: "Not that directory"))
+                )
+            ]
+        )
+    }
+
+    @Test func sendsTheAnswerChosenForAQuestion() async throws {
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-plain-question")
+        var sent: [NeedsYouAnswerRequest] = []
+        let submission = AskSubmission(ask: ask) { sent.append($0) }
+        var answers = QuestionsDraft(ask: ask)
+        answers.questions[0].toggle("Cards")
+
+        submission.draft = .questions(answers)
+        await submission.submitAnswers()
+
+        #expect(
+            sent == [
+                NeedsYouAnswerRequest(
+                    questionId: ask.questionId,
+                    reply: .answers([NeedsYouAnswer(selected: ["Cards"])])
+                )
+            ]
+        )
+    }
 }

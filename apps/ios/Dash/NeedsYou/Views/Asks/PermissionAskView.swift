@@ -3,7 +3,8 @@ import SwiftUI
 /// What the agent wants to run, with Allow once and Deny.
 struct PermissionAskView: View {
     let permission: NeedsYouPermission
-    @Bindable var submission: AskSubmission
+    @Binding var draft: PermissionDraft
+    let submission: AskSubmission
 
     var body: some View {
         Section("Permission") {
@@ -32,7 +33,7 @@ struct PermissionAskView: View {
                     await submission.allow()
                 }
             }
-            TextField("Note with Deny (optional)", text: $submission.draft.note, axis: .vertical)
+            TextField("Note with Deny (optional)", text: $draft.note, axis: .vertical)
             Button("Deny", role: .destructive) {
                 Task {
                     await submission.deny()
@@ -45,11 +46,12 @@ struct PermissionAskView: View {
 }
 
 #Preview {
+    @Previewable @State var draft = PermissionDraft(ask: NeedsYouSample.permissionSubmission.ask)
     let submission = NeedsYouSample.permissionSubmission
 
     Form {
         if let permission = submission.ask.permission {
-            PermissionAskView(permission: permission, submission: submission)
+            PermissionAskView(permission: permission, draft: $draft, submission: submission)
         }
     }
 }

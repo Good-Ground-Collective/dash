@@ -3,7 +3,7 @@ import Testing
 
 @testable import Dash
 
-struct AnswerDraftTests {
+struct QuestionsDraftTests {
     @Test func singleSelectKeepsTheLastChoice() throws {
         let ask = try NeedsYouFixtures.ask(named: "needs-input-plain-question")
         var draft = QuestionsDraft(ask: ask)
@@ -55,18 +55,6 @@ struct AnswerDraftTests {
         }
     }
 
-    @Test func draftsAnswersForQuestions() throws {
-        let ask = try NeedsYouFixtures.ask(named: "needs-input-plain-question")
-
-        #expect(AnswerDraft(ask: ask) == .questions(QuestionsDraft(ask: ask)))
-    }
-
-    @Test func draftsAVerdictForAPermission() throws {
-        let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
-
-        #expect(AnswerDraft(ask: ask) == .permission(PermissionDraft(ask: ask)))
-    }
-
     @Test func tellsApartQuestionsThatReadAlikeWhenJoined() throws {
         let body = """
             {"questionId":"c0000000-0000-4000-8000-000000000009","openedAt":"2026-11-27T09:30:00Z",
@@ -78,26 +66,5 @@ struct AnswerDraftTests {
         let ids = QuestionsDraft(ask: ask).questions.map(\.id)
 
         #expect(Set(ids).count == 2)
-    }
-
-    @Test func allowNeverCarriesANote() throws {
-        var draft = PermissionDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-permission-ask"))
-        draft.note = "Only this once"
-
-        #expect(draft.allowance().reply == .decision(.allow))
-    }
-
-    @Test(
-        arguments: [
-            ("", nil),
-            ("   ", nil),
-            (" Not that directory ", "Not that directory"),
-        ] as [(String, String?)]
-    )
-    func denyCarriesTheNoteWhenThereIsOne(typed: String, sent: String?) throws {
-        var draft = PermissionDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-permission-ask"))
-        draft.note = typed
-
-        #expect(try draft.denial().reply == .decision(.deny(note: sent)))
     }
 }
