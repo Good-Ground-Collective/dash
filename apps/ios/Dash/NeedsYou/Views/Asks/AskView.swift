@@ -23,11 +23,7 @@ struct AskView: View {
         case .questions(let draft):
             QuestionAskView(draft: questionsBinding(startingAt: draft), submission: submission)
         case .permission(let draft):
-            PermissionAskView(
-                permission: draft.permission,
-                draft: permissionBinding(startingAt: draft),
-                submission: submission
-            )
+            PermissionAskView(draft: permissionBinding(startingAt: draft), submission: submission)
         }
     }
 

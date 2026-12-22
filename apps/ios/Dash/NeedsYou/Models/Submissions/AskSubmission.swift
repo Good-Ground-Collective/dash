@@ -44,9 +44,7 @@ final class AskSubmission: Identifiable {
             state = .sending
             try await send(request)
             state = .sent
-        } catch is CancellationError {
-            state = .ready
-        } catch let error as URLError where error.code == .cancelled {
+        } catch let error where error.isCancellation {
             state = .ready
         } catch {
             Self.logger.error("Answering failed: \(String(describing: error), privacy: .private)")

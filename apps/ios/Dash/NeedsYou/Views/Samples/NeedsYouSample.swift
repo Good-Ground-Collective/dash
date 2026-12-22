@@ -50,6 +50,13 @@ enum NeedsYouSample {
         submission(for: permissionRequest)
     }
 
+    static var permissionDraft: PermissionDraft {
+        guard case .permission(let draft) = permissionSubmission.draft else {
+            preconditionFailure("The permission sample has no permission")
+        }
+        return draft
+    }
+
     /// An inbox on a phone with no token, so a preview never reaches the network.
     static var inbox: InboxModel {
         InboxModel(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))

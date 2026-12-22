@@ -34,9 +34,7 @@ final class InboxModel {
             appliedLoad = load
             items = fetched
             loadError = nil
-        } catch is CancellationError {
-            return
-        } catch let error as URLError where error.code == .cancelled {
+        } catch let error where error.isCancellation {
             return
         } catch {
             Self.logger.error("Loading Needs you failed: \(String(describing: error), privacy: .private)")

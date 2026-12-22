@@ -2,26 +2,25 @@ import SwiftUI
 
 /// What the agent wants to run, with Allow once and Deny.
 struct PermissionAskView: View {
-    let permission: NeedsYouPermission
     @Binding var draft: PermissionDraft
     let submission: AskSubmission
 
     var body: some View {
         Section("Permission") {
-            LabeledContent("Tool", value: permission.tool)
+            LabeledContent("Tool", value: draft.permission.tool)
             VStack(alignment: .leading) {
                 Text("Command")
-                Text(permission.command)
+                Text(draft.permission.command)
                     .font(.callout.monospaced())
                     .textSelection(.enabled)
             }
             VStack(alignment: .leading) {
                 Text("Working directory")
-                Text(permission.cwd)
+                Text(draft.permission.cwd)
                     .font(.callout.monospaced())
                     .textSelection(.enabled)
             }
-            if let reason = permission.reason {
+            if let reason = draft.permission.reason {
                 Text(reason)
                     .foregroundStyle(.secondary)
             }
@@ -46,22 +45,9 @@ struct PermissionAskView: View {
 }
 
 #Preview {
-    @Previewable @State var draft = PermissionDraft(
-        questionId: NeedsYouSample.permissionSubmission.ask.questionId,
-        permission: NeedsYouPermission(
-            tool: "Bash",
-            command: "pnpm test",
-            cwd: "/work/dash",
-            reason: nil,
-            expiresAt: .now
-        )
-    )
+    @Previewable @State var draft = NeedsYouSample.permissionDraft
 
     Form {
-        PermissionAskView(
-            permission: draft.permission,
-            draft: $draft,
-            submission: NeedsYouSample.permissionSubmission
-        )
+        PermissionAskView(draft: $draft, submission: NeedsYouSample.permissionSubmission)
     }
 }
