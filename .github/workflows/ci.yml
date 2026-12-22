@@ -24,9 +24,13 @@ jobs:
 
       - run: shellcheck -x infra/hosts/db/*.sh infra/hosts/db/remote/*.sh infra/hosts/db/files/bin/* infra/hosts/app/*.sh infra/hosts/app/remote/*.sh
 
-      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
+      - run: shellcheck -x bin/deploy-gate bin/image bin/image-secret-scan bin/kamal bin/test-deploy-gate bin/test-image-secret-scan bin/check-runner-labels bin/__tests__/check-runner-labels.test.sh apps/mission-control/bin/dash plugins/dash-heartbeats/scripts/dash-hooks.sh plugins/dash-heartbeats/scripts/dash-mcp.sh plugins/dash-heartbeats/scripts/active-install.sh plugins/dash-heartbeats/scripts/plugin-install.sh plugins/dash-heartbeats/bin/dash-hooks apps/bench-daemon/install.sh apps/bench-daemon/bin/build-release
 
       - run: bin/test-deploy-gate
+
+      - run: bin/__tests__/check-runner-labels.test.sh
+
+      - run: bin/check-runner-labels
 
       - run: infra/hosts/db/test-alerts.sh
 
@@ -298,7 +302,8 @@ jobs:
       - name: Check for image changes
         id: changes
         run: |
-          changed=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          all=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          changed=$(grep -v '^apps/ios/' <<<"$all" || true)
           pattern='^(apps|packages|integrations)/|(^|/)Dockerfile$|^\.dockerignore$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig\.json)$|^bin/(image|lib/)|^\.github/workflows/ci\.yml$'
           if grep -qE "$pattern" <<<"$changed"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
