@@ -6,6 +6,7 @@ import {
   NeedsYouEvents,
   reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
+import { ExpectedContext } from '#src/push/__tests__/support/expected-context.ts';
 import {
   notificationBodyLimit,
   notificationTitleLimit,
@@ -32,10 +33,13 @@ class Worded {
 
 describe('NeedsYouNotifications for a question', () => {
   it('names the agent that reports, carries the question and opens Dash', () => {
-    expect(Worded.of(NeedsYouEvents.needsInput())).toEqual({
+    const item = NeedsYouEvents.item();
+
+    expect(Worded.of(NeedsYouEvents.needsInput(item))).toEqual({
       title: 'Studio Mac',
       body: 'Which database should the migration target?',
       url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+      ...ExpectedContext.asked(item.id),
     });
   });
 
@@ -172,6 +176,7 @@ describe('NeedsYouNotifications for a major break', () => {
       title: 'Workflow failing',
       body: 'acme/lps-api · Deploy to staging',
       url: 'https://dash.example.com/?needsYou=open',
+      ...ExpectedContext.of({ id: broken.id, kind: 'major_break' }),
     });
   });
 });
@@ -197,22 +202,31 @@ describe('NeedsYouNotifications for a mention', () => {
       title: 'Mentioned by Grace Example',
       body: 'Could you review the cart change before Friday?',
       url: 'https://dash.example.com/?needsYou=open',
+      ...ExpectedContext.of({ id: mentioned.id, kind: 'mention' }),
     });
+    expect(Worded.of(mentioned)).not.toHaveProperty('answer');
+    expect(Worded.of(mentioned)).not.toHaveProperty('expiresAt');
   });
 });
 
 describe('NeedsYouNotifications for anything else', () => {
   it.each([
-    ['an unrecognised kind', { id: 'x', kind: 'budget_exceeded' }],
-    ['no kind', { id: 'x' }],
-    ['a kind that is not text', { kind: 7 }],
-    ['data that is not an object', 'oops'],
-    ['no data', null],
-  ])('still notifies for %s', (_label, data) => {
+    [
+      'an unrecognised kind',
+      { id: 'x', kind: 'budget_exceeded' },
+      ExpectedContext.of({ id: 'x', kind: 'budget_exceeded' }),
+    ],
+    ['no kind', { id: 'x' }, { itemId: 'x', collapseId: 'x' }],
+    ['a kind that is not text', { kind: 7 }, {}],
+    ['data that is not an object', 'oops', {}],
+    ['no data', null, {}],
+  ])('still notifies for %s', (_label, data, context) => {
     expect(Worded.of(data)).toEqual({
       title: 'Dash',
       body: 'Something needs you',
       url: 'https://dash.example.com/?needsYou=open',
+      category: 'NEEDS_YOU',
+      ...context,
     });
   });
 
@@ -228,6 +242,9 @@ describe('NeedsYouNotifications for anything else', () => {
       title: 'An agent',
       body: 'Waiting for your input',
       url: 'https://dash.example.com/?needsYou=open',
+      category: 'NEEDS_YOU',
+      kind: 'needs_input',
+      threadId: 'needs_input',
     });
   });
 });

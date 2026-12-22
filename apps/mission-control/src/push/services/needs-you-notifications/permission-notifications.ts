@@ -13,6 +13,7 @@ export class PermissionNotifications {
       questionId: newest.questionId,
       tool: newest.permission.tool,
       command: newest.permission.command,
+      expiresAt: newest.permission.expiresAt ?? null,
     };
   }
 
@@ -25,6 +26,7 @@ export class PermissionNotifications {
           questionId: ask.questionId,
           tool: ask.permission.tool,
           command: ask.permission.command,
+          expiresAt: ask.permission.expiresAt ?? null,
         });
       }
     }

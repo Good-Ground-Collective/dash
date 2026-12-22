@@ -1,9 +1,16 @@
-import { ApnsClient, Host, Notification, PushType } from 'apns2';
+import {
+  ApnsClient,
+  Host,
+  Notification,
+  type NotificationOptions,
+  PushType,
+} from 'apns2';
 import { z } from 'zod';
 
 import type { ApnsSettings } from '#src/platform/definitions/config/apns-environment.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import { notificationTimeToLiveSeconds } from '#src/push/definitions/push-limits/push-limits.ts';
+import { ApnsPayload } from '#src/push/services/push-sender/apns-payload.ts';
 import { ApnsAnswers } from '#src/push/services/push-sender/apns-answers.ts';
 import type { PushOutcome } from '#src/push/services/push-sender/push-sender.ts';
 
@@ -46,22 +53,26 @@ export class ClientApnsSender implements ApnsSender {
 
   async send(props: Parameters<ApnsSender['send']>[0]): Promise<PushOutcome> {
     const { registration, notification } = props;
+    const fitted = ApnsPayload.fit(notification);
+    const expiresAt = fitted.expiresAt ? Date.parse(fitted.expiresAt) : null;
     const expiration =
-      Math.floor(Date.now() / 1000) + notificationTimeToLiveSeconds;
+      expiresAt === null || Number.isNaN(expiresAt)
+        ? Math.floor(Date.now() / 1000) + notificationTimeToLiveSeconds
+        : Math.floor(expiresAt / 1000);
+
+    const options: NotificationOptions = {
+      ...ApnsPayload.optionsOf(fitted),
+      type: PushType.alert,
+      topic: this.bundleId,
+      expiration,
+    };
+    if (fitted.collapseId !== undefined) {
+      options.collapseId = fitted.collapseId;
+    }
 
     try {
       await this.clients[registration.environment].send(
-        new Notification(registration.apnsToken, {
-          type: PushType.alert,
-          topic: this.bundleId,
-          alert: { title: notification.title, body: notification.body },
-          expiration,
-          mutableContent: notification.image !== undefined,
-          data:
-            notification.image === undefined
-              ? { url: notification.url }
-              : { url: notification.url, image: notification.image },
-        }),
+        new Notification(registration.apnsToken, options),
       );
       return 'delivered';
     } catch (cause) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { ExpectedContext } from '#src/push/__tests__/support/expected-context.ts';
 import {
   NeedsYouEvents,
   reporterId,
@@ -70,9 +71,10 @@ describe('LiveNeedsYouPushBridge for opened items', () => {
         userId: adaId,
         itemId: 'item-1',
         notification: {
-          title: 'Studio Mac',
           body: 'Which database should the migration target?',
           url: `https://dash.example.com/agents?reportedBy=${reporterId}&session=session-1&needsYou=open`,
+          title: 'Studio Mac',
+          ...ExpectedContext.asked('item-1'),
         },
       },
       {
