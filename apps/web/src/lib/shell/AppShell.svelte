@@ -105,6 +105,12 @@
     display: none;
   }
 
+  @media (width >= 73rem) {
+    .shell:has(:global([data-layout='full'])) .topbar {
+      display: none;
+    }
+  }
+
   @media (width < 40rem) {
     .topbar-inner {
       flex-wrap: wrap;

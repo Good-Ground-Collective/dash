@@ -12,7 +12,7 @@
   import NeedsYouItemMark from '#lib/needs-you-ui/NeedsYouItemMark.svelte';
   import StudioVersionMenu from '#lib/artifacts-ui/studio/StudioVersionMenu.svelte';
 
-  /** The bar across the top of Studio: the way back to Needs you, who asked what and when, then the switches for the view, the width and the version. Without an artifact to switch, only the first half shows. */
+  /** The bar across the top of Studio: the way Home on a desktop, where Studio stands in for the main bar, the way back to Needs you, who asked what and when, then the switches for the view, the width and the version. Without an artifact to switch, only the first half shows. */
   let {
     card,
     now,
@@ -45,6 +45,7 @@
 </script>
 
 <header class="bar" data-part="studio-top-bar">
+  <a class="home" href="/">Dash</a>
   <a
     class="back"
     href={backHref}
@@ -135,6 +136,25 @@
     padding: var(--space-1) var(--space-4);
     border-bottom: var(--border-divider) solid var(--line-divider);
     background: var(--surface);
+  }
+
+  .home {
+    display: none;
+    flex: none;
+    align-items: center;
+    min-height: var(--touch-target);
+    font-family: var(--font-display);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  @media (width >= 73rem) {
+    .home {
+      display: inline-flex;
+    }
   }
 
   .back {

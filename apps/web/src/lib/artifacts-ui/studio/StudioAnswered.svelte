@@ -35,7 +35,7 @@
   );
 </script>
 
-<section class="answered" data-layout="full" data-part="studio-answered">
+<section class="answered" data-part="studio-answered">
   <h1>{StudioAnsweredWording.heading(closed)}</h1>
   <p class="line">{StudioAnsweredWording.line(closed)}</p>
 
@@ -66,10 +66,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    box-sizing: border-box;
     max-width: 40rem;
     margin: 0 auto;
-    padding: var(--space-6) var(--space-5);
   }
 
   h1 {
