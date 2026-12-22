@@ -36,7 +36,7 @@ export interface TaskClient {
   thread(props: { threadId: string }): Promise<ThreadDetail>;
   benches(): Promise<TaskBench[]>;
   defaultBenchId(): Promise<string | null>;
-  /** Sets the default bench, or clears it with `null`; 404 `BENCH_NOT_FOUND` for a bench that isn't theirs. */
+  /** Sets the default bench, or clears it with `null`; 404 `BENCH_NOT_FOUND` for a bench that isn't theirs, 422 `TASK_BENCH_NOT_PAIRED` for one not paired for tasks. */
   saveDefaultBench(props: { benchId: string | null }): Promise<string | null>;
   ask(props: {
     question: string;

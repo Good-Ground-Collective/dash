@@ -5,6 +5,7 @@ const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
 const studioMac = '30000000-0000-4000-8000-000000000001';
 const attic = '30000000-0000-4000-8000-000000000002';
+const oldLinux = '30000000-0000-4000-8000-000000000003';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -129,4 +130,14 @@ test('a bench not paired for tasks cannot be chosen as the default', async () =>
 
   await expect(TaskSettings.bench('Old Linux')).toBeDisabled();
   await expect(TaskSettings.bench('Attic')).toBeEnabled();
+});
+
+test('a stored default bench that is not paired for tasks stays chosen and can be changed', async () => {
+  await page.request.post(
+    `${missionControl}/api/tasks/__stub/default-bench?benchId=${oldLinux}`,
+  );
+  await page.goto('/settings/tasks');
+
+  await expect(TaskSettings.bench('Old Linux')).toBeChecked();
+  await expect(TaskSettings.bench('Old Linux')).toBeEnabled();
 });

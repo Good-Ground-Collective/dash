@@ -133,14 +133,18 @@ export class TasksStub {
   private saveSettings(body: string): TasksAnswer {
     const parsed = settingsBodySchema.safeParse(JSON.parse(body || '{}'));
     if (!parsed.success) return { status: 400, body: { code: 'VALIDATION' } };
+
     const { defaultBenchId } = parsed.data;
     const bench = this.benches.find((one) => one.benchId === defaultBenchId);
+
     if (defaultBenchId !== null && bench === undefined) {
       return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
     }
+
     if (bench?.allowed === false) {
       return { status: 422, body: { code: 'TASK_BENCH_NOT_PAIRED' } };
     }
+
     this.defaultBenchId = defaultBenchId;
     return { status: 200, body: { defaultBenchId } };
   }
