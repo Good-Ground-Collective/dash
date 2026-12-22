@@ -26,7 +26,10 @@ import { InMemoryApnsRegistrations } from '#src/push/__tests__/support/in-memory
 import { FakeApnsSender } from '#src/push/__tests__/support/fake-apns-sender.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
 import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory-push-subscriptions.ts';
-import { reporterId } from '#src/push/__tests__/support/needs-you-events.ts';
+import {
+  NeedsYouEvents,
+  reporterId,
+} from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushModule } from '#src/push/module.ts';
 
 const pushDeliveryFixturePropsSchema = z.object({
@@ -232,6 +235,19 @@ export class PushDeliveryFixture {
     }, settle);
   }
 
+  async untilApnsCleared(count: number): Promise<void> {
+    await vi.waitFor(() => {
+      expect(this.apnsSender.cleared).toHaveLength(count);
+    }, settle);
+  }
+
+  /** Publishes the `question.closed` event for a question answered in Dash. */
+  closeQuestion(questionId: string): void {
+    this.liveEvents.publish(
+      NeedsYouEvents.questionClosed({ userId: this.owner, questionId }),
+    );
+  }
+
   async untilSettled(): Promise<void> {
     await vi.waitFor(async () => {
       expect(await this.unfinished()).toHaveLength(0);
@@ -242,11 +258,16 @@ export class PushDeliveryFixture {
     return DBOS.listWorkflows({ workflowName: 'pushDeliver' });
   }
 
+  async startedClears() {
+    return DBOS.listWorkflows({ workflowName: 'pushClear' });
+  }
+
   private async unfinished() {
-    return DBOS.listWorkflows({
-      workflowName: 'pushDeliver',
-      status: ['ENQUEUED', 'PENDING'],
-    });
+    const status: ('ENQUEUED' | 'PENDING')[] = ['ENQUEUED', 'PENDING'];
+    return [
+      ...(await DBOS.listWorkflows({ workflowName: 'pushDeliver', status })),
+      ...(await DBOS.listWorkflows({ workflowName: 'pushClear', status })),
+    ];
   }
 
   private registerWatchdog(

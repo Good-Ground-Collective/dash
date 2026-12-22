@@ -5,50 +5,13 @@ import {
   NeedsYouEvents,
   reporterId,
 } from '#src/push/__tests__/support/needs-you-events.ts';
+import { Bridged } from '#src/push/__tests__/support/bridged.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import {
   adaId,
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
-import type { PushNotification } from '#src/push/contracts/push-notification.ts';
 import { LiveNeedsYouPushBridge } from '#src/push/services/needs-you-push-bridge/needs-you-push-bridge.ts';
-import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
-
-class RecordedDeliveries implements Pick<PushDeliveryWorkflows, 'deliver'> {
-  readonly requests: {
-    userId: string;
-    notification: PushNotification;
-    itemId: string | null;
-    questionId?: string;
-  }[] = [];
-
-  async deliver(props: {
-    userId: string;
-    notification: PushNotification;
-    itemId: string | null;
-    questionId?: string;
-  }): Promise<void> {
-    this.requests.push(props);
-  }
-}
-
-class Bridged {
-  readonly liveEvents = new InProcessLiveEvents();
-  readonly deliveries = new RecordedDeliveries();
-
-  readonly bridge = new LiveNeedsYouPushBridge({
-    liveEvents: this.liveEvents,
-    workflows: this.deliveries,
-    webOrigin: 'https://dash.example.com',
-  });
-
-  constructor(props: { released?: boolean } = {}) {
-    this.bridge.start();
-    if (props.released !== false) {
-      this.bridge.release();
-    }
-  }
-}
 
 describe('LiveNeedsYouPushBridge for opened items', () => {
   it('queues one push for the owner of each opened item', () => {
@@ -238,7 +201,7 @@ describe('LiveNeedsYouPushBridge before its queue exists', () => {
 });
 
 describe('LiveNeedsYouPushBridge for everything else', () => {
-  it('queues nothing for a resolved item', () => {
+  it('queues no push for a resolved item', () => {
     const bridged = new Bridged();
 
     bridged.liveEvents.publish(
@@ -274,6 +237,7 @@ describe('LiveNeedsYouPushBridge for everything else', () => {
     const bridge = new LiveNeedsYouPushBridge({
       liveEvents,
       workflows: {
+        clear: async () => undefined,
         deliver: async (props) => {
           attempts.push(props.userId);
           throw new Error('The queue is down');

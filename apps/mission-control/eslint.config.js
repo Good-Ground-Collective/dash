@@ -10,7 +10,10 @@ export default [
     },
   },
   {
-    files: ['src/push/__tests__/module-*.integration.test.ts'],
+    files: [
+      'src/push/__tests__/module-*.integration.test.ts',
+      'src/push/__tests__/needs-you-push-bridge-*.test.ts',
+    ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

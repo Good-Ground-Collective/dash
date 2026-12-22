@@ -5,6 +5,8 @@ import { z } from 'zod';
 
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { needsYouResolvedDataSchema } from '#src/push/contracts/needs-you-resolved-data.ts';
+import { questionClosedDataSchema } from '#src/push/contracts/question-closed-data.ts';
 import { needsYouOpenedDataSchema } from '#src/push/contracts/needs-you-opened-data.ts';
 import type { PushDeliveryWorkflows } from '#src/push/services/push-delivery-workflows/push-delivery-workflows.ts';
 import { PermissionNotifications } from '#src/push/services/needs-you-notifications/permission-notifications.ts';
@@ -19,12 +21,12 @@ const silentKinds: ReadonlySet<string> = new Set([
 
 const needsYouPushBridgePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
-  workflows: z.custom<Pick<PushDeliveryWorkflows, 'deliver'>>(),
+  workflows: z.custom<Pick<PushDeliveryWorkflows, 'deliver' | 'clear'>>(),
   webOrigin: z.url(),
 });
 
 export interface NeedsYouPushBridge {
-  /** Starts listening for `needs-you.opened` events from now on, and holds them until `release`. */
+  /** Starts listening for `needs-you.opened`, `needs-you.resolved` and `question.closed` events from now on, and holds them until `release`. */
   start(): void;
   /** Queues a push for every event held since `start`, and for each one after it as it arrives. */
   release(): void;
@@ -32,9 +34,10 @@ export interface NeedsYouPushBridge {
 
 /**
  * Turns Needs you items opened anywhere in Mission Control into push notifications for their
- * owner. It listens to the live event stream rather than to the code that opens items, so an
+ * owner, and withdraws them from iPhones when the item resolves (`needs-you.resolved`, except for
+ * silent kinds) or its question closes (`question.closed`), by queueing a clear of the collapse id. It listens to the live event stream rather than to the code that opens items, so an
  * item opened by any module is pushed, except the kinds in `silentKinds`. An item is pushed once, but each permission
- * ask listed on it is pushed on its own, keyed by its question, because the person has to answer it before it expires. `needs-you.resolved` and events for the
+ * ask listed on it is pushed on its own, keyed by its question, because the person has to answer it before it expires. Events for the
  * whole workspace send nothing, and neither does an item of a silent kind: a lost session, which is on the
  * Agents page the person already checks, an artifact to look at, which asks nothing of them, or a
  * retired Jira due issue.
@@ -45,7 +48,7 @@ export interface NeedsYouPushBridge {
  */
 export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
   private readonly liveEvents: LiveEvents;
-  private readonly workflows: Pick<PushDeliveryWorkflows, 'deliver'>;
+  private readonly workflows: Pick<PushDeliveryWorkflows, 'deliver' | 'clear'>;
   private readonly webOrigin: string;
   private held: LiveEvent[] | null = [];
   private detached: ((event: LiveEvent) => void) | null = null;
@@ -80,10 +83,29 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
   }
 
   private async handle(event: LiveEvent): Promise<void> {
-    if (event.type !== 'needs-you.opened' || event.audience.kind !== 'person') {
+    if (event.audience.kind !== 'person') {
       return;
     }
+    const { userId } = event.audience;
 
+    if (event.type === 'needs-you.resolved') {
+      await this.clearResolved({ userId, data: event.data });
+      return;
+    }
+    if (event.type === 'question.closed') {
+      await this.clearClosed({ userId, data: event.data });
+      return;
+    }
+    if (event.type === 'needs-you.opened') {
+      await this.deliverOpened({ userId, event });
+    }
+  }
+
+  private async deliverOpened(props: {
+    userId: string;
+    event: LiveEvent;
+  }): Promise<void> {
+    const { userId, event } = props;
     const opened = needsYouOpenedDataSchema.safeParse(event.data).data;
     if (opened?.kind != null && silentKinds.has(opened.kind)) {
       return;
@@ -92,7 +114,7 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
     const asks =
       opened === undefined ? [] : PermissionNotifications.asksOf(opened);
     const base = {
-      userId: event.audience.userId,
+      userId,
       itemId: opened?.id ?? null,
     };
 
@@ -128,6 +150,62 @@ export class LiveNeedsYouPushBridge implements NeedsYouPushBridge {
         }),
       ),
     ]);
+  }
+
+  private async clearResolved(props: {
+    userId: string;
+    data: LiveEvent['data'];
+  }): Promise<void> {
+    const resolved = needsYouResolvedDataSchema.safeParse(props.data).data;
+    if (resolved?.id == null) {
+      return;
+    }
+    if (resolved.kind != null && silentKinds.has(resolved.kind)) {
+      return;
+    }
+    await this.clear({
+      type: 'needs-you.resolved',
+      userId: props.userId,
+      collapseIds: [resolved.id],
+      key: resolved.id,
+    });
+  }
+
+  private async clearClosed(props: {
+    userId: string;
+    data: LiveEvent['data'];
+  }): Promise<void> {
+    const closed = questionClosedDataSchema.safeParse(props.data).data;
+    if (closed?.questionId == null) {
+      return;
+    }
+    await this.clear({
+      type: 'question.closed',
+      userId: props.userId,
+      collapseIds: [closed.questionId],
+      key: `question:${closed.questionId}`,
+    });
+  }
+
+  private async clear(props: {
+    type: string;
+    userId: string;
+    collapseIds: string[];
+    key: string;
+  }): Promise<void> {
+    try {
+      await this.workflows.clear({
+        userId: props.userId,
+        collapseIds: props.collapseIds,
+        key: props.key,
+      });
+    } catch (error) {
+      DBOS.logger.error(
+        `Queueing a push clear for ${props.type} failed: ${
+          error instanceof Error ? error.message : 'non-error thrown'
+        }`,
+      );
+    }
   }
 
   private async deliver(props: {

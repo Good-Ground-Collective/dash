@@ -189,7 +189,11 @@ describe.skipIf(databaseUrl === null)(
       await fixture.untilSettled();
 
       expect(fixture.sender.sent).toHaveLength(1);
+      fixture.closeQuestion(crypto.randomUUID());
+      await fixture.untilSettled();
+
       expect((await fixture.started()).length - startedBefore).toBe(1);
+      expect(await fixture.startedClears()).toEqual([]);
     });
   },
 );
@@ -278,7 +282,11 @@ describe.skipIf(databaseUrl === null)(
       await fixture.untilPushed(2);
       await fixture.untilSettled();
 
+      fixture.closeQuestion(crypto.randomUUID());
+      await fixture.untilSettled();
+
       expect((await fixture.started()).length - startedBefore).toBe(1);
+      expect(await fixture.startedClears()).toEqual([]);
       expect(
         fixture.sender.sent.map(({ notification }) => notification.body),
       ).toEqual(['Ship it?', 'And now?']);

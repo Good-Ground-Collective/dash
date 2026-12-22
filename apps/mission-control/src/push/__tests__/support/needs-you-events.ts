@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { AgentNeedsYouItem } from '#src/agents/contracts/needs-you-item.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { QuestionClosedEvent } from '#src/questions/contracts/question-closed-event.ts';
 
 export type EventData = z.infer<ReturnType<typeof z.json>>;
 
@@ -83,6 +84,23 @@ export class NeedsYouEvents {
 
   static resolved(props: { userId: string; data: EventData }): LiveEvent {
     return NeedsYouEvents.event({ type: 'needs-you.resolved', ...props });
+  }
+
+  /** The `question.closed` event for a question answered in Dash. */
+  static questionClosed(props: {
+    userId: string;
+    questionId: string;
+    needsYouItemId?: string | null;
+  }): LiveEvent {
+    return QuestionClosedEvent.of({
+      userId: props.userId,
+      questionId: props.questionId,
+      sessionId: 'session-1',
+      needsYouItemId: props.needsYouItemId ?? null,
+      outcome: 'answered',
+      answeredIn: 'dash',
+      reason: null,
+    });
   }
 
   private static event(props: {
