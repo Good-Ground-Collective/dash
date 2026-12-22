@@ -1,5 +1,11 @@
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import type {
+  ChatTaskView,
+  TranscriptEntryView,
+} from '#src/tasks/contracts/task-chat-routes.ts';
+import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
+import type { TaskOpenQuestion } from '#src/tasks/services/task-questions/task-questions.ts';
+import type {
   TaskView,
   ThreadView,
   ThreadSummaryView,
@@ -57,6 +63,30 @@ export class TaskPresenter {
       answer: task.answer,
       costUsd: task.costUsd,
       numTurns: task.numTurns,
+    };
+  }
+
+  static chatTask(props: {
+    task: Task;
+    openQuestions: TaskOpenQuestion[];
+  }): ChatTaskView {
+    return {
+      ...TaskPresenter.task(props.task),
+      interruptRequestedAt:
+        props.task.interruptRequestedAt?.toISOString() ?? null,
+      openQuestions: props.openQuestions,
+    };
+  }
+
+  static transcriptEntry(entry: TranscriptEntry): TranscriptEntryView {
+    return {
+      id: entry.id,
+      seq: entry.seq,
+      role: entry.role,
+      text: entry.text,
+      toolName: entry.toolName,
+      imageIds: entry.imageIds,
+      createdAt: entry.createdAt.toISOString(),
     };
   }
 }

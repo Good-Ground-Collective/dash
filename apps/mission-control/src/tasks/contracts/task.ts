@@ -97,6 +97,18 @@ export const taskSchema = z.object({
   startedAt: z.date().nullable(),
   endedAt: z.date().nullable(),
   cancelRequestedAt: z.date().nullable(),
+  interruptRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the owner asked a chat to stop what it is doing, until the bench's next read of its messages takes the request, or `null` when none waits.",
+    ),
+  resumableAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When a chat became resumable, or `null` while it is not. A chat resumable for seven days closes as done.',
+    ),
   sessionId: z.string().nullable(),
   questionId: z
     .string()

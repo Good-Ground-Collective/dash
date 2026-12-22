@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import type {
+  ChatMessage,
+  TranscriptEntry,
+} from '#src/tasks/contracts/task-transcript.ts';
+import type {
   ResearchThread,
   Task,
   TaskSettings,
@@ -8,6 +12,9 @@ import type {
 import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
+import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
+import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
+import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 
@@ -21,11 +28,16 @@ const inMemoryTaskWorldPropsSchema = z.object({
 export class InMemoryTaskWorld implements TaskWorld {
   readonly threads: InMemoryResearchThreads;
   readonly tasks: InMemoryTasks;
+  readonly chatTasks: InMemoryChatTasks;
   readonly settings: InMemoryTaskSettings;
+  readonly transcript: InMemoryTaskTranscript;
+  readonly chatMessages: InMemoryTaskChatMessages;
 
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
   private readonly settingRows = new Map<string, TaskSettings>();
+  private readonly transcriptRows: TranscriptEntry[] = [];
+  private readonly messageRows: ChatMessage[] = [];
   private readonly benchOwners: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
@@ -36,9 +48,16 @@ export class InMemoryTaskWorld implements TaskWorld {
       threads: this.threadRows,
       benchOwners: this.benchOwners,
     });
+    this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.settings = new InMemoryTaskSettings({
       stored: this.settingRows,
       benchOwners: this.benchOwners,
+    });
+    this.transcript = new InMemoryTaskTranscript({
+      stored: this.transcriptRows,
+    });
+    this.chatMessages = new InMemoryTaskChatMessages({
+      stored: this.messageRows,
     });
   }
 
@@ -78,5 +97,17 @@ export class InMemoryTaskWorld implements TaskWorld {
       }
     }
     this.settingRows.delete(userId);
+    this.dropRowsOfEndedTasks();
+  }
+
+  private dropRowsOfEndedTasks(): void {
+    const transcript = this.transcriptRows.filter((row) =>
+      this.taskRows.has(row.taskId),
+    );
+    this.transcriptRows.splice(0, this.transcriptRows.length, ...transcript);
+    const messages = this.messageRows.filter((row) =>
+      this.taskRows.has(row.taskId),
+    );
+    this.messageRows.splice(0, this.messageRows.length, ...messages);
   }
 }

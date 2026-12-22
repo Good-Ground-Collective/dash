@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AgentQuestionFixtures } from '#src/questions/__tests__/support/agent-question-fixtures.ts';
+import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import {
+  TaskAlreadyEndedError,
+  TaskNotChatError,
+  TaskNotFoundError,
+} from '#src/tasks/errors.ts';
+
+let services: TaskServicesWorld;
+beforeEach(() => {
+  services = new TaskServicesWorld();
+  services.startClock();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const ada = taskIds.ada;
+
+describe('StoredOwnedTaskChats messages', () => {
+  it('adds the owner’s line to the transcript, keeps a message for the bench and tells the owner', async () => {
+    const { task } = await services.chatClaimed();
+
+    const entry = await services.said(task.id, 'And the tests?', ['image-1']);
+
+    expect(entry).toMatchObject({
+      seq: 1,
+      role: 'owner',
+      text: 'And the tests?',
+      imageIds: ['image-1'],
+    });
+    expect(await services.world.chatMessages.pending(task.id)).toMatchObject([
+      { seq: 1, text: 'And the tests?', imageIds: ['image-1'] },
+    ]);
+    expect(services.chatEvents.transcriptUpdates).toEqual([
+      { taskId: task.id, seq: 1 },
+    ]);
+  });
+
+  it('queues a resumable chat again and tells the listeners', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.benchQueue.update({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+    });
+    const announced = services.heard.changes.length;
+
+    await services.said(task.id, 'Back');
+
+    expect(await services.stored(task.id)).toMatchObject({ state: 'queued' });
+    expect(services.heard.changes.slice(announced)).toMatchObject([
+      { taskId: task.id, state: 'queued' },
+    ]);
+  });
+
+  it('answers not found for another person’s task and for none, and refuses a research task or an ended chat', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    const research = await services.asked();
+
+    await expect(
+      services.chats.send({
+        ownerUserId: taskIds.grace,
+        taskId: task.id,
+        text: 'Hi',
+        imageIds: [],
+      }),
+    ).rejects.toThrow(TaskNotFoundError);
+    await expect(services.said(research.id, 'Hi')).rejects.toThrow(
+      TaskNotChatError,
+    );
+
+    await services.benchQueue.finish({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      outcome: 'done',
+    });
+    await expect(services.said(task.id, 'Hi')).rejects.toThrow(
+      TaskAlreadyEndedError,
+    );
+    expect(await services.world.chatMessages.pending(task.id)).toEqual([]);
+  });
+});
+
+describe('StoredOwnedTaskChats interrupts', () => {
+  it('keeps the request for the bench to take once', async () => {
+    const { task, claimId } = await services.chatClaimed();
+
+    const interrupted = await services.chats.interrupt({
+      ownerUserId: ada,
+      taskId: task.id,
+    });
+
+    expect(interrupted.interruptRequestedAt).toEqual(services.clock.now());
+    expect(
+      await services.benchChat.pending({
+        benchId: taskIds.deskBench,
+        taskId: task.id,
+        claimId,
+      }),
+    ).toMatchObject({ interrupt: true });
+  });
+
+  it('has nothing to interrupt in a chat no bench holds, and refuses an ended one', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.benchQueue.update({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+    });
+
+    const idle = await services.chats.interrupt({
+      ownerUserId: ada,
+      taskId: task.id,
+    });
+
+    expect(idle).toMatchObject({
+      state: 'resumable',
+      interruptRequestedAt: null,
+    });
+    await services.queue.cancel({ ownerUserId: ada, taskId: task.id });
+    await expect(
+      services.chats.interrupt({ ownerUserId: ada, taskId: task.id }),
+    ).rejects.toThrow(TaskAlreadyEndedError);
+  });
+});
+
+describe('StoredOwnedTaskChats reads', () => {
+  it('pages the transcript for its owner only', async () => {
+    const { task } = await services.chatClaimed();
+    await services.said(task.id, 'One');
+    await services.said(task.id, 'Two');
+
+    const page = await services.chats.transcript({
+      ownerUserId: ada,
+      taskId: task.id,
+      afterSeq: 1,
+      limit: 10,
+    });
+
+    expect(page.map((entry) => entry.text)).toEqual(['Two']);
+    await expect(
+      services.chats.transcript({
+        ownerUserId: taskIds.grace,
+        taskId: task.id,
+        afterSeq: 0,
+        limit: 10,
+      }),
+    ).rejects.toThrow(TaskNotFoundError);
+  });
+
+  it('shows the open questions its agent asked, by bench and session', async () => {
+    const { task, claimId } = await services.chatClaimed();
+    await services.benchQueue.update({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      state: 'running',
+      sessionId: 'session-1',
+    });
+    const asked = AgentQuestionFixtures.recording({
+      principalId: taskIds.deskBench,
+      sessionId: 'session-1',
+    });
+    await services.questions.record(asked);
+    await services.questions.record(
+      AgentQuestionFixtures.recording({
+        principalId: taskIds.spareBench,
+        sessionId: 'session-1',
+      }),
+    );
+
+    const view = await services.chats.view({
+      ownerUserId: ada,
+      taskId: task.id,
+    });
+
+    expect(view.openQuestions).toEqual([
+      { questionId: asked.id, needsYouItemId: null },
+    ]);
+  });
+});

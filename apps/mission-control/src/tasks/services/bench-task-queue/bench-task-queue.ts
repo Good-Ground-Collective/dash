@@ -14,21 +14,27 @@ import {
   TaskLeaseLostError,
   TaskNotClaimableError,
 } from '#src/tasks/errors.ts';
+import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { EarlierTurns } from '#src/tasks/services/bench-task-queue/earlier-turns.ts';
 import {
   type TaskAssignedMessage,
   TaskAssignment,
 } from '#src/tasks/services/bench-task-queue/task-assignment.ts';
+import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const leasedBenchTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
   announcements: z.custom<TaskAnnouncements>(),
+  messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
+  chatTasks: z.custom<Pick<ChatTaskRepository, 'resume'>>(),
+  chatSupport: z.custom<BenchChatSupport>(),
 });
 
 export interface BenchTaskQueue {
-  /** What the bench may claim and what it holds. `benchId` is the bench's own account, taken from its key. */
+  /** What the bench may claim and what it holds. A chat is offered only while the bench's latest `bench.info` reports chat. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
   offers(props: { benchId: string }): Promise<TaskOffers>;
   /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, or the bench already holds its two tasks. */
   claim(props: {
@@ -41,7 +47,7 @@ export interface BenchTaskQueue {
     taskId: string;
     claimId: string;
   }): Promise<TaskLeaseGrant>;
-  /** Records a reported state and extends the lease. Rejects with `TaskLeaseLostError` as `renew` does. */
+  /** Records a reported state and extends the lease. A chat reported `resumable` is released, and queued again at once when an owner message is still waiting. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError` as `renew` does. */
   update(
     props: Omit<TaskUpdateProps, 'now'> & { benchId: string },
   ): Promise<TaskLeaseGrant>;
@@ -55,18 +61,28 @@ export interface BenchTaskQueue {
 export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private readonly tasks: TaskRepository;
   private readonly announcements: TaskAnnouncements;
+  private readonly messages: Pick<TaskChatMessageRepository, 'pending'>;
+  private readonly chatTasks: Pick<ChatTaskRepository, 'resume'>;
+  private readonly chatSupport: BenchChatSupport;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
     this.tasks = parsed.tasks;
     this.announcements = parsed.announcements;
+    this.messages = parsed.messages;
+    this.chatTasks = parsed.chatTasks;
+    this.chatSupport = parsed.chatSupport;
   }
 
   async offers(props: { benchId: string }): Promise<TaskOffers> {
     const held = await this.tasks.held(props.benchId);
     const free = Math.max(0, taskLimits.maxRunningPerBench - held.length);
     const offered =
-      free === 0 ? [] : await this.tasks.offers(props.benchId, free);
+      free === 0
+        ? []
+        : await this.tasks.offers(props.benchId, free, {
+            chat: await this.chatSupport.supports(props),
+          });
 
     return {
       offers: offered.map((task) => ({
@@ -86,7 +102,11 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     taskId: string;
   }): Promise<TaskAssignedMessage> {
     const now = new Date();
-    const result = await this.tasks.claim({ ...props, now });
+    const result = await this.tasks.claim({
+      ...props,
+      now,
+      chat: await this.chatSupport.supports(props),
+    });
     if (result.kind !== 'claimed') {
       throw new TaskNotClaimableError({ taskId: props.taskId });
     }
@@ -117,21 +137,34 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   async update(
     props: Omit<TaskUpdateProps, 'now'> & { benchId: string },
   ): Promise<TaskLeaseGrant> {
-    const { benchId, ...update } = props;
-    const before = await this.holding({ benchId, ...update });
+    const { benchId, ...reported } = props;
+    const before = await this.holding({ benchId, ...reported });
+    const update = {
+      ...reported,
+      state:
+        reported.state === 'resumable' && before.kind !== 'chat'
+          ? ('running' as const)
+          : reported.state,
+    };
     const now = new Date();
     const result = await this.tasks.applyUpdate({ ...update, now });
     if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
 
-    if (
-      result.task.state !== before.state ||
-      result.task.questionId !== before.questionId
-    ) {
-      await this.announcements.announce({ task: result.task, now });
+    const grant = LeasedBenchTaskQueue.grant(result.task);
+    let task = result.task;
+    if (task.state === 'resumable' && (await this.hasWaitingMessage(task))) {
+      task =
+        (await this.chatTasks.resume({
+          ownerUserId: task.ownerUserId,
+          taskId: task.id,
+        })) ?? task;
     }
-    return LeasedBenchTaskQueue.grant(result.task);
+    if (task.state !== before.state || task.questionId !== before.questionId) {
+      await this.announcements.announce({ task, now });
+    }
+    return grant;
   }
 
   async finish(
@@ -147,6 +180,10 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       await this.announcements.announce({ task: result.task, now });
     }
     return result.task;
+  }
+
+  private async hasWaitingMessage(task: Task): Promise<boolean> {
+    return (await this.messages.pending(task.id)).length > 0;
   }
 
   private async holding(props: {

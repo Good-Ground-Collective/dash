@@ -31,10 +31,12 @@ export class TaskQueueing {
       benchId?: string;
       ownerUserId?: string;
       queuedAt?: Date;
+      kind?: string;
     },
   ): Promise<Task> {
     const benchId = props.benchId ?? taskIds.deskBench;
     const queued = await TaskQueueing.queue(world, {
+      kind: props.kind ?? 'research',
       benchId,
       ownerUserId: props.ownerUserId ?? taskIds.ada,
       queuedAt: props.queuedAt ?? props.now,

@@ -14,17 +14,24 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import { ObjectiveTaskRoutes } from '#src/tasks/exposures/objective-task-routes/objective-task-routes.ts';
+import { BenchTaskChatRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-chat-routes.ts';
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
+import { TaskChatRoutes } from '#src/tasks/exposures/task-routes/task-chat-routes.ts';
 import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
 import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import type { BenchTaskChat } from '#src/tasks/services/bench-task-chat/bench-task-chat.ts';
 import {
   type BenchTaskQueue,
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import type { BenchChatSupport } from '#src/tasks/services/bench-chat-support/bench-chat-support.ts';
+import type { OwnedTaskChats } from '#src/tasks/services/owned-task-chats/owned-task-chats.ts';
+import { DrizzleTaskChatServices } from '#src/tasks/services/task-chat-services/task-chat-services.ts';
+import type { TaskQuestionWatch } from '#src/tasks/services/task-question-watch/task-question-watch.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import {
   type OwnedTaskThreads,
@@ -61,10 +68,13 @@ const tasksModulePropsSchema = z.object({
   benchPicker: z.custom<TaskBenchPicker>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  chats: z.custom<OwnedTaskChats>(),
+  benchChat: z.custom<BenchTaskChat>(),
+  questionWatch: z.custom<TaskQuestionWatch>(),
 });
 
 /**
- * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the bench's owner may queue to it, and only a bench paired with `bench:tasks` may take tasks. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
+ * Research tasks: questions a person queues to one of their own benches, where a full agent with a shell answers them. A bench takes a task under a claim that lapses unless it keeps renewing it, and Dash ends the task as `bench_lost` when it does not, never queueing it again, since the agent may already have changed things. Only the bench's owner may queue to it, and only a bench paired with `bench:tasks` may take tasks. A chat is a task of kind `chat` that a bench keeps alive while the owner talks to it: the owner's messages wait in Mission Control until the bench acknowledges them, the agent's finished lines are stored as a transcript, and its streamed text reaches only the owner's open page. A chat whose runner exited is `resumable`, holds no slot, and is queued again by the owner's next message. `changes` tells every listener about each change to a task and each ending, so live events and open permission prompts follow tasks without these services knowing of them.
  */
 export class TasksModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -84,6 +94,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     props.changes.listen(
       new PublishedTaskLiveUpdates({ liveEvents: props.liveEvents }),
     );
+    props.questionWatch.start();
 
     const threadRoutes = new TaskThreadRoutes({
       queue: props.queue,
@@ -104,11 +115,22 @@ export class TasksModule implements HttpModule, WorkflowModule {
       queue: props.benchQueue,
     });
 
+    const chatRoutes = new TaskChatRoutes({
+      chats: props.chats,
+      identity: props.identity,
+    });
+    const benchChatRoutes = new BenchTaskChatRoutes({
+      authentication: props.authentication,
+      chat: props.benchChat,
+    });
+
     this.plugin = async (app) => {
       threadRoutes.register(app);
+      chatRoutes.register(app);
       settingsRoutes.register(app);
       objectiveRoutes.register(app);
       benchRoutes.register(app);
+      benchChatRoutes.register(app);
     };
   }
 
@@ -135,24 +157,39 @@ export class TasksModule implements HttpModule, WorkflowModule {
     const changes = new ListenedTaskChanges();
     changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
+    const chat = DrizzleTaskChatServices.on({
+      database,
+      liveEvents: props.liveEvents,
+      principals,
+      tasks,
+      announcements,
+    });
+    const { chatTasks } = chat;
 
     return new TasksModule({
       authentication: props.auth.agentAuthentication,
-      queue: new OwnedTaskQueue({
-        benches: new PrincipalOwnedTaskBenches({
-          principals,
-          settings,
-        }),
+      queue: TasksModule.queueOn({
+        database,
         threads,
         tasks,
         settings,
+        principals,
         announcements,
-        objectives: new StoredObjectiveLinks({
-          objectives: new DrizzleObjectiveLinkReader({ database }),
-        }),
+        chatSupport: chat.support,
       }),
-      benchQueue: new LeasedBenchTaskQueue({ tasks, announcements }),
-      sweep: new EndingTaskSweep({ tasks, principals, announcements }),
+      benchQueue: new LeasedBenchTaskQueue({
+        tasks,
+        announcements,
+        messages: chat.messages,
+        chatTasks,
+        chatSupport: chat.support,
+      }),
+      sweep: new EndingTaskSweep({
+        tasks,
+        chatTasks,
+        principals,
+        announcements,
+      }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
       benchPicker: new OwnerTaskBenchPicker({
@@ -162,6 +199,36 @@ export class TasksModule implements HttpModule, WorkflowModule {
       }),
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
+      chats: chat.chats,
+      benchChat: chat.benchChat,
+      questionWatch: chat.questionWatch,
+    });
+  }
+
+  private static queueOn(props: {
+    database: Database;
+    threads: DrizzleResearchThreadRepository;
+    tasks: DrizzleTaskRepository;
+    settings: DrizzleTaskSettingsRepository;
+    principals: DrizzleServicePrincipalRepository;
+    announcements: ThreadedTaskAnnouncements;
+    chatSupport: BenchChatSupport;
+  }): TaskQueue {
+    return new OwnedTaskQueue({
+      benches: new PrincipalOwnedTaskBenches({
+        principals: props.principals,
+        settings: props.settings,
+      }),
+      threads: props.threads,
+      tasks: props.tasks,
+      settings: props.settings,
+      announcements: props.announcements,
+      objectives: new StoredObjectiveLinks({
+        objectives: new DrizzleObjectiveLinkReader({
+          database: props.database,
+        }),
+      }),
+      chatSupport: props.chatSupport,
     });
   }
 }

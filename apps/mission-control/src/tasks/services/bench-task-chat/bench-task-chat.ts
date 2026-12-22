@@ -1,0 +1,121 @@
+import { z } from 'zod';
+
+import type { Task } from '#src/tasks/contracts/task.ts';
+import type {
+  ChatMessage,
+  NewTranscriptEntry,
+} from '#src/tasks/contracts/task-transcript.ts';
+import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
+import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
+import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import type { TaskChatEvents } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
+
+const fencedBenchTaskChatPropsSchema = z.object({
+  tasks: z.custom<Pick<TaskRepository, 'held'>>(),
+  chatTasks: z.custom<Pick<ChatTaskRepository, 'takeInterrupt'>>(),
+  messages: z.custom<TaskChatMessageRepository>(),
+  transcript: z.custom<Pick<TaskTranscriptRepository, 'store'>>(),
+  events: z.custom<TaskChatEvents>(),
+});
+
+/** The claim a bench holds a chat under. */
+interface ChatClaim {
+  benchId: string;
+  taskId: string;
+  claimId: string;
+}
+
+export interface BenchTaskChat {
+  /** The owner's messages the bench has not acknowledged, in order, and whether the owner asked the chat to stop what it is doing. The interrupt is told once; the messages are told again until acknowledged. Rejects with `TaskLeaseLostError` when the claim is not the bench's, and with `TaskNotChatError` for a task that is not a chat. */
+  pending(
+    props: ChatClaim,
+  ): Promise<{ messages: ChatMessage[]; interrupt: boolean }>;
+  /** Marks the messages the bench handed to the agent as delivered, so they are not told again. Rejects as `pending` does. */
+  acknowledge(props: ChatClaim & { messageIds: string[] }): Promise<void>;
+  /** Stores the agent's finished lines, ignoring any line whose number the transcript already has, and tells the owner there are new ones. Does not renew the lease. Rejects as `pending` does. */
+  storeEntries(
+    props: ChatClaim & { entries: NewTranscriptEntry[] },
+  ): Promise<void>;
+  /** Tells the owner, and no one else, the text the agent just wrote. Nothing is stored, and the lease is not renewed. Rejects as `pending` does. */
+  publishDelta(props: ChatClaim & { text: string }): Promise<void>;
+}
+
+/** The bench's side of a chat. Every call is fenced by the claim id, so a bench whose claim lapsed cannot read the owner's messages or write to the transcript. */
+export class FencedBenchTaskChat implements BenchTaskChat {
+  private readonly tasks: Pick<TaskRepository, 'held'>;
+  private readonly chatTasks: Pick<ChatTaskRepository, 'takeInterrupt'>;
+  private readonly messages: TaskChatMessageRepository;
+  private readonly transcript: Pick<TaskTranscriptRepository, 'store'>;
+  private readonly events: TaskChatEvents;
+
+  constructor(props: z.input<typeof fencedBenchTaskChatPropsSchema>) {
+    const parsed = fencedBenchTaskChatPropsSchema.parse(props);
+    this.tasks = parsed.tasks;
+    this.chatTasks = parsed.chatTasks;
+    this.messages = parsed.messages;
+    this.transcript = parsed.transcript;
+    this.events = parsed.events;
+  }
+
+  async pending(
+    props: ChatClaim,
+  ): Promise<{ messages: ChatMessage[]; interrupt: boolean }> {
+    const task = await this.holding(props);
+    return {
+      messages: await this.messages.pending(task.id),
+      interrupt: await this.chatTasks.takeInterrupt({
+        taskId: task.id,
+        claimId: props.claimId,
+      }),
+    };
+  }
+
+  async acknowledge(
+    props: ChatClaim & { messageIds: string[] },
+  ): Promise<void> {
+    const task = await this.holding(props);
+    await this.messages.acknowledge({
+      taskId: task.id,
+      ids: props.messageIds,
+      now: new Date(),
+    });
+  }
+
+  async storeEntries(
+    props: ChatClaim & { entries: NewTranscriptEntry[] },
+  ): Promise<void> {
+    const task = await this.holding(props);
+    const stored = await this.transcript.store({
+      taskId: task.id,
+      entries: props.entries,
+      now: new Date(),
+    });
+
+    const newest = stored.at(-1);
+    if (newest !== undefined) {
+      this.events.transcriptUpdated({ task, seq: newest.seq });
+    }
+  }
+
+  async publishDelta(props: ChatClaim & { text: string }): Promise<void> {
+    const task = await this.holding(props);
+    this.events.textDelta({ task, text: props.text });
+  }
+
+  private async holding(props: ChatClaim): Promise<Task> {
+    const held = await this.tasks.held(props.benchId);
+    const task = held.find(
+      (candidate) =>
+        candidate.id === props.taskId && candidate.claimId === props.claimId,
+    );
+    if (task === undefined) {
+      throw new TaskLeaseLostError({ taskId: props.taskId });
+    }
+    if (task.kind !== 'chat') {
+      throw new TaskNotChatError({ taskId: props.taskId });
+    }
+    return task;
+  }
+}

@@ -12,4 +12,6 @@ export const taskLimits = {
   permissionWaitMs: 900_000,
   /** How often the sweep looks for tasks whose bench went quiet. */
   sweepIntervalMs: 60_000,
+  /** How long a chat stays resumable after its last message before it closes as done. */
+  chatResumableMs: 7 * 24 * 60 * 60 * 1000,
 } as const;

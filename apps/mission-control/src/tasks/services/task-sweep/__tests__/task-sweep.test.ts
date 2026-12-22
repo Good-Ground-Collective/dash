@@ -175,3 +175,50 @@ describe('EndingTaskSweep benches without bench:tasks', () => {
     expect(services.principals.lookups).toEqual([taskIds.deskBench]);
   });
 });
+
+describe('EndingTaskSweep resumable chats', () => {
+  async function resumable() {
+    const { task, claimId } = await services.chatClaimed();
+    await services.benchQueue.update({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+      claimId,
+      state: 'resumable',
+      sessionId: 'session-1',
+    });
+    return task;
+  }
+
+  it('closes a chat resumable for seven days as done, and tells the listeners it ended', async () => {
+    const chat = await resumable();
+    services.clock.advance(taskLimits.chatResumableMs + 1000);
+
+    const ended = await services.sweep.run({ now: services.clock.now() });
+
+    expect(ended).toBe(1);
+    expect(await services.stored(chat.id)).toMatchObject({ state: 'done' });
+    expect(services.heard.endings).toContainEqual({
+      taskId: chat.id,
+      state: 'done',
+    });
+  });
+
+  it('leaves a chat alone that has been resumable for less, or that a message queued again', async () => {
+    const quiet = await resumable();
+    services.clock.advance(taskLimits.chatResumableMs - 60_000);
+    const woken = await resumable();
+    await services.chats.send({
+      ownerUserId: taskIds.ada,
+      taskId: woken.id,
+      text: 'Still there?',
+      imageIds: [],
+    });
+    services.clock.advance(120_000);
+
+    const ended = await services.sweep.run({ now: services.clock.now() });
+
+    expect(ended).toBe(1);
+    expect(await services.stored(quiet.id)).toMatchObject({ state: 'done' });
+    expect(await services.stored(woken.id)).toMatchObject({ state: 'queued' });
+  });
+});

@@ -7,6 +7,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  ne,
   sql,
 } from 'drizzle-orm';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import type { NewTask, Task, TaskLinks } from '#src/tasks/contracts/task.ts';
 import type {
   TaskCancelProps,
+  TaskClaimProps,
   TaskClaimResult,
   TaskFinishProps,
   TaskFinishResult,
@@ -26,6 +28,7 @@ import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import {
   heldTaskStates,
   openTaskStates,
+  unheldTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import {
@@ -53,17 +56,21 @@ export interface TaskRepository extends TaskClaimRepository {
   latestForThreads(threadIds: string[]): Promise<Map<string, Task>>;
   /** The thread's most recently ended `done` task, or `null` when none is. */
   latestDone(threadId: string): Promise<Task | null>;
-  /** The bench's `queued` tasks, oldest `queuedAt` first, at most `limit`. */
-  offers(benchId: string, limit: number): Promise<Task[]>;
-  /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. */
+  /** The bench's `queued` tasks, oldest `queuedAt` first, at most `limit`. Chats are left out when `options.chat` is `false`, and counted toward nothing; they are offered unless said otherwise. */
+  offers(
+    benchId: string,
+    limit: number,
+    options?: { chat?: boolean },
+  ): Promise<Task[]>;
+  /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. A `resumable` chat is not held. */
   held(benchId: string): Promise<Task[]>;
   /** Notes that the owner asked their held task to stop, or returns `null` when it is not the owner's or not held. Asking again keeps the first time. */
   requestCancel(props: TaskCancelProps): Promise<Task | null>;
-  /** Cancels the owner's task that no bench has taken, or returns `null` when it is not the owner's or not `queued`. */
+  /** Cancels the owner's task that no bench holds, or returns `null` when it is not the owner's or not `queued` or `resumable`. */
   cancelQueued(props: TaskCancelProps): Promise<Task | null>;
   /** The held tasks whose lease ran out before `now`. */
   lapsed(now: Date): Promise<Task[]>;
-  /** The held tasks that started more than the time limit and one lease before `now`. */
+  /** The held research tasks that started more than the time limit and one lease before `now`. A chat has no time limit: its bench closes the runner when it sits idle. */
   overTime(now: Date): Promise<Task[]>;
   /** The unfinished tasks whose bench was removed. */
   orphaned(): Promise<Task[]>;
@@ -157,7 +164,11 @@ export class DrizzleTaskRepository implements TaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async offers(benchId: string, limit: number): Promise<Task[]> {
+  async offers(
+    benchId: string,
+    limit: number,
+    options: { chat?: boolean } = {},
+  ): Promise<Task[]> {
     const rows = await this.database.orm
       .select()
       .from(taskTable)
@@ -165,6 +176,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.serviceProfileId, benchId),
           eq(taskTable.state, 'queued'),
+          options.chat === false ? ne(taskTable.kind, 'chat') : undefined,
         ),
       )
       .orderBy(asc(taskTable.queuedAt))
@@ -186,11 +198,7 @@ export class DrizzleTaskRepository implements TaskRepository {
     return rows.map((row) => TaskRows.task(row));
   }
 
-  claim(props: {
-    benchId: string;
-    taskId: string;
-    now: Date;
-  }): Promise<TaskClaimResult> {
+  claim(props: TaskClaimProps): Promise<TaskClaimResult> {
     return this.claims.claim(props);
   }
 
@@ -235,7 +243,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.id, props.taskId),
           eq(taskTable.ownerUserId, props.ownerUserId),
-          eq(taskTable.state, 'queued'),
+          inArray(taskTable.state, unheldTaskStates),
         ),
       )
       .returning();
@@ -266,6 +274,7 @@ export class DrizzleTaskRepository implements TaskRepository {
       .where(
         and(
           inArray(taskTable.state, heldTaskStates),
+          ne(taskTable.kind, 'chat'),
           lt(taskTable.startedAt, startedBefore),
         ),
       )

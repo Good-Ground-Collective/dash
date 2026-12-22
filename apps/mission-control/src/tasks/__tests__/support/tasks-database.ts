@@ -10,8 +10,13 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import { DrizzleTaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import { DrizzleTaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
+import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
+import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';
+import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -24,7 +29,10 @@ export class TasksDatabase implements TaskWorld {
   readonly database: PostgresDatabase;
   readonly threads: DrizzleResearchThreadRepository;
   readonly tasks: DrizzleTaskRepository;
+  readonly chatTasks: DrizzleChatTaskRepository;
   readonly settings: DrizzleTaskSettingsRepository;
+  readonly transcript: DrizzleTaskTranscriptRepository;
+  readonly chatMessages: DrizzleTaskChatMessageRepository;
 
   private constructor(props: z.input<typeof tasksDatabasePropsSchema>) {
     const parsed = tasksDatabasePropsSchema.parse(props);
@@ -36,7 +44,16 @@ export class TasksDatabase implements TaskWorld {
       database: this.database,
     });
     this.tasks = new DrizzleTaskRepository({ database: this.database });
+    this.chatTasks = new DrizzleChatTaskRepository({
+      database: this.database,
+    });
     this.settings = new DrizzleTaskSettingsRepository({
+      database: this.database,
+    });
+    this.transcript = new DrizzleTaskTranscriptRepository({
+      database: this.database,
+    });
+    this.chatMessages = new DrizzleTaskChatMessageRepository({
       database: this.database,
     });
   }
@@ -57,6 +74,8 @@ export class TasksDatabase implements TaskWorld {
 
   async reset(): Promise<void> {
     const orm = this.database.orm;
+    await orm.delete(taskChatMessageTable);
+    await orm.delete(taskTranscriptEntryTable);
     await orm.delete(taskTable);
     await orm.delete(researchThreadTable);
     await orm.delete(taskSettingsTable);
