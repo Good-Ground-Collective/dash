@@ -21,6 +21,9 @@
   let summary = $derived(
     NeedsYouBubbleWording.summary({ count, toLookAt: toLookAt.length }),
   );
+  let face = $derived(
+    NeedsYouBubbleWording.face({ count, toLookAt: toLookAt.length }),
+  );
   let now = $state(new Date());
   let announcement = $state('');
   let announcedSummary = untrack(() => summary);
@@ -74,10 +77,12 @@
             toLookAt: toLookAt.length,
           })}
         >
-          <span class="label">Needs you</span>
-          <span class="count">
-            {NeedsYouBubbleWording.chip({ count, toLookAt: toLookAt.length })}
-          </span>
+          {#if face.name === null}
+            <span class="look-at">{face.lookAt}</span>
+          {:else}
+            <span class="label">{face.name}</span>
+            <span class="count">{face.count}</span>
+          {/if}
         </button>
       {/snippet}
     </Popover.Trigger>
@@ -149,7 +154,16 @@
     font-size: var(--font-size-md);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
+    white-space: nowrap;
     cursor: pointer;
+  }
+
+  .bubble:has(.look-at) {
+    padding-right: var(--space-4);
+  }
+
+  .look-at {
+    color: var(--ink-muted);
   }
 
   .count {

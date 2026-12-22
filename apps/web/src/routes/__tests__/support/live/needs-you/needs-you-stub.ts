@@ -83,12 +83,15 @@ const dismissPath = /^\/api\/needs-you\/([^/]+)\/dismiss$/u;
 
 const itemNameSchema = z.enum(NeedsYouItems.NAMES);
 
+const crowdSizeSchema = z.coerce.number().int().nonnegative();
+
 const listsToFailSchema = z.coerce.number().int().positive().default(1);
 
 /**
  * Mission Control's `GET /api/needs-you` for `MissionControlStub`, with `needs-you.opened` and
  * `needs-you.resolved` on the shared event stream. `POST /api/needs-you/__stub/scenario?name=`
  * sets the open items to a named scenario, such as `empty`, `one`, `several`, `orphans`, `asks`, `repeats`, `cards` or `cards-with-unknown-kind`, without any event, `POST
+ * /api/needs-you/__stub/crowd?waiting=&toLookAt=` sets them to that many questions and artifact cards, `POST
  * /api/needs-you/__stub/open?item=` opens a named item as a heartbeat would, `POST
  * /api/needs-you/__stub/resolve?item=` resolves it, `POST /api/needs-you/__stub/fail` makes
  * the next list answer 503 (`?lists=` for more than one), and `POST /api/needs-you/__stub/fail-dismiss` does the same for
@@ -178,6 +181,9 @@ export class NeedsYouStub {
       );
       return { status: 200, body: { scenario: name } };
     }
+    if (pathname === '/api/needs-you/__stub/crowd') {
+      return { status: 200, body: { open: this.crowds(searchParams) } };
+    }
     if (pathname === '/api/needs-you/__stub/open') {
       return { status: 200, body: { opened: this.opens(searchParams) } };
     }
@@ -232,6 +238,21 @@ export class NeedsYouStub {
         : { ...item, resolvedAt: new Date().toISOString() };
     this.events.publish({ type: 'needs-you.resolved', data: dismissed });
     return { status: 200, body: dismissed };
+  }
+
+  private crowds(searchParams: URLSearchParams): number {
+    const sizes = [
+      ['outbox', crowdSizeSchema.parse(searchParams.get('waiting'))],
+      ['artifact-card', crowdSizeSchema.parse(searchParams.get('toLookAt'))],
+    ] as const;
+    const items = sizes.flatMap(([name, size]) =>
+      Array.from({ length: size }, (_, index) => {
+        const item = NeedsYouItems.named(name, { minutesAgo: index });
+        return { ...item, id: crypto.randomUUID() };
+      }),
+    );
+    this.open = new Map(items.map((item) => [item.id, item]));
+    return this.open.size;
   }
 
   private opens(searchParams: URLSearchParams): string {
