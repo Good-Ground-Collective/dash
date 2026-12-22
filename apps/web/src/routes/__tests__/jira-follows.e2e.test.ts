@@ -23,8 +23,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 /** The Jira follow picker of the first site on the Objectives page, as a person choosing what Dash reads sees it. */
 class Picker {
   static async open(): Promise<void> {
-    await page.goto('/objectives');
-    await page.getByRole('button', { name: 'Track new' }).click();
+    await Picker.openPanel();
     await expect(Picker.panel()).toBeVisible();
     await expect(
       Picker.panel().getByText('Checking for Jira sites'),
@@ -33,12 +32,18 @@ class Picker {
       (await Picker.panel().getByText('Choose what to follow').count()) === 0
     ) {
       await Picker.addSite();
-      await page.goto('/objectives');
-      await page.getByRole('button', { name: 'Track new' }).click();
+      await Picker.openPanel();
     }
     await expect(Picker.summary()).toBeVisible();
     await Picker.summary().click();
     await expect(Picker.search()).toBeVisible();
+  }
+
+  /** Waits for the page to hydrate before the click, which is lost if it lands first. */
+  static async openPanel(): Promise<void> {
+    await page.goto('/objectives');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Track new' }).click();
   }
 
   static async addSite(): Promise<void> {
@@ -124,8 +129,7 @@ test('with no Jira site the section says so and links to Settings', async () => 
     }
   });
   try {
-    await page.goto('/objectives');
-    await page.getByRole('button', { name: 'Track new' }).click();
+    await Picker.openPanel();
 
     await expect(Picker.panel()).toContainText('No Jira site is connected');
     await Picker.panel()
@@ -186,6 +190,7 @@ test('following an idea and an epic lists them, survives a reload, and unfollowi
   await expect(Picker.results().first()).toContainText('Unfollow');
 
   await page.reload();
+  await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'Track new' }).click();
   await expect(Picker.summary()).toContainText('2 followed');
   await Picker.summary().click();
