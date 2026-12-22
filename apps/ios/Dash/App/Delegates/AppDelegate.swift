@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         do {
             environment = try ApnsEnvironment.ofRunningBuild()
         } catch {
-            preconditionFailure("The provisioning profile names no APNs environment: \(error)")
+            preconditionFailure("The APNs environment could not be read from the provisioning profile: \(error)")
         }
         let store = KeychainDeviceTokenStore()
         let signInState = SignInState(loadToken: store.loadToken)

@@ -56,8 +56,9 @@ struct ApnsEnvironmentTests {
     @Test func rejectsAProfileWhosePropertyListIsMalformed() {
         let profile = Self.signedProfile(around: "<?xml version=\"1.0\"?><plist><dict></plist>")
 
-        #expect(throws: (any Error).self) {
+        let error = #expect(throws: (any Error).self) {
             try ApnsEnvironment(provisioningProfile: profile)
         }
+        #expect(!(error is ProvisioningProfileError))
     }
 }
