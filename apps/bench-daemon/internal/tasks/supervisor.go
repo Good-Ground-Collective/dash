@@ -37,6 +37,7 @@ const (
 	maxBackoff            = 5 * time.Minute
 	callTimeout           = 20 * time.Second
 	resultAttempts        = 5
+	pruneEvery            = time.Hour
 )
 
 // Supervisor asks Dash for research tasks and chats while the bench has a free
@@ -101,6 +102,8 @@ type Supervisor struct {
 	outputLock sync.Mutex
 	own        Busy
 	swept      bool
+	prunedAt   time.Time
+	running    map[string]struct{}
 }
 
 // Clone answers a new Supervisor with the same connections and settings and
@@ -159,10 +162,58 @@ func (s *Supervisor) Run(ctx context.Context) {
 			s.noteRecovery(&state)
 		}
 
+		s.pruneWhenDue(ctx)
+
 		if !sleep(ctx, wait) {
 			return
 		}
 	}
+}
+
+// pruneWhenDue frees the folders of resumable chats nobody resumed for
+// resumeWindow, at most once in pruneEvery and only after the startup sweep.
+// Dash sends the bench no signal that a resumable chat was closed or cancelled
+// (HeldTask has only a task and a claim id, and cancelRequested comes only on
+// the renewal of a claim the bench holds), so expiry is the only release a
+// resumable chat gets while the daemon runs; the chat relay (#1163) carries
+// the close signal. A chat being run is left alone.
+func (s *Supervisor) pruneWhenDue(ctx context.Context) {
+	if !s.swept {
+		return
+	}
+	now := s.now()
+	if s.prunedAt.IsZero() {
+		s.prunedAt = now
+		return
+	}
+	if now.Sub(s.prunedAt) < pruneEvery {
+		return
+	}
+	s.prunedAt = now
+	s.pruneExpiredChats(ctx)
+}
+
+// markRunning notes that a claimed task is being run, so the prune leaves its
+// folder alone, and answers a function that notes it is not.
+func (s *Supervisor) markRunning(taskID string) (done func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running == nil {
+		s.running = map[string]struct{}{}
+	}
+	s.running[taskID] = struct{}{}
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.running, taskID)
+	}
+}
+
+func (s *Supervisor) isRunning(taskID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, running := s.running[taskID]
+	return running
 }
 
 // askState is how asking Dash for tasks has gone so far, to log only changes.
@@ -241,8 +292,10 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 			return fmt.Errorf("claim task %s: %w", offer.TaskID, err)
 		}
 
+		finished := s.markRunning(assigned.Payload.TaskID)
 		tasks.Go(func() {
 			defer s.releaseSlot()
+			defer finished()
 			s.runTask(ctx, assigned)
 		})
 	}

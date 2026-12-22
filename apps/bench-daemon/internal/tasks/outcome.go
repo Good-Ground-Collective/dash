@@ -70,7 +70,7 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 		}
 	}
 	if t.isChat() {
-		t.sumLives(&payload)
+		t.totalLives(&payload)
 	}
 	if outcome == standards.TaskResultV1PayloadOutcomeDone && payload.ArtifactID == nil && t.artifact != nil && t.artifact.Verdict == "accepted" {
 		payload.ArtifactID = &t.artifact.ArtifactID
@@ -80,24 +80,6 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 		payload.SessionID = &sessionID
 	}
 	return payload
-}
-
-// sumLives makes the payload's cost and turns the totals over every runner life
-// of the chat: the lives before this one, which went idle, and this one's.
-func (t *taskRun) sumLives(payload *standards.TaskResultV1Payload) {
-	cost, turns := t.costUSD, t.turns
-	if payload.CostUsd != nil {
-		cost += *payload.CostUsd
-	}
-	if payload.NumTurns != nil {
-		turns += *payload.NumTurns
-	}
-	if payload.CostUsd != nil || t.costUSD != 0 {
-		payload.CostUsd = &cost
-	}
-	if payload.NumTurns != nil || t.turns != 0 {
-		payload.NumTurns = &turns
-	}
 }
 
 // redacted masks secrets in text and keeps the end of it that Dash accepts.

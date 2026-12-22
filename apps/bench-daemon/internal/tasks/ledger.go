@@ -34,7 +34,8 @@ type LedgerEntry struct {
 	SessionID string         `json:"sessionId,omitempty"`
 	State     string         `json:"state,omitempty"`
 	UpdatedAt time.Time      `json:"updatedAt,omitzero"`
-	// CostUSD and Turns are the totals of the runner lives the chat has had.
+	// CostUSD is the latest cost the chat reported, cumulative across its runner
+	// lives; Turns is the turns of every life so far.
 	CostUSD float64 `json:"costUsd,omitempty"`
 	Turns   int     `json:"turns,omitempty"`
 	// Seq is the last seq sent in a task.update of the chat. Dash ignores a seq
@@ -52,12 +53,33 @@ type Session struct {
 	SessionID string
 	State     string
 	At        time.Time
-	// CostUSD and Turns are the running totals over every runner life so far.
-	// They only grow, so a zero leaves what is recorded.
+	// CostUSD is the latest cost reported, cumulative across runner lives, and
+	// Turns the turns of every life so far. A zero leaves what is recorded, and
+	// Turns only grows.
 	CostUSD float64
 	Turns   int
 	// Seq is the last seq sent for the chat. It only grows too.
 	Seq int
+}
+
+// apply merges the session into the entry: what the session leaves out stays,
+// the cost is the latest, the turns and seq only grow, and a session no
+// longer running has no runner.
+func (e *LedgerEntry) apply(session Session) {
+	e.ClaimID = cmp.Or(session.ClaimID, e.ClaimID)
+	e.SessionID = cmp.Or(session.SessionID, e.SessionID)
+	e.State = cmp.Or(session.State, e.State)
+	if !session.At.IsZero() {
+		e.UpdatedAt = session.At.UTC()
+	}
+	if session.CostUSD != 0 {
+		e.CostUSD = session.CostUSD
+	}
+	e.Turns = max(e.Turns, session.Turns)
+	e.Seq = max(e.Seq, session.Seq)
+	if e.State == sessionResumable {
+		e.Runner = nil
+	}
 }
 
 // Ledger keeps the folders made for tasks in a file, so a daemon that was
@@ -126,19 +148,7 @@ func (l *Ledger) SetSession(taskID string, session Session) error {
 	if index < 0 {
 		return nil
 	}
-	entry := &entries[index]
-	entry.ClaimID = cmp.Or(session.ClaimID, entry.ClaimID)
-	entry.SessionID = cmp.Or(session.SessionID, entry.SessionID)
-	entry.State = cmp.Or(session.State, entry.State)
-	if !session.At.IsZero() {
-		entry.UpdatedAt = session.At.UTC()
-	}
-	entry.CostUSD = max(entry.CostUSD, session.CostUSD)
-	entry.Turns = max(entry.Turns, session.Turns)
-	entry.Seq = max(entry.Seq, session.Seq)
-	if entry.State == sessionResumable {
-		entry.Runner = nil
-	}
+	entries[index].apply(session)
 	return l.write(entries)
 }
 

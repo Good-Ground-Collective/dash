@@ -53,3 +53,23 @@ func (t *taskRun) fail(ctx context.Context, code, message string) {
 		Message: redacted(message),
 	}))
 }
+
+// reportState tells Dash the task's state, trying again while Dash is out of
+// reach, as report does for a result.
+func (t *taskRun) reportState(ctx context.Context, state string) {
+	s := t.supervisor
+	for attempt := range resultAttempts {
+		if t.update(ctx, nil, state, nil) {
+			s.say("task %s: reported %s", t.assigned.TaskID, state)
+			return
+		}
+		if attempt == resultAttempts-1 {
+			s.say("task %s: could not report %s", t.assigned.TaskID, state)
+			return
+		}
+		if !sleep(ctx, s.resultRetry()) {
+			s.say("task %s: stopping, %s not reported", t.assigned.TaskID, state)
+			return
+		}
+	}
+}

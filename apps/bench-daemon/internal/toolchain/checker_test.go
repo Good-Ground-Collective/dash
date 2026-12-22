@@ -18,14 +18,13 @@ func TestCheckerReadFillsTheTasksField(t *testing.T) {
 	store := toolchain.NewStore(t.TempDir())
 	record, _ := toolchain.Resolve(t.Context(), runner, time.Time{})
 	if err := store.Save(record); err != nil {
-		t.Fatal(err)
+		t.Fatalf("Save(%+v) failed: %v", record, err)
 	}
 	checker := toolchain.Checker{Store: store, Runner: runner}
 
-	chat := true
 	wantReady := &standards.BenchInfoV1PayloadTasks{
 		Ready:  true,
-		Chat:   &chat,
+		Chat:   new(true),
 		Node:   &standards.BenchInfoV1PayloadTasksNode{Path: record.Node.Path, Version: "24.15.0"},
 		Claude: &standards.BenchInfoV1PayloadTasksClaude{Path: record.Claude.Path, Version: "2.1.0"},
 		Git:    &standards.BenchInfoV1PayloadTasksGit{Path: record.Git.Path, Version: "2.50.1"},
@@ -35,7 +34,7 @@ func TestCheckerReadFillsTheTasksField(t *testing.T) {
 	}
 
 	if err := os.Remove(record.Claude.Path); err != nil {
-		t.Fatal(err)
+		t.Fatalf("Remove(%s) failed: %v", record.Claude.Path, err)
 	}
 	notReady := checker.Read(t.Context())
 	if notReady.Ready || notReady.Reason == nil || !strings.Contains(*notReady.Reason, "Claude is missing") {

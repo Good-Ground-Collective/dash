@@ -248,8 +248,7 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
 	limits := standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900}
 	if task.kind == "chat" {
-		silence, idle := 600, 300
-		limits.SilenceLimitSeconds, limits.IdleTimeoutSeconds = &silence, &idle
+		limits.SilenceLimitSeconds, limits.IdleTimeoutSeconds = new(600), new(300)
 	}
 	writeJSON(w, standards.TaskAssignedV1{
 		SchemaVersion: "1.0",
@@ -310,6 +309,10 @@ type updateReport struct {
 	payload standards.TaskUpdateV1Payload
 }
 
+// renewLease renews the lease of the claimed task and answers it, applying the
+// update when there is one. As Mission Control does, it ignores an update whose
+// seq is no higher than the last it applied, whichever claim sent it: the seq
+// is never reset.
 func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, update *updateReport) {
 	s.tasks.mu.Lock()
 	defer s.tasks.mu.Unlock()
@@ -326,8 +329,6 @@ func (s *Server) renewLease(w http.ResponseWriter, taskID, claimID string, updat
 
 	task.leaseExpiresAt = time.Now().UTC().Add(taskLeaseTTL)
 	lease := dash.TaskLease{LeaseExpiresAt: task.leaseExpiresAt, CancelRequested: task.cancelRequested}
-	// As Mission Control does, ignore an update whose seq is no higher than the
-	// last applied, whichever claim sent it. The seq is never reset.
 	if update != nil && update.payload.Seq != nil {
 		if *update.payload.Seq <= task.lastSeq {
 			update = nil

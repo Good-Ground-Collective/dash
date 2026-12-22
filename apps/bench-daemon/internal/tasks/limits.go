@@ -2,10 +2,6 @@ package tasks
 
 import "time"
 
-// isChat says whether the task is a chat, which outlives its runners and is
-// stopped by silence rather than by a time limit.
-func (t *taskRun) isChat() bool { return t.assigned.Kind == chatKind }
-
 // timeLimit is how long a research task may run, waiting included: the
 // Supervisor's own TimeLimit when it has one, else the task's maxRunSeconds,
 // else 30 minutes.
@@ -32,11 +28,18 @@ func (t *taskRun) permissionWait() time.Duration {
 
 // silenceLimit is how long a chat's runner may write nothing before the daemon
 // stops it: the task's silenceLimitSeconds, else the Supervisor's time limit.
+// The runner writes nothing while it waits for its owner's next message, which
+// ends in its idle line once its idle timeout and its cancel grace have passed,
+// so the limit is never shorter than those.
 func (t *taskRun) silenceLimit() time.Duration {
+	limit := t.supervisor.timeLimit()
 	if seconds := t.assigned.Limits.SilenceLimitSeconds; seconds != nil && *seconds > 0 {
-		return time.Duration(*seconds) * time.Second
+		limit = time.Duration(*seconds) * time.Second
 	}
-	return t.supervisor.timeLimit()
+	if idle := t.idleTimeoutMs(); idle != nil {
+		limit = max(limit, time.Duration(*idle)*time.Millisecond+t.supervisor.cancelGrace())
+	}
+	return limit
 }
 
 // idleTimeoutMs is how long a chat's runner waits for the owner before it
@@ -46,8 +49,7 @@ func (t *taskRun) idleTimeoutMs() *int64 {
 	if !t.isChat() || seconds == nil || *seconds <= 0 {
 		return nil
 	}
-	millis := (time.Duration(*seconds) * time.Second).Milliseconds()
-	return &millis
+	return new((time.Duration(*seconds) * time.Second).Milliseconds())
 }
 
 // limitAt is the instant a research task's time limit and its grace have both
@@ -57,24 +59,13 @@ func (t *taskRun) limitAt() time.Time {
 }
 
 // newLimitTimer is the timer that ends the task: a research task's time limit
-// and grace from its start, or for a chat a stopped timer that the silence
-// limit starts once its runner does.
+// and grace from its start, or a chat's silence limit from now, preparation
+// included, which its runner's output restarts.
 func (t *taskRun) newLimitTimer() *time.Timer {
 	if t.isChat() {
-		timer := time.NewTimer(t.silenceLimit())
-		timer.Stop()
-		return timer
+		return time.NewTimer(t.silenceLimit())
 	}
 	return time.NewTimer(t.limitAt().Sub(t.supervisor.now()))
-}
-
-// noteOutput starts or restarts a chat's silence limit, because its runner
-// wrote a line. A stopping task keeps the limit it has.
-func (t *taskRun) noteOutput(limit *time.Timer) {
-	if !t.isChat() || t.stopping {
-		return
-	}
-	limit.Reset(t.silenceLimit())
 }
 
 // limitReached notes which limit ran out: a chat's silence or a research

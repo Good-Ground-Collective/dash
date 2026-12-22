@@ -18,6 +18,10 @@ const (
 	outputVariable = "BENCH_TASKS_OUT"
 	launchPrefix   = "launch-"
 	readyFile      = "ready.txt"
+
+	// quietFor is how long a behaviour that is silent on purpose writes nothing,
+	// longer than the one-second silence limit the tests give a chat.
+	quietFor = 1500 * time.Millisecond
 )
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -85,14 +89,7 @@ func runHelper(behaviour string) int {
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"idle","sessionId":"session-1"}`)
 	case "idle-lives":
-		// The first life starts a session and goes idle; every later one goes
-		// idle at once, with fewer updates than the first.
-		life := countLives(out, taskID) + 1
-		keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
-		if life == 1 {
-			line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
-		}
-		line(`{"type":"idle","sessionId":"session-1"}`)
+		idleLives(out, taskID)
 	case "idle-then-done":
 		return idleThenDone(out, taskID)
 	case "chatty":
@@ -101,6 +98,21 @@ func runHelper(behaviour string) int {
 			line(`{"type":"future.thing","anything":true}`)
 		}
 		line(`{"type":"result","outcome":"done","answer":"Still here.","errors":[],"durationMs":10}`)
+	case "permission-quiet":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		time.Sleep(quietFor)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "settled-then-silent":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
+		line(`{"type":"permission.settled","questionId":"question-1","decision":"allow"}`)
+		return waitForCancel(stdin, out, taskID)
+	case "quiet-then-idle":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		time.Sleep(quietFor)
+		line(`{"type":"idle","sessionId":"session-1"}`)
 	case "permission":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 		line(`{"type":"permission.waiting","questionId":"question-1","toolName":"Bash","expiresAt":"2026-12-01T09:15:00Z"}`)
@@ -130,6 +142,18 @@ func runHelper(behaviour string) int {
 	return 0
 }
 
+// idleLives is the behaviour of a chat over several runner lives: the first
+// life starts a session and goes idle; every later one goes idle at once, with
+// fewer updates than the first.
+func idleLives(out, taskID string) {
+	life := countLives(out, taskID) + 1
+	keep(out, fmt.Sprintf("life-%s-%d", taskID, life), "")
+	if life == 1 {
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	}
+	line(`{"type":"idle","sessionId":"session-1"}`)
+}
+
 // countLives counts the lives the runner has had for the task, by their markers.
 func countLives(out, taskID string) int {
 	lives := 0
@@ -146,7 +170,7 @@ func countLives(out, taskID string) int {
 func idleThenDone(out, taskID string) int {
 	marker := filepath.Join(out, "idled-"+taskID)
 	if _, err := os.Stat(marker); err == nil {
-		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Resumed.","errors":[],"costUsd":0.5,"numTurns":3,"durationMs":10}`)
+		line(`{"type":"result","outcome":"done","sessionId":"session-1","answer":"Resumed.","errors":[],"costUsd":0.75,"numTurns":3,"durationMs":10}`)
 		return 0
 	}
 	keep(out, "idled-"+taskID, "")

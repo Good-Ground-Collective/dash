@@ -33,7 +33,7 @@ func (t *taskRun) supervise(ctx context.Context, runner *child, renewal *time.Ti
 				lines = nil
 				continue
 			}
-			t.noteOutput(limit)
+			t.noteOutput(limit, event.line)
 			t.handle(ctx, runner, event)
 		case <-renewal.C:
 			t.renew(ctx, runner)

@@ -1,7 +1,6 @@
 package tasks
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -99,15 +98,7 @@ func (w *TempWorkspaces) Remember(_ context.Context, taskID string, session Sess
 	if !ok {
 		return nil
 	}
-	entry.ClaimID = cmp.Or(session.ClaimID, entry.ClaimID)
-	entry.SessionID = cmp.Or(session.SessionID, entry.SessionID)
-	entry.State = cmp.Or(session.State, entry.State)
-	if !session.At.IsZero() {
-		entry.UpdatedAt = session.At.UTC()
-	}
-	entry.CostUSD = max(entry.CostUSD, session.CostUSD)
-	entry.Turns = max(entry.Turns, session.Turns)
-	entry.Seq = max(entry.Seq, session.Seq)
+	entry.apply(session)
 	w.entries[taskID] = entry
 	return nil
 }

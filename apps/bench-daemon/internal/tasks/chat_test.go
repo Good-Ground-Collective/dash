@@ -1,11 +1,13 @@
 package tasks_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,23 +77,26 @@ func TestSupervisorResumesAChatInItsFolderWithTheSessionAndThenReleasesIt(t *tes
 	if second := runnerFolder(t, b, chat); second != first {
 		t.Errorf("resumed runner folder = %q, want the first one, %q", second, first)
 	}
-	var start struct {
+	type startFields struct {
 		Kind            string
 		ResumeSessionID string
 		IdleTimeoutMs   int
 	}
+	var start startFields
 	if err := json.Unmarshal([]byte(b.file("start-"+chat+".json")), &start); err != nil {
 		t.Fatalf("decode the start line: %v", err)
 	}
-	if want := (struct {
-		Kind            string
-		ResumeSessionID string
-		IdleTimeoutMs   int
-	}{"chat", "session-1", 300000}); start != want {
-		t.Errorf("start line = %+v, want %+v", start, want)
+	want := startFields{Kind: "chat", ResumeSessionID: "session-1", IdleTimeoutMs: 300000}
+	if diff := cmp.Diff(want, start); diff != "" {
+		t.Errorf("start line (-want +got):\n%s", diff)
 	}
-	if got.CostUsd == nil || *got.CostUsd != 0.75 || got.NumTurns == nil || *got.NumTurns != 5 {
-		t.Errorf("result cost %v turns %v, want 0.75 and 5 summed over both runner lives", got.CostUsd, got.NumTurns)
+	type totals struct {
+		CostUsd  *float64
+		NumTurns *int
+	}
+	wantTotals := totals{CostUsd: new(0.75), NumTurns: new(5)}
+	if diff := cmp.Diff(wantTotals, totals{got.CostUsd, got.NumTurns}); diff != "" {
+		t.Errorf("result cost and turns (-want +got), want the latest life's cost and the turns of both lives:\n%s", diff)
 	}
 	waitFor(t, "the chat's folder to be released", func() bool { return b.workspaces.wasReleased(chat) })
 	if _, err := os.Stat(first); !errors.Is(err, os.ErrNotExist) {
@@ -193,10 +198,10 @@ func seedChat(t *testing.T, root string, entry tasks.LedgerEntry) {
 	t.Helper()
 
 	if err := os.MkdirAll(entry.Dir, 0o700); err != nil {
-		t.Fatal(err)
+		t.Fatalf("MkdirAll(%s) failed: %v", entry.Dir, err)
 	}
 	if err := (&tasks.Ledger{Path: filepath.Join(root, "ledger.json")}).Add(entry); err != nil {
-		t.Fatal(err)
+		t.Fatalf("Add(%+v) failed: %v", entry, err)
 	}
 }
 
@@ -229,6 +234,7 @@ func TestSupervisorKeepsAResumableChatAndItsFolderAcrossARestart(t *testing.T) {
 	b.server.QueueTask("Asked after the restart.")
 	b.start()
 	b.waitForResult()
+	waitFor(t, "the finished task's folder to leave the ledger", func() bool { return len(chatLedger(t, root)) == 1 })
 
 	got := chatLedger(t, root)
 
@@ -259,8 +265,15 @@ func TestSupervisorReportsAChatThatWasRunningResumableNeverInterrupted(t *testin
 		t.Errorf("results = %s, want none for a chat that can resume", results)
 	}
 	got := chatLedger(t, root)
-	if len(got) != 1 || got[0].State != "resumable" || got[0].Runner != nil {
-		t.Errorf("ledger = %+v, want the chat kept resumable with no runner", got)
+	if len(got) != 1 {
+		t.Fatalf("chatLedger() = %+v, want one entry", got)
+	}
+	want := entry
+	want.State = "resumable"
+	want.UpdatedAt = got[0].UpdatedAt
+	want.Seq = got[0].Seq
+	if diff := cmp.Diff([]tasks.LedgerEntry{want}, got); diff != "" {
+		t.Errorf("ledger, want the chat kept resumable with no runner (-want +got):\n%s", diff)
 	}
 	if _, err := os.Stat(entry.Dir); err != nil {
 		t.Errorf("Stat(%s) = %v, want the chat's folder kept", entry.Dir, err)
@@ -292,42 +305,20 @@ func TestSupervisorRecordsAChatSessionInTheLedger(t *testing.T) {
 	got := chatLedger(t, root)
 
 	if len(got) != 1 {
-		t.Fatalf("ledger = %+v, want one entry", got)
+		t.Fatalf("chatLedger() = %+v, want one entry", got)
 	}
-	entry := got[0]
-	if entry.TaskID != chat || entry.ClaimID != "claim-"+chat || entry.SessionID != "session-1" || entry.State != "resumable" ||
-		entry.Kind != "chat" || entry.Dir != filepath.Join(root, chat) {
-		t.Errorf("ledger entry = %+v, want %s under claim-%s, session-1, resumable in %s", entry, chat, chat, filepath.Join(root, chat))
+	want := tasks.LedgerEntry{
+		TaskID:    chat,
+		Dir:       filepath.Join(root, chat),
+		Kind:      "chat",
+		ClaimID:   "claim-" + chat,
+		SessionID: "session-1",
+		State:     "resumable",
+		UpdatedAt: got[0].UpdatedAt,
+		Seq:       got[0].Seq,
 	}
-}
-
-func TestLedgerSetSessionKeepsWhatTheCallLeavesOutAndDropsTheRunnerOnceResumable(t *testing.T) {
-	ledger := &tasks.Ledger{Path: filepath.Join(t.TempDir(), "ledger.json")}
-	runner := tasks.RunnerProcess{PID: 4, Group: 4, Started: "x"}
-	if err := ledger.Add(tasks.LedgerEntry{TaskID: "task-1", Dir: "/state/task-1", Kind: "chat", ClaimID: "claim-1", Runner: &runner}); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, session := range []tasks.Session{
-		{SessionID: "session-1", State: "running"},
-		{State: "resumable", CostUSD: 0.25, Turns: 2},
-		{CostUSD: 0.75, Turns: 5},
-	} {
-		if err := ledger.SetSession("task-1", session); err != nil {
-			t.Fatalf("SetSession(%+v) failed: %v", session, err)
-		}
-	}
-	got, err := (&tasks.Ledger{Path: ledger.Path}).Entries()
-	if err != nil {
-		t.Fatalf("Entries() failed: %v", err)
-	}
-
-	want := []tasks.LedgerEntry{{TaskID: "task-1", Dir: "/state/task-1", Kind: "chat", ClaimID: "claim-1", SessionID: "session-1", State: "resumable", CostUSD: 0.75, Turns: 5}}
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("Entries() (-want +got):\n%s", diff)
-	}
-	if err := ledger.SetSession("task-unknown", tasks.Session{State: "running"}); err != nil {
-		t.Errorf("SetSession(task-unknown) = %v, want no error", err)
+	if diff := cmp.Diff([]tasks.LedgerEntry{want}, got); diff != "" {
+		t.Errorf("ledger (-want +got):\n%s", diff)
 	}
 }
 
@@ -416,5 +407,297 @@ func TestSupervisorReleasesTheFolderOfAHeldChatItCannotResume(t *testing.T) {
 	}
 	if _, err := os.Stat(same.Dir); err != nil {
 		t.Errorf("Stat(%s) = %v, want the matching chat's folder kept", same.Dir, err)
+	}
+}
+
+func TestSupervisorLeavesAChatWaitingOnAPermissionPromptOrItsIdleTimeoutAlone(t *testing.T) {
+	type ending struct {
+		Resumable bool
+		Outcome   standards.TaskResultV1PayloadOutcome
+		Code      string
+	}
+	cases := []struct {
+		name        string
+		behaviour   string
+		idleTimeout *int
+		want        ending
+	}{
+		{
+			name:      "a permission prompt waits longer than the silence limit",
+			behaviour: "permission-quiet",
+			want:      ending{Outcome: standards.TaskResultV1PayloadOutcomeDone},
+		},
+		{
+			name:      "silence after the permission settles fails the chat",
+			behaviour: "settled-then-silent",
+			want:      ending{Outcome: standards.TaskResultV1PayloadOutcomeFailed, Code: "silence_limit"},
+		},
+		{
+			name:        "a runner waiting out an idle timeout longer than the silence limit goes resumable",
+			behaviour:   "quiet-then-idle",
+			idleTimeout: new(2),
+			want:        ending{Resumable: true},
+		},
+		{
+			name:      "silence longer than the limit with no idle timeout fails the chat",
+			behaviour: "quiet-then-idle",
+			want:      ending{Outcome: standards.TaskResultV1PayloadOutcomeFailed, Code: "silence_limit"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, tc.behaviour)
+			b.link.limits = &standards.TaskAssignedV1PayloadLimits{
+				MaxRunSeconds:         1800,
+				PermissionWaitSeconds: 900,
+				SilenceLimitSeconds:   new(1),
+				IdleTimeoutSeconds:    tc.idleTimeout,
+			}
+			chat := b.server.QueueChat("Are you there?")
+			b.start()
+
+			var got ending
+			if tc.want.Resumable {
+				waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+				got.Resumable = true
+				if results := b.server.TaskResults(); len(results) != 0 {
+					t.Errorf("results = %s, want none for a chat that can resume", results)
+				}
+			} else {
+				result := b.waitForResult().Payload
+				got.Outcome = result.Outcome
+				if result.Failure != nil {
+					got.Code = result.Failure.Code
+				}
+			}
+
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("how the chat ended with the %s behaviour (-want +got):\n%s", tc.behaviour, diff)
+			}
+		})
+	}
+}
+
+func TestSupervisorFailsAChatWhosePreparationOutlastsItsSilenceLimit(t *testing.T) {
+	b := newBench(t, "done")
+	busy := &tasks.Busy{}
+	b.supervisor.Busy = busy
+	b.workspaces.prepareDelay = time.Hour
+	b.link.limits = &standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 900, SilenceLimitSeconds: new(1)}
+	b.server.QueueChat("Are you there?")
+	b.start()
+
+	got := b.waitForResult().Payload
+
+	if got.Outcome != standards.TaskResultV1PayloadOutcomeFailed || got.Failure == nil || got.Failure.Code != "silence_limit" {
+		t.Errorf("result = %q %+v, want failed silence_limit", got.Outcome, got.Failure)
+	}
+	waitFor(t, "the chat to give up its slot", func() bool { return busy.Running() == 0 })
+	if started := b.runner.started(); started != 0 {
+		t.Errorf("runner started %d times, want 0 for a chat that never finished preparing", started)
+	}
+}
+
+func TestSupervisorKeepsTheNewClaimOfAResumedChatBeforeItsRunnerStarts(t *testing.T) {
+	b, _, root := scratchBench(t, "idle-exit")
+	chat := b.server.QueueChat("Are you there?")
+	stop := b.start()
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+	stop()
+	before := chatLedger(t, root)
+	if len(before) != 1 || before[0].Seq == 0 || before[0].ClaimID != "claim-"+chat {
+		t.Fatalf("ledger = %+v, want one entry under claim-%s with a seq", before, chat)
+	}
+
+	blocked := &helperRunner{behaviour: "idle-exit", out: t.TempDir(), commandDelay: time.Hour}
+	second := b.supervisor.Clone()
+	second.Runner = blocked
+	b.server.ResumeChat(chat)
+	secondStop := runSupervisor(t, second)
+	secondClaim := "claim-" + chat + "-2"
+	waitFor(t, "the ledger to carry the new claim", func() bool {
+		entries := chatLedger(t, root)
+		return len(entries) == 1 && entries[0].ClaimID == secondClaim
+	})
+	secondStop()
+
+	got := chatLedger(t, root)
+	if len(got) != 1 {
+		t.Fatalf("ledger = %+v, want one entry", got)
+	}
+	want := before[0]
+	want.ClaimID = secondClaim
+	want.UpdatedAt = got[0].UpdatedAt
+	if diff := cmp.Diff([]tasks.LedgerEntry{want}, got); diff != "" {
+		t.Errorf("ledger after the claim (-want +got):\n%s", diff)
+	}
+	if started := blocked.started(); started != 0 {
+		t.Errorf("runner started %d times, want 0 before the ledger carries the claim", started)
+	}
+
+	thirdStop := runSupervisor(t, b.supervisor.Clone())
+	defer thirdStop()
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+
+	if results := b.server.TaskResults(); len(results) != 0 {
+		t.Errorf("results = %s, want none for a chat that can resume", results)
+	}
+	updates := b.updates()
+	if last := updates[len(updates)-1].Payload; last.Seq == nil || *last.Seq <= before[0].Seq {
+		t.Errorf("last update seq = %v, want it above %d", last.Seq, before[0].Seq)
+	}
+	if _, err := os.Stat(want.Dir); err != nil {
+		t.Errorf("Stat(%s) = %v, want the chat's folder kept", want.Dir, err)
+	}
+}
+
+type unreadableSessions struct{ *tasks.GitWorkspaces }
+
+func (unreadableSessions) Sessions(context.Context) ([]tasks.LedgerEntry, error) {
+	return nil, errors.New("the ledger cannot be read")
+}
+
+func TestSupervisorLeavesNoHeldChatFailedWithItsFolderBehindWhenTheLedgerCannotBeRead(t *testing.T) {
+	b, workspaces, root := scratchBench(t, "done")
+	b.supervisor.Workspaces = unreadableSessions{workspaces}
+	chat := b.server.QueueChat("Held when the daemon died.")
+	if _, err := b.link.Link.ClaimTask(t.Context(), chat); err != nil {
+		t.Fatalf("ClaimTask(%s) failed: %v", chat, err)
+	}
+	entry := chatEntry(root, chat, "running")
+	seedChat(t, root, entry)
+	b.start()
+
+	got := b.waitForResult().Payload
+
+	if got.TaskID != chat || got.Failure == nil || got.Failure.Code != "daemon_restarted" {
+		t.Errorf("result = %q %+v, want task %s failed daemon_restarted", got.TaskID, got.Failure, chat)
+	}
+	if _, err := os.Stat(entry.Dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Stat(%s) = %v, want the folder of the failed chat removed", entry.Dir, err)
+	}
+	waitForEmptyLedger(t, root)
+}
+
+func holdResumableChat(t *testing.T, b *bench, chat string, seqs int) {
+	t.Helper()
+
+	if _, err := b.link.Link.ClaimTask(t.Context(), chat); err != nil {
+		t.Fatalf("ClaimTask(%s) failed: %v", chat, err)
+	}
+	for seq := 1; seq <= seqs; seq++ {
+		payload := standards.TaskUpdateV1Payload{TaskID: chat, ClaimID: "claim-" + chat, State: "running", Seq: &seq}
+		if seq == seqs {
+			payload.State = "resumable"
+			payload.SessionID = new("session-1")
+		}
+		message := standards.TaskUpdateV1{
+			SchemaVersion: standards.TaskUpdateV1Version,
+			Kind:          "task.update",
+			ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", seq),
+			EmittedAt:     time.Now().UTC(),
+			Payload:       payload,
+		}
+		if _, err := b.link.Link.ReportTaskUpdate(t.Context(), message); err != nil {
+			t.Fatalf("ReportTaskUpdate(seq %d) failed: %v", seq, err)
+		}
+	}
+	if !b.server.IsResumable(chat) {
+		t.Fatalf("IsResumable(%s) = false, want the chat resumable at Dash after its updates", chat)
+	}
+}
+
+func TestSupervisorFailsAResumedChatTheLedgerDoesNotKnow(t *testing.T) {
+	b, _, root := scratchBench(t, "idle-exit")
+	chat := b.server.QueueChat("Are you there?")
+	holdResumableChat(t, b, chat, 3)
+	b.server.ResumeChat(chat)
+	b.start()
+
+	got := b.waitForResult().Payload
+
+	if got.TaskID != chat || got.Outcome != standards.TaskResultV1PayloadOutcomeFailed || got.Failure == nil || got.Failure.Code != "chat_state_lost" {
+		t.Errorf("result = %q %q %+v, want task %s failed chat_state_lost", got.TaskID, got.Outcome, got.Failure, chat)
+	}
+	if started := b.runner.started(); started != 0 {
+		t.Errorf("runner started %d times, want 0 for a chat whose state is lost", started)
+	}
+	if diff := cmp.Diff([]tasks.LedgerEntry(nil), chatLedger(t, root)); diff != "" {
+		t.Errorf("ledger (-want +got):\n%s", diff)
+	}
+}
+
+func TestSupervisorContinuesTheUpdateSeqOfAResumedChatFromTheLedger(t *testing.T) {
+	b, _, root := scratchBench(t, "idle-exit")
+	chat := b.server.QueueChat("Are you there?")
+	holdResumableChat(t, b, chat, 3)
+	entry := chatEntry(root, chat, "resumable")
+	entry.Seq = 3
+	seedChat(t, root, entry)
+	b.server.ResumeChat(chat)
+	b.start()
+
+	waitFor(t, "the resumed chat to be reported resumable again", func() bool {
+		return len(b.updates()) == 5 && b.server.IsResumable(chat)
+	})
+
+	var got []int
+	for _, update := range b.updates() {
+		got = append(got, *update.Payload.Seq)
+	}
+	if diff := cmp.Diff([]int{1, 2, 3, 4, 5}, got); diff != "" {
+		t.Errorf("accepted update seqs (-want +got), the resumed chat continuing from the ledger's seq 3:\n%s", diff)
+	}
+}
+
+// runSupervisor runs a Supervisor until the test ends or the function it
+// answers is called, and waits for it to return.
+func runSupervisor(t *testing.T, supervisor *tasks.Supervisor) (stop func()) {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		supervisor.Run(ctx)
+	}()
+	stop = func() {
+		cancel()
+		<-done
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
+func TestSupervisorPrunesResumableChatsPastTheResumeWindowWhileItRuns(t *testing.T) {
+	b, _, root := scratchBench(t, "done")
+	start := time.Now().UTC()
+	var clock atomic.Int64
+	clock.Store(start.UnixNano())
+	b.supervisor.Clock = func() time.Time { return time.Unix(0, clock.Load()).UTC() }
+	expired := chatEntry(root, "task-expired", "resumable")
+	expired.UpdatedAt = start.Add(-6 * 24 * time.Hour)
+	younger := chatEntry(root, "task-younger", "resumable")
+	younger.UpdatedAt = start.Add(-24 * time.Hour)
+	seedChat(t, root, expired)
+	seedChat(t, root, younger)
+	b.start()
+	waitFor(t, "the startup sweep to be over", func() bool { return b.link.fetched() >= 2 })
+	if diff := cmp.Diff([]tasks.LedgerEntry{expired, younger}, chatLedger(t, root)); diff != "" {
+		t.Fatalf("ledger after the sweep (-want +got):\n%s", diff)
+	}
+
+	clock.Add(int64(2 * 24 * time.Hour))
+
+	waitFor(t, "the expired chat to be pruned", func() bool { return len(chatLedger(t, root)) == 1 })
+	if diff := cmp.Diff([]tasks.LedgerEntry{younger}, chatLedger(t, root)); diff != "" {
+		t.Errorf("ledger after the prune (-want +got):\n%s", diff)
+	}
+	if _, err := os.Stat(expired.Dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Stat(%s) = %v, want the expired chat's folder removed", expired.Dir, err)
+	}
+	if _, err := os.Stat(younger.Dir); err != nil {
+		t.Errorf("Stat(%s) = %v, want the younger chat's folder kept", younger.Dir, err)
 	}
 }
