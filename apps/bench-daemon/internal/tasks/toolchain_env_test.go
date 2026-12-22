@@ -75,8 +75,9 @@ func TestToolchainEnvFallsBackToThePathWithoutARecord(t *testing.T) {
 		t.Fatalf("Environment() failed: %v", err)
 	}
 
-	if got.ClaudePath != found["claude"] || !cmp.Equal(got.ToolDirs, []string{bin}) {
-		t.Errorf("Environment() = %+v, want claude %s and tool dirs [%s]", got, found["claude"], bin)
+	want := tasks.Environment{ClaudePath: found["claude"], ToolDirs: []string{bin}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Environment() differs (-want +got):\n%s", diff)
 	}
 }
 

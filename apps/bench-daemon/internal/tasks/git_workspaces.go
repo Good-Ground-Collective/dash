@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
@@ -80,6 +81,10 @@ type GitWorkspaces struct {
 
 	// Program is the git to run. Empty means git, found on the PATH Git searches.
 	Program string
+
+	// LeftoverGrace is how long ReleaseAll lets a runner an earlier daemon left
+	// end after asking it to, before it kills it. Zero means 3 seconds.
+	LeftoverGrace time.Duration
 
 	ledger *Ledger
 	clones cloneLocks
@@ -241,7 +246,8 @@ func (g *GitWorkspaces) Release(ctx context.Context, taskID string) error {
 	return nil
 }
 
-// Started records the runner working in the task's folder in the ledger.
+// Started puts the runner in the task's ledger entry, so the next daemon can
+// stop it if this one dies first.
 func (g *GitWorkspaces) Started(_ context.Context, taskID string, runner RunnerProcess) error {
 	return g.ledger.SetRunner(taskID, runner)
 }
@@ -257,7 +263,7 @@ func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 	var failures []error
 	for _, entry := range entries {
 		if entry.Runner != nil {
-			if err := stopLeftoverRunner(ctx, *entry.Runner); err != nil {
+			if err := stopLeftoverRunner(ctx, *entry.Runner, g.leftoverGrace()); err != nil {
 				failures = append(failures, fmt.Errorf("stop the runner of task %s: %w", entry.TaskID, err))
 				continue
 			}
@@ -265,6 +271,13 @@ func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 		failures = append(failures, g.remove(ctx, entry))
 	}
 	return errors.Join(failures...)
+}
+
+func (g *GitWorkspaces) leftoverGrace() time.Duration {
+	if g.LeftoverGrace > 0 {
+		return g.LeftoverGrace
+	}
+	return defaultLeftoverGrace
 }
 
 // remove takes a worktree or scratch folder away. A failure of `git worktree

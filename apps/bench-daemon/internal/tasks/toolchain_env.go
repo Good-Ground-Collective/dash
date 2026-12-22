@@ -16,7 +16,8 @@ import (
 // toolchain record that install wrote when there is one, since a service's own
 // PATH lacks what nvm, fnm and volta install, and otherwise from the PATH.
 type ToolchainEnv struct {
-	// Store holds the toolchain record.
+	// Store is read for the toolchain record. A missing record means every tool
+	// is looked up on the PATH.
 	Store toolchain.Store
 
 	// Locate finds a program on the PATH. Nil means exec.LookPath.

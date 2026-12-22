@@ -16,7 +16,8 @@ type Busy struct {
 	changed chan struct{}
 }
 
-// Running is how many tasks hold a slot now.
+// Running answers how many tasks hold a slot, which a pending restart waits
+// to see reach zero.
 func (b *Busy) Running() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -43,7 +44,8 @@ func (b *Busy) Enter(limit int) bool {
 	return true
 }
 
-// Leave gives a slot back.
+// Leave gives back a slot that Enter took, and wakes a restart waiting for the
+// last one.
 func (b *Busy) Leave() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
