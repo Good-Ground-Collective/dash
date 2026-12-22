@@ -3,6 +3,11 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import BenchReadiness from '#lib/tasks-ui/BenchReadiness.svelte';
   import { taskBenchLimitRanges } from '#lib/api/tasks/task-contracts.ts';
+  import {
+    TaskSettingsForms,
+    taskLimitFields,
+    type TaskLimitField,
+  } from '#lib/tasks/task-settings-forms.ts';
   import type { TaskSettingsChoices } from '#lib/tasks/task-bench-choices.ts';
 
   let {
@@ -19,24 +24,21 @@
 
   const current = $derived(choices.defaultBenchId ?? '');
   const ranges = taskBenchLimitRanges;
-  const fields = [
-    {
-      name: 'taskTimeLimitMinutes',
+  const fields: Record<TaskLimitField, { label: string; hint: string }> = {
+    taskTimeLimitMinutes: {
       label: 'Task time limit (minutes)',
       hint: 'How long a research task may run from its start before it fails.',
     },
-    {
-      name: 'chatSilenceLimitMinutes',
+    chatSilenceLimitMinutes: {
       label: 'Chat silence limit (minutes)',
       hint: 'How long a chat may work without replying before it fails. It counts only time the agent works without replying; your own silence never ends a chat.',
     },
-    {
-      name: 'chatIdleTimeoutMinutes',
+    chatIdleTimeoutMinutes: {
       label: 'Chat idle timeout (minutes)',
       hint: 'How long a chat waits for your reply after a turn before the runner exits. The chat can be resumed.',
     },
-  ] as const;
-  /** Whether the selection moved since the last result, which makes that result stale. */
+  };
+  /** Whether the form was edited (the default bench or a limit) since the last result, which makes that result stale. */
   let changed = $state(false);
 
   const submitted: SubmitFunction =
@@ -94,23 +96,28 @@
     <fieldset>
       <legend>{bench?.name ?? 'Bench'} limits</legend>
       <input type="hidden" name="benchId" value={limit.benchId} />
-      {#each fields as field (field.name)}
+      {#each taskLimitFields as name (name)}
         <div class="auth-field">
-          <label for="{field.name}-{limit.benchId}">{field.label}</label>
+          <label for="{name}-{limit.benchId}">{fields[name].label}</label>
           <input
-            id="{field.name}-{limit.benchId}"
-            name={field.name}
+            type="hidden"
+            name={TaskSettingsForms.loadedFieldName(name)}
+            value={limit[name]}
+          />
+          <input
+            id="{name}-{limit.benchId}"
+            {name}
             type="number"
             inputmode="numeric"
             step="1"
-            min={ranges[field.name].min}
-            max={ranges[field.name].max}
-            value={limit[field.name]}
-            aria-describedby="{field.name}-{limit.benchId}-hint"
+            min={ranges[name].min}
+            max={ranges[name].max}
+            value={limit[name]}
+            aria-describedby="{name}-{limit.benchId}-hint"
           />
-          <span class="hint" id="{field.name}-{limit.benchId}-hint">
-            {field.hint}
-            {ranges[field.name].min} to {ranges[field.name].max} minutes.
+          <span class="hint" id="{name}-{limit.benchId}-hint">
+            {fields[name].hint}
+            {ranges[name].min} to {ranges[name].max} minutes.
           </span>
         </div>
       {/each}

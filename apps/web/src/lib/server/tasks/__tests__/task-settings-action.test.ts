@@ -15,6 +15,8 @@ class Post {
       status?: number;
       code?: string;
       idle?: string;
+      /** What the page loaded for the bench, in minutes; `null` for a post that carries none. */
+      loaded?: { time: string; silence: string; idle: string } | null;
     },
   ) {}
 
@@ -25,6 +27,16 @@ class Post {
     form.append('taskTimeLimitMinutes', '45');
     form.append('chatSilenceLimitMinutes', '90');
     form.append('chatIdleTimeoutMinutes', this.props.idle ?? '10');
+    const loaded = this.props.loaded ?? {
+      time: '30',
+      silence: '60',
+      idle: '15',
+    };
+    if (this.props.loaded !== null) {
+      form.append('loaded:taskTimeLimitMinutes', loaded.time);
+      form.append('loaded:chatSilenceLimitMinutes', loaded.silence);
+      form.append('loaded:chatIdleTimeoutMinutes', loaded.idle);
+    }
     return new MissionControlTaskSettingsAction({
       apiBaseUrl: 'https://mc.example.test',
     }).save({
@@ -82,6 +94,17 @@ describe('MissionControlTaskSettingsAction.save', () => {
     });
   });
 
+  it('sends no bench when its limits are as loaded', async () => {
+    const post = new Post({
+      defaultBenchId: attic,
+      loaded: { time: '45', silence: '90', idle: '10' },
+    });
+
+    await post.run();
+
+    expect(post.sent[0]?.body).toEqual({ defaultBenchId: attic, benches: [] });
+  });
+
   it('clears the default bench for None', async () => {
     const post = new Post({ defaultBenchId: '' });
 
@@ -90,6 +113,18 @@ describe('MissionControlTaskSettingsAction.save', () => {
     expect(post.sent[0]?.body).toMatchObject({ defaultBenchId: null });
     expect(reply).toEqual({
       taskSettings: { defaultBenchId: null, message: null },
+    });
+  });
+
+  it('refuses a post without the loaded limits, without calling Mission Control', async () => {
+    const post = new Post({ defaultBenchId: attic, loaded: null });
+
+    const reply = await post.run();
+
+    expect(post.sent).toEqual([]);
+    expect(reply).toMatchObject({
+      status: 400,
+      data: { taskSettings: { message: 'That isn’t a bench Dash can save.' } },
     });
   });
 

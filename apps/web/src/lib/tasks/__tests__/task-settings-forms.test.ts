@@ -6,29 +6,38 @@ const desk = '30000000-0000-4000-8000-000000000004';
 
 /** The form as posted: two benches at sensible limits, with `overrides` replacing posted fields. */
 class Posted {
-  static form(overrides: Partial<Record<string, string | string[]>> = {}) {
+  static form(
+    overrides: {
+      defaultBenchId?: string;
+      benchId?: string[];
+      limits?: Partial<Record<string, string[]>>;
+      loaded?: Partial<Record<string, string[]>>;
+    } = {},
+  ) {
     return {
-      defaultBenchId: attic,
-      benchId: [attic, desk],
-      taskTimeLimitMinutes: ['30', '45'],
-      chatSilenceLimitMinutes: ['60', '90'],
-      chatIdleTimeoutMinutes: ['15', '5'],
-      ...overrides,
+      defaultBenchId: overrides.defaultBenchId ?? attic,
+      benchId: overrides.benchId ?? [attic, desk],
+      limits: {
+        taskTimeLimitMinutes: ['30', '45'],
+        chatSilenceLimitMinutes: ['60', '90'],
+        chatIdleTimeoutMinutes: ['15', '5'],
+        ...overrides.limits,
+      },
+      loaded: {
+        taskTimeLimitMinutes: ['30', '30'],
+        chatSilenceLimitMinutes: ['60', '60'],
+        chatIdleTimeoutMinutes: ['15', '15'],
+        ...overrides.loaded,
+      },
     };
   }
 }
 
 describe('taskSettingsFormSchema', () => {
-  it('turns each bench’s posted limits into whole minutes', () => {
+  it('turns the posted limits of each edited bench into whole minutes, leaving out benches left as loaded', () => {
     expect(taskSettingsFormSchema.parse(Posted.form())).toEqual({
       defaultBenchId: attic,
       benches: [
-        {
-          benchId: attic,
-          taskTimeLimitMinutes: 30,
-          chatSilenceLimitMinutes: 60,
-          chatIdleTimeoutMinutes: 15,
-        },
         {
           benchId: desk,
           taskTimeLimitMinutes: 45,
@@ -50,14 +59,31 @@ describe('taskSettingsFormSchema', () => {
   it('accepts the ends of each range', () => {
     const parsed = taskSettingsFormSchema.safeParse(
       Posted.form({
-        benchId: [attic, desk],
-        taskTimeLimitMinutes: ['5', '480'],
-        chatSilenceLimitMinutes: ['5', '480'],
-        chatIdleTimeoutMinutes: ['1', '120'],
+        limits: {
+          taskTimeLimitMinutes: ['5', '480'],
+          chatSilenceLimitMinutes: ['5', '480'],
+          chatIdleTimeoutMinutes: ['1', '120'],
+        },
       }),
     );
 
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe('taskSettingsFormSchema unchanged limits', () => {
+  it('leaves out every bench whose limits are as loaded', () => {
+    const parsed = taskSettingsFormSchema.parse(
+      Posted.form({
+        limits: {
+          taskTimeLimitMinutes: ['30', '30'],
+          chatSilenceLimitMinutes: ['60', '60'],
+          chatIdleTimeoutMinutes: ['15', '15'],
+        },
+      }),
+    );
+
+    expect(parsed.benches).toEqual([]);
   });
 });
 
@@ -73,7 +99,7 @@ describe('taskSettingsFormSchema refusals', () => {
     ['chatIdleTimeoutMinutes', ''],
   ])('refuses %s of “%s”', (field, value) => {
     const parsed = taskSettingsFormSchema.safeParse(
-      Posted.form({ [field]: [value, value] }),
+      Posted.form({ limits: { [field]: [value, value] } }),
     );
 
     expect(parsed.success).toBe(false);
@@ -81,11 +107,30 @@ describe('taskSettingsFormSchema refusals', () => {
 
   it('refuses a bench that is missing a limit', () => {
     const parsed = taskSettingsFormSchema.safeParse(
-      Posted.form({ chatIdleTimeoutMinutes: ['15'] }),
+      Posted.form({ limits: { chatIdleTimeoutMinutes: ['15'] } }),
     );
 
     expect(parsed.success).toBe(false);
   });
+
+  it('refuses a bench that is missing a loaded limit', () => {
+    const parsed = taskSettingsFormSchema.safeParse(
+      Posted.form({ loaded: { chatIdleTimeoutMinutes: ['15'] } }),
+    );
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([['abc'], [''], ['1.5']])(
+    'refuses a loaded limit of “%s”',
+    (value) => {
+      const parsed = taskSettingsFormSchema.safeParse(
+        Posted.form({ loaded: { taskTimeLimitMinutes: [value, value] } }),
+      );
+
+      expect(parsed.success).toBe(false);
+    },
+  );
 
   it('refuses a default bench that is not a bench id', () => {
     const parsed = taskSettingsFormSchema.safeParse(

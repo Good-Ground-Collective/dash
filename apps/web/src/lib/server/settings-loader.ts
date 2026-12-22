@@ -70,7 +70,7 @@ export interface SettingsLoader {
   readonly benches: (
     event: AuthPageLoadEvent,
   ) => Promise<{ benches: BenchSettingsState }>;
-  /** The person's benches and default bench, `taskSettings` `null` when Mission Control didn't send them. */
+  /** The person's benches, default bench and each bench's task limits, `taskSettings` `null` when Mission Control didn't send them. */
   readonly tasks: (
     event: AuthPageLoadEvent,
   ) => Promise<{ taskSettings: TaskSettingsChoices | null }>;

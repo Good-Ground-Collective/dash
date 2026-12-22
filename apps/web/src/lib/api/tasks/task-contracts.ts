@@ -61,25 +61,21 @@ export const createdTaskSchema = z.object({
   task: taskSchema,
 });
 
-/** The minutes each bench limit accepts, as Mission Control enforces them. */
-export const taskBenchLimitRanges = {
-  taskTimeLimitMinutes: { min: 5, max: 480 },
-  chatSilenceLimitMinutes: { min: 5, max: 480 },
-  chatIdleTimeoutMinutes: { min: 1, max: 120 },
-} as const;
-
-/** What a bench holds its tasks to when the owner never chose, in minutes. */
-export const taskBenchLimitDefaults = {
-  taskTimeLimitMinutes: 30,
-  chatSilenceLimitMinutes: 60,
-  chatIdleTimeoutMinutes: 15,
-} as const;
-
 export const taskBenchLimitsSchema = z.object({
   taskTimeLimitMinutes: z.number().int(),
   chatSilenceLimitMinutes: z.number().int(),
   chatIdleTimeoutMinutes: z.number().int(),
 });
+
+/** The minutes each bench limit accepts, as Mission Control enforces them. */
+export const taskBenchLimitRanges = {
+  taskTimeLimitMinutes: { min: 5, max: 480 },
+  chatSilenceLimitMinutes: { min: 5, max: 480 },
+  chatIdleTimeoutMinutes: { min: 1, max: 120 },
+} as const satisfies Record<
+  keyof z.infer<typeof taskBenchLimitsSchema>,
+  { min: number; max: number }
+>;
 
 export const taskBenchLimitsEntrySchema = taskBenchLimitsSchema.extend({
   benchId: z.uuid(),

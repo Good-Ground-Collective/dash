@@ -56,17 +56,23 @@ describe('MissionControlTaskSettingsLoader.read', () => {
 });
 
 describe('MissionControlTaskSettingsLoader.read limits', () => {
-  it('gives a bench never chosen for the default limits', async () => {
+  it('passes Mission Control’s limits through, defaults included', async () => {
+    const filled = {
+      benchId: studio,
+      taskTimeLimitMinutes: 30,
+      chatSilenceLimitMinutes: 60,
+      chatIdleTimeoutMinutes: 15,
+    };
+
+    const read = await Reading.of({ defaultBenchId: null, benches: [filled] });
+
+    expect(read?.limits).toEqual([filled]);
+  });
+
+  it('gives a listed bench with no settings entry no limits', async () => {
     const read = await Reading.of({ defaultBenchId: null, benches: [] });
 
-    expect(read?.limits).toEqual([
-      {
-        benchId: studio,
-        taskTimeLimitMinutes: 30,
-        chatSilenceLimitMinutes: 60,
-        chatIdleTimeoutMinutes: 15,
-      },
-    ]);
+    expect(read?.limits).toEqual([]);
   });
 
   it('gives a bench chosen for its own limits', async () => {

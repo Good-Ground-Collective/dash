@@ -7,6 +7,7 @@ import {
 import { TaskRefusals } from '#lib/server/tasks/task-refusals.ts';
 import {
   taskLimitFields,
+  TaskSettingsForms,
   taskLimitsRangeMessage,
   taskSettingsFormSchema,
 } from '#lib/tasks/task-settings-forms.ts';
@@ -20,7 +21,7 @@ export interface TaskSettingsResult {
 
 type Reply = TaskSettingsResult | ActionFailure<TaskSettingsResult>;
 
-/** Settings → Tasks’ `?/save` form action: sets or clears the default bench through Mission Control, from the web server. */
+/** Settings → Tasks’ `?/save` form action: sets or clears the default bench and saves the limits of each bench whose limits were edited, through Mission Control, from the web server. Benches left unchanged are not sent, so they stay as Mission Control stores them (or defaults them). */
 export interface TaskSettingsAction {
   readonly save: (event: TaskSettingsActionEvent) => Promise<Reply>;
 }
@@ -37,14 +38,19 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
     const form = taskSettingsFormSchema.safeParse({
       defaultBenchId: posted.get('defaultBenchId'),
       benchId: posted.getAll('benchId'),
-      ...Object.fromEntries(
+      limits: Object.fromEntries(
         taskLimitFields.map((field) => [field, posted.getAll(field)]),
+      ),
+      loaded: Object.fromEntries(
+        taskLimitFields.map((field) => [
+          field,
+          posted.getAll(TaskSettingsForms.loadedFieldName(field)),
+        ]),
       ),
     });
     if (!form.success) {
-      const limitFields = new Set<string>(taskLimitFields);
-      const limitRefused = form.error.issues.some((issue) =>
-        limitFields.has(String(issue.path[0])),
+      const limitRefused = form.error.issues.some(
+        (issue) => issue.path[0] === 'limits',
       );
       return fail(400, {
         taskSettings: {
