@@ -30,8 +30,12 @@ const pluginsSchema = z
       .regex(/^[^@\s]+@[^@\s]+$/u, 'must be name@marketplace'),
   )
   .max(50)
+  .refine(
+    (plugins) => new Set(plugins).size === plugins.length,
+    'each plugin is listed once',
+  )
   .describe(
-    'The Claude Code plugins a run loads, as `name@marketplace` ids: at most 50.',
+    'The Claude Code plugins a run loads, as `name@marketplace` ids: at most 50, and each plugin is listed once.',
   );
 
 export const newAgentProfileSchema = z.object({
@@ -76,11 +80,4 @@ export type AgentProfileView = z.infer<typeof agentProfileViewSchema>;
 
 export const agentProfileListSchema = z.object({
   profiles: z.array(agentProfileViewSchema).describe('Oldest first.'),
-});
-
-/** Sent to the owner after one of their agent profiles is created, edited, archived or unarchived, so open settings pages read them again. */
-export const agentProfilesUpdatedEventType = 'agent-profiles.updated';
-
-export const agentProfilesUpdatedEventSchema = z.object({
-  id: z.uuid().describe('The agent profile that changed.'),
 });

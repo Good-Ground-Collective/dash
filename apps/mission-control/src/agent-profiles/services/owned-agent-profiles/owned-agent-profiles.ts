@@ -21,7 +21,7 @@ const storedOwnedAgentProfilesPropsSchema = z.object({
 export interface OwnedAgentProfiles {
   list(props: {
     ownerUserId: string;
-    archived: boolean;
+    includeArchived: boolean;
   }): Promise<AgentProfile[]>;
   create(
     props: NewAgentProfile & { ownerUserId: string },
@@ -46,7 +46,7 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
 
   async list(props: {
     ownerUserId: string;
-    archived: boolean;
+    includeArchived: boolean;
   }): Promise<AgentProfile[]> {
     return this.profiles.list(props);
   }

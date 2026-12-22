@@ -33,10 +33,10 @@ export interface AgentProfileKey {
 }
 
 export interface AgentProfileRepository {
-  /** The owner's profiles, oldest first, with the archived ones only when `archived` is true. */
+  /** The owner's profiles, oldest first, with the archived ones only when `includeArchived` is true. */
   list(props: {
     ownerUserId: string;
-    archived: boolean;
+    includeArchived: boolean;
   }): Promise<AgentProfile[]>;
   get(key: AgentProfileKey): Promise<AgentProfile | null>;
   /** Throws `AgentProfileNameTakenError` when the owner already has the name, whatever its letter case. */
@@ -63,7 +63,7 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
 
   async list(props: {
     ownerUserId: string;
-    archived: boolean;
+    includeArchived: boolean;
   }): Promise<AgentProfile[]> {
     return this.database.orm
       .select()
@@ -71,7 +71,9 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
       .where(
         and(
           eq(agentProfileTable.ownerUserId, props.ownerUserId),
-          props.archived ? undefined : isNull(agentProfileTable.archivedAt),
+          props.includeArchived
+            ? undefined
+            : isNull(agentProfileTable.archivedAt),
         ),
       )
       .orderBy(asc(agentProfileTable.createdAt), asc(agentProfileTable.id));

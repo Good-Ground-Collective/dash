@@ -15,13 +15,13 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
 
   async list(props: {
     ownerUserId: string;
-    archived: boolean;
+    includeArchived: boolean;
   }): Promise<AgentProfile[]> {
     return this.rows
       .filter(
         (row) =>
           row.ownerUserId === props.ownerUserId &&
-          (props.archived || row.archivedAt === null),
+          (props.includeArchived || row.archivedAt === null),
       )
       .map((row) => structuredClone(row));
   }
@@ -34,10 +34,14 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
   async create(
     props: NewAgentProfile & { ownerUserId: string },
   ): Promise<AgentProfile> {
-    this.refuseTakenName({
-      ownerUserId: props.ownerUserId,
-      profileName: props.name,
-    });
+    if (
+      this.nameTaken({
+        ownerUserId: props.ownerUserId,
+        profileName: props.name,
+      })
+    ) {
+      throw new AgentProfileNameTakenError({ profileName: props.name });
+    }
     const now = new Date();
     const row: AgentProfile = {
       ...structuredClone(props),
@@ -58,12 +62,15 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
       return null;
     }
     const { name, persona, personaEnabled, plugins } = props.changes;
-    if (name !== undefined) {
-      this.refuseTakenName({
+    if (
+      name !== undefined &&
+      this.nameTaken({
         ownerUserId: row.ownerUserId,
         profileName: name,
         exceptId: row.id,
-      });
+      })
+    ) {
+      throw new AgentProfileNameTakenError({ profileName: name });
     }
 
     row.name = name ?? row.name;
@@ -92,19 +99,16 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
     );
   }
 
-  private refuseTakenName(props: {
+  private nameTaken(props: {
     ownerUserId: string;
     profileName: string;
     exceptId?: string;
-  }): void {
-    const taken = this.rows.some(
+  }): boolean {
+    return this.rows.some(
       (row) =>
         row.ownerUserId === props.ownerUserId &&
         row.id !== props.exceptId &&
         row.name.toLowerCase() === props.profileName.toLowerCase(),
     );
-    if (taken) {
-      throw new AgentProfileNameTakenError({ profileName: props.profileName });
-    }
   }
 }

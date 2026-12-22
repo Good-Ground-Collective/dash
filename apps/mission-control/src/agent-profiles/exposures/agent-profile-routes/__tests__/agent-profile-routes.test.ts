@@ -74,6 +74,7 @@ describe('the rules a profile is held to', () => {
     { plugins: ['two@at@signs'] },
     { plugins: Array.from({ length: 51 }, (_, at) => `p${String(at)}@m`) },
     { name: '   ' },
+    { plugins: ['rules@market', 'rules@market'] },
   ])('refuses the out-of-bounds field %# with 400', async (field) => {
     const id = await harness.createdId('Scout');
 

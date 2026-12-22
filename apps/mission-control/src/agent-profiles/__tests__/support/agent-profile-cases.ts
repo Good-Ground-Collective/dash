@@ -81,7 +81,7 @@ export class AgentProfileCases {
 
       const listed = await profiles().list({
         ownerUserId: ada,
-        archived: false,
+        includeArchived: false,
       });
       expect(listed.map(({ name }) => name)).toEqual(['Scout', 'FIXER']);
     });
@@ -103,15 +103,15 @@ export class AgentProfileCases {
       expect(archived?.archivedAt).toBeInstanceOf(Date);
       expect(again?.archivedAt).toEqual(archived?.archivedAt);
       expect(
-        await profiles().list({ ownerUserId: ada, archived: false }),
+        await profiles().list({ ownerUserId: ada, includeArchived: false }),
       ).toEqual([]);
       expect(
-        await profiles().list({ ownerUserId: ada, archived: true }),
+        await profiles().list({ ownerUserId: ada, includeArchived: true }),
       ).toMatchObject([{ id }]);
 
       await profiles().setArchived({ ...key, archived: false });
       expect(
-        await profiles().list({ ownerUserId: ada, archived: false }),
+        await profiles().list({ ownerUserId: ada, includeArchived: false }),
       ).toMatchObject([{ id, archivedAt: null }]);
     });
   }
@@ -133,7 +133,7 @@ export class AgentProfileCases {
         await profiles().setArchived({ ...key, archived: true }),
       ).toBeNull();
       expect(
-        await profiles().list({ ownerUserId: grace, archived: true }),
+        await profiles().list({ ownerUserId: grace, includeArchived: true }),
       ).toEqual([]);
       expect(await profiles().get({ ownerUserId: ada, id })).toMatchObject({
         name: 'Scout',

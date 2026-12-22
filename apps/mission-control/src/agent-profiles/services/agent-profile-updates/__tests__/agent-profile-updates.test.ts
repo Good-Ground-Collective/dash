@@ -1,15 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LiveAgentProfileUpdates } from '#src/agent-profiles/services/agent-profile-updates/agent-profile-updates.ts';
-import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+
+const userId = '00000000-0000-4000-8000-000000000001';
+const agentProfileId = '00000000-0000-4000-8000-000000000002';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('LiveAgentProfileUpdates', () => {
   it('does not fail the write when the publish throws', () => {
-    const liveEvents = new InProcessLiveEvents();
-    const updates = new LiveAgentProfileUpdates({ liveEvents });
+    const publish = vi.fn().mockThrow(new Error('down'));
+    const logger = DBOS.logger;
+    vi.spyOn(DBOS, 'logger', 'get').mockReturnValue(logger);
+    const warn = vi.spyOn(logger, 'warn');
+    const updates = new LiveAgentProfileUpdates({
+      liveEvents: { publish, subscribe: () => () => undefined },
+    });
 
-    expect(() =>
-      updates.announce({ userId: 'not-a-uuid', agentProfileId: 'nor-this' }),
-    ).not.toThrow();
+    expect(() => updates.announce({ userId, agentProfileId })).not.toThrow();
+    expect(publish).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(agentProfileId));
   });
 });

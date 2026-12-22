@@ -53,7 +53,7 @@ export class AgentProfileRoutes {
       async (request) => {
         const profiles = await this.profiles.list({
           ownerUserId: await this.owner.of(request),
-          archived: request.query.archived,
+          includeArchived: request.query.archived,
         });
         return { profiles: profiles.map((profile) => this.view(profile)) };
       },

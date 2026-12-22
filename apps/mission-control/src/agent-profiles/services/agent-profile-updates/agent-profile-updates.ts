@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
   agentProfilesUpdatedEventSchema,
   agentProfilesUpdatedEventType,
-} from '#src/agent-profiles/contracts/agent-profiles.ts';
+} from '#src/agent-profiles/contracts/agent-profiles-live-events.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 
 const liveAgentProfileUpdatesPropsSchema = z.object({
