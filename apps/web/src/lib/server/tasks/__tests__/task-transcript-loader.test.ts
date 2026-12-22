@@ -80,7 +80,7 @@ describe('MissionControlTaskTranscriptLoader when the thread cannot be read', ()
     expect((await loader.load(visit.event)).transcript).toEqual({
       status: 'failed',
     });
-    expect(warn).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(threadId));
     warn.mockRestore();
   });
 });

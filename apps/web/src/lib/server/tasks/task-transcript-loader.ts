@@ -80,7 +80,9 @@ export class MissionControlTaskTranscriptLoader implements TaskTranscriptLoader 
         taskId: latest?.kind === 'chat' ? latest.id : null,
       };
     } catch (error) {
-      console.warn('Task thread could not be read for its transcript', error);
+      console.warn(
+        `Mission Control did not send the thread ${props.threadId} for its transcript: ${String(error)}`,
+      );
       return { status: 'failed' };
     }
   }
