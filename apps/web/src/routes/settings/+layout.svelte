@@ -29,8 +29,7 @@
   }
 
   .sidebar {
-    flex: 0 1 220px;
-    min-width: 200px;
+    flex: 0 0 200px;
   }
 
   .section {
