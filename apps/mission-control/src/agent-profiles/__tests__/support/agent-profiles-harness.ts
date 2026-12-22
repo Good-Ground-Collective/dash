@@ -1,0 +1,117 @@
+import { z } from 'zod';
+
+import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
+import { agentProfileViewSchema } from '#src/agent-profiles/contracts/agent-profiles.ts';
+import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
+import {
+  harnessWebOrigin,
+  ServiceAccountHarness,
+} from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { LiveEvent } from '#src/live/contracts/live-event.ts';
+import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+
+const agentProfilesHarnessPropsSchema = z.object({
+  accounts: z.instanceof(ServiceAccountHarness),
+  app: z.custom<ZodFastifyInstance>(),
+  published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
+  cookie: z.string().min(1),
+  otherCookie: z.string().min(1),
+});
+
+/** Mission Control with auth and the agent profiles module over in-memory records, a signed-in owner (Ada), a second person (Grace), and the live events published. */
+export class AgentProfilesHarness {
+  readonly accounts: ServiceAccountHarness;
+  readonly published: LiveEvent[];
+  readonly otherCookie: string;
+  private readonly app: ZodFastifyInstance;
+  private readonly cookie: string;
+
+  private constructor(props: z.input<typeof agentProfilesHarnessPropsSchema>) {
+    const parsed = agentProfilesHarnessPropsSchema.parse(props);
+    this.accounts = parsed.accounts;
+    this.app = parsed.app;
+    this.published = parsed.published;
+    this.cookie = parsed.cookie;
+    this.otherCookie = parsed.otherCookie;
+  }
+
+  ownerId(): string {
+    return this.accounts.personIdOf({ email: 'ada@example.com' });
+  }
+
+  /** Asks as the owner unless `cookie` says otherwise; a `null` cookie asks with no session. The body is `null` when there was none. */
+  async request(props: {
+    method: 'GET' | 'POST' | 'PATCH';
+    url: string;
+    payload?: object | undefined;
+    cookie?: string | null | undefined;
+  }): Promise<{ statusCode: number; body: unknown }> {
+    const cookie = props.cookie === undefined ? this.cookie : props.cookie;
+    const response = await this.app.inject({
+      method: props.method,
+      url: props.url,
+      headers: { origin: harnessWebOrigin, cookie: cookie ?? '' },
+      ...(props.payload !== undefined && { payload: props.payload }),
+    });
+    return {
+      statusCode: response.statusCode,
+      body: response.body === '' ? null : response.json(),
+    };
+  }
+
+  /** Creates a profile of the owner's called `name` and answers its id. */
+  async createdId(name: string): Promise<string> {
+    const answer = await this.request({
+      method: 'POST',
+      url: '/api/agent-profiles',
+      payload: { name },
+    });
+    return agentProfileViewSchema.parse(answer.body).id;
+  }
+
+  async stop(): Promise<void> {
+    await this.app.close();
+  }
+
+  /** One request for each way of changing the profile `id`. */
+  static writesTo(id: string) {
+    const url = `/api/agent-profiles/${id}`;
+    return [
+      { method: 'PATCH', url, payload: { persona: 'Hi' } },
+      { method: 'POST', url: `${url}/archive` },
+      { method: 'POST', url: `${url}/unarchive` },
+    ] as const;
+  }
+
+  static async start(): Promise<AgentProfilesHarness> {
+    const accounts = new ServiceAccountHarness();
+    const published: LiveEvent[] = [];
+    const liveEvents = new InProcessLiveEvents();
+    liveEvents.subscribe((event) => published.push(event));
+
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: [harnessWebOrigin],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [
+        accounts.auth,
+        new AgentProfilesModule({
+          profiles: new InMemoryAgentProfiles(),
+          identity: accounts.auth.identity,
+          liveEvents,
+        }),
+      ],
+    }).build();
+    return new AgentProfilesHarness({
+      accounts,
+      app,
+      published,
+      cookie: await accounts.signIn(),
+      otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
+    });
+  }
+}
