@@ -1,13 +1,11 @@
 import { missionSessionId } from '#support/objectives/mission/objectives-mission-stub.ts';
-import { StubAskActions } from './actions/stub-ask-actions.ts';
+import { StubAskActions } from '#support/live/needs-you/actions/stub-ask-actions.ts';
 import { StubAskArtifacts } from './stub-ask-artifacts.ts';
 import { StubAskDating, type StubAskBody } from './stub-ask-dating.ts';
 import { StubAskPermissions } from './stub-ask-permissions.ts';
 import { StubAskStudio } from './stub-ask-studio.ts';
 import type { StubAgentNeedsYouItem, StubSession } from './needs-you-items.ts';
 import type { StubNeedsYouAsk } from './stub-needs-you-ask.ts';
-
-export type { StubNeedsYouAsk };
 
 /** An agent item whose mailbox question reached Mission Control. */
 export type StubAskNeedsYouItem = StubAgentNeedsYouItem & {
