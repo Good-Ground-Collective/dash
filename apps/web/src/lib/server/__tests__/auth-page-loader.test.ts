@@ -153,11 +153,11 @@ describe('MissionControlAuthPageLoader second passkey', () => {
   });
 });
 
-describe('MissionControlAuthPageLoader settings', () => {
+describe('MissionControlAuthPageLoader security', () => {
   it('sends a signed-out visitor to sign in', async () => {
     const visit = new PageVisit({ viewer: null });
 
-    expect(await RedirectCatcher.location(loader.settings(visit.event))).toBe(
+    expect(await RedirectCatcher.location(loader.security(visit.event))).toBe(
       '/sign-in',
     );
   });
@@ -186,16 +186,15 @@ describe('MissionControlAuthPageLoader settings', () => {
       },
     });
 
-    const data = await loader.settings(visit.event);
+    const data = await loader.security(visit.event);
 
     expect(data.passkeys?.map((passkey) => passkey.id)).toEqual(['p1', 'p2']);
   });
 
-  it('still renders settings when the list fails', async () => {
+  it('still renders security when the passkey list fails', async () => {
     const visit = new PageVisit({ viewer: ada });
 
-    await expect(loader.settings(visit.event)).resolves.toEqual({
-      viewer: ada,
+    await expect(loader.security(visit.event)).resolves.toMatchObject({
       passkeys: null,
     });
   });

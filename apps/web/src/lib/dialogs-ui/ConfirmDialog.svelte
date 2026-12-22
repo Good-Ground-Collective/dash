@@ -19,9 +19,16 @@
     disabled: boolean;
     onConfirm: () => void;
   } = $props();
+
+  let open = $state(false);
+
+  const confirm = (): void => {
+    open = false;
+    onConfirm();
+  };
 </script>
 
-<AlertDialog.Root>
+<AlertDialog.Root bind:open>
   <AlertDialog.Trigger {disabled}>
     {#snippet child({ props })}
       <button
@@ -58,7 +65,7 @@
                 <button {...cancelProps} class="auth-button quiet">Keep</button>
               {/snippet}
             </AlertDialog.Cancel>
-            <AlertDialog.Action onclick={onConfirm}>
+            <AlertDialog.Action onclick={confirm}>
               {#snippet child({ props: actionProps })}
                 <button {...actionProps} class="auth-button danger">
                   {confirmLabel}
