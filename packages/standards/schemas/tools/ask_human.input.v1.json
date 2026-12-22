@@ -15,7 +15,7 @@
             "description": "An absolute `https` URL, opened in a new tab. It only opens a page and never answers the question.",
             "maxLength": 2048,
             "minLength": 1,
-            "pattern": "^https:\\/\\/[!-~]+$",
+            "pattern": "^https:\\/\\/[A-Za-z0-9\\[][!-~]*$",
             "type": "string"
           }
         },

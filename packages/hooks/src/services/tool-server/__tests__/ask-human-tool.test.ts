@@ -188,7 +188,7 @@ describe('AskHumanTool carrying actions', () => {
         tool: 'ask_human',
         problems: [
           'actions: Too big: expected array to have <=4 items',
-          'actions.0.url: Invalid string: must match pattern /^https:\\/\\/[!-~]+$/',
+          'actions.0.url: Invalid string: must match pattern /^https:\\/\\/[A-Za-z0-9\\[][!-~]*$/',
         ],
       }),
     );

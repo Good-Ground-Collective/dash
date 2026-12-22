@@ -4,7 +4,7 @@ const actionUrl = z
   .string()
   .min(1)
   .max(2048)
-  .regex(/^https:\/\/[!-~]+$/);
+  .regex(/^https:\/\/[A-Za-z0-9\[][!-~]*$/);
 
 /** The one to four pages an `agent.question` asks the person to open, each a short label and an absolute `https` URL. */
 export const agentQuestionActions = z

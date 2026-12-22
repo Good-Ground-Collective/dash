@@ -109,8 +109,8 @@ func (j *AgentQuestionV1PayloadActionsElem) UnmarshalJSON(value []byte) error {
 	if utf8.RuneCountInString(string(plain.Label)) > 60 {
 		return fmt.Errorf("field %s length: must be <= %d", "label", 60)
 	}
-	if matched, _ := regexp.MatchString(`^https:\/\/[!-~]+$`, string(plain.URL)); !matched {
-		return fmt.Errorf("field %s pattern match: must match %s", "URL", `^https:\/\/[!-~]+$`)
+	if matched, _ := regexp.MatchString(`^https:\/\/[A-Za-z0-9\[][!-~]*$`, string(plain.URL)); !matched {
+		return fmt.Errorf("field %s pattern match: must match %s", "URL", `^https:\/\/[A-Za-z0-9\[][!-~]*$`)
 	}
 	if utf8.RuneCountInString(string(plain.URL)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "url", 1)
