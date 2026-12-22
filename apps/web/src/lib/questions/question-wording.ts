@@ -1,6 +1,7 @@
 import type { NeedsYouAskQuestion } from '#lib/needs-you/needs-you-ask-contracts.ts';
 import type { OpenQuestion } from '#lib/needs-you/needs-you-item-kinds.ts';
 import { NeedsYouWording } from '#lib/needs-you/needs-you-wording.ts';
+import { QuestionActions } from '#lib/questions/question-actions.ts';
 
 /** One of the places a question comes from, shown as a chip; `href` is set only for an https address. */
 export interface QuestionLinkChip {
@@ -57,7 +58,7 @@ export class QuestionWording {
         {
           key,
           label: QuestionWording.chipLabel(key, value),
-          href: QuestionWording.secureAddress(value),
+          href: QuestionActions.secureAddress(value),
         },
       ];
     });
@@ -122,11 +123,5 @@ export class QuestionWording {
   ): string {
     if (key === 'pullRequest' && /^#\d+$/u.test(value)) return `PR ${value}`;
     return value;
-  }
-
-  private static secureAddress(value: string): string | null {
-    return URL.canParse(value) && new URL(value).protocol === 'https:'
-      ? value
-      : null;
   }
 }

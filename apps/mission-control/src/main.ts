@@ -196,7 +196,7 @@ const briefing = new BriefingModule({
 const push = PushModule.on({
   database,
   liveEvents,
-  identity: auth.identity,
+  auth,
   webOrigin: config.webOrigin,
   webPush: config.webPush,
 });

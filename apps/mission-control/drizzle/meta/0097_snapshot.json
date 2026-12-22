@@ -1,6 +1,6 @@
 {
-  "id": "faa65617-d8dc-4682-a8bf-efe1622574ef",
-  "prevId": "ce94a0de-8746-4955-8cbc-23ae94b6ba5a",
+  "id": "9e24838a-a02b-4fdb-a273-807518805a00",
+  "prevId": "f53a78bb-56ce-4e1d-b52f-173629273f6a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8889,6 +8889,146 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.apns_registration": {
+      "name": "apns_registration",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "device_token_id": {
+          "name": "device_token_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apns_token": {
+          "name": "apns_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "environment": {
+          "name": "environment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "apns_registration_device_token_id_idx": {
+          "name": "apns_registration_device_token_id_idx",
+          "columns": [
+            {
+              "expression": "device_token_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "apns_registration_apns_token_idx": {
+          "name": "apns_registration_apns_token_idx",
+          "columns": [
+            {
+              "expression": "apns_token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "apns_registration_user_id_idx": {
+          "name": "apns_registration_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "apns_registration_device_token_id_device_token_id_fk": {
+          "name": "apns_registration_device_token_id_device_token_id_fk",
+          "tableFrom": "apns_registration",
+          "tableTo": "device_token",
+          "columnsFrom": [
+            "device_token_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "apns_registration_user_id_user_id_fk": {
+          "name": "apns_registration_user_id_user_id_fk",
+          "tableFrom": "apns_registration",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "apns_registration_environment_check": {
+          "name": "apns_registration_environment_check",
+          "value": "\"apns_registration\".\"environment\" in ('sandbox', 'production')"
+        },
+        "apns_registration_apns_token_check": {
+          "name": "apns_registration_apns_token_check",
+          "value": "\"apns_registration\".\"apns_token\" ~ '^[0-9a-f]+$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.push_subscription": {
