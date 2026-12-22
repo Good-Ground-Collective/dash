@@ -62,7 +62,9 @@ Add `--filter <package>` to run a task in one package, for example `pnpm turbo r
 
 `apps/web` is SvelteKit with adapter-node. Start it with `pnpm --filter @dash/web dev`. It calls Mission Control at `API_BASE_URL` (default `https://dash.doublel.studio/mc`); set it to a local Mission Control, for example `API_BASE_URL=http://localhost:3000`. The shell renders without Mission Control.
 
-The theme comes from the `dash-theme` and `dash-mode` cookies (`characters`; `light` or `dark`), applied to `<html>` during server rendering. Theme tokens live in `apps/web/src/lib/theme/`. Components take colour, type, spacing, radius and shadow from those custom properties.
+From 1168 px wide, the main navigation is a sidebar down the left of the window, with the account and Needs you at its foot. Narrower windows and phones have a top bar. Studio, where you answer a question beside its designs, hides the sidebar to fill the window and links back to Dash.
+
+The theme comes from the `dash-theme` and `dash-mode` cookies (`characters` or `disciplined`; `light` or `dark`), applied to `<html>` during server rendering. Theme tokens live in `apps/web/src/lib/theme/`. Components take colour, type, spacing, radius and shadow from those custom properties.
 
 `pnpm turbo run test:e2e --filter @dash/web` builds the app and runs the Playwright smoke test. Run `pnpm --filter @dash/web exec playwright install chromium` once first.
 

@@ -344,6 +344,17 @@
     min-width: var(--touch-target);
   }
 
+  /** Holds the name columns open, so beside the sidebar a repo isn't broken at its hyphens or a check in the middle of a word. */
+  @media (width >= 45rem) {
+    .repo {
+      width: 30%;
+    }
+
+    .watching {
+      width: 25%;
+    }
+  }
+
   @media (width < 45rem) {
     thead {
       position: absolute;
