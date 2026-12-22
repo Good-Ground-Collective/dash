@@ -1,0 +1,21 @@
+{
+  "agentId": null,
+  "id": "a0000000-0000-4000-8000-000000000005",
+  "kind": "stopped_responding",
+  "openedAt": "2026-11-27T09:10:00.000Z",
+  "question": null,
+  "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+  "resolvedAt": null,
+  "sessionId": "session-1234567890",
+  "sessionSummary": {
+    "shortText": "Wiring the outbox relay",
+    "text": "Wiring the outbox relay into the hooks package."
+  },
+  "where": {
+    "benchId": "studio-mini",
+    "harness": "claude-code",
+    "hue": "teal",
+    "machine": "studio-mini",
+    "reporterName": "studio-mini"
+  }
+}

@@ -28,6 +28,7 @@ describe('ShellLoader', () => {
       recoveryCodes: null,
       needsYou: [],
       appearance: lightCharacters,
+      sidebar: 'collapsed',
       build,
     });
     expect(counter.calls).toBe(0);
@@ -53,8 +54,28 @@ describe('ShellLoader', () => {
       recoveryCodes: confirmedCodes,
       needsYou: [],
       appearance: lightCharacters,
+      sidebar: 'collapsed',
       build,
     });
+  });
+});
+
+describe('ShellLoader sidebar', () => {
+  it('renders the sidebar the browser last chose', async () => {
+    const counter = new CountingFetch({ response: () => Response.json(null) });
+    const cookies = new RecordingCookies({
+      values: { 'dash-sidebar': 'expanded' },
+    });
+
+    await expect(
+      shellLoader.load(
+        ShellVisit.event({
+          fetch: counter.fetch,
+          hasSessionCookie: false,
+          cookies,
+        }),
+      ),
+    ).resolves.toMatchObject({ sidebar: 'expanded' });
   });
 });
 
@@ -107,6 +128,7 @@ describe('ShellLoader failures', () => {
       recoveryCodes: null,
       needsYou: [],
       appearance: lightCharacters,
+      sidebar: 'collapsed',
       build,
     });
     expect(counter.calls).toBe(3);

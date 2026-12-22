@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Popover } from 'bits-ui';
+  import { mergeProps, Popover } from 'bits-ui';
   import { onMount, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
@@ -9,8 +9,12 @@
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
   import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
+  import ShellIcon from '#lib/shell/ShellIcon.svelte';
+  import SidebarName from '#lib/shell/sidebar/SidebarName.svelte';
   import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
+
+  let { iconOnly }: { iconOnly: boolean } = $props();
 
   const feed = getNeedsYouFeed();
   const selection = getNeedsYouSelection();
@@ -66,26 +70,31 @@
 <div class="needs-you">
   <p class="visually-hidden" aria-live="polite">{announcement}</p>
   <Popover.Root bind:open={() => open, setOpen}>
-    <Popover.Trigger>
-      {#snippet child({ props })}
-        <button
-          {...props}
-          class="bubble"
-          data-count={count}
-          aria-label={NeedsYouBubbleWording.label({
-            count,
-            toLookAt: toLookAt.length,
-          })}
-        >
-          {#if face.name === null}
-            <span class="look-at">{face.lookAt}</span>
-          {:else}
-            <span class="label">{face.name}</span>
-            <span class="count">{face.count}</span>
-          {/if}
-        </button>
+    <SidebarName name={NeedsYouBubbleWording.NAME} tooltip={iconOnly && !open}>
+      {#snippet children(nameProps)}
+        <Popover.Trigger>
+          {#snippet child({ props })}
+            <button
+              {...mergeProps(nameProps, props)}
+              class="bubble"
+              data-count={count}
+              aria-label={NeedsYouBubbleWording.label({
+                count,
+                toLookAt: toLookAt.length,
+              })}
+            >
+              <ShellIcon name="needsYou" />
+              {#if face.name === null}
+                <span class="look-at sidebar-name">{face.lookAt}</span>
+              {:else}
+                <span class="label sidebar-name">{face.name}</span>
+                <span class="count">{face.count}</span>
+              {/if}
+            </button>
+          {/snippet}
+        </Popover.Trigger>
       {/snippet}
-    </Popover.Trigger>
+    </SidebarName>
     <Popover.Portal>
       <Popover.Content
         side={wideEnoughForSidebar.current ? 'right' : 'top'}
@@ -229,13 +238,71 @@
   @media (width >= 73rem) {
     .needs-you {
       position: relative;
+      display: flex;
       inset: auto;
       z-index: auto;
     }
 
     .bubble {
-      justify-content: space-between;
+      gap: var(--space-3);
       width: 100%;
+      padding-left: calc(var(--space-3) * 2 + 1.25rem - var(--border-hairline));
+    }
+
+    /** Placed from the borderless box around the button, because browsers round its border and would nudge the icon between the two widths. */
+    .bubble :global(.shell-icon) {
+      position: absolute;
+      top: calc((var(--touch-target) - 1.25rem) / 2);
+      left: var(--space-3);
+    }
+
+    .label {
+      margin-right: auto;
+    }
+
+    :global(.shell[data-sidebar='collapsed']) .bubble {
+      position: relative;
+      justify-content: center;
+      width: var(--touch-target);
+      height: var(--touch-target);
+      padding: 0;
+    }
+
+    :global(.shell[data-sidebar='collapsed']) .bubble :global(.shell-icon) {
+      position: static;
+    }
+
+    :global(.shell[data-sidebar='collapsed']) .count {
+      position: absolute;
+      top: -0.375rem;
+      right: -0.375rem;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      padding: 0 var(--space-1);
+      font-size: var(--font-size-2xs);
+    }
+
+    :global(.shell[data-sidebar='collapsed'])
+      .bubble:not([data-count='0'])
+      .count {
+      background: var(--warn);
+      color: var(--surface);
+    }
+
+    :global(.shell[data-sidebar='collapsed']) .bubble[data-count='0'] .count {
+      display: none;
+    }
+
+    :global(.shell[data-sidebar='collapsed']) .bubble:has(.look-at)::after {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0.625rem;
+      height: 0.625rem;
+      border: 2px solid var(--surface);
+      border-radius: var(--radius-pill);
+      background: var(--ink-muted);
+      content: '';
     }
   }
 

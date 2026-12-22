@@ -35,6 +35,23 @@ describe('NavItems.isCurrent', () => {
   });
 });
 
+describe('NavItems.listed', () => {
+  const items: Parameters<typeof NavItems.listed>[0]['items'] = [
+    { label: 'Reports', href: '/reports', icon: 'tasks', available: false },
+    { label: 'Home', href: '/', icon: 'home', available: true },
+  ];
+  const labels = (iconOnly: boolean): string[] =>
+    NavItems.listed({ items, iconOnly }).map(({ label }) => label);
+
+  it('leaves out a page that is not built when only icons show', () => {
+    expect(labels(true)).toEqual(['Home']);
+  });
+
+  it('lists every page, in order, when names show', () => {
+    expect(labels(false)).toEqual(['Reports', 'Home']);
+  });
+});
+
 describe('NavItems.mostSpecific', () => {
   const hrefs = ['/settings', '/settings/service-accounts'];
 

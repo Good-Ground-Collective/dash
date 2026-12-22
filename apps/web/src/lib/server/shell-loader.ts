@@ -18,6 +18,11 @@ import {
   recoveryCodeGate,
 } from '#lib/server/recovery-code-gate.ts';
 import {
+  type SidebarChoice,
+  type SidebarChoiceCookie,
+  sidebarChoiceCookie,
+} from '#lib/shell/sidebar/sidebar-choice-cookie.ts';
+import {
   type ThemeCookieMirror,
   themeCookieMirror,
 } from '#lib/theme/theme-cookie-mirror.ts';
@@ -38,6 +43,8 @@ export interface ShellData {
   needsYou: NeedsYouItem[] | null;
   /** The theme and mode the page rendered in. */
   appearance: ThemePreference;
+  /** Whether the person keeps the desktop sidebar collapsed or expanded. */
+  sidebar: SidebarChoice;
   build: BuildStamp;
 }
 
@@ -61,6 +68,7 @@ export class MissionControlShellLoader implements ShellLoader {
   private readonly cookieMirror: ThemeCookieMirror = themeCookieMirror;
   private readonly gate: RecoveryCodeGate = recoveryCodeGate;
   private readonly needsYou: NeedsYouLoader;
+  private readonly sidebarCookie: SidebarChoiceCookie = sidebarChoiceCookie;
 
   constructor(props: ShellLoaderProps) {
     const valid = shellLoaderPropsSchema.parse(props);
@@ -98,6 +106,9 @@ export class MissionControlShellLoader implements ShellLoader {
       recoveryCodes,
       needsYou: this.needsYouFor({ viewer, waiting, event }),
       appearance: event.locals.themePreference,
+      sidebar: this.sidebarCookie.parse(
+        event.cookies.get(this.sidebarCookie.name),
+      ),
       build: this.build,
     };
   };

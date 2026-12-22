@@ -1,0 +1,831 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "description": "Open items, newest first, at most the 100 newest of each group: agent items with major breaks and mentions, lost agents, and artifacts to look at.",
+      "items": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "agentId": {
+                "description": "The subagent that asked. `null` for the session itself.",
+                "type": ["string", "null"]
+              },
+              "asks": {
+                "description": "Every question the agent asked through its mailbox that is still open, newest first. Absent on items with none open.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "actions": {
+                      "description": "Pages the person is asked to visit before answering, shown as buttons above the options. A reader that does not know this field ignores it.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "description": "What the person does there, as a short button label, such as \"Open thread on #1085\".",
+                            "maxLength": 60,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "url": {
+                            "description": "An absolute `https` URL, opened in a new tab. It only opens a page and never answers the question.",
+                            "maxLength": 2048,
+                            "minLength": 1,
+                            "pattern": "^https:\\/\\/[A-Za-z0-9\\[][!-~]*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["label", "url"],
+                        "type": "object"
+                      },
+                      "maxItems": 4,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "artifacts": {
+                      "description": "The artifacts the question is about, once accepted. Absent when it has none. Each option names the variant it picks in `variant`.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "artifactId": {
+                            "description": "The `artifactId` the agent chose, which option variants name.",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "history": {
+                            "description": "Every accepted version, oldest first, so Studio can load an earlier one with the variants it had.",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "variants": {
+                                  "description": "The variants that version offers, in its order.",
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "description": { "type": "string" },
+                                      "key": { "type": "string" },
+                                      "label": { "type": "string" }
+                                    },
+                                    "required": ["key", "label"],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "version": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": -9007199254740991,
+                                  "type": "integer"
+                                },
+                                "versionId": {
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["version", "versionId", "variants"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "kind": {
+                            "enum": [
+                              "html",
+                              "image",
+                              "markdown",
+                              "document",
+                              "mermaid"
+                            ],
+                            "type": "string"
+                          },
+                          "openComments": {
+                            "description": "How many of the comments on the artifact are still open.",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "title": { "type": "string" },
+                          "variants": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "description": { "type": "string" },
+                                "key": { "type": "string" },
+                                "label": { "type": "string" },
+                                "thumbnails": {
+                                  "additionalProperties": false,
+                                  "description": "The URL of the thumbnail rendered at each width. A width with no render yet is absent.",
+                                  "properties": {
+                                    "compact": { "type": "string" },
+                                    "wide": { "type": "string" }
+                                  },
+                                  "type": "object"
+                                }
+                              },
+                              "required": ["key", "label", "thumbnails"],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "version": {
+                            "description": "The newest accepted version, which `variants` come from.",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "versionId": {
+                            "description": "The id of the newest accepted version, which the live frame loads.",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          },
+                          "versions": {
+                            "description": "How many accepted versions the artifact has.",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "widths": {
+                            "items": {
+                              "enum": ["compact", "wide"],
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "artifactId",
+                          "versionId",
+                          "title",
+                          "kind",
+                          "widths",
+                          "version",
+                          "versions",
+                          "openComments",
+                          "history",
+                          "variants"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "blocking": {
+                      "description": "Whether the agent is stopped until it is answered. When false it continues on its own judgment.",
+                      "type": "boolean"
+                    },
+                    "context": {
+                      "description": "Markdown for someone who isn't in the session: what the agent is doing and why it needs an answer. Keep paragraphs to two or three sentences and put separate points in bullets.",
+                      "maxLength": 4000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "links": {
+                      "additionalProperties": false,
+                      "description": "Where the question comes from, so a reader can open it.",
+                      "properties": {
+                        "branch": {
+                          "description": "The branch the agent is working on.",
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "epic": {
+                          "description": "The epic, as a reference such as `owner/repo#12` or a URL.",
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "initiative": {
+                          "description": "The initiative, as a reference such as `owner/repo#12` or a URL.",
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "pullRequest": {
+                          "description": "The pull request, as a reference such as `#34` or a URL.",
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "repository": {
+                          "description": "The repository, such as `owner/name`.",
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "ticket": {
+                          "description": "The ticket, as a reference such as `#12` or a URL.",
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "openedAt": {
+                      "description": "When the agent asked this question.",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "type": "string"
+                    },
+                    "permission": {
+                      "additionalProperties": false,
+                      "description": "Set when the question asks permission to run a tool. It carries exactly one question with the options \"Allow once\" and \"Deny\", which readers that do not know this block render as usual. Allow once is the only grant: nothing here creates standing access.",
+                      "properties": {
+                        "command": {
+                          "description": "The command or tool input to approve, shown verbatim and never trimmed or reflowed.",
+                          "maxLength": 8000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "cwd": {
+                          "description": "The working directory the tool would run in.",
+                          "maxLength": 4096,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "description": "When the ask stops being answerable, in UTC. Consumers check it is at most 16 minutes after the envelope `emittedAt`.",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "type": "string"
+                        },
+                        "reason": {
+                          "description": "Why the harness or hook is asking, when it said.",
+                          "maxLength": 2000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "tool": {
+                          "description": "The tool the agent wants to run, such as `Bash`.",
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": ["tool", "command", "cwd", "expiresAt"],
+                      "type": "object"
+                    },
+                    "questionId": {
+                      "description": "The id of the `agent.question` message, which an answer names.",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "questions": {
+                      "description": "One to four questions asked together.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "header": {
+                            "description": "A short label for the question, shown as a chip.",
+                            "maxLength": 30,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "keepDecision": {
+                            "description": "Whether the answer to this question is a decision worth keeping.",
+                            "type": "boolean"
+                          },
+                          "multiSelect": {
+                            "default": false,
+                            "description": "Whether the person can select more than one option.",
+                            "type": "boolean"
+                          },
+                          "options": {
+                            "description": "The answers offered. Free text is always available, so \"Other\" is not listed.",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "description": {
+                                  "description": "What choosing the option means.",
+                                  "maxLength": 500,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "description": "The answer as shown. Unique within the question; consumers check this. Never \"Other\".",
+                                  "maxLength": 200,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "preview": {
+                                  "description": "Content to compare the options by, such as a code sample or a mockup, shown with the option.",
+                                  "maxLength": 4000,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "variant": {
+                                  "additionalProperties": false,
+                                  "description": "The artifact variant this option picks.",
+                                  "properties": {
+                                    "artifactId": {
+                                      "description": "The artifact the variant belongs to. Must be listed in `artifacts`; consumers check this.",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "type": "string"
+                                    },
+                                    "key": {
+                                      "description": "The `key` of the `agent.artifact` variant that choosing this option picks.",
+                                      "maxLength": 32,
+                                      "minLength": 1,
+                                      "pattern": "^[A-Za-z0-9_-]+$",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["artifactId", "key"],
+                                  "type": "object"
+                                }
+                              },
+                              "required": ["label"],
+                              "type": "object"
+                            },
+                            "maxItems": 4,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "question": {
+                            "description": "The question, complete, in Markdown. Put a short question on the first line, and any detail after a blank line in short paragraphs or bullets. Unique within the message; consumers check this.",
+                            "maxLength": 2000,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "recommended": {
+                            "description": "The agent's suggested answer. Must equal one of this question's option labels; consumers check this.",
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "question",
+                          "header",
+                          "multiSelect",
+                          "options"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 4,
+                      "minItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "context",
+                    "questions",
+                    "blocking",
+                    "questionId",
+                    "openedAt"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "kind": {
+                "description": "`needs_input` is an agent waiting on an answer. `stopped_responding` is a session the watchdog marked lost.",
+                "enum": ["needs_input", "stopped_responding"],
+                "type": "string"
+              },
+              "openedAt": {
+                "description": "When Mission Control raised the item.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "question": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "The question as the agent sent it, read back from storage. `agent.heartbeat` in the standards package sets its limits.",
+                    "properties": {
+                      "options": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "description": { "type": "string" },
+                            "label": { "type": "string" }
+                          },
+                          "required": ["label"],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "text": { "type": "string" }
+                    },
+                    "required": ["text"],
+                    "type": "object"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "The question exactly as the agent sent it. `null` when it reported needing input without one."
+              },
+              "reportedBy": {
+                "description": "The service account principal whose key reported the session.",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "When a later heartbeat left needs input or the session ended, or a heartbeat showed a lost session responding again. `null` while it is open."
+              },
+              "sessionId": { "type": "string" },
+              "sessionSummary": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "shortText": {
+                        "description": "The one-line summary Mission Control wrote of `text`. `null` when none was written, or `text` has changed since.",
+                        "type": ["string", "null"]
+                      },
+                      "text": {
+                        "description": "The summary exactly as the agent sent it.",
+                        "type": "string"
+                      }
+                    },
+                    "required": ["text", "shortText"],
+                    "type": "object"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "What the session last said. `null` when its own row has no summary."
+              },
+              "where": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "benchId": { "type": ["string", "null"] },
+                      "harness": { "type": "string" },
+                      "hue": {
+                        "description": "The colour Dash draws the reporting account in.",
+                        "enum": [
+                          "amber",
+                          "green",
+                          "blue",
+                          "rose",
+                          "violet",
+                          "teal",
+                          "orange",
+                          "neutral"
+                        ],
+                        "type": "string"
+                      },
+                      "machine": {
+                        "description": "The latest machine the session reported.",
+                        "type": ["string", "null"]
+                      },
+                      "reporterName": {
+                        "description": "The name the hooks report as.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "harness",
+                      "machine",
+                      "benchId",
+                      "reporterName",
+                      "hue"
+                    ],
+                    "type": "object"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "Where the agent is running. `null` only when the session has no state at all."
+              }
+            },
+            "required": [
+              "id",
+              "reportedBy",
+              "sessionId",
+              "agentId",
+              "kind",
+              "question",
+              "where",
+              "sessionSummary",
+              "openedAt",
+              "resolvedAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "kind": { "const": "orphaned_objective", "type": "string" },
+              "objective": {
+                "additionalProperties": false,
+                "properties": {
+                  "nodeId": { "type": "string" },
+                  "title": {
+                    "description": "The last title the trackers reported. `null` when unknown.",
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["nodeId", "title"],
+                "type": "object"
+              },
+              "openedAt": {
+                "description": "When Mission Control raised the item.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "When the owner decided, the orphan expired or the node came back. `null` while it is open."
+              }
+            },
+            "required": ["id", "kind", "objective", "openedAt", "resolvedAt"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "issue": {
+                "additionalProperties": false,
+                "properties": {
+                  "dueDate": {
+                    "description": "The day the issue is due, as Jira has it. Whether that is today or past is for the viewer’s calendar to say.",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The issue key, such as `DL-10`.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "summary": { "minLength": 1, "type": "string" },
+                  "url": {
+                    "description": "The issue’s page on its Jira site.",
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": ["key", "summary", "url", "dueDate"],
+                "type": "object"
+              },
+              "kind": { "const": "jira_due_issue", "type": "string" },
+              "openedAt": {
+                "description": "When Mission Control raised the item.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "When a read found the issue done, reassigned, or no longer due this week. `null` while it is open."
+              }
+            },
+            "required": ["id", "kind", "issue", "openedAt", "resolvedAt"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "kind": { "const": "major_break", "type": "string" },
+              "openedAt": {
+                "description": "When Mission Control raised the item.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "When a later run of the workflow passed on that branch, or the person stopped watching the workflow. `null` while it is open."
+              },
+              "workflow": {
+                "additionalProperties": false,
+                "properties": {
+                  "branch": {
+                    "description": "The repository’s default branch.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "name": { "minLength": 1, "type": "string" },
+                  "repository": {
+                    "description": "The repository as `owner/name`.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "runNumber": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "runUrl": {
+                    "description": "The failing run’s page on GitHub.",
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "name",
+                  "branch",
+                  "runNumber",
+                  "runUrl"
+                ],
+                "type": "object"
+              }
+            },
+            "required": ["id", "kind", "workflow", "openedAt", "resolvedAt"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "kind": { "const": "mention", "type": "string" },
+              "mention": {
+                "additionalProperties": false,
+                "properties": {
+                  "author": {
+                    "description": "How the provider shows who wrote it.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "excerpt": {
+                    "description": "The start of what was written, without quoted lines.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "externalId": {
+                    "description": "The provider’s id for it, which names it to dismiss it.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "provider": {
+                    "description": "`github` or `jira`.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "subject": {
+                    "description": "The issue, pull request or ticket it was written on, such as `acme-widgets/storefront#12 Fix the cart`.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "urgency": {
+                    "description": "How soon it needs the person, 1 to 5, from the classifier. 3 when it could not judge.",
+                    "maximum": 5,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "url": {
+                    "description": "The comment, review or description on its provider.",
+                    "format": "uri",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "externalId",
+                  "author",
+                  "excerpt",
+                  "url",
+                  "subject",
+                  "urgency"
+                ],
+                "type": "object"
+              },
+              "openedAt": {
+                "description": "When Mission Control raised the item.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "When a later version of the mention no longer names the person, the classifier hid it or the person did. `null` while it is open."
+              }
+            },
+            "required": ["id", "kind", "mention", "openedAt", "resolvedAt"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "agentName": {
+                "description": "The agent that made the artifact, so it is untrusted text to show as plain text.",
+                "type": "string"
+              },
+              "artifactId": {
+                "description": "The artifact, whose page is `/artifacts/:artifactId`.",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "kind": { "const": "artifact_to_look_at", "type": "string" },
+              "openedAt": {
+                "description": "When Mission Control raised the item.",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  { "type": "null" }
+                ],
+                "description": "When the person opened the artifact or dismissed the card, or a question took the artifact up. `null` while it is open."
+              },
+              "thumbnailUrl": {
+                "description": "The artifact’s thumbnail. `null` until one is rendered.",
+                "type": ["string", "null"]
+              },
+              "title": {
+                "description": "The artifact’s title, as the agent wrote it, so it is untrusted text to show as plain text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "artifactId",
+              "title",
+              "thumbnailUrl",
+              "agentName",
+              "openedAt",
+              "resolvedAt"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
+    }
+  },
+  "required": ["items"],
+  "type": "object"
+}

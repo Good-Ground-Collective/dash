@@ -1,0 +1,10 @@
+{
+  "agentName": "layout-bot",
+  "artifactId": "f0000000-0000-4000-8000-000000000001",
+  "id": "b0000000-0000-4000-8000-000000000003",
+  "kind": "artifact_to_look_at",
+  "openedAt": "2026-11-27T08:30:00.000Z",
+  "resolvedAt": null,
+  "thumbnailUrl": "https://thumbnails.example.test/t/card.png",
+  "title": "Benches layout"
+}

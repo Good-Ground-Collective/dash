@@ -1,0 +1,13 @@
+{
+  "id": "b0000000-0000-4000-8000-000000000001",
+  "kind": "major_break",
+  "openedAt": "2026-11-27T08:55:00.000Z",
+  "resolvedAt": null,
+  "workflow": {
+    "branch": "main",
+    "name": "Deploy to staging",
+    "repository": "acme/lps-api",
+    "runNumber": 41,
+    "runUrl": "https://github.com/acme/lps-api/actions/runs/41"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "agentId": "hooks-builder",
+  "asks": [
+    {
+      "blocking": true,
+      "context": "Two calls before I build the list.",
+      "links": { "pullRequest": "#34", "repository": "acme/lps-api" },
+      "openedAt": "2026-11-27T09:29:30.000Z",
+      "questionId": "c0000000-0000-4000-8000-000000000001",
+      "questions": [
+        {
+          "header": "Layout",
+          "keepDecision": true,
+          "multiSelect": false,
+          "options": [
+            { "description": "Dense", "label": "Table", "preview": "a | b" },
+            { "label": "Cards" }
+          ],
+          "question": "Which layout?",
+          "recommended": "Table"
+        }
+      ]
+    }
+  ],
+  "id": "a0000000-0000-4000-8000-000000000001",
+  "kind": "needs_input",
+  "openedAt": "2026-11-27T09:30:00.000Z",
+  "question": {
+    "options": [
+      { "description": "Dense", "label": "Table" },
+      { "label": "Cards" }
+    ],
+    "text": "Which layout?"
+  },
+  "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+  "resolvedAt": null,
+  "sessionId": "session-1234567890",
+  "sessionSummary": {
+    "shortText": "Wiring the outbox relay",
+    "text": "Wiring the outbox relay into the hooks package."
+  },
+  "where": {
+    "benchId": "studio-mini",
+    "harness": "claude-code",
+    "hue": "teal",
+    "machine": "studio-mini",
+    "reporterName": "studio-mini"
+  }
+}
