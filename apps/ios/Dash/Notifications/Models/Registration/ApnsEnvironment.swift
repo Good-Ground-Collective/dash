@@ -5,7 +5,7 @@ nonisolated enum ApnsEnvironment: String, Encodable, Sendable {
     case production
 
     /// Where the build setting `DASH_APNS_ENVIRONMENT` is written.
-    static let infoKey = "DashAPNsEnvironment"
+    private static let infoKey = "DashAPNsEnvironment"
 
     init?(infoDictionary: [String: Any]?) {
         guard let name = infoDictionary?[Self.infoKey] as? String else {

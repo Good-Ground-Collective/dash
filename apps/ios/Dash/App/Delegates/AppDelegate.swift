@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let signIn: SignIn
     let router: NotificationRouter
     let pushRegistration: PushRegistration
+    let signOut: SignOut
     private let notificationDelegate: NotificationCenterDelegate
 
     override init() {
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         self.signInState = signInState
         self.client = client
         self.router = router
+        signOut = SignOut(client: client)
         signIn = SignIn(authenticate: PlatformPasskeyCeremony().authenticate, saveToken: store.saveToken)
         pushRegistration = PushRegistration(
             client: client,
@@ -49,6 +51,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 sendAnswer: { try await actionClient.answer(itemId: $0, request: $1) },
                 holdBackgroundTime: { BackgroundTaskHold().release },
                 postFallbackNotice: LocalFallbackNotice.post,
+                didAnswer: router.noteInboxChanged,
                 openItem: router.open
             )
         )

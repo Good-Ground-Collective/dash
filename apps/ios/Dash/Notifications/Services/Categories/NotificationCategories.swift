@@ -38,7 +38,7 @@ nonisolated enum NotificationCategories {
         UNTextInputNotificationAction(
             identifier: NotificationActionID.reply.rawValue,
             title: String(localized: "Reply"),
-            options: []
+            options: [.authenticationRequired]
         )
     }
 

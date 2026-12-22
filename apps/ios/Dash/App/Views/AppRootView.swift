@@ -8,6 +8,7 @@ struct AppRootView: View {
     let signIn: SignIn
     let router: NotificationRouter
     let pushRegistration: PushRegistration
+    let signOut: () async -> Void
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -17,7 +18,12 @@ struct AppRootView: View {
             case .unknown:
                 ProgressView()
             case .signedIn:
-                SignedInView(client: client, router: router, pushRegistration: pushRegistration)
+                SignedInView(
+                    client: client,
+                    router: router,
+                    pushRegistration: pushRegistration,
+                    signOut: signOut
+                )
             case .signedOut:
                 SignInView(signIn: signIn, didSignIn: signInState.markSignedIn)
             case .unreadable(let canSignInAgain):
@@ -48,6 +54,7 @@ struct AppRootView: View {
             environment: .sandbox,
             requestAuthorization: { _ in false },
             registerForRemoteNotifications: {}
-        )
+        ),
+        signOut: {}
     )
 }

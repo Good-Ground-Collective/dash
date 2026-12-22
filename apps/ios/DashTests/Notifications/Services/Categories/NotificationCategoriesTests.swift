@@ -20,7 +20,7 @@ struct NotificationCategoriesTests {
         #expect(actions.map(\.title) == titles)
     }
 
-    @Test func allowAndDenyRequireUnlockingAndOpenBringsTheAppForward() throws {
+    @Test func answeringRequiresUnlockingAndOpenBringsTheAppForward() throws {
         let permission = try actions(of: "PERMISSION_ASK")
         let question = try actions(of: "QUESTION_SINGLE_SELECT")
         try #require(permission.count == 2 && question.count == 2)
@@ -28,6 +28,7 @@ struct NotificationCategoriesTests {
         #expect(permission[0].options == [.authenticationRequired])
         #expect(permission[1].options == [.destructive, .authenticationRequired])
         #expect(question[0] is UNTextInputNotificationAction)
+        #expect(question[0].options == [.authenticationRequired])
         #expect(question[1].options == [.foreground])
     }
 }

@@ -67,10 +67,8 @@ final class DashClient {
         )
     }
 
-    /// Stops pushes to this phone and tells the server to forget it, then deletes the token whether
-    /// or not either worked.
+    /// Tells the server to forget this phone, then deletes the token whether or not that worked.
     func signOut() async {
-        await removePushRegistration()
         do {
             _ = try await sendWithBearer(
                 method: "POST",

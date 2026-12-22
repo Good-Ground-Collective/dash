@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
-    let client: DashClient
+    let signOut: () async -> Void
 
     @State private var isSigningOut = false
 
@@ -10,7 +10,7 @@ struct SettingsView: View {
             Button("Sign out", role: .destructive) {
                 Task {
                     isSigningOut = true
-                    await client.signOut()
+                    await signOut()
                     isSigningOut = false
                 }
             }
@@ -22,6 +22,6 @@ struct SettingsView: View {
 
 #Preview {
     NavigationStack {
-        SettingsView(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
+        SettingsView(signOut: {})
     }
 }

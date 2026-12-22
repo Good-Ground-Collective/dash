@@ -64,14 +64,14 @@ struct NotificationCommandTests {
     func anAnswerWithNoQuestionCannotBeSent(action: String) {
         let command = NotificationCommand(actionIdentifier: action, replyText: "Yes", payload: .empty)
 
-        #expect(command == .unsendable)
+        #expect(command == .unsendable(itemId: nil))
     }
 
     @Test(arguments: [nil, "", "  \n"])
     func aBlankReplyCannotBeSent(text: String?) {
         let command = NotificationCommand(actionIdentifier: "REPLY", replyText: text, payload: payload)
 
-        #expect(command == .unsendable)
+        #expect(command == .unsendable(itemId: itemId))
     }
 
     @Test func dismissingDoesNothing() {

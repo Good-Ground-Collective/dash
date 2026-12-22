@@ -18,7 +18,7 @@ final class NotificationCenterDelegate: NSObject, UNUserNotificationCenterDelega
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        router.noteArrival()
+        router.noteInboxChanged()
         return [.banner, .sound, .list]
     }
 

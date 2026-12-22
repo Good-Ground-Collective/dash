@@ -6,8 +6,9 @@ import Observation
 final class NotificationRouter {
     /// The tap still waiting for a screen to act on it.
     private(set) var openRequest: OpenItemRequest?
-    /// How many notifications have arrived while the app was open.
-    private(set) var arrivalCount = 0
+    /// How many times the inbox has been reported changed: by a notification arriving while the app was
+    /// open, or by an answer given from one.
+    private(set) var inboxChangeCount = 0
 
     func open(itemId: UUID?) {
         openRequest = OpenItemRequest(itemId: itemId)
@@ -18,7 +19,7 @@ final class NotificationRouter {
         openRequest = nil
     }
 
-    func noteArrival() {
-        arrivalCount += 1
+    func noteInboxChanged() {
+        inboxChangeCount += 1
     }
 }

@@ -6,8 +6,9 @@ nonisolated enum NotificationCommand: Equatable, Sendable {
     case answer(itemId: UUID, request: NeedsYouAnswerRequest)
     /// Show the item, or Home when there is none to show.
     case open(itemId: UUID?)
-    /// An answer was asked for that cannot be put together, so the person has to give it in the app.
-    case unsendable
+    /// An answer was asked for that cannot be put together, so the person has to give it in the app. It names the item when the
+    /// notification did.
+    case unsendable(itemId: UUID?)
     case ignore
 
     init(actionIdentifier: String, replyText: String?, payload: PushPayload) {
@@ -34,7 +35,7 @@ nonisolated enum NotificationCommand: Equatable, Sendable {
 
     private static func answering(_ payload: PushPayload, with reply: NeedsYouAnswerRequest.Reply?) -> Self {
         guard let itemId = payload.itemId, let questionId = payload.questionId, let reply else {
-            return .unsendable
+            return .unsendable(itemId: payload.itemId)
         }
         return .answer(itemId: itemId, request: NeedsYouAnswerRequest(questionId: questionId, reply: reply))
     }
