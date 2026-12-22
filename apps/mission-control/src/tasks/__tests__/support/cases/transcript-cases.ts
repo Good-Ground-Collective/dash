@@ -221,6 +221,8 @@ export class TranscriptCases {
 
       expect(page.map((line) => line.seq)).toEqual([1, 2]);
       expect(rest.map((line) => line.seq)).toEqual([3, 4]);
+      expect(page.map((line) => line.text)).toEqual(['line 1', 'line 2']);
+      expect(rest.map((line) => line.text)).toEqual(['line 3', 'line 4']);
     });
   }
 
