@@ -1,7 +1,7 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { PushTarget } from '#src/push/contracts/push-subscription.ts';
+import type { WebPushTarget } from '#src/push/contracts/push-subscription.ts';
 import { pushSubscriptionTable } from '#src/push/repositories/push-subscriptions/push-subscriptions-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
@@ -22,7 +22,7 @@ export interface PushSubscriptionRepository {
   /** Deletes the subscription a push service reported gone. */
   deleteById(props: { id: string }): Promise<void>;
   /** The person's subscriptions, oldest first. */
-  listForUser(props: { userId: string }): Promise<PushTarget[]>;
+  listForUser(props: { userId: string }): Promise<WebPushTarget[]>;
 }
 
 export class DrizzlePushSubscriptionRepository implements PushSubscriptionRepository {
@@ -68,9 +68,10 @@ export class DrizzlePushSubscriptionRepository implements PushSubscriptionReposi
       .where(eq(pushSubscriptionTable.id, props.id));
   }
 
-  async listForUser(props: { userId: string }): Promise<PushTarget[]> {
+  async listForUser(props: { userId: string }): Promise<WebPushTarget[]> {
     return this.database.orm
       .select({
+        kind: sql<'webpush'>`'webpush'`,
         id: pushSubscriptionTable.id,
         endpoint: pushSubscriptionTable.endpoint,
         p256dh: pushSubscriptionTable.p256dh,

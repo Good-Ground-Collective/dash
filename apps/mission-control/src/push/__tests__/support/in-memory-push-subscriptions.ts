@@ -1,13 +1,19 @@
-import type { PushTarget } from '#src/push/contracts/push-subscription.ts';
+import type { WebPushTarget } from '#src/push/contracts/push-subscription.ts';
 import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
 
-interface StoredSubscription extends PushTarget {
+interface StoredSubscription extends Omit<WebPushTarget, 'kind'> {
   userId: string;
 }
 
 /** Push subscriptions in memory, one row per endpoint as the Drizzle repository keeps them. */
 export class InMemoryPushSubscriptions implements PushSubscriptionRepository {
   readonly rows: StoredSubscription[] = [];
+  private recordsKind = true;
+
+  /** Lists subscriptions without a `kind`, as targets recorded before APNs existed have none. */
+  listWithoutKind(): void {
+    this.recordsKind = false;
+  }
 
   async save(props: {
     userId: string;
@@ -39,15 +45,29 @@ export class InMemoryPushSubscriptions implements PushSubscriptionRepository {
     }
   }
 
-  async listForUser(props: { userId: string }): Promise<PushTarget[]> {
-    return this.rows
+  async listForUser(props: { userId: string }): Promise<WebPushTarget[]> {
+    const targets = this.rows
       .filter((row) => row.userId === props.userId)
       .map(({ id, endpoint, p256dh, auth }) => ({
+        kind: 'webpush' as const,
         id,
         endpoint,
         p256dh,
         auth,
       }));
+    if (this.recordsKind) {
+      return targets;
+    }
+    // SAFETY: a record written before APNs existed has no `kind`, and delivery reads it as Web Push.
+    return targets.map(
+      ({ id, endpoint, p256dh, auth }) =>
+        ({ id, endpoint, p256dh, auth }) as WebPushTarget,
+    );
+  }
+
+  /** Puts the subscriptions back to listing with a `kind`. */
+  listWithKind(): void {
+    this.recordsKind = true;
   }
 
   endpointsOf(userId: string): string[] {

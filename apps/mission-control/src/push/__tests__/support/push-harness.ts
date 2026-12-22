@@ -12,6 +12,7 @@ import {
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { FakeApnsSender } from '#src/push/__tests__/support/fake-apns-sender.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
 import { InMemoryApnsRegistrations } from '#src/push/__tests__/support/in-memory-apns-registrations.ts';
 import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory-push-subscriptions.ts';
@@ -37,11 +38,18 @@ export class PushHarness {
   readonly subscriptions = new InMemoryPushSubscriptions();
   readonly apnsRegistrations = new InMemoryApnsRegistrations();
   readonly sender = new FakePushSender();
+  readonly apnsSender = new FakeApnsSender();
   readonly module: PushModule;
   private readonly stampsOrigin: boolean;
   private app: ZodFastifyInstance | undefined;
 
-  constructor(props: { configured?: boolean; stampsOrigin?: boolean } = {}) {
+  constructor(
+    props: {
+      configured?: boolean;
+      apns?: boolean;
+      stampsOrigin?: boolean;
+    } = {},
+  ) {
     this.stampsOrigin = props.stampsOrigin ?? true;
     this.module = new PushModule({
       subscriptions: this.subscriptions,
@@ -68,6 +76,7 @@ export class PushHarness {
         props.configured === false
           ? null
           : { publicKey: harnessPublicKey, sender: this.sender },
+      apns: props.apns === true ? { sender: this.apnsSender } : null,
     });
   }
 

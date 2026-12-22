@@ -211,11 +211,10 @@ export class MissionControlHttpModules {
     settings: this.config.briefing,
   });
   private readonly push = PushModule.on({
+    ...this.config,
     database: this.database,
     liveEvents: this.liveEvents,
     auth: this.auth,
-    webOrigin: this.config.webOrigin,
-    webPush: this.config.webPush,
   });
   private readonly mentions = MentionsModule.on({
     database: this.database,
@@ -237,7 +236,6 @@ export class MissionControlHttpModules {
     feed: this.githubFeed,
     identity: this.auth.identity,
   });
-
   private readonly artifacts = ArtifactsModule.on({
     database: this.database,
     settings: this.config.artifactStorage,

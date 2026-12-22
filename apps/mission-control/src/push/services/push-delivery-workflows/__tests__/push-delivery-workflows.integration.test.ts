@@ -1,0 +1,83 @@
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+
+import { PushDeliveryFixture } from '#src/push/__tests__/support/push-delivery-fixture.ts';
+
+const databaseUrl = inject('databaseUrl');
+const laptop = 'https://fcm.googleapis.com/fcm/send/send/laptop';
+const phone = 'a'.repeat(64);
+const otherPhone = 'b'.repeat(64);
+
+const fixture = new PushDeliveryFixture({ webPush: false, apns: true });
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    await fixture.launch({ databaseUrl, database: 'dash_test_push_apns_only' });
+  }
+});
+afterAll(async () => fixture.stop());
+
+describe.skipIf(databaseUrl === null)('Push delivery with APNs only', () => {
+  it('pushes an opened question to the owner’s iPhones and keeps their browsers out of it', async () => {
+    fixture.begin();
+    await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+    await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
+
+    await fixture.openQuestion('Which database should the migration target?');
+    await fixture.untilApnsPushed(1);
+    await fixture.untilSettled();
+
+    expect(fixture.apnsSender.sent).toMatchObject([
+      {
+        apnsToken: phone,
+        notification: {
+          title: 'code-reviewer',
+          body: 'Which database should the migration target?',
+        },
+      },
+    ]);
+    expect(fixture.sender.attempts).toEqual([]);
+  });
+
+  it('deletes only the registration APNs reported gone, and still pushes to the rest', async () => {
+    fixture.begin();
+    await fixture.subscribe({ userId: fixture.owner, endpoint: laptop });
+    await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
+    await fixture.registerApns({
+      userId: fixture.owner,
+      apnsToken: otherPhone,
+    });
+    fixture.apnsSender.answerGone(phone);
+
+    await fixture.openQuestion('Ship it?');
+    await fixture.untilApnsPushed(1);
+    await fixture.untilSettled();
+
+    expect(fixture.apnsSender.tokensPushed()).toEqual([otherPhone]);
+    expect(
+      fixture.apnsRegistrations.rows.map(({ apnsToken }) => apnsToken),
+    ).toEqual([otherPhone]);
+    expect(fixture.subscriptions.endpointsOf(fixture.owner)).toEqual([laptop]);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('Push delivery with APNs failing', () => {
+  it('tries a failing registration three times, then keeps it and pushes to the rest', async () => {
+    fixture.begin();
+    await fixture.registerApns({ userId: fixture.owner, apnsToken: phone });
+    await fixture.registerApns({
+      userId: fixture.owner,
+      apnsToken: otherPhone,
+    });
+    fixture.apnsSender.answerFailure(phone);
+
+    await fixture.openQuestion('Ship it?');
+    await fixture.untilApnsPushed(1);
+    await fixture.untilSettled();
+
+    expect(fixture.apnsSender.tokensPushed()).toEqual([otherPhone]);
+    expect(
+      fixture.apnsSender.attempts.filter((token) => token === phone),
+    ).toHaveLength(3);
+    expect(fixture.apnsRegistrations.rows).toHaveLength(2);
+  }, 30_000);
+});

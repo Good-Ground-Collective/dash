@@ -1,5 +1,5 @@
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
-import type { PushTarget } from '#src/push/contracts/push-subscription.ts';
+import type { WebPushTarget } from '#src/push/contracts/push-subscription.ts';
 
 /**
  * `gone` means the push service no longer knows the subscription, so it will never work again.
@@ -12,7 +12,7 @@ export type PushOutcome = 'delivered' | 'gone' | 'refused';
 export interface PushSender {
   /** Throws `PushDeliveryFailedError` when the push service refuses for a reason a retry may fix: no answer, a 408, a 429 or a 5xx. */
   send(props: {
-    target: Pick<PushTarget, 'endpoint' | 'p256dh' | 'auth'>;
+    target: Pick<WebPushTarget, 'endpoint' | 'p256dh' | 'auth'>;
     notification: PushNotification;
   }): Promise<PushOutcome>;
 }

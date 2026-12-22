@@ -3,9 +3,15 @@ import { z } from 'zod';
 
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { PushNotification } from '#src/push/contracts/push-notification.ts';
-import type { PushTarget } from '#src/push/contracts/push-subscription.ts';
+import {
+  pushTargetsSchema,
+  type PushTarget,
+} from '#src/push/contracts/push-subscription.ts';
 import { PushDeliveryNotRegisteredError } from '#src/push/errors.ts';
+import type { ApnsRegistrationRepository } from '#src/push/repositories/apns-registrations/apns-registration-repository.ts';
 import type { PushSubscriptionRepository } from '#src/push/repositories/push-subscriptions/push-subscription-repository.ts';
+import type { ApnsSender } from '#src/push/services/push-sender/apns-sender.ts';
+import type { PushTargets } from '#src/push/services/push-targets/push-targets.ts';
 import type {
   PushOutcome,
   PushSender,
@@ -22,9 +28,14 @@ const sendStepOptions = {
   backoffRate: 2,
 };
 
+const apnsSendStepOptions = { ...sendStepOptions, name: 'apnsSend' };
+
 const pushDeliveryWorkflowsPropsSchema = z.object({
+  targets: z.custom<PushTargets>(),
   subscriptions: z.custom<PushSubscriptionRepository>(),
-  sender: z.custom<PushSender>(),
+  apnsRegistrations: z.custom<ApnsRegistrationRepository>(),
+  webPushSender: z.custom<PushSender>().nullable(),
+  apnsSender: z.custom<ApnsSender>().nullable(),
 });
 
 type StartOptions = NonNullable<Parameters<typeof DBOS.startWorkflow>[1]>;
@@ -53,14 +64,20 @@ export interface PushDeliveryWorkflows extends WorkflowModule {
  * the push service reports gone is deleted.
  */
 export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
+  private readonly targets: PushTargets;
   private readonly subscriptions: PushSubscriptionRepository;
-  private readonly sender: PushSender;
+  private readonly apnsRegistrations: ApnsRegistrationRepository;
+  private readonly webPushSender: PushSender | null;
+  private readonly apnsSender: ApnsSender | null;
   private registered: DeliverWorkflow | null = null;
 
   constructor(props: z.input<typeof pushDeliveryWorkflowsPropsSchema>) {
     const parsed = pushDeliveryWorkflowsPropsSchema.parse(props);
+    this.targets = parsed.targets;
     this.subscriptions = parsed.subscriptions;
-    this.sender = parsed.sender;
+    this.apnsRegistrations = parsed.apnsRegistrations;
+    this.webPushSender = parsed.webPushSender;
+    this.apnsSender = parsed.apnsSender;
   }
 
   async activate(): Promise<void> {
@@ -103,10 +120,11 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
     userId: string;
     notification: PushNotification;
   }): Promise<void> {
-    const targets = await DBOS.runStep(
-      () => this.subscriptions.listForUser({ userId: props.userId }),
+    const recorded = await DBOS.runStep(
+      () => this.targets.listForUser({ userId: props.userId }),
       { name: 'pushSubscriptions' },
     );
+    const targets = pushTargetsSchema.parse(recorded);
 
     for (const target of targets) {
       const outcome = await this.sendTo({
@@ -115,27 +133,57 @@ export class DbosPushDeliveryWorkflows implements PushDeliveryWorkflows {
       });
       if (outcome === 'refused') {
         DBOS.logger.warn(
-          `Push to subscription ${target.id} was refused by its push service and will not be retried`,
+          `Push to ${target.kind} target ${target.id} was refused by its push service and will not be retried`,
         );
       }
       if (outcome === 'gone') {
-        await DBOS.runStep(
-          () => this.subscriptions.deleteById({ id: target.id }),
-          { name: 'pushForget' },
-        );
+        await this.forget(target);
       }
     }
+  }
+
+  private async forget(target: PushTarget): Promise<void> {
+    if (target.kind === 'apns') {
+      await DBOS.runStep(
+        () => this.apnsRegistrations.deleteById({ id: target.id }),
+        { name: 'apnsForget' },
+      );
+      return;
+    }
+    await DBOS.runStep(() => this.subscriptions.deleteById({ id: target.id }), {
+      name: 'pushForget',
+    });
   }
 
   private async sendTo(props: {
     target: PushTarget;
     notification: PushNotification;
-  }): Promise<PushOutcome | 'failed'> {
+  }): Promise<PushOutcome | 'failed' | 'skipped'> {
+    const { target, notification } = props;
     try {
-      return await DBOS.runStep(() => this.sender.send(props), sendStepOptions);
+      if (target.kind === 'apns') {
+        return await DBOS.runStep(async () => {
+          if (this.apnsSender === null) {
+            DBOS.logger.warn(
+              `Push to APNs target ${target.id} skipped: APNs is not configured`,
+            );
+            return 'skipped';
+          }
+          return this.apnsSender.send({ registration: target, notification });
+        }, apnsSendStepOptions);
+      }
+      return await DBOS.runStep(async () => {
+        if (this.webPushSender === null) {
+          DBOS.logger.warn(
+            `Push to subscription ${target.id} skipped: Web Push is not configured`,
+          );
+          return 'skipped';
+        }
+        return this.webPushSender.send({ target, notification });
+      }, sendStepOptions);
     } catch (error) {
       DBOS.logger.warn(
-        `Push to subscription ${props.target.id} failed: ${
+        `Push to ${target.kind} target ${target.id} failed: ${
           error instanceof Error ? error.message : 'non-error thrown'
         }`,
       );
