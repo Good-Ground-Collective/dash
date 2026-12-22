@@ -43,26 +43,24 @@ describe('HttpBenchPairing', () => {
     expect(recorder.calls[0]?.init?.credentials).toBe('include');
   });
 
-  it('approves with the bench and the harness choice', async () => {
+  it('approves with the bench and the harness and tasks choices', async () => {
     const recorder = new RecordingFetch({
       response: () => Response.json({ success: true }),
     });
     const pairing = new HttpBenchPairing({ baseUrl, fetch: recorder.fetch });
-
-    await pairing.approve({
+    const input = {
       userCode: 'KXQF7HPM',
       benchId: 'mac-studio',
       harnessUpdate: true,
-    });
+      tasks: true,
+    };
+
+    await pairing.approve(input);
 
     expect(recorder.calls[0]?.url).toBe(
       'https://api.example.test/api/auth/bench-pairing/approve',
     );
-    expect(JSON.parse(String(recorder.calls[0]?.init?.body))).toEqual({
-      userCode: 'KXQF7HPM',
-      benchId: 'mac-studio',
-      harnessUpdate: true,
-    });
+    expect(JSON.parse(String(recorder.calls[0]?.init?.body))).toEqual(input);
   });
 
   it('rejects with Mission Control’s code when approval is refused', async () => {
@@ -79,6 +77,7 @@ describe('HttpBenchPairing', () => {
       userCode: 'KXQF7HPM',
       benchId: 'mac-studio',
       harnessUpdate: false,
+      tasks: false,
     });
 
     await expect(refused).rejects.toBeInstanceOf(MissionControlError);

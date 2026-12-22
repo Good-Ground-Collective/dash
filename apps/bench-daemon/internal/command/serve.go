@@ -10,7 +10,6 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/activity"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
-	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harnessupdate"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/relaylock"
@@ -73,13 +72,20 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 
 	tracker := &activity.Tracker{}
 	d.seedActivity(tracker, out)
-	updater := d.harnessUpdater(bench, tracker, out)
-	return runBeside(ctx, updater, func(running context.Context) error {
+	var workers []worker
+	if updater := d.harnessUpdater(bench, tracker, out); updater != nil {
+		workers = append(workers, updater)
+	}
+	supervisor := d.taskSupervisor(bench, out)
+	if supervisor != nil {
+		workers = append(workers, supervisor)
+	}
+	return runBeside(ctx, workers, func(running context.Context) error {
 		if !d.reportsBench() {
 			return d.serveHeartbeats(running, bench, answer, out, tracker)
 		}
 
-		sampler, err := d.newSampler(bench, answer, out)
+		sampler, err := d.newSampler(bench, answer, supervisedHost{host: d.Host, supervisor: supervisor, off: d.TasksOff}, out)
 		if err != nil {
 			return err
 		}
@@ -103,23 +109,30 @@ func (d *Daemon) seedActivity(tracker *activity.Tracker, out io.Writer) {
 	tracker.Observe(history)
 }
 
-// runBeside runs the harness updater, when there is one, until serve returns.
-// The updater is stopped first and waited for, so an update that is running is
-// not left behind when the daemon stops.
-func runBeside(ctx context.Context, updater *harnessupdate.Updater, serve func(context.Context) error) error {
-	if updater == nil {
+// worker is something `run` keeps going beside the rest until serve returns.
+type worker interface {
+	Run(ctx context.Context)
+}
+
+// runBeside runs the workers, the harness updater and the task supervisor,
+// until serve returns. They are stopped first and waited for, so an update or
+// a task that is running is not left behind when the daemon stops.
+func runBeside(ctx context.Context, workers []worker, serve func(context.Context) error) error {
+	if len(workers) == 0 {
 		return serve(ctx)
 	}
 
 	running, stop := context.WithCancel(ctx)
 	defer stop()
 
-	var updating sync.WaitGroup
-	updating.Go(func() { updater.Run(running) })
+	var working sync.WaitGroup
+	for _, w := range workers {
+		working.Go(func() { w.Run(running) })
+	}
 
 	err := serve(running)
 	stop()
-	updating.Wait()
+	working.Wait()
 	return err
 }
 

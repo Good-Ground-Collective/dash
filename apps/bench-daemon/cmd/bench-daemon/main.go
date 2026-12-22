@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"os/user"
 	"path/filepath"
@@ -24,9 +25,11 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/keystore"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/machine"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/missions"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/runnerbundle"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/service"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/settings"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/systemdcreds"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -84,6 +87,10 @@ func run(ctx context.Context) error {
 			return harnessRunner.WithDirs(dirs...)
 		},
 	}
+	hooksState := heartbeats.ResolveDir(os.Getenv, home)
+	taskTools := tasks.ToolchainEnv{Store: tasksReader.Store, Locate: exec.LookPath, AgenticStateDir: mailboxRoot, DashStateDir: hooksState.Root}
+	stateDir := filepath.Dir(backlogPath)
+	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner)
 	daemon := &command.Daemon{
 		Keys:     keys,
 		Settings: settings.NewFile(configDir),
@@ -103,10 +110,12 @@ func run(ctx context.Context) error {
 		HarnessUpdater:  &harnessupdate.Updater{Home: home, Runner: harnessRunner, Finder: harness.Finder{Runner: harnessRunner}},
 		Missions:        &missions.Reporter{Runner: harnessRunner, EnvFilePath: missions.ResolveEnvFilePath(os.Getenv, home), EnvFileOwner: os.Geteuid()},
 		MissionMemory:   &missions.MemoryKeeper{},
+		Tasks:           supervisor,
+		TasksOff:        tasksOff,
 		BacklogPath:     backlogPath,
 		ConfigCachePath: filepath.Join(filepath.Dir(backlogPath), "last-config.json"),
 
-		HooksState:      heartbeats.ResolveDir(os.Getenv, home),
+		HooksState:      hooksState,
 		HooksConfigPath: heartbeats.ResolveHooksConfigPath(os.Getenv, home),
 		MailboxRoot:     mailboxRoot,
 		Getenv:          os.Getenv,
@@ -117,6 +126,28 @@ func run(ctx context.Context) error {
 		Updater:    newUpdater(home),
 	}
 	return daemon.Execute(ctx, os.Args[1:])
+}
+
+// newTasks is the template of the task supervisor that `run` starts: tasks
+// are worked in folders under tasksDir, in clones found from the mission
+// records in records, with the runner that runnerbundle finds: the one
+// embedded in a release build, else the file devRunner names. It answers no
+// supervisor, so the daemon runs no tasks, and the reason for the owner to
+// read, when there is no runner or it could not be unpacked.
+func newTasks(devRunner, stateDir string, tools tasks.ToolchainEnv, tasksDir, records string, git tasks.GitRunner) (*tasks.Supervisor, string) {
+	source, err := runnerbundle.New(runnerbundle.Options{
+		StateDir:  stateDir,
+		Node:      runnerbundle.RecordedNode{Store: tools.Store, Locate: tools.Locate},
+		DevRunner: devRunner,
+	})
+	if err != nil {
+		return nil, err.Error()
+	}
+	return &tasks.Supervisor{
+		Runner:     source,
+		Env:        tools,
+		Workspaces: tasks.NewGitWorkspaces(tasksDir, records, git),
+	}, ""
 }
 
 // currentAccount is the account the service is for. Only macOS installs a

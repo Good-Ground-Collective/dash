@@ -38,6 +38,8 @@ export interface TaskClient {
   objectiveThreads(props: { objectiveId: string }): Promise<ThreadSummary[]>;
   benches(): Promise<TaskBench[]>;
   defaultBenchId(): Promise<string | null>;
+  /** Sets the default bench, or clears it with `null`; 404 `BENCH_NOT_FOUND` for a bench that isn't theirs, 422 `TASK_BENCH_NOT_PAIRED` for one not paired for tasks. */
+  saveDefaultBench(props: { benchId: string | null }): Promise<string | null>;
   /** Starts a thread; with `objectiveId` it is linked to that initiative or epic. */
   ask(props: {
     question: string;
@@ -114,6 +116,18 @@ export class HttpTasks implements TaskClient {
     return settings.defaultBenchId;
   }
 
+  async saveDefaultBench(props: {
+    benchId: string | null;
+  }): Promise<string | null> {
+    const settings = await this.send({
+      path: 'api/tasks/settings',
+      method: 'PUT',
+      body: { defaultBenchId: props.benchId },
+      schema: taskSettingsSchema,
+    });
+    return settings.defaultBenchId;
+  }
+
   ask(props: {
     question: string;
     benchId?: string | undefined;
@@ -168,7 +182,7 @@ export class HttpTasks implements TaskClient {
 
   private async send<T>(props: {
     path: string;
-    method: 'GET' | 'POST';
+    method: 'GET' | 'POST' | 'PUT';
     body?: object;
     schema: z.ZodType<T>;
   }): Promise<T> {

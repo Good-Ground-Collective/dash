@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { StubObjectiveLinks } from '#support/tasks/stub-objective-links.ts';
+import { StubTaskReads, threadPath } from '#support/tasks/stub-task-reads.ts';
+import { StubTaskSettings } from '#support/tasks/stub-task-settings.ts';
 import {
   type StubQuestion,
   StubTaskQuestion,
@@ -32,20 +34,19 @@ const stateSchema = z.enum([
 ]);
 
 const taskPath = /^\/api\/tasks\/(?<id>[\w-]+)\/(?<action>cancel|retry)$/u;
-const threadPath =
-  /^\/api\/tasks\/threads\/(?<id>[\w-]+)(?:\/(?<action>follow-ups|answered))?$/u;
 
 /**
- * Mission Control's owner task routes (`/api/tasks`) for the e2e tests' one person, in memory,
- * with the same refusals: 422 `TASK_NO_BENCH` and `TASK_BENCH_NOT_PAIRED`, 404 and 409. It starts
- * with three threads: an open one on Studio Mac whose second task waits on the person, an answered
- * one whose done task has no answer document yet, and an open one queued on Attic, which is
- * offline. The default bench is Studio Mac. Controls: `POST /api/tasks/__stub/advance-latest?state=`
- * moves the newest task to a state and publishes `task.updated` and `task.thread-updated`,
- * `POST /api/tasks/__stub/default-bench?benchId=` sets the default bench (none without a value),
- * and `GET /api/tasks/__stub/created` counts the tasks started through `POST /api/tasks`. A task
- * started with an `objectiveId` links its thread to that objective: `GET /objectives/:id/tasks`
- * lists those threads newest first, and `task.thread-updated` carries the objective.
+ * Mission Control's owner task routes (`/api/tasks`) for the e2e tests' one person, in memory, with
+ * the same refusals: 422 `TASK_NO_BENCH` and `TASK_BENCH_NOT_PAIRED`, 404 and 409 (`PUT
+ * /api/tasks/settings` answers 404 `BENCH_NOT_FOUND`). It starts with three threads: an open one on
+ * Studio Mac whose second task waits on the person, an answered one whose done task has no answer
+ * document yet, and an open one queued on Attic, which is offline. The default bench is Studio Mac.
+ * Controls: `POST /api/tasks/__stub/advance-latest?state=` moves the newest task to a state and
+ * publishes `task.updated` and `task.thread-updated`, `POST /api/tasks/__stub/default-bench?benchId=`
+ * sets the default bench (none without a value), and `GET /api/tasks/__stub/created` counts the
+ * tasks `POST /api/tasks` started. A task started with an `objectiveId` links its thread to that
+ * objective: `GET /objectives/:id/tasks` lists those threads newest first, and `task.thread-updated`
+ * carries the objective.
  */
 export class TasksStub {
   private readonly publish: (frame: { type: string; data: object }) => void;
@@ -89,9 +90,25 @@ export class TasksStub {
     if (!props.signedIn) {
       return { status: 401, body: { code: 'SIGN_IN_REQUIRED' } };
     }
-    const linked = StubObjectiveLinks.objectiveIn(pathname);
-    if (method === 'GET' && linked !== null) return this.readObjective(linked);
-    if (method === 'GET') return this.read({ pathname, query });
+    if (method === 'GET') {
+      return StubTaskReads.answer({
+        pathname,
+        query,
+        benches: this.benches,
+        defaultBenchId: this.defaultBenchId,
+        threads: this.threads,
+        tasks: this.tasks,
+        links: this.links,
+      });
+    }
+    if (method === 'PUT' && pathname === '/api/tasks/settings') {
+      const saved = StubTaskSettings.save({
+        body: props.body,
+        benches: this.benches,
+      });
+      if (saved.status === 200) this.defaultBenchId = saved.defaultBenchId;
+      return { status: saved.status, body: saved.body };
+    }
     if (pathname === '/api/tasks') return this.start(props.body);
     const thread = threadPath.exec(pathname)?.groups;
     if (thread !== undefined) {
@@ -99,46 +116,6 @@ export class TasksStub {
     }
     const task = taskPath.exec(pathname)?.groups;
     return task === undefined ? this.notFound() : this.changeTask(task);
-  }
-
-  private read(props: {
-    pathname: string;
-    query: URLSearchParams;
-  }): TasksAnswer {
-    const { pathname, query } = props;
-    if (pathname === '/api/tasks/benches') {
-      return { status: 200, body: { benches: this.benches } };
-    }
-    if (pathname === '/api/tasks/settings') {
-      return { status: 200, body: { defaultBenchId: this.defaultBenchId } };
-    }
-    if (pathname === '/api/tasks/threads') {
-      const status = query.get('status');
-      const threads = [...this.threads]
-        .filter((thread) => status === null || thread.status === status)
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .map((thread) => ({
-          ...thread,
-          latestTask: this.tasksOf(thread.id).at(-1) ?? null,
-        }));
-      return { status: 200, body: { threads } };
-    }
-    const thread = this.threadAt(threadPath.exec(pathname)?.groups?.['id']);
-    if (thread === undefined) return this.notFound();
-    return {
-      status: 200,
-      body: { thread, tasks: this.tasksOf(thread.id) },
-    };
-  }
-
-  private readObjective(objectiveId: string): TasksAnswer {
-    const threads = this.links
-      .threadsOf({ objectiveId, threads: this.threads })
-      .map((thread) => ({
-        ...thread,
-        latestTask: this.tasksOf(thread.id).at(-1) ?? null,
-      }));
-    return { status: 200, body: { threads } };
   }
 
   private start(body: string): TasksAnswer {
@@ -252,11 +229,7 @@ export class TasksStub {
     benchName: string;
   }): StubTask {
     const now = this.tick();
-    const task = StubTaskThreads.queued({
-      ...props,
-      threadId: props.thread.id,
-      queuedAt: now,
-    });
+    const task = StubTaskThreads.queued({ ...props, queuedAt: now });
     this.tasks.push(task);
     props.thread.updatedAt = now;
     this.announce(task);
@@ -301,10 +274,6 @@ export class TasksStub {
         objectiveId: this.links.of(thread.id),
       },
     });
-  }
-
-  private tasksOf(threadId: string): StubTask[] {
-    return this.tasks.filter((task) => task.threadId === threadId);
   }
 
   private threadAt(id: string | undefined): StubThread | undefined {
