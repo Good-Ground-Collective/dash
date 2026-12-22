@@ -2,7 +2,6 @@ import { MissionScopeKey } from '@good-ground-collective/agentic-communication-s
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
-import { MissionRepositoryResolver } from '#src/services/heartbeat-hook/mission-repository-resolver.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import {
   FileMissionMemoryCopyReader,
@@ -15,6 +14,7 @@ import {
   FlightRulesRunningMissionFinder,
   type RunningMissionFinder,
 } from '#src/services/running-mission/running-mission-finder.js';
+import { MissionFilingRepository } from '#src/services/running-mission/mission-filing-repository.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
 const fileSessionMissionNotesPropsSchema = z.object({
@@ -80,7 +80,7 @@ export class FileSessionMissionNotes implements SessionMissionNotes {
       id: mission.id,
       repository:
         recorded ??
-        MissionRepositoryResolver.named({
+        MissionFilingRepository.preferTracker({
           tracker: mission.trackerRepository,
           origin: WorkspaceProbe.describe(props.cwd)?.repository,
         }),

@@ -5,6 +5,7 @@ import type { HookHarness } from '#src/contracts/hook-harness.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import type { MissionCommandAction } from '#src/services/mission-scope/mission-command.js';
 import type { MissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
+import { MissionFilingRepository } from '#src/services/running-mission/mission-filing-repository.js';
 import {
   FlightRulesRunningMissionFinder,
   type RunningMissionFinder,
@@ -26,7 +27,7 @@ export type MissionRepositoryResolverProps = z.input<
  * than the clone the mission builds in, so the tracker repository in the session's flight-rules
  * marker wins, in the origin's casing when it names the same repository as the origin; else it is
  * the `origin` remote of the directory the mission started in. The same precedence serves a
- * session that resumes a mission, through `named`.
+ * session that resumes a mission, through `MissionFilingRepository.preferTracker`.
  */
 export class MissionRepositoryResolver {
   private readonly finder: RunningMissionFinder;
@@ -50,25 +51,9 @@ export class MissionRepositoryResolver {
       running.scope === action.kind &&
       running.id === action.id;
 
-    return MissionRepositoryResolver.named({
+    return MissionFilingRepository.preferTracker({
       tracker: matches ? running.trackerRepository : undefined,
       origin,
     });
-  }
-
-  /**
-   * The repository a mission is filed under, given the tracker repository its marker names and
-   * the `origin` repository of the directory it runs in.
-   */
-  static named(props: {
-    tracker: string | undefined;
-    origin: string | undefined;
-  }): string | undefined {
-    const { tracker, origin } = props;
-
-    if (tracker === undefined) {
-      return origin;
-    }
-    return origin?.toLowerCase() === tracker.toLowerCase() ? origin : tracker;
   }
 }

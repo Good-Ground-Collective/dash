@@ -310,7 +310,7 @@ describe('FileHeartbeatHook plugin version', () => {
 
 describe('FileHeartbeatHook recording a mission start tracked in another repository', () => {
   it('records the tracker repository of the marker, not the clone origin', async () => {
-    const checkout = new TrackedMissionCheckout(state.directory);
+    const checkout = new TrackedMissionCheckout({ root: state.directory });
     await checkout.create('github:good-ground-collective/dash');
     const { config } = checkout;
 
