@@ -46,8 +46,10 @@ export class InMemoryApnsRegistrations implements ApnsRegistrationRepository {
     }
   }
 
-  async deleteById(props: { id: string }): Promise<void> {
-    const index = this.rows.findIndex((row) => row.id === props.id);
+  async deleteGone(props: { id: string; apnsToken: string }): Promise<void> {
+    const index = this.rows.findIndex(
+      (row) => row.id === props.id && row.apnsToken === props.apnsToken,
+    );
     if (index >= 0) {
       this.rows.splice(index, 1);
     }

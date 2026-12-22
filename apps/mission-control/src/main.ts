@@ -199,6 +199,7 @@ const push = PushModule.on({
   auth,
   webOrigin: config.webOrigin,
   webPush: config.webPush,
+  apns: config.apns,
 });
 
 const artifacts = ArtifactsModule.on({

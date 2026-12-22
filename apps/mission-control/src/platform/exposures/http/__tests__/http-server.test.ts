@@ -294,6 +294,9 @@ describe('the route inventory behind the write sweeps', () => {
       ...ImportedModules.of(
         new URL('./support/mission-control-http-sources.ts', import.meta.url),
       ),
+      ...ImportedModules.of(
+        new URL('./support/attention-http-modules.ts', import.meta.url),
+      ),
     ]);
 
     const missing = [...served].filter(

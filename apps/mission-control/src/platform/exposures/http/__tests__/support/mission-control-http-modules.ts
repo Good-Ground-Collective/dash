@@ -3,7 +3,6 @@ import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
 import { DrizzleNeedsYouItemRepository } from '#src/agents/repositories/needs-you-items/needs-you-item-repository.ts';
 import { NeedsYouMajorBreakAttention } from '#src/agents/services/needs-you-major-break-attention/needs-you-major-break-attention.ts';
-import { NeedsYouMentionAttention } from '#src/agents/services/needs-you-mention-attention/needs-you-mention-attention.ts';
 import { MissionControlModules } from '#src/mission-control-modules.ts';
 import { BenchesModule } from '#src/benches/module.ts';
 import { DrizzleBenchRepositories } from '#src/benches/repositories/bench-repositories/drizzle-bench-repositories.ts';
@@ -18,7 +17,6 @@ import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { StoredFollows } from '#src/connections/services/stored-follows/stored-follows.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
-import { MentionsModule } from '#src/mentions/module.ts';
 import { MemoryModule } from '#src/memory/module.ts';
 import { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
@@ -26,11 +24,10 @@ import { ObjectiveTracking } from '#src/objectives/services/objective-tracking/o
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import { DbosStrandedWorkflowRecovery } from '#src/platform/services/workflows/stranded-workflow-recovery.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
-import { PushModule } from '#src/push/module.ts';
 import { ArtifactsModule } from '#src/artifacts/module.ts';
 import { QuestionsModule } from '#src/questions/module.ts';
 import { RendererModule } from '#src/renderer/module.ts';
-import { ReviewPicksModule } from '#src/review-picks/module.ts';
+import { AttentionHttpModules } from '#src/platform/exposures/http/__tests__/support/attention-http-modules.ts';
 import { SummariesModule } from '#src/summaries/module.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { MissionControlHttpSources } from '#src/platform/exposures/http/__tests__/support/mission-control-http-sources.ts';
@@ -160,32 +157,16 @@ export class MissionControlHttpModules {
     identity: this.sources.auth.identity,
     settings: this.sources.config.briefing,
   });
-  private readonly push = PushModule.on({
+  private readonly attention = new AttentionHttpModules({
     database: this.sources.database,
     liveEvents: this.sources.liveEvents,
     auth: this.sources.auth,
-    webOrigin: this.sources.config.webOrigin,
-    webPush: this.sources.config.webPush,
-  });
-  private readonly mentions = MentionsModule.on({
-    database: this.sources.database,
+    config: this.sources.config,
     integrations: this.sources.integrations,
     vaults: this.sources.vaults,
     connections: this.sources.connectionRepository,
     webhookEvents: this.sources.webhookEvents,
-    attention: NeedsYouMentionAttention.on({
-      database: this.sources.database,
-      liveEvents: this.sources.liveEvents,
-    }),
-    identity: this.sources.auth.identity,
-    settings: this.sources.config.mentions,
-  });
-  private readonly reviewPicks = ReviewPicksModule.on({
-    database: this.sources.database,
-    config: this.sources.config,
-    liveEvents: this.sources.liveEvents,
-    feed: this.githubFeed,
-    identity: this.sources.auth.identity,
+    githubFeed: this.githubFeed,
   });
   private readonly artifacts = ArtifactsModule.on({
     database: this.sources.database,
@@ -231,11 +212,11 @@ export class MissionControlHttpModules {
       githubFeed: this.githubFeed,
       objectives: this.objectives,
       briefing: this.briefing,
-      push: this.push,
+      push: this.attention.push,
       artifacts: this.artifacts,
       summaries: this.summaries,
-      mentions: this.mentions,
-      reviewPicks: this.reviewPicks,
+      mentions: this.attention.mentions,
+      reviewPicks: this.attention.reviewPicks,
       questions: this.questions,
       renderer: RendererModule.on({
         auth: this.sources.auth,

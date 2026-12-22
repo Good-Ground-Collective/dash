@@ -2,6 +2,7 @@ import { RecordedSessionQuestions } from '#src/agents/services/session-questions
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { expect, vi } from 'vitest';
+import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
@@ -22,17 +23,25 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { RegistryDeviceAuthentication } from '#src/auth/exposures/device-authentication/device-authentication.ts';
 import { InMemoryApnsRegistrations } from '#src/push/__tests__/support/in-memory-apns-registrations.ts';
+import { FakeApnsSender } from '#src/push/__tests__/support/fake-apns-sender.ts';
 import { FakePushSender } from '#src/push/__tests__/support/fake-push-sender.ts';
 import { InMemoryPushSubscriptions } from '#src/push/__tests__/support/in-memory-push-subscriptions.ts';
 import { reporterId } from '#src/push/__tests__/support/needs-you-events.ts';
 import { PushModule } from '#src/push/module.ts';
+
+const pushDeliveryFixturePropsSchema = z.object({
+  webPush: z.boolean().default(true),
+  apns: z.boolean().default(false),
+});
 
 export const settle = { timeout: 20_000, interval: 100 };
 
 /** The push module on a DBOS runtime of its own, fed by the real Needs you triage over in-memory items and subscriptions, with a push service the test scripts. */
 export class PushDeliveryFixture {
   readonly subscriptions = new InMemoryPushSubscriptions();
+  readonly apnsRegistrations = new InMemoryApnsRegistrations();
   readonly sender = new FakePushSender();
+  readonly apnsSender = new FakeApnsSender();
   readonly liveEvents = new InProcessLiveEvents();
   readonly items = new InMemoryNeedsYouItems();
   /** The person who owns the reporting service account the fixture's items come from. */
@@ -42,6 +51,12 @@ export class PushDeliveryFixture {
   private publisher: ((event: LiveEvent) => Promise<void>) | undefined;
   private watchdogWorkflows: AgentSessionWatchdogWorkflows | undefined;
   private runtime: DbosWorkflowRuntime | undefined;
+  private readonly configured: z.output<typeof pushDeliveryFixturePropsSchema>;
+
+  /** Web Push is configured unless `webPush` is false. APNs is configured only when `apns` is true. */
+  constructor(props: z.input<typeof pushDeliveryFixturePropsSchema> = {}) {
+    this.configured = pushDeliveryFixturePropsSchema.parse(props);
+  }
 
   /** `whileStarting` runs once DBOS has launched and the push queue does not exist yet. */
   async launch(props: {
@@ -82,14 +97,17 @@ export class PushDeliveryFixture {
     );
     const module = new PushModule({
       subscriptions: this.subscriptions,
-      apnsRegistrations: new InMemoryApnsRegistrations(),
+      apnsRegistrations: this.apnsRegistrations,
       liveEvents: this.liveEvents,
       webOrigin: 'https://dash.example.com',
       identity: { session: async () => null },
       devices: new RegistryDeviceAuthentication({
         registry: { verify: async () => null },
       }),
-      webPush: { publicKey: 'B'.repeat(87), sender: this.sender },
+      webPush: this.configured.webPush
+        ? { publicKey: 'B'.repeat(87), sender: this.sender }
+        : null,
+      apns: this.configured.apns ? { sender: this.apnsSender } : null,
     });
     module.registerWorkflows();
     this.runtime = new DbosWorkflowRuntime({
@@ -105,6 +123,9 @@ export class PushDeliveryFixture {
 
   begin(): void {
     this.subscriptions.rows.length = 0;
+    this.subscriptions.listWithKind();
+    this.apnsRegistrations.rows.length = 0;
+    this.apnsSender.reset();
     this.items.items.length = 0;
     this.sender.reset();
   }
@@ -119,6 +140,18 @@ export class PushDeliveryFixture {
       endpoint: props.endpoint,
       p256dh: 'p256dh-key',
       auth: 'auth-secret',
+    });
+  }
+
+  async registerApns(props: {
+    userId: string;
+    apnsToken: string;
+  }): Promise<void> {
+    await this.apnsRegistrations.save({
+      deviceTokenId: crypto.randomUUID(),
+      userId: props.userId,
+      apnsToken: props.apnsToken,
+      environment: 'sandbox',
     });
   }
 
@@ -190,6 +223,12 @@ export class PushDeliveryFixture {
   async untilPushed(count: number): Promise<void> {
     await vi.waitFor(() => {
       expect(this.sender.sent).toHaveLength(count);
+    }, settle);
+  }
+
+  async untilApnsPushed(count: number): Promise<void> {
+    await vi.waitFor(() => {
+      expect(this.apnsSender.sent).toHaveLength(count);
     }, settle);
   }
 
