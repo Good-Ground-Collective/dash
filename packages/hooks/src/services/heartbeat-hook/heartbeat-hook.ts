@@ -27,7 +27,7 @@ import {
   FileSessionLedger,
   type SessionLedger,
 } from '#src/services/session-ledger/session-ledger.js';
-import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
+import { MissionRepository } from '#src/services/heartbeat-hook/mission-repository.js';
 
 const hookStdinSchema = jsonLineSchema.pipe(hookInputSchema);
 
@@ -58,6 +58,7 @@ export class FileHeartbeatHook implements HeartbeatHook {
   private readonly ledger: SessionLedger;
   private readonly missions: MissionScopeStore;
   private readonly log: HookLog;
+  private readonly repositories: MissionRepository;
   private readonly absorption: NotificationAbsorption;
 
   constructor(props: FileHeartbeatHookProps) {
@@ -67,6 +68,11 @@ export class FileHeartbeatHook implements HeartbeatHook {
     this.ledger = new FileSessionLedger({ config });
     this.missions = new FileMissionScopeStore({ config });
     this.log = new FileHookLog({ logPath: config.logPath });
+    this.repositories = new MissionRepository({
+      config,
+      dashRecords: this.missions,
+      log: this.log,
+    });
     this.absorption = new NotificationAbsorption({ config });
   }
 
@@ -223,7 +229,11 @@ export class FileHeartbeatHook implements HeartbeatHook {
         kind: action.kind,
         id: action.id,
         cwd: action.directory,
-        repository: WorkspaceProbe.describe(action.directory)?.repository,
+        repository: await this.repositories.of({
+          sessionId: input.sessionId,
+          harness: invocation.harness,
+          action,
+        }),
         startedAt: invocation.now.toISOString(),
       });
     });

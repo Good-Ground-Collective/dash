@@ -1,7 +1,10 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { flightRulesMarkerSchema } from '#src/services/running-mission/flight-rules-marker.js';
+import {
+  flightRulesMarkerSchema,
+  githubTrackerRepositorySchema,
+} from '#src/services/running-mission/flight-rules-marker.js';
 import { type MarkerLookup } from '#src/services/running-mission/marker-lookup.js';
 import { runningMissionSchema } from '#src/services/running-mission/running-mission.js';
 
@@ -60,7 +63,19 @@ export class FlightRulesMarkerReader {
       };
     }
 
-    return { outcome: 'found', mission: runningMissionSchema.parse(marker) };
+    const trackerRepository = githubTrackerRepositorySchema.safeParse(
+      marker.trackerIdentity,
+    );
+
+    return {
+      outcome: 'found',
+      mission: runningMissionSchema.parse({
+        ...marker,
+        ...(trackerRepository.success && {
+          trackerRepository: trackerRepository.data,
+        }),
+      }),
+    };
   }
 
   /** The file name flight-rules gives a session's marker: every character outside `[A-Za-z0-9._-]` becomes `_`. */
