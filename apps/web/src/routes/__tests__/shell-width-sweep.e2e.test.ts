@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HomeLayout } from './support/objectives/home-layout.ts';
 import { ShellLayout } from './support/shell/shell-layout.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
+import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 import type { SweptPage } from './support/shell/swept-page.ts';
 import { SweptPages } from './support/shell/swept-pages.ts';
 import { SweptStubs } from './support/shell/swept-stubs.ts';
@@ -26,6 +27,10 @@ test.beforeAll(async ({}, testInfo) => {
   ).missionControlUrl;
 });
 
+test.beforeEach(async ({ page }) => {
+  await SidebarChoiceSetup.expanded(page);
+});
+
 /** The sweep's steps. Pages are measured with a classic scrollbar, because headless Chromium hides scrollbars. */
 class Sweep {
   static async prepare(page: Page, width: number): Promise<void> {
@@ -39,12 +44,18 @@ class Sweep {
   }
 }
 
-for (const width of [1168, 1280, 1440]) {
+for (const { width, sidebarWidth } of [
+  { width: 1168, sidebarWidth: 224 },
+  { width: 1280, sidebarWidth: 224 },
+  { width: 1440, sidebarWidth: 224 },
+  { width: 1168, sidebarWidth: 68 },
+]) {
   for (const group of groups) {
-    test(`at ${width} px the ${group.name} fit beside the sidebar`, async ({
+    test(`at ${width} px the ${group.name} fit beside a ${sidebarWidth} px sidebar`, async ({
       page,
     }) => {
       test.slow();
+      if (sidebarWidth === 68) await page.context().clearCookies();
       await Sweep.prepare(page, width);
 
       for (const swept of group.pages) {
@@ -55,6 +66,7 @@ for (const width of [1168, 1280, 1440]) {
         expect
           .soft(await HomeLayout.sidewaysOverflow(page), swept.name)
           .toBe(0);
+        expect.soft(sidebar.width, swept.name).toBe(sidebarWidth);
         expect.soft(main.x, swept.name).toBeGreaterThanOrEqual(sidebar.right);
         expect
           .soft(await ShellLayout.underSidebar(page), swept.name)

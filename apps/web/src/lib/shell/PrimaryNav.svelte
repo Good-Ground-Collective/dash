@@ -1,6 +1,10 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { NavItems, navItems } from '#lib/shell/nav-items.ts';
+  import ShellIcon from '#lib/shell/ShellIcon.svelte';
+  import SidebarName from '#lib/shell/sidebar/SidebarName.svelte';
+
+  let { named }: { named: boolean } = $props();
 </script>
 
 <nav class="primary-nav" aria-label="Primary">
@@ -8,22 +12,31 @@
     {#each navItems as item (item.href)}
       <li>
         {#if item.available}
-          <a
-            class="nav-link"
-            href={item.href}
-            aria-current={NavItems.isCurrent({
-              pathname: page.url.pathname,
-              href: item.href,
-            })
-              ? 'page'
-              : undefined}
-          >
-            {item.label}
-          </a>
+          <SidebarName name={item.label} shown={named}>
+            {#snippet children(props)}
+              <a
+                {...props}
+                class="nav-link"
+                href={item.href}
+                aria-current={NavItems.isCurrent({
+                  pathname: page.url.pathname,
+                  href: item.href,
+                })
+                  ? 'page'
+                  : undefined}
+              >
+                <ShellIcon name={item.icon} />
+                <span class="sidebar-name">{item.label}</span>
+              </a>
+            {/snippet}
+          </SidebarName>
         {:else}
           <span class="nav-link unavailable">
-            {item.label}<span class="visually-hidden">
-              {' (not built yet)'}
+            <ShellIcon name={item.icon} />
+            <span class="sidebar-name">
+              {item.label}<span class="visually-hidden">
+                {' (not built yet)'}
+              </span>
             </span>
           </span>
         {/if}
@@ -84,7 +97,14 @@
     }
 
     .nav-link {
+      position: relative;
       display: flex;
+      gap: var(--space-3);
+      overflow: hidden;
+    }
+
+    :global(.shell[data-sidebar='collapsed']) .primary-nav {
+      scrollbar-width: none;
     }
   }
 

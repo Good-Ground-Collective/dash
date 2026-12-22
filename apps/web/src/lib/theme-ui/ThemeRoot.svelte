@@ -7,6 +7,7 @@
     type ThemeContext,
   } from '#lib/theme/theme-context.ts';
   import AppShell from '#lib/shell/AppShell.svelte';
+  import type { SidebarChoice } from '#lib/shell/sidebar/sidebar-choice-cookie.ts';
   import {
     SharedThemeLayouts,
     type ThemeLayouts,
@@ -17,12 +18,15 @@
     saved,
     viewer,
     build,
+    sidebar,
     children,
   }: {
     /** The appearance the server rendered the page in. */
     saved: ThemePreference;
     viewer: Viewer | null;
     build: BuildStamp;
+    /** The sidebar the server rendered the page with. */
+    sidebar: SidebarChoice;
     children: Snippet;
   } = $props();
 
@@ -54,6 +58,6 @@
   });
 </script>
 
-<Layout {viewer} {build}>
+<Layout {viewer} {build} {sidebar}>
   {@render children()}
 </Layout>

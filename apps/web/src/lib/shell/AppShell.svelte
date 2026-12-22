@@ -1,18 +1,39 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { Tooltip } from 'bits-ui';
+  import { type Snippet, untrack } from 'svelte';
   import type { Viewer } from '#lib/api/mission-control.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import AwayPill from '#lib/presence-ui/AwayPill.svelte';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
   import PrimaryNav from '#lib/shell/PrimaryNav.svelte';
+  import type { SidebarChoice } from '#lib/shell/sidebar/sidebar-choice-cookie.ts';
+  import { sidebarChoiceStore } from '#lib/shell/sidebar/sidebar-choice-store.ts';
+  import SidebarName from '#lib/shell/sidebar/SidebarName.svelte';
+  import SidebarToggle from '#lib/shell/sidebar/SidebarToggle.svelte';
   import { wideEnoughForSidebar } from '#lib/shell/wide-enough-for-sidebar.ts';
   import ViewerAvatar from '#lib/shell/ViewerAvatar.svelte';
 
   let {
     viewer,
     build,
+    sidebar: rendered,
     children,
-  }: { viewer: Viewer | null; build: BuildStamp; children: Snippet } = $props();
+  }: {
+    viewer: Viewer | null;
+    build: BuildStamp;
+    sidebar: SidebarChoice;
+    children: Snippet;
+  } = $props();
+
+  /** Taken once: a later load can't undo a choice a blocked cookie jar never stored. */
+  let choice = $state(untrack(() => rendered));
+  const expanded = $derived(choice === 'expanded');
+  const named = $derived(wideEnoughForSidebar.current && !expanded);
+
+  function toggleSidebar(): void {
+    choice = expanded ? 'collapsed' : 'expanded';
+    sidebarChoiceStore.write(choice);
+  }
 
   let sidebar: HTMLDivElement;
   let content: HTMLElement;
@@ -39,30 +60,40 @@
   $effect(keepNeedsYouInKeyboardOrder);
 </script>
 
-<div class="shell">
-  <div class="sidebar" bind:this={sidebar}>
-    <header class="topbar">
-      <div class="topbar-inner">
-        <a class="brand" href="/">Dash</a>
-        <PrimaryNav />
-        <div class="actions">
-          {#if viewer}
-            <AwayPill />
-          {/if}
-          <ViewerAvatar {viewer} {build} />
+<Tooltip.Provider delayDuration={100} ignoreNonKeyboardFocus>
+  <div class="shell" data-sidebar={choice}>
+    <div class="sidebar" bind:this={sidebar}>
+      <header class="topbar">
+        <div class="topbar-inner">
+          <SidebarName name="Dash" shown={named}>
+            {#snippet children(props)}
+              <a {...props} class="brand" href="/">
+                <img class="app-icon" src="/favicon.svg" alt="" />
+                <span class="sidebar-name">Dash</span>
+              </a>
+            {/snippet}
+          </SidebarName>
+          <PrimaryNav {named} />
+          <SidebarToggle {expanded} {named} ontoggle={toggleSidebar} />
+          <div class="actions">
+            {#if viewer}
+              <AwayPill />
+            {/if}
+            <ViewerAvatar {viewer} {build} />
+          </div>
         </div>
+      </header>
+
+      <div class="needs-you-slot" bind:this={needsYou}>
+        <NeedsYou {named} />
       </div>
-    </header>
-
-    <div class="needs-you-slot" bind:this={needsYou}>
-      <NeedsYou />
     </div>
-  </div>
 
-  <main class="content" bind:this={content}>
-    {@render children()}
-  </main>
-</div>
+    <main class="content" bind:this={content}>
+      {@render children()}
+    </main>
+  </div>
+</Tooltip.Provider>
 
 <style>
   .shell {
@@ -106,6 +137,10 @@
     text-decoration: none;
   }
 
+  .app-icon {
+    display: none;
+  }
+
   .actions {
     margin-left: auto;
     display: flex;
@@ -141,10 +176,24 @@
 
   @media (width >= 73rem) {
     .shell {
-      --sidebar-width: 14rem;
+      --sidebar-width: 4.25rem;
 
       display: grid;
       grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .shell[data-sidebar='expanded'] {
+      --sidebar-width: 14rem;
+    }
+
+    /** Names a collapsed sidebar doesn't show, still read by screen readers. */
+    .shell[data-sidebar='collapsed'] :global(.sidebar-name) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .sidebar {
@@ -153,10 +202,12 @@
       z-index: 10;
       display: flex;
       flex-direction: column;
-      gap: var(--space-3);
+      gap: var(--space-1);
+      min-width: 0;
       height: 100dvh;
-      padding: var(--space-3) var(--space-3)
-        calc(var(--space-3) + env(safe-area-inset-bottom));
+      overflow: hidden;
+      padding: var(--space-3) calc(var(--space-3) - var(--border-divider))
+        calc(var(--space-3) + env(safe-area-inset-bottom)) var(--space-3);
       background: var(--surface);
       border-right: var(--border-divider) solid var(--line-divider);
     }
@@ -174,7 +225,7 @@
       flex: 1;
       flex-direction: column;
       align-items: stretch;
-      gap: var(--space-3);
+      gap: var(--space-1);
       width: 100%;
       min-height: 0;
       max-width: none;
@@ -182,8 +233,20 @@
     }
 
     .brand {
+      position: relative;
       flex: none;
-      padding-inline: var(--space-3);
+      gap: var(--space-3);
+      margin-bottom: var(--space-2);
+      overflow: hidden;
+      padding-inline: calc((var(--touch-target) - 2rem) / 2);
+      white-space: nowrap;
+    }
+
+    .app-icon {
+      display: block;
+      flex: none;
+      width: 2rem;
+      height: 2rem;
     }
 
     .topbar-inner :global(.primary-nav) {
@@ -194,9 +257,11 @@
     }
 
     .actions {
+      position: relative;
+      flex: none;
       flex-direction: row-reverse;
       justify-content: flex-end;
-      margin: 0;
+      margin: 0 0 var(--space-1);
     }
 
     .content {
@@ -212,6 +277,12 @@
 
     .shell:has(:global([data-layout='full'])) .sidebar {
       display: none;
+    }
+  }
+
+  @media (width >= 73rem) and (prefers-reduced-motion: no-preference) {
+    .shell {
+      transition: grid-template-columns 180ms ease;
     }
   }
 

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { z } from 'zod';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
+import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -15,9 +16,13 @@ test.beforeAll(async ({}, testInfo) => {
   ).missionControlUrl;
 });
 
+test.beforeEach(async ({ page }) => {
+  await SidebarChoiceSetup.expanded(page);
+});
+
 for (const theme of ['characters', 'disciplined']) {
   for (const mode of ['light', 'dark']) {
-    test(`from 1168 px the navigation is a sidebar that stays put, in ${theme} ${mode}`, async ({
+    test(`from 1168 px the expanded navigation is a sidebar that stays put, in ${theme} ${mode}`, async ({
       page,
     }) => {
       await ShellParts.signIn({ page, missionControl });
@@ -67,6 +72,9 @@ test('the sidebar holds Dash, the links, the account with the Away pill, then Ne
   expect(dash.bottom).toBeLessThanOrEqual(navigation.y);
   expect(navigation.bottom).toBeLessThanOrEqual(account.y);
   expect(account.bottom).toBeLessThanOrEqual(needsYou.y);
+  const toggle = await ShellParts.box(ShellParts.toggle(page));
+  expect(navigation.bottom).toBeLessThanOrEqual(toggle.y);
+  expect(toggle.bottom).toBeLessThanOrEqual(account.y);
   expect(pill.x).toBeGreaterThanOrEqual(account.right);
   expect(pill.right).toBeLessThanOrEqual(sidebar.right);
   expect(needsYou.right).toBeLessThanOrEqual(sidebar.right);
@@ -125,6 +133,7 @@ test('in a short window the links scroll, and the account and Needs you stay vis
   expect(
     await navigation.evaluate((nav) => nav.scrollHeight - nav.clientHeight),
   ).toBeGreaterThan(0);
+  await ShellParts.expectInsideWindow(page, ShellParts.toggle(page));
   await ShellParts.expectInsideWindow(page, ShellParts.account(page));
   await ShellParts.expectInsideWindow(page, ShellParts.needsYou(page));
 
@@ -195,6 +204,7 @@ for (const width of [1280, 1168, 1167, 390]) {
     const order = [
       ShellParts.dash(page),
       ...(await ShellParts.navigation(page).getByRole('link').all()),
+      ...(width >= 1168 ? [ShellParts.toggle(page)] : []),
       ShellParts.account(page),
     ];
     for (const part of order) {
