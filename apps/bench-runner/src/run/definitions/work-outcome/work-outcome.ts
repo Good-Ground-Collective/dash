@@ -11,3 +11,8 @@ export type WorkOutcome =
     }
   | { kind: 'failed'; errors: string[]; failureCode: string }
   | { kind: 'aborted'; reason: AbortReason };
+
+/** How a chat session ended: like a task, or by closing its input after the idle timeout. */
+export type SessionEnd =
+  | WorkOutcome
+  | { kind: 'idle'; sessionId: string | undefined };

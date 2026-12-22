@@ -1,36 +1,67 @@
+import { z } from 'zod';
+
 import type {
   Options,
   PermissionResult,
   SDKMessage,
+  SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk/core';
+
+import type {
+  AgentQuery,
+  AgentQueryHandle,
+} from '#src/run/definitions/agent-query/agent-query.ts';
+
+const streamSchema = z.custom<AsyncIterable<SDKUserMessage>>(
+  (prompt) => Symbol.asyncIterator in Object(prompt),
+);
 
 export type ScriptStep =
   | { yield: SDKMessage }
   | { yieldAfterAbort: SDKMessage }
   | { call: { toolName: string; input: Record<string, string> } }
+  | { awaitMessage: true }
+  | { awaitInterrupt: true }
+  | { awaitInputEnd: true }
   | { hang: true }
   | { throw: string };
 
 /** A stand-in for the SDK's `query()` that plays a script and honours the abort controller. */
 export class ScriptedQuery {
-  readonly calls: { prompt: string; options: Options }[] = [];
+  readonly calls: {
+    prompt: string | AsyncIterable<SDKUserMessage>;
+    options: Options;
+  }[] = [];
   readonly decisions: PermissionResult[] = [];
+  readonly userMessages: SDKUserMessage[] = [];
+  interrupts = 0;
+  private readonly interrupted = Promise.withResolvers<void>();
   private readonly steps: ScriptStep[];
 
   constructor(props: { steps: ScriptStep[] }) {
     this.steps = props.steps;
   }
 
-  readonly query = (params: {
-    prompt: string;
-    options: Options;
-  }): AsyncIterable<SDKMessage> => {
+  readonly query: AgentQuery = (params): AgentQueryHandle => {
     this.calls.push(params);
-    return this.play(params.options);
+    return {
+      [Symbol.asyncIterator]: () => this.play(params),
+      interrupt: () => {
+        this.interrupts += 1;
+        this.interrupted.resolve();
+        return Promise.resolve(undefined);
+      },
+    };
   };
 
-  private async *play(options: Options): AsyncGenerator<SDKMessage> {
+  private async *play(params: {
+    prompt: string | AsyncIterable<SDKUserMessage>;
+    options: Options;
+  }): AsyncGenerator<SDKMessage> {
+    const { options } = params;
     const controller = options.abortController;
+    const stream = streamSchema.safeParse(params.prompt);
+    const input = stream.success ? stream.data[Symbol.asyncIterator]() : null;
 
     for (const step of this.steps) {
       if ('call' in step) {
@@ -51,6 +82,17 @@ export class ScriptedQuery {
       } else if ('yieldAfterAbort' in step) {
         await this.untilAborted(controller);
         yield step.yieldAfterAbort;
+      } else if ('awaitMessage' in step) {
+        const next = await input?.next();
+        if (next?.done === false) {
+          this.userMessages.push(next.value);
+        }
+      } else if ('awaitInterrupt' in step) {
+        await this.interrupted.promise;
+      } else if ('awaitInputEnd' in step) {
+        while ((await input?.next())?.done === false) {
+          continue;
+        }
       } else if ('throw' in step) {
         throw new Error(step.throw);
       } else {

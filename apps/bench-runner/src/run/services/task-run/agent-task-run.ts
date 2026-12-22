@@ -1,7 +1,7 @@
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import type { z } from 'zod';
 
-import { cancelLineSchema } from '#src/protocol/contracts/cancel-line.schema.ts';
+import { stdinLineSchema } from '#src/protocol/contracts/chat/stdin-line.schema.ts';
 import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 import type { JsonLineParser } from '#src/protocol/services/json-line-parser/json-line-parser.ts';
@@ -10,8 +10,11 @@ import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
-import type { WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
+import type { SessionEnd, WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
 import { ClaudeVersionTooOldError } from '#src/run/errors.ts';
+import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
+import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
+import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
 import type { AgentTaskRunProps } from '#src/run/services/task-run/agent-task-run-props.ts';
@@ -21,6 +24,7 @@ export class AgentTaskRun implements TaskRun {
   private readonly props: AgentTaskRunProps;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
   private publishing = false;
+  private chat: ChatSession | null = null;
 
   constructor(props: z.input<typeof agentTaskRunPropsSchema>) {
     this.props = agentTaskRunPropsSchema.parse(props);
@@ -42,13 +46,22 @@ export class AgentTaskRun implements TaskRun {
 
     const abort = new RunAbort();
     abort.startTimer(this.timeAllowed(start));
-    void this.listenForCancel(abort);
+    this.chat = start.kind === 'chat' ? this.chatSession(start) : null;
+    void this.listenToStdin(abort);
 
     const startedAt = Date.now();
     const facts: SessionFacts = { sessionId: undefined, pluginErrors: [] };
     const outcome = await this.work(start, abort, facts);
     abort.stop();
     await this.props.permissions.idle();
+    if (outcome.kind === 'idle') {
+      writer.write({
+        type: 'idle',
+        sessionId: outcome.sessionId ?? facts.sessionId ?? start.resumeSessionId,
+      });
+      this.props.reader.close();
+      return exitCodes.done;
+    }
     if (outcome.kind === 'finished' && outcome.artifact !== null) {
       writer.write(outcome.artifact);
     }
@@ -82,26 +95,49 @@ export class AgentTaskRun implements TaskRun {
     return Math.min(start.timeLimitMs, Date.parse(start.deadline) - Date.now());
   }
 
-  private async listenForCancel(abort: RunAbort): Promise<void> {
+  private async listenToStdin(abort: RunAbort): Promise<void> {
     const { reader, writer } = this.props;
     for (let line = await reader.next(); line !== null;) {
-      const parsed = this.parser.parse(cancelLineSchema, line);
-      if (parsed.success) {
+      const parsed = this.parser.parse(stdinLineSchema, line);
+      if (!parsed.success) {
+        writer.diagnostic(`Ignored stdin line: ${parsed.reason}`);
+      } else if (parsed.data.type === 'cancel') {
         writer.diagnostic(`Cancel requested: ${parsed.data.reason}`);
         abort.cancel();
+      } else if (this.chat === null) {
+        writer.diagnostic(
+          `Ignored stdin line: ${parsed.data.type} needs a chat session`,
+        );
+      } else if (parsed.data.type === 'message') {
+        this.chat.receive(parsed.data);
+        writer.write({ type: 'message.ack', id: parsed.data.id });
       } else {
-        writer.diagnostic(`Ignored stdin line: ${parsed.reason}`);
+        await this.chat.interrupt();
       }
       line = await reader.next();
     }
+  }
+
+  private chatSession(start: StartLine): ChatSession {
+    return new AgentChatSession({
+      writer: this.props.writer,
+      translator: this.props.chatTranslator,
+      queue: new AsyncChatInputQueue(),
+      deltaIntervalMs: runnerConfig.textDeltaIntervalMs,
+      idleTimeoutMs: start.idleTimeoutMs ?? runnerConfig.defaultIdleTimeoutMs,
+      first:
+        start.resumeSessionId === undefined
+          ? { text: start.question, images: [] }
+          : null,
+    });
   }
 
   private async work(
     start: StartLine,
     abort: RunAbort,
     facts: SessionFacts,
-  ): Promise<WorkOutcome> {
-    const aborted = abort.aborted.then((reason): WorkOutcome => ({
+  ): Promise<SessionEnd> {
+    const aborted = abort.aborted.then((reason): SessionEnd => ({
       kind: 'aborted',
       reason,
     }));
@@ -114,11 +150,25 @@ export class AgentTaskRun implements TaskRun {
     start: StartLine,
     abort: RunAbort,
     facts: SessionFacts,
-  ): Promise<WorkOutcome> {
+  ): Promise<SessionEnd> {
     try {
       await this.props.versionCheck.assertSupported(start.claudePath);
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
+      }
+
+      const { chat } = this;
+      if (chat !== null) {
+        return await chat.drive({
+          query: this.props.query({
+            prompt: chat.prompt(),
+            options: this.chatOptions(start, abort, facts),
+          }),
+          observe: (message) => {
+            this.observe(message, facts);
+          },
+          abort,
+        });
       }
 
       const messages = this.props.query({
@@ -218,6 +268,20 @@ export class AgentTaskRun implements TaskRun {
     };
     if (start.model !== undefined) {
       options.model = start.model;
+    }
+    return options;
+  }
+
+  /** Chat options: the research options plus streamed text, and the session to resume when there is one. */
+  private chatOptions(
+    start: StartLine,
+    abort: RunAbort,
+    facts: SessionFacts,
+  ): Options {
+    const options = this.options(start, abort, facts);
+    options.includePartialMessages = true;
+    if (start.resumeSessionId !== undefined) {
+      options.resume = start.resumeSessionId;
     }
     return options;
   }

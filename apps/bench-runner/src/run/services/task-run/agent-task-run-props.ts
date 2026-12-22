@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
+import { AgentChatMessageTranslator } from '#src/run/services/chat-message-translator/agent-chat-message-translator.ts';
+import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
+
 import type { LineReader } from '#src/protocol/services/line-reader/line-reader.ts';
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
 import type { AgentQuery } from '#src/run/definitions/agent-query/agent-query.ts';
@@ -24,6 +28,19 @@ export const agentTaskRunPropsSchema = z.object({
   translator: z
     .custom<SdkMessageTranslator>()
     .describe('Turns SDK messages into protocol lines and summaries.'),
+  chatTranslator: z
+    .custom<ChatMessageTranslator>()
+    .default(
+      () =>
+        new AgentChatMessageTranslator({
+          textLimitBytes: runnerConfig.textLimitBytes,
+          toolInputLimitBytes: runnerConfig.toolInputLimitBytes,
+          lineLimitBytes: runnerConfig.stdoutLineLimitBytes,
+          errorLimitBytes: runnerConfig.turnErrorLimitBytes,
+          errorLimitCount: runnerConfig.turnErrorLimitCount,
+        }),
+    )
+    .describe('Turns SDK messages into the lines of a chat session.'),
   taskPrompt: z
     .custom<TaskPrompt>()
     .describe('Writes the prompt and instructions.'),

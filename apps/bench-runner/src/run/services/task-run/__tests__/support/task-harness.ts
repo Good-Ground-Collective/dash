@@ -105,6 +105,18 @@ export class TaskHarness {
     this.stdin.write(`${text}\n`);
   }
 
+  sendMessage(
+    text: string,
+    images: { mediaType: string; data: string }[] = [],
+    id = 'message-1',
+  ): void {
+    this.send(JSON.stringify({ type: 'message', id, text, images }));
+  }
+
+  sendInterrupt(): void {
+    this.send('{"type":"interrupt"}');
+  }
+
   /** Lets stream callbacks run, without moving the faked clock, until `count` stdout lines exist. */
   async untilLines(count: number): Promise<void> {
     for (
