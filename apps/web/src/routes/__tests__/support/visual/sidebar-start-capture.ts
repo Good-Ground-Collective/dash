@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { SidebarChoiceSetup } from '#support/shell/sidebar-choice-setup.ts';
 import { StubSwitches } from '#support/shell/stub-switches.ts';
 import { SweptPages } from '#support/shell/swept-pages.ts';
 import { SweptStubs } from '#support/shell/swept-stubs.ts';
@@ -12,6 +13,7 @@ export class SidebarStartCapture {
   ): Promise<void> {
     const { page, missionControl, testInfo, theme, mode } = props;
     await page.setViewportSize({ width: 1168, height: 800 });
+    await SidebarChoiceSetup.expanded(page);
     await SweptStubs.fill({ page, missionControl });
     await StubSwitches.post({
       page,

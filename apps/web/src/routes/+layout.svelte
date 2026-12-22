@@ -191,7 +191,12 @@
   });
 </script>
 
-<ThemeRoot saved={data.appearance} viewer={data.viewer} build={data.build}>
+<ThemeRoot
+  saved={data.appearance}
+  viewer={data.viewer}
+  build={data.build}
+  sidebar={data.sidebar}
+>
   {@render children()}
   <CheckInspectorHost inspector={checkInspector} />
   <QuestionStackHost

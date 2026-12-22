@@ -1,0 +1,7 @@
+{
+  "closed": { "answeredIn": null, "outcome": "withdrawn" },
+  "code": "QUESTION_CLOSED",
+  "error": "Conflict",
+  "message": "This permission ask has expired and can no longer be answered.",
+  "statusCode": 409
+}

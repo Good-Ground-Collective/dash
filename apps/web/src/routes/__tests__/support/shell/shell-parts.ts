@@ -29,6 +29,10 @@ export class ShellParts {
     return page.getByRole('navigation', { name: 'Primary' });
   }
 
+  static toggle(page: Page): Locator {
+    return page.getByRole('button', { name: /^(Expand|Collapse) sidebar$/u });
+  }
+
   static account(page: Page): Locator {
     return page.getByRole('button', {
       name: 'Account, signed in as Ada Lovelace',

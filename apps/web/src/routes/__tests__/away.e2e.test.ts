@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { desktop, phone, TapTargets } from './support/layout/tap-targets.ts';
+import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const presenceSchema = z.object({ away: z.boolean() });
@@ -157,6 +158,7 @@ test('the pill is highlighted yellow in disciplined and warn tinted in character
   page,
 }) => {
   await page.setViewportSize(desktop);
+  await SidebarChoiceSetup.expanded(page);
   await Away.start(page);
   await Away.stub(page, 'silent', '?away=true');
   await page.goto('/');

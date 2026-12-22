@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { Palette } from './support/needs-you/palette.ts';
 import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
+import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -263,6 +264,7 @@ for (const mode of ['light', 'dark'] as const) {
         data: { theme: 'characters', mode },
       });
       await page.setViewportSize(viewport);
+      await SidebarChoiceSetup.expanded(page);
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
       await Bubble.open();

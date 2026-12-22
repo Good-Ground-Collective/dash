@@ -63,7 +63,7 @@ Add `--filter <package>` to run a task in one package, for example `pnpm turbo r
 
 `apps/web` is SvelteKit with adapter-node. Start it with `pnpm --filter @dash/web dev`. It calls Mission Control at `API_BASE_URL` (default `https://dash.doublel.studio/mc`); set it to a local Mission Control, for example `API_BASE_URL=http://localhost:3000`. The shell renders without Mission Control.
 
-From 1168 px wide, the main navigation is a sidebar down the left of the window, with the account and Needs you at its foot. Narrower windows and phones have a top bar. Studio, where you answer a question beside its designs, hides the sidebar to fill the window and links back to Dash.
+From 1168 px wide, the main navigation is a sidebar down the left of the window, with the account and Needs you at its foot. It starts collapsed to an icon for each link, a button near its foot expands it to show their names, and the browser remembers the choice. Narrower windows and phones have a top bar. Studio, where you answer a question beside its designs, hides the sidebar to fill the window and links back to Dash.
 
 The theme comes from the `dash-theme` and `dash-mode` cookies (`characters` or `disciplined`; `light` or `dark`), applied to `<html>` during server rendering. Theme tokens live in `apps/web/src/lib/theme/`. Components take colour, type, spacing, radius and shadow from those custom properties.
 
@@ -381,6 +381,13 @@ The switch is needed after a failed deploy too: the new container claims "latest
 ## CI
 
 `.github/workflows/ci.yml` runs shellcheck on the host and deploy scripts, tests `bin/deploy-gate` with `bin/test-deploy-gate`, lints the workflows with `bin/check-runner-labels` (tested by `bin/__tests__/check-runner-labels.test.sh`), and runs `tofu fmt` and `tofu validate` on `infra/tofu`. The label lint keeps the Blacksmith runners, and the account's monthly macOS minutes, for the iOS build in `ios.yml`. The `verify` job installs with the workflow's `GITHUB_TOKEN` (`packages: read`), checks formatting, then runs lint, typecheck, test and build. It then installs Chromium (cached by Playwright version) and runs `test:e2e`. Pull requests run only the packages Turborepo marks as affected; pushes to `main` run everything, then release and deploy as described under [Release pipeline](#release-pipeline). Each job gets only the permissions it needs: `release` can push tags, `release-standards` and `release-hooks` can push tags and publish their packages, `images` can write packages, and the rest read. The repository needs Actions read access to the preflight package, granted in the package's settings.
+
+To cut a TestFlight build, run the `ios` workflow from `main` (Actions, ios, Run workflow, or `gh workflow run ios.yml --ref main`). Its `testflight` job runs only for a manual run on `main`, in the `testflight` environment (restrict that environment to `main`). It archives with one stored Apple Development certificate imported into a temporary keychain, so no run mints a new development certificate, then exports with cloud-managed distribution signing and uploads to App Store Connect. The build number is the workflow run number. Before the first run, create the app record for bundle ID `studio.doublel.dash` in App Store Connect, since `xcodebuild` can't, and add these secrets to the `testflight` environment; a missing one fails the job with an error naming it:
+
+- `APP_STORE_CONNECT_API_KEY_P8`, `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`: a Team key with the Admin role, from the Team Keys tab (individual keys can't use the provisioning endpoints, and cloud-managed distribution certificates need Admin).
+- `IOS_DEV_CERT_P12_BASE64` and `IOS_DEV_CERT_P12_PASSWORD`: one Apple Development certificate exported from Keychain Access with its private key as a `.p12`, base64-encoded (`base64 -i dev.p12 | pbcopy`), and its password.
+
+If the export fails with a 403 on cloud-managed certificates (ResultCode 7495), the fix is with Apple Developer Technical Support. The fallback is manual signing with a distribution `.p12` and an App Store profile.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), since they decide the next version.
 

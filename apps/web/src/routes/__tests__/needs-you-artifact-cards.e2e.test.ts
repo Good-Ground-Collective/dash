@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
 import { libraryArtifactIds } from '#support/artifacts/artifact-library-samples.ts';
+import { SidebarChoiceSetup } from './support/shell/sidebar-choice-setup.ts';
 import { desktop, phone, TapTargets } from './support/layout/tap-targets.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -32,6 +33,38 @@ class Surfaces {
     );
   }
 
+  static async crowd(props: {
+    waiting: number;
+    toLookAt: number;
+  }): Promise<void> {
+    await page.request.post(
+      `${missionControl}/api/needs-you/__stub/crowd?waiting=${String(props.waiting)}&toLookAt=${String(props.toLookAt)}`,
+    );
+  }
+
+  /** The pieces of the bubble's text that break onto a second line or reach past the bubble, as rendered. */
+  static async misplacedBubbleText(): Promise<string[]> {
+    return page.locator('.needs-you .bubble').evaluate((bubble) => {
+      const pill = bubble.getBoundingClientRect();
+      return [...bubble.querySelectorAll(':scope > span')].flatMap((piece) => {
+        const range = document.createRange();
+        range.selectNodeContents(piece);
+        const rects = [...range.getClientRects()].filter(
+          (rect) => rect.width > 0,
+        );
+        const lines = new Set(rects.map((rect) => Math.round(rect.top)));
+        const inside = rects.every(
+          (rect) =>
+            rect.left >= pill.left &&
+            rect.right <= pill.right &&
+            rect.top >= pill.top &&
+            rect.bottom <= pill.bottom,
+        );
+        return lines.size === 1 && inside ? [] : [piece.textContent.trim()];
+      });
+    });
+  }
+
   static async openPopover(label: string): Promise<void> {
     await Surfaces.bubble(label).click();
     await expect(Surfaces.popover()).toBeVisible();
@@ -59,13 +92,16 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
 
 test.afterEach(async () => {
   await page.setViewportSize(desktop);
+  await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+    data: { theme: 'characters', mode: 'light' },
+  });
 });
 
 test('with only cards the bubble says there are things to look at, and the page title carries no number', async () => {
   await Surfaces.scenario('cards');
   await page.goto('/');
 
-  await expect(Surfaces.bubble('Needs you, 2 to look at')).toContainText(
+  await expect(Surfaces.bubble('Needs you, 2 to look at')).toHaveText(
     '2 to look at',
   );
   await expect(page).toHaveTitle('Home · Dash');
@@ -77,6 +113,48 @@ test('with only cards the bubble says there are things to look at, and the page 
   ).toBeVisible();
   await expect(Surfaces.popover().locator('li.item')).toHaveCount(2);
 });
+
+for (const theme of ['characters', 'disciplined']) {
+  for (const { waiting, toLookAt, label, shown } of [
+    {
+      waiting: 0,
+      toLookAt: 1,
+      label: 'Needs you, 1 to look at',
+      shown: /^\s*1 to look at\s*$/u,
+    },
+    {
+      waiting: 0,
+      toLookAt: 12,
+      label: 'Needs you, 12 to look at',
+      shown: /^\s*12 to look at\s*$/u,
+    },
+    {
+      waiting: 12,
+      toLookAt: 0,
+      label: 'Needs you, 12 waiting',
+      shown: /^\s*Needs you\s*12\s*$/u,
+    },
+  ]) {
+    test(`the bubble keeps its text on one line with ${String(waiting)} waiting and ${String(toLookAt)} to look at, in ${theme}`, async () => {
+      await page.request.post(`${missionControl}/api/auth/appearance/update`, {
+        data: { theme, mode: 'light' },
+      });
+      await Surfaces.crowd({ waiting, toLookAt });
+      await SidebarChoiceSetup.expanded(page);
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+      for (const width of [1168, 1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(Surfaces.bubble(label)).toHaveText(shown);
+        expect(
+          await Surfaces.misplacedBubbleText(),
+          `at ${String(width)} px`,
+        ).toEqual([]);
+      }
+    });
+  }
+}
 
 test('a card shows the artifact’s title, thumbnail, agent and time, and links to its page', async () => {
   await Surfaces.scenario('cards');
