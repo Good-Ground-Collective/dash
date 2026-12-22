@@ -247,6 +247,7 @@ test('the last rows scroll clear of the Needs you pill', async () => {
 });
 
 test('beside the sidebar the Needs you button leaves the feed uncovered', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const button = await page
     .getByRole('button', { name: /^Needs you/u })
@@ -254,6 +255,7 @@ test('beside the sidebar the Needs you button leaves the feed uncovered', async 
   const main = await page.getByRole('main').boundingBox();
 
   expect(button).not.toBeNull();
+  expect(main).not.toBeNull();
   expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(
     main?.x ?? 0,
   );

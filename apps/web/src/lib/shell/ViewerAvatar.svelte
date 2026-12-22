@@ -16,13 +16,13 @@
     settingsSection,
   } from '#lib/settings/settings-sections.ts';
   import { NavItems } from '#lib/shell/nav-items.ts';
+  import { sidebarBreakpoint } from '#lib/shell/sidebar-breakpoint.ts';
 
   let { viewer, build }: { viewer: Viewer | null; build: BuildStamp } =
     $props();
 
   const preference = getAwayPreference();
   const phone = new MediaQuery('width < 40rem');
-  const sidebarShown = new MediaQuery('width >= 73rem', false);
   let sheetOpen = $state(false);
 
   afterNavigate(() => {
@@ -164,8 +164,8 @@
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content
-        side={sidebarShown.current ? 'top' : 'bottom'}
-        align={sidebarShown.current ? 'start' : 'end'}
+        side={sidebarBreakpoint.current ? 'top' : 'bottom'}
+        align={sidebarBreakpoint.current ? 'start' : 'end'}
         sideOffset={8}
         collisionPadding={8}
       >

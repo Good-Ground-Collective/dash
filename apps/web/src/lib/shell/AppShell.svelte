@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import type { Viewer } from '#lib/api/mission-control.ts';
   import type { BuildStamp } from '#lib/build/build-stamp.ts';
   import AwayPill from '#lib/presence-ui/AwayPill.svelte';
   import NeedsYou from '#lib/shell/NeedsYou.svelte';
   import PrimaryNav from '#lib/shell/PrimaryNav.svelte';
+  import { sidebarBreakpoint } from '#lib/shell/sidebar-breakpoint.ts';
   import ViewerAvatar from '#lib/shell/ViewerAvatar.svelte';
 
   let {
@@ -14,7 +14,6 @@
     children,
   }: { viewer: Viewer | null; build: BuildStamp; children: Snippet } = $props();
 
-  const sidebarShown = new MediaQuery('width >= 73rem', false);
   let sidebar: HTMLDivElement;
   let content: HTMLElement;
   let needsYou: HTMLDivElement;
@@ -23,8 +22,8 @@
    * Keeps keyboard order matching the screen: Needs you follows the account in the sidebar, and follows the page when it floats over its bottom corner.
    * The one element is moved, so an open panel and what has been announced stay as they are.
    */
-  $effect(() => {
-    const inPlace = sidebarShown.current
+  function keepNeedsYouInKeyboardOrder(): void {
+    const inPlace = sidebarBreakpoint.current
       ? needsYou.parentElement === sidebar
       : needsYou.previousElementSibling === content;
     if (inPlace) return;
@@ -32,10 +31,12 @@
     const focused = document.activeElement;
     const heldFocus =
       focused instanceof HTMLElement && needsYou.contains(focused);
-    if (sidebarShown.current) sidebar.append(needsYou);
+    if (sidebarBreakpoint.current) sidebar.append(needsYou);
     else content.after(needsYou);
     if (heldFocus) focused.focus({ preventScroll: true });
-  });
+  }
+
+  $effect(keepNeedsYouInKeyboardOrder);
 </script>
 
 <div class="shell">

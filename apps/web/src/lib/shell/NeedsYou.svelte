@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Popover } from 'bits-ui';
   import { onMount, untrack } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
@@ -10,6 +9,7 @@
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
   import { NeedsYouBubbleWording } from '#lib/shell/needs-you-bubble-wording.ts';
+  import { sidebarBreakpoint } from '#lib/shell/sidebar-breakpoint.ts';
   import NeedsYouItemRow from '#lib/needs-you-ui/NeedsYouItemRow.svelte';
 
   const feed = getNeedsYouFeed();
@@ -25,7 +25,6 @@
   let announcement = $state('');
   let announcedSummary = untrack(() => summary);
   let open = $state(false);
-  const sidebarShown = new MediaQuery('width >= 73rem', false);
   let hasQuestions = $derived(selection.current.questions.length > 0);
 
   afterNavigate(() => {
@@ -84,8 +83,8 @@
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content
-        side={sidebarShown.current ? 'right' : 'top'}
-        align={sidebarShown.current ? 'end' : 'start'}
+        side={sidebarBreakpoint.current ? 'right' : 'top'}
+        align={sidebarBreakpoint.current ? 'end' : 'start'}
         sideOffset={8}
         collisionPadding={12}
       >
