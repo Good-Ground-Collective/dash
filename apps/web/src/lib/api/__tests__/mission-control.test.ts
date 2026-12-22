@@ -243,3 +243,43 @@ describe('HttpMissionControl viewer photo', () => {
     });
   });
 });
+
+describe('HttpMissionControl devices', () => {
+  it('lists the person’s devices oldest first', async () => {
+    const recorder = new RecordingFetch({
+      respond: async () =>
+        Response.json({
+          devices: [
+            {
+              id: 'd2',
+              name: 'Newer',
+              platform: 'ios',
+              tokenStart: 'dash_dev_b',
+              createdAt: '2026-11-20T00:00:00.000Z',
+              lastUsedAt: null,
+            },
+            {
+              id: 'd1',
+              name: 'Older',
+              platform: 'ios',
+              tokenStart: 'dash_dev_a',
+              createdAt: '2026-11-01T00:00:00.000Z',
+              lastUsedAt: '2026-11-25T00:00:00.000Z',
+            },
+          ],
+        }),
+    });
+    const missionControl = new HttpMissionControl({
+      baseUrl,
+      fetch: recorder.fetch,
+    });
+
+    const devices = await missionControl.listDeviceTokens();
+
+    expect(devices.map((device) => device.id)).toEqual(['d1', 'd2']);
+    expect(recorder.calls[0]?.url).toBe(
+      'https://api.example.test/api/auth/device-tokens/list',
+    );
+    expect(recorder.calls[0]?.init?.credentials).toBe('include');
+  });
+});

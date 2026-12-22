@@ -1,4 +1,6 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { StubRequest } from '#support/stub-request.ts';
 
 const fallbackTimeZone = 'America/New_York';
 
@@ -34,6 +36,22 @@ export class TimeZoneStub {
     this.timeZone = change.data.timeZone;
     this.saves += 1;
     return { status: 200, body: change.data };
+  }
+
+  /** Answers the request when `url` is one of the stub's, and says whether it did. */
+  async serve(props: {
+    request: IncomingMessage;
+    response: ServerResponse;
+    url: URL;
+    signedIn: boolean;
+  }): Promise<boolean> {
+    const { request, response, url, signedIn } = props;
+    if (!url.pathname.startsWith('/api/people/me/time-zone')) return false;
+    const answer = url.pathname.endsWith('/__stub/saves')
+      ? this.count()
+      : this.save({ body: await StubRequest.body(request), signedIn });
+    StubRequest.respond({ response, answer });
+    return true;
   }
 
   /** How many saves browsers have sent since the last reset. */

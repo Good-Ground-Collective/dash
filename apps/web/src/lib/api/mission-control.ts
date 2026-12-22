@@ -9,6 +9,10 @@ import {
 } from '#lib/theme/theme-preference-reader.ts';
 import { webUrlSchema } from '#lib/api/web-url/web-url-schema.ts';
 import {
+  type DeviceToken,
+  deviceTokenListSchema,
+} from '#lib/api/device-tokens/device-token-contracts.ts';
+import {
   type ServiceAccount,
   serviceAccountListSchema,
 } from '#lib/api/service-account-contracts.ts';
@@ -123,6 +127,12 @@ export interface ServiceAccountReads {
   listServiceAccounts(): Promise<ServiceAccount[]>;
 }
 
+/** Reads the Devices panel renders from. */
+export interface DeviceTokenReads {
+  /** The signed-in person's signed-in phones, oldest first. */
+  listDeviceTokens(): Promise<DeviceToken[]>;
+}
+
 /** Mission Control over HTTP. Calls include credentials; on the server only the session cookie is forwarded. */
 export class HttpMissionControl
   implements
@@ -130,7 +140,8 @@ export class HttpMissionControl
     PasskeyReads,
     RecoveryCodeReads,
     OnboardingReads,
-    ServiceAccountReads
+    ServiceAccountReads,
+    DeviceTokenReads
 {
   private readonly endpoint: MissionControlEndpoint;
   private readonly fetcher: typeof fetch;
@@ -188,6 +199,16 @@ export class HttpMissionControl
       schema: serviceAccountListSchema,
     });
     return list.serviceAccounts;
+  }
+
+  async listDeviceTokens(): Promise<DeviceToken[]> {
+    const list = await this.getJson({
+      path: 'api/auth/device-tokens/list',
+      schema: deviceTokenListSchema,
+    });
+    return list.devices.toSorted(
+      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+    );
   }
 
   private async getJson<T>(props: {

@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { z } from 'zod';
+import type { DeviceToken } from '#lib/api/device-tokens/device-token-contracts.ts';
 import {
   missionControlBaseUrlSchema,
   type Passkey,
@@ -57,6 +58,10 @@ export interface SettingsLoader {
   readonly passkeys: (
     event: AuthPageLoadEvent,
   ) => Promise<{ passkeys: Passkey[] | null }>;
+  /** `devices` is `null` when Mission Control couldn't list them. */
+  readonly security: (
+    event: AuthPageLoadEvent,
+  ) => Promise<{ passkeys: Passkey[] | null; devices: DeviceToken[] | null }>;
   /** `github` is the feed's state, `{ status: 'failed' }` when it couldn't be read; `null` only for a signed-out viewer, who is sent to sign in first. */
   readonly github: (
     event: AuthPageLoadEvent,
@@ -118,6 +123,11 @@ export class MissionControlSettingsLoader implements SettingsLoader {
     const { passkeys } = await this.auth.settings(event);
     return { passkeys };
   };
+
+  readonly security = async (
+    event: AuthPageLoadEvent,
+  ): Promise<{ passkeys: Passkey[] | null; devices: DeviceToken[] | null }> =>
+    this.auth.security(event);
 
   readonly github = async (
     event: AuthPageLoadEvent,

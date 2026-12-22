@@ -118,6 +118,51 @@ describe('MissionControlSettingsLoader', () => {
   });
 });
 
+describe('MissionControlSettingsLoader security', () => {
+  it('loads the passkeys and the devices for the security section', async () => {
+    const event = Visit.of({
+      '/api/auth/passkey/list-user-passkeys': () => Response.json([]),
+      '/api/auth/device-tokens/list': () =>
+        Response.json({
+          devices: [
+            {
+              id: 'd1',
+              name: 'Ada’s iPhone',
+              platform: 'ios',
+              createdAt: '2026-11-26T18:00:00.000Z',
+              lastUsedAt: null,
+            },
+          ],
+        }),
+    });
+
+    await expect(loader.security(event)).resolves.toEqual({
+      passkeys: [],
+      devices: [
+        {
+          id: 'd1',
+          name: 'Ada’s iPhone',
+          platform: 'ios',
+          createdAt: new Date('2026-11-26T18:00:00.000Z'),
+          lastUsedAt: null,
+        },
+      ],
+    });
+  });
+
+  it('keeps the security section when the devices can’t be listed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const event = Visit.of({
+      '/api/auth/passkey/list-user-passkeys': () => Response.json([]),
+    });
+
+    await expect(loader.security(event)).resolves.toEqual({
+      passkeys: [],
+      devices: null,
+    });
+  });
+});
+
 describe('MissionControlSettingsLoader watched checks', () => {
   const chosen = {
     rules: [{ id: 'r1', pattern: 'Deploy*' }],
@@ -206,6 +251,7 @@ describe('MissionControlSettingsLoader briefing and sign-in', () => {
     'index',
     'viewer',
     'passkeys',
+    'security',
     'github',
     'watchedChecks',
     'benches',
