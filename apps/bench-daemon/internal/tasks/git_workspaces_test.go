@@ -258,7 +258,6 @@ func TestGitWorkspacesWithoutACloneAnswersErrNoCloneAndLeavesNothing(t *testing.
 		remote string
 	}{
 		{name: "no mission record", record: func(*repos) {}, remote: gitHubURL},
-		{name: "a record for another repository", record: func(r *repos) { r.record("session-1", "owner/other", r.clone) }, remote: gitHubURL},
 		{name: "a record whose clone has another origin", record: func(r *repos) { r.record("session-1", "owner/repo", r.clone) }, remote: "https://github.com/owner/other.git"},
 		{name: "a record whose folder is gone", record: func(r *repos) { r.record("session-1", "owner/repo", filepath.Join(r.root, "missing")) }, remote: gitHubURL},
 	}
@@ -276,6 +275,20 @@ func TestGitWorkspacesWithoutACloneAnswersErrNoCloneAndLeavesNothing(t *testing.
 				t.Errorf("ledger = %v, want it empty", entries)
 			}
 		})
+	}
+}
+
+func TestGitWorkspacesFindsTheCloneOfAMissionRecordedUnderItsTrackerRepository(t *testing.T) {
+	r := newRepos(t)
+	r.record("session-1", "other/tracker", r.clone)
+
+	dir, err := r.workspaces("https://github.com/owner/code.git").Prepare(t.Context(), assignment("task-1", ptr("owner/code")))
+	if err != nil {
+		t.Fatalf("Prepare() failed: %v", err)
+	}
+
+	if got := r.worktrees(); !slices.Contains(got, dir) {
+		t.Errorf("worktree list = %v, want it to include %s", got, dir)
 	}
 }
 

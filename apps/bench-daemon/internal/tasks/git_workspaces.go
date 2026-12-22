@@ -167,8 +167,10 @@ func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, failure erro
 }
 
 // findClone answers the clone of repository that owns the worktree list, from
-// the mission records: the first whose repository is the one asked for and
-// whose working directory belongs to a repository with an origin remote for it.
+// the mission records: the first whose working directory belongs to a
+// repository with an origin remote for the one asked for. A record's own
+// repository is not consulted, because a mission is filed under its tracker's
+// repository, which may differ from the clone it builds in.
 // A mission's working directory is often a linked worktree, which goes when the
 // mission does, so the clone is the repository that worktree was added to: the
 // parent of the shared git directory, or that directory itself for a bare
@@ -176,7 +178,7 @@ func (g *GitWorkspaces) abandon(ctx context.Context, taskID string, failure erro
 func (g *GitWorkspaces) findClone(ctx context.Context, repository string) (string, error) {
 	tried := map[string]bool{}
 	for _, record := range missions.ReadRecords(g.Records) {
-		if !strings.EqualFold(record.Repository, repository) || tried[record.Cwd] {
+		if tried[record.Cwd] {
 			continue
 		}
 		tried[record.Cwd] = true
