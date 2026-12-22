@@ -8,12 +8,17 @@ export class AsyncChatInputQueue implements ChatInputQueue {
   private waiting: (() => void) | null = null;
   private closed = false;
 
-  push(message: Pick<MessageLine, 'text' | 'images'>): void {
+  push(message: Pick<MessageLine, 'text' | 'images'>): boolean {
     if (this.closed) {
-      return;
+      return false;
     }
     this.pending.push(this.userMessage(message));
     this.wake();
+    return true;
+  }
+
+  hasUnread(): boolean {
+    return this.pending.length > 0;
   }
 
   close(): void {

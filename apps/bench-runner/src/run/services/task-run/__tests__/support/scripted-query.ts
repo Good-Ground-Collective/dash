@@ -23,6 +23,7 @@ export type ScriptStep =
   | { awaitMessage: true }
   | { awaitInterrupt: true }
   | { awaitInputEnd: true }
+  | { awaitRelease: true }
   | { hang: true }
   | { throw: string };
 
@@ -36,10 +37,18 @@ export class ScriptedQuery {
   readonly userMessages: SDKUserMessage[] = [];
   interrupts = 0;
   private readonly interrupted = Promise.withResolvers<void>();
+  private readonly released = Promise.withResolvers<void>();
   private readonly steps: ScriptStep[];
+  private readonly interruptError: string | undefined;
 
-  constructor(props: { steps: ScriptStep[] }) {
+  constructor(props: { steps: ScriptStep[]; interruptError?: string }) {
     this.steps = props.steps;
+    this.interruptError = props.interruptError;
+  }
+
+  /** Lets a script waiting on `awaitRelease` go on. */
+  release(): void {
+    this.released.resolve();
   }
 
   readonly query: AgentQuery = (params): AgentQueryHandle => {
@@ -49,7 +58,9 @@ export class ScriptedQuery {
       interrupt: () => {
         this.interrupts += 1;
         this.interrupted.resolve();
-        return Promise.resolve(undefined);
+        return this.interruptError === undefined
+          ? Promise.resolve(undefined)
+          : Promise.reject(new Error(this.interruptError));
       },
     };
   };
@@ -93,6 +104,8 @@ export class ScriptedQuery {
         while ((await input?.next())?.done === false) {
           continue;
         }
+      } else if ('awaitRelease' in step) {
+        await this.released.promise;
       } else if ('throw' in step) {
         throw new Error(step.throw);
       } else {

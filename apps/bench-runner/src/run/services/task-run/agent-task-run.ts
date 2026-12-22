@@ -109,8 +109,13 @@ export class AgentTaskRun implements TaskRun {
           `Ignored stdin line: ${parsed.data.type} needs a chat session`,
         );
       } else if (parsed.data.type === 'message') {
-        this.chat.receive(parsed.data);
-        writer.write({ type: 'message.ack', id: parsed.data.id });
+        if (this.chat.receive(parsed.data)) {
+          writer.write({ type: 'message.ack', id: parsed.data.id });
+        } else {
+          writer.diagnostic(
+            `Message ${parsed.data.id} not queued: the session is closing`,
+          );
+        }
       } else {
         await this.chat.interrupt();
       }

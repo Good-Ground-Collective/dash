@@ -42,7 +42,7 @@ export class AgentChatSession implements ChatSession {
   private handle: AgentQueryHandle | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
   private idleFired = false;
-  private unansweredMessages = 0;
+  private inTurn = false;
   private interruptRequested = false;
   private interruptedBefore = false;
 
@@ -59,24 +59,34 @@ export class AgentChatSession implements ChatSession {
     }
   }
 
-  prompt(): AsyncIterable<SDKUserMessage> {
-    return this.props.queue.messages();
+  async *prompt(): AsyncGenerator<SDKUserMessage> {
+    for await (const message of this.props.queue.messages()) {
+      this.inTurn = true;
+      yield message;
+    }
   }
 
-  receive(message: Pick<MessageLine, 'text' | 'images'>): void {
+  receive(message: Pick<MessageLine, 'text' | 'images'>): boolean {
+    if (!this.props.queue.push(message)) {
+      return false;
+    }
     this.stopIdleTimer();
-    this.unansweredMessages += 1;
-    this.props.queue.push(message);
+    return true;
   }
 
   async interrupt(): Promise<void> {
-    if (this.handle === null || this.unansweredMessages === 0) {
+    if (this.handle === null || !(this.inTurn || this.props.queue.hasUnread())) {
       this.props.writer.diagnostic('Ignored interrupt: no turn is running');
       return;
     }
     this.interruptRequested = true;
     this.interruptedBefore = true;
-    await this.handle.interrupt();
+    try {
+      await this.handle.interrupt();
+    } catch (error) {
+      this.interruptRequested = false;
+      this.props.writer.diagnostic(`Interrupt failed: ${String(error)}`);
+    }
   }
 
   async drive(props: {
@@ -87,7 +97,7 @@ export class AgentChatSession implements ChatSession {
     const { query, observe, abort } = props;
     this.handle = query;
     let sessionId: string | undefined;
-    if (this.unansweredMessages === 0) {
+    if (!this.inTurn && !this.props.queue.hasUnread()) {
       this.startIdleTimer();
     }
 
@@ -144,8 +154,8 @@ export class AgentChatSession implements ChatSession {
     this.coalescer.discard();
     writer.write(turnEnd);
     this.interruptRequested = false;
-    this.unansweredMessages = Math.max(0, this.unansweredMessages - 1);
-    if (this.unansweredMessages === 0) {
+    this.inTurn = false;
+    if (!this.props.queue.hasUnread()) {
       this.startIdleTimer();
     }
     return turnEnd.sessionId;

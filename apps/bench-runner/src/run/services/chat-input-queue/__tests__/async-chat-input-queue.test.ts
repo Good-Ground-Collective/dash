@@ -64,3 +64,24 @@ describe('AsyncChatInputQueue', () => {
     expect(await drainer.all(queue)).toHaveLength(1);
   });
 });
+
+describe('AsyncChatInputQueue acceptance', () => {
+  it('returns true for a push before close and false after', () => {
+    const queue = new AsyncChatInputQueue();
+
+    expect(queue.push({ text: 'one', images: [] })).toBe(true);
+    queue.close();
+
+    expect(queue.push({ text: 'two', images: [] })).toBe(false);
+  });
+
+  it('reports a message as unread until the reader takes it', async () => {
+    const queue = new AsyncChatInputQueue();
+    queue.push({ text: 'one', images: [] });
+    expect(queue.hasUnread()).toBe(true);
+
+    await queue.messages().next();
+
+    expect(queue.hasUnread()).toBe(false);
+  });
+});

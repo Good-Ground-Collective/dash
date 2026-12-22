@@ -143,8 +143,10 @@ export class TaskHarness {
     }
   }
 
-  static create(steps: ScriptStep[]): HarnessRun {
-    const query = new ScriptedQuery({ steps });
+  static create(steps: ScriptStep[], interruptError?: string): HarnessRun {
+    const query = new ScriptedQuery(
+      interruptError === undefined ? { steps } : { steps, interruptError },
+    );
     return { query, harness: new TaskHarness({ query }) };
   }
 
