@@ -51,14 +51,17 @@ export class FencedBenchTaskImages implements BenchTaskImages {
       (candidate) =>
         candidate.id === props.taskId && candidate.claimId === props.claimId,
     );
+
     const image =
       task === undefined
         ? null
         : await this.images.find({ taskId: task.id, sha256: props.sha256 });
+
     const stored =
       image === null || this.store === null
         ? null
         : await this.store.get(image.objectKey);
+
     if (image === null || stored === null) {
       throw new TaskImageNotFoundError({ sha256: props.sha256 });
     }

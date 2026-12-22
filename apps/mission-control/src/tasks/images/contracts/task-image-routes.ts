@@ -2,10 +2,8 @@ import { z } from 'zod';
 
 import { benchTaskParamsSchema } from '#src/tasks/contracts/bench-task-routes.ts';
 import { taskParamsSchema } from '#src/tasks/contracts/task-routes.ts';
-import {
-  type TaskImageMediaType,
-  taskImageMediaTypeSchema,
-} from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
+import { taskImageIssues } from '#src/tasks/images/contracts/task-image.ts';
+import { taskImageMediaTypeSchema } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 
 const sha256Schema = z
   .string()
@@ -26,14 +24,7 @@ export const benchTaskImageQuerySchema = z.object({
   claimId: z.uuid().describe('The claim the bench was given for the task.'),
 });
 
-export const taskImageIssueSchema = z.enum([
-  'too-large',
-  'hash-mismatch',
-  'unsupported-media-type',
-]);
-
-export type TaskImageIssue = z.infer<typeof taskImageIssueSchema>;
-
+export const taskImageIssueSchema = z.enum(taskImageIssues);
 export const taskImageStoredSchema = z.object({
   id: z
     .string()
@@ -49,22 +40,3 @@ export const taskImageRefusedSchema = z.object({
   ),
   message: z.string(),
 });
-
-/** An image the owner sent for one of their tasks. */
-export interface TaskImage {
-  id: string;
-  ownerUserId: string;
-  taskId: string;
-  sha256: string;
-  mediaType: TaskImageMediaType;
-  bytes: number;
-  objectKey: string;
-  createdAt: Date;
-}
-
-export type NewTaskImage = Omit<TaskImage, 'id' | 'createdAt'>;
-
-/** How an upload ended: kept for the first time, already held for the task, or refused for the issue it names. */
-export type TaskImageUploadResult =
-  | { outcome: 'created' | 'duplicate'; image: TaskImage }
-  | { outcome: 'refused'; issue: TaskImageIssue; message: string };

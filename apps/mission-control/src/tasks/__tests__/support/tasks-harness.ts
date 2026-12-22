@@ -16,7 +16,7 @@ import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-import { taskImageStoredSchema } from '#src/tasks/images/contracts/task-images.ts';
+import { taskImageStoredSchema } from '#src/tasks/images/contracts/task-image-routes.ts';
 import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';

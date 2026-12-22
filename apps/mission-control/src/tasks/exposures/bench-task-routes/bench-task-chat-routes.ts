@@ -1,14 +1,9 @@
-import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
-import { BenchCallers } from '#src/benches/services/bench-callers/bench-callers.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
-import {
-  benchTaskParamsSchema,
-  benchTasksParamsSchema,
-} from '#src/tasks/contracts/bench-task-routes.ts';
+import { benchTaskParamsSchema } from '#src/tasks/contracts/bench-task-routes.ts';
 import {
   benchChatAckBodySchema,
   benchChatDeltaBodySchema,
@@ -16,6 +11,7 @@ import {
   benchChatMessagesSchema,
   benchChatTranscriptBodySchema,
 } from '#src/tasks/contracts/task-chat-routes.ts';
+import { AuthorizedBench } from '#src/tasks/exposures/bench-task-routes/authorized-bench.ts';
 import type { BenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 
 const benchTaskChatRoutesPropsSchema = z.object({
@@ -41,13 +37,6 @@ export class BenchTaskChatRoutes {
     this.registerTranscript(app);
   }
 
-  private authorizedBenchId(request: FastifyRequest): string {
-    const caller = this.authentication.caller(request);
-    const { benchId } = benchTasksParamsSchema.parse(request.params);
-    BenchCallers.checkIsBenchAccount({ caller, benchId });
-    return benchId;
-  }
-
   private registerMessages(app: ZodFastifyInstance): void {
     app.get(
       '/api/benches/:benchId/tasks/:taskId/messages',
@@ -61,7 +50,10 @@ export class BenchTaskChatRoutes {
       },
       async (request) => {
         const { messages, interrupt } = await this.chat.pending({
-          benchId: this.authorizedBenchId(request),
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
           taskId: request.params.taskId,
           claimId: request.query.claimId,
         });
@@ -92,7 +84,10 @@ export class BenchTaskChatRoutes {
       },
       async (request, reply) => {
         await this.chat.acknowledge({
-          benchId: this.authorizedBenchId(request),
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
           taskId: request.params.taskId,
           claimId: request.body.claimId,
           messageIds: request.body.messageIds,
@@ -117,7 +112,10 @@ export class BenchTaskChatRoutes {
       },
       async (request, reply) => {
         await this.chat.storeEntries({
-          benchId: this.authorizedBenchId(request),
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
           taskId: request.params.taskId,
           claimId: request.body.claimId,
           entries: request.body.entries,
@@ -140,7 +138,10 @@ export class BenchTaskChatRoutes {
       },
       async (request, reply) => {
         await this.chat.publishDelta({
-          benchId: this.authorizedBenchId(request),
+          benchId: AuthorizedBench.idOf({
+            authentication: this.authentication,
+            request,
+          }),
           taskId: request.params.taskId,
           claimId: request.body.claimId,
           text: request.body.text,

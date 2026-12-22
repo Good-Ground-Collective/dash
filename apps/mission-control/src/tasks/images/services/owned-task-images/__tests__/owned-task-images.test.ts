@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
-import { TaskNotFoundError } from '#src/tasks/errors.ts';
+import {
+  TaskAlreadyEndedError,
+  TaskNotChatError,
+  TaskNotFoundError,
+} from '#src/tasks/errors.ts';
 import { TaskImageObjectKeys } from '#src/tasks/images/contracts/task-image-object-keys.ts';
 import { taskImageMaxBytes } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 import {
@@ -135,6 +139,25 @@ describe('StoredOwnedTaskImages for a task or a Dash it cannot serve', () => {
     expect(services.images.store?.objects.size).toBe(0);
   });
 
+  it('refuses a task that is not a chat, and stores nothing', async () => {
+    const research = await services.asked();
+
+    await expect(
+      services.upload(research.id, await TaskImageFixtures.png()),
+    ).rejects.toThrow(TaskNotChatError);
+    expect(services.images.store?.objects.size).toBe(0);
+  });
+
+  it('refuses a chat that ended, and stores nothing', async () => {
+    const chat = await services.chatAsked();
+    await services.queue.cancel({ ownerUserId: ada, taskId: chat.id });
+
+    await expect(
+      services.upload(chat.id, await TaskImageFixtures.png()),
+    ).rejects.toThrow(TaskAlreadyEndedError);
+    expect(services.images.store?.objects.size).toBe(0);
+  });
+
   it('rejects with unavailable and reports itself unavailable without artifact storage', async () => {
     const chat = await services.chatAsked();
     const unconfigured = new InMemoryTaskImageServices({
@@ -212,5 +235,20 @@ describe('StoredOwnedTaskImages checks of the images a message names', () => {
     await expect(check(taskIds.grace, [ids[0] ?? ''])).rejects.toThrow(
       TaskImageRefusedError,
     );
+  });
+});
+
+describe('StoredOwnedTaskImages checks of repeated ids', () => {
+  it('refuses five copies of one uploaded id, since a message may carry at most 4 ids', async () => {
+    const chat = await services.chatAsked();
+    const id = await services.uploaded(chat.id, 1);
+
+    await expect(
+      services.images.owned.check({
+        ownerUserId: ada,
+        taskId: chat.id,
+        imageIds: [id, id, id, id, id],
+      }),
+    ).rejects.toThrow(TaskImageRefusedError);
   });
 });

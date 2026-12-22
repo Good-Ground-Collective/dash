@@ -5,16 +5,18 @@ import { z } from 'zod';
 import type {
   NewTaskImage,
   TaskImage,
-} from '#src/tasks/images/contracts/task-images.ts';
+} from '#src/tasks/images/contracts/task-image.ts';
+import { InMemoryKeyLocks } from '#src/tasks/__tests__/support/images/in-memory-key-locks.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
 
 const inMemoryTaskImagesPropsSchema = z.object({
   stored: z.custom<TaskImage[]>((value) => Array.isArray(value)),
 });
 
-/** Task images held in memory, one per task and sha256 as the Postgres repository keeps them. */
+/** Task images held in memory, one per task and sha256 as the Postgres repository keeps them, with the same per-object-key serialisation of recording and removal. */
 export class InMemoryTaskImages implements TaskImageRepository {
   private readonly stored: TaskImage[];
+  private readonly locks = new InMemoryKeyLocks();
 
   constructor(props: z.input<typeof inMemoryTaskImagesPropsSchema>) {
     this.stored = inMemoryTaskImagesPropsSchema.parse(props).stored;
@@ -22,18 +24,23 @@ export class InMemoryTaskImages implements TaskImageRepository {
 
   async record(
     image: NewTaskImage,
+    props: { write?: () => Promise<void> } = {},
   ): Promise<{ image: TaskImage; created: boolean }> {
-    const held = await this.find(image);
-    if (held !== null) {
-      return { image: held, created: false };
-    }
-    const row: TaskImage = {
-      ...image,
-      id: randomUUID(),
-      createdAt: new Date(),
-    };
-    this.stored.push(row);
-    return { image: structuredClone(row), created: true };
+    return this.locks.holding([image.objectKey], async () => {
+      const held = await this.find(image);
+      if (held !== null) {
+        return { image: held, created: false };
+      }
+
+      await props.write?.();
+      const row: TaskImage = {
+        ...image,
+        id: randomUUID(),
+        createdAt: new Date(),
+      };
+      this.stored.push(row);
+      return { image: structuredClone(row), created: true };
+    });
   }
 
   async find(props: {
@@ -58,14 +65,21 @@ export class InMemoryTaskImages implements TaskImageRepository {
       .map((image) => structuredClone(image));
   }
 
-  async removeForTask(taskId: string): Promise<string[]> {
+  async removeForTask(
+    taskId: string,
+    props: { remove?: (objectKeys: string[]) => Promise<void> } = {},
+  ): Promise<string[]> {
     const removed = this.stored.filter((image) => image.taskId === taskId);
     for (const image of removed) {
       this.stored.splice(this.stored.indexOf(image), 1);
     }
-    const kept = new Set(this.stored.map((image) => image.objectKey));
-    return [
-      ...new Set(removed.map((image) => image.objectKey)).values(),
-    ].filter((key) => !kept.has(key));
+    const keys = [...new Set(removed.map((image) => image.objectKey))];
+
+    return this.locks.holding(keys, async () => {
+      const kept = new Set(this.stored.map((image) => image.objectKey));
+      const unreferenced = keys.filter((key) => !kept.has(key));
+      await props.remove?.(unreferenced);
+      return unreferenced;
+    });
   }
 }

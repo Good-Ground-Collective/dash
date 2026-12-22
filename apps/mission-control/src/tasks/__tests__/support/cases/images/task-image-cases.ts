@@ -6,7 +6,7 @@ import {
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
-import type { NewTaskImage } from '#src/tasks/images/contracts/task-images.ts';
+import type { NewTaskImage } from '#src/tasks/images/contracts/task-image.ts';
 
 const sha256 = 'a'.repeat(64);
 const otherSha256 = 'b'.repeat(64);

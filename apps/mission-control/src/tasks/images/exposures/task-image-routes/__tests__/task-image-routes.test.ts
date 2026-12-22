@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { TaskImageFixtures } from '#src/tasks/__tests__/support/images/task-image-fixtures.ts';
+import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
-import { taskImageMaxBytes } from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
+import {
+  taskImageMaxBytes,
+  taskImageUploadHeadroomBytes,
+} from '#src/tasks/images/definitions/task-image-limits/task-image-limits.ts';
 
 const unknownId = '00000000-0000-4000-8000-00000000dead';
 
@@ -91,6 +95,44 @@ describe('PUT /api/tasks/:taskId/images/:sha256 refusals', () => {
     });
     expect(harness.images.store?.objects.size).toBe(0);
   });
+});
+
+describe('PUT /api/tasks/:taskId/images/:sha256 for what it cannot take', () => {
+  it('answers 413 for a body over the cap and its headroom, and stores nothing', async () => {
+    const answer = await harness.putImage({
+      taskId,
+      body: Buffer.alloc(taskImageMaxBytes + taskImageUploadHeadroomBytes + 1),
+    });
+
+    expect(answer.statusCode).toBe(413);
+    expect(harness.images.store?.objects.size).toBe(0);
+  });
+
+  it('answers 409 for a task that is not a chat and for a chat that ended, and stores nothing', async () => {
+    const png = await TaskImageFixtures.png();
+    const research = await harness.createTask({
+      question: 'Which?',
+      benchId: deskId,
+    });
+    const ended = await ChatScenarios.started(harness, deskId);
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${ended}/cancel`,
+    });
+
+    const notChat = await harness.putImage({
+      taskId: createdTaskSchema.parse(research.body).task.id,
+      body: png,
+    });
+    const afterEnd = await harness.putImage({ taskId: ended, body: png });
+
+    expect(notChat).toMatchObject({
+      statusCode: 409,
+      body: { code: 'TASK_NOT_CHAT' },
+    });
+    expect(afterEnd.statusCode).toBe(409);
+    expect(harness.images.store?.objects.size).toBe(0);
+  });
 
   it('answers 404 for another person’s task and for none, and 401 without a session', async () => {
     const png = await TaskImageFixtures.png();
@@ -122,93 +164,15 @@ describe('without artifact storage', () => {
     taskId = await ChatScenarios.started(harness, deskId);
   });
 
-  it('answers 503 with a reason and the task view says images are unavailable', async () => {
+  it('answers 503 with a reason', async () => {
     const upload = await harness.putImage({
       taskId,
       body: await TaskImageFixtures.png(),
-    });
-    const view = await harness.request({
-      method: 'GET',
-      url: `/api/tasks/${taskId}`,
     });
 
     expect(upload).toMatchObject({
       statusCode: 503,
       body: { code: 'TASK_IMAGES_UNAVAILABLE', message: expect.any(String) },
     });
-    expect(view).toMatchObject({
-      statusCode: 200,
-      body: { imagesAvailable: false },
-    });
-  });
-});
-
-describe('GET /api/tasks/:taskId', () => {
-  it('says images are available when artifact storage is configured', async () => {
-    const view = await harness.request({
-      method: 'GET',
-      url: `/api/tasks/${taskId}`,
-    });
-
-    expect(view).toMatchObject({
-      statusCode: 200,
-      body: { imagesAvailable: true },
-    });
-  });
-});
-
-describe('POST /api/tasks/:taskId/messages with images', () => {
-  it('accepts up to 4 images the owner uploaded for the chat', async () => {
-    const ids = [
-      await harness.uploadedImage({ taskId, shade: 1 }),
-      await harness.uploadedImage({ taskId, shade: 2 }),
-      await harness.uploadedImage({ taskId, shade: 3 }),
-      await harness.uploadedImage({ taskId, shade: 4 }),
-    ];
-
-    const answer = await harness.request({
-      method: 'POST',
-      url: `/api/tasks/${taskId}/messages`,
-      payload: { text: 'Look at these', imageIds: ids },
-    });
-
-    expect(answer).toMatchObject({
-      statusCode: 201,
-      body: { imageIds: ids },
-    });
-    expect(await harness.world.chatMessages.pending(taskId)).toMatchObject([
-      { imageIds: ids },
-    ]);
-  });
-
-  it('answers 422 for a fifth image, an image never uploaded and an image of another chat, and stores no message', async () => {
-    const five = [
-      await harness.uploadedImage({ taskId, shade: 1 }),
-      await harness.uploadedImage({ taskId, shade: 2 }),
-      await harness.uploadedImage({ taskId, shade: 3 }),
-      await harness.uploadedImage({ taskId, shade: 4 }),
-      await harness.uploadedImage({ taskId, shade: 5 }),
-    ];
-    const otherChat = await ChatScenarios.started(harness, deskId);
-    const elsewhere = await harness.uploadedImage({
-      taskId: otherChat,
-      shade: 6,
-    });
-    const send = (imageIds: string[]) =>
-      harness.request({
-        method: 'POST',
-        url: `/api/tasks/${taskId}/messages`,
-        payload: { text: 'Look', imageIds },
-      });
-
-    const answers = [
-      await send(five),
-      await send(['image-1']),
-      await send([elsewhere]),
-    ];
-
-    expect(answers.map((answer) => answer.statusCode)).toEqual([422, 422, 422]);
-    expect(answers[0]?.body).toMatchObject({ code: 'TASK_IMAGE_REFUSED' });
-    expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
   });
 });

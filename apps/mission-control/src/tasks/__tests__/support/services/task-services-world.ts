@@ -14,7 +14,7 @@ import {
   taskEpoch,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
-import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-images.ts';
+import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-image.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import {
   type BenchTaskQueue,

@@ -20,7 +20,7 @@ import {
   type HeldTranscriptLine,
 } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
 import { InMemoryTaskImages } from '#src/tasks/__tests__/support/images/in-memory-task-images.ts';
-import type { TaskImage } from '#src/tasks/images/contracts/task-images.ts';
+import type { TaskImage } from '#src/tasks/images/contracts/task-image.ts';
 import { InMemoryTasks } from '#src/tasks/__tests__/support/in-memory-tasks.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 

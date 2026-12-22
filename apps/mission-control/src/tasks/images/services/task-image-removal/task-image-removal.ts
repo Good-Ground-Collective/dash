@@ -14,7 +14,7 @@ const storedTaskImageRemovalPropsSchema = z.object({
 });
 
 export interface TaskImageRemoval {
-  /** Deletes the task's images and the stored objects no other task of the owner's still holds. Call it before the task row is deleted, because the rows go with the task. */
+  /** Deletes the task's images and the stored objects no other task of the owner's still holds. An upload of the same image for another task either lands first, so its row keeps the object, or waits until the object is gone and stores it again. Call it before the task row is deleted, because the rows go with the task. */
   removeFor(props: { taskId: string }): Promise<void>;
 }
 
@@ -30,11 +30,11 @@ export class StoredTaskImageRemoval implements TaskImageRemoval {
   }
 
   async removeFor(props: { taskId: string }): Promise<void> {
-    const unreferenced = await this.images.removeForTask(props.taskId);
     const { store } = this;
-    if (store === null) {
-      return;
-    }
-    await Promise.all(unreferenced.map((key) => store.delete(key)));
+    await this.images.removeForTask(props.taskId, {
+      remove: async (objectKeys) => {
+        await Promise.all(objectKeys.map((key) => store?.delete(key)));
+      },
+    });
   }
 }
