@@ -19,7 +19,7 @@ import type { ClaudeVersionCheck } from '#src/run/services/claude-version-check/
 import { AgentSdkMessageTranslator } from '#src/run/services/sdk-message-translator/agent-sdk-message-translator.ts';
 import { OwnerTaskPermissions } from '#src/run/services/task-permissions/owner-task-permissions.ts';
 import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
-import { ResearchTaskPrompt } from '#src/run/services/task-prompt/research-task-prompt.ts';
+import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 import { SdkTaskResultBuilder } from '#src/run/services/task-result-builder/sdk-task-result-builder.ts';
 import { AgentTaskRun } from '#src/run/services/task-run/agent-task-run.ts';
 import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
@@ -64,7 +64,7 @@ export class TaskHarness {
         assertSupported: () => Promise.resolve(),
       },
       translator: new AgentSdkMessageTranslator(),
-      taskPrompt: new ResearchTaskPrompt(),
+      taskPrompt: new BenchTaskPrompt(),
       resultBuilder: new SdkTaskResultBuilder({
         answerLimitBytes: runnerConfig.answerLimitBytes,
       }),

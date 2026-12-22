@@ -47,6 +47,9 @@ export class AgentChatSession implements ChatSession {
   private idleFired = false;
   private inTurn = false;
   private interruptRequested = false;
+  /** A prompt message was read during the current turn, ahead of its result. */
+  private followUpRead = false;
+  /** A prompt message was read during the turn that just ended, so the next turn may already be running. */
   private readSinceResult = false;
   private lastTurnInterrupted = false;
 
@@ -65,8 +68,8 @@ export class AgentChatSession implements ChatSession {
 
   async *prompt(): AsyncGenerator<SDKUserMessage> {
     for await (const message of this.props.queue.messages()) {
+      this.followUpRead = this.inTurn;
       this.inTurn = true;
-      this.readSinceResult = true;
       yield message;
     }
   }
@@ -141,6 +144,7 @@ export class AgentChatSession implements ChatSession {
 
     if (this.isTurnActivity(message)) {
       this.inTurn = true;
+      this.readSinceResult = false;
       this.stopIdleTimer();
     }
 
@@ -167,7 +171,8 @@ export class AgentChatSession implements ChatSession {
     writer.write(turnEnd);
     this.interruptRequested = false;
     this.inTurn = false;
-    this.readSinceResult = false;
+    this.readSinceResult = this.followUpRead;
+    this.followUpRead = false;
     this.lastTurnInterrupted = turnEnd.outcome === 'interrupted';
     if (!this.props.queue.hasUnread()) {
       this.startIdleTimer();
@@ -177,13 +182,18 @@ export class AgentChatSession implements ChatSession {
 
   /**
    * The SDK reads its prompt eagerly, so a follow-up is read during the turn before it. Main-session
-   * output after a result therefore also says a turn is running.
+   * output after a result therefore also says a turn is running. An init counts only after a prompt
+   * was read, because a resumed session may emit it before any read.
    */
   private isTurnActivity(message: SDKMessage): boolean {
     if (message.type === 'stream_event' || message.type === 'assistant') {
       return message.parent_tool_use_id === null;
     }
-    return message.type === 'system' && message.subtype === 'init';
+    return (
+      message.type === 'system' &&
+      message.subtype === 'init' &&
+      (this.inTurn || this.readSinceResult)
+    );
   }
 
   private startIdleTimer(): void {

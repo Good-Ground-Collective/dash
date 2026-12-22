@@ -1,7 +1,7 @@
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 import type { TaskPrompt } from '#src/run/services/task-prompt/task-prompt.ts';
 
-export class ResearchTaskPrompt implements TaskPrompt {
+export class BenchTaskPrompt implements TaskPrompt {
   prompt(start: StartLine): string {
     const sections: string[] = [];
 

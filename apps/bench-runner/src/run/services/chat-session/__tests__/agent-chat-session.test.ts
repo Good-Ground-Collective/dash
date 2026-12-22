@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixedNow } from '#src/protocol/__tests__/support/start-lines.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 import { ChatLines } from '#src/run/services/chat-session/__tests__/support/chat-lines.ts';
-import { ResearchTaskPrompt } from '#src/run/services/task-prompt/research-task-prompt.ts';
+import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 import { TaskHarness } from '#src/run/services/task-run/__tests__/support/task-harness.ts';
 
 const fixtures = new SdkFixtures();
@@ -33,7 +33,7 @@ describe('AgentChatSession turns', () => {
     expect(query.calls[0]?.options.systemPrompt).toEqual({
       type: 'preset',
       preset: 'claude_code',
-      append: new ResearchTaskPrompt().chatInstructions(),
+      append: new BenchTaskPrompt().chatInstructions(),
     });
 
     harness.sendMessage('And then?', [], 'm-7');

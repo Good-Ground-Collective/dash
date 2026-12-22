@@ -180,6 +180,35 @@ describe('AgentChatSession interrupt after read-ahead', () => {
   });
 });
 
+describe('AgentChatSession interrupt after a read-ahead turn ends', () => {
+  it('honours an interrupt sent after the turn ended but before the follow-up yields', async () => {
+    const { query, harness } = TaskHarness.create([
+      { awaitMessage: true },
+      { readAhead: true },
+      { awaitRelease: true },
+      { yield: fixtures.success({ result: 'one' }) },
+      { awaitInterrupt: true },
+      { yield: fixtures.failure({ errors: ['aborted'] }) },
+      { awaitInputEnd: true },
+    ]);
+    harness.send(chat.start({ idleTimeoutMs: 1000 }));
+    const done = harness.run();
+    await harness.untilLines(1);
+    harness.sendMessage('second', [], 'm-2');
+    await harness.untilLines(2);
+    query.release();
+    await harness.untilLines(3);
+
+    harness.sendInterrupt();
+    await harness.untilLines(4);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await done).toBe(0);
+    expect(query.interrupts).toBe(1);
+    expect(harness.stderrText).not.toContain('Ignored interrupt');
+  });
+});
+
 describe('AgentChatSession idle after read-ahead', () => {
   it('does not go idle while a follow-up read ahead is still being answered', async () => {
     const { query, harness } = TaskHarness.create([
@@ -274,5 +303,25 @@ describe('AgentChatSession stdin lines', () => {
 
     expect(harness.stderrText).toContain('message needs a chat session');
     expect(query.calls[0]?.prompt).toEqual(expect.any(String));
+  });
+});
+
+describe('AgentChatSession init on resume', () => {
+  it('does not count an init before any prompt read as turn activity', async () => {
+    const { harness } = TaskHarness.create([
+      { yield: fixtures.init({}) },
+      { awaitMessage: true },
+      { awaitInputEnd: true },
+    ]);
+    harness.send(
+      chat.start({ resumeSessionId: 'earlier-session', idleTimeoutMs: 1000 }),
+    );
+    const done = harness.run();
+    await harness.untilLines(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await done).toBe(0);
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1'));
   });
 });
