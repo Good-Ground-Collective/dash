@@ -140,4 +140,11 @@ test('a stored default bench that is not paired for tasks stays chosen and can b
 
   await expect(TaskSettings.bench('Old Linux')).toBeChecked();
   await expect(TaskSettings.bench('Old Linux')).toBeEnabled();
+
+  await TaskSettings.bench('Attic').check();
+  await TaskSettings.save();
+
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await expect(TaskSettings.bench('Attic')).toBeChecked();
+  expect(await TaskSettings.defaultBench()).toBe(attic);
 });
