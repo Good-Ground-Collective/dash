@@ -38,6 +38,41 @@ export class DeviceTokenNotStoredError extends Error {
   }
 }
 
+/** Sign-out by device token with no device token to go on. */
+export class DeviceTokenMissingError extends APIError {
+  override name = 'DeviceTokenMissingError';
+
+  constructor() {
+    super('UNAUTHORIZED', {
+      code: 'DEVICE_TOKEN_MISSING',
+      message:
+        'Send the device token as `Authorization: Bearer dash_device_…`.',
+    });
+  }
+}
+
+export class DeviceTokenRejectedError extends APIError {
+  override name = 'DeviceTokenRejectedError';
+
+  constructor() {
+    super('UNAUTHORIZED', {
+      code: 'DEVICE_TOKEN_REJECTED',
+      message: 'This device token is not valid. It may already be signed out.',
+    });
+  }
+}
+
+export class DeviceNotFoundError extends APIError {
+  override name = 'DeviceNotFoundError';
+
+  constructor() {
+    super('NOT_FOUND', {
+      code: 'DEVICE_NOT_FOUND',
+      message: 'You have no device with that id.',
+    });
+  }
+}
+
 export class SetupClosedError extends APIError {
   override name = 'SetupClosedError';
 

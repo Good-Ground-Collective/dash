@@ -1,6 +1,5 @@
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { sql } from 'drizzle-orm';
-import pg from 'pg';
 import { z } from 'zod';
 
 import { AgentHeartbeatFixtures } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
@@ -25,8 +24,8 @@ import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/servic
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
-import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
-import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
+import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const addressSchema = z.object({ port: z.number() });
 
@@ -218,7 +217,7 @@ export class BenchPairingWorld {
     name: string;
     rateLimitMax?: number;
   }): Promise<BenchPairingWorld> {
-    const database = await BenchPairingWorld.migrated(props);
+    const database = await MigratedTestDatabase.open(props);
     const servicePrincipals = new DrizzleServicePrincipalRepository({
       database,
     });
@@ -267,35 +266,5 @@ export class BenchPairingWorld {
       app,
       baseUrl: `http://127.0.0.1:${port}`,
     });
-  }
-
-  private static async migrated(props: {
-    serverUrl: string;
-    name: string;
-  }): Promise<PostgresDatabase> {
-    const server = new pg.Client({ connectionString: props.serverUrl });
-    await server.connect();
-    try {
-      const existing = await server.query(
-        'select 1 from pg_database where datname = $1',
-        [props.name],
-      );
-      if (existing.rowCount === 0) {
-        await server.query(`create database "${props.name}"`);
-      }
-    } finally {
-      await server.end();
-    }
-
-    const url = new URL(props.serverUrl);
-    url.pathname = `/${props.name}`;
-    const database = new PostgresDatabase({
-      url: url.toString(),
-      queryTimeoutMilliseconds: 0,
-    });
-    await database.migrate({
-      migrationsFolder: MigrationsFolder.path(),
-    });
-    return database;
   }
 }
