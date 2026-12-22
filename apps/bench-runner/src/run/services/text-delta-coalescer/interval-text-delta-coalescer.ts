@@ -14,7 +14,9 @@ const intervalTextDeltaCoalescerPropsSchema = z.object({
 });
 
 export class IntervalTextDeltaCoalescer implements TextDeltaCoalescer {
-  private readonly props: z.output<typeof intervalTextDeltaCoalescerPropsSchema>;
+  private readonly props: z.output<
+    typeof intervalTextDeltaCoalescerPropsSchema
+  >;
   private buffer = '';
   private timer: NodeJS.Timeout | null = null;
 

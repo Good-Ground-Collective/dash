@@ -10,7 +10,10 @@ import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts
 import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { IntervalTextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/interval-text-delta-coalescer.ts';
 import type { TextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/text-delta-coalescer.ts';
-import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type {
+  SDKMessage,
+  SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk/core';
 
 const agentChatSessionPropsSchema = z.object({
   writer: z.custom<LineWriter>().describe('Where protocol lines go.'),
@@ -75,7 +78,10 @@ export class AgentChatSession implements ChatSession {
   }
 
   async interrupt(): Promise<void> {
-    if (this.handle === null || !(this.inTurn || this.props.queue.hasUnread())) {
+    if (
+      this.handle === null ||
+      !(this.inTurn || this.props.queue.hasUnread())
+    ) {
       this.props.writer.diagnostic('Ignored interrupt: no turn is running');
       return;
     }

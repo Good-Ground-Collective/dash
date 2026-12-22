@@ -39,7 +39,9 @@ const agentChatMessageTranslatorPropsSchema = z.object({
 });
 
 export class AgentChatMessageTranslator implements ChatMessageTranslator {
-  private readonly props: z.output<typeof agentChatMessageTranslatorPropsSchema>;
+  private readonly props: z.output<
+    typeof agentChatMessageTranslatorPropsSchema
+  >;
   private readonly truncator: TextTruncator = new Utf8TextTruncator();
 
   constructor(props: z.input<typeof agentChatMessageTranslatorPropsSchema>) {
@@ -81,7 +83,9 @@ export class AgentChatMessageTranslator implements ChatMessageTranslator {
           ),
         );
       } else if (block.type === 'tool_use') {
-        lines.push(this.toolLine(block.name, JSON.stringify(block.input) ?? 'null'));
+        lines.push(
+          this.toolLine(block.name, JSON.stringify(block.input) ?? 'null'),
+        );
       }
     }
     return lines;
@@ -133,7 +137,9 @@ export class AgentChatMessageTranslator implements ChatMessageTranslator {
   private errors(errors: string[]): string[] {
     return errors
       .slice(0, this.props.errorLimitCount)
-      .map((error) => this.truncator.truncate(error, this.props.errorLimitBytes));
+      .map((error) =>
+        this.truncator.truncate(error, this.props.errorLimitBytes),
+      );
   }
 
   /**
@@ -148,7 +154,10 @@ export class AgentChatMessageTranslator implements ChatMessageTranslator {
     let limit = limitBytes;
     for (;;) {
       const line = build(this.truncator.truncate(text, limit));
-      if (limit <= 1 || Buffer.byteLength(JSON.stringify(line)) < this.props.lineLimitBytes) {
+      if (
+        limit <= 1 ||
+        Buffer.byteLength(JSON.stringify(line)) < this.props.lineLimitBytes
+      ) {
         return line;
       }
       limit = Math.floor(limit / 2);

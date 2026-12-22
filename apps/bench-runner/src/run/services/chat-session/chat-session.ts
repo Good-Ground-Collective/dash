@@ -1,4 +1,7 @@
-import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type {
+  SDKMessage,
+  SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk/core';
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 import type { AgentQueryHandle } from '#src/run/definitions/agent-query/agent-query.ts';

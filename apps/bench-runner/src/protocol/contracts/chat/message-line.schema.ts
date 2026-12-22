@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-export const imageMediaTypes = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export const imageMediaTypes = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+] as const;
 
 export const messageLineSchema = z.object({
   type: z.literal('message'),

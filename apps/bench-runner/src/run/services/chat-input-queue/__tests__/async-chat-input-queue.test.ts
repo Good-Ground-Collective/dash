@@ -35,7 +35,11 @@ describe('AsyncChatInputQueue', () => {
             { type: 'text', text: 'Look' },
             {
               type: 'image',
-              source: { type: 'base64', media_type: 'image/webp', data: 'AAAA' },
+              source: {
+                type: 'base64',
+                media_type: 'image/webp',
+                data: 'AAAA',
+              },
             },
           ],
         },

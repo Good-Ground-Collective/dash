@@ -77,9 +77,13 @@ describe('AgentChatSession merged turns and failures', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.lineTypes).toEqual(['ready', 'message.ack', 'turn.end', 'idle']);
+    expect(harness.lineTypes).toEqual([
+      'ready',
+      'message.ack',
+      'turn.end',
+      'idle',
+    ]);
   });
-
 });
 
 describe('AgentChatSession failures', () => {
@@ -107,7 +111,9 @@ describe('AgentChatSession failures', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.stderrText).toContain('Interrupt failed: Error: interrupt boom');
+    expect(harness.stderrText).toContain(
+      'Interrupt failed: Error: interrupt boom',
+    );
     expect(harness.stdoutLines).toContain(
       JSON.stringify({ type: 'message.ack', id: 'm-9' }),
     );

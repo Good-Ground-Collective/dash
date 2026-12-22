@@ -39,7 +39,9 @@ describe('AgentChatSession turns', () => {
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(await done).toBe(0);
-    expect(query.userMessages.map((message) => message.message.content)).toEqual([
+    expect(
+      query.userMessages.map((message) => message.message.content),
+    ).toEqual([
       [{ type: 'text', text: 'How does the lease work?' }],
       [{ type: 'text', text: 'And then?' }],
     ]);
@@ -76,7 +78,6 @@ describe('AgentChatSession turns', () => {
     harness.send('{"type":"cancel","reason":"owner"}');
     await done;
   });
-
 });
 
 describe('AgentChatSession output', () => {
@@ -88,7 +89,12 @@ describe('AgentChatSession output', () => {
         yield: fixtures.assistant({
           content: [
             { type: 'text', text: 'Sure.' },
-            { type: 'tool_use', id: 'toolu_1', name: 'Read', input: { path: 'a.ts' } },
+            {
+              type: 'tool_use',
+              id: 'toolu_1',
+              name: 'Read',
+              input: { path: 'a.ts' },
+            },
           ],
         }),
       },
@@ -116,10 +122,9 @@ describe('AgentChatSession output', () => {
         truncated: false,
       }),
       chat.turnEnd('completed'),
-      JSON.stringify({ type: 'idle', sessionId: 'session-1' }),
+      chat.idle(),
     ]);
   });
-
 });
 
 describe('AgentChatSession input', () => {
@@ -139,7 +144,9 @@ describe('AgentChatSession input', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await done;
 
-    expect(query.calls[0]?.options).toMatchObject({ includePartialMessages: true });
+    expect(query.calls[0]?.options).toMatchObject({
+      includePartialMessages: true,
+    });
     expect(query.calls[0]?.options).not.toHaveProperty('resume');
     expect(query.userMessages[1]).toMatchObject({
       origin: { kind: 'human' },
@@ -182,7 +189,7 @@ describe('AgentChatSession interrupt', () => {
       chat.turnEnd('interrupted'),
       JSON.stringify({ type: 'message.ack', id: 'message-1' }),
       chat.turnEnd('completed'),
-      JSON.stringify({ type: 'idle', sessionId: 'session-1' }),
+      chat.idle(),
     ]);
   });
 
@@ -202,7 +209,9 @@ describe('AgentChatSession interrupt', () => {
     await done;
 
     expect(query.interrupts).toBe(0);
-    expect(harness.stderrText).toContain('Ignored interrupt: no turn is running');
+    expect(harness.stderrText).toContain(
+      'Ignored interrupt: no turn is running',
+    );
   });
 });
 
@@ -222,9 +231,7 @@ describe('AgentChatSession idle exit and resume', () => {
     await vi.advanceTimersByTimeAsync(1);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(
-      JSON.stringify({ type: 'idle', sessionId: 'session-1' }),
-    );
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle());
   });
 
   it('treats the throw after an interrupted turn and an idle close as a clean idle exit', async () => {
@@ -244,11 +251,8 @@ describe('AgentChatSession idle exit and resume', () => {
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(
-      JSON.stringify({ type: 'idle', sessionId: 'session-1' }),
-    );
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle());
   });
-
 });
 
 describe('AgentChatSession resume', () => {
@@ -267,11 +271,13 @@ describe('AgentChatSession resume', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await done;
 
-    expect(query.calls[0]?.options).toMatchObject({ resume: 'earlier-session' });
+    expect(query.calls[0]?.options).toMatchObject({
+      resume: 'earlier-session',
+    });
     expect(query.calls[0]?.options).not.toHaveProperty('sessionId');
-    expect(query.userMessages.map((message) => message.message.content)).toEqual([
-      [{ type: 'text', text: 'Carry on' }],
-    ]);
+    expect(
+      query.userMessages.map((message) => message.message.content),
+    ).toEqual([[{ type: 'text', text: 'Carry on' }]]);
   });
 
   it('exits idle with the resumed session id when no message ever comes', async () => {
@@ -279,16 +285,16 @@ describe('AgentChatSession resume', () => {
       { awaitMessage: true },
       { awaitInputEnd: true },
     ]);
-    harness.send(chat.start({ resumeSessionId: 'earlier-session', idleTimeoutMs: 1000 }));
+    harness.send(
+      chat.start({ resumeSessionId: 'earlier-session', idleTimeoutMs: 1000 }),
+    );
     const done = harness.run();
     await harness.untilLines(1);
 
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(
-      JSON.stringify({ type: 'idle', sessionId: 'earlier-session' }),
-    );
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('earlier-session'));
   });
 });
 

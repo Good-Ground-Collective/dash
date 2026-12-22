@@ -16,7 +16,9 @@ describe('AgentChatMessageTranslator', () => {
   it('reads text deltas of the main session only', () => {
     expect(translator.delta(fixtures.textDelta({ text: 'Hi' }))).toBe('Hi');
     expect(
-      translator.delta(fixtures.textDelta({ text: 'Hi', parentToolUseId: 't' })),
+      translator.delta(
+        fixtures.textDelta({ text: 'Hi', parentToolUseId: 't' }),
+      ),
     ).toBeNull();
     expect(translator.delta(fixtures.success({ result: 'x' }))).toBeNull();
   });
@@ -26,14 +28,24 @@ describe('AgentChatMessageTranslator', () => {
       fixtures.assistant({
         content: [
           { type: 'text', text: 'Reading' },
-          { type: 'tool_use', id: 'toolu_1', name: 'Read', input: { path: 'a' } },
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'Read',
+            input: { path: 'a' },
+          },
         ],
       }),
     );
 
     expect(lines).toEqual([
       { type: 'text', text: 'Reading' },
-      { type: 'tool', toolName: 'Read', input: '{"path":"a"}', truncated: false },
+      {
+        type: 'tool',
+        toolName: 'Read',
+        input: '{"path":"a"}',
+        truncated: false,
+      },
     ]);
   });
 
@@ -47,7 +59,6 @@ describe('AgentChatMessageTranslator', () => {
       ),
     ).toEqual([]);
   });
-
 });
 
 describe('AgentChatMessageTranslator limits', () => {
@@ -66,7 +77,9 @@ describe('AgentChatMessageTranslator limits', () => {
     );
 
     expect(line).toMatchObject({ type: 'tool', truncated: true });
-    expect(Buffer.byteLength(line && 'input' in line ? line.input : '')).toBeLessThanOrEqual(16 * 1024);
+    expect(
+      Buffer.byteLength(line && 'input' in line ? line.input : ''),
+    ).toBeLessThanOrEqual(16 * 1024);
   });
 
   it('keeps a line of control characters under 256 KiB once escaped', () => {
@@ -74,21 +87,26 @@ describe('AgentChatMessageTranslator limits', () => {
 
     expect(Buffer.byteLength(JSON.stringify(line))).toBeLessThan(256 * 1024);
   });
-
 });
 
 describe('AgentChatMessageTranslator turn end', () => {
   it('reports completed, interrupted and failed turns', () => {
-    expect(translator.turnEnd(fixtures.success({ result: 'ok' }), false)).toMatchObject({
+    expect(
+      translator.turnEnd(fixtures.success({ result: 'ok' }), false),
+    ).toMatchObject({
       type: 'turn.end',
       outcome: 'completed',
       errors: [],
     });
-    expect(translator.turnEnd(fixtures.failure({ errors: ['x'] }), true)).toMatchObject({
+    expect(
+      translator.turnEnd(fixtures.failure({ errors: ['x'] }), true),
+    ).toMatchObject({
       outcome: 'interrupted',
       errors: [],
     });
-    expect(translator.turnEnd(fixtures.failure({ errors: ['x'] }), false)).toMatchObject({
+    expect(
+      translator.turnEnd(fixtures.failure({ errors: ['x'] }), false),
+    ).toMatchObject({
       outcome: 'failed',
       errors: ['x'],
     });

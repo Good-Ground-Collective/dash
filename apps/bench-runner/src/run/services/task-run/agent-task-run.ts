@@ -10,7 +10,10 @@ import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
-import type { SessionEnd, WorkOutcome } from '#src/run/definitions/work-outcome/work-outcome.ts';
+import type {
+  SessionEnd,
+  WorkOutcome,
+} from '#src/run/definitions/work-outcome/work-outcome.ts';
 import { ClaudeVersionTooOldError } from '#src/run/errors.ts';
 import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
@@ -57,7 +60,8 @@ export class AgentTaskRun implements TaskRun {
     if (outcome.kind === 'idle') {
       writer.write({
         type: 'idle',
-        sessionId: outcome.sessionId ?? facts.sessionId ?? start.resumeSessionId,
+        sessionId:
+          outcome.sessionId ?? facts.sessionId ?? start.resumeSessionId,
       });
       this.props.reader.close();
       return exitCodes.done;

@@ -50,7 +50,10 @@ export class AsyncChatInputQueue implements ChatInputQueue {
   private userMessage(
     message: Pick<MessageLine, 'text' | 'images'>,
   ): SDKUserMessage {
-    const text = message.text === '' ? [] : [{ type: 'text' as const, text: message.text }];
+    const text =
+      message.text === ''
+        ? []
+        : [{ type: 'text' as const, text: message.text }];
     const images = message.images.map((image) => ({
       type: 'image' as const,
       source: {

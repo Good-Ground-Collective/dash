@@ -23,6 +23,11 @@ export class ChatLines {
     });
   }
 
+  /** The `idle` line a chat session writes when it exits idle. */
+  idle(sessionId = 'session-1'): string {
+    return JSON.stringify({ type: 'idle', sessionId });
+  }
+
   /** Everything after the `ready` line. */
   afterReady(lines: string[]): string[] {
     return lines.slice(1);
