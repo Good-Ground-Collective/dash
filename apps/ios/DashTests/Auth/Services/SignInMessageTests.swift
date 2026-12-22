@@ -6,7 +6,7 @@ struct SignInMessageTests {
     @Test func unregisteredPasskeyHasItsOwnMessage() async {
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(SignInTests.optionsJSON)
+                return .json(SignInFixtures.optionsJSON)
             }
             return .json(#"{"code":"PASSKEY_NOT_FOUND","message":"no"}"#, status: 401)
         }

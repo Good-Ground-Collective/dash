@@ -5,14 +5,13 @@ import Testing
 @testable import Dash
 
 struct SignInTests {
-    nonisolated static let optionsJSON = #"{"challenge":"AQID","rpId":"dash.doublel.studio"}"#
     nonisolated private static let mintJSON =
         #"{"token":"dash_device_fake","device":{"id":"d1","name":"iPhone","platform":"ios","createdAt":"2026-01-01T00:00:00.000Z"}}"#
 
-    private func happyServer() -> StubServer {
+    private func happyServer(optionsJSON: String = SignInFixtures.optionsJSON) -> StubServer {
         StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
+                return .json(optionsJSON)
             }
             if request.path.hasSuffix("device-tokens/mint") {
                 return .json(Self.mintJSON)
@@ -47,6 +46,25 @@ struct SignInTests {
         }
         #expect(requests[1].header("Content-Type") == "application/json")
         #expect(requests[2].header("Content-Type") == "application/json")
+    }
+
+    @Test func handsTheServersOptionsToTheCeremony() async throws {
+        let server = happyServer(optionsJSON: #"{"challenge":"AQID","allowCredentials":[{"id":"-_8"}]}"#)
+        var received: [PasskeyRequestOptions] = []
+        let signIn = SignIn(
+            authenticate: { options in
+                received.append(options)
+                return .stub
+            },
+            saveToken: MemoryTokenStore().saveToken,
+            makeSession: server.makeSession
+        )
+
+        try await signIn.run(deviceName: "iPhone")
+
+        try #require(received.count == 1)
+        #expect(received[0].challenge == "AQID")
+        #expect(received[0].allowedCredentialIDs == [Data([0xfb, 0xff])])
     }
 
     @Test func postsTheAssertionAndMintBodies() async throws {
@@ -87,7 +105,7 @@ struct SignInTests {
     func revokesTheMintedTokenWhenItCannotBeSaved(signOutStatus: Int) async throws {
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
+                return .json(SignInFixtures.optionsJSON)
             }
             if request.path.hasSuffix("device-tokens/mint") {
                 return .json(Self.mintJSON)
@@ -122,7 +140,7 @@ struct SignInTests {
         let attempts = Counter()
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
+                return .json(SignInFixtures.optionsJSON)
             }
             if request.path.hasSuffix("verify-authentication"), attempts.increment() == 1 {
                 return .json(#"{"code":"CHALLENGE_NOT_FOUND","message":"gone"}"#, status: 400)
@@ -148,7 +166,7 @@ struct SignInTests {
     @Test func doesNotRetryTwice() async throws {
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
+                return .json(SignInFixtures.optionsJSON)
             }
             return .json(#"{"code":"CHALLENGE_NOT_FOUND"}"#, status: 400)
         }
@@ -170,7 +188,7 @@ struct SignInTests {
         let attempts = Counter()
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
+                return .json(SignInFixtures.optionsJSON)
             }
             if attempts.increment() == 1 {
                 return .json(#"{"code":"CHALLENGE_NOT_FOUND"}"#, status: 400)
@@ -195,7 +213,7 @@ struct SignInTests {
     @Test func logsAnOriginRejectionOnTheFirstAttempt() async {
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
-                return .json(Self.optionsJSON)
+                return .json(SignInFixtures.optionsJSON)
             }
             return .json(#"{"code":"INVALID_ORIGIN"}"#, status: 403)
         }
