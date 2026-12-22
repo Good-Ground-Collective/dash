@@ -99,9 +99,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Self.logger.error("Registering with Apple failed: \(String(describing: error), privacy: .private)")
     }
 
-    /// A silent push. The completion handler waits for the badge to be read again, so iOS keeps the app
-    /// running until then. It is called from the main actor for the reason given on
-    /// `NotificationCenterDelegate`.
+    /// A silent push. The completion handler waits for the clearing work, so iOS keeps the app running
+    /// until it is done. For a push with `clear`, that work removes the named notifications, then reads
+    /// the Needs you list again and sets the badge from it. A list that cannot be read leaves the badge as
+    /// it is, and a push without `clear` does nothing. The completion handler is called from the main
+    /// actor for the reason given on `NotificationCenterDelegate`.
     nonisolated func application(
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any],

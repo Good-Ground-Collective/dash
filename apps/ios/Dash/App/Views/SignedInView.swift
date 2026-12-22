@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Home and Settings. The inbox is read again each time the app comes to the foreground, when a
-/// notification arrives and when one is answered, which also clears the notifications the list no longer
-/// backs. A tapped notification opens its item.
+/// Home and Settings. The inbox is read again each time the app comes to the foreground and, while it is
+/// there, when a notification arrives or one is answered from the notification. Each of those three reads,
+/// when it succeeds, also clears the notifications the list no longer backs and updates the badge. A
+/// tapped notification opens its item.
 struct SignedInView: View {
     let client: DashClient
     let router: NotificationRouter
