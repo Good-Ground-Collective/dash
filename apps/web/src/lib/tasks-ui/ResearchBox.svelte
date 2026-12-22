@@ -22,6 +22,7 @@
       label="Question"
       submitLabel="Ask"
       {benches}
+      offersChat
       message={refusal?.form === 'ask' ? refusal.message : null}
       question={refusal?.form === 'ask' ? refusal.question : null}
     />

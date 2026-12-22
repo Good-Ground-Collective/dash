@@ -5,13 +5,14 @@ import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
 import { PushStub } from '#support/push/push-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
+import { StubTaskChat } from '#support/tasks/stub-task-chat.ts';
 import { TasksStub } from '#support/tasks/tasks-stub.ts';
 
 const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, and `/api/tasks` is `TasksStub`. */
+/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, and `/api/tasks` is `StubTaskChat` for its one chat and `TasksStub` for the rest. */
 export class ApiStubs {
   private readonly push = new PushStub();
   private readonly benches = new BenchesStub();
@@ -19,6 +20,7 @@ export class ApiStubs {
   private readonly githubFollows = new GithubProjectFollowsStub();
   private readonly artifactFrames = new ArtifactFrameStub();
   private readonly tasks: TasksStub;
+  private readonly taskChat: StubTaskChat;
 
   constructor(props: {
     live: () => { publish: (frame: { type: string; data: object }) => void };
@@ -29,6 +31,9 @@ export class ApiStubs {
     this.tasks = new TasksStub({
       publish: (frame) => props.live().publish(frame),
     });
+    this.taskChat = new StubTaskChat({
+      publish: (frame) => props.live().publish(frame),
+    });
   }
 
   reset(): void {
@@ -37,6 +42,7 @@ export class ApiStubs {
     this.benchReports.reset();
     this.githubFollows.reset();
     this.tasks.reset();
+    this.taskChat.reset();
   }
 
   /** Answers the request and says so, or answers `false` when its path isn't one of these stubs' routes. */
@@ -108,15 +114,16 @@ export class ApiStubs {
     url: URL;
     signedIn: boolean;
   }): Promise<void> {
+    const asked = {
+      method: props.request.method ?? 'GET',
+      pathname: props.url.pathname,
+      query: props.url.searchParams,
+      body: await StubRequest.body(props.request),
+      signedIn: props.signedIn,
+    };
     StubRequest.respond({
       response: props.response,
-      answer: this.tasks.serve({
-        method: props.request.method ?? 'GET',
-        pathname: props.url.pathname,
-        query: props.url.searchParams,
-        body: await StubRequest.body(props.request),
-        signedIn: props.signedIn,
-      }),
+      answer: this.taskChat.serve(asked) ?? this.tasks.serve(asked),
     });
   }
 

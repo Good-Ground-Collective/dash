@@ -1,14 +1,18 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
+  import { invalidate } from '$app/navigation';
   import { ClockRefresh } from '#lib/clock/clock-refresh.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
   import PageTitle from '#lib/shell/PageTitle.svelte';
+  import TaskChat from '#lib/tasks-ui/TaskChat.svelte';
   import FollowUpBox from '#lib/tasks-ui/FollowUpBox.svelte';
   import ThreadTask from '#lib/tasks-ui/ThreadTask.svelte';
+  import { TaskThreadDependencies } from '#lib/tasks/thread/task-thread-dependencies.ts';
+  import { TaskThreadRefresh } from '#lib/tasks/thread/task-thread-refresh.ts';
+  import { TaskStateView } from '#lib/tasks/task-state-view.ts';
   import { TaskBenchPresence } from '#lib/tasks/task-bench-presence.ts';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
   import type { PageProps } from './$types';
@@ -21,7 +25,7 @@
     new LiveFeedRefresh({
       stream: liveEvents,
       definitions: [TasksLiveEvents.UPDATED, TasksLiveEvents.THREAD_UPDATED],
-      refresh: () => invalidateAll(),
+      refresh: () => TaskThreadRefresh.reload(),
     }).start(),
   );
 
@@ -33,13 +37,35 @@
   $effect(() => {
     if (!waitingToStart) return;
     return new ClockRefresh({
-      refresh: () => void invalidateAll(),
+      refresh: () => void TaskThreadRefresh.reload(),
       intervalMs: 60_000,
     }).start();
   });
 
   const latest = $derived(
     data.thread.status === 'loaded' ? (data.thread.tasks.at(-1) ?? null) : null,
+  );
+
+  const chatting = $derived(latest?.kind === 'chat');
+  const chatLines = $derived(
+    data.chat?.status === 'loaded' &&
+      data.transcript?.status === 'loaded' &&
+      data.transcript.taskId === data.chat.task.id
+      ? data.transcript.entries
+      : null,
+  );
+
+  /** A new latest chat task has no lines read yet, so read them once. */
+  function readTranscriptOfNewChat(): void {
+    if (data.chat?.status !== 'loaded' || chatLines !== null) return;
+    if (data.transcript?.status === 'failed') return;
+    void invalidate(TaskThreadDependencies.TRANSCRIPT);
+  }
+  $effect(readTranscriptOfNewChat);
+  const chatState = $derived(
+    latest === null || !chatting
+      ? null
+      : TaskStateView.of({ task: latest, benchOnline: true }).kind,
   );
 </script>
 
@@ -65,7 +91,11 @@
         {data.thread.thread.status === 'answered' ? 'Answered' : 'Open'}
       </p>
       {#if data.thread.thread.status === 'open'}
-        <form method="POST" action="?/markAnswered" use:enhance>
+        <form
+          method="POST"
+          action="?/markAnswered"
+          use:enhance={TaskThreadRefresh.submitted}
+        >
           <button type="submit" class="auth-button quiet small">
             Mark answered
           </button>
@@ -90,11 +120,35 @@
       {/each}
     </HomeSection>
 
-    <FollowUpBox
-      benches={data.benches}
-      sameBenchId={latest?.benchId ?? null}
-      refusal={form?.taskForm ?? null}
-    />
+    {#if chatting}
+      {#if data.chat?.status === 'loaded' && chatLines !== null}
+        {#key data.chat.task.id}
+          <TaskChat
+            task={data.chat.task}
+            entries={chatLines}
+            ended={chatState === 'done' ||
+              chatState === 'failed' ||
+              chatState === 'cancelled'}
+            paused={chatState === 'resumable'}
+          />
+        {/key}
+      {:else if data.chat?.status === 'loaded' && data.transcript?.status !== 'failed'}
+        <p class="muted" role="status">Loading the chat…</p>
+      {:else}
+        <div class="notice" role="status">
+          <h2 class="title">The chat didn’t load</h2>
+          <p class="body">
+            Mission Control didn’t send it. Reload to try again.
+          </p>
+        </div>
+      {/if}
+    {:else}
+      <FollowUpBox
+        benches={data.benches}
+        sameBenchId={latest?.benchId ?? null}
+        refusal={form?.taskForm ?? null}
+      />
+    {/if}
   {/if}
 </section>
 

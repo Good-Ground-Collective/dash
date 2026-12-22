@@ -9,6 +9,7 @@ const bench: TaskBench = {
   allowed: true,
   ready: true,
   reason: null,
+  chat: false,
 };
 
 describe('TaskReadiness.of', () => {

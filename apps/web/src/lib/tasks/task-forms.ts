@@ -8,10 +8,18 @@ const benchChoiceSchema = z
   )
   .describe('The bench picked in the box, or nothing for the default bench.');
 
-/** The Research box and the Follow up box: a question, and the bench to run it on. */
+const kindChoiceSchema = z
+  .preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.enum(['research', 'chat']).optional(),
+  )
+  .describe('Research, or a chat when the box offered one and it was picked.');
+
+/** The Research box and the Follow up box: a question, the bench to run it on, and whether it starts a chat. */
 export const taskQuestionFormSchema = z.object({
   question: taskQuestionSchema,
   benchId: benchChoiceSchema,
+  kind: kindChoiceSchema,
 });
 
 export const taskIdFormSchema = z.object({ taskId: z.uuid() });

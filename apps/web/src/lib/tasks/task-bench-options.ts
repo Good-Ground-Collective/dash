@@ -33,6 +33,26 @@ export class TaskBenchOptions {
     return candidates.find((id) => id != null && usable.has(id)) ?? '';
   }
 
+  /**
+   * Whether a chat can be started on the bench picked in a box. Picking nothing means the default
+   * bench, which is where the question goes. A bench that cannot run tasks never runs a chat.
+   */
+  static supportsChat(props: {
+    choices: TaskBenchChoices | null;
+    picked: string;
+  }): boolean {
+    const benchId =
+      props.picked === '' ? props.choices?.defaultBenchId : props.picked;
+    const bench = props.choices?.benches.find(
+      (candidate) => candidate.benchId === benchId,
+    );
+    return (
+      bench !== undefined &&
+      TaskWording.benchRefusal(bench) === null &&
+      bench.chat
+    );
+  }
+
   private static option(bench: TaskBench): TaskBenchOption {
     const refusal = TaskWording.benchRefusal(bench);
     return {
