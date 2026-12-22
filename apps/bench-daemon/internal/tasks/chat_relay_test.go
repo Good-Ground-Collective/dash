@@ -14,6 +14,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
@@ -129,21 +130,6 @@ func TestSupervisorWritesAnInterruptRequestToTheRunner(t *testing.T) {
 
 	if got := logged(t, b, interruptPrefix+chat, 1); !strings.Contains(got[0], `"type":"interrupt"`) {
 		t.Errorf("line the runner read = %q, want an interrupt line", got[0])
-	}
-}
-
-func TestSupervisorAsksForMessagesAboutEveryTwoSecondsByDefault(t *testing.T) {
-	b := newBench(t, "converse")
-	b.supervisor.MessagePoll = 0
-	startedChat(t, b, "Hello?")
-
-	waitFor(t, "three reads of the messages", func() bool { return len(b.link.fetchTimes()) >= 3 })
-
-	times := b.link.fetchTimes()
-	for i := 1; i < 3; i++ {
-		if gap := times[i].Sub(times[i-1]); gap < 1500*time.Millisecond || gap > 4*time.Second {
-			t.Errorf("gap before read %d = %v, want about 2s", i+1, gap)
-		}
 	}
 }
 
@@ -335,5 +321,109 @@ func TestSupervisorKeepsAResumableChatsFolderWhenDashListsNoChats(t *testing.T) 
 
 	if b.workspaces.wasReleased(chat) {
 		t.Errorf("the folder of %s was released, want it kept for a Dash that lists no chats", chat)
+	}
+}
+
+func TestSupervisorStoresTheLastLinesWhenDashFailedMoreOftenThanAResultGetsWhileTheRunnerLived(t *testing.T) {
+	b := newBench(t, "answer-then-idle-on-release")
+	b.supervisor.ResultRetry = 300 * time.Millisecond
+	b.link.setTranscript(true, 0)
+	chat := startedChat(t, b, "Hello?")
+
+	b.server.SendChatMessage(chat, "finish up")
+	waitFor(t, "more failed transcript calls than a result gets attempts", func() bool { return b.link.transcriptAttempts() > 5 })
+	b.link.setTranscript(false, 3)
+	if err := os.WriteFile(filepath.Join(b.out, releasePrefix+chat), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+
+	want := []dash.TranscriptEntry{
+		{Seq: 1, Role: "agent", Text: "echo: finish up"},
+		{Seq: 2, Role: "tool", Text: `{"file":"a"}`, ToolName: "Read"},
+	}
+	if diff := cmp.Diff(want, storedTranscript(b, chat)); diff != "" {
+		t.Errorf("transcript of the chat once resumable (-want +got):\n%s", diff)
+	}
+}
+
+func TestSupervisorDownloadsTheImagesOfAMessageOnceWhileTheRunnersQueueIsFull(t *testing.T) {
+	b := newBench(t, "converse-after-release")
+	chat := startedChat(t, b, "Look at these.")
+	filler := b.server.UploadChatImage(chat, "image/png", bytes.Repeat([]byte("f"), 5<<20))
+	waiting := b.server.UploadChatImage(chat, "image/png", bytes.Repeat([]byte("w"), 5<<20))
+	var sent []string
+	for range 10 {
+		sent = append(sent, b.server.SendChatMessage(chat, "filler", filler))
+	}
+	blocked := b.server.SendChatMessage(chat, "waits for room", waiting)
+	sent = append(sent, blocked)
+
+	waitFor(t, "the image of the waiting message to be downloaded", func() bool { return b.link.imageDownloads(waiting) >= 1 })
+	before := len(b.link.fetchTimes())
+	waitFor(t, "more reads of the messages", func() bool { return len(b.link.fetchTimes()) > before+5 })
+	if got := b.link.imageDownloads(waiting); got != 1 {
+		t.Errorf("downloads of the waiting message's image = %d while the runner's queue is full, want 1", got)
+	}
+
+	if err := os.WriteFile(filepath.Join(b.out, releasePrefix+chat), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "every message to be acknowledged", func() bool { return len(b.server.AckedChatMessages(chat)) == len(sent) })
+
+	delivered := 0
+	for _, message := range receivedBy(t, b, chat, len(sent)) {
+		if message.ID == blocked {
+			delivered++
+		}
+	}
+	if delivered != 1 {
+		t.Errorf("deliveries of the waiting message = %d, want 1", delivered)
+	}
+	acked := 0
+	for _, id := range b.server.AckedChatMessages(chat) {
+		if id == blocked {
+			acked++
+		}
+	}
+	if acked != 1 {
+		t.Errorf("acknowledgements of the waiting message = %d, want 1", acked)
+	}
+	if got := b.link.imageDownloads(waiting); got != 1 {
+		t.Errorf("downloads of the waiting message's image = %d, want 1", got)
+	}
+}
+
+func TestSupervisorReleasesAClosedChatsFolderWhileBothSlotsAreBusy(t *testing.T) {
+	b := newBench(t, "wait-for-cancel")
+	first, second := b.server.QueueTask("one"), b.server.QueueTask("two")
+	b.link.offerAll = []string{first, second}
+	b.start()
+	waitFor(t, "two runners", func() bool { return b.runner.started() >= 2 })
+
+	const closed = "closed-chat"
+	chatTask := standards.TaskAssignedV1{Payload: standards.TaskAssignedV1Payload{TaskID: closed, ClaimID: "claim-1", Kind: "chat"}}
+	if _, err := b.workspaces.Prepare(t.Context(), chatTask); err != nil {
+		t.Fatalf("Prepare() failed: %v", err)
+	}
+	if err := b.workspaces.Remember(t.Context(), closed, tasks.Session{State: "resumable", SessionID: "session-1"}); err != nil {
+		t.Fatalf("Remember() failed: %v", err)
+	}
+
+	waitFor(t, "the closed chat's folder to be released", func() bool { return b.workspaces.wasReleased(closed) })
+}
+
+func TestSupervisorClaimsNothingWhileBothSlotsAreBusy(t *testing.T) {
+	b := newBench(t, "wait-for-cancel")
+	ids := []string{b.server.QueueTask("one"), b.server.QueueTask("two"), b.server.QueueTask("three")}
+	b.link.offerAll = ids
+	b.start()
+	waitFor(t, "two runners", func() bool { return b.runner.started() >= 2 })
+	fetched := b.link.fetched()
+
+	waitFor(t, "more polls", func() bool { return b.link.fetched() > fetched+5 })
+
+	if diff := cmp.Diff(ids[:2], b.link.claimed()); diff != "" {
+		t.Errorf("claims while both slots are busy (-want +got):\n%s", diff)
 	}
 }

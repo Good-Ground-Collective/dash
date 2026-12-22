@@ -18,6 +18,7 @@ type chatSpy struct {
 	transcriptFailures int
 	ackFailures        int
 	holdDeltas         bool
+	transcriptDown     bool
 
 	fetchedAt        []time.Time
 	transcriptCalls  int
@@ -51,8 +52,8 @@ func (l *spyLink) AckChatMessages(ctx context.Context, taskID, claimID string, m
 func (l *spyLink) ReportTranscript(ctx context.Context, taskID, claimID string, entries []dash.TranscriptEntry) error {
 	l.chat.mu.Lock()
 	l.chat.transcriptCalls++
-	fail := l.chat.transcriptFailures > 0
-	if fail {
+	fail := l.chat.transcriptDown || l.chat.transcriptFailures > 0
+	if fail && !l.chat.transcriptDown {
 		l.chat.transcriptFailures--
 	}
 	l.chat.mu.Unlock()
@@ -105,4 +106,17 @@ func (l *spyLink) deltaAttempts() int {
 	l.chat.mu.Lock()
 	defer l.chat.mu.Unlock()
 	return l.chat.deltaCalls
+}
+
+func (l *spyLink) setTranscript(down bool, failures int) {
+	l.chat.mu.Lock()
+	defer l.chat.mu.Unlock()
+	l.chat.transcriptDown = down
+	l.chat.transcriptFailures = failures
+}
+
+func (l *spyLink) imageDownloads(sha256 string) int {
+	l.chat.mu.Lock()
+	defer l.chat.mu.Unlock()
+	return len(slices.DeleteFunc(slices.Clone(l.chat.downloadedImages), func(id string) bool { return id != sha256 }))
 }

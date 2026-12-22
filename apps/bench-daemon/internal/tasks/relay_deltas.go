@@ -77,10 +77,12 @@ func (d *deltaSender) run(ctx context.Context) {
 		if text == "" || d.relay.leaseLost.Load() {
 			continue
 		}
+
 		err := d.relay.call(ctx, false, func(call context.Context) error {
 			return d.relay.supervisor.Link.ReportDeltas(call, d.relay.taskID, d.relay.claimID, text)
 		})
-		if err != nil && !d.relay.refuse(err) && ctx.Err() == nil {
+
+		if err != nil && !d.relay.noteLeaseLost(err) && ctx.Err() == nil {
 			d.relay.say("dropped text Dash did not take: %v", err)
 		}
 	}

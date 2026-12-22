@@ -12,6 +12,6 @@ export interface TaskOffers {
   offers: { taskId: string; queuedAt: Date }[];
   /** The tasks the bench claimed and has not ended, with the claim each is held under. */
   held: { taskId: string; claimId: string }[];
-  /** Every chat of the bench that has not ended, so in an open state, so a bench that keeps a `resumable` chat's folder learns the owner closed or cancelled it when the chat is no longer listed. */
+  /** Every chat of the bench in an open state, held or not. A bench keeping a resumable chat's folder releases it once the chat is no longer listed, because the owner closed or cancelled it. */
   chats: { taskId: string; state: TaskState }[];
 }

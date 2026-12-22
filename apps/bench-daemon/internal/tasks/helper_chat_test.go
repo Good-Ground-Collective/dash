@@ -13,6 +13,7 @@ import (
 const (
 	receivedPrefix  = "received-"
 	interruptPrefix = "interrupt-"
+	releasePrefix   = "release-"
 	floodDeltas     = 3000
 )
 
@@ -67,6 +68,45 @@ func answer(id, text string) {
 	line(fmt.Sprintf(`{"type":"text","text":%q}`, "echo: "+text))
 	line(`{"type":"tool","toolName":"Read","input":"{\"file\":\"a\"}","truncated":false}`)
 	line(`{"type":"turn.end","outcome":"completed","sessionId":"session-1","errors":[],"durationMs":5}`)
+}
+
+// waitForRelease holds the runner until the test creates the release file of
+// the task in its output folder.
+func waitForRelease(out, taskID string) {
+	for {
+		if _, err := os.Stat(filepath.Join(out, releasePrefix+taskID)); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// answerThenIdleOnRelease is a chat runner that answers its first message and
+// then stays alive until the test releases it, when it goes idle.
+func answerThenIdleOnRelease(stdin *bufio.Reader, out, taskID string) int {
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	for {
+		received, err := stdin.ReadString('\n')
+		if err != nil {
+			return 0
+		}
+
+		var head struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal([]byte(received), &head); err != nil {
+			return 2
+		}
+		if head.Type != "message" {
+			continue
+		}
+		answer(head.ID, head.Text)
+		waitForRelease(out, taskID)
+		line(`{"type":"idle","sessionId":"session-1"}`)
+		return 0
+	}
 }
 
 // idleOnMessage is a chat runner that closes its input as the owner's first

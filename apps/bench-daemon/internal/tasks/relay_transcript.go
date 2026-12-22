@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
@@ -59,10 +60,10 @@ func (s *transcriptSender) batch() []dash.TranscriptEntry {
 	for i, entry := range s.waiting {
 		size += len(entry.Text)
 		if i == maxTranscriptBatch || (i > 0 && size > maxTranscriptBatchBytes) {
-			return append([]dash.TranscriptEntry(nil), s.waiting[:i]...)
+			return slices.Clone(s.waiting[:i])
 		}
 	}
-	return append([]dash.TranscriptEntry(nil), s.waiting...)
+	return slices.Clone(s.waiting)
 }
 
 // settle drops the first count lines, which Dash took or refused for good.
@@ -84,7 +85,7 @@ func (s *transcriptSender) isClosing() bool {
 // run sends the lines as they come, until the relay has finished and nothing
 // waits, or the daemon stops. ctx is the daemon's, not the relay's.
 func (s *transcriptSender) run(ctx context.Context) {
-	failures := 0
+	closingFailures := 0
 	for {
 		batch := s.batch()
 		if len(batch) == 0 {
@@ -107,11 +108,13 @@ func (s *transcriptSender) run(ctx context.Context) {
 
 		err := s.send(ctx, batch)
 		if err == nil {
-			failures = 0
+			closingFailures = 0
 			continue
 		}
-		failures++
-		if s.isClosing() && failures >= resultAttempts {
+		if s.isClosing() {
+			closingFailures++
+		}
+		if closingFailures >= resultAttempts {
 			s.relay.say("could not store the chat's last lines: %v", err)
 			return
 		}
@@ -131,7 +134,7 @@ func (s *transcriptSender) send(ctx context.Context, batch []dash.TranscriptEntr
 	case err == nil:
 		s.settle(len(batch))
 		return nil
-	case s.relay.refuse(err):
+	case s.relay.noteLeaseLost(err):
 		s.settle(len(batch))
 		return nil
 	case !dash.RefusedAsInvalid(err):

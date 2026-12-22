@@ -36,6 +36,10 @@ type messagePump struct {
 	// told.
 	confirmed []string
 
+	// stalled is the message line the runner's full queue refused, kept to be
+	// sent again without downloading its images again.
+	stalled *messageLine
+
 	// interrupt says the owner asked for an interrupt that is not yet written.
 	interrupt bool
 
@@ -94,7 +98,7 @@ func (p *messagePump) poll(ctx context.Context) {
 		return err
 	})
 	if err != nil {
-		if !r.refuse(err) && ctx.Err() == nil {
+		if !r.noteLeaseLost(err) && ctx.Err() == nil {
 			r.say("could not read the chat's messages, will try again: %v", err)
 		}
 		return
@@ -139,33 +143,51 @@ func (p *messagePump) isKnown(id string) bool {
 // whether the pump may go on to the next one.
 func (p *messagePump) deliver(ctx context.Context, message dash.ChatMessage) bool {
 	r := p.relay
-	images, err := p.images(ctx, message)
-	if err != nil {
-		if !r.refuse(err) && ctx.Err() == nil {
-			r.say("could not download the images of message %s, will try again: %v", message.ID, err)
+
+	line, built := p.stalledLine(message.ID)
+	if !built {
+		images, err := p.images(ctx, message)
+		if err != nil {
+			if !r.noteLeaseLost(err) && ctx.Err() == nil {
+				r.say("could not download the images of message %s, will try again: %v", message.ID, err)
+			}
+			return false
 		}
-		return false
+		line = messageLine{Type: "message", ID: message.ID, Text: message.Text, Images: images}
 	}
 
-	line := messageLine{Type: "message", ID: message.ID, Text: message.Text, Images: images}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.runner.send(line); err != nil {
 		if errors.Is(err, errOutboxFull) {
+			p.stalled = &line
 			return false
 		}
 		r.say("could not write message %s to the runner: %v", message.ID, err)
 		return false
 	}
+	p.stalled = nil
 	p.known[message.ID] = struct{}{}
 	return true
 }
 
+// stalledLine answers the line already built for the message, when the runner's
+// queue was full the last time it was sent, so its images are not downloaded
+// again while it waits for room.
+func (p *messagePump) stalledLine(id string) (messageLine, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stalled == nil || p.stalled.ID != id {
+		return messageLine{}, false
+	}
+	return *p.stalled, true
+}
+
 // acknowledge tells Dash the messages the runner confirmed. A message Dash was
-// not told stays confirmed, to be told with the next poll. With patient set it
+// not told stays confirmed, to be told with the next poll. With retry set it
 // tries again, as many times as a result does, which a pump that is ending
 // needs because there is no next poll.
-func (p *messagePump) acknowledge(ctx context.Context, patient bool) {
+func (p *messagePump) acknowledge(ctx context.Context, retry bool) {
 	r := p.relay
 	for attempt := range resultAttempts {
 		p.mu.Lock()
@@ -175,14 +197,15 @@ func (p *messagePump) acknowledge(ctx context.Context, patient bool) {
 			return
 		}
 
-		err := r.call(ctx, patient, func(call context.Context) error {
+		err := r.call(ctx, retry, func(call context.Context) error {
 			return r.supervisor.Link.AckChatMessages(call, r.taskID, r.claimID, ids)
 		})
+
 		switch {
-		case err == nil || r.refuse(err):
+		case err == nil || r.noteLeaseLost(err):
 			p.settle(ids)
 			return
-		case !patient || attempt == resultAttempts-1:
+		case !retry || attempt == resultAttempts-1:
 			r.say("could not acknowledge the chat's messages: %v", err)
 			return
 		case !sleep(ctx, r.supervisor.resultRetry()):

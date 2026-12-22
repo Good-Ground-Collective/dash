@@ -87,9 +87,9 @@ func (r *chatRelay) finish(ctx context.Context) {
 	r.messages.flush(ctx)
 }
 
-// refuse notes that Dash no longer holds the claim when err says so, and
+// noteLeaseLost notes that Dash no longer holds the claim when err says so, and
 // answers whether it did.
-func (r *chatRelay) refuse(err error) bool {
+func (r *chatRelay) noteLeaseLost(err error) bool {
 	if !errors.Is(err, dash.ErrTaskLeaseLost) {
 		return false
 	}
@@ -103,11 +103,11 @@ func (r *chatRelay) say(format string, args ...any) {
 	r.supervisor.say("task %s: "+format, append([]any{r.taskID}, args...)...)
 }
 
-// call runs one call to Dash with the call timeout, apart from the context's
-// cancellation when apart is set, so a relay that is finishing still delivers
+// call runs one call to Dash with the call timeout, separate from the context's
+// cancellation when detached is set, so a relay that is finishing still delivers
 // what it has.
-func (r *chatRelay) call(ctx context.Context, apart bool, send func(context.Context) error) error {
-	if apart {
+func (r *chatRelay) call(ctx context.Context, detached bool, send func(context.Context) error) error {
+	if detached {
 		ctx = context.WithoutCancel(ctx)
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)

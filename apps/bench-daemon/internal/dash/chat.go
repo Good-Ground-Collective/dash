@@ -3,7 +3,6 @@ package dash
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -14,6 +13,11 @@ import (
 // maxImageBytes is the most an image's answer may hold: Dash accepts images up
 // to 5 MiB, and the answer is the image itself.
 const maxImageBytes = 5 << 20
+
+// maxMessagesBytes is the most a chat's messages answer may hold. Dash lists
+// every message not yet acknowledged, each up to 65,536 characters, so a
+// backlog may be larger than the limit of its other JSON answers.
+const maxMessagesBytes = 32 << 20
 
 // ChatMessage is one owner message Dash holds for a chat until the bench
 // acknowledges it. Its images are named by their sha256, to be fetched with
@@ -59,7 +63,8 @@ func (c *Client) FetchChatMessages(ctx context.Context, benchID, key, taskID, cl
 	}
 	answer, err := c.taskExchange(ctx, exchangeRequest{
 		method: http.MethodGet, benchID: benchID, route: route, key: key,
-		query: url.Values{"claimId": {claimID}},
+		query:     url.Values{"claimId": {claimID}},
+		maxAnswer: maxMessagesBytes,
 	})
 	if err != nil {
 		return ChatMessages{}, err
@@ -150,7 +155,7 @@ func (c *Client) FetchTaskImage(ctx context.Context, benchID, key, taskID, claim
 
 	mediaType, _, err := mime.ParseMediaType(answer.contentType)
 	if err != nil {
-		return TaskImage{}, errors.Join(fmt.Errorf("read the image's type %q", answer.contentType), err)
+		return TaskImage{}, fmt.Errorf("read the image's type %q: %w", answer.contentType, err)
 	}
 	return TaskImage{MediaType: mediaType, Data: answer.body}, nil
 }

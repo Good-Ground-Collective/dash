@@ -152,7 +152,11 @@ func (l *spyLink) FetchTasks(ctx context.Context) (dash.TaskOffers, error) {
 	if offerAll == nil {
 		return l.Link.FetchTasks(ctx)
 	}
-	var offers dash.TaskOffers
+	offers, err := l.Link.FetchTasks(ctx)
+	if err != nil {
+		return dash.TaskOffers{}, err
+	}
+	offers.Offers = nil
 	for _, id := range offerAll {
 		offers.Offers = append(offers.Offers, dash.TaskOffer{TaskID: id})
 	}

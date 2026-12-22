@@ -265,13 +265,12 @@ func (s *Supervisor) Reason() string {
 	return s.reason
 }
 
-// poll fetches the offers and claims them while slots are free, starting a
-// runner for each task it claims.
+// poll fetches the offers, releases the folders of chats Dash no longer lists,
+// and claims the offers while slots are free, starting a runner for each task it
+// claims. It asks even when no slot is free, since a closed chat's folder is
+// released whether or not the bench has room, and Dash offers no task to a bench
+// that has none.
 func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
-	if !s.hasFreeSlot() {
-		return nil
-	}
-
 	offers, err := s.Link.FetchTasks(ctx)
 	if err != nil {
 		return err
@@ -282,6 +281,9 @@ func (s *Supervisor) poll(ctx context.Context, tasks *sync.WaitGroup) error {
 		return nil
 	}
 	s.releaseClosedChats(ctx, offers.Chats)
+	if !s.hasFreeSlot() {
+		return nil
+	}
 
 	for _, offer := range offers.Offers {
 		if !s.reserveSlot() {

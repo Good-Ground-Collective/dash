@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -72,6 +73,23 @@ func TestClientFetchesAChatsMessagesAndAcknowledgesThem(t *testing.T) {
 	}
 	if len(again.Messages) != 1 || again.Messages[0].ID != second || again.Interrupt {
 		t.Errorf("messages after the acknowledgement = %+v interrupt %v, want only %s and no second interrupt", again.Messages, again.Interrupt, second)
+	}
+}
+
+func TestClientFetchesPendingMessagesOverOneMiB(t *testing.T) {
+	held := holdChat(t)
+	text := strings.Repeat("x", 64<<10)
+	const count = 40
+	for range count {
+		held.server.SendChatMessage(held.chat, text)
+	}
+
+	got, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID)
+	if err != nil {
+		t.Fatalf("FetchChatMessages() failed: %v", err)
+	}
+	if len(got.Messages) != count {
+		t.Errorf("FetchChatMessages() returned %d messages, want %d", len(got.Messages), count)
 	}
 }
 
