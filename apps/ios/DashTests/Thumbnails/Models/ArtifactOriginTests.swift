@@ -12,16 +12,19 @@ struct ArtifactOriginTests {
         )
     }
 
-    @Test func allowsAThumbnailFromTheOrigin() {
-        let url = origin.thumbnailURL(in: ["image": "https://artifacts.doublel.studio/t/abc.png"])
-
-        #expect(url?.absoluteString == "https://artifacts.doublel.studio/t/abc.png")
+    @Test(arguments: [
+        "https://artifacts.doublel.studio/t/abc.png",
+        "https://artifacts.doublel.studio:443/t/abc.png",
+    ])
+    func allowsAThumbnailFromTheOrigin(image: String) {
+        #expect(origin.thumbnailURL(in: ["image": image])?.absoluteString == image)
     }
 
     @Test(arguments: [
         "https://example.com/t/abc.png",
         "https://artifacts.doublel.studio.example.com/t/abc.png",
         "https://artifacts.doublel.studio@example.com/t/abc.png",
+        "https://artifacts.doublel.studio:8443/t/abc.png",
         "http://artifacts.doublel.studio/t/abc.png",
         "file:///t/abc.png",
     ])
@@ -35,5 +38,12 @@ struct ArtifactOriginTests {
 
     @Test func isNamedByTheAppsInfoPlist() {
         #expect(ArtifactOrigin(infoDictionary: Bundle.main.infoDictionary) == origin)
+    }
+
+    @Test func isNamedByTheNotificationExtensionsInfoPlist() throws {
+        let plugIns = try #require(Bundle.main.builtInPlugInsURL)
+        let notificationService = try #require(Bundle(url: plugIns.appending(component: "NotificationService.appex")))
+
+        #expect(ArtifactOrigin(infoDictionary: notificationService.infoDictionary) == origin)
     }
 }

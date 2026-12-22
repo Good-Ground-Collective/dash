@@ -51,6 +51,11 @@ nonisolated final class StubURLProtocol: URLProtocol {
             httpVersion: "HTTP/1.1",
             headerFields: answer.headers
         )!
+        if let location = answer.headers["Location"], let target = URL(string: location, relativeTo: url) {
+            var redirected = request
+            redirected.url = target.absoluteURL
+            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: answer.body)
         client?.urlProtocolDidFinishLoading(self)

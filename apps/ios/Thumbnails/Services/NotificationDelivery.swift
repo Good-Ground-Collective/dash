@@ -24,23 +24,24 @@ nonisolated final class NotificationDelivery: Sendable {
     }
 
     /// Delivers once the thumbnail has been attached or has failed to download, or at once when there
-    /// is no thumbnail to fetch.
+    /// is no thumbnail to fetch. Starts nothing after the first delivery.
     func fetchThumbnail(at url: URL?, using download: ThumbnailDownload) {
         guard let url else {
             deliver()
             return
         }
-        let task = Task {
-            do {
-                deliver(attaching: try await download.attachment(from: url))
-            } catch let error where error.isCancellation {
-                deliver()
-            } catch {
-                Self.logger.error("Fetching a thumbnail failed: \(String(describing: error), privacy: .private)")
-                deliver()
+        pending.withLock { pending in
+            pending?.download = Task {
+                do {
+                    deliver(attaching: try await download.attachment(from: url))
+                } catch let error where error.isCancellation {
+                    deliver()
+                } catch {
+                    Self.logger.error("Fetching a thumbnail failed: \(String(describing: error), privacy: .private)")
+                    deliver()
+                }
             }
         }
-        pending.withLock { $0?.download = task }
     }
 
     /// Delivers now with what there is and calls off any download. Does nothing after the first delivery.

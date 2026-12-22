@@ -57,21 +57,16 @@
 			);
 			target = A10000000000000000000003 /* NotificationService */;
 		};
-		A1000000000000000000001B /* Exceptions for "Dash" folder in "NotificationService" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"NeedsYou/Models/Submissions/Error+Cancellation.swift",
-			);
-			target = A10000000000000000000003 /* NotificationService */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A1000000000000000000001C /* Cancellation */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Cancellation;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000013 /* Dash */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				A1000000000000000000001B /* Exceptions for "Dash" folder in "NotificationService" target */,
-			);
 			path = Dash;
 			sourceTree = "<group>";
 		};
@@ -123,6 +118,7 @@
 		A10000000000000000000050 = {
 			isa = PBXGroup;
 			children = (
+				A1000000000000000000001C /* Cancellation */,
 				A10000000000000000000013 /* Dash */,
 				A10000000000000000000014 /* DashTests */,
 				A10000000000000000000018 /* NotificationService */,
@@ -170,6 +166,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000013 /* Dash */,
+				A1000000000000000000001C /* Cancellation */,
 				A10000000000000000000019 /* Thumbnails */,
 			);
 			name = Dash;
@@ -212,6 +209,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000018 /* NotificationService */,
+				A1000000000000000000001C /* Cancellation */,
 				A10000000000000000000019 /* Thumbnails */,
 			);
 			name = NotificationService;

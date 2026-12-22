@@ -7,6 +7,7 @@ import UserNotifications
 nonisolated struct ThumbnailDownload: Sendable {
     private static let timeout: TimeInterval = 15
 
+    let origin: ArtifactOrigin
     let session: URLSession
 
     /// A session that gives up on a thumbnail after 15 seconds, however slowly it is still arriving.
@@ -18,7 +19,8 @@ nonisolated struct ThumbnailDownload: Sendable {
     }
 
     func attachment(from url: URL) async throws -> UNNotificationAttachment {
-        let (downloaded, response) = try await session.download(from: url)
+        let redirectPolicy = ThumbnailRedirectPolicy(origin: origin)
+        let (downloaded, response) = try await session.download(from: url, delegate: redirectPolicy)
         let status = (response as? HTTPURLResponse)?.statusCode
         guard status == 200 else {
             throw ThumbnailDownloadFailed(status: status)
