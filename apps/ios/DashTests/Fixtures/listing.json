@@ -1,0 +1,281 @@
+{
+  "items": [
+    {
+      "agentId": "hooks-builder",
+      "asks": [
+        {
+          "actions": [
+            {
+              "label": "Open thread on #1085",
+              "url": "https://github.com/acme/lps-api/issues/1085"
+            }
+          ],
+          "artifacts": [
+            {
+              "artifactId": "d0000000-0000-4000-8000-000000000001",
+              "history": [
+                {
+                  "variants": [{ "key": "A", "label": "Dense table" }],
+                  "version": 2,
+                  "versionId": "e0000000-0000-4000-8000-000000000002"
+                },
+                {
+                  "variants": [
+                    {
+                      "description": "Rows by bench",
+                      "key": "A",
+                      "label": "Dense table"
+                    },
+                    { "key": "B", "label": "Grouped by bench" }
+                  ],
+                  "version": 3,
+                  "versionId": "e0000000-0000-4000-8000-000000000003"
+                }
+              ],
+              "kind": "html",
+              "openComments": 2,
+              "title": "Benches layout",
+              "variants": [
+                {
+                  "description": "Rows by bench",
+                  "key": "A",
+                  "label": "Dense table",
+                  "thumbnails": {
+                    "compact": "https://thumbnails.example.test/t/A-compact.png",
+                    "wide": "https://thumbnails.example.test/t/A-wide.png"
+                  }
+                },
+                { "key": "B", "label": "Grouped by bench", "thumbnails": {} }
+              ],
+              "version": 3,
+              "versionId": "e0000000-0000-4000-8000-000000000003",
+              "versions": 3,
+              "widths": ["compact", "wide"]
+            }
+          ],
+          "blocking": true,
+          "context": "I mocked up two layouts and need to know which to keep.",
+          "openedAt": "2026-11-27T09:50:00.000Z",
+          "questionId": "c0000000-0000-4000-8000-000000000003",
+          "questions": [
+            {
+              "header": "Layouts",
+              "multiSelect": true,
+              "options": [
+                {
+                  "label": "Dense table",
+                  "variant": {
+                    "artifactId": "d0000000-0000-4000-8000-000000000001",
+                    "key": "A"
+                  }
+                },
+                {
+                  "label": "Grouped by bench",
+                  "variant": {
+                    "artifactId": "d0000000-0000-4000-8000-000000000001",
+                    "key": "B"
+                  }
+                },
+                { "label": "Neither" }
+              ],
+              "question": "Which layouts should I build?",
+              "recommended": "Dense table"
+            },
+            {
+              "header": "Colors",
+              "multiSelect": false,
+              "options": [{ "label": "Light" }, { "label": "Dark" }],
+              "question": "Which color scheme?"
+            }
+          ]
+        }
+      ],
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "kind": "needs_input",
+      "openedAt": "2026-11-27T09:50:00.000Z",
+      "question": { "text": "Which layouts should I build?" },
+      "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+      "resolvedAt": null,
+      "sessionId": "session-1234567890",
+      "sessionSummary": {
+        "shortText": "Wiring the outbox relay",
+        "text": "Wiring the outbox relay into the hooks package."
+      },
+      "where": {
+        "benchId": "studio-mini",
+        "harness": "claude-code",
+        "hue": "teal",
+        "machine": "studio-mini",
+        "reporterName": "studio-mini"
+      }
+    },
+    {
+      "agentId": "hooks-builder",
+      "asks": [
+        {
+          "blocking": true,
+          "context": "The agent wants to run a command.",
+          "openedAt": "2026-11-27T09:40:00.000Z",
+          "permission": {
+            "command": "pnpm test",
+            "cwd": "/work/dash",
+            "expiresAt": "2026-11-27T09:55:00Z",
+            "reason": "The command is not in the allow list.",
+            "tool": "Bash"
+          },
+          "questionId": "c0000000-0000-4000-8000-000000000002",
+          "questions": [
+            {
+              "header": "Permission",
+              "multiSelect": false,
+              "options": [{ "label": "Allow once" }, { "label": "Deny" }],
+              "question": "Allow Bash to run this command?"
+            }
+          ]
+        }
+      ],
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "kind": "needs_input",
+      "openedAt": "2026-11-27T09:40:00.000Z",
+      "question": { "text": "Allow Bash to run `pnpm test`?" },
+      "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+      "resolvedAt": null,
+      "sessionId": "session-1234567890",
+      "sessionSummary": {
+        "shortText": "Wiring the outbox relay",
+        "text": "Wiring the outbox relay into the hooks package."
+      },
+      "where": {
+        "benchId": "studio-mini",
+        "harness": "claude-code",
+        "hue": "teal",
+        "machine": "studio-mini",
+        "reporterName": "studio-mini"
+      }
+    },
+    {
+      "agentId": "hooks-builder",
+      "asks": [
+        {
+          "blocking": true,
+          "context": "Two calls before I build the list.",
+          "links": { "pullRequest": "#34", "repository": "acme/lps-api" },
+          "openedAt": "2026-11-27T09:29:30.000Z",
+          "questionId": "c0000000-0000-4000-8000-000000000001",
+          "questions": [
+            {
+              "header": "Layout",
+              "keepDecision": true,
+              "multiSelect": false,
+              "options": [
+                {
+                  "description": "Dense",
+                  "label": "Table",
+                  "preview": "a | b"
+                },
+                { "label": "Cards" }
+              ],
+              "question": "Which layout?",
+              "recommended": "Table"
+            }
+          ]
+        }
+      ],
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "kind": "needs_input",
+      "openedAt": "2026-11-27T09:30:00.000Z",
+      "question": {
+        "options": [
+          { "description": "Dense", "label": "Table" },
+          { "label": "Cards" }
+        ],
+        "text": "Which layout?"
+      },
+      "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+      "resolvedAt": null,
+      "sessionId": "session-1234567890",
+      "sessionSummary": {
+        "shortText": "Wiring the outbox relay",
+        "text": "Wiring the outbox relay into the hooks package."
+      },
+      "where": {
+        "benchId": "studio-mini",
+        "harness": "claude-code",
+        "hue": "teal",
+        "machine": "studio-mini",
+        "reporterName": "studio-mini"
+      }
+    },
+    {
+      "agentId": null,
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "kind": "needs_input",
+      "openedAt": "2026-11-27T09:20:00.000Z",
+      "question": null,
+      "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+      "resolvedAt": null,
+      "sessionId": "session-1",
+      "sessionSummary": null,
+      "where": null
+    },
+    {
+      "agentId": null,
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "kind": "stopped_responding",
+      "openedAt": "2026-11-27T09:10:00.000Z",
+      "question": null,
+      "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+      "resolvedAt": null,
+      "sessionId": "session-1234567890",
+      "sessionSummary": {
+        "shortText": "Wiring the outbox relay",
+        "text": "Wiring the outbox relay into the hooks package."
+      },
+      "where": {
+        "benchId": "studio-mini",
+        "harness": "claude-code",
+        "hue": "teal",
+        "machine": "studio-mini",
+        "reporterName": "studio-mini"
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000001",
+      "kind": "major_break",
+      "openedAt": "2026-11-27T08:55:00.000Z",
+      "resolvedAt": null,
+      "workflow": {
+        "branch": "main",
+        "name": "Deploy to staging",
+        "repository": "acme/lps-api",
+        "runNumber": 41,
+        "runUrl": "https://github.com/acme/lps-api/actions/runs/41"
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "kind": "mention",
+      "mention": {
+        "author": "Grace Example",
+        "excerpt": "Could you review the cart change before Friday?",
+        "externalId": "IC_kwDOExample1",
+        "provider": "github",
+        "subject": "acme-widgets/storefront#3 Fix the cart",
+        "urgency": 3,
+        "url": "https://github.com/acme-widgets/storefront/issues/3#issuecomment-1"
+      },
+      "openedAt": "2026-11-27T03:45:00.000-05:00",
+      "resolvedAt": null
+    },
+    {
+      "agentName": "layout-bot",
+      "artifactId": "f0000000-0000-4000-8000-000000000001",
+      "id": "b0000000-0000-4000-8000-000000000003",
+      "kind": "artifact_to_look_at",
+      "openedAt": "2026-11-27T08:30:00.000Z",
+      "resolvedAt": null,
+      "thumbnailUrl": "https://thumbnails.example.test/t/card.png",
+      "title": "Benches layout"
+    }
+  ]
+}

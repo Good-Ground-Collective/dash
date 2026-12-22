@@ -1,0 +1,109 @@
+{
+  "agentId": "hooks-builder",
+  "asks": [
+    {
+      "actions": [
+        {
+          "label": "Open thread on #1085",
+          "url": "https://github.com/acme/lps-api/issues/1085"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000001",
+          "history": [
+            {
+              "variants": [{ "key": "A", "label": "Dense table" }],
+              "version": 2,
+              "versionId": "e0000000-0000-4000-8000-000000000002"
+            },
+            {
+              "variants": [
+                {
+                  "description": "Rows by bench",
+                  "key": "A",
+                  "label": "Dense table"
+                },
+                { "key": "B", "label": "Grouped by bench" }
+              ],
+              "version": 3,
+              "versionId": "e0000000-0000-4000-8000-000000000003"
+            }
+          ],
+          "kind": "html",
+          "openComments": 2,
+          "title": "Benches layout",
+          "variants": [
+            {
+              "description": "Rows by bench",
+              "key": "A",
+              "label": "Dense table",
+              "thumbnails": {
+                "compact": "https://thumbnails.example.test/t/A-compact.png",
+                "wide": "https://thumbnails.example.test/t/A-wide.png"
+              }
+            },
+            { "key": "B", "label": "Grouped by bench", "thumbnails": {} }
+          ],
+          "version": 3,
+          "versionId": "e0000000-0000-4000-8000-000000000003",
+          "versions": 3,
+          "widths": ["compact", "wide"]
+        }
+      ],
+      "blocking": true,
+      "context": "I mocked up two layouts and need to know which to keep.",
+      "openedAt": "2026-11-27T09:50:00.000Z",
+      "questionId": "c0000000-0000-4000-8000-000000000003",
+      "questions": [
+        {
+          "header": "Layouts",
+          "multiSelect": true,
+          "options": [
+            {
+              "label": "Dense table",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000001",
+                "key": "A"
+              }
+            },
+            {
+              "label": "Grouped by bench",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000001",
+                "key": "B"
+              }
+            },
+            { "label": "Neither" }
+          ],
+          "question": "Which layouts should I build?",
+          "recommended": "Dense table"
+        },
+        {
+          "header": "Colors",
+          "multiSelect": false,
+          "options": [{ "label": "Light" }, { "label": "Dark" }],
+          "question": "Which color scheme?"
+        }
+      ]
+    }
+  ],
+  "id": "a0000000-0000-4000-8000-000000000003",
+  "kind": "needs_input",
+  "openedAt": "2026-11-27T09:50:00.000Z",
+  "question": { "text": "Which layouts should I build?" },
+  "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+  "resolvedAt": null,
+  "sessionId": "session-1234567890",
+  "sessionSummary": {
+    "shortText": "Wiring the outbox relay",
+    "text": "Wiring the outbox relay into the hooks package."
+  },
+  "where": {
+    "benchId": "studio-mini",
+    "harness": "claude-code",
+    "hue": "teal",
+    "machine": "studio-mini",
+    "reporterName": "studio-mini"
+  }
+}
