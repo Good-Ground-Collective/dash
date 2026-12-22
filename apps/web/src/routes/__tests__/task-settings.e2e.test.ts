@@ -98,3 +98,35 @@ test('None clears the default bench', async () => {
   await expect(page.getByRole('radio', { name: 'None' })).toBeChecked();
   expect(await TaskSettings.defaultBench()).toBeNull();
 });
+
+test('saving twice keeps the chosen bench selected', async () => {
+  await page.goto('/settings/tasks');
+
+  await TaskSettings.bench('Attic').check();
+  await TaskSettings.save();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await TaskSettings.save();
+
+  await expect(page.getByRole('status')).toHaveText('Saved');
+  await expect(TaskSettings.bench('Attic')).toBeChecked();
+  expect(await TaskSettings.defaultBench()).toBe(attic);
+});
+
+test('Saved goes away once another bench is chosen', async () => {
+  await page.goto('/settings/tasks');
+
+  await TaskSettings.bench('Attic').check();
+  await TaskSettings.save();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  await TaskSettings.bench('Studio Mac').check();
+
+  await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('a bench not paired for tasks cannot be chosen as the default', async () => {
+  await page.goto('/settings/tasks');
+
+  await expect(TaskSettings.bench('Old Linux')).toBeDisabled();
+  await expect(TaskSettings.bench('Attic')).toBeEnabled();
+});

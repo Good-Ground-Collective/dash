@@ -1,5 +1,5 @@
 import { isActionFailure } from '@sveltejs/kit';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { jsonTextSchema } from '#lib/api/mission-control-endpoint.ts';
 import { MissionControlTaskSettingsAction } from '#lib/server/tasks/task-settings-action.ts';
 
@@ -48,10 +48,6 @@ class Post {
   }
 }
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe('MissionControlTaskSettingsAction.save', () => {
   it('puts the chosen bench as the default', async () => {
     const post = new Post({ defaultBenchId: attic });
@@ -90,9 +86,10 @@ describe('MissionControlTaskSettingsAction.save', () => {
     expect(isActionFailure(reply)).toBe(true);
     expect(reply).toMatchObject({ status: 400 });
   });
+});
 
+describe('MissionControlTaskSettingsAction.save refusals', () => {
   it('says the bench is gone when it is not theirs', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const post = new Post({
       defaultBenchId: attic,
       status: 404,
@@ -109,6 +106,27 @@ describe('MissionControlTaskSettingsAction.save', () => {
           defaultBenchId: attic,
           message:
             'That bench is gone, or isn’t yours. Reload to see the latest.',
+        },
+      },
+    });
+  });
+
+  it('says to pair again when the bench is not paired for tasks', async () => {
+    const post = new Post({
+      defaultBenchId: attic,
+      status: 422,
+      code: 'TASK_BENCH_NOT_PAIRED',
+    });
+
+    const reply = await post.run();
+
+    expect(isActionFailure(reply)).toBe(true);
+    expect(reply).toMatchObject({
+      status: 422,
+      data: {
+        taskSettings: {
+          defaultBenchId: attic,
+          message: 'Pair again to allow tasks',
         },
       },
     });

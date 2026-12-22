@@ -40,7 +40,7 @@ export interface StubTaskSeed {
   tasks: StubTask[];
 }
 
-/** The threads the stub starts with, oldest task first inside each thread. */
+/** The threads the stub starts with, oldest task first inside each thread, and a task newly queued in one. */
 export class StubTaskThreads {
   /** A task just queued to a bench at `queuedAt`, in a thread. */
   static queued(props: {

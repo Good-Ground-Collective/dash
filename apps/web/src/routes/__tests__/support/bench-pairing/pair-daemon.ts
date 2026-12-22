@@ -9,7 +9,7 @@ import {
 } from './pair-wire.ts';
 
 /** A bench's daemon, as far as pairing goes: it asks for a code, and collects its key from Mission Control, never through the page. */
-export class Daemon {
+export class PairDaemon {
   readonly deviceCode: string;
   readonly userCode: string;
   private readonly page: Page;
@@ -57,14 +57,14 @@ export class Daemon {
   static async ask(props: {
     page: Page;
     missionControl: string;
-  }): Promise<Daemon> {
+  }): Promise<PairDaemon> {
     const { page, missionControl } = props;
     const response = await page.request.post(
       `${missionControl}/api/auth/device/code`,
       { data: codeRequestWireSchema.parse({ clientId: 'dash-bench-daemon' }) },
     );
     const issued = issuedCodeSchema.parse(await response.json());
-    return new Daemon({
+    return new PairDaemon({
       page,
       missionControl,
       deviceCode: issued.deviceCode,

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { z } from 'zod';
 
-import { Daemon } from './support/bench-pairing/pair-daemon.ts';
+import { PairDaemon } from './support/bench-pairing/pair-daemon.ts';
 import {
   projectSettingsSchema,
   recordedSchema,
@@ -13,8 +13,8 @@ let page: Page;
 let missionControl = '';
 
 class PairPage {
-  static daemon(): Promise<Daemon> {
-    return Daemon.ask({ page, missionControl });
+  static daemon(): Promise<PairDaemon> {
+    return PairDaemon.ask({ page, missionControl });
   }
 
   static async enterCode(code: string): Promise<void> {
@@ -309,8 +309,8 @@ test('at 390 px the pairing steps fit without sideways scrolling and have 44 px 
   await PairPage.expectFitsPhone();
   await PairPage.expectTapTargets([
     page.getByLabel('Bench ID'),
-    page.locator('label.harness').first(),
-    page.locator('label.harness').last(),
+    page.locator('label', { has: PairPage.harnessUpdates() }),
+    page.locator('label', { has: PairPage.tasks() }),
     page.getByRole('button', { name: 'Approve' }),
     page.getByRole('button', { name: 'Deny' }),
   ]);

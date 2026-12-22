@@ -44,8 +44,8 @@ const threadPath =
  * one whose done task has no answer document yet, and an open one queued on Attic, which is
  * offline. The default bench is Studio Mac. Controls: `POST /api/tasks/__stub/advance-latest?state=`
  * moves the newest task to a state and publishes `task.updated` and `task.thread-updated`,
- * `POST /api/tasks/__stub/default-bench?benchId=` sets the default bench (none without a value), `PUT /api/tasks/settings` saves it with the same 404 for a bench that isn't theirs,
- * and `GET /api/tasks/__stub/created` counts the tasks started through `POST /api/tasks`.
+ * `POST /api/tasks/__stub/default-bench?benchId=` sets the default bench (none without a value), `PUT /api/tasks/settings` saves it
+ * with the same 404 (not theirs) and 422 `TASK_BENCH_NOT_PAIRED`, and `GET /api/tasks/__stub/created` counts the tasks started through `POST /api/tasks`.
  */
 export class TasksStub {
   private readonly publish: (frame: { type: string; data: object }) => void;
@@ -134,11 +134,12 @@ export class TasksStub {
     const parsed = settingsBodySchema.safeParse(JSON.parse(body || '{}'));
     if (!parsed.success) return { status: 400, body: { code: 'VALIDATION' } };
     const { defaultBenchId } = parsed.data;
-    const known = this.benches.some(
-      ({ benchId }) => benchId === defaultBenchId,
-    );
-    if (defaultBenchId !== null && !known) {
+    const bench = this.benches.find((one) => one.benchId === defaultBenchId);
+    if (defaultBenchId !== null && bench === undefined) {
       return { status: 404, body: { code: 'BENCH_NOT_FOUND' } };
+    }
+    if (bench?.allowed === false) {
+      return { status: 422, body: { code: 'TASK_BENCH_NOT_PAIRED' } };
     }
     this.defaultBenchId = defaultBenchId;
     return { status: 200, body: { defaultBenchId } };

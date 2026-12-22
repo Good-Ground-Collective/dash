@@ -13,6 +13,7 @@
   } from '#lib/bench-pairing/bench-pairing-flow.ts';
   import { benchPairingWording as wording } from '#lib/bench-pairing/bench-pairing-wording.ts';
   import AuthCard from '#lib/auth-ui/AuthCard.svelte';
+  import PermissionCheckbox from '#lib/bench-pairing-ui/PermissionCheckbox.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -70,15 +71,7 @@
     else card?.focusTitle();
   };
 
-  const choice = (): {
-    benchId: string;
-    harnessUpdate: boolean;
-    tasks: boolean;
-  } => ({
-    benchId,
-    harnessUpdate,
-    tasks,
-  });
+  const choice = () => ({ benchId, harnessUpdate, tasks });
 
   const startOver = (): void => {
     typedCode = '';
@@ -174,42 +167,19 @@
         <p class="auth-notice" role="status">{consequence}</p>
       {/if}
 
-      <label class="harness">
-        <input
-          type="checkbox"
-          bind:checked={harnessUpdate}
-          disabled={current.step === 'reauth'}
-        />
-        <span>
-          <span class="harness-label">
-            Let Dash update harnesses, the bench daemon and Claude Code plugins
-            on this bench
-          </span>
-          <span class="hint">
-            Dash may run an update from the bench’s fixed list: a harness’s own
-            update, the bench daemon’s update and restart, and the Claude Code
-            plugin updates. Leave this off unless you want that.
-          </span>
-        </span>
-      </label>
+      <PermissionCheckbox
+        bind:checked={harnessUpdate}
+        disabled={current.step === 'reauth'}
+        label="Let Dash update harnesses, the bench daemon and Claude Code plugins on this bench"
+        explanation="Dash may run an update from the bench’s fixed list: a harness’s own update, the bench daemon’s update and restart, and the Claude Code plugin updates. Leave this off unless you want that."
+      />
 
-      <label class="harness">
-        <input
-          type="checkbox"
-          bind:checked={tasks}
-          disabled={current.step === 'reauth'}
-        />
-        <span>
-          <span class="harness-label">
-            Let Dash run research tasks on this bench
-          </span>
-          <span class="hint">
-            A task is a full agent with a shell on this bench: it can read and
-            change files and run commands there, with this machine’s settings,
-            plugins and logins. Leave this off unless you want that.
-          </span>
-        </span>
-      </label>
+      <PermissionCheckbox
+        bind:checked={tasks}
+        disabled={current.step === 'reauth'}
+        label="Let Dash run research tasks on this bench"
+        explanation="A task is a full agent with a shell on this bench: it can read and change files and run commands there, with this machine’s settings, plugins and logins. Leave this off unless you want that."
+      />
 
       {#if current.step === 'reauth'}
         <div class="auth-notice" role="alert">
@@ -309,35 +279,6 @@
   .hint {
     font-size: var(--font-size-xs);
     color: var(--ink-muted);
-  }
-
-  .harness {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    min-height: var(--touch-target);
-    padding: var(--space-3);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-control);
-    cursor: pointer;
-  }
-
-  .harness input {
-    flex: none;
-    width: 1.25rem;
-    height: 1.25rem;
-    margin-top: var(--border-hairline);
-    accent-color: var(--ink);
-  }
-
-  .harness > span {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-
-  .harness-label {
-    font-weight: var(--font-weight-medium);
   }
 
   .actions {

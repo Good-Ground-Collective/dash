@@ -1,6 +1,6 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
-  import { enhance } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import BenchReadiness from '#lib/tasks-ui/BenchReadiness.svelte';
   import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
 
@@ -17,9 +17,26 @@
   } = $props();
 
   const current = $derived(choices.defaultBenchId ?? '');
+  /** Whether the selection moved since the last result, which makes that result stale. */
+  let changed = $state(false);
+
+  const submitted: SubmitFunction =
+    () =>
+    async ({ update }) => {
+      await update({ reset: false });
+      changed = false;
+    };
 </script>
 
-<form class="auth-form" method="POST" action="?/save" use:enhance>
+<form
+  class="auth-form"
+  method="POST"
+  action="?/save"
+  use:enhance={submitted}
+  onchange={() => {
+    changed = true;
+  }}
+>
   <fieldset>
     <legend>Default bench</legend>
 
@@ -40,6 +57,7 @@
           name="defaultBenchId"
           value={bench.benchId}
           checked={current === bench.benchId}
+          disabled={!bench.allowed && current !== bench.benchId}
         />
         <span class="body">
           <span class="name">{bench.name}</span>
@@ -49,9 +67,9 @@
     {/each}
   </fieldset>
 
-  {#if message !== null}
+  {#if !changed && message !== null}
     <p class="auth-error" role="alert">{message}</p>
-  {:else if saved}
+  {:else if !changed && saved}
     <p class="saved" role="status">Saved</p>
   {/if}
 
