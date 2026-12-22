@@ -15,6 +15,8 @@ nonisolated enum DashClientError: Error, Equatable {
         let message: String?
         /// Seconds to wait, from a 429's `Retry-After`.
         let retryAfterSeconds: Int?
+        /// The whole body of a 409, for a caller that reads what else the conflict says.
+        let conflictBody: Data?
     }
 
     /// Mission Control's error code, when it sent one.
@@ -56,7 +58,8 @@ nonisolated enum DashClientError: Error, Equatable {
                 status: response.statusCode,
                 code: payload?.code,
                 message: payload?.message,
-                retryAfterSeconds: retryAfter
+                retryAfterSeconds: retryAfter,
+                conflictBody: response.statusCode == 409 ? body : nil
             )
         )
     }

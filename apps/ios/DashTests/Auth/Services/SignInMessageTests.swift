@@ -31,14 +31,14 @@ struct SignInMessageTests {
     ])
     func rateLimitMessageNamesTheWaitWhenTheServerDoes(retryAfterSeconds: Int?, message: String) {
         let error = DashClientError.server(
-            .init(status: 429, code: nil, message: nil, retryAfterSeconds: retryAfterSeconds)
+            .init(status: 429, code: nil, message: nil, retryAfterSeconds: retryAfterSeconds, conflictBody: nil)
         )
         #expect(SignIn.message(for: error) == message)
     }
 
     @Test func originRejectionGetsAGenericMessage() {
         let error = DashClientError.server(
-            .init(status: 403, code: "INVALID_ORIGIN", message: nil, retryAfterSeconds: nil)
+            .init(status: 403, code: "INVALID_ORIGIN", message: nil, retryAfterSeconds: nil, conflictBody: nil)
         )
         #expect(SignIn.message(for: error) == "Sign-in didn't work. Try again.")
     }

@@ -34,14 +34,22 @@ struct AppRootView: View {
     }
 }
 
+/// Home and Settings. The inbox is read again each time the app comes to the foreground.
 private struct SignedInView: View {
     let client: DashClient
 
+    @State private var inbox: InboxModel
     @State private var showsSettings = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(client: DashClient) {
+        self.client = client
+        _inbox = State(initialValue: InboxModel(client: client))
+    }
 
     var body: some View {
         NavigationStack {
-            HomeView()
+            HomeView(inbox: inbox)
                 .toolbar {
                     Button("Settings", systemImage: "gearshape") {
                         showsSettings = true
@@ -52,6 +60,11 @@ private struct SignedInView: View {
                         SettingsView(client: client)
                     }
                 }
+        }
+        .task(id: scenePhase) {
+            if scenePhase == .active {
+                await inbox.refresh()
+            }
         }
     }
 }
