@@ -3,7 +3,7 @@
  * wins, in the origin's casing when the origin names the same repository; with no tracker it is
  * the `origin` repository of the directory the mission runs in.
  */
-export class MissionFilingRepository {
+export class TrackerRepositoryPreference {
   static preferTracker(props: {
     tracker: string | undefined;
     origin: string | undefined;

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { MissionFilingRepository } from '#src/services/running-mission/mission-filing-repository.js';
+import { TrackerRepositoryPreference } from '#src/services/running-mission/tracker-repository-preference.js';
 
-describe('MissionFilingRepository.preferTracker', () => {
+describe('TrackerRepositoryPreference.preferTracker', () => {
   it('prefers the tracker over a different origin', () => {
     expect(
-      MissionFilingRepository.preferTracker({
+      TrackerRepositoryPreference.preferTracker({
         tracker: 'Acme/tracker',
         origin: 'Acme/clone',
       }),
@@ -14,7 +14,7 @@ describe('MissionFilingRepository.preferTracker', () => {
 
   it('keeps the origin casing when both name the same repository', () => {
     expect(
-      MissionFilingRepository.preferTracker({
+      TrackerRepositoryPreference.preferTracker({
         tracker: 'acme/repo',
         origin: 'Acme/Repo',
       }),
@@ -23,7 +23,7 @@ describe('MissionFilingRepository.preferTracker', () => {
 
   it('uses the origin when there is no tracker', () => {
     expect(
-      MissionFilingRepository.preferTracker({
+      TrackerRepositoryPreference.preferTracker({
         tracker: undefined,
         origin: 'Acme/clone',
       }),
@@ -32,7 +32,7 @@ describe('MissionFilingRepository.preferTracker', () => {
 
   it('uses the tracker when there is no origin', () => {
     expect(
-      MissionFilingRepository.preferTracker({
+      TrackerRepositoryPreference.preferTracker({
         tracker: 'Acme/tracker',
         origin: undefined,
       }),
@@ -41,7 +41,7 @@ describe('MissionFilingRepository.preferTracker', () => {
 
   it('names nothing when neither is known', () => {
     expect(
-      MissionFilingRepository.preferTracker({
+      TrackerRepositoryPreference.preferTracker({
         tracker: undefined,
         origin: undefined,
       }),
