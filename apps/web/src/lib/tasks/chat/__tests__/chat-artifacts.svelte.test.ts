@@ -4,9 +4,13 @@ import type {
   ArtifactLibraryItem,
 } from '#lib/api/artifacts/artifact-library-contracts.ts';
 import type { ArtifactLibraryReads } from '#lib/api/artifacts/http-artifact-library.ts';
+import { ChatHandStream } from '#lib/tasks/chat/__tests__/support/chat-hand-stream.ts';
 import { ChatArtifactsSvelte } from '#lib/tasks/chat/chat-artifacts.svelte.ts';
+import { TaskChatLiveEvents } from '#lib/tasks/chat/task-chat-live-events.ts';
 
 const taskId = 'f0000000-0000-4000-8000-000000000001';
+const otherTaskId = 'f0000000-0000-4000-8000-000000000002';
+const threadId = 'f0000000-0000-4000-8000-000000000003';
 const questionId = 'c0000000-0000-4000-8000-000000000032';
 
 class Items {
@@ -162,5 +166,23 @@ describe('ChatArtifactsSvelte, as questions open and close', () => {
     await older;
 
     expect(artifacts.cards[0]?.questionId).toBeNull();
+  });
+});
+
+describe('ChatArtifactsSvelte, following the chat’s stream', () => {
+  it('reads for a line stored in its own chat, not in another, and whenever the stream opens', () => {
+    const library = new FakeLibrary();
+    const stream = new ChatHandStream();
+    new ChatArtifactsSvelte({ taskId, library }).follow(stream);
+    const { name } = TaskChatLiveEvents.TRANSCRIPT_UPDATED;
+
+    stream.publish(name, { taskId: otherTaskId, threadId, seq: 1 });
+    expect(library.asked).toEqual([]);
+
+    stream.publish(name, { taskId, threadId, seq: 2 });
+    expect(library.asked).toEqual([taskId]);
+
+    stream.open(false);
+    expect(library.asked).toEqual([taskId, taskId]);
   });
 });

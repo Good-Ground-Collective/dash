@@ -23,7 +23,7 @@ export type ChatArtifactsSvelteProps = z.input<
 const cardsMax = 8;
 
 /**
- * The artifacts the chat's own agent published, as cards, newest first. Mission Control narrows the library to the chat's agent session, so no other agent's artifacts show. Cards are read when the stream opens, whenever a line is stored, which is when an agent that has just published says so, and whenever the chat's open questions change. A question opens and closes on an artifact that is already published, so which question shows each one is read again every time. Read the properties inside a reactive scope.
+ * The artifacts the chat's own agent published, as cards, newest first. Mission Control narrows the library to the chat's agent session, so no other agent's artifacts show. Cards are read when the stream opens, whenever a line is stored in this chat, which is when an agent that has just published says so, and whenever the chat's open questions change. A question opens and closes on an artifact that is already published, so which question shows each one is read again every time. Read the properties inside a reactive scope.
  */
 export class ChatArtifactsSvelte {
   private readonly taskId: string;
@@ -43,11 +43,13 @@ export class ChatArtifactsSvelte {
     return this.shown;
   }
 
-  /** Follows the chat's stored lines, and reads whenever the stream opens. Returns the function that stops following. */
+  /** Follows this chat's stored lines, and reads whenever the stream opens. Returns the function that stops following. */
   follow(stream: LiveEventStream): () => void {
     return stream.subscribe({
       definition: TaskChatLiveEvents.TRANSCRIPT_UPDATED,
-      onEvent: () => void this.refresh(),
+      onEvent: ({ taskId }) => {
+        if (taskId === this.taskId) void this.refresh();
+      },
       onOpen: () => void this.refresh(),
     });
   }

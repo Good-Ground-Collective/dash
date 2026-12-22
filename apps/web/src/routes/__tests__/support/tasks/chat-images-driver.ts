@@ -32,6 +32,18 @@ export class ChatImagesDriver {
     this.briefing = valid.briefing;
   }
 
+  /** Every stub as a signed-in person first finds it, with a few artifacts in the library, on a desktop window. */
+  async signedInAtDesktop(): Promise<void> {
+    await this.page.setViewportSize({ width: 1280, height: 900 });
+    for (const path of [
+      'auth/__stub/reset',
+      'auth/__stub/sign-in',
+      'artifacts/__stub/library?name=few',
+    ]) {
+      await this.page.request.post(`${this.missionControl}/api/${path}`);
+    }
+  }
+
   picker(): Locator {
     return this.page.locator('[data-part="chat-attach"] input[type="file"]');
   }
@@ -48,19 +60,18 @@ export class ChatImagesDriver {
     return this.page.getByRole('button', { name: 'Send', exact: true });
   }
 
-  /** Pastes a PNG into the message box, with `text` beside it on the clipboard when given. Answers whether the box was left to paste the text itself. */
+  /** Pastes a file into the message box, a PNG unless `type` says otherwise, with `text` beside it on the clipboard when given. Answers whether the box was left to paste the text itself. */
   async paste(props: {
     name: string;
     bytes: Buffer;
     text?: string;
+    type?: string;
   }): Promise<boolean> {
     return this.page.getByLabel('Message').evaluate(
-      (box, { name, bytes, text }) => {
+      (box, { name, bytes, text, type }) => {
         const data = new DataTransfer();
         if (text !== null) data.setData('text/plain', text);
-        data.items.add(
-          new File([new Uint8Array(bytes)], name, { type: 'image/png' }),
-        );
+        data.items.add(new File([new Uint8Array(bytes)], name, { type }));
         return box.dispatchEvent(
           new ClipboardEvent('paste', {
             clipboardData: data,
@@ -69,7 +80,12 @@ export class ChatImagesDriver {
           }),
         );
       },
-      { name: props.name, bytes: [...props.bytes], text: props.text ?? null },
+      {
+        name: props.name,
+        bytes: [...props.bytes],
+        text: props.text ?? null,
+        type: props.type ?? 'image/png',
+      },
     );
   }
 

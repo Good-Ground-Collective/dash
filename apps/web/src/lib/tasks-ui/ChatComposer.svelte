@@ -4,7 +4,7 @@
   import { ChatAttachmentsSvelte } from '#lib/tasks/chat/chat-attachments.svelte.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
-  /** The box the owner writes to the agent in. Send clears it at once and the message shows in the chat; a message that is refused comes back into the box with the reason beside it, so nothing typed is lost. When Mission Control can take images, up to 4 can be picked or pasted, each shown as a preview that can be taken off, and they go with the message; Send waits while images are on their way, so none goes twice. */
+  /** The box the owner writes to the agent in. Send clears it at once and the message shows in the chat; a message that is refused comes back into the box with the reason beside it, above anything written since, so nothing typed is lost. When Mission Control can take images, up to 4 can be picked or pasted, each shown as a preview that can be taken off, and they go with the message; Send waits while images are on their way, so none goes twice. */
   let {
     chat,
     placeholder,
@@ -29,12 +29,10 @@
 
   function paste(event: ClipboardEvent): void {
     if (!imagesAvailable) return;
-    const images = Array.from(event.clipboardData?.files ?? []).filter((file) =>
-      file.type.startsWith('image/'),
-    );
-    if (images.length === 0) return;
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (files.length === 0) return;
     if (!event.clipboardData?.getData('text/plain')) event.preventDefault();
-    attachments.add(images);
+    attachments.add(files);
   }
 
   async function send(event: SubmitEvent): Promise<void> {
@@ -50,7 +48,7 @@
     );
     sendingImages = false;
     if (sent) attachments.removeSent(images);
-    else if (text === '') text = message;
+    else text = text.trim() === '' ? message : `${message}\n${text}`;
   }
 </script>
 
