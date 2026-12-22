@@ -48,6 +48,20 @@ export class SdkFixtures {
     return message as SDKMessage;
   }
 
+  rateLimit(info: {
+    status: string;
+    utilization?: number;
+    resetsAt?: number;
+  }): SDKMessage {
+    const message = {
+      type: 'rate_limit_event',
+      rate_limit_info: info,
+      session_id: 'session-1',
+    };
+    // SAFETY: a fixture carrying only the fields the runner reads
+    return message as SDKMessage;
+  }
+
   textDelta(props: { text: string; parentToolUseId?: string }): SDKMessage {
     const message = {
       type: 'stream_event',
@@ -69,9 +83,11 @@ export class SdkFixtures {
       | { type: 'tool_use'; id: string; name: string; input: unknown }
     )[];
     parentToolUseId?: string;
+    error?: string;
   }): SDKMessage {
     const message = {
       type: 'assistant',
+      error: props.error,
       parent_tool_use_id: props.parentToolUseId ?? null,
       session_id: 'session-1',
       message: { role: 'assistant', content: props.content },

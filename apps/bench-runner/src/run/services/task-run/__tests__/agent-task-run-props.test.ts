@@ -12,7 +12,12 @@ describe('AgentTaskRun construction', () => {
       writer: { write: () => undefined, diagnostic: () => undefined },
       query: query.query,
       versionCheck: { assertSupported: () => Promise.resolve() },
-      translator: { session: () => null, summary: () => null },
+      translator: {
+        session: () => null,
+        rateLimit: () => null,
+        failure: () => null,
+        summary: () => null,
+      },
       taskPrompt: {
         prompt: () => '',
         instructions: () => '',

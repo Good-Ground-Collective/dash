@@ -1,0 +1,27 @@
+import { z } from 'zod';
+
+import { rateLimitStatusSchema } from '#src/protocol/contracts/rate-limit-line.schema.ts';
+
+const latestEpochSeconds = 8_640_000_000_000;
+
+/**
+ * The SDK's `rate_limit_info` as a rate-limit reading. A status Dash does not know makes the whole
+ * reading unusable; an unreadable `utilization` or `resetsAt` only leaves that field out.
+ * `resetsAt` arrives as epoch seconds.
+ */
+export const rateLimitReadingSchema = z.object({
+  status: rateLimitStatusSchema,
+  utilization: z
+    .number()
+    .nonnegative()
+    .transform((share) => Math.min(share, 1))
+    .optional()
+    .catch(undefined),
+  resetsAt: z
+    .number()
+    .nonnegative()
+    .max(latestEpochSeconds)
+    .transform((seconds) => new Date(seconds * 1000).toISOString())
+    .optional()
+    .catch(undefined),
+});

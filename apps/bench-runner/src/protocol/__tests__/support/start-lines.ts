@@ -6,7 +6,12 @@ export const fixedNow = '2026-01-01T00:00:00.000Z';
 export type StartOverrides = Partial<
   Record<
     keyof StartLine,
-    string | number | StartLine['earlier'] | StartLine['links'] | undefined
+    | string
+    | number
+    | StartLine['earlier']
+    | StartLine['links']
+    | StartLine['agent']
+    | undefined
   >
 >;
 

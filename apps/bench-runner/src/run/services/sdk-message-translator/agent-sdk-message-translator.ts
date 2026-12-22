@@ -1,7 +1,10 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 
+import type { RateLimitLine } from '#src/protocol/contracts/rate-limit-line.schema.ts';
 import type { SessionLine } from '#src/protocol/contracts/session-line.schema.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
+import type { FailedWork } from '#src/run/definitions/work-outcome/work-outcome.ts';
+import { rateLimitReadingSchema } from '#src/run/services/sdk-message-translator/rate-limit-reading.schema.ts';
 import type { SdkMessageTranslator } from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
 
 export class AgentSdkMessageTranslator implements SdkMessageTranslator {
@@ -17,6 +20,34 @@ export class AgentSdkMessageTranslator implements SdkMessageTranslator {
         plugin: error.plugin,
         message: error.message,
       })),
+    };
+  }
+
+  rateLimit(message: SDKMessage): RateLimitLine | null {
+    if (message.type !== 'rate_limit_event') {
+      return null;
+    }
+    const reading = rateLimitReadingSchema.safeParse(message.rate_limit_info);
+    return reading.success
+      ? {
+          type: 'rate_limit',
+          ...reading.data,
+          observedAt: new Date().toISOString(),
+        }
+      : null;
+  }
+
+  failure(message: SDKMessage): FailedWork | null {
+    if (
+      message.type !== 'assistant' ||
+      message.error !== 'authentication_failed'
+    ) {
+      return null;
+    }
+    return {
+      kind: 'failed',
+      failureCode: 'claude_auth_failed',
+      errors: ['Claude refused the token of this run'],
     };
   }
 
