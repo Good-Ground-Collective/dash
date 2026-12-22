@@ -62,11 +62,17 @@ type TaskUpdateV1PayloadRateLimit struct {
 	// When the run saw this reading.
 	ObservedAt time.Time `json:"observedAt"`
 
+	// Names the limit the reading measures. Absent: the limit was not named. Open: a
+	// known value such as `five_hour` or `seven_day`, or a newer one.
+	RateLimitType *string `json:"rateLimitType,omitempty,omitzero"`
+
 	// When the limit resets.
 	ResetsAt *time.Time `json:"resetsAt,omitempty,omitzero"`
 
 	// Whether Claude is still taking requests on the token. `rejected` leaves no
-	// headroom until `resetsAt`.
+	// headroom until `resetsAt`. Without `resetsAt`, a reader treats the token as
+	// rejected until a later reading says otherwise, and may still try the token to
+	// get one.
 	Status TaskUpdateV1PayloadRateLimitStatus `json:"status"`
 
 	// The share of the limit already used, from 0 to 1.
@@ -124,6 +130,12 @@ func (j *TaskUpdateV1PayloadRateLimit) UnmarshalJSON(value []byte) error {
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
+	}
+	if plain.RateLimitType != nil && utf8.RuneCountInString(string(*plain.RateLimitType)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "rateLimitType", 1)
+	}
+	if plain.RateLimitType != nil && utf8.RuneCountInString(string(*plain.RateLimitType)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "rateLimitType", 64)
 	}
 	if plain.Utilization != nil && 1 < *plain.Utilization {
 		return fmt.Errorf("field %s: must be <= %v", "utilization", 1)

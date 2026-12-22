@@ -184,6 +184,8 @@ export {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskOutcomes,
+  knownTaskRateLimitStatuses,
+  knownTaskRateLimitTypes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,
@@ -191,7 +193,6 @@ export {
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
-  taskRateLimitStatuses,
   taskSummaryMax,
 } from '#src/messages/task/task-vocabulary.js';
 export { messageRegistry, type RegisteredMessage } from '#src/registry.js';

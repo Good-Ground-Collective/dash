@@ -10,10 +10,12 @@ import {
 import {
   knownTaskFailureCodes,
   knownTaskKinds,
+  knownTaskRateLimitTypes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
+  taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
   taskSummaryMax,
@@ -87,6 +89,16 @@ class TaskMessages {
 
   static permissionWait(permissionWaitSeconds: number) {
     return { limits: { maxRunSeconds: 1800, permissionWaitSeconds } };
+  }
+
+  static rateLimit(reading: Payload) {
+    return TaskMessages.update({
+      rateLimit: {
+        status: 'allowed',
+        observedAt: '2026-12-20T09:30:00Z',
+        ...reading,
+      },
+    });
   }
 
   static turn(answer: string) {
@@ -205,6 +217,36 @@ describe('task.update', () => {
 
   it('fails to parse a negative seq, in Zod and in the JSON Schema', () => {
     const message = TaskMessages.update({ seq: -1 });
+
+    expect(taskUpdate.schema.safeParse(message).success).toBe(false);
+    expect(validateUpdate(message)).toBe(false);
+  });
+
+  it.each([0, 1])(
+    'parses a rate-limit utilization of exactly %s',
+    (utilization) => {
+      const message = TaskMessages.rateLimit({ utilization });
+
+      expect(taskUpdate.schema.safeParse(message).success).toBe(true);
+      expect(validateUpdate(message)).toBe(true);
+    },
+  );
+
+  it.each([...knownTaskRateLimitTypes, 'thirty_day'])(
+    'parses the rate-limit type %s, known or not',
+    (rateLimitType) => {
+      const message = TaskMessages.rateLimit({ rateLimitType });
+
+      expect(taskUpdate.schema.safeParse(message).success).toBe(true);
+      expect(validateUpdate(message)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['an empty', ''],
+    ['a 65 character', 't'.repeat(taskOpenStringMax + 1)],
+  ])('fails to parse %s rate-limit type', (_name, rateLimitType) => {
+    const message = TaskMessages.rateLimit({ rateLimitType });
 
     expect(taskUpdate.schema.safeParse(message).success).toBe(false);
     expect(validateUpdate(message)).toBe(false);

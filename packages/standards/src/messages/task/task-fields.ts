@@ -6,6 +6,8 @@ import {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskOutcomes,
+  knownTaskRateLimitStatuses,
+  knownTaskRateLimitTypes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,
@@ -13,7 +15,6 @@ import {
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
-  taskRateLimitStatuses,
   taskSummaryMax,
 } from '#src/messages/task/task-vocabulary.js';
 
@@ -74,9 +75,9 @@ const failure = z.object({
 
 const rateLimit = z.object({
   status: z
-    .enum(taskRateLimitStatuses)
+    .enum(knownTaskRateLimitStatuses)
     .describe(
-      'Whether Claude is still taking requests on the token. `rejected` leaves no headroom until `resetsAt`.',
+      'Whether Claude is still taking requests on the token. `rejected` leaves no headroom until `resetsAt`. Without `resetsAt`, a reader treats the token as rejected until a later reading says otherwise, and may still try the token to get one.',
     ),
   utilization: z
     .number()
@@ -84,6 +85,11 @@ const rateLimit = z.object({
     .max(1)
     .optional()
     .describe('The share of the limit already used, from 0 to 1.'),
+  rateLimitType: openStringSchema(knownTaskRateLimitTypes)
+    .optional()
+    .describe(
+      'Names the limit the reading measures. Absent: the limit was not named. Open: a known value such as `five_hour` or `seven_day`, or a newer one.',
+    ),
   resetsAt: time.optional().describe('When the limit resets.'),
   observedAt: time.describe('When the run saw this reading.'),
 });
