@@ -13,10 +13,10 @@ func (d *Daemon) reportsBench() bool {
 }
 
 // newSampler builds the sampler that reports this bench to Dash as host
-// describes it, starting from
-// the config Dash just sent, and tells out what it has to say. A backlog file
-// that cannot be opened is not fatal: the daemon says so and keeps the samples
-// in memory, which only loses them if it restarts during an outage.
+// describes it, starting from the config Dash just sent, and tells out what
+// it has to say. A backlog file that cannot be opened is not fatal: the daemon
+// says so and keeps the samples in memory, which only loses them if it
+// restarts during an outage.
 func (d *Daemon) newSampler(bench pairedBench, answer dash.ConfigAnswer, host sampling.Host, out io.Writer) (*sampling.Sampler, error) {
 	client, err := dash.New(bench.settings.APIURL, d.benchHTTPClient(bench))
 	if err != nil {

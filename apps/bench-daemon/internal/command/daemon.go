@@ -170,6 +170,10 @@ type Daemon struct {
 	// tasks.
 	Tasks *tasks.Supervisor
 
+	// TasksOff says why this build runs no tasks, for the owner to read in
+	// bench.info. It is empty when Tasks is set, or when nothing needs saying.
+	TasksOff string
+
 	// RestartWait is the longest a restart for an update waits for running
 	// tasks to end. Zero means 30 minutes.
 	RestartWait time.Duration

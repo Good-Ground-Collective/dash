@@ -12,32 +12,22 @@ const (
 	messageDaemonRestarted = "the bench daemon stopped while it held this task, so the task was not finished"
 )
 
-// Sweeper is a Workspaces that remembers the folders it made, so it can clean
-// up the ones an earlier run of the daemon left behind.
-type Sweeper interface {
-	// ReleaseAll cleans up every folder left from an earlier run. A folder it
-	// could not clean up is an error, and stays remembered.
-	ReleaseAll(ctx context.Context) error
-}
-
 // sweep deals with what an earlier run of the daemon left behind, once, before
-// the first claim. Runners die with the daemon's process group, so every task
-// Dash still says this bench holds is over: each is reported as failed, never
-// run again. Then every folder the workspaces remember is removed.
+// the first claim. A runner leads a process group of its own, so it can outlive
+// a daemon that died: first every folder the workspaces remember is cleaned up,
+// which stops the runner the ledger records in it, if that process is still the
+// runner and not another that took its pid. Then every task Dash still says
+// this bench holds is over, and each is reported as failed, never run again.
 func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
+	if err := s.Workspaces.ReleaseAll(context.WithoutCancel(ctx)); err != nil {
+		s.say("could not clean up after the last run: %v", err)
+	}
+
 	for _, task := range held {
 		s.reportHeld(ctx, task)
 		if ctx.Err() != nil {
 			return
 		}
-	}
-
-	sweeper, ok := s.Workspaces.(Sweeper)
-	if !ok {
-		return
-	}
-	if err := sweeper.ReleaseAll(context.WithoutCancel(ctx)); err != nil {
-		s.say("could not clean up after the last run: %v", err)
 	}
 }
 

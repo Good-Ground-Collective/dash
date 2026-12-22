@@ -121,12 +121,6 @@ func (s *Supervisor) Clone() *Supervisor {
 	}
 }
 
-// WaitIdle waits until no task is running, for at most longest, and says
-// whether that happened. While it waits the Supervisor claims no new task.
-func (s *Supervisor) WaitIdle(ctx context.Context, longest time.Duration) bool {
-	return s.slots().WaitIdle(ctx, longest)
-}
-
 func (s *Supervisor) slots() *Busy {
 	if s.Busy != nil {
 		return s.Busy

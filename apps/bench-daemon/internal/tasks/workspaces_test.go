@@ -127,22 +127,3 @@ func TestSupervisorReportsNoCloneForALinkedTaskWithoutOne(t *testing.T) {
 		t.Errorf("started %d runners, want 0", started)
 	}
 }
-
-func TestSupervisorWaitIdleWaitsForARunningTask(t *testing.T) {
-	b := newBench(t, "wait-for-cancel")
-	taskID := b.server.QueueTask("Take your time.")
-	b.start()
-	b.file("start-" + taskID + ".json")
-
-	if b.supervisor.WaitIdle(t.Context(), 20*time.Millisecond) {
-		t.Error("WaitIdle() with a task running = true, want false after the wait")
-	}
-
-	answered := make(chan bool, 1)
-	go func() { answered <- b.supervisor.WaitIdle(t.Context(), testWait) }()
-	b.server.RequestTaskCancel(taskID)
-
-	if got := <-answered; !got {
-		t.Error("WaitIdle() after the task ended = false, want true")
-	}
-}

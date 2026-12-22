@@ -205,8 +205,8 @@ func TestGitWorkspacesReleaseRemovesTheWorktreeAndItsLedgerEntry(t *testing.T) {
 	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("Stat(%s) = %v, want the folder gone", dir, err)
 	}
-	if got, want := r.worktrees(), []string{r.clone}; !cmp.Equal(got, want) {
-		t.Errorf("worktree list = %v, want %v", got, want)
+	if diff := cmp.Diff([]string{r.clone}, r.worktrees()); diff != "" {
+		t.Errorf("worktree list (-want +got):\n%s", diff)
 	}
 	if entries := ledgerEntries(t, r.root); len(entries) != 0 {
 		t.Errorf("ledger = %v, want it empty", entries)
@@ -316,8 +316,8 @@ func TestGitWorkspacesReleaseAllRemovesWhatAnEarlierRunLeft(t *testing.T) {
 			t.Errorf("Stat(%s) = %v, want the folder gone", dir, err)
 		}
 	}
-	if got, want := r.worktrees(), []string{r.clone}; !cmp.Equal(got, want) {
-		t.Errorf("worktree list = %v, want %v", got, want)
+	if diff := cmp.Diff([]string{r.clone}, r.worktrees()); diff != "" {
+		t.Errorf("worktree list (-want +got):\n%s", diff)
 	}
 	if entries := ledgerEntries(t, r.root); len(entries) != 0 {
 		t.Errorf("ledger = %v, want it empty", entries)
@@ -383,31 +383,32 @@ func TestGitWorkspacesRefusesATaskIDThatCannotNameAFolder(t *testing.T) {
 	}
 }
 
-func TestGitHubRepository(t *testing.T) {
+func TestGitWorkspacesCreatesTheTaskRootPrivateBeforeTheFirstLedgerWrite(t *testing.T) {
 	cases := []struct {
-		remote   string
-		want     string
-		wantOkay bool
+		name       string
+		repository *string
 	}{
-		{remote: "https://github.com/owner/repo", want: "owner/repo", wantOkay: true},
-		{remote: "https://github.com/owner/repo.git", want: "owner/repo", wantOkay: true},
-		{remote: "https://github.com/owner/repo.git\n", want: "owner/repo", wantOkay: true},
-		{remote: "https://token@github.com/owner/repo.git", want: "owner/repo", wantOkay: true},
-		{remote: "git@github.com:owner/repo.git", want: "owner/repo", wantOkay: true},
-		{remote: "git@github.com:owner/repo", want: "owner/repo", wantOkay: true},
-		{remote: "ssh://git@github.com/owner/repo.git", want: "owner/repo", wantOkay: true},
-		{remote: "https://github.com/owner/repo.name.git", want: "owner/repo.name", wantOkay: true},
-		{remote: "https://gitlab.com/owner/repo.git"},
-		{remote: "https://github.com/owner"},
-		{remote: "/srv/git/repo.git"},
-		{remote: ""},
+		{name: "scratch task"},
+		{name: "repository task", repository: ptr("owner/repo")},
 	}
 	for _, tc := range cases {
-		t.Run(tc.remote, func(t *testing.T) {
-			got, okay := tasks.GitHubRepository(tc.remote)
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRepos(t)
+			r.record("session-1", "owner/repo", r.clone)
+			if _, err := os.Stat(r.root); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("Stat(%s) = %v, want a root that does not exist yet", r.root, err)
+			}
 
-			if got != tc.want || okay != tc.wantOkay {
-				t.Errorf("GitHubRepository(%q) = %q, %v, want %q, %v", tc.remote, got, okay, tc.want, tc.wantOkay)
+			if _, err := r.workspaces(gitHubURL).Prepare(t.Context(), assignment("task-1", tc.repository)); err != nil {
+				t.Fatalf("Prepare() failed: %v", err)
+			}
+
+			info, err := os.Stat(r.root)
+			if err != nil {
+				t.Fatalf("Stat(%s) failed: %v", r.root, err)
+			}
+			if got, want := info.Mode().Perm(), os.FileMode(0o700); got != want {
+				t.Errorf("task root mode = %v, want %v", got, want)
 			}
 		})
 	}

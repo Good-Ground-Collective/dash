@@ -85,7 +85,7 @@ func (d *Daemon) serve(ctx context.Context, stopMoved context.CancelCauseFunc) e
 			return d.serveHeartbeats(running, bench, answer, out, tracker)
 		}
 
-		sampler, err := d.newSampler(bench, answer, d.reportingHost(supervisor), out)
+		sampler, err := d.newSampler(bench, answer, supervisedHost{host: d.Host, supervisor: supervisor, off: d.TasksOff}, out)
 		if err != nil {
 			return err
 		}

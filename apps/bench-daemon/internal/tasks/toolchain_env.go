@@ -68,15 +68,6 @@ func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
 	}, nil
 }
 
-// Node answers the absolute path of node.
-func (e ToolchainEnv) Node() (string, error) {
-	record, err := e.record()
-	if err != nil {
-		return "", err
-	}
-	return e.tool(record.Node, "node")
-}
-
 func (e ToolchainEnv) record() (toolchain.Record, error) {
 	record, err := e.Store.Load()
 	if errors.Is(err, toolchain.ErrNotRecorded) {

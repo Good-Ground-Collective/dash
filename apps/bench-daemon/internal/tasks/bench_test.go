@@ -217,6 +217,10 @@ func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (s
 
 func (failingWorkspaces) Release(context.Context, string) error { return nil }
 
+func (failingWorkspaces) Started(context.Context, string, tasks.RunnerProcess) error { return nil }
+
+func (failingWorkspaces) ReleaseAll(context.Context) error { return nil }
+
 type syncBuffer struct {
 	mu      sync.Mutex
 	content bytes.Buffer

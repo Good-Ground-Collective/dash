@@ -9,6 +9,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
@@ -70,9 +73,15 @@ func TestGitWorkspacesReleaseCleansTheMainCloneWhenTheMissionsWorktreeIsGone(t *
 	}
 }
 
+const fetchHold = 200 * time.Millisecond
+
+// observedGit counts the fetches in flight in each clone. A fetch of a local
+// repository is over in milliseconds, so fetchHold keeps each one in flight
+// long enough that two not serialised by the clone's lock always overlap.
 type observedGit struct {
 	harness.ExecRunner
 
+	fetchHold time.Duration
 	mu        sync.Mutex
 	envs      [][]string
 	active    map[string]int
@@ -112,6 +121,9 @@ func (o *observedGit) Capture(ctx context.Context, env []string, program string,
 		o.active[clone]--
 		o.mu.Unlock()
 	}()
+	if !sleepFor(ctx, o.fetchHold) {
+		return nil, nil, ctx.Err()
+	}
 
 	if o.failFetch {
 		return nil, []byte("fatal: could not read Username for 'https://github.com': terminal prompts disabled\n"), errors.New("exit status 128")
@@ -122,7 +134,7 @@ func (o *observedGit) Capture(ctx context.Context, env []string, program string,
 func TestGitWorkspacesNeverFetchesTheSameCloneTwiceAtOnce(t *testing.T) {
 	r := newRepos(t)
 	r.record("session-1", "owner/repo", r.clone)
-	observed := &observedGit{ExecRunner: harness.ExecRunner{Path: os.Getenv("PATH")}}
+	observed := &observedGit{ExecRunner: harness.ExecRunner{Path: os.Getenv("PATH")}, fetchHold: fetchHold}
 	workspaces := tasks.NewGitWorkspaces(r.root, r.records, observed)
 
 	ids := []string{"task-1", "task-2", "task-3", "task-4"}
@@ -130,11 +142,9 @@ func TestGitWorkspacesNeverFetchesTheSameCloneTwiceAtOnce(t *testing.T) {
 	dirs := make([]string, len(ids))
 	var wg sync.WaitGroup
 	for i, id := range ids {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			dirs[i], errs[i] = workspaces.Prepare(context.Background(), assignment(id, ptr("owner/repo")))
-		}()
+		wg.Go(func() {
+			dirs[i], errs[i] = workspaces.Prepare(t.Context(), assignment(id, ptr("owner/repo")))
+		})
 	}
 	wg.Wait()
 
@@ -143,8 +153,8 @@ func TestGitWorkspacesNeverFetchesTheSameCloneTwiceAtOnce(t *testing.T) {
 			t.Errorf("Prepare(%s) failed: %v", ids[i], err)
 		}
 	}
-	if len(observed.overlaps) != 0 {
-		t.Errorf("fetches overlapped in %v, want none in one clone", observed.overlaps)
+	if diff := cmp.Diff([]string(nil), observed.overlaps); diff != "" {
+		t.Errorf("fetches overlapped in clones (-want +got):\n%s", diff)
 	}
 	listing := r.worktreeListing()
 	for _, dir := range dirs {

@@ -123,7 +123,7 @@ func (r ExecRunner) Output(ctx context.Context, program string, args ...string) 
 // Capture runs program with args in the daemon's environment with env added
 // to it, and answers what it printed on standard output, up to a megabyte, and
 // what it printed on standard error, up to the same limit as Run. A program
-// that fails answers its error together with what it printed.
+// that fails answers its error and what it printed on standard error.
 func (r ExecRunner) Capture(ctx context.Context, env []string, program string, args ...string) (stdout, stderr []byte, err error) {
 	path, err := lookup(program, r.searchDirs())
 	if err != nil {

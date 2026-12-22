@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
+
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 )
 
@@ -84,7 +86,7 @@ func TestBusyEnterRefusesPastTheLimit(t *testing.T) {
 
 	got := []bool{busy.Enter(1), busy.Enter(1)}
 
-	if want := []bool{true, false}; got[0] != want[0] || got[1] != want[1] {
-		t.Errorf("Enter(1) twice = %v, want %v", got, want)
+	if diff := cmp.Diff([]bool{true, false}, got); diff != "" {
+		t.Errorf("Enter(1) twice (-want +got):\n%s", diff)
 	}
 }

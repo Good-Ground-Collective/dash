@@ -11,18 +11,20 @@ import (
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
 )
 
-// LedgerEntry is one folder the daemon made for a task: its path and, for a
-// worktree, the clone it was added to.
+// LedgerEntry is one folder the daemon made for a task: its path, for a
+// worktree the clone it was added to, and the runner working in it once there
+// is one.
 type LedgerEntry struct {
-	TaskID string `json:"taskId"`
-	Dir    string `json:"dir"`
-	Clone  string `json:"clone,omitempty"`
+	TaskID string         `json:"taskId"`
+	Dir    string         `json:"dir"`
+	Clone  string         `json:"clone,omitempty"`
+	Runner *RunnerProcess `json:"runner,omitempty"`
 }
 
 // Ledger keeps the folders made for tasks in a file, so a daemon that was
 // killed can remove them when it starts again.
 type Ledger struct {
-	// Path is the ledger file.
+	// Path is the ledger file, created with its folder on the first Add.
 	Path string
 
 	mu sync.Mutex
@@ -51,6 +53,24 @@ func (l *Ledger) Add(entry LedgerEntry) error {
 	}
 	entries = slices.DeleteFunc(entries, func(held LedgerEntry) bool { return held.TaskID == entry.TaskID })
 	return l.write(append(entries, entry))
+}
+
+// SetRunner records the runner working in the task's folder. A task with no
+// entry is not an error.
+func (l *Ledger) SetRunner(taskID string, runner RunnerProcess) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	entries, err := l.read()
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(entries, func(held LedgerEntry) bool { return held.TaskID == taskID })
+	if index < 0 {
+		return nil
+	}
+	entries[index].Runner = &runner
+	return l.write(entries)
 }
 
 // Remove drops the task's entry. A task with none is not an error.

@@ -26,8 +26,8 @@ func TestLedgerKeepsEntriesAcrossInstances(t *testing.T) {
 		t.Fatalf("Entries() failed: %v", err)
 	}
 
-	if want := []tasks.LedgerEntry{first, second}; !cmp.Equal(got, want) {
-		t.Errorf("Entries() = %v, want %v", got, want)
+	if diff := cmp.Diff([]tasks.LedgerEntry{first, second}, got); diff != "" {
+		t.Errorf("Entries() (-want +got):\n%s", diff)
 	}
 }
 
@@ -49,8 +49,8 @@ func TestLedgerRemoveDropsOneEntryAndToleratesAnUnknownTask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Entries() failed: %v", err)
 	}
-	if want := []tasks.LedgerEntry{{TaskID: "task-2", Dir: "/state/task-2"}}; !cmp.Equal(got, want) {
-		t.Errorf("Entries() = %v, want %v", got, want)
+	if diff := cmp.Diff([]tasks.LedgerEntry{{TaskID: "task-2", Dir: "/state/task-2"}}, got); diff != "" {
+		t.Errorf("Entries() (-want +got):\n%s", diff)
 	}
 }
 
@@ -66,8 +66,8 @@ func TestLedgerAddReplacesTheEntryForTheSameTask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Entries() failed: %v", err)
 	}
-	if want := []tasks.LedgerEntry{{TaskID: "task-1", Dir: "/state/new"}}; !cmp.Equal(got, want) {
-		t.Errorf("Entries() = %v, want %v", got, want)
+	if diff := cmp.Diff([]tasks.LedgerEntry{{TaskID: "task-1", Dir: "/state/new"}}, got); diff != "" {
+		t.Errorf("Entries() (-want +got):\n%s", diff)
 	}
 }
 
@@ -88,5 +88,33 @@ func TestLedgerWithoutAFileHoldsNothingAndAnUnreadableOneIsAnError(t *testing.T)
 	}
 	if err := ledger.Add(tasks.LedgerEntry{TaskID: "task-1", Dir: "/state/task-1"}); err == nil {
 		t.Error("Add() to a damaged file = nil error, want one")
+	}
+}
+
+func TestLedgerSetRunnerRecordsTheRunnerOfOneTaskAndToleratesAnUnknownTask(t *testing.T) {
+	ledger := &tasks.Ledger{Path: filepath.Join(t.TempDir(), "ledger.json")}
+	for _, id := range []string{"task-1", "task-2"} {
+		if err := ledger.Add(tasks.LedgerEntry{TaskID: id, Dir: "/state/" + id}); err != nil {
+			t.Fatalf("Add(%s) failed: %v", id, err)
+		}
+	}
+	runner := tasks.RunnerProcess{PID: 42, Group: 42, Started: "1000.5"}
+
+	for _, id := range []string{"task-2", "task-3"} {
+		if err := ledger.SetRunner(id, runner); err != nil {
+			t.Fatalf("SetRunner(%s) failed: %v", id, err)
+		}
+	}
+
+	got, err := ledger.Entries()
+	if err != nil {
+		t.Fatalf("Entries() failed: %v", err)
+	}
+	want := []tasks.LedgerEntry{
+		{TaskID: "task-1", Dir: "/state/task-1"},
+		{TaskID: "task-2", Dir: "/state/task-2", Runner: &runner},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Entries() (-want +got):\n%s", diff)
 	}
 }

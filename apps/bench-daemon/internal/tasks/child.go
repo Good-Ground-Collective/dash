@@ -150,6 +150,9 @@ func (c *child) writeLines() {
 	}
 }
 
+// pid is the runner's process id.
+func (c *child) pid() int { return c.cmd.Process.Pid }
+
 // kill kills the runner and everything it started.
 func (c *child) kill() error {
 	err := killProcessGroup(c.cmd)

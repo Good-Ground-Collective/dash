@@ -27,7 +27,6 @@ var gitEnvironment = []string{"GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=true", "SSH_
 
 var (
 	taskFolderName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
-	githubRemote   = regexp.MustCompile(`^(?:https://(?:[^@/]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([^/\s]+)/([^/\s]+?)(?:\.git)?/?$`)
 )
 
 // GitRunner runs git with env added to the daemon's environment, and answers
@@ -106,6 +105,9 @@ func (g *GitWorkspaces) Prepare(ctx context.Context, task standards.TaskAssigned
 		return "", fmt.Errorf("task id %q cannot name a folder", taskID)
 	}
 	dir := filepath.Join(g.Root, taskID)
+	if err := os.MkdirAll(g.Root, 0o700); err != nil {
+		return "", fmt.Errorf("make the folder for task %s: %w", taskID, err)
+	}
 
 	if task.Payload.Repository == nil || *task.Payload.Repository == "" {
 		return g.scratch(ctx, taskID, dir)
@@ -148,9 +150,6 @@ func (g *GitWorkspaces) attach(ctx context.Context, clone, taskID, dir string) e
 	}
 	if err := g.ledger.Add(LedgerEntry{TaskID: taskID, Dir: dir, Clone: clone}); err != nil {
 		return err
-	}
-	if err := os.MkdirAll(g.Root, 0o700); err != nil {
-		return fmt.Errorf("make the folder for task %s: %w", taskID, err)
 	}
 	_, err = g.git(ctx, clone, "worktree", "add", "--detach", dir, "refs/remotes/"+remoteName+"/"+branch)
 	return err
@@ -242,7 +241,14 @@ func (g *GitWorkspaces) Release(ctx context.Context, taskID string) error {
 	return nil
 }
 
-// ReleaseAll removes every folder in the ledger.
+// Started records the runner working in the task's folder in the ledger.
+func (g *GitWorkspaces) Started(_ context.Context, taskID string, runner RunnerProcess) error {
+	return g.ledger.SetRunner(taskID, runner)
+}
+
+// ReleaseAll removes every folder in the ledger. A runner the ledger records
+// as working in a folder is stopped first, and a folder whose runner could not
+// be stopped is left, so nothing is removed from under a process still using it.
 func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 	entries, err := g.ledger.Entries()
 	if err != nil {
@@ -250,6 +256,12 @@ func (g *GitWorkspaces) ReleaseAll(ctx context.Context) error {
 	}
 	var failures []error
 	for _, entry := range entries {
+		if entry.Runner != nil {
+			if err := stopLeftoverRunner(ctx, *entry.Runner); err != nil {
+				failures = append(failures, fmt.Errorf("stop the runner of task %s: %w", entry.TaskID, err))
+				continue
+			}
+		}
 		failures = append(failures, g.remove(ctx, entry))
 	}
 	return errors.Join(failures...)
@@ -319,15 +331,4 @@ func boundedText(text []byte, limit int) string {
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
-}
-
-// GitHubRepository reads the owner and repository out of the URL of a GitHub
-// remote, in the forms https://github.com/owner/repo(.git) and
-// git@github.com:owner/repo(.git), and says whether it was one.
-func GitHubRepository(remote string) (string, bool) {
-	parts := githubRemote.FindStringSubmatch(strings.TrimSpace(remote))
-	if parts == nil {
-		return "", false
-	}
-	return parts[1] + "/" + parts[2], true
 }

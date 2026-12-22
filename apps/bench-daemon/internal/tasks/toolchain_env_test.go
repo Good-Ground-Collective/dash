@@ -60,9 +60,6 @@ func TestToolchainEnvUsesTheRecordedPaths(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Environment() differs (-want +got):\n%s", diff)
 	}
-	if gotNode, err := env.Node(); err != nil || gotNode != node {
-		t.Errorf("Node() = %q, %v, want %q", gotNode, err, node)
-	}
 }
 
 func TestToolchainEnvFallsBackToThePathWithoutARecord(t *testing.T) {

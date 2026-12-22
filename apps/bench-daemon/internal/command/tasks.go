@@ -41,18 +41,15 @@ func (d *Daemon) taskSupervisor(bench pairedBench, out io.Writer) *tasks.Supervi
 	return supervisor
 }
 
-// taskReasoner says why a bench cannot run tasks because of Dash, or answers
-// empty when nothing is wrong. A Supervisor is one.
-type taskReasoner interface {
-	Reason() string
-}
-
-// supervisedHost describes the bench as Host does, except that the tasks field
+// supervisedHost describes the bench as host does, except that the tasks field
 // says the bench is not ready, and why, while the task supervisor has a reason
-// of its own, such as Dash refusing the bench tasks.
+// of its own, such as Dash refusing the bench tasks. With no supervisor it
+// gives off, why the build runs no tasks, and when that is empty too it adds
+// nothing.
 type supervisedHost struct {
 	host       sampling.Host
-	supervisor taskReasoner
+	supervisor *tasks.Supervisor
+	off        string
 }
 
 func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload, error) {
@@ -60,7 +57,10 @@ func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload,
 	if err != nil {
 		return info, err
 	}
-	reason := h.supervisor.Reason()
+	reason := h.off
+	if h.supervisor != nil {
+		reason = h.supervisor.Reason()
+	}
 	if reason == "" {
 		return info, nil
 	}
@@ -72,15 +72,6 @@ func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload,
 	tasksField.Reason = &reason
 	info.Tasks = &tasksField
 	return info, nil
-}
-
-// reportingHost is the Host the sampler describes the bench with: d.Host,
-// with the reason of supervisor added when there is a supervisor.
-func (d *Daemon) reportingHost(supervisor *tasks.Supervisor) sampling.Host {
-	if d.Host == nil || supervisor == nil {
-		return d.Host
-	}
-	return supervisedHost{host: d.Host, supervisor: supervisor}
 }
 
 // stopWhenIdle calls stop once no task is running, or after the Daemon's
