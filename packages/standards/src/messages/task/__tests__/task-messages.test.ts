@@ -159,8 +159,24 @@ describe('task.assigned limits', () => {
     expect(parsed.payload.links).toEqual({ ticket: '#12' });
   });
 
-  it('lists research and chat as the known kinds', () => {
-    expect(knownTaskKinds).toEqual(['research', 'chat']);
+  it.each([...knownTaskKinds, 'review'])(
+    'parses the kind %s, known or not',
+    (kind) => {
+      const message = TaskMessages.assigned({ kind });
+
+      expect(taskAssigned.schema.safeParse(message).success).toBe(true);
+      expect(validateAssigned(message)).toBe(true);
+    },
+  );
+
+  it('parses a 256 character resumeSessionId and fails a 257 character one', () => {
+    const fits = TaskMessages.assigned({ resumeSessionId: 'r'.repeat(256) });
+    const over = TaskMessages.assigned({ resumeSessionId: 'r'.repeat(257) });
+
+    expect(taskAssigned.schema.safeParse(fits).success).toBe(true);
+    expect(validateAssigned(fits)).toBe(true);
+    expect(taskAssigned.schema.safeParse(over).success).toBe(false);
+    expect(validateAssigned(over)).toBe(false);
   });
 });
 
