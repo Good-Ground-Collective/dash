@@ -49,31 +49,39 @@ export class MissionControlTaskTranscriptLoader implements TaskTranscriptLoader 
     const threadId = event.params['id'];
     if (threadId === undefined) return { transcript: null };
     const latest = await this.latestTaskId({ event, threadId });
-    if (latest === null) return { transcript: null };
+    if (latest.status === 'failed') return { transcript: { status: 'failed' } };
+    if (latest.taskId === null) return { transcript: null };
     return {
       transcript: await TaskChatReader.transcript({
         client: new HttpTaskChat({
           baseUrl: this.apiBaseUrl,
           fetch: event.fetch,
         }),
-        taskId: latest,
+        taskId: latest.taskId,
       }),
     };
   };
 
+  /** The latest task's id when it is a chat, `null` when it is not, and `failed` when the thread could not be read. */
   private async latestTaskId(props: {
     event: TaskTranscriptPageEvent;
     threadId: string;
-  }): Promise<string | null> {
+  }): Promise<
+    { status: 'read'; taskId: string | null } | { status: 'failed' }
+  > {
     try {
       const { tasks } = await new HttpTasks({
         baseUrl: this.apiBaseUrl,
         fetch: props.event.fetch,
       }).thread({ threadId: props.threadId });
       const latest = tasks.at(-1);
-      return latest?.kind === 'chat' ? latest.id : null;
-    } catch {
-      return null;
+      return {
+        status: 'read',
+        taskId: latest?.kind === 'chat' ? latest.id : null,
+      };
+    } catch (error) {
+      console.warn('Task thread could not be read for its transcript', error);
+      return { status: 'failed' };
     }
   }
 }

@@ -20,9 +20,7 @@
   let now = $state(new Date());
   let folded = $state(false);
 
-  // `questionIds` come newest first: Mission Control lists a chat's open questions by `openedAt` descending
-  // (apps/mission-control/src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts:120).
-  // The drawn card is the first of them the deck holds, not the deck's own order.
+  /** The card drawn: the first of `questionIds` the deck holds. Mission Control lists a chat's open questions newest first, so that is the newest, whatever order the deck keeps. */
   let card = $derived(
     questionIds
       .map((questionId) =>

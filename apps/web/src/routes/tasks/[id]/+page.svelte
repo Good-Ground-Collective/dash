@@ -55,12 +55,13 @@
       : null,
   );
 
-  // A new latest chat task has no lines read yet: read them once.
-  $effect(() => {
+  /** A new latest chat task has no lines read yet, so read them once. */
+  function readTranscriptOfNewChat(): void {
     if (data.chat?.status !== 'loaded' || chatLines !== null) return;
     if (data.transcript?.status === 'failed') return;
     void invalidate(TaskThreadDependencies.TRANSCRIPT);
-  });
+  }
+  $effect(readTranscriptOfNewChat);
   const chatState = $derived(
     latest === null || !chatting
       ? null

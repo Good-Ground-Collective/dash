@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SampleTasks } from '#lib/tasks/__tests__/support/sample-tasks.ts';
 import { ChatAnswers } from '#lib/server/tasks/__tests__/support/chat-answers.ts';
 import {
@@ -59,5 +59,28 @@ describe('MissionControlTaskTranscriptLoader', () => {
     expect((await loader.load(failing.event)).transcript).toEqual({
       status: 'failed',
     });
+  });
+});
+
+describe('MissionControlTaskTranscriptLoader when the thread cannot be read', () => {
+  const loader = new MissionControlTaskTranscriptLoader({
+    apiBaseUrl: 'https://api.example.test',
+  });
+
+  it('answers a failed transcript when the thread cannot be read', async () => {
+    const visit = new TaskVisit({
+      path: `/tasks/${threadId}`,
+      answers: {
+        ...benches,
+        [`/api/tasks/threads/${threadId}`]: { status: 500, body: {} },
+      },
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect((await loader.load(visit.event)).transcript).toEqual({
+      status: 'failed',
+    });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

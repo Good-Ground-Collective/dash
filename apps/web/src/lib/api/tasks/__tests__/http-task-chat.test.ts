@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   HttpTaskChat,
   transcriptPagesMax,
@@ -8,22 +9,24 @@ import {
   taskId,
 } from '#lib/tasks/chat/__tests__/support/chat-samples.ts';
 
+const pagedPropsSchema = z.object({
+  pageAt: z.custom<
+    (page: number) => { entries: unknown[]; nextAfterSeq: number | null }
+  >((value) => value instanceof Function),
+});
+
 /** An `HttpTaskChat` over a fetch that records each address and answers the next page from `pageAt`. */
 class Paged {
   readonly asked: string[] = [];
   readonly client: HttpTaskChat;
 
-  constructor(props: {
-    pageAt: (page: number) => {
-      entries: unknown[];
-      nextAfterSeq: number | null;
-    };
-  }) {
+  constructor(props: z.input<typeof pagedPropsSchema>) {
+    const { pageAt } = pagedPropsSchema.parse(props);
     this.client = new HttpTaskChat({
       baseUrl: 'https://api.example.test',
       fetch: async (input) => {
         this.asked.push(String(input));
-        return Response.json(props.pageAt(this.asked.length - 1));
+        return Response.json(pageAt(this.asked.length - 1));
       },
     });
   }
