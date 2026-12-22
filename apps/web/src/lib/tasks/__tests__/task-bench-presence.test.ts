@@ -9,6 +9,7 @@ const mac: TaskBench = {
   allowed: true,
   ready: true,
   reason: null,
+  chat: false,
 };
 const unpaired: TaskBench = {
   benchId: '30000000-0000-4000-8000-000000000002',
@@ -17,6 +18,7 @@ const unpaired: TaskBench = {
   allowed: false,
   ready: false,
   reason: null,
+  chat: false,
 };
 
 describe('TaskBenchPresence.isOnline', () => {

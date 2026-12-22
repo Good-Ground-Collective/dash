@@ -5,30 +5,23 @@
   let {
     id,
     benches,
-    preferred = null,
+    picked = $bindable(''),
   }: {
     id: string;
     benches: TaskBenchChoices | null;
-    /** The bench to start on when it can run tasks, before the default bench. */
-    preferred?: string | null;
+    /** The bench chosen now, `''` while none is. The box that owns the choice starts it on `TaskBenchOptions.preset`. */
+    picked?: string;
   } = $props();
 
   const options = $derived(TaskBenchOptions.of(benches));
-  const preset = $derived(
-    TaskBenchOptions.preset({ choices: benches, preferred }),
-  );
 </script>
 
 <div class="auth-field">
   <label for={id}>Bench</label>
-  <select {id} name="benchId">
+  <select {id} name="benchId" bind:value={picked}>
     <option value="">Choose a bench</option>
     {#each options as option (option.benchId)}
-      <option
-        value={option.benchId}
-        disabled={option.refusal !== null}
-        selected={option.benchId === preset}
-      >
+      <option value={option.benchId} disabled={option.refusal !== null}>
         {option.label}
       </option>
     {/each}

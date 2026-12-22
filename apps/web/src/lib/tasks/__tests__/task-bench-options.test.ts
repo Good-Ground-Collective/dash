@@ -9,6 +9,7 @@ const mac: TaskBench = {
   allowed: true,
   ready: true,
   reason: null,
+  chat: true,
 };
 const unpaired: TaskBench = {
   benchId: '30000000-0000-4000-8000-000000000002',
@@ -17,6 +18,7 @@ const unpaired: TaskBench = {
   allowed: false,
   ready: false,
   reason: null,
+  chat: false,
 };
 const broken: TaskBench = {
   benchId: '30000000-0000-4000-8000-000000000003',
@@ -25,6 +27,7 @@ const broken: TaskBench = {
   allowed: true,
   ready: false,
   reason: 'Node is missing',
+  chat: false,
 };
 
 describe('TaskBenchOptions.of', () => {
@@ -75,5 +78,48 @@ describe('TaskBenchOptions.preset', () => {
     );
     expect(TaskBenchOptions.preset({ choices: choices(null) })).toBe('');
     expect(TaskBenchOptions.preset({ choices: null })).toBe('');
+  });
+});
+
+describe('TaskBenchOptions.supportsChat', () => {
+  const choices = (defaultBenchId: string | null) => ({
+    benches: [mac, unpaired, broken, { ...mac, benchId: 'old', chat: false }],
+    defaultBenchId,
+  });
+
+  it('is true for a bench that can run tasks and says it runs chats', () => {
+    expect(
+      TaskBenchOptions.supportsChat({
+        choices: choices(null),
+        picked: mac.benchId,
+      }),
+    ).toBe(true);
+  });
+
+  it('is false for a bench that does not report chat, or cannot run tasks at all', () => {
+    expect(
+      TaskBenchOptions.supportsChat({ choices: choices(null), picked: 'old' }),
+    ).toBe(false);
+    expect(
+      TaskBenchOptions.supportsChat({
+        choices: { benches: [{ ...broken, chat: true }], defaultBenchId: null },
+        picked: broken.benchId,
+      }),
+    ).toBe(false);
+  });
+
+  it('asks the default bench when none is picked, and is false without benches', () => {
+    expect(
+      TaskBenchOptions.supportsChat({
+        choices: choices(mac.benchId),
+        picked: '',
+      }),
+    ).toBe(true);
+    expect(
+      TaskBenchOptions.supportsChat({ choices: choices(null), picked: '' }),
+    ).toBe(false);
+    expect(TaskBenchOptions.supportsChat({ choices: null, picked: '' })).toBe(
+      false,
+    );
   });
 });

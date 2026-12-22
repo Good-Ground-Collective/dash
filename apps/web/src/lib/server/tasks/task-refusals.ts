@@ -19,6 +19,11 @@ const refusals = new Map<string, string>([
     'That task has already ended. Reload to see where it is.',
   ],
   [
+    'TASK_BENCH_CANNOT_CHAT',
+    'That bench doesn’t run chats yet. Pick another, or ask a research question.',
+  ],
+  ['TASK_NOT_CHAT', 'That task is not a chat, so it can’t be interrupted.'],
+  [
     'TASK_NOT_RETRYABLE',
     'Only a failed or cancelled task can be retried. Reload to see where it is.',
   ],

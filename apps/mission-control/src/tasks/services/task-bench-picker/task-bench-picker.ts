@@ -82,6 +82,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
       ready: reported?.ready ?? false,
       reason:
         reported === undefined ? unreadyReason : (reported.reason ?? null),
+      chat: reported?.chat === true,
     };
   }
 

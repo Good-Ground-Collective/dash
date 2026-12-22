@@ -195,6 +195,7 @@ describe('GET /api/tasks/benches', () => {
           allowed: true,
           ready: false,
           reason: 'Node is missing',
+          chat: false,
         },
         {
           benchId: bare,
@@ -203,6 +204,7 @@ describe('GET /api/tasks/benches', () => {
           allowed: false,
           ready: false,
           reason: unreadyReason,
+          chat: false,
         },
       ]),
     });

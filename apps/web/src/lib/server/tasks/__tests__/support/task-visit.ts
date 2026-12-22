@@ -34,6 +34,7 @@ export class TaskVisit {
     return {
       url,
       params: { id: threadId },
+      depends: () => undefined,
       parent: async () => ({
         viewer: this.props.signedOut === true ? null : viewer,
         recoveryCodes: null,

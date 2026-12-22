@@ -23,5 +23,6 @@ export const actions = {
   followUp: taskActions.followUp,
   markAnswered: taskActions.markAnswered,
   cancel: taskActions.cancel,
+  interrupt: taskActions.interrupt,
   retry: taskActions.retry,
 } satisfies Actions;

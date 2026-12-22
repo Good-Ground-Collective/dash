@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import type { LiveEventDefinition } from '#lib/live/live-event-stream.ts';
+
+const textDeltaSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  text: z.string(),
+});
+
+const transcriptUpdatedSchema = z.object({
+  taskId: z.uuid(),
+  threadId: z.uuid(),
+  seq: z.int(),
+});
+
+/** The chat events on Mission Control's `/events`, sent to the chat's owner only. */
+export class TaskChatLiveEvents {
+  /** Text the agent has written since the last one. It is never stored, so a page that opens late reads the finished text from the transcript. */
+  static readonly TEXT_DELTA: LiveEventDefinition<
+    z.infer<typeof textDeltaSchema>
+  > = { name: 'task.text-delta', schema: textDeltaSchema };
+
+  /** Lines were added to the transcript. It carries the newest line's number, never the text. */
+  static readonly TRANSCRIPT_UPDATED: LiveEventDefinition<
+    z.infer<typeof transcriptUpdatedSchema>
+  > = { name: 'task.transcript-updated', schema: transcriptUpdatedSchema };
+}

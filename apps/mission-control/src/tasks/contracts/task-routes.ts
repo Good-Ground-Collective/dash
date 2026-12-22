@@ -165,6 +165,11 @@ export const taskBenchSchema = z.object({
     .string()
     .nullable()
     .describe('Why the bench cannot run tasks, when it cannot.'),
+  chat: z
+    .boolean()
+    .describe(
+      "Whether the bench's daemon says in its `bench.info` that it runs chats. A chat is offered only to a bench that does.",
+    ),
 });
 
 export type TaskBenchView = z.infer<typeof taskBenchSchema>;
