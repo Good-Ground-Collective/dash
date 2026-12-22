@@ -1,6 +1,8 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { PlatformModule } from '#src/platform/module.ts';
@@ -127,6 +129,67 @@ describe('PlatformModule', () => {
     await Promise.all([platform.stop(), platform.stop()]);
 
     expect(events).toEqual(['launch', 'shutdown', 'close']);
+  });
+});
+
+class NativeWriteProbe {
+  static readonly HEADER = 'Bearer native';
+
+  /** Starts a platform whose one browser-declared write route is guarded with a locally defined native-credential predicate, and returns that route's Fastify scope. */
+  static async start(): Promise<{
+    platform: PlatformModule;
+    scope: ZodFastifyInstance;
+  }> {
+    let captured: ZodFastifyInstance | undefined;
+    const platform = new PlatformModule({
+      config,
+      database: new RecordingDatabase({ events: [] }),
+      workflows: new RecordingWorkflowRuntime({
+        events: [],
+        shutdownFails: false,
+      }),
+      httpModules: [
+        {
+          plugin: async (scope) => {
+            captured = scope;
+            scope.put('/things/:id', { config: RouteWrites.browser() }, () => ({
+              ok: true,
+            }));
+          },
+        },
+      ],
+      workflowModules: [],
+      carriesNativeCredential: (authorization) =>
+        authorization === NativeWriteProbe.HEADER,
+    });
+    await platform.start();
+    if (captured === undefined) {
+      throw new Error('the module plugin did not register');
+    }
+    return { platform, scope: captured };
+  }
+}
+
+describe('PlatformModule native credentials', () => {
+  it('forwards carriesNativeCredential so a matching write needs no origin', async () => {
+    const { platform, scope } = await NativeWriteProbe.start();
+
+    const withHeader = await scope.inject({
+      method: 'PUT',
+      url: '/things/1',
+      headers: { authorization: NativeWriteProbe.HEADER },
+      payload: { ok: true },
+    });
+    const without = await scope.inject({
+      method: 'PUT',
+      url: '/things/1',
+      payload: { ok: true },
+    });
+    await platform.stop();
+
+    expect(withHeader.statusCode).toBe(200);
+    expect(without.statusCode).toBe(403);
+    expect(without.json()).toMatchObject({ code: 'ORIGIN_NOT_TRUSTED' });
   });
 });
 

@@ -20,7 +20,7 @@ export const routeWritesSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-/** Who calls a state-changing route: a signed-in browser, which is guarded by origin, or a machine with a key or signature. */
+/** Who calls a state-changing route: a signed-in browser or a native device, which are guarded by origin or a device bearer, or a machine with a key or signature. */
 export type RouteWriteDeclaration = z.input<typeof routeWritesSchema>;
 
 declare module 'fastify' {
@@ -35,7 +35,7 @@ export type RouteWriteConfig = { writes: RouteWriteDeclaration };
 
 /** Route `config` declarations for who writes to a route. */
 export class RouteWrites {
-  /** A route a signed-in browser calls: only Dash's exact web origins may write. */
+  /** A route a signed-in browser or a native device calls: only Dash's exact web origins, or a native client's bearer credential, may write. */
   static browser(props?: {
     exceptPaths?: readonly string[];
   }): RouteWriteConfig {

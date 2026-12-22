@@ -14,6 +14,7 @@ import {
   type ServiceAccountChanges,
 } from '#src/auth/contracts/service-account.ts';
 import { AuthModule } from '#src/auth/module.ts';
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 
 const secret = 'test-secret-that-is-at-least-32-characters';
 
@@ -43,6 +44,22 @@ export interface HarnessRow {
   userId?: string;
 }
 
+/** Device tokens held in a map from token to the person who owns it, for tests that sign a phone in. */
+class MapDeviceRegistry implements Pick<DeviceRegistry, 'verify'> {
+  private readonly tokens: ReadonlyMap<string, string>;
+
+  constructor(props: { tokens: ReadonlyMap<string, string> }) {
+    this.tokens = props.tokens;
+  }
+
+  async verify(props: {
+    token: string;
+  }): Promise<{ deviceId: string; personId: string } | null> {
+    const personId = this.tokens.get(props.token);
+    return personId === undefined ? null : { deviceId: props.token, personId };
+  }
+}
+
 /** The auth module over Better Auth's memory adapter, with people to sign in and owner calls to make. */
 export class ServiceAccountHarness {
   readonly tables = {
@@ -56,6 +73,8 @@ export class ServiceAccountHarness {
     apikey: new Array<HarnessRow>(),
     deviceCode: new Array<HarnessRow>(),
   };
+  /** Device tokens the auth module accepts, each mapped to its person's id. */
+  readonly deviceTokens = new Map<string, string>();
   readonly repository = new InMemoryServicePrincipalRepository({
     users: this.tables.user,
   });
@@ -63,6 +82,7 @@ export class ServiceAccountHarness {
     store: { storage: memoryAdapter(this.tables) },
     servicePrincipalRepository: this.repository,
     apiKeyPrefix: 'dash_dev_',
+    deviceRegistry: new MapDeviceRegistry({ tokens: this.deviceTokens }),
     secret,
     baseUrl: 'http://localhost:3000',
     webOrigin: harnessWebOrigin,

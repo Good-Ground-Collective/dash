@@ -21,7 +21,7 @@ const keepAliveMilliseconds = 15_000;
 const maxBufferedBytes = 1024 * 1024;
 
 /**
- * `GET /events`: a Server-Sent Events stream of live updates for a signed-in person's browser.
+ * `GET /events`: a Server-Sent Events stream of live updates for a signed-in person's browser, or their phone sending a `Bearer dash_device_…` header.
  * Events carry what the person-only read APIs answer, so API keys and anonymous callers are
  * refused. The session is checked again every `sessionCheckMilliseconds` while the stream is
  * open, and the stream ends once the person is no longer signed in, so a signed-out or revoked

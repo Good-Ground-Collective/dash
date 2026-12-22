@@ -170,3 +170,6 @@ blob-report/
 *.tfstate.*
 *.tfvars
 *.tfplan
+
+# Daemon runner bundle copied in by apps/bench-daemon/bin/build-release
+apps/bench-daemon/internal/runnerbundle/runner.mjs

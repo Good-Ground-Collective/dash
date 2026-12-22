@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { TaskWording } from '#lib/tasks/task-wording.ts';
+
+describe('TaskWording.failedLabel', () => {
+  it.each([
+    ['bench_lost', 'Failed: The bench stopped answering'],
+    ['time_limit', 'Failed: Ran past 30 minutes'],
+    ['bench_removed', 'Failed: The bench was removed'],
+    ['no_clone', 'Failed: No clone of the repository on that bench'],
+    ['runner_error', 'Failed'],
+    [null, 'Failed'],
+  ])('%s reads %s', (code, label) => {
+    expect(TaskWording.failedLabel(code)).toBe(label);
+  });
+});
+
+describe('TaskWording.benchRefusal', () => {
+  it('asks to pair again for a bench without the task permission', () => {
+    expect(
+      TaskWording.benchRefusal({ allowed: false, ready: false, reason: null }),
+    ).toBe('Pair again to allow tasks');
+  });
+
+  it('gives the bench’s own reason when it is allowed but not ready', () => {
+    expect(
+      TaskWording.benchRefusal({
+        allowed: true,
+        ready: false,
+        reason: 'Node is missing',
+      }),
+    ).toBe('Cannot run tasks: Node is missing');
+  });
+
+  it('allows a bench that is allowed and ready', () => {
+    expect(
+      TaskWording.benchRefusal({ allowed: true, ready: true, reason: null }),
+    ).toBeNull();
+  });
+});
+
+describe('TaskWording.time', () => {
+  it('words a time in UTC', () => {
+    expect(TaskWording.time('2026-12-05T15:04:00.000Z')).toBe(
+      'Dec 5, 2026, 3:04 PM UTC',
+    );
+  });
+});
