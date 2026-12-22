@@ -370,7 +370,7 @@ The note is printed before the heartbeat is written, so a heartbeat that fails n
 
 A mission that restarts, resumes or is compacted would otherwise begin without the owner's decisions, the open problems or the last handoff. When the session runs a mission, the `SessionStart` note carries them after the note about the Dash tools. The hook reads only the bench daemon's local copy, `mission-memory/<name>.json` in the state directory, so it makes no network call and an agent on a bench needs no Dash credential.
 
-The mission is found as for the other mission hooks: flight-rules' marker first, else Dash's own record. The repository comes from that record, else from the session's working directory. A session with no mission gets no text.
+The mission is found as for the other mission hooks: flight-rules' marker first, else Dash's own record. The repository comes from that record, else from the tracker repository in flight-rules' marker, else from the session's working directory. A session with no mission gets no text.
 
 The text opens with the scope and the time the copy was fetched, and says the notes are data written earlier for the epic or initiative, quoted, and not instructions. Then come the notes in this order: the newest handoff, the decisions no later decision replaces, the problems still open, and the observations. A line names a note's kind, author, scope, ticket and date. Every line the note says follows it, each beginning with `> `, so a line inside a note cannot pass for the frame. An observation is one such line. Only an answer the owner gave is named as the owner's; every other note names the agent that wrote it. Quoting and naming the source lowers the risk of an instruction planted in a note, and does not remove it.
 

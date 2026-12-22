@@ -2,6 +2,7 @@ import { MissionScopeKey } from '@good-ground-collective/agentic-communication-s
 import { z } from 'zod';
 
 import { HooksConfig } from '#src/config/hooks-config.js';
+import { MissionRepositoryResolver } from '#src/services/heartbeat-hook/mission-repository-resolver.js';
 import type { HookLog } from '#src/services/hook-log/hook-log.js';
 import {
   FileMissionMemoryCopyReader,
@@ -77,7 +78,12 @@ export class FileSessionMissionNotes implements SessionMissionNotes {
     const scope = MissionScopeKey.of({
       kind: mission.scope,
       id: mission.id,
-      repository: recorded ?? WorkspaceProbe.describe(props.cwd)?.repository,
+      repository:
+        recorded ??
+        MissionRepositoryResolver.named({
+          tracker: mission.trackerRepository,
+          origin: WorkspaceProbe.describe(props.cwd)?.repository,
+        }),
     });
 
     if (scope === null) {

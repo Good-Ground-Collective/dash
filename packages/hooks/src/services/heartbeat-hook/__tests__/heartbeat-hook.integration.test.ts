@@ -13,7 +13,10 @@ import {
   RecordedPayloads,
 } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
+import { TrackedMissionCheckout } from '#src/__tests__/support/tracked-mission-checkout/tracked-mission-checkout.js';
 import type { HookCommand } from '#src/contracts/hook-event.js';
+import { FileHeartbeatHook } from '#src/services/heartbeat-hook/heartbeat-hook.js';
+import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { NotificationAbsorption } from '#src/services/permission-router/pending/notification-absorption.js';
 import { PendingPermissions } from '#src/services/permission-router/pending/pending-permissions.js';
 
@@ -302,5 +305,31 @@ describe('FileHeartbeatHook plugin version', () => {
     );
 
     expect(heartbeat?.payload.plugin).toBeUndefined();
+  });
+});
+
+describe('FileHeartbeatHook recording a mission start tracked in another repository', () => {
+  it('records the tracker repository of the marker, not the clone origin', async () => {
+    const checkout = new TrackedMissionCheckout(state.directory);
+    await checkout.create('github:good-ground-collective/dash');
+    const { config } = checkout;
+
+    await new FileHeartbeatHook({ config }).handle({
+      command: 'post-tool-use',
+      harness: 'claude-code',
+      stdin: JSON.stringify({
+        session_id: sessionId,
+        cwd: checkout.directory,
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        tool_input: { command: 'flight-rules mission start epic 1070' },
+        tool_response: { stdout: '' },
+      }),
+      now: new Date('2026-12-05T10:00:00Z'),
+    });
+
+    expect(await new FileMissionScopeStore({ config }).list()).toMatchObject([
+      { repository: 'good-ground-collective/dash' },
+    ]);
   });
 });

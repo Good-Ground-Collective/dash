@@ -11,27 +11,29 @@ import {
 } from '#src/services/running-mission/running-mission-finder.js';
 import { WorkspaceProbe } from '#src/services/workspace-probe/workspace-probe.js';
 
-const missionRepositoryPropsSchema = z.object({
+const missionRepositoryResolverPropsSchema = z.object({
   config: z.instanceof(HooksConfig),
   dashRecords: z.custom<MissionScopeStore>(),
   log: z.custom<HookLog>(),
 });
 
-export type MissionRepositoryProps = z.input<
-  typeof missionRepositoryPropsSchema
+export type MissionRepositoryResolverProps = z.input<
+  typeof missionRepositoryResolverPropsSchema
 >;
 
 /**
  * Names the repository a started mission is filed under. The epic may be tracked somewhere other
  * than the clone the mission builds in, so the tracker repository in the session's flight-rules
- * marker wins, in the origin's casing when it names the same repository as the origin; else it is the `origin` remote of the directory the mission started in.
+ * marker wins, in the origin's casing when it names the same repository as the origin; else it is
+ * the `origin` remote of the directory the mission started in. The same precedence serves a
+ * session that resumes a mission, through `named`.
  */
-export class MissionRepository {
+export class MissionRepositoryResolver {
   private readonly finder: RunningMissionFinder;
 
-  constructor(props: MissionRepositoryProps) {
+  constructor(props: MissionRepositoryResolverProps) {
     this.finder = new FlightRulesRunningMissionFinder(
-      missionRepositoryPropsSchema.parse(props),
+      missionRepositoryResolverPropsSchema.parse(props),
     );
   }
 
@@ -42,18 +44,31 @@ export class MissionRepository {
   }): Promise<string | undefined> {
     const { sessionId, harness, action } = props;
     const running = await this.finder.find(sessionId);
-
-    if (
-      running?.trackerRepository !== undefined &&
-      running.harness === harness &&
+    const origin = WorkspaceProbe.describe(action.directory)?.repository;
+    const matches =
+      running?.harness === harness &&
       running.scope === action.kind &&
-      running.id === action.id
-    ) {
-      const origin = WorkspaceProbe.describe(action.directory)?.repository;
-      return origin?.toLowerCase() === running.trackerRepository.toLowerCase()
-        ? origin
-        : running.trackerRepository;
+      running.id === action.id;
+
+    return MissionRepositoryResolver.named({
+      tracker: matches ? running.trackerRepository : undefined,
+      origin,
+    });
+  }
+
+  /**
+   * The repository a mission is filed under, given the tracker repository its marker names and
+   * the `origin` repository of the directory it runs in.
+   */
+  static named(props: {
+    tracker: string | undefined;
+    origin: string | undefined;
+  }): string | undefined {
+    const { tracker, origin } = props;
+
+    if (tracker === undefined) {
+      return origin;
     }
-    return WorkspaceProbe.describe(action.directory)?.repository;
+    return origin?.toLowerCase() === tracker.toLowerCase() ? origin : tracker;
   }
 }

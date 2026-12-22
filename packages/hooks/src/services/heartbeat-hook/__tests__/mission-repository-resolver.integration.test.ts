@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RecordedPayloads } from '#src/__tests__/support/recorded-payloads.js';
 import { ScratchState } from '#src/__tests__/support/scratch-state.js';
 import { HooksConfig } from '#src/config/hooks-config.js';
-import { MissionRepository } from '#src/services/heartbeat-hook/mission-repository.js';
+import { MissionRepositoryResolver } from '#src/services/heartbeat-hook/mission-repository-resolver.js';
 import { FileHookLog } from '#src/services/hook-log/hook-log.js';
 import { FileMissionScopeStore } from '#src/services/mission-scope/mission-scope-store.js';
 import { FlightRulesMarkerReader } from '#src/services/running-mission/flight-rules-marker-reader.js';
@@ -15,16 +15,17 @@ const sessionId = RecordedPayloads.SESSION_ID;
 
 let state: ScratchState;
 let checkout: string;
-let repositories: MissionRepository;
+let config: HooksConfig;
+let resolver: MissionRepositoryResolver;
 
 class Scenario {
-  static markerFile(): string {
+  static markerFile(harness = 'claude-code'): string {
     return path.join(
       state.directory,
       'flight-rules-home',
       'missions',
       'markers',
-      FlightRulesMarkerReader.fileName({ harness: 'claude-code', sessionId }),
+      FlightRulesMarkerReader.fileName({ harness, sessionId }),
     );
   }
 
@@ -32,10 +33,14 @@ class Scenario {
   static async writeMarker(fields: {
     trackerIdentity?: string;
     id?: string;
+    scope?: string;
+    harness?: string;
   }): Promise<void> {
-    await mkdir(path.dirname(Scenario.markerFile()), { recursive: true });
+    const file = Scenario.markerFile(fields.harness);
+
+    await mkdir(path.dirname(file), { recursive: true });
     await writeFile(
-      Scenario.markerFile(),
+      file,
       JSON.stringify({
         v: 1,
         harness: 'claude-code',
@@ -49,7 +54,7 @@ class Scenario {
   }
 
   static repository(): Promise<string | undefined> {
-    return repositories.of({
+    return resolver.of({
       sessionId,
       harness: 'claude-code',
       action: { verb: 'start', kind: 'epic', id: '1070', directory: checkout },
@@ -59,12 +64,12 @@ class Scenario {
 
 beforeEach(async () => {
   state = new ScratchState();
-  const config = new HooksConfig({
+  config = new HooksConfig({
     stateDirectory: state.directory,
     mailboxRoot: path.join(state.directory, 'mailbox'),
     flightRulesHome: path.join(state.directory, 'flight-rules-home'),
   });
-  repositories = new MissionRepository({
+  resolver = new MissionRepositoryResolver({
     config,
     dashRecords: new FileMissionScopeStore({ config }),
     log: new FileHookLog({ logPath: config.logPath }),
@@ -81,7 +86,7 @@ afterEach(async () => {
   await state.remove();
 });
 
-describe('MissionRepository', () => {
+describe('MissionRepositoryResolver', () => {
   it('takes the tracker repository from the marker when it differs from the clone', async () => {
     await Scenario.writeMarker({
       trackerIdentity: 'github:good-ground-collective/dash',
@@ -105,6 +110,14 @@ describe('MissionRepository', () => {
     ['a non-GitHub tracker identity', { trackerIdentity: 'linear:acme/ENG' }],
     ['a malformed tracker identity', { trackerIdentity: 'github:nope' }],
     ['a marker of another mission', { trackerIdentity: 'github:a/b', id: '9' }],
+    [
+      'a marker of another scope',
+      { trackerIdentity: 'github:a/b', scope: 'initiative' },
+    ],
+    [
+      'a marker of another harness',
+      { trackerIdentity: 'github:a/b', harness: 'codex' },
+    ],
   ])('falls back to the origin remote for %s', async (_name, fields) => {
     await Scenario.writeMarker(fields);
 
