@@ -1,23 +1,23 @@
 import Foundation
 
-/** What went wrong talking to Mission Control. */
+/// What went wrong talking to Mission Control.
 nonisolated enum DashClientError: Error, Equatable {
-    /** A call that needs the device token was made with none stored. */
+    /// A call that needs the device token was made with none stored.
     case notSignedIn
-    /** The answer was not an HTTP response, or its body was not the shape the app expects. */
+    /// The answer was not an HTTP response, or its body was not the shape the app expects.
     case invalidResponse
     case server(ServerFailure)
 
-    /** An error answer from Mission Control, which sends `{code, message}`. */
+    /// An error answer from Mission Control, which sends `{code, message}`.
     struct ServerFailure: Equatable {
         let status: Int
         let code: String?
         let message: String?
-        /** Seconds to wait, from a 429's `Retry-After`. */
+        /// Seconds to wait, from a 429's `Retry-After`.
         let retryAfterSeconds: Int?
     }
 
-    /** Mission Control's error code, when it sent one. */
+    /// Mission Control's error code, when it sent one.
     var code: String? {
         if case .server(let failure) = self {
             return failure.code
@@ -43,7 +43,9 @@ nonisolated enum DashClientError: Error, Equatable {
         return nil
     }
 
-    /** Reads an error answer: `{code, message}` in the body and `Retry-After` in the headers. */
+    /// Reads an error answer: `{code, message}` in the body and `Retry-After` in the headers.
+    ///
+    /// A body of any other shape, such as a proxy's error page, still reports the status.
     static func decoding(response: HTTPURLResponse, body: Data) -> DashClientError {
         let payload = try? JSONDecoder().decode(Payload.self, from: body)
         let retryAfter = response.value(forHTTPHeaderField: "Retry-After").flatMap {

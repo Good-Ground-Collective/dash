@@ -4,7 +4,7 @@ import Testing
 @testable import Dash
 
 @Suite(.serialized)
-struct DeviceTokenStoreTests {
+struct KeychainDeviceTokenStoreTests {
     private func makeStore() -> KeychainDeviceTokenStore {
         KeychainDeviceTokenStore(service: "studio.doublel.dash.tests.\(UUID().uuidString)")
     }

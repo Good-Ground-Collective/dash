@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import Dash
@@ -40,7 +41,11 @@ struct SignInTests {
     @Test func runsTheFourCallsInOrderWithOriginAndNoBearer() async throws {
         let server = happyServer()
         let store = MemoryTokenStore()
-        let signIn = SignIn(ceremony: FakePasskeyCeremony(), tokenStore: store, makeSession: server.makeSession)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: store.saveToken,
+            makeSession: server.makeSession
+        )
 
         try await signIn.run(deviceName: "iPhone")
 
@@ -63,7 +68,11 @@ struct SignInTests {
 
     @Test func postsTheAssertionAndMintBodies() async throws {
         let server = happyServer()
-        let signIn = SignIn(ceremony: FakePasskeyCeremony(), tokenStore: MemoryTokenStore(), makeSession: server.makeSession)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: MemoryTokenStore().saveToken,
+            makeSession: server.makeSession
+        )
 
         try await signIn.run(deviceName: "My iPhone")
 
@@ -80,7 +89,11 @@ struct SignInTests {
     @Test func storesTheMintedToken() async throws {
         let server = happyServer()
         let store = MemoryTokenStore()
-        let signIn = SignIn(ceremony: FakePasskeyCeremony(), tokenStore: store, makeSession: server.makeSession)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: store.saveToken,
+            makeSession: server.makeSession
+        )
 
         try await signIn.run(deviceName: "iPhone")
 
@@ -102,7 +115,11 @@ struct SignInTests {
             return .json("{}")
         }
         let store = MemoryTokenStore()
-        let signIn = SignIn(ceremony: FakePasskeyCeremony(), tokenStore: store, makeSession: server.makeSession)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: store.saveToken,
+            makeSession: server.makeSession
+        )
 
         try await signIn.run(deviceName: "iPhone")
 
@@ -110,7 +127,7 @@ struct SignInTests {
         #expect(try store.loadToken() == "dash_device_fake")
     }
 
-    @Test func doesNotRetryTwice() async {
+    @Test func doesNotRetryTwice() async throws {
         let server = StubServer { request in
             if request.path.hasSuffix("generate-authenticate-options") {
                 return .json(Self.optionsJSON)
@@ -118,13 +135,17 @@ struct SignInTests {
             return .json(#"{"code":"CHALLENGE_NOT_FOUND"}"#, status: 400)
         }
         let store = MemoryTokenStore()
-        let signIn = SignIn(ceremony: FakePasskeyCeremony(), tokenStore: store, makeSession: server.makeSession)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: store.saveToken,
+            makeSession: server.makeSession
+        )
 
         await #expect(throws: DashClientError.self) {
             try await signIn.run(deviceName: "iPhone")
         }
         #expect(server.requests.count == 4)
-        #expect((try? store.loadToken()) == nil)
+        #expect(try store.loadToken() == nil)
     }
 
     @Test func logsAnOriginRejectionThatFollowsTheRetry() async {
@@ -141,7 +162,7 @@ struct SignInTests {
         let logged = CodeLog()
         let signIn = SignIn(
             ceremony: FakePasskeyCeremony(),
-            tokenStore: MemoryTokenStore(),
+            saveToken: MemoryTokenStore().saveToken,
             makeSession: server.makeSession,
             reportOriginRejection: { logged.append($0) }
         )
@@ -163,7 +184,7 @@ struct SignInTests {
         let logged = CodeLog()
         let signIn = SignIn(
             ceremony: FakePasskeyCeremony(),
-            tokenStore: MemoryTokenStore(),
+            saveToken: MemoryTokenStore().saveToken,
             makeSession: server.makeSession,
             reportOriginRejection: { logged.append($0) }
         )
@@ -174,12 +195,12 @@ struct SignInTests {
         #expect(logged.codes == ["INVALID_ORIGIN"])
     }
 
-    @Test func storesNothingWhenTheCeremonyIsCancelled() async {
+    @Test func storesNothingWhenTheCeremonyIsCancelled() async throws {
         let server = happyServer()
         let store = MemoryTokenStore()
         let signIn = SignIn(
             ceremony: FakePasskeyCeremony(result: .failure(PasskeyCeremonyError.cancelled)),
-            tokenStore: store,
+            saveToken: store.saveToken,
             makeSession: server.makeSession
         )
 
@@ -187,7 +208,7 @@ struct SignInTests {
             try await signIn.run(deviceName: "iPhone")
         }
         #expect(server.requests.count == 1)
-        #expect((try? store.loadToken()) == nil)
+        #expect(try store.loadToken() == nil)
     }
 
     @Test func unregisteredPasskeyHasItsOwnMessage() async {
@@ -197,7 +218,11 @@ struct SignInTests {
             }
             return .json(#"{"code":"PASSKEY_NOT_FOUND","message":"no"}"#, status: 401)
         }
-        let signIn = SignIn(ceremony: FakePasskeyCeremony(), tokenStore: MemoryTokenStore(), makeSession: server.makeSession)
+        let signIn = SignIn(
+            ceremony: FakePasskeyCeremony(),
+            saveToken: MemoryTokenStore().saveToken,
+            makeSession: server.makeSession
+        )
 
         do {
             try await signIn.run(deviceName: "iPhone")
@@ -207,31 +232,42 @@ struct SignInTests {
         }
     }
 
+    @Test(arguments: [
+        (7, "Too many attempts. Try again in 7 seconds."),
+        (nil, "Too many attempts."),
+    ])
+    func rateLimitMessageNamesTheWaitWhenTheServerDoes(retryAfterSeconds: Int?, message: String) {
+        let error = DashClientError.server(
+            .init(status: 429, code: nil, message: nil, retryAfterSeconds: retryAfterSeconds)
+        )
+        #expect(SignIn.message(for: error) == message)
+    }
+
     @Test func originRejectionGetsAGenericMessage() {
-        let error = DashClientError.server(.init(status: 403, code: "INVALID_ORIGIN", message: nil, retryAfterSeconds: nil))
+        let error = DashClientError.server(
+            .init(status: 403, code: "INVALID_ORIGIN", message: nil, retryAfterSeconds: nil)
+        )
         #expect(SignIn.message(for: error) == "Sign-in didn't work. Try again.")
     }
 }
 
-nonisolated private final class Counter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = 0
+nonisolated private final class Counter: Sendable {
+    private let value = Mutex(0)
 
     func increment() -> Int {
-        lock.withLock {
-            value += 1
-            return value
+        value.withLock {
+            $0 += 1
+            return $0
         }
     }
 }
 
-nonisolated private final class CodeLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: [String] = []
+nonisolated private final class CodeLog: Sendable {
+    private let stored = Mutex<[String]>([])
 
-    var codes: [String] { lock.withLock { stored } }
+    var codes: [String] { stored.withLock { $0 } }
 
     func append(_ code: String) {
-        lock.withLock { stored.append(code) }
+        stored.withLock { $0.append(code) }
     }
 }

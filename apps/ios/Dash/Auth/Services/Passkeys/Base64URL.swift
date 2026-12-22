@@ -1,6 +1,6 @@
 import Foundation
 
-/** Base64url as WebAuthn JSON uses it: URL-safe alphabet and no padding. */
+/// Base64url as WebAuthn JSON uses it: URL-safe alphabet and no padding.
 nonisolated enum Base64URL {
     static func encode(_ data: Data) -> String {
         data.base64EncodedString()
@@ -9,9 +9,10 @@ nonisolated enum Base64URL {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    /** Returns nil when the text is not valid base64url. Padding is accepted but not required. */
+    /// Returns nil when the text is not valid base64url. Padding is accepted but not required.
     static func decode(_ text: String) -> Data? {
-        var standard = text
+        var standard =
+            text
             .replacingOccurrences(of: "-", with: "+")
             .replacingOccurrences(of: "_", with: "/")
             .replacingOccurrences(of: "=", with: "")

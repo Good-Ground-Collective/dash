@@ -19,3 +19,9 @@ struct SettingsView: View {
         .navigationTitle("Settings")
     }
 }
+
+#Preview {
+    NavigationStack {
+        SettingsView(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
+    }
+}

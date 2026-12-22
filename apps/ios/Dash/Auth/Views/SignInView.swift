@@ -1,12 +1,17 @@
 import SwiftUI
 
-/** The screen shown when no device token is stored. */
+/// The screen shown when no device token is stored.
 struct SignInView: View {
     let signIn: SignIn
     let didSignIn: () -> Void
 
-    @State private var isWorking = false
-    @State private var failureMessage: String?
+    @State private var phase = Phase.idle
+
+    private enum Phase: Equatable {
+        case idle
+        case signingIn
+        case failed(String)
+    }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -19,10 +24,10 @@ struct SignInView: View {
                 Text("Sign in with passkey")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(isWorking)
+            .disabled(phase == .signingIn)
 
-            if let failureMessage {
-                Text(failureMessage)
+            if case .failed(let message) = phase {
+                Text(message)
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
@@ -31,17 +36,21 @@ struct SignInView: View {
     }
 
     private func signInWithPasskey() async {
-        isWorking = true
-        failureMessage = nil
-        defer { isWorking = false }
-
+        phase = .signingIn
         do {
             try await signIn.run(deviceName: UIDevice.current.name)
+            phase = .idle
             didSignIn()
         } catch PasskeyCeremonyError.cancelled {
-            return
+            phase = .idle
+        } catch is CancellationError {
+            phase = .idle
         } catch {
-            failureMessage = SignIn.message(for: error)
+            phase = .failed(SignIn.message(for: error))
         }
     }
+}
+
+#Preview {
+    SignInView(signIn: SignIn(ceremony: PlatformPasskeyCeremony(), saveToken: { _ in }), didSignIn: {})
 }

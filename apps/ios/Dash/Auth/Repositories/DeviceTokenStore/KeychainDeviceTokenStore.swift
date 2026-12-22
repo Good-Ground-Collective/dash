@@ -1,28 +1,13 @@
 import Foundation
 import Security
 
-/** Where the phone keeps the device token that proves it is signed in. */
-nonisolated protocol DeviceTokenStoring: Sendable {
-    func loadToken() throws -> String?
-    func saveToken(_ token: String) throws
-    func deleteToken() throws
-}
-
-nonisolated struct KeychainFailure: Error, Equatable {
-    let status: OSStatus
-}
-
-/**
- The device token as a generic password that stays readable after the first unlock, so notification
- actions can use it while the phone is locked. `ThisDeviceOnly` keeps it out of backups.
- */
-nonisolated struct KeychainDeviceTokenStore: DeviceTokenStoring {
-    static let productionService = "studio.doublel.dash.device-token"
-
+/// The device token as a generic password that stays readable after the first unlock, so notification
+/// actions can use it while the phone is locked. `ThisDeviceOnly` keeps it out of backups.
+nonisolated struct KeychainDeviceTokenStore {
     private let service: String
     private let account = "device-token"
 
-    init(service: String = KeychainDeviceTokenStore.productionService) {
+    init(service: String = "studio.doublel.dash.device-token") {
         self.service = service
     }
 

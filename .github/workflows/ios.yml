@@ -56,10 +56,10 @@ jobs:
           echo "Using simulator $UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
 
-      # Ad-hoc sign (no profile or team needed on the simulator) so the simulated
-      # entitlements, including application-identifier, are embedded in the app
-      # binary. Unsigned builds get -34018 (errSecMissingEntitlement) from Keychain.
-      - name: Build and test
+      - name: Lint Swift format
+        run: xcrun swift-format lint --strict --recursive apps/ios
+
+      - name: Build and test (ad-hoc signed so the simulator embeds the entitlements Keychain needs)
         run: |
           xcodebuild test \
             -project apps/ios/Dash.xcodeproj \

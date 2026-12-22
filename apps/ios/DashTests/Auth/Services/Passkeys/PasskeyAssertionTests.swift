@@ -3,7 +3,7 @@ import Testing
 
 @testable import Dash
 
-struct PasskeyCeremonyTests {
+struct PasskeyAssertionTests {
     @Test func mapsAssertionToVerificationJSON() throws {
         let assertion = PasskeyAssertion(
             credentialID: Data([0xfb, 0xff]),
@@ -13,7 +13,8 @@ struct PasskeyCeremonyTests {
             userHandle: Data([9])
         )
 
-        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(assertion.verificationBody)) as? [String: Any]
+        let object =
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(assertion.verificationBody)) as? [String: Any]
         let response = try #require(object?["response"] as? [String: Any])
         let signed = try #require(response["response"] as? [String: Any])
 
@@ -37,27 +38,9 @@ struct PasskeyCeremonyTests {
             userHandle: nil
         )
 
-        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(assertion.verificationBody)) as? [String: Any]
+        let object =
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(assertion.verificationBody)) as? [String: Any]
         let signed = try #require((object?["response"] as? [String: Any])?["response"] as? [String: Any])
         #expect(signed["userHandle"] == nil)
-    }
-
-    @Test func decodesOptionsWithAllowedCredentials() throws {
-        let json = #"{"challenge":"AQID","rpId":"dash.doublel.studio","allowCredentials":[{"id":"-_8","type":"public-key"}]}"#
-        let options = try JSONDecoder().decode(PasskeyRequestOptions.self, from: Data(json.utf8))
-
-        #expect(options.challenge == "AQID")
-        #expect(options.allowedCredentialIDs == [Data([0xfb, 0xff])])
-    }
-
-    @Test func treatsMissingOrEmptyAllowedCredentialsAsNone() throws {
-        let without = try JSONDecoder().decode(PasskeyRequestOptions.self, from: Data(#"{"challenge":"AQID"}"#.utf8))
-        let empty = try JSONDecoder().decode(
-            PasskeyRequestOptions.self,
-            from: Data(#"{"challenge":"AQID","allowCredentials":[]}"#.utf8)
-        )
-
-        #expect(without.allowedCredentialIDs == nil)
-        #expect(empty.allowedCredentialIDs == nil)
     }
 }

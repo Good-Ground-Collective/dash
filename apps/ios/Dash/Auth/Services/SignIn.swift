@@ -1,22 +1,20 @@
 import Foundation
 import OSLog
 
-/**
- Signs the phone in with the owner's passkey and leaves a device token in the Keychain. Options,
- verification and the mint all run on one ephemeral session, because the sign-in cookies live only
- there. The session is discarded afterwards, so no cookie outlives the mint.
- */
+/// Signs the phone in with the owner's passkey and leaves a device token in the Keychain. Options,
+/// verification and the mint all run on one ephemeral session, because the sign-in cookies live only
+/// there. The session is discarded afterwards, so no cookie outlives the mint.
 final class SignIn {
     private let baseURL: URL
     private let ceremony: any PasskeyCeremony
-    private let tokenStore: any DeviceTokenStoring
+    private let saveToken: (String) throws -> Void
     private let makeSession: () -> URLSession
     private let reportOriginRejection: (String) -> Void
 
     init(
-        baseURL: URL = DashClient.productionBaseURL,
+        baseURL: URL = DashTransport.productionBaseURL,
         ceremony: any PasskeyCeremony,
-        tokenStore: any DeviceTokenStoring,
+        saveToken: @escaping (String) throws -> Void,
         makeSession: @escaping () -> URLSession = { URLSession(configuration: .ephemeral) },
         reportOriginRejection: @escaping (String) -> Void = { code in
             Logger(subsystem: "studio.doublel.dash", category: "sign-in")
@@ -25,12 +23,12 @@ final class SignIn {
     ) {
         self.baseURL = baseURL
         self.ceremony = ceremony
-        self.tokenStore = tokenStore
+        self.saveToken = saveToken
         self.makeSession = makeSession
         self.reportOriginRejection = reportOriginRejection
     }
 
-    /** Runs the whole sign-in. A challenge that went missing is retried once from the start. */
+    /// Runs the whole sign-in. A challenge that went missing is retried once from the start.
     func run(deviceName: String) async throws {
         do {
             try await attemptRetryingLostChallenge(deviceName: deviceName)
@@ -48,34 +46,37 @@ final class SignIn {
         }
     }
 
-    /** What to tell the person when sign-in fails. */
+    /// What to tell the person when sign-in fails.
     static func message(for error: Error) -> String {
+        let generic = String(localized: "Sign-in didn't work. Try again.")
         guard let error = error as? DashClientError else {
-            return "Sign-in didn't work. Try again."
+            return generic
         }
         if error.code == "PASSKEY_NOT_FOUND" {
-            return "This passkey isn't registered with Dash"
+            return String(localized: "This passkey isn't registered with Dash")
         }
-        if error.isRateLimited {
-            let wait = error.retryAfterSeconds.map { " Try again in \($0) seconds." } ?? ""
-            return "Too many attempts." + wait
+        guard error.isRateLimited else {
+            return generic
         }
-        return "Sign-in didn't work. Try again."
+        if let seconds = error.retryAfterSeconds {
+            return String(localized: "Too many attempts. Try again in \(seconds) seconds.")
+        }
+        return String(localized: "Too many attempts.")
     }
 
     private func attempt(deviceName: String) async throws {
         let session = makeSession()
         defer { session.finishTasksAndInvalidate() }
 
-        let optionsData = try await DashClient.send(
+        let optionsData = try await DashTransport.send(
             cookieRequest(method: "GET", path: "/api/auth/passkey/generate-authenticate-options", body: nil),
             using: session
         )
-        let options = try DashClient.decode(PasskeyRequestOptions.self, from: optionsData)
+        let options = try DashTransport.decode(PasskeyRequestOptions.self, from: optionsData)
 
         let assertion = try await ceremony.authenticate(options: options)
 
-        _ = try await DashClient.send(
+        _ = try await DashTransport.send(
             cookieRequest(
                 method: "POST",
                 path: "/api/auth/passkey/verify-authentication",
@@ -84,7 +85,7 @@ final class SignIn {
             using: session
         )
 
-        let mintData = try await DashClient.send(
+        let mintData = try await DashTransport.send(
             cookieRequest(
                 method: "POST",
                 path: "/api/auth/device-tokens/mint",
@@ -92,18 +93,18 @@ final class SignIn {
             ),
             using: session
         )
-        let minted = try DashClient.decode(MintResponse.self, from: mintData)
+        let minted = try DashTransport.decode(MintResponse.self, from: mintData)
 
-        try tokenStore.saveToken(minted.token)
+        try saveToken(minted.token)
     }
 
     private func cookieRequest(method: String, path: String, body: Data?) -> URLRequest {
-        DashClient.makeRequest(
+        DashTransport.makeRequest(
             baseURL: baseURL,
             method: method,
             path: path,
             body: body,
-            origin: DashClient.webOrigin
+            origin: DashTransport.webOrigin
         )
     }
 

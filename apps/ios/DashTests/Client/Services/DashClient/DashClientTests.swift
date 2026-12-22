@@ -3,19 +3,6 @@ import Testing
 
 @testable import Dash
 
-nonisolated final class MemoryTokenStore: DeviceTokenStoring, @unchecked Sendable {
-    private let lock = NSLock()
-    private var token: String?
-
-    init(token: String? = nil) {
-        self.token = token
-    }
-
-    func loadToken() throws -> String? { lock.withLock { token } }
-    func saveToken(_ token: String) throws { lock.withLock { self.token = token } }
-    func deleteToken() throws { lock.withLock { token = nil } }
-}
-
 @Suite(.serialized)
 struct DashClientTests {
     private struct Pong: Decodable, Equatable { let ok: Bool }
@@ -26,11 +13,12 @@ struct DashClientTests {
         store: MemoryTokenStore,
         didSignOut: @escaping @MainActor () -> Void = {}
     ) -> DashClient {
-        DashClient(tokenStore: store, session: server.makeSession(), didSignOut: didSignOut)
-    }
-
-    @Test func baseURLIsTheMissionControlMount() {
-        #expect(DashClient.productionBaseURL.absoluteString == "https://dash.doublel.studio/mc")
+        DashClient(
+            loadToken: store.loadToken,
+            deleteToken: store.deleteToken,
+            session: server.makeSession(),
+            didSignOut: didSignOut
+        )
     }
 
     @Test func getSendsBearerAndAcceptWithoutCookieOrOrigin() async throws {
@@ -76,7 +64,9 @@ struct DashClientTests {
         let client = makeClient(server: server, store: MemoryTokenStore(token: "fake-token"))
 
         await #expect(
-            throws: DashClientError.server(.init(status: 403, code: "SOME_CODE", message: "Nope", retryAfterSeconds: nil))
+            throws: DashClientError.server(
+                .init(status: 403, code: "SOME_CODE", message: "Nope", retryAfterSeconds: nil)
+            )
         ) {
             try await client.get("/api/ping", as: Pong.self)
         }
@@ -131,10 +121,12 @@ struct DashClientTests {
     @Test func signOutDeletesTokenEvenWhenTheCallFails() async throws {
         let store = MemoryTokenStore(token: "fake-token")
         let server = StubServer { _ in .json(#"{"code":"SERVER_ERROR"}"#, status: 500) }
-        let client = makeClient(server: server, store: store)
+        var signedOut = false
+        let client = makeClient(server: server, store: store, didSignOut: { signedOut = true })
 
         await client.signOut()
 
         #expect(try store.loadToken() == nil)
+        #expect(signedOut)
     }
 }

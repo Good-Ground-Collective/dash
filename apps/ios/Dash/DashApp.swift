@@ -2,21 +2,25 @@ import SwiftUI
 
 @main
 struct DashApp: App {
-    private let session: AuthSession
+    @State private var signInState: SignInState
     private let client: DashClient
     private let signIn: SignIn
 
     init() {
         let store = KeychainDeviceTokenStore()
-        let session = AuthSession(store: store)
-        self.session = session
-        self.client = DashClient(tokenStore: store, didSignOut: { session.markSignedOut() })
-        self.signIn = SignIn(ceremony: PlatformPasskeyCeremony(), tokenStore: store)
+        let signInState = SignInState(loadToken: store.loadToken)
+        _signInState = State(initialValue: signInState)
+        client = DashClient(
+            loadToken: store.loadToken,
+            deleteToken: store.deleteToken,
+            didSignOut: { signInState.markSignedOut() }
+        )
+        signIn = SignIn(ceremony: PlatformPasskeyCeremony(), saveToken: store.saveToken)
     }
 
     var body: some Scene {
         WindowGroup {
-            AppRootView(session: session, client: client, signIn: signIn)
+            AppRootView(signInState: signInState, client: client, signIn: signIn)
         }
     }
 }
