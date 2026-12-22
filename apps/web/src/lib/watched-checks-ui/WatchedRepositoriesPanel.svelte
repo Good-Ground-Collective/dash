@@ -250,8 +250,11 @@
     font-weight: var(--font-weight-medium);
   }
 
+  .name:has(+ .custom) {
+    margin-right: var(--space-2);
+  }
+
   .custom {
-    margin-left: var(--space-2);
     padding: 1px var(--space-2);
     border: var(--border-hairline) solid var(--line);
     border-radius: var(--radius-pill);
@@ -344,8 +347,8 @@
     min-width: var(--touch-target);
   }
 
-  /** Holds the name columns open, so beside the sidebar a repo isn't broken at its hyphens or a check in the middle of a word. */
   @media (width >= 45rem) {
+    /** Keeps room for the name columns, which the longer watched state would otherwise squeeze until names break. */
     .repo {
       width: 30%;
     }

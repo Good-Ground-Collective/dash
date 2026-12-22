@@ -25,7 +25,7 @@ test.beforeAll(async ({}, testInfo) => {
   ).missionControlUrl;
 });
 
-/** The sweep's steps, on pages as a person with a classic scrollbar sees them, which headless Chromium would otherwise hide. */
+/** The sweep's steps. Pages are measured with a classic scrollbar, because headless Chromium hides scrollbars. */
 class Sweep {
   /** Fills the stubs and sets the window to `width`. */
   static async prepare(page: Page, width: number): Promise<void> {
@@ -33,7 +33,6 @@ class Sweep {
     await SweptStubs.fill({ page, missionControl });
   }
 
-  /** Opens a filled page as a person with a classic scrollbar sees it. */
   static async open(page: Page, swept: SweptPage): Promise<void> {
     await SweptPages.open({ page, missionControl, swept });
     await ShellLayout.showClassicScrollbar(page);

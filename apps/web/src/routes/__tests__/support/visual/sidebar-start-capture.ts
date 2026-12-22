@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test';
+import { StubSwitches } from '#support/shell/stub-switches.ts';
 import { SweptPages } from '#support/shell/swept-pages.ts';
 import { SweptStubs } from '#support/shell/swept-stubs.ts';
 import type { CaptureProps } from './capture-props.ts';
@@ -11,8 +13,11 @@ export class SidebarStartCapture {
     const { page, missionControl, testInfo, theme, mode } = props;
     await page.setViewportSize({ width: 1168, height: 800 });
     await SweptStubs.fill({ page, missionControl });
-    await page.request.post(`${missionControl}/api/auth/appearance/update`, {
-      data: { theme, mode },
+    await StubSwitches.post({
+      page,
+      missionControl,
+      path: '/api/auth/appearance/update',
+      options: { data: { theme, mode } },
     });
 
     for (const swept of [
@@ -23,6 +28,8 @@ export class SidebarStartCapture {
       SweptPages.WATCHED_CHECKS,
     ]) {
       await SweptPages.open({ page, missionControl, swept });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
       await ScreenShot.attach({
         page,
         name: `${swept.name}-1168-${props.name}.png`,
