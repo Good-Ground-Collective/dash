@@ -47,7 +47,8 @@ export class AgentChatSession implements ChatSession {
   private idleFired = false;
   private inTurn = false;
   private interruptRequested = false;
-  private interruptedBefore = false;
+  private readSinceResult = false;
+  private lastTurnInterrupted = false;
 
   constructor(props: z.input<typeof agentChatSessionPropsSchema>) {
     this.props = agentChatSessionPropsSchema.parse(props);
@@ -65,6 +66,7 @@ export class AgentChatSession implements ChatSession {
   async *prompt(): AsyncGenerator<SDKUserMessage> {
     for await (const message of this.props.queue.messages()) {
       this.inTurn = true;
+      this.readSinceResult = true;
       yield message;
     }
   }
@@ -80,13 +82,12 @@ export class AgentChatSession implements ChatSession {
   async interrupt(): Promise<void> {
     if (
       this.handle === null ||
-      !(this.inTurn || this.props.queue.hasUnread())
+      !(this.inTurn || this.readSinceResult || this.props.queue.hasUnread())
     ) {
       this.props.writer.diagnostic('Ignored interrupt: no turn is running');
       return;
     }
     this.interruptRequested = true;
-    this.interruptedBefore = true;
     try {
       await this.handle.interrupt();
     } catch (error) {
@@ -122,7 +123,7 @@ export class AgentChatSession implements ChatSession {
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
       }
-      if (this.idleFired && this.interruptedBefore) {
+      if (this.idleFired && this.lastTurnInterrupted) {
         this.props.writer.diagnostic(
           `Session closed after an interrupt: ${String(error)}`,
         );
@@ -137,6 +138,11 @@ export class AgentChatSession implements ChatSession {
 
   private play(message: SDKMessage): string | undefined {
     const { translator, writer } = this.props;
+
+    if (this.isTurnActivity(message)) {
+      this.inTurn = true;
+      this.stopIdleTimer();
+    }
 
     const delta = translator.delta(message);
     if (delta !== null) {
@@ -161,10 +167,23 @@ export class AgentChatSession implements ChatSession {
     writer.write(turnEnd);
     this.interruptRequested = false;
     this.inTurn = false;
+    this.readSinceResult = false;
+    this.lastTurnInterrupted = turnEnd.outcome === 'interrupted';
     if (!this.props.queue.hasUnread()) {
       this.startIdleTimer();
     }
     return turnEnd.sessionId;
+  }
+
+  /**
+   * The SDK reads its prompt eagerly, so a follow-up is read during the turn before it. Main-session
+   * output after a result therefore also says a turn is running.
+   */
+  private isTurnActivity(message: SDKMessage): boolean {
+    if (message.type === 'stream_event' || message.type === 'assistant') {
+      return message.parent_tool_use_id === null;
+    }
+    return message.type === 'system' && message.subtype === 'init';
   }
 
   private startIdleTimer(): void {

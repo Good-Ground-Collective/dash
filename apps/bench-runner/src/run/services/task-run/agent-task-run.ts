@@ -1,7 +1,7 @@
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import type { z } from 'zod';
 
-import { stdinLineSchema } from '#src/protocol/contracts/chat/stdin-line.schema.ts';
+import { stdinLineSchema } from '#src/protocol/contracts/stdin-line.schema.ts';
 import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 import type { JsonLineParser } from '#src/protocol/services/json-line-parser/json-line-parser.ts';
@@ -281,13 +281,18 @@ export class AgentTaskRun implements TaskRun {
     return options;
   }
 
-  /** Chat options: the research options plus streamed text, and the session to resume when there is one. */
+  /** Chat options: the research options with chat instructions in place of the research ones, plus streamed text, and the session to resume when there is one. */
   private chatOptions(
     start: StartLine,
     abort: RunAbort,
     facts: SessionFacts,
   ): Options {
     const options = this.options(start, abort, facts);
+    options.systemPrompt = {
+      type: 'preset',
+      preset: 'claude_code',
+      append: this.props.taskPrompt.chatInstructions(),
+    };
     options.includePartialMessages = true;
     if (start.resumeSessionId !== undefined) {
       options.resume = start.resumeSessionId;

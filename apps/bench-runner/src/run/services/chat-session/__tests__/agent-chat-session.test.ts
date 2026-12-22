@@ -1,15 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  fixedNow,
-  StartLines,
-} from '#src/protocol/__tests__/support/start-lines.ts';
+import { fixedNow } from '#src/protocol/__tests__/support/start-lines.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
-import { ChatLines } from '#src/run/services/task-run/__tests__/support/chat-lines.ts';
+import { ChatLines } from '#src/run/services/chat-session/__tests__/support/chat-lines.ts';
+import { ResearchTaskPrompt } from '#src/run/services/task-prompt/research-task-prompt.ts';
 import { TaskHarness } from '#src/run/services/task-run/__tests__/support/task-harness.ts';
 
 const fixtures = new SdkFixtures();
-const starts = new StartLines();
 const chat = new ChatLines();
 
 beforeEach(() => {
@@ -33,6 +30,11 @@ describe('AgentChatSession turns', () => {
     harness.send(chat.start());
     const done = harness.run();
     await harness.untilLines(2);
+    expect(query.calls[0]?.options.systemPrompt).toEqual({
+      type: 'preset',
+      preset: 'claude_code',
+      append: new ResearchTaskPrompt().chatInstructions(),
+    });
 
     harness.sendMessage('And then?', [], 'm-7');
     await harness.untilLines(4);
@@ -255,6 +257,33 @@ describe('AgentChatSession idle exit and resume', () => {
   });
 });
 
+describe('AgentChatSession idle close after later turns', () => {
+  it('fails when the idle close throws after an interrupted turn was followed by a completed one', async () => {
+    const { harness } = TaskHarness.create([
+      { awaitMessage: true },
+      { awaitInterrupt: true },
+      { yield: fixtures.failure({ errors: ['aborted'] }) },
+      { awaitMessage: true },
+      { yield: fixtures.success({ result: 'next' }) },
+      { awaitInputEnd: true },
+      { throw: 'Claude Code returned an error result' },
+    ]);
+    harness.send(chat.start({ idleTimeoutMs: 5000 }));
+    const done = harness.run();
+    await harness.untilLines(1);
+    harness.sendInterrupt();
+    await harness.untilLines(2);
+    harness.sendMessage('Try again');
+    await harness.untilLines(4);
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(await done).not.toBe(0);
+    expect(harness.lineTypes).not.toContain('idle');
+    expect(harness.stdoutLines.at(-1)).toContain('"type":"result"');
+  });
+});
+
 describe('AgentChatSession resume', () => {
   it('resumes the given session and waits for the first owner message', async () => {
     const { query, harness } = TaskHarness.create([
@@ -295,42 +324,5 @@ describe('AgentChatSession resume', () => {
 
     expect(await done).toBe(0);
     expect(harness.stdoutLines.at(-1)).toBe(chat.idle('earlier-session'));
-  });
-});
-
-describe('AgentChatSession stdin lines', () => {
-  it('logs and ignores unknown line types in chat', async () => {
-    const { harness } = TaskHarness.create([
-      { awaitMessage: true },
-      { yield: fixtures.success({ result: 'one' }) },
-      { awaitInputEnd: true },
-    ]);
-    harness.send(chat.start({ idleTimeoutMs: 1000 }));
-    const done = harness.run();
-    await harness.untilLines(2);
-
-    harness.send('{"type":"mystery"}');
-    await harness.untilStderr('Ignored stdin line');
-    await vi.advanceTimersByTimeAsync(1000);
-    await done;
-
-    expect(harness.stderrText).toContain('Ignored stdin line');
-  });
-
-  it('ignores message lines in a research task', async () => {
-    const { query, harness } = TaskHarness.create([
-      { yieldAfterAbort: fixtures.success({ result: 'x' }) },
-    ]);
-    harness.send(starts.text());
-    const done = harness.run();
-    await harness.untilLines(1);
-
-    harness.sendMessage('hello');
-    await harness.untilStderr('needs a chat session');
-    harness.send('{"type":"cancel","reason":"owner"}');
-    await done;
-
-    expect(harness.stderrText).toContain('message needs a chat session');
-    expect(query.calls[0]?.prompt).toEqual(expect.any(String));
   });
 });

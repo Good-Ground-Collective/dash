@@ -21,6 +21,7 @@ export type ScriptStep =
   | { yieldAfterAbort: SDKMessage }
   | { call: { toolName: string; input: Record<string, string> } }
   | { awaitMessage: true }
+  | { readAhead: true }
   | { awaitInterrupt: true }
   | { awaitInputEnd: true }
   | { awaitRelease: true }
@@ -37,7 +38,9 @@ export class ScriptedQuery {
   readonly userMessages: SDKUserMessage[] = [];
   interrupts = 0;
   private readonly interrupted = Promise.withResolvers<void>();
-  private readonly released = Promise.withResolvers<void>();
+  private permits = 0;
+  private readonly waiters: (() => void)[] = [];
+  private drain: Promise<void> | null = null;
   private readonly steps: ScriptStep[];
   private readonly interruptError: string | undefined;
 
@@ -46,9 +49,14 @@ export class ScriptedQuery {
     this.interruptError = props.interruptError;
   }
 
-  /** Lets a script waiting on `awaitRelease` go on. */
+  /** Lets a script waiting on `awaitRelease` go on; each call frees one such step. */
   release(): void {
-    this.released.resolve();
+    const waiter = this.waiters.shift();
+    if (waiter === undefined) {
+      this.permits += 1;
+    } else {
+      waiter();
+    }
   }
 
   readonly query: AgentQuery = (params): AgentQueryHandle => {
@@ -98,14 +106,20 @@ export class ScriptedQuery {
         if (next?.done === false) {
           this.userMessages.push(next.value);
         }
+      } else if ('readAhead' in step) {
+        this.drain = this.readAll(input);
       } else if ('awaitInterrupt' in step) {
         await this.interrupted.promise;
       } else if ('awaitInputEnd' in step) {
-        while ((await input?.next())?.done === false) {
-          continue;
+        if (this.drain === null) {
+          while ((await input?.next())?.done === false) {
+            continue;
+          }
+        } else {
+          await this.drain;
         }
       } else if ('awaitRelease' in step) {
-        await this.released.promise;
+        await this.acquire();
       } else if ('throw' in step) {
         throw new Error(step.throw);
       } else {
@@ -113,6 +127,29 @@ export class ScriptedQuery {
         throw new Error('The operation was aborted');
       }
     }
+  }
+
+  /** Reads every prompt message at once, as the SDK does when it writes each one to the CLI as it is yielded. */
+  private async readAll(
+    input: AsyncIterator<SDKUserMessage> | null,
+  ): Promise<void> {
+    for (;;) {
+      const next = await input?.next();
+      if (next?.done !== false) {
+        return;
+      }
+      this.userMessages.push(next.value);
+    }
+  }
+
+  private acquire(): Promise<void> {
+    if (this.permits > 0) {
+      this.permits -= 1;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      this.waiters.push(resolve);
+    });
   }
 
   private untilAborted(controller: AbortController | undefined): Promise<void> {
