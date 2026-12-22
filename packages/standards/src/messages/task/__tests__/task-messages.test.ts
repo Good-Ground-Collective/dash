@@ -109,7 +109,7 @@ describe('task.assigned', () => {
       'a 960 second permission wait',
       TaskMessages.permissionWait(taskPermissionWaitMaxSeconds),
     ],
-    ['a kind it does not know', { kind: 'chat' }],
+    ['a kind it does not know', { kind: 'review' }],
     ['an owner/repo repository', { repository: 'acme/app' }],
   ])('parses %s, in Zod and in the JSON Schema', (_name, payload) => {
     const message = TaskMessages.assigned(payload);
@@ -159,8 +159,24 @@ describe('task.assigned limits', () => {
     expect(parsed.payload.links).toEqual({ ticket: '#12' });
   });
 
-  it('lists research as the known kind', () => {
-    expect(knownTaskKinds).toEqual(['research']);
+  it.each([...knownTaskKinds, 'review'])(
+    'parses the kind %s, known or not',
+    (kind) => {
+      const message = TaskMessages.assigned({ kind });
+
+      expect(taskAssigned.schema.safeParse(message).success).toBe(true);
+      expect(validateAssigned(message)).toBe(true);
+    },
+  );
+
+  it('parses a 256 character resumeSessionId and fails a 257 character one', () => {
+    const fits = TaskMessages.assigned({ resumeSessionId: 'r'.repeat(256) });
+    const over = TaskMessages.assigned({ resumeSessionId: 'r'.repeat(257) });
+
+    expect(taskAssigned.schema.safeParse(fits).success).toBe(true);
+    expect(validateAssigned(fits)).toBe(true);
+    expect(taskAssigned.schema.safeParse(over).success).toBe(false);
+    expect(validateAssigned(over)).toBe(false);
   });
 });
 

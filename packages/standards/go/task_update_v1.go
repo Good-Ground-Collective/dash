@@ -39,8 +39,9 @@ type TaskUpdateV1Payload struct {
 	// The harness session, sent once the runner reports it.
 	SessionID *string `json:"sessionId,omitempty,omitzero"`
 
-	// Where the task stands. Open: `starting`, `running`, `waiting-on-you`, or a
-	// newer state.
+	// Where the task stands. Open: `starting`, `running`, `waiting-on-you`,
+	// `resumable` (a chat whose runner has exited and can be resumed), or a newer
+	// state.
 	State string `json:"state"`
 
 	// A short progress line.

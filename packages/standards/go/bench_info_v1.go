@@ -194,6 +194,10 @@ func (j *BenchInfoV1PayloadPluginsElem) UnmarshalJSON(value []byte) error {
 // Whether the bench can run tasks, and the tools it found. Absent from a daemon
 // that predates tasks.
 type BenchInfoV1PayloadTasks struct {
+	// Whether the daemon supports chat sessions. Absent from a daemon that predates
+	// chat: Mission Control offers it no chat.
+	Chat *bool `json:"chat,omitempty,omitzero"`
+
 	// The Claude Code the runner uses.
 	Claude *BenchInfoV1PayloadTasksClaude `json:"claude,omitempty,omitzero"`
 

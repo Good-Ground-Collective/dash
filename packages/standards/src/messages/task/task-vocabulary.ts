@@ -1,11 +1,12 @@
 /** The kinds of task a bench runs today. The wire accepts any other kind, and a daemon refuses one it does not know. */
-export const knownTaskKinds = ['research'] as const;
+export const knownTaskKinds = ['research', 'chat'] as const;
 
 /** The states a running task reports. The wire accepts any other state, so a newer bench never breaks an older reader. */
 export const knownTaskStates = [
   'starting',
   'running',
   'waiting-on-you',
+  'resumable',
 ] as const;
 
 /** How a task ends. */
