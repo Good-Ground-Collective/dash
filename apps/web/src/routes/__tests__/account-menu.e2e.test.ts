@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { ShellParts } from './support/shell/shell-parts.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -177,14 +178,6 @@ const desktop = { width: 1280, height: 720 } as const;
 
 /** Layout checks for the phone-width viewport. */
 class PhoneLayout {
-  static async scrollsSideways(): Promise<boolean> {
-    return page.evaluate(
-      () =>
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth,
-    );
-  }
-
   /**
    * Whether something else paints over the middle of the element, or it sits
    * outside the viewport. An open menu turns off pointer events on the body,
@@ -215,7 +208,7 @@ test('main pages fit a phone without scrolling sideways', async () => {
   const paths = ['/', ...settingsSections.map((section) => section.href)];
   for (const path of paths) {
     await page.goto(path);
-    expect(await PhoneLayout.scrollsSideways(), path).toBe(false);
+    expect(await ShellParts.scrollsSideways(page), path).toBe(false);
   }
 });
 
@@ -287,6 +280,29 @@ test('on a phone the open account menu sits above the top bar', async () => {
   await page.setViewportSize(desktop);
 });
 
+test('in a short window below the sidebar width, the account menu scrolls inside the window', async () => {
+  await page.setViewportSize({ width: 1024, height: 280 });
+  await page.goto('/');
+  await ShellParts.account(page).click();
+  const menu = page.getByRole('menu');
+
+  await ShellParts.expectInsideWindow(page, menu);
+  expect(
+    await menu.evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    ),
+  ).toBeGreaterThan(0);
+  const last = menu.getByRole('menuitem').last();
+  await expect(last).not.toBeInViewport({ ratio: 1 });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await ShellParts.expectInsideWindow(page, menu);
+
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.setViewportSize(desktop);
+});
+
 test('the page stays clickable after the menu closes, and sign out returns to sign-in', async () => {
   await page
     .getByRole('button', { name: 'Account, signed in as Ada Lovelace' })
@@ -302,7 +318,7 @@ test('sign-in and recovery fit a phone without scrolling sideways', async () => 
   await page.setViewportSize(phone);
   for (const path of ['/sign-in', '/recover', '/recover/passkey']) {
     await page.goto(path);
-    expect(await PhoneLayout.scrollsSideways(), path).toBe(false);
+    expect(await ShellParts.scrollsSideways(page), path).toBe(false);
   }
 });
 
