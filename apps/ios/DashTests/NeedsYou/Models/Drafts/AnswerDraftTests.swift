@@ -11,7 +11,11 @@ struct AnswerDraftTests {
 
     @Test func draftsAVerdictForAPermission() throws {
         let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
+        let permission = try #require(ask.permission)
 
-        #expect(AnswerDraft(ask: ask) == .permission(PermissionDraft(ask: ask)))
+        #expect(
+            AnswerDraft(ask: ask)
+                == .permission(PermissionDraft(questionId: ask.questionId, permission: permission))
+        )
     }
 }

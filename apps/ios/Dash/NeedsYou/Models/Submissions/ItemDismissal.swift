@@ -22,6 +22,10 @@ final class ItemDismissal {
         do {
             try await send()
             state = .sent
+        } catch is CancellationError {
+            state = .ready
+        } catch let error as URLError where error.code == .cancelled {
+            state = .ready
         } catch {
             Self.logger.error("Dismissing failed: \(String(describing: error), privacy: .private)")
             state = .failed(NeedsYouFailureMessage.action(for: error))

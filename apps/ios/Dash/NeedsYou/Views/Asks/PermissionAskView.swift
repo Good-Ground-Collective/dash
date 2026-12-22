@@ -46,12 +46,22 @@ struct PermissionAskView: View {
 }
 
 #Preview {
-    @Previewable @State var draft = PermissionDraft(ask: NeedsYouSample.permissionSubmission.ask)
-    let submission = NeedsYouSample.permissionSubmission
+    @Previewable @State var draft = PermissionDraft(
+        questionId: NeedsYouSample.permissionSubmission.ask.questionId,
+        permission: NeedsYouPermission(
+            tool: "Bash",
+            command: "pnpm test",
+            cwd: "/work/dash",
+            reason: nil,
+            expiresAt: .now
+        )
+    )
 
     Form {
-        if let permission = submission.ask.permission {
-            PermissionAskView(permission: permission, draft: $draft, submission: submission)
-        }
+        PermissionAskView(
+            permission: draft.permission,
+            draft: $draft,
+            submission: NeedsYouSample.permissionSubmission
+        )
     }
 }

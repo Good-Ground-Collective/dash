@@ -119,7 +119,9 @@ struct InboxModelTests {
         let itemId = try #require(UUID(uuidString: "A0000000-0000-4000-8000-000000000001"))
         let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
 
-        try await model.answer(itemId: itemId, request: PermissionDraft(ask: ask).allowance())
+        let verdict = PermissionDraft(questionId: ask.questionId, permission: try #require(ask.permission))
+
+        try await model.answer(itemId: itemId, request: verdict.allowance())
 
         let sent = try #require(server.requests.first)
         #expect(sent.method == "POST")

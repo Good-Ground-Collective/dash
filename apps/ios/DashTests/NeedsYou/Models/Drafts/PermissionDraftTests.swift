@@ -4,7 +4,8 @@ import Testing
 
 struct PermissionDraftTests {
     @Test func allowNeverCarriesANote() throws {
-        var draft = PermissionDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-permission-ask"))
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
+        var draft = PermissionDraft(questionId: ask.questionId, permission: try #require(ask.permission))
         draft.note = "Only this once"
 
         #expect(draft.allowance().reply == .decision(.allow))
@@ -18,7 +19,8 @@ struct PermissionDraftTests {
         ] as [(String, String?)]
     )
     func denyCarriesTheNoteWhenThereIsOne(typed: String, sent: String?) throws {
-        var draft = PermissionDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-permission-ask"))
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
+        var draft = PermissionDraft(questionId: ask.questionId, permission: try #require(ask.permission))
         draft.note = typed
 
         #expect(try draft.denial().reply == .decision(.deny(note: sent)))

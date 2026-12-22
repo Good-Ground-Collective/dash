@@ -3,11 +3,13 @@ import Foundation
 /// The verdict being written on a permission ask.
 nonisolated struct PermissionDraft: Equatable, Sendable {
     let questionId: UUID
+    let permission: NeedsYouPermission
     /// Sent only when the permission is denied.
     var note = ""
 
-    init(ask: NeedsYouAsk) {
-        questionId = ask.questionId
+    init(questionId: UUID, permission: NeedsYouPermission) {
+        self.questionId = questionId
+        self.permission = permission
     }
 
     func allowance() -> NeedsYouAnswerRequest {

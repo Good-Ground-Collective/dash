@@ -4,6 +4,10 @@ nonisolated enum AnswerDraft: Equatable, Sendable {
     case permission(PermissionDraft)
 
     init(ask: NeedsYouAsk) {
-        self = ask.permission == nil ? .questions(QuestionsDraft(ask: ask)) : .permission(PermissionDraft(ask: ask))
+        if let permission = ask.permission {
+            self = .permission(PermissionDraft(questionId: ask.questionId, permission: permission))
+        } else {
+            self = .questions(QuestionsDraft(ask: ask))
+        }
     }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Dash
@@ -20,6 +21,16 @@ struct AskSubmissionTests {
         #expect(server.requests.map(\.method) == ["POST", "GET"])
     }
 
+    @Test(arguments: [CancellationError(), URLError(.cancelled)] as [any Error])
+    func staysReadyWhenTheSendIsCancelled(cancellation: any Error) async throws {
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
+        let submission = AskSubmission(ask: ask) { _ in throw cancellation }
+
+        await submission.allow()
+
+        #expect(submission.state == .ready)
+    }
+
     @Test func sendsNothingWhileTheDraftIsInvalid() async throws {
         let ask = try NeedsYouFixtures.ask(named: "needs-input-plain-question")
         var sends = 0
@@ -36,7 +47,7 @@ struct AskSubmissionTests {
         let ask = try NeedsYouFixtures.ask(named: "needs-input-permission-ask")
         var sent: [NeedsYouAnswerRequest] = []
         let submission = AskSubmission(ask: ask) { sent.append($0) }
-        var verdict = PermissionDraft(ask: ask)
+        var verdict = PermissionDraft(questionId: ask.questionId, permission: try #require(ask.permission))
         verdict.note = "Not that directory"
 
         submission.draft = .permission(verdict)
