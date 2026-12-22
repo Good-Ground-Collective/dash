@@ -24,13 +24,22 @@ export type GithubAppTokenMinterProps = z.input<
   typeof githubAppTokenMinterPropsSchema
 >;
 
+/** Vouches for one GitHub App's installations and issues the tokens that act on them. */
+export interface GithubAppTokenIssuer {
+  /** A verdict that the App is unfit is an answer, not a rejection. */
+  verify(props: { installationId: string }): Promise<GithubAppVerdict>;
+  mint(props: {
+    installationId: string;
+  }): Promise<{ token: string; expiresAt: string }>;
+}
+
 /**
  * Checks one agent's GitHub App and mints installation tokens for it, so the private key never
  * leaves this process. `@octokit/auth-app` caches each installation token for the life of the
  * instance. A refused request rejects with `@octokit/request`'s error, which redacts the
  * `authorization` header.
  */
-export class GithubAppTokenMinter {
+export class GithubAppTokenMinter implements GithubAppTokenIssuer {
   private readonly appId: string;
   private readonly slug: string;
   private readonly request: GithubRequest;
