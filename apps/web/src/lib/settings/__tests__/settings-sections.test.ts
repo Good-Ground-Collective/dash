@@ -22,7 +22,14 @@ describe('settingsGroups', () => {
       ['Objectives', ['Status mapping']],
       [
         'Agents',
-        ['Agents', 'Service accounts', 'Benches', 'Tasks', 'Session summaries'],
+        [
+          'Agents',
+          'Service accounts',
+          'Benches',
+          'Tasks',
+          'Session summaries',
+          'Claude tokens',
+        ],
       ],
       ['Mentions', ['Filtered mentions']],
       ['Diagnostics', ['Needs you diagnostics']],

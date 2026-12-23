@@ -64,6 +64,7 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
       { label: 'Benches', href: '/settings/benches' },
       { label: 'Tasks', href: '/settings/tasks' },
       { label: 'Session summaries', href: '/settings/summaries' },
+      { label: 'Claude tokens', href: '/settings/claude-tokens' },
     ],
   },
   {
