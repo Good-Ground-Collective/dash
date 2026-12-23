@@ -21,7 +21,6 @@ export interface ClaudeTokenSelection {
     agentProfileId: string;
     now: Date;
   }): Promise<string | null>;
-  /** Which of these agents have a usable token at all. */
   agentsWithUsableToken(props: {
     agentProfileIds: readonly string[];
     now: Date;

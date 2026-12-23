@@ -78,6 +78,18 @@ describe('ClaudeTokenRanking', () => {
     ).toBeNull();
   });
 
+  it('falls back to a rejected spare when the pin is rejected', () => {
+    expect(
+      Candidates.picked(
+        Candidates.rejectedPin(),
+        Candidates.token('spare', {
+          rateLimitStatus: 'rejected',
+          ...Candidates.used(1),
+        }),
+      ),
+    ).toBe('spare');
+  });
+
   it('takes the pinned token again once its reset has passed', () => {
     expect(
       Candidates.picked(

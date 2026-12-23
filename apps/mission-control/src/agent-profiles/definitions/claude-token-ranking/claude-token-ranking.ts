@@ -9,7 +9,7 @@ export interface ClaudeTokenCandidate {
   /** After a rejection by another limit, this is that limit's reset. */
   fiveHourResetsAt: Date | null;
   rateLimitStatus: (typeof rateLimitStatuses)[number] | null;
-  /** When the reading was seen. */
+  /** A rejection that names no reset is held for five hours from this time. */
   observedAt: Date | null;
   lastUsedAt: Date | null;
 }

@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import { rateLimitStatuses } from '#src/agent-profiles/contracts/claude-tokens.ts';
 
-/** A rate-limit reading as a run reports it in `task.update`. */
 export type ReportedRateLimit = NonNullable<TaskUpdate['payload']['rateLimit']>;
 
 const resetsAtSchema = z.coerce.date().optional();

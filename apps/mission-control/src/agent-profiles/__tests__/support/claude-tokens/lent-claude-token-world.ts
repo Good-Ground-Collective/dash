@@ -18,7 +18,6 @@ import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-toke
 export interface LentClaudeTokenStore {
   tokens: ClaudeTokenRepository;
   lent: LentClaudeTokenRepository;
-  /** A new agent of the owner's, answered by id. */
   addAgent(): Promise<string>;
   addLoan(loan: {
     agentProfileId: string;
@@ -37,7 +36,6 @@ export class LentClaudeTokenWorld {
   readonly tokens: ClaudeTokenRepository;
   readonly selection: ClaudeTokenSelection;
   readonly runReports: ClaudeTokenRunReports;
-  /** The token changes announced to their owners. */
   readonly announced: { userId: string; claudeTokenId: string }[] = [];
   private readonly store: LentClaudeTokenStore;
   private readonly ownerUserId: string;
@@ -70,7 +68,6 @@ export class LentClaudeTokenWorld {
     return this.store.addAgent();
   }
 
-  /** Lends a new token to the agent and answers its id. */
   async lend(props: { agentId: string; pinned?: boolean }): Promise<string> {
     const { id } = await this.vault.hold({
       ownerUserId: this.ownerUserId,
