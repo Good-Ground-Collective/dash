@@ -8,6 +8,8 @@ import {
 const now = new Date('2026-03-01T12:00:00Z');
 const later = new Date('2026-03-01T14:00:00Z');
 const earlier = new Date('2026-03-01T10:00:00Z');
+const fiveHoursAgo = new Date('2026-03-01T07:00:00Z');
+const overFiveHoursAgo = new Date('2026-03-01T06:59:59Z');
 
 class Candidates {
   static token(
@@ -21,6 +23,7 @@ class Candidates {
       fiveHourUtilization: null,
       fiveHourResetsAt: null,
       rateLimitStatus: null,
+      observedAt: null,
       lastUsedAt: null,
       ...standing,
     };
@@ -73,15 +76,6 @@ describe('ClaudeTokenRanking', () => {
         Candidates.token('broken', { brokenAt: earlier }),
       ),
     ).toBeNull();
-  });
-
-  it('holds a rejection that names no reset against the pinned token', () => {
-    expect(
-      Candidates.picked(
-        Candidates.rejectedPin({ fiveHourResetsAt: null }),
-        Candidates.token('spare', Candidates.used(0.9)),
-      ),
-    ).toBe('spare');
   });
 
   it('takes the pinned token again once its reset has passed', () => {
@@ -143,6 +137,54 @@ describe('ClaudeTokenRanking by headroom', () => {
         Candidates.token('rejected', { rateLimitStatus: 'rejected' }),
       ),
     ).toBe('rejected');
+  });
+});
+
+describe('ClaudeTokenRanking after a rejection that names no reset', () => {
+  it('holds a rejection that names no reset against the pinned token', () => {
+    expect(
+      Candidates.picked(
+        Candidates.rejectedPin({
+          fiveHourResetsAt: null,
+          observedAt: fiveHoursAgo,
+        }),
+        Candidates.token('spare', Candidates.used(0.9)),
+      ),
+    ).toBe('spare');
+  });
+
+  it('takes a lone pinned token again five hours after a rejection that named no reset', () => {
+    const pin = (observedAt: Date) =>
+      Candidates.rejectedPin({ fiveHourResetsAt: null, observedAt });
+
+    expect(Candidates.picked(pin(fiveHoursAgo))).toBeNull();
+    expect(Candidates.picked(pin(overFiveHoursAgo))).toBe('pinned');
+  });
+
+  it('counts a token as full once a rejection that named no reset is over five hours old', () => {
+    expect(
+      Candidates.picked(
+        Candidates.token('current', Candidates.used(0.1)),
+        Candidates.token('lapsed', {
+          fiveHourUtilization: 1,
+          rateLimitStatus: 'rejected',
+          observedAt: overFiveHoursAgo,
+        }),
+      ),
+    ).toBe('lapsed');
+  });
+
+  it('keeps the utilization of an old reading that names no reset and rejected nothing', () => {
+    expect(
+      Candidates.picked(
+        Candidates.token('current', Candidates.used(0.1)),
+        Candidates.token('unnamed', {
+          fiveHourUtilization: 0.5,
+          rateLimitStatus: 'allowed',
+          observedAt: overFiveHoursAgo,
+        }),
+      ),
+    ).toBe('current');
   });
 });
 

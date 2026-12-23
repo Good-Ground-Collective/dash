@@ -21,6 +21,7 @@ const lentColumns = {
   fiveHourUtilization: claudeTokenTable.fiveHourUtilization,
   fiveHourResetsAt: claudeTokenTable.fiveHourResetsAt,
   rateLimitStatus: claudeTokenTable.rateLimitStatus,
+  observedAt: claudeTokenTable.observedAt,
   lastUsedAt: claudeTokenTable.lastUsedAt,
 };
 
@@ -33,6 +34,7 @@ export type LentClaudeToken = Pick<
   | 'fiveHourUtilization'
   | 'fiveHourResetsAt'
   | 'rateLimitStatus'
+  | 'observedAt'
   | 'lastUsedAt'
 > & { agentProfileId: string; pinned: boolean };
 

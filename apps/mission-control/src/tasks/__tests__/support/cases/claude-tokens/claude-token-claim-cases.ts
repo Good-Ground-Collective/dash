@@ -17,6 +17,7 @@ export class ClaudeTokenClaimCases {
     ClaudeTokenClaimCases.recordsTheChoice(world);
     ClaudeTokenClaimCases.waitsForAToken(world);
     ClaudeTokenClaimCases.waitsOutARejectedPin(world);
+    ClaudeTokenClaimCases.boundsARejectionWithNoReset(world);
     ClaudeTokenClaimCases.leavesOtherTasksAlone(world);
     ClaudeTokenClaimCases.choosesAgainOnResume(world);
   }
@@ -100,6 +101,37 @@ export class ClaudeTokenClaimCases {
 
       expect(early).toEqual({ kind: 'no_claude_token' });
       expect(reset).toMatchObject({
+        kind: 'claimed',
+        task: { claudeTokenId: pinned },
+      });
+    });
+  }
+
+  private static boundsARejectionWithNoReset(world: () => TaskWorld): void {
+    it('uses a pinned token again five hours after a rejection that named no reset', async () => {
+      const { claudeTokens } = world();
+      const agentId = await claudeTokens.addAgent();
+      const pinned = await claudeTokens.lend({ agentId, pinned: true });
+      await claudeTokens.tokens.recordReading({
+        id: pinned,
+        reading: {
+          rateLimitStatus: 'rejected',
+          fiveHourResetsAt: null,
+          observedAt: TaskFixtures.after(1),
+        },
+      });
+      const task = await TaskQueueing.queue(world(), { agentId });
+      const fiveHours = 5 * 60 * 60;
+
+      const early = await ClaudeTokenClaimCases.claim(world(), task, fiveHours);
+      const lapsed = await ClaudeTokenClaimCases.claim(
+        world(),
+        task,
+        fiveHours + 2,
+      );
+
+      expect(early).toEqual({ kind: 'no_claude_token' });
+      expect(lapsed).toMatchObject({
         kind: 'claimed',
         task: { claudeTokenId: pinned },
       });
