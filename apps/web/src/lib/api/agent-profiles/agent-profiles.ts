@@ -138,10 +138,12 @@ export class HttpAgentProfiles implements AgentProfilesClient {
       headers,
       signal: AbortSignal.timeout(this.timeoutMs),
     };
+
     if (props.body !== undefined) {
       headers.set('content-type', 'application/json');
       init.body = JSON.stringify(props.body);
     }
+
     const response = await this.fetcher(this.endpoint.url(props.path), init);
     return this.endpoint.read({
       path: props.path,

@@ -69,10 +69,10 @@ export class ApiStubs {
       return true;
     }
     if (GithubProjectFollowsStub.handles(pathname)) {
-      return this.serveGithubFollows(props);
+      return this.serveJson({ ...props, stub: this.githubFollows });
     }
     if (AgentProfilesStub.handles(pathname)) {
-      return this.serveAgentProfiles(props);
+      return this.serveJson({ ...props, stub: this.agentProfiles });
     }
     if (TasksStub.handles(pathname)) {
       return this.serveTasks(props);
@@ -108,34 +108,16 @@ export class ApiStubs {
     return true;
   }
 
-  private async serveGithubFollows(props: {
+  private async serveJson(props: {
     request: IncomingMessage;
     response: ServerResponse;
     url: URL;
     signedIn: boolean;
+    stub: GithubProjectFollowsStub | AgentProfilesStub;
   }): Promise<true> {
     StubRequest.respond({
       response: props.response,
-      answer: this.githubFollows.serve({
-        method: props.request.method ?? 'GET',
-        pathname: props.url.pathname,
-        query: props.url.searchParams,
-        body: await StubRequest.body(props.request),
-        signedIn: props.signedIn,
-      }),
-    });
-    return true;
-  }
-
-  private async serveAgentProfiles(props: {
-    request: IncomingMessage;
-    response: ServerResponse;
-    url: URL;
-    signedIn: boolean;
-  }): Promise<true> {
-    StubRequest.respond({
-      response: props.response,
-      answer: this.agentProfiles.serve({
+      answer: props.stub.serve({
         method: props.request.method ?? 'GET',
         pathname: props.url.pathname,
         query: props.url.searchParams,

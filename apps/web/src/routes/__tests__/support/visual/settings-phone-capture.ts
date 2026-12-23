@@ -11,7 +11,7 @@ const screens = [
 ];
 
 /** The Profile, Security and agent pages at phone width, scrolled to the top, then back to the desktop viewport. */
-export class AccountPhoneCapture {
+export class SettingsPhoneCapture {
   static async capture(props: {
     page: Page;
     suffix: string;

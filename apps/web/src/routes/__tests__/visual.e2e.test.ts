@@ -1,7 +1,6 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import { desktop, phone } from './support/layout/tap-targets.ts';
-import { AccountPhoneCapture } from './support/visual/account-phone-capture.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
 import { ObjectiveDetailCapture } from './support/visual/objective-detail-capture.ts';
@@ -11,6 +10,7 @@ import { QuestionStudioCapture } from './support/visual/question-studio-capture.
 import { sampleAccounts } from './support/visual/sample-accounts.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
+import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -119,7 +119,7 @@ class Screens {
     testInfo: TestInfo;
   }): Promise<void> {
     await Screens.captureWatchedChecks(props);
-    await AccountPhoneCapture.capture(props);
+    await SettingsPhoneCapture.capture(props);
   }
 }
 

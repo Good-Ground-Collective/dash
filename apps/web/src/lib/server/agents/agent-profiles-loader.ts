@@ -1,7 +1,10 @@
 import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
-import { HttpAgentProfiles } from '#lib/api/agent-profiles/agent-profiles.ts';
+import {
+  type AgentProfilesClient,
+  HttpAgentProfiles,
+} from '#lib/api/agent-profiles/agent-profiles.ts';
 import {
   HttpMissionControl,
   missionControlBaseUrlSchema,
@@ -97,9 +100,11 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
     const id = z.uuid().safeParse(event.params['id']);
     if (!id.success) error(404, notFound);
 
-    const [profile, benches] = await Promise.all([
+    const listing = this.benches(event);
+    const [profile, benches, reported] = await Promise.all([
       this.read({ event, id: id.data }),
-      this.benches(event),
+      listing,
+      listing.then((found) => this.reportedPlugins({ event, benches: found })),
     ]);
     if (profile === null) return { agent: { status: 'failed' } };
 
@@ -107,10 +112,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
       agent: {
         status: 'loaded',
         profile,
-        plugins: AgentProfileView.pluginChoices({
-          profile,
-          reported: await this.reportedPlugins({ event, benches }),
-        }),
+        plugins: AgentProfileView.pluginChoices({ profile, reported }),
         benches:
           benches === null
             ? null
@@ -127,7 +129,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
     if (shell.viewer === null) redirect(303, '/sign-in');
   }
 
-  private client(event: AuthPageLoadEvent): HttpAgentProfiles {
+  private client(event: AuthPageLoadEvent): AgentProfilesClient {
     return new HttpAgentProfiles({
       baseUrl: this.apiBaseUrl,
       fetch: event.fetch,

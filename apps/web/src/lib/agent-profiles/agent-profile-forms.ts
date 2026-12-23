@@ -20,7 +20,7 @@ const benchSchema = z.object({
 const defaultBenchSchema = z.object({ benchId: z.string().min(1) });
 const archiveSchema = z.object({ archived: flagSchema });
 
-/** Reads the fields each agent form posts, answering `null` when they aren't that form's. */
+/** Reads the fields each agent form posts, answering `null` when one it needs is missing or invalid. */
 export class AgentProfileForms {
   static create(data: FormData) {
     return AgentProfileForms.parse(nameSchema, data);

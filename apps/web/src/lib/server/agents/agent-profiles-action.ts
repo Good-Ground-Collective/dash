@@ -5,7 +5,11 @@ import {
   type RequestEvent,
 } from '@sveltejs/kit';
 import { z } from 'zod';
-import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
+import {
+  type AgentProfile,
+  agentProfileNameLimit,
+  agentProfilePersonaLimit,
+} from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 import {
   type AgentProfilesClient,
   HttpAgentProfiles,
@@ -45,11 +49,21 @@ const refusals = new Map<string, string>([
   ['AGENT_PROFILE_NOT_FOUND', 'That agent is gone, or isn’t yours.'],
   ['AGENT_PROFILE_NAME_TAKEN', 'You already have an agent with that name.'],
   ['BENCH_NOT_FOUND', 'That bench is gone, or isn’t yours.'],
-  [
-    'FST_ERR_VALIDATION',
-    'Dash can’t save that. Names take 1 to 100 characters and personas up to 8,000.',
-  ],
+  ['DEFAULT_BENCH_REQUIRED', 'An agent’s benches need a default among them.'],
 ]);
+
+const unsaved = 'Dash can’t save that.';
+const textLimits = `${unsaved} Names take 1 to ${agentProfileNameLimit} characters and personas up to ${agentProfilePersonaLimit.toLocaleString('en-US')}.`;
+
+/** What each part says when Mission Control finds its change invalid. */
+const invalidChanges = {
+  create: textLimits,
+  details: textLimits,
+  persona: unsaved,
+  plugins: `${unsaved} An agent takes at most 50 plugins.`,
+  benches: unsaved,
+  archive: unsaved,
+} satisfies Record<AgentProfileSection, string>;
 
 const unreadable = 'That isn’t a change Dash can save.';
 
@@ -216,17 +230,20 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
     error: unknown;
     section: AgentProfileSection;
   }): Reply {
+    const refused =
+      props.error instanceof MissionControlError ? props.error : null;
+
     const known =
-      props.error instanceof MissionControlError
-        ? refusals.get(props.error.code)
-        : undefined;
+      refused?.code === 'FST_ERR_VALIDATION'
+        ? invalidChanges[props.section]
+        : refusals.get(refused?.code ?? '');
     if (known === undefined) {
       console.warn(
         `Mission Control did not save the agent profile: ${String(props.error)}`,
       );
     }
-    const status =
-      props.error instanceof MissionControlError ? props.error.status : 502;
+
+    const status = refused?.status ?? 502;
     return fail(status >= 400 && status < 600 ? status : 502, {
       agent: {
         section: props.section,

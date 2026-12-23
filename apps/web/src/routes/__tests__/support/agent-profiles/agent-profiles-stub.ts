@@ -61,6 +61,7 @@ export class AgentProfilesStub {
     signedIn: boolean;
   }): AgentProfilesStubAnswer {
     if (!props.signedIn) return this.refuse(401, 'SIGN_IN_REQUIRED');
+
     const { body } = props;
     if (props.pathname === root) {
       return props.method === 'POST'
@@ -73,12 +74,14 @@ export class AgentProfilesStub {
     if (profile === undefined) {
       return this.refuse(404, 'AGENT_PROFILE_NOT_FOUND');
     }
+
     if (action === 'benches') return this.assign({ profile, body });
     if (action === 'archive' || action === 'unarchive') {
       profile.archivedAt =
         action === 'archive' ? new Date().toISOString() : null;
       return this.answer(profile);
     }
+
     return props.method === 'PATCH'
       ? this.change({ profile, body })
       : this.answer(profile);
@@ -128,8 +131,10 @@ export class AgentProfilesStub {
   }): AgentProfilesStubAnswer {
     const parsed = assignmentSchema.safeParse(JSON.parse(props.body || '{}'));
     if (!parsed.success) return this.refuse(400, 'FST_ERR_VALIDATION');
+
     const benchIds = parsed.data.benches.map(({ benchId }) => benchId);
     const defaultBenchId = parsed.data.defaultBenchId ?? null;
+
     const defaultIsListed =
       defaultBenchId === null
         ? benchIds.length === 0
@@ -138,6 +143,7 @@ export class AgentProfilesStub {
     if (benchIds.some((benchId) => this.benchName(benchId) === null)) {
       return this.refuse(404, 'BENCH_NOT_FOUND');
     }
+
     props.profile.benches = benchIds.map((benchId) => ({
       benchId,
       isDefault: benchId === defaultBenchId,

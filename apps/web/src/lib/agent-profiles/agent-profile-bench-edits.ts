@@ -15,10 +15,12 @@ export class AgentProfileBenchEdits {
       .map(({ benchId }) => benchId)
       .filter((benchId) => benchId !== props.benchId);
     const benchIds = props.assigned ? [...others, props.benchId] : others;
+
     const currentDefault = props.current.find(
       ({ isDefault }) => isDefault,
     )?.benchId;
     const kept = benchIds.find((benchId) => benchId === currentDefault);
+
     return AgentProfileBenchEdits.assignment({
       benchIds,
       defaultBenchId: kept ?? benchIds[0] ?? null,
