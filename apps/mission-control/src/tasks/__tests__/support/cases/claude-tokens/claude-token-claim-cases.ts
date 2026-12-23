@@ -1,0 +1,131 @@
+import { expect, it } from 'vitest';
+
+import {
+  taskIds,
+  TaskFixtures,
+} from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
+import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
+import type { TaskClaimResult } from '#src/tasks/contracts/task-operations.ts';
+
+const { ada, deskBench } = taskIds;
+
+/** The Claude token a claim gives an agent task. */
+export class ClaudeTokenClaimCases {
+  static define(world: () => TaskWorld): void {
+    ClaudeTokenClaimCases.recordsTheChoice(world);
+    ClaudeTokenClaimCases.waitsForAToken(world);
+    ClaudeTokenClaimCases.leavesOtherTasksAlone(world);
+    ClaudeTokenClaimCases.choosesAgainOnResume(world);
+  }
+
+  private static claim(
+    world: TaskWorld,
+    task: Task,
+    at: number,
+  ): Promise<TaskClaimResult> {
+    return world.tasks.claim({
+      benchId: deskBench,
+      taskId: task.id,
+      now: TaskFixtures.after(at),
+    });
+  }
+
+  private static recordsTheChoice(world: () => TaskWorld): void {
+    it('writes the chosen token on the task and when the token was used', async () => {
+      const { claudeTokens } = world();
+      const agentId = await claudeTokens.addAgent();
+      await claudeTokens.lend({ agentId });
+      const pinned = await claudeTokens.lend({ agentId, pinned: true });
+      const task = await TaskQueueing.queue(world(), { agentId });
+
+      const result = await ClaudeTokenClaimCases.claim(world(), task, 5);
+
+      expect(result).toMatchObject({
+        kind: 'claimed',
+        task: { claudeTokenId: pinned },
+      });
+      await expect(
+        claudeTokens.tokens.find({ id: pinned }),
+      ).resolves.toMatchObject({ lastUsedAt: TaskFixtures.after(5) });
+    });
+  }
+
+  private static waitsForAToken(world: () => TaskWorld): void {
+    it('leaves an agent task queued while no lent token is usable', async () => {
+      const { claudeTokens } = world();
+      const agentId = await claudeTokens.addAgent();
+      const id = await claudeTokens.lend({ agentId });
+      await claudeTokens.tokens.markBroken({
+        id,
+        reason: 'Refused',
+        at: TaskFixtures.after(1),
+      });
+      const task = await TaskQueueing.queue(world(), { agentId });
+
+      const result = await ClaudeTokenClaimCases.claim(world(), task, 5);
+
+      expect(result).toEqual({ kind: 'no_claude_token' });
+      await expect(world().tasks.find(ada, task.id)).resolves.toMatchObject({
+        state: 'queued',
+        claimId: null,
+        claudeTokenId: null,
+      });
+      await expect(claudeTokens.tokens.find({ id })).resolves.toMatchObject({
+        lastUsedAt: null,
+      });
+    });
+  }
+
+  private static leavesOtherTasksAlone(world: () => TaskWorld): void {
+    it('claims a task with no agent without a token', async () => {
+      const task = await TaskQueueing.queue(world());
+
+      const result = await ClaudeTokenClaimCases.claim(world(), task, 5);
+
+      expect(result).toMatchObject({
+        kind: 'claimed',
+        task: { claudeTokenId: null },
+      });
+    });
+  }
+
+  private static choosesAgainOnResume(world: () => TaskWorld): void {
+    it('chooses again when a resumed chat is claimed again', async () => {
+      const { claudeTokens, tasks, chatTasks } = world();
+      const agentId = await claudeTokens.addAgent();
+      await claudeTokens.lend({ agentId });
+      await claudeTokens.lend({ agentId });
+      const task = await TaskQueueing.queue(world(), {
+        agentId,
+        kind: 'chat',
+      });
+      const first = await ClaudeTokenClaimCases.claim(world(), task, 1);
+      if (first.kind !== 'claimed' || first.task.claudeTokenId === null) {
+        throw new TypeError(`The claim came to ${first.kind}`);
+      }
+
+      await claudeTokens.tokens.markBroken({
+        id: first.task.claudeTokenId,
+        reason: 'Refused',
+        at: TaskFixtures.after(2),
+      });
+      await tasks.applyUpdate({
+        taskId: task.id,
+        claimId: TaskQueueing.claimIdOf(first.task),
+        state: 'resumable',
+        now: TaskFixtures.after(3),
+      });
+      await chatTasks.resume({ ownerUserId: ada, taskId: task.id });
+      const second = await ClaudeTokenClaimCases.claim(world(), task, 4);
+
+      expect(second).toMatchObject({ kind: 'claimed' });
+      if (second.kind !== 'claimed') {
+        return;
+      }
+      expect(second.task.claudeTokenId).not.toBeNull();
+      expect(second.task.claudeTokenId).not.toBe(first.task.claudeTokenId);
+    });
+  }
+}

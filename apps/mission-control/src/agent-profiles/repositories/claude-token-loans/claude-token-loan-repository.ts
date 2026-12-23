@@ -15,7 +15,7 @@ const drizzleClaudeTokenLoanRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** When `pinned`, runs of the agent use this token and no other. */
+/** When `pinned`, runs of the agent use this token ahead of the others, for as long as it works. */
 export interface LentProfile {
   agentProfileId: string;
   pinned: boolean;

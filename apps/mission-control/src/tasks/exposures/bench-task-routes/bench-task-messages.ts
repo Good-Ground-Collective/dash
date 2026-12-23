@@ -3,12 +3,16 @@ import type {
   TaskUpdate,
 } from '@good-ground-collective/agentic-communication-standards';
 
+import type { ReportedRateLimit } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import type {
   TaskFinishProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
 
-type BenchUpdate = Omit<TaskUpdateProps, 'now'> & { benchId: string };
+type BenchUpdate = Omit<TaskUpdateProps, 'now'> & {
+  benchId: string;
+  rateLimit?: ReportedRateLimit;
+};
 type BenchFinish = Omit<TaskFinishProps, 'now'>;
 
 /** What the bench's `task.update` and `task.result` messages mean for the queue. */
@@ -30,6 +34,9 @@ export class BenchTaskMessages {
     }
     if (payload.seq !== undefined) {
       update.seq = payload.seq;
+    }
+    if (payload.rateLimit !== undefined) {
+      update.rateLimit = payload.rateLimit;
     }
     return update;
   }

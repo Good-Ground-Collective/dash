@@ -6,6 +6,8 @@ export const taskLimits = {
   leaseRenewMs: 30_000,
   /** The most tasks a bench holds at once, a task waiting on a prompt included. */
   maxRunningPerBench: 2,
+  /** How many of a bench's queued tasks are looked through for ones it can start. */
+  offerScanLimit: 100,
   /** The longest a research task may run from its start, waiting included, on a bench whose owner chose no other. */
   taskTimeLimitMs: 1_800_000,
   /** The longest a chat's agent may work without sending anything back, on a bench whose owner chose no other. */

@@ -245,6 +245,8 @@ export class MissionControlHttpModules {
         sessionQuestions: this.sources.sessionQuestions,
         store: this.artifacts.store,
         agents: this.agentProfiles.lookup,
+        tokenSelection: this.agentProfiles.tokenSelection,
+        tokenReadings: this.agentProfiles.tokenReadings,
       }),
     });
   }

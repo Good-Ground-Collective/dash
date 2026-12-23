@@ -4,7 +4,9 @@ const agentTokenLoanSchema = z.object({
   claudeTokenId: z.uuid(),
   pinned: z
     .boolean()
-    .describe('Whether runs of the agent use this token and no other.'),
+    .describe(
+      'Whether runs of the agent use this token ahead of the others, for as long as it works.',
+    ),
 });
 
 export type AgentTokenLoan = z.infer<typeof agentTokenLoanSchema>;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
+import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
 import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
@@ -8,6 +9,7 @@ import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/t
 const combinedTaskViewFactsLookupPropsSchema = z.object({
   agentNames: z.custom<TaskAgentNames>(),
   capabilities: z.custom<BenchCapabilities>(),
+  tokenWaits: z.custom<ClaudeTokenWaits>(),
 });
 
 export interface TaskViewFactsLookup {
@@ -20,22 +22,26 @@ export interface TaskViewFactsLookup {
 export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
   private readonly agentNames: TaskAgentNames;
   private readonly capabilities: BenchCapabilities;
+  private readonly tokenWaits: ClaudeTokenWaits;
 
   constructor(props: z.input<typeof combinedTaskViewFactsLookupPropsSchema>) {
     const parsed = combinedTaskViewFactsLookupPropsSchema.parse(props);
     this.agentNames = parsed.agentNames;
     this.capabilities = parsed.capabilities;
+    this.tokenWaits = parsed.tokenWaits;
   }
 
   async of(props: {
     ownerUserId: string;
     tasks: readonly (Task | null)[];
   }): Promise<TaskViewFacts> {
-    const [agentNames, waitingForBench] = await Promise.all([
-      this.agentNames.of(props),
-      this.waitingForBench(props.tasks),
-    ]);
-    return { agentNames, waitingForBench };
+    const [agentNames, waitingForBench, waitingForClaudeToken] =
+      await Promise.all([
+        this.agentNames.of(props),
+        this.waitingForBench(props.tasks),
+        this.tokenWaits.among(props.tasks),
+      ]);
+    return { agentNames, waitingForBench, waitingForClaudeToken };
   }
 
   private async waitingForBench(

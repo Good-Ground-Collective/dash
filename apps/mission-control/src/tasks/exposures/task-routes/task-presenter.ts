@@ -57,6 +57,9 @@ export class TaskPresenter {
           ? null
           : (facts.agentNames.get(task.agentId) ?? null),
       waitingForBench: facts.waitingForBench.has(task.id),
+      waitingFor: facts.waitingForClaudeToken.has(task.id)
+        ? 'claude_token'
+        : null,
       kind: task.kind,
       question: task.question,
       repository: task.repository,

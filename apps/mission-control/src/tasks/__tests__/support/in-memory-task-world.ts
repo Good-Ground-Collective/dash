@@ -6,6 +6,8 @@ import type {
   Task,
   TaskSettings,
 } from '#src/tasks/contracts/task.ts';
+import { InMemoryTaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/in-memory-task-claude-tokens.ts';
+import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import {
@@ -40,6 +42,9 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly chatMessages: InMemoryTaskChatMessages;
   readonly images: InMemoryTaskImages;
   readonly benchSettings: InMemoryTaskBenchSettings;
+  readonly claudeTokens = new TaskClaudeTokens({
+    store: new InMemoryTaskClaudeTokens(),
+  });
 
   private readonly threadRows = new Map<string, ResearchThread>();
   private readonly taskRows = new Map<string, Task>();
@@ -62,6 +67,7 @@ export class InMemoryTaskWorld implements TaskWorld {
       threads: this.threadRows,
       benchOwners: this.benchOwners,
       benchSettings: this.benchSettings,
+      claudeTokens: this.claudeTokens,
     });
     this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.settings = new InMemoryTaskSettings({

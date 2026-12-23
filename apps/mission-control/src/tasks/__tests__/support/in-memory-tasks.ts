@@ -22,6 +22,7 @@ import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { InMemoryTaskLimits } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-limits.ts';
+import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
@@ -33,6 +34,7 @@ const inMemoryTasksPropsSchema = z.object({
   ),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
+  claudeTokens: z.custom<Pick<TaskClaudeTokens, 'choose'>>(),
 });
 
 /** Tasks held in memory, with the same rules as the Postgres repository. */
@@ -41,12 +43,14 @@ export class InMemoryTasks implements TaskRepository {
   private readonly threads: Map<string, ResearchThread>;
   private readonly benchOwners: Map<string, string>;
   private readonly limits: InMemoryTaskLimits;
+  private readonly claudeTokens: Pick<TaskClaudeTokens, 'choose'>;
 
   constructor(props: z.input<typeof inMemoryTasksPropsSchema>) {
     const parsed = inMemoryTasksPropsSchema.parse(props);
     this.stored = parsed.stored;
     this.threads = parsed.threads;
     this.benchOwners = parsed.benchOwners;
+    this.claudeTokens = parsed.claudeTokens;
     this.limits = new InMemoryTaskLimits({
       stored: this.stored,
       benchSettings: parsed.benchSettings,
@@ -68,6 +72,7 @@ export class InMemoryTasks implements TaskRepository {
       ...structuredClone(task),
       id: randomUUID(),
       state: 'queued',
+      claudeTokenId: null,
       failureReason: null,
       failureMessage: null,
       claimId: null,
@@ -156,12 +161,17 @@ export class InMemoryTasks implements TaskRepository {
     ) {
       return { kind: 'bench_full' };
     }
-    found.state = 'running';
-    found.claimId = randomUUID();
-    found.claimedAt = props.now;
-    found.startedAt = props.now;
-    found.lastProgressAt = props.now;
-    found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
+    const claudeTokenId =
+      found.agentId === null
+        ? null
+        : await this.claudeTokens.choose({
+            agentProfileId: found.agentId,
+            now: props.now,
+          });
+    if (found.agentId !== null && claudeTokenId === null) {
+      return { kind: 'no_claude_token' };
+    }
+    TaskLeases.start(found, { claudeTokenId, now: props.now });
     return { kind: 'claimed', task: structuredClone(found) };
   }
 
@@ -215,22 +225,7 @@ export class InMemoryTasks implements TaskRepository {
       };
     }
 
-    found.state = props.outcome;
-    found.endedAt = props.now;
-    found.failureReason =
-      props.outcome === 'failed'
-        ? (props.failure?.code ?? 'runner_error')
-        : null;
-    found.failureMessage =
-      props.outcome === 'failed' ? (props.failure?.message ?? null) : null;
-    found.resultArtifactId = props.artifact?.id ?? null;
-    found.resultArtifactVersion = props.artifact?.version ?? null;
-    found.answer = props.answer ?? null;
-    found.costUsd = props.costUsd ?? null;
-    found.numTurns = props.numTurns ?? null;
-    found.sessionId = props.sessionId ?? found.sessionId;
-    found.questionId = null;
-    found.leaseExpiresAt = null;
+    TaskLeases.end(found, props);
     return { kind: 'ended', task: structuredClone(found), transitioned: true };
   }
 

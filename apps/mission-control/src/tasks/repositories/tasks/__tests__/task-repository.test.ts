@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { AgentTaskCases } from '#src/tasks/__tests__/support/agents/agent-task-cases.ts';
+import { ClaudeTokenClaimCases } from '#src/tasks/__tests__/support/cases/claude-tokens/claude-token-claim-cases.ts';
 import { ClaimCases } from '#src/tasks/__tests__/support/cases/claim-cases.ts';
 import { LeaseCases } from '#src/tasks/__tests__/support/cases/lease-cases.ts';
 import { OwnershipCases } from '#src/tasks/__tests__/support/cases/ownership-cases.ts';
@@ -18,6 +19,7 @@ TaskWorlds.behaves({
   databaseName: 'dash_test_task_claims',
   cases: (world) => {
     ClaimCases.define(world);
+    ClaudeTokenClaimCases.define(world);
     LeaseCases.define(world);
     SweepCases.define(world);
     BenchLimitCases.define(world);

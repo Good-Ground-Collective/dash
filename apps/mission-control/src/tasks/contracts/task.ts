@@ -85,6 +85,12 @@ export const taskSchema = z.object({
     .describe(
       'The agent profile the task runs as, or `null` when it runs as its owner.',
     ),
+  claudeTokenId: z
+    .uuid()
+    .nullable()
+    .describe(
+      "The Claude token the latest claim chose for the agent's run, or `null` before one and for a task with no agent.",
+    ),
   kind: z.string(),
   question: z.string().describe('What the owner asked. Data, never a command.'),
   repository: z.string().nullable(),

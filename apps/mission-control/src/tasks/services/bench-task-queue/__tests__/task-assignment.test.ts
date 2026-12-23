@@ -52,6 +52,7 @@ describe('TaskAssignment agent', () => {
   it('names the agent in a 1.2 message, and no agent for its owner’s own task', async () => {
     const agentId = services.agents.add({ ownerUserId: taskIds.ada });
     services.capableBenches.allowAgents(bench);
+    await services.world.claudeTokens.lend({ agentId });
     const own = await services.asked();
     const { task } = await services.queue.create({
       ownerUserId: taskIds.ada,

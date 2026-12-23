@@ -50,6 +50,8 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       sessionQuestions,
       store: null,
       agents: { forOwner: async () => null, namesFor: async () => new Map() },
+      tokenSelection: store.claudeTokens.selection,
+      tokenReadings: store.claudeTokens.readings,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };

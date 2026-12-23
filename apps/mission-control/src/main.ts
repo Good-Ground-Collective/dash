@@ -262,6 +262,8 @@ const tasks = TasksModule.on({
   sessionQuestions,
   store: artifacts.store,
   agents: agentProfiles.lookup,
+  tokenSelection: agentProfiles.tokenSelection,
+  tokenReadings: agentProfiles.tokenReadings,
 });
 const modules = new MissionControlModules({
   config,

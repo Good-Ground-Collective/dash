@@ -40,6 +40,8 @@ export interface ClaudeTokenVault {
   list(props: { ownerUserId: string }): Promise<HeldClaudeToken[]>;
   /** The token in the clear, or null when there is no such token or it no longer opens, as without the secret or after it changed: the person adds it again. */
   open(props: { id: string }): Promise<string | null>;
+  /** Whether a stored value still opens, for a choice that needs no token in the clear. */
+  canOpen(stored: Pick<StoredClaudeToken, 'id' | 'sealedToken'>): boolean;
   /** Removes the token and every loan of it. False for no such token. */
   discard(key: ClaudeTokenKey): Promise<boolean>;
 }
@@ -105,7 +107,21 @@ export class SealedClaudeTokenVault implements ClaudeTokenVault {
 
   async open(props: { id: string }): Promise<string | null> {
     const stored = await this.tokens.find(props);
-    if (stored === null || this.cipher === null) {
+    return stored === null ? null : this.unsealed(stored);
+  }
+
+  canOpen(stored: Pick<StoredClaudeToken, 'id' | 'sealedToken'>): boolean {
+    return this.unsealed(stored) !== null;
+  }
+
+  async discard(key: ClaudeTokenKey): Promise<boolean> {
+    return this.tokens.remove(key);
+  }
+
+  private unsealed(
+    stored: Pick<StoredClaudeToken, 'id' | 'sealedToken'>,
+  ): string | null {
+    if (this.cipher === null) {
       return null;
     }
     try {
@@ -119,10 +135,6 @@ export class SealedClaudeTokenVault implements ClaudeTokenVault {
       }
       throw error;
     }
-  }
-
-  async discard(key: ClaudeTokenKey): Promise<boolean> {
-    return this.tokens.remove(key);
   }
 
   private sealingCipher(): TokenCipher {

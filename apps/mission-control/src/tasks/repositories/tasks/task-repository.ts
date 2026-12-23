@@ -9,7 +9,7 @@ import {
   lt,
   sql,
 } from 'drizzle-orm';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { NewTask, Task, TaskLinks } from '#src/tasks/contracts/task.ts';
@@ -31,6 +31,7 @@ import {
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import {
   DrizzleTaskClaimRepository,
+  drizzleTaskClaimRepositoryPropsSchema,
   type TaskClaimRepository,
 } from '#src/tasks/repositories/tasks/task-claim-repository.ts';
 import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
@@ -41,10 +42,6 @@ import {
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { TaskOwnership } from '#src/tasks/repositories/tasks/task-ownership.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
-
-const drizzleTaskRepositoryPropsSchema = z.object({
-  database: z.custom<Database>(),
-});
 
 export interface TaskRepository
   extends TaskClaimRepository, TaskLimitRepository {
@@ -87,9 +84,10 @@ export class DrizzleTaskRepository implements TaskRepository {
   private readonly claims: TaskClaimRepository;
   private readonly limits: TaskLimitRepository;
 
-  constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
-    this.database = drizzleTaskRepositoryPropsSchema.parse(props).database;
-    this.claims = new DrizzleTaskClaimRepository({ database: this.database });
+  constructor(props: z.input<typeof drizzleTaskClaimRepositoryPropsSchema>) {
+    const parsed = drizzleTaskClaimRepositoryPropsSchema.parse(props);
+    this.database = parsed.database;
+    this.claims = new DrizzleTaskClaimRepository(parsed);
     this.limits = new DrizzleTaskLimitRepository({ database: this.database });
   }
 

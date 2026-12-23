@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { ReportedRateLimit } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
+import type { ClaudeTokenReadings } from '#src/agent-profiles/services/claude-token-readings/claude-token-readings.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type {
   TaskFinishProps,
@@ -24,6 +26,7 @@ import {
   TaskAssignment,
 } from '#src/tasks/services/bench-task-queue/task-assignment.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const leasedBenchTaskQueuePropsSchema = z.object({
@@ -33,12 +36,14 @@ const leasedBenchTaskQueuePropsSchema = z.object({
   messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume' | 'openForBench'>>(),
   capabilities: z.custom<BenchCapabilities>(),
+  tokenWaits: z.custom<ClaudeTokenWaits>(),
+  tokenReadings: z.custom<ClaudeTokenReadings>(),
 });
 
 export interface BenchTaskQueue {
-  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
+  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId` is the bench's own account, taken from its key. */
   offers(props: { benchId: string }): Promise<TaskOffers>;
-  /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, or the bench already holds its two tasks. */
+  /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, the bench already holds its two tasks, or the task's agent has no usable Claude token. */
   claim(props: {
     benchId: string;
     taskId: string;
@@ -49,11 +54,14 @@ export interface BenchTaskQueue {
     taskId: string;
     claimId: string;
   }): Promise<TaskLeaseGrant>;
-  /** Records a reported state and extends the lease. A chat reported `resumable` is released, and queued again at once when an owner message is still waiting. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError` as `renew` does. */
+  /** Records a reported state and extends the lease, and keeps a `rateLimit` reading on the token the run draws on. A chat reported `resumable` is released, and queued again at once when an owner message is still waiting. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError` as `renew` does. */
   update(
-    props: Omit<TaskUpdateProps, 'now'> & { benchId: string },
+    props: Omit<TaskUpdateProps, 'now'> & {
+      benchId: string;
+      rateLimit?: ReportedRateLimit;
+    },
   ): Promise<TaskLeaseGrant>;
-  /** Ends the task as the bench reported. Sending the same ending again under the same claim changes nothing and answers the task as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task. */
+  /** Ends the task as the bench reported. A `claude_auth_failed` failure marks the run's Claude token broken. Sending the same ending again under the same claim changes nothing and answers the task as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task. */
   finish(
     props: Omit<TaskFinishProps, 'now'> & { benchId: string },
   ): Promise<Task>;
@@ -70,6 +78,8 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     'resume' | 'openForBench'
   >;
   private readonly capabilities: BenchCapabilities;
+  private readonly tokenWaits: ClaudeTokenWaits;
+  private readonly tokenReadings: ClaudeTokenReadings;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
@@ -79,19 +89,14 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     this.messages = parsed.messages;
     this.chatTasks = parsed.chatTasks;
     this.capabilities = parsed.capabilities;
+    this.tokenWaits = parsed.tokenWaits;
+    this.tokenReadings = parsed.tokenReadings;
   }
 
   async offers(props: { benchId: string }): Promise<TaskOffers> {
     const held = await this.tasks.held(props.benchId);
     const free = Math.max(0, taskLimits.maxRunningPerBench - held.length);
-    const offered =
-      free === 0
-        ? []
-        : await this.tasks.offers(
-            props.benchId,
-            free,
-            await this.capabilities.of(props),
-          );
+    const offered = free === 0 ? [] : await this.startable(props, free);
 
     return {
       offers: offered.map((task) => ({
@@ -152,9 +157,12 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   }
 
   async update(
-    props: Omit<TaskUpdateProps, 'now'> & { benchId: string },
+    props: Omit<TaskUpdateProps, 'now'> & {
+      benchId: string;
+      rateLimit?: ReportedRateLimit;
+    },
   ): Promise<TaskLeaseGrant> {
-    const { benchId, ...reported } = props;
+    const { benchId, rateLimit, ...reported } = props;
     const before = await this.holding({ benchId, ...reported });
     const update = {
       ...reported,
@@ -168,6 +176,8 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     if (result.kind === 'lease_lost') {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
+
+    await this.recordReading(result.task, rateLimit);
 
     const grant = LeasedBenchTaskQueue.grant(result.task);
     let task = result.task;
@@ -194,9 +204,49 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     }
 
     if (result.transitioned) {
+      await this.markRefusedToken(result.task, now);
       await this.announcements.announce({ task: result.task, now });
     }
     return result.task;
+  }
+
+  /** The bench's oldest queued tasks it could claim now. Those waiting for a Claude token are passed over, so they never fill the offers ahead of work that can start. */
+  private async startable(
+    props: { benchId: string },
+    free: number,
+  ): Promise<Task[]> {
+    const queued = await this.tasks.offers(
+      props.benchId,
+      taskLimits.offerScanLimit,
+      await this.capabilities.of(props),
+    );
+    const waiting = await this.tokenWaits.among(queued);
+    return queued.filter((task) => !waiting.has(task.id)).slice(0, free);
+  }
+
+  private async recordReading(
+    task: Task,
+    reading: ReportedRateLimit | undefined,
+  ): Promise<void> {
+    if (task.claudeTokenId !== null && reading !== undefined) {
+      await this.tokenReadings.record({
+        claudeTokenId: task.claudeTokenId,
+        reading,
+      });
+    }
+  }
+
+  private async markRefusedToken(task: Task, now: Date): Promise<void> {
+    if (
+      task.claudeTokenId !== null &&
+      task.failureReason === 'claude_auth_failed'
+    ) {
+      await this.tokenReadings.markBroken({
+        claudeTokenId: task.claudeTokenId,
+        reason: task.failureMessage || 'Claude refused the token.',
+        at: now,
+      });
+    }
   }
 
   private async hasWaitingMessage(task: Task): Promise<boolean> {

@@ -95,6 +95,12 @@ export const taskViewSchema = z.object({
     .describe(
       "Whether a queued agent task is waiting because its bench's daemon does not report in its latest `bench.info` that it runs agents.",
     ),
+  waitingFor: z
+    .enum(['claude_token'])
+    .nullable()
+    .describe(
+      'What a queued task waits for besides its bench: `claude_token` when its agent has no usable Claude token, else `null`.',
+    ),
   kind: z.string(),
   question: z.string(),
   repository: z.string().nullable(),
