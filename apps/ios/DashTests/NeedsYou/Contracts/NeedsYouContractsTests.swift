@@ -28,14 +28,6 @@ struct NeedsYouContractsTests {
         #expect(listing.items.count == sent.count)
     }
 
-    @Test func declaresEveryFixtureInTheBundle() {
-        let declared =
-            NeedsYouFixtures.itemNames + NeedsYouFixtures.closedNames + NeedsYouFixtures.schemaNames
-            + [NeedsYouFixtures.listingName]
-
-        #expect(GoldenFixtures.bundledNames.subtracting(ObjectiveFixtures.allNames) == Set(declared))
-    }
-
     @Test func readsAPlainQuestionAsk() throws {
         let item = try decodeAgentItem(named: "needs-input-plain-question")
 

@@ -15,7 +15,7 @@ nonisolated enum NeedsYouFixtures {
         "artifact-to-look-at",
     ]
 
-    static let closedNames = [
+    private static let closedNames = [
         "question-closed-answered",
         "question-closed-expired",
     ]
@@ -24,10 +24,14 @@ nonisolated enum NeedsYouFixtures {
 
     /// JSON Schemas of the wire contracts. They are committed so that a loosened field shows as a change, and
     /// are never decoded.
-    static let schemaNames = [
+    private static let schemaNames = [
         "needs-you-items.schema",
         "question-closed.schema",
     ]
+
+    static var allNames: [String] {
+        itemNames + closedNames + schemaNames + [listingName]
+    }
 
     static func data(named name: String) throws -> Data {
         try GoldenFixtures.data(named: name)

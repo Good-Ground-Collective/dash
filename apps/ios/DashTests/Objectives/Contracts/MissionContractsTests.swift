@@ -4,7 +4,7 @@ import Testing
 @testable import Dash
 
 struct MissionContractsTests {
-    private let requestedAt = Date(timeIntervalSince1970: 1_795_694_400)
+    private nonisolated static let requestedAt = Date(timeIntervalSince1970: 1_795_694_400)
 
     @Test func readsARunningEpicWithAnItemInEveryBucket() throws {
         let mission = try mission(from: "mission-running-epic")
@@ -51,23 +51,18 @@ struct MissionContractsTests {
         #expect(mission.status.counts.done == 1)
     }
 
-    @Test func readsAPendingStop() throws {
-        let stop = try #require(try mission(from: "mission-stop-pending").stop)
+    @Test(
+        arguments: [
+            ("mission-stop-pending", MissionStop.Delivery.pending),
+            ("mission-stop-delivered", .delivered(Date(timeIntervalSince1970: 1_795_694_400))),
+            ("mission-stop-expired", .expired(Date(timeIntervalSince1970: 1_795_716_000))),
+        ] as [(String, MissionStop.Delivery)]
+    )
+    func readsAStopAndWhereItGotTo(name: String, delivery: MissionStop.Delivery) throws {
+        let stop = try #require(try mission(from: name).stop)
 
-        #expect(stop.requestedAt == requestedAt)
-        #expect(stop.delivery == .pending)
-    }
-
-    @Test func readsADeliveredStop() throws {
-        let stop = try #require(try mission(from: "mission-stop-delivered").stop)
-
-        #expect(stop.delivery == .delivered(requestedAt))
-    }
-
-    @Test func readsAnExpiredStop() throws {
-        let stop = try #require(try mission(from: "mission-stop-expired").stop)
-
-        #expect(stop.delivery == .expired(Date(timeIntervalSince1970: 1_795_716_000)))
+        #expect(stop.requestedAt == Self.requestedAt)
+        #expect(stop.delivery == delivery)
     }
 
     @Test func readsNoMissionAsNil() throws {
