@@ -90,6 +90,7 @@ const settingsSections = [
   { href: '/settings/benches', label: 'Benches' },
   { href: '/settings/tasks', label: 'Tasks' },
   { href: '/settings/summaries', label: 'Session summaries' },
+  { href: '/settings/claude-tokens', label: 'Claude tokens' },
   { href: '/settings/filtered-mentions', label: 'Filtered mentions' },
   {
     href: '/settings/needs-you-diagnostics',
