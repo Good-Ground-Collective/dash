@@ -190,6 +190,7 @@ for (const theme of themes) {
         '/objectives/__stub/scenario?name=populated',
         '/briefing/__stub/scenario?name=ready',
         '/api/claude-tokens/__stub/scenario?name=lent',
+        `/api/claude-tokens/__stub/scenario?name=readings&agentProfileId=${AgentProfileSeed.ID}&pinned=bb80`,
       ]) {
         await page.request.post(`${missionControl}${stub}`);
       }

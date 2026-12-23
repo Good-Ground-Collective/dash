@@ -4,8 +4,8 @@ import ClaudeTokenRow from '#lib/agent-profiles-ui/ClaudeTokenRow.svelte';
 import type { ListedClaudeToken } from '#lib/api/claude-tokens/claude-token-contracts.ts';
 
 const lentTo = [
-  { agentProfileId: '30000000-0000-4000-8000-000000000001' },
-  { agentProfileId: '30000000-0000-4000-8000-000000000002' },
+  { agentProfileId: '30000000-0000-4000-8000-000000000001', pinned: false },
+  { agentProfileId: '30000000-0000-4000-8000-000000000002', pinned: false },
 ];
 
 /** Server-renders a token's row and returns its markup. */
@@ -19,6 +19,7 @@ class Row {
           label: 'Laptop',
           lastFour: 'a1b2',
           broken: false,
+          fiveHour: null,
           ...loan,
         },
         busy: false,

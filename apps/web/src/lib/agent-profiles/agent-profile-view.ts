@@ -1,4 +1,8 @@
 import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
+import type {
+  ClaudeToken,
+  FiveHour,
+} from '#lib/api/claude-tokens/claude-token-contracts.ts';
 
 /** A bench of the owner's, as an agent can be assigned to it. */
 export interface OwnedBench {
@@ -15,6 +19,17 @@ export interface BenchChoice extends OwnedBench {
 export interface PluginChoice {
   id: string;
   selected: boolean;
+}
+
+/** A Claude token of the owner's, as an agent can be lent it. */
+export interface TokenChoice {
+  id: string;
+  label: string;
+  lastFour: string;
+  broken: boolean;
+  lent: boolean;
+  pinned: boolean;
+  fiveHour: FiveHour | null;
 }
 
 /** What the agent pages show about a profile. */
@@ -67,5 +82,28 @@ export class AgentProfileView {
           isDefault: assigned?.isDefault ?? false,
         };
       });
+  }
+
+  /** The owner's tokens in the order given, each with whether the profile may use it. */
+  static tokenChoices(props: {
+    profileId: string;
+    tokens: readonly ClaudeToken[];
+  }): TokenChoice[] {
+    return props.tokens.map(
+      ({ id, label, lastFour, broken, fiveHour, lentTo }) => {
+        const loan = lentTo.find(
+          ({ agentProfileId }) => agentProfileId === props.profileId,
+        );
+        return {
+          id,
+          label,
+          lastFour,
+          broken,
+          lent: loan !== undefined,
+          pinned: loan?.pinned ?? false,
+          fiveHour,
+        };
+      },
+    );
   }
 }

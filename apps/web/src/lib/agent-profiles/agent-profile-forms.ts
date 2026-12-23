@@ -18,6 +18,14 @@ const benchSchema = z.object({
   assigned: flagSchema,
 });
 const defaultBenchSchema = z.object({ benchId: z.string().min(1) });
+const lendTokenSchema = z.object({
+  claudeTokenId: z.string().min(1),
+  lent: flagSchema,
+});
+const pinTokenSchema = z.object({
+  claudeTokenId: z.string().min(1),
+  pinned: flagSchema,
+});
 const archiveSchema = z.object({ archived: flagSchema });
 
 /** Reads the fields each agent form posts, answering `null` when one it needs is missing or invalid. */
@@ -44,6 +52,14 @@ export class AgentProfileForms {
 
   static defaultBench(data: FormData) {
     return AgentProfileForms.parse(defaultBenchSchema, data);
+  }
+
+  static lendToken(data: FormData) {
+    return AgentProfileForms.parse(lendTokenSchema, data);
+  }
+
+  static pinToken(data: FormData) {
+    return AgentProfileForms.parse(pinTokenSchema, data);
   }
 
   static archive(data: FormData) {

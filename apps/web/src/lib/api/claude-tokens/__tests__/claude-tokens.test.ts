@@ -9,7 +9,8 @@ const token = {
   label: 'Laptop',
   lastFour: 'wxyz',
   broken: false,
-  lentTo: [{ agentProfileId: agentId }],
+  fiveHour: null,
+  lentTo: [{ agentProfileId: agentId, pinned: false }],
 };
 const fakeValue = 'fake-claude-token-for-tests-wxyz';
 
