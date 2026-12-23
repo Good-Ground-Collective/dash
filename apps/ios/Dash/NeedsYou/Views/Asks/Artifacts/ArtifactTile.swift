@@ -33,6 +33,8 @@ struct ArtifactTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Open \(label)")
+        .accessibilityValue(isRecommended ? "Recommended" : "")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

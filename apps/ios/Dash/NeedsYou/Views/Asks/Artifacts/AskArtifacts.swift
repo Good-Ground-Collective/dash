@@ -30,9 +30,12 @@ struct AskArtifacts: View {
                 .buttonStyle(.bordered)
             }
             if hasCopiedLink {
-                Label("Link copied", systemImage: "checkmark")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Label(
+                    "Link copied. Open it on a desktop screen to see the whole artifact.",
+                    systemImage: "checkmark"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
         .asyncImageURLSession(.artifactThumbnails)
