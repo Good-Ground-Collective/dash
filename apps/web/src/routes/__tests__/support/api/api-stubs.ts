@@ -14,6 +14,17 @@ const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
+/** A stub whose routes each answer with a status and a JSON body. */
+interface JsonStub {
+  serve(asked: {
+    method: string;
+    pathname: string;
+    query: URLSearchParams;
+    body: string;
+    signedIn: boolean;
+  }): { status: number; body: object };
+}
+
 /** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, and `/api/tasks` is `StubTaskChat` for its one chat and `TasksStub` for the rest, and `/api/agent-profiles` is `AgentProfilesStub`. */
 export class ApiStubs {
   /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
@@ -113,7 +124,7 @@ export class ApiStubs {
     response: ServerResponse;
     url: URL;
     signedIn: boolean;
-    stub: GithubProjectFollowsStub | AgentProfilesStub;
+    stub: JsonStub;
   }): Promise<true> {
     StubRequest.respond({
       response: props.response,

@@ -4,12 +4,14 @@
     settingsGroups,
     SettingsSections,
   } from '#lib/settings/settings-sections.ts';
+
+  const uid = $props.id();
 </script>
 
 <nav class="sidebar" aria-label="Settings sections">
-  {#each settingsGroups as group (group.label)}
-    <div class="group">
-      <span class="group-label">{group.label}</span>
+  {#each settingsGroups as group, index (group.label)}
+    <div class="group" role="group" aria-labelledby="{uid}-{index}">
+      <span class="group-label" id="{uid}-{index}">{group.label}</span>
       {#each group.sections as section (section.href)}
         <a
           class="item"
