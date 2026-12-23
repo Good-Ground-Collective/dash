@@ -5,7 +5,7 @@ import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/b
 import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
 import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
 
-const storedTaskViewFactsLookupPropsSchema = z.object({
+const combinedTaskViewFactsLookupPropsSchema = z.object({
   agentNames: z.custom<TaskAgentNames>(),
   capabilities: z.custom<BenchCapabilities>(),
 });
@@ -17,12 +17,12 @@ export interface TaskViewFactsLookup {
   }): Promise<TaskViewFacts>;
 }
 
-export class StoredTaskViewFactsLookup implements TaskViewFactsLookup {
+export class CombinedTaskViewFactsLookup implements TaskViewFactsLookup {
   private readonly agentNames: TaskAgentNames;
   private readonly capabilities: BenchCapabilities;
 
-  constructor(props: z.input<typeof storedTaskViewFactsLookupPropsSchema>) {
-    const parsed = storedTaskViewFactsLookupPropsSchema.parse(props);
+  constructor(props: z.input<typeof combinedTaskViewFactsLookupPropsSchema>) {
+    const parsed = combinedTaskViewFactsLookupPropsSchema.parse(props);
     this.agentNames = parsed.agentNames;
     this.capabilities = parsed.capabilities;
   }

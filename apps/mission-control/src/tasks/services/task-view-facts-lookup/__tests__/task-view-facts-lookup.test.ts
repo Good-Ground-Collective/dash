@@ -5,16 +5,16 @@ import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memor
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
-import { StoredTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
+import { CombinedTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 
 const { ada, deskBench } = taskIds;
 
-describe('StoredTaskViewFactsLookup', () => {
+describe('CombinedTaskViewFactsLookup', () => {
   it('counts only a queued agent task on a bench without agents as waiting for it', async () => {
     const services = new TaskServicesWorld();
     const agents = new InMemoryTaskAgents();
     const benches = new CapableBenches();
-    const factsLookup = new StoredTaskViewFactsLookup({
+    const factsLookup = new CombinedTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents }),
       capabilities: benches,
     });
