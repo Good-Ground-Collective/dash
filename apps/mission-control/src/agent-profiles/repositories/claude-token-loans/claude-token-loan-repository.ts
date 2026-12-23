@@ -15,7 +15,7 @@ const drizzleClaudeTokenLoanRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** When `pinned`, runs of the agent use this token ahead of the others while it is not broken and still opens. A pinned token that has reached a limit is still used. */
+/** When `pinned`, runs of the agent use this token ahead of the others while it is not broken, still opens and is not rejected for having reached a limit. */
 export interface LentProfile {
   agentProfileId: string;
   pinned: boolean;

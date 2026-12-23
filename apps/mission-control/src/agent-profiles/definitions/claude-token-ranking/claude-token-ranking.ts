@@ -13,7 +13,7 @@ export interface ClaudeTokenCandidate {
 }
 
 /**
- * Which of an agent's tokens a run draws on. A broken token is never picked. The pinned token wins, even while it is rejected and another has room, so the owner's pin is never passed over for having reached a limit; otherwise the one with the most of its five-hour window left does, and of equals the one used longest ago.
+ * Which of an agent's tokens a run draws on. A broken token is never picked, nor is the pinned one while it is rejected: it can run nothing until it resets, so another token stands in, and with none the run waits. Otherwise the pinned token wins; without it the one with the most of its five-hour window left does, and of equals the one used longest ago.
  */
 export class ClaudeTokenRanking {
   static pick<Candidate extends ClaudeTokenCandidate>(
@@ -21,7 +21,9 @@ export class ClaudeTokenRanking {
     now: Date,
   ): Candidate | null {
     const usable = candidates.filter(
-      (candidate) => candidate.brokenAt === null,
+      (candidate) =>
+        candidate.brokenAt === null &&
+        !(candidate.pinned && ClaudeTokenRanking.isRejected(candidate, now)),
     );
     const [best] = usable.toSorted(
       (left, right) =>
@@ -34,12 +36,24 @@ export class ClaudeTokenRanking {
     return best ?? null;
   }
 
+  /** A rejection holds until its reset has passed, and one that names no reset holds until a later reading. */
+  private static isRejected(token: ClaudeTokenCandidate, now: Date): boolean {
+    return (
+      token.rateLimitStatus === 'rejected' &&
+      !ClaudeTokenRanking.hasReset(token, now)
+    );
+  }
+
+  private static hasReset(token: ClaudeTokenCandidate, now: Date): boolean {
+    return token.fiveHourResetsAt !== null && token.fiveHourResetsAt < now;
+  }
+
   /** The share of the window left, from 0 to 1. A window that has reset, or was never read, is all left. A rejected token has none until it resets. */
   private static headroom(token: ClaudeTokenCandidate, now: Date): number {
-    if (token.fiveHourResetsAt !== null && token.fiveHourResetsAt < now) {
+    if (ClaudeTokenRanking.hasReset(token, now)) {
       return 1;
     }
-    if (token.rateLimitStatus === 'rejected') {
+    if (ClaudeTokenRanking.isRejected(token, now)) {
       return 0;
     }
     return 1 - (token.fiveHourUtilization ?? 0);

@@ -13,7 +13,7 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
   vault: z.custom<Pick<ClaudeTokenVault, 'canOpen'>>(),
 });
 
-/** The Claude token an agent's run draws on. A token is usable while it is lent to the agent, is not broken and still opens. */
+/** The Claude token an agent's run draws on. A token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
   /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. */
   choose(props: {

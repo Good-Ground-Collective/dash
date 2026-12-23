@@ -5,7 +5,7 @@ const agentTokenLoanSchema = z.object({
   pinned: z
     .boolean()
     .describe(
-      'Whether runs of the agent use this token ahead of the others while it is not broken and still opens, even when Claude is rejecting it for having reached a limit.',
+      'Whether runs of the agent use this token ahead of the others while it is not broken and still opens. While Claude is rejecting it for having reached a limit, another lent token is used instead, until the limit resets.',
     ),
 });
 

@@ -30,13 +30,24 @@ class Candidates {
     return { fiveHourUtilization: utilization, fiveHourResetsAt: resetsAt };
   }
 
+  static rejectedPin(
+    standing: Partial<ClaudeTokenCandidate> = {},
+  ): ClaudeTokenCandidate {
+    return Candidates.token('pinned', {
+      pinned: true,
+      ...Candidates.used(1),
+      rateLimitStatus: 'rejected',
+      ...standing,
+    });
+  }
+
   static picked(...candidates: ClaudeTokenCandidate[]): string | null {
     return ClaudeTokenRanking.pick(candidates, now)?.id ?? null;
   }
 }
 
 describe('ClaudeTokenRanking', () => {
-  it('takes the pinned token over one with more headroom', () => {
+  it('takes a usable pinned token over one with more headroom', () => {
     expect(
       Candidates.picked(
         Candidates.token('spare'),
@@ -45,15 +56,39 @@ describe('ClaudeTokenRanking', () => {
     ).toBe('pinned');
   });
 
-  it('takes a rejected pinned token over a spare with headroom', () => {
+  it('falls back to the best other token while the pinned one is rejected', () => {
     expect(
       Candidates.picked(
-        Candidates.token('spare', Candidates.used(0.1)),
-        Candidates.token('pinned', {
-          pinned: true,
-          ...Candidates.used(1),
-          rateLimitStatus: 'rejected',
-        }),
+        Candidates.rejectedPin(),
+        Candidates.token('busy', Candidates.used(0.8)),
+        Candidates.token('idle', Candidates.used(0.2)),
+      ),
+    ).toBe('idle');
+  });
+
+  it('takes nothing when the rejected pinned token has no usable stand-in', () => {
+    expect(
+      Candidates.picked(
+        Candidates.rejectedPin(),
+        Candidates.token('broken', { brokenAt: earlier }),
+      ),
+    ).toBeNull();
+  });
+
+  it('holds a rejection that names no reset against the pinned token', () => {
+    expect(
+      Candidates.picked(
+        Candidates.rejectedPin({ fiveHourResetsAt: null }),
+        Candidates.token('spare', Candidates.used(0.9)),
+      ),
+    ).toBe('spare');
+  });
+
+  it('takes the pinned token again once its reset has passed', () => {
+    expect(
+      Candidates.picked(
+        Candidates.token('spare'),
+        Candidates.rejectedPin({ fiveHourResetsAt: earlier }),
       ),
     ).toBe('pinned');
   });
