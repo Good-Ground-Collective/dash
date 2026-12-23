@@ -11,7 +11,7 @@ const lentTo = [
 /** Server-renders a token's row and returns its markup. */
 class Row {
   static draw(loan: Pick<ListedClaudeToken, 'lentTo' | 'agentNames'>): string {
-    const unchanged = async () => ({ kind: 'saved' as const });
+    const alwaysSaves = async () => ({ kind: 'saved' as const });
     return render(ClaudeTokenRow, {
       props: {
         token: {
@@ -22,9 +22,9 @@ class Row {
           ...loan,
         },
         busy: false,
-        onRename: unchanged,
-        onReplace: unchanged,
-        onRemove: unchanged,
+        onRename: alwaysSaves,
+        onReplace: alwaysSaves,
+        onRemove: alwaysSaves,
       },
     }).body;
   }
