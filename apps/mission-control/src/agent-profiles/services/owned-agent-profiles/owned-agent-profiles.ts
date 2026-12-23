@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { AgentGithubAppConnection } from '#src/agent-profiles/contracts/agent-github-app.ts';
 import type { AgentProfileBenchAssignment } from '#src/agent-profiles/contracts/agent-profile-benches.ts';
 import type {
   AgentProfileChanges,
@@ -9,12 +10,15 @@ import {
   AgentProfileNotFoundError,
   DefaultBenchRequiredError,
 } from '#src/agent-profiles/errors.ts';
+import type { AssignedBench } from '#src/agent-profiles/repositories/agent-profile-benches/assigned-bench.ts';
 import type { AgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
 import type {
   AgentProfile,
   AgentProfileKey,
   AgentProfileRepository,
 } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
+import type { HeldAgentGithubApp } from '#src/agent-profiles/services/agent-app-key-vault/held-agent-github-app.ts';
+import type { AgentGithubApps } from '#src/agent-profiles/services/agent-github-apps/agent-github-apps.ts';
 import type { AgentProfileUpdates } from '#src/agent-profiles/services/agent-profile-updates/agent-profile-updates.ts';
 import type { OwnedAgentProfile } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profile.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
@@ -25,6 +29,7 @@ const storedOwnedAgentProfilesPropsSchema = z.object({
   assignments: z.custom<AgentProfileBenchRepository>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
   updates: z.custom<AgentProfileUpdates>(),
+  githubApps: z.custom<AgentGithubApps>(),
 });
 
 /** A person's agent profiles, as that person manages them. Every change is announced to them. A profile that is unknown or another person's throws `AgentProfileNotFoundError`, so ids can't be probed. */
@@ -47,6 +52,11 @@ export interface OwnedAgentProfiles {
   assignBenches(
     props: AgentProfileKey & { assignment: AgentProfileBenchAssignment },
   ): Promise<OwnedAgentProfile>;
+  /** Connects the App the profile acts as, replacing an earlier one. Throws as `AgentGithubApps.connect` does. */
+  connectGithubApp(
+    props: AgentProfileKey & { app: AgentGithubAppConnection },
+  ): Promise<OwnedAgentProfile>;
+  disconnectGithubApp(key: AgentProfileKey): Promise<OwnedAgentProfile>;
 }
 
 export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
@@ -54,6 +64,7 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
   private readonly assignments: AgentProfileBenchRepository;
   private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
   private readonly updates: AgentProfileUpdates;
+  private readonly githubApps: AgentGithubApps;
 
   constructor(props: z.input<typeof storedOwnedAgentProfilesPropsSchema>) {
     const parsed = storedOwnedAgentProfilesPropsSchema.parse(props);
@@ -61,24 +72,25 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
     this.assignments = parsed.assignments;
     this.principals = parsed.principals;
     this.updates = parsed.updates;
+    this.githubApps = parsed.githubApps;
   }
 
   async list(props: {
     ownerUserId: string;
     includeArchived: boolean;
   }): Promise<OwnedAgentProfile[]> {
-    return this.withBenches(await this.profiles.list(props));
+    return this.detailed(await this.profiles.list(props));
   }
 
   async get(key: AgentProfileKey): Promise<OwnedAgentProfile> {
-    return this.withItsBenches(await this.require(key));
+    return this.withDetails(await this.require(key));
   }
 
   async create(
     props: NewAgentProfile & { ownerUserId: string },
   ): Promise<OwnedAgentProfile> {
     const created = await this.profiles.create(props);
-    return this.announced({ ...created, benches: [] });
+    return this.announced({ ...created, benches: [], githubApp: null });
   }
 
   async update(
@@ -88,7 +100,7 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
     if (updated === null) {
       throw new AgentProfileNotFoundError({ agentProfileId: props.id });
     }
-    return this.announced(await this.withItsBenches(updated));
+    return this.announced(await this.withDetails(updated));
   }
 
   async setArchived(
@@ -98,7 +110,7 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
     if (updated === null) {
       throw new AgentProfileNotFoundError({ agentProfileId: props.id });
     }
-    return this.announced(await this.withItsBenches(updated));
+    return this.announced(await this.withDetails(updated));
   }
 
   /**
@@ -128,7 +140,24 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
       benchIds,
       defaultBenchId,
     });
-    return this.announced(await this.withItsBenches(profile));
+    return this.announced(await this.withDetails(profile));
+  }
+
+  async connectGithubApp(
+    props: AgentProfileKey & { app: AgentGithubAppConnection },
+  ): Promise<OwnedAgentProfile> {
+    const profile = await this.require(props);
+    await this.githubApps.connect({
+      agentProfileId: profile.id,
+      app: props.app,
+    });
+    return this.announced(await this.withDetails(profile));
+  }
+
+  async disconnectGithubApp(key: AgentProfileKey): Promise<OwnedAgentProfile> {
+    const profile = await this.require(key);
+    await this.githubApps.disconnect({ agentProfileId: profile.id });
+    return this.announced(await this.withDetails(profile));
   }
 
   private async require(key: AgentProfileKey): Promise<AgentProfile> {
@@ -155,25 +184,38 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
     }
   }
 
-  private async withBenches(
+  private async detailed(
     profiles: AgentProfile[],
   ): Promise<OwnedAgentProfile[]> {
-    const benches = await this.assignments.listFor({
-      agentProfileIds: profiles.map(({ id }) => id),
-    });
-    return profiles.map((profile) => ({
-      ...profile,
-      benches: benches.get(profile.id) ?? [],
-    }));
+    const agentProfileIds = profiles.map(({ id }) => id);
+    const [benches, githubApps] = await Promise.all([
+      this.assignments.listFor({ agentProfileIds }),
+      this.githubApps.listFor({ agentProfileIds }),
+    ]);
+    return profiles.map((profile) =>
+      this.detailedOne({ profile, benches, githubApps }),
+    );
   }
 
-  private async withItsBenches(
-    profile: AgentProfile,
-  ): Promise<OwnedAgentProfile> {
-    const benches = await this.assignments.listFor({
-      agentProfileIds: [profile.id],
-    });
-    return { ...profile, benches: benches.get(profile.id) ?? [] };
+  private async withDetails(profile: AgentProfile): Promise<OwnedAgentProfile> {
+    const agentProfileIds = [profile.id];
+    const [benches, githubApps] = await Promise.all([
+      this.assignments.listFor({ agentProfileIds }),
+      this.githubApps.listFor({ agentProfileIds }),
+    ]);
+    return this.detailedOne({ profile, benches, githubApps });
+  }
+
+  private detailedOne(props: {
+    profile: AgentProfile;
+    benches: Map<string, AssignedBench[]>;
+    githubApps: Map<string, HeldAgentGithubApp>;
+  }): OwnedAgentProfile {
+    return {
+      ...props.profile,
+      benches: props.benches.get(props.profile.id) ?? [],
+      githubApp: props.githubApps.get(props.profile.id) ?? null,
+    };
   }
 
   private announced(profile: OwnedAgentProfile): OwnedAgentProfile {

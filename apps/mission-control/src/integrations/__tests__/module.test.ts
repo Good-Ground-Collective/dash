@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -7,7 +8,7 @@ import {
   taskTrackerCapability,
 } from '@dash/integrations-core';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { IntegrationsModule } from '#src/integrations/module.ts';
 
@@ -59,6 +60,68 @@ describe('IntegrationsModule', () => {
 
     expect(registry.offering(connectFlowCapability)).toEqual([]);
     expect(registry.offering(taskTrackerCapability)).toEqual([]);
+  });
+});
+
+describe('IntegrationsModule agent GitHub Apps', () => {
+  const app = {
+    appId: '1234',
+    slug: 'acme-agent',
+    installationId: '42',
+    privateKey: generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    }).privateKey,
+  };
+  const replies = new Map<string, unknown>(
+    Object.entries({
+      '/app': { id: 1234, slug: 'acme-agent' },
+      '/app/installations/42': {
+        app_id: 1234,
+        suspended_at: null,
+        permissions: {},
+      },
+      '/app/installations/42/access_tokens': {
+        token: 'ghs_minted',
+        expires_at: '2030-01-01T01:00:00Z',
+        permissions: {},
+      },
+    }),
+  );
+  const agents: (string | null)[] = [];
+
+  const stubGithub = () =>
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      agents.push(new Headers(init.headers).get('user-agent'));
+      return Response.json(replies.get(new URL(url).pathname));
+    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reports what an installation lacks, asking as Mission Control', async () => {
+    stubGithub();
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    const check = await githubAppMinting.verify(app);
+
+    expect(check).toMatchObject({ ok: false, reason: 'missing_permissions' });
+    expect(check.ok ? [] : check.missing).toContainEqual({
+      permission: 'contents',
+      access: 'write',
+    });
+    expect(agents.at(-1)).toContain('dash-mission-control');
+  });
+
+  it('mints a token for the App’s installation', async () => {
+    stubGithub();
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await expect(githubAppMinting.minterFor(app).mint()).resolves.toEqual({
+      token: 'ghs_minted',
+      expiresAt: '2030-01-01T01:00:00Z',
+    });
   });
 });
 

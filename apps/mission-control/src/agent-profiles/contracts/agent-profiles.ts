@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { agentGithubAppViewSchema } from '#src/agent-profiles/contracts/agent-github-app.ts';
 import { assignedBenchViewSchema } from '#src/agent-profiles/contracts/agent-profile-benches.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -77,6 +78,11 @@ export const agentProfileViewSchema = z.object({
     .array(assignedBenchViewSchema)
     .describe(
       'The benches the agent may run on, ordered by name. At most one is the default; none is until the owner picks one.',
+    ),
+  githubApp: agentGithubAppViewSchema
+    .nullable()
+    .describe(
+      'The GitHub App the agent acts as, without its private key. Null when none is connected or agent identities are turned off.',
     ),
   archivedAt: timestampSchema.nullable(),
   createdAt: timestampSchema,
