@@ -39,11 +39,11 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * `GET /objectives`, the signed-in person's initiatives and epics read from what the last
- * reconcile stored, `GET /objectives/:id`, which reads one of them, `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside
- * the tracker, `GET /objectives/:id/activity`, which reads what the person's agents
- * published and ask for on its tickets, `GET /objectives/:id/detail`, which reads its
- * description and Engineer, and the person's orphaned overlays with the route
- * that settles each.
+ * reconcile stored, `GET /objectives/:id`, which reads one of them,
+ * `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside the tracker,
+ * `GET /objectives/:id/activity`, which reads what the person's agents published and ask for
+ * on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
+ * and the person's orphaned overlays with the route that settles each.
  */
 export class ObjectivesRoutes {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
