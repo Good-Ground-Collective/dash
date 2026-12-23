@@ -1,8 +1,7 @@
 import Foundation
 
 /// Where artifacts and their thumbnails are served from: an HTTPS scheme, host and port, apart from Dash
-/// itself because what it serves is written by agents and not trusted. A push can name any URL as its image,
-/// and that server can redirect anywhere, so both must stay here.
+/// itself because what it serves is written by agents and not trusted.
 nonisolated struct ArtifactOrigin: Hashable, Sendable {
     /// Where the build setting `DASH_ARTIFACT_ORIGIN` is written.
     static let infoKey = "DashArtifactOrigin"
@@ -48,14 +47,5 @@ nonisolated struct ArtifactOrigin: Hashable, Sendable {
 
     func serves(_ url: URL) -> Bool {
         ArtifactOrigin(url: url) == self
-    }
-
-    /// The thumbnail a push names under `image`, beside `aps`; `nil` when it names none, or one from
-    /// somewhere else.
-    func thumbnailURL(in userInfo: [AnyHashable: Any]) -> URL? {
-        guard let image = userInfo["image"] as? String, let url = URL(string: image), serves(url) else {
-            return nil
-        }
-        return url
     }
 }
