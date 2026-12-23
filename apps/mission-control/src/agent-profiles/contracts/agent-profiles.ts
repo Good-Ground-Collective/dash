@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { agentGithubAppViewSchema } from '#src/agent-profiles/contracts/agent-github-app.ts';
 import { assignedBenchViewSchema } from '#src/agent-profiles/contracts/agent-profile-benches.ts';
 
+export const agentProfilePluginLimit = 50;
+
 const timestampSchema = z.iso.datetime({ offset: true });
 
 const agentProfileNameSchema = z
@@ -32,13 +34,13 @@ const pluginsSchema = z
       .max(200)
       .regex(/^[^@\s]+@[^@\s]+$/u, 'must be name@marketplace'),
   )
-  .max(50)
+  .max(agentProfilePluginLimit)
   .refine(
     (plugins) => new Set(plugins).size === plugins.length,
     'each plugin is listed once',
   )
   .describe(
-    'The Claude Code plugins a run loads, as `name@marketplace` ids: at most 50, and each plugin is listed once.',
+    `The Claude Code plugins a run loads, as \`name@marketplace\` ids: at most ${agentProfilePluginLimit}, and each plugin is listed once.`,
   );
 
 export const newAgentProfileSchema = z.object({

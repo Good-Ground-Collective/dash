@@ -13,6 +13,7 @@ const headings = {
   '/settings/ticket-links': 'Ticket links',
   '/settings/jira': 'Jira sites',
   '/settings/status-mapping': 'Status mapping',
+  '/settings/agents': 'Agents',
   '/settings/service-accounts': 'Service accounts',
   '/settings/benches': 'Benches',
   '/settings/tasks': 'Tasks',
