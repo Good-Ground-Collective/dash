@@ -20,6 +20,7 @@ func (t *taskRun) masked(line any) any {
 		line.Input = t.secrets.RedactTruncated(line.Input)
 		return line
 	case rateLimitLine:
+		line.Status = t.secrets.Redact(line.Status)
 		line.RateLimitType = t.secrets.Redact(line.RateLimitType)
 		return line
 	case resultLine:

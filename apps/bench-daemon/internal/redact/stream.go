@@ -3,21 +3,21 @@ package redact
 // Stream masks values in text that arrives in pieces, where a value may be split
 // between two of them. The zero value passes every piece through.
 type Stream struct {
-	values Values
-	held   string
+	replacer Replacer
+	held     string
 }
 
 // Stream answers a new Stream that masks the same values.
-func (r Values) Stream() Stream {
-	return Stream{values: r}
+func (r Replacer) Stream() Stream {
+	return Stream{replacer: r}
 }
 
 // Next takes the next piece and answers the text that is safe to pass on, which
 // is masked. An end that could be the start of a value is held for the pieces
 // that follow.
 func (s *Stream) Next(piece string) string {
-	text := s.values.Redact(s.held + piece)
-	kept := len(text) - s.values.unfinished(text)
+	text := s.replacer.Redact(s.held + piece)
+	kept := len(text) - s.replacer.unfinished(text)
 	s.held = text[kept:]
 	return text[:kept]
 }

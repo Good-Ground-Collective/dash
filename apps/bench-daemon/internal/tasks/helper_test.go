@@ -28,7 +28,9 @@ const (
 var credentialVariables = []string{
 	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
 	"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
-	"OTEL_RESOURCE_ATTRIBUTES",
+	"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
+	"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
 }
 
 // runHelper is the fake runner: the test binary started again with the name of
@@ -163,10 +165,16 @@ func runHelper(behaviour string) int {
 	case "leak-in-result":
 		line(`{"type":"result","outcome":"failed","errors":["refused ` + os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") + ` and ` + os.Getenv("GH_TOKEN") + `"],"durationMs":10}`)
 		return 1
+	case "leak-in-reading":
+		line(`{"type":"rate_limit","status":"holding ` + os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") + `","observedAt":"2026-12-01T09:00:00.000Z"}`)
+		time.Sleep(200 * time.Millisecond)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
 	case "rate-limit":
 		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
-		line(`{"type":"rate_limit","status":"something_new","observedAt":"2026-12-01T09:00:00.000Z"}`)
+		line(`{"type":"rate_limit","status":"` + strings.Repeat("x", 65) + `","observedAt":"2026-12-01T09:00:00.000Z"}`)
 		line(`{"type":"rate_limit","status":"allowed_warning","utilization":0.8,"resetsAt":"2026-12-01T14:00:00.000Z","rateLimitType":"seven_day","observedAt":"2026-12-01T09:00:01.000Z"}`)
+		time.Sleep(200 * time.Millisecond)
+		line(`{"type":"rate_limit","status":"something_new","observedAt":"2026-12-01T09:00:02.000Z"}`)
 		time.Sleep(200 * time.Millisecond)
 		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
 	case "no-result":

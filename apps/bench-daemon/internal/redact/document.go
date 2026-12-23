@@ -13,7 +13,7 @@ const ellipsis = "…"
 // and keys, and whether that changed anything. An unchanged document is
 // answered byte for byte. A string that was cut short, with or without an
 // ellipsis, is also masked where the cut left only the start of a value.
-func (r Values) RedactJSON(document []byte) ([]byte, bool, error) {
+func (r Replacer) RedactJSON(document []byte) ([]byte, bool, error) {
 	if r.replacer == nil {
 		return document, false, nil
 	}
@@ -38,7 +38,7 @@ func (r Values) RedactJSON(document []byte) ([]byte, bool, error) {
 	return bytes.TrimSuffix(encoded.Bytes(), []byte("\n")), true, nil
 }
 
-func (r Values) redactDecoded(value any) (any, bool) {
+func (r Replacer) redactDecoded(value any) (any, bool) {
 	changed := false
 	switch value := value.(type) {
 	case string:
@@ -63,7 +63,7 @@ func (r Values) redactDecoded(value any) (any, bool) {
 	}
 }
 
-func (r Values) redactString(text string) string {
+func (r Replacer) redactString(text string) string {
 	kept, cut := strings.CutSuffix(text, ellipsis)
 	if !cut {
 		return r.RedactTruncated(text)

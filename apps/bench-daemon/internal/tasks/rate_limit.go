@@ -1,20 +1,21 @@
 package tasks
 
 import (
-	"slices"
 	"unicode/utf8"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
 
-const maxRateLimitTypeRunes = 64
+// maxOpenStringRunes is the most Dash takes in a reading's status or limit type.
+const maxOpenStringRunes = 64
 
 // reading is the line as a task.update carries it, and false for one Dash would
-// refuse. Dash takes no status it does not know, and refusing the update would
-// refuse the lease renewal with it.
+// refuse: an empty or over-long status, no observation time or a negative
+// utilization. Status is an open string, so one this bench does not know is
+// passed on. Refusing the update would refuse the lease renewal with it.
 func (l rateLimitLine) reading() (standards.TaskUpdateV1PayloadRateLimit, bool) {
-	known := slices.Contains([]string{"allowed", "allowed_warning", "rejected"}, l.Status)
-	if !known || l.ObservedAt.IsZero() || (l.Utilization != nil && *l.Utilization < 0) {
+	length := utf8.RuneCountInString(l.Status)
+	if length == 0 || length > maxOpenStringRunes || l.ObservedAt.IsZero() || (l.Utilization != nil && *l.Utilization < 0) {
 		return standards.TaskUpdateV1PayloadRateLimit{}, false
 	}
 
@@ -26,7 +27,7 @@ func (l rateLimitLine) reading() (standards.TaskUpdateV1PayloadRateLimit, bool) 
 	if l.ResetsAt != nil {
 		reading.ResetsAt = new(l.ResetsAt.UTC())
 	}
-	if l.RateLimitType != "" && utf8.RuneCountInString(l.RateLimitType) <= maxRateLimitTypeRunes {
+	if l.RateLimitType != "" && utf8.RuneCountInString(l.RateLimitType) <= maxOpenStringRunes {
 		reading.RateLimitType = &l.RateLimitType
 	}
 	return reading, true

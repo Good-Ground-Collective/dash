@@ -19,21 +19,30 @@ import (
 
 const maskedMode = 0o600
 
+var (
+	// errMaskFailed means a file could not be masked, so it must not be sent yet.
+	errMaskFailed = errors.New("could not mask the file")
+
+	// errContentLeft means a file was masked and may be sent, though content it
+	// no longer names is still on disk.
+	errContentLeft = errors.New("could not remove the unmasked content")
+)
+
 // Masker keeps the credentials agent runs were given out of what the bench
 // forwards. It rewrites the mailbox files themselves, so whoever sends them
 // later, this daemon after a restart or the hooks' relay, sends them masked. It
 // remembers every value for as long as it lives, since a file may wait long
 // after its run has ended. The zero value and nil mask nothing.
 type Masker struct {
-	mu      sync.Mutex
-	secrets []string
-	values  redact.Values
+	mu       sync.Mutex
+	secrets  []string
+	replacer redact.Replacer
 }
 
 // Protect adds secrets to the values that are masked from now on, and answers
-// the Values that masks every value protected so far. A nil Masker remembers
-// nothing, so it answers a Values that masks secrets alone.
-func (m *Masker) Protect(secrets []string) redact.Values {
+// the Replacer that masks every value protected so far. A nil Masker remembers
+// nothing, so it answers a Replacer that masks secrets alone.
+func (m *Masker) Protect(secrets []string) redact.Replacer {
 	if m == nil {
 		return redact.New(secrets)
 	}
@@ -45,8 +54,8 @@ func (m *Masker) Protect(secrets []string) redact.Values {
 			m.secrets = append(m.secrets, secret)
 		}
 	}
-	m.values = redact.New(m.secrets)
-	return m.values
+	m.replacer = redact.New(m.secrets)
+	return m.replacer
 }
 
 // Envelopes answers the envelopes with the protected values masked.
@@ -59,7 +68,7 @@ func (m *Masker) Envelopes(envelopes []json.RawMessage) ([]json.RawMessage, erro
 
 	masked := make([]json.RawMessage, len(envelopes))
 	for i, envelope := range envelopes {
-		redacted, _, err := m.values.RedactJSON(envelope)
+		redacted, _, err := m.replacer.RedactJSON(envelope)
 		if err != nil {
 			return nil, err
 		}
@@ -89,8 +98,10 @@ func (m *Masker) MaskWaiting(root string) error {
 }
 
 // read answers the outbox file's content, first masking the file and the
-// artifact content it names. A file that is not JSON is answered as it is, for
-// the Forwarder to set aside.
+// artifact content it names. With nothing to mask the file is not looked into,
+// and one that is not JSON is answered as it is, for the Forwarder to set aside.
+// Beside fs errors from reading the file itself, it fails with errMaskFailed,
+// answering nothing, or with errContentLeft, still answering the masked file.
 func (m *Masker) read(path string) ([]byte, error) {
 	if m == nil {
 		return os.ReadFile(path)
@@ -99,25 +110,40 @@ func (m *Masker) read(path string) ([]byte, error) {
 	defer m.mu.Unlock()
 
 	raw, err := os.ReadFile(path)
-	if err != nil || !json.Valid(raw) {
+	if err != nil || len(m.secrets) == 0 || !json.Valid(raw) {
 		return raw, err
 	}
-	masked, changed, err := m.values.RedactJSON(raw)
+
+	masked, replaced, err := m.rewrite(path, raw)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w %s: %w", errMaskFailed, path, err)
 	}
-	masked, replaced, err := m.maskContent(sessionOf(path), masked)
+	if err := removeUnnamed(sessionOf(path), replaced); err != nil {
+		return masked, fmt.Errorf("%w of %s: %w", errContentLeft, path, err)
+	}
+	return masked, nil
+}
+
+// rewrite masks the outbox file holding raw and the content it names, and
+// answers what the file holds now. replaced lists the content hashes it no
+// longer names.
+func (m *Masker) rewrite(path string, raw []byte) (masked []byte, replaced []string, err error) {
+	masked, changed, err := m.replacer.RedactJSON(raw)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	masked, replaced, err = m.maskContent(sessionOf(path), masked)
+	if err != nil {
+		return nil, nil, err
 	}
 	if !changed && len(replaced) == 0 {
-		return raw, nil
+		return raw, nil, nil
 	}
 
 	if err := atomicfile.Write(path, masked, maskedMode); err != nil {
-		return nil, fmt.Errorf("mask %s: %w", path, err)
+		return nil, nil, err
 	}
-	return masked, removeUnnamed(sessionOf(path), replaced)
+	return masked, replaced, nil
 }
 
 // maskContent masks the content an agent.artifact names. Content is named by
@@ -175,7 +201,7 @@ func (m *Masker) maskContentFile(session, hash string) (maskedContent, bool, err
 	if err != nil {
 		return maskedContent{}, false, fmt.Errorf("read the content file %s: %w", file, err)
 	}
-	redacted := []byte(m.values.RedactTruncated(string(content)))
+	redacted := []byte(m.replacer.RedactTruncated(string(content)))
 	if bytes.Equal(redacted, content) {
 		return maskedContent{}, false, nil
 	}
@@ -240,7 +266,7 @@ func removeUnnamed(session string, hashes []string) error {
 			continue
 		}
 		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("delete the unmasked content %s: %w", file, err)
+			return fmt.Errorf("delete %s: %w", file, err)
 		}
 	}
 	return nil

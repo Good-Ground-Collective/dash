@@ -102,6 +102,10 @@ type Forwarder struct {
 	// rejected holds the artifacts rejected locally, by session and id, so a
 	// question naming one is refused instead of being sent and answered 409.
 	rejected map[string]struct{}
+
+	// unmasked holds the outbox files kept back because they could not be
+	// masked, so each is logged once.
+	unmasked map[string]struct{}
 }
 
 // Run forwards the outboxes until ctx is done, which is not an error. Like the

@@ -61,8 +61,8 @@ func (a *agentRun) environment() []string {
 	return env
 }
 
-// fetchCredentials asks Dash for the credentials of this claim's run. Every
-// runner life asks again, a resumed chat's included.
+// fetchCredentials asks Dash for the credentials of this claim's run. They are
+// fetched before every runner starts, including each time a chat is resumed.
 func (s *Supervisor) fetchCredentials(ctx context.Context, task standards.TaskAssignedV1Payload) (dash.RunCredentials, error) {
 	call, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()

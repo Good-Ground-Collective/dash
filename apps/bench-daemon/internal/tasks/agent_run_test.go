@@ -3,6 +3,7 @@ package tasks_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,7 +132,14 @@ func TestSupervisorStripsInheritedCredentialsFromATaskWithoutAnAgent(t *testing.
 	b.waitForResult()
 
 	env, start := b.runnerFiles(taskID)
-	want := map[string]string{"OTEL_RESOURCE_ATTRIBUTES": "inherited"}
+	want := map[string]string{}
+	for _, name := range []string{
+		"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+		"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
+		"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+	} {
+		want[name] = "inherited"
+	}
 	if diff := cmp.Diff(want, credentialsIn(env)); diff != "" {
 		t.Errorf("runner credentials differ (-want +got):\n%s", diff)
 	}
@@ -156,6 +164,17 @@ func TestSupervisorFailsAnAgentTaskItCannotPrepare(t *testing.T) {
 			"the plugins cannot be listed",
 			func(b *bench) { b.supervisor.Plugins = staticPlugins{err: errors.New("claude would not answer")} },
 			"runner_error", "claude would not answer",
+		},
+		{
+			"there are more plugins to turn off than a run takes",
+			func(b *bench) {
+				enabled := make([]string, 51)
+				for i := range enabled {
+					enabled[i] = fmt.Sprintf("p%d@m", i+1)
+				}
+				b.supervisor.Plugins = staticPlugins{enabled: enabled}
+			},
+			"runner_error", "plugins to turn off",
 		},
 	}
 	for _, tc := range cases {
@@ -228,11 +247,31 @@ func TestSupervisorRelaysRateLimitReadings(t *testing.T) {
 				ResetsAt:      new(time.Date(2026, 12, 1, 14, 0, 0, 0, time.UTC)),
 				RateLimitType: new("seven_day"),
 				ObservedAt:    time.Date(2026, 12, 1, 9, 0, 1, 0, time.UTC),
+			}, {
+				Status:     "something_new",
+				ObservedAt: time.Date(2026, 12, 1, 9, 0, 2, 0, time.UTC),
 			}}
 			if diff := cmp.Diff(want, got); diff != "" {
 				t.Errorf("readings differ (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func TestSupervisorMasksFetchedCredentialsInARateLimitStatus(t *testing.T) {
+	b := newBench(t, "leak-in-reading")
+	b.server.QueueAgentTask("How much is left?", "research", testAgentID, agentCredentials())
+	b.start()
+	b.waitForResult()
+
+	var got []string
+	for _, message := range b.updates() {
+		if reading := message.Payload.RateLimit; reading != nil {
+			got = append(got, reading.Status)
+		}
+	}
+	if diff := cmp.Diff([]string{"holding [redacted]"}, got); diff != "" {
+		t.Errorf("statuses differ (-want +got):\n%s", diff)
 	}
 }
 

@@ -57,7 +57,7 @@ type child struct {
 // process runs under its own context, which ends with the child and not with
 // ctx: stopping the daemon leaves the runner to wind down, and kill is what ends
 // it.
-func startChild(ctx context.Context, node, script, dir string, env []string, secrets redact.Values) (*child, error) {
+func startChild(ctx context.Context, node, script, dir string, env []string, secrets redact.Replacer) (*child, error) {
 	runCtx, release := context.WithCancel(context.WithoutCancel(ctx))
 	c := &child{
 		cmd:     exec.CommandContext(runCtx, node, script),
@@ -192,7 +192,7 @@ func (c *child) wait() error {
 // masked. It holds the secrets' overlap of extra bytes in front of the tail, so
 // a value that starts before the tail does is still whole when it is masked.
 type tailBuffer struct {
-	secrets redact.Values
+	secrets redact.Replacer
 	data    []byte
 	dropped bool
 }

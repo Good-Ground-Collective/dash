@@ -100,7 +100,7 @@ func (b *cappedBuffer) Write(p []byte) (int, error) {
 // value that starts before the tail does is still whole when it is redacted,
 // and it drops the end of a value that was cut off at the front of what it held.
 type tailBuffer struct {
-	redactor redact.Values
+	redactor redact.Replacer
 	kept     []byte
 	dropped  bool
 }

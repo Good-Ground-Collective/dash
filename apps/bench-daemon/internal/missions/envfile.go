@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
-
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 )
 
@@ -195,7 +194,7 @@ func unquote(value string) string {
 type statusEnvironment struct {
 	Env        []string
 	SearchPath string
-	Redactor   redact.Values
+	Redactor   redact.Replacer
 }
 
 // newStatusEnvironment never touches the daemon's own process environment. The

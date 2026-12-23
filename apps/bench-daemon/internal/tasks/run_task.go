@@ -59,7 +59,7 @@ type taskRun struct {
 	// life's and, with a Masker, every one fetched before it, since a resumed
 	// chat's session still holds what earlier lives were given.
 	// streamed does the same for the text that arrives in deltas.
-	secrets  redact.Values
+	secrets  redact.Replacer
 	streamed redact.Stream
 
 	// relay carries a chat's messages and text while its runner lives. A

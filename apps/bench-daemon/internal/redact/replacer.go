@@ -14,17 +14,17 @@ const (
 	marker    = "[redacted]"
 )
 
-// Values replaces secret values in text. Each value is also replaced in its JSON
+// Replacer replaces secret values in text. Each value is also replaced in its JSON
 // string-escaped forms, since a program may print it inside JSON. Values shorter
 // than six bytes are left alone, so ordinary short output such as true or 1 is
 // not mangled. The zero value replaces nothing.
-type Values struct {
+type Replacer struct {
 	replacer *strings.Replacer
 	forms    []string
 }
 
-// New answers the Values that masks each of values.
-func New(values []string) Values {
+// New answers the Replacer that masks each of values.
+func New(values []string) Replacer {
 	var forms []string
 	seen := map[string]bool{}
 	add := func(form string) {
@@ -42,7 +42,7 @@ func New(values []string) Values {
 		add(jsonEscaped(value, false))
 	}
 	if len(forms) == 0 {
-		return Values{}
+		return Replacer{}
 	}
 
 	slices.SortStableFunc(forms, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
@@ -50,11 +50,11 @@ func New(values []string) Values {
 	for _, form := range forms {
 		pairs = append(pairs, form, marker)
 	}
-	return Values{replacer: strings.NewReplacer(pairs...), forms: forms}
+	return Replacer{replacer: strings.NewReplacer(pairs...), forms: forms}
 }
 
 // Redact answers text with every value masked.
-func (r Values) Redact(text string) string {
+func (r Replacer) Redact(text string) string {
 	if r.replacer == nil {
 		return text
 	}
@@ -64,7 +64,7 @@ func (r Values) Redact(text string) string {
 // RedactTruncated is Redact for text that may have been cut short: it also
 // drops a trailing run of at least six bytes that is the start of a value, which
 // Redact cannot recognise.
-func (r Values) RedactTruncated(text string) string {
+func (r Replacer) RedactTruncated(text string) string {
 	text = r.Redact(text)
 	if length := r.unfinished(text); length >= minLength {
 		return text[:len(text)-length]
@@ -74,7 +74,7 @@ func (r Values) RedactTruncated(text string) string {
 
 // unfinished is how many bytes at the end of text are the start of a value that
 // is not whole in it.
-func (r Values) unfinished(text string) int {
+func (r Replacer) unfinished(text string) int {
 	for length := min(r.Overlap(), len(text)); length > 0; length-- {
 		for _, form := range r.forms {
 			if len(form) > length && strings.HasPrefix(form, text[len(text)-length:]) {
@@ -87,7 +87,7 @@ func (r Values) unfinished(text string) int {
 
 // Overlap is how many bytes of a value can straddle the front of a window of
 // text without the value being whole inside it.
-func (r Values) Overlap() int {
+func (r Replacer) Overlap() int {
 	if len(r.forms) == 0 {
 		return 0
 	}
@@ -96,7 +96,7 @@ func (r Values) Overlap() int {
 
 // WithoutCutFront drops the leading bytes of text that are the end of a value
 // whose beginning was cut off, which Redact cannot recognise.
-func (r Values) WithoutCutFront(text string) string {
+func (r Replacer) WithoutCutFront(text string) string {
 	for length := min(r.Overlap(), len(text)); length > 0; length-- {
 		for _, form := range r.forms {
 			if len(form) > length && strings.HasSuffix(form, text[:length]) {

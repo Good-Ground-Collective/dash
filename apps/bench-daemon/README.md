@@ -728,9 +728,9 @@ release.
 ## Running an agent's task
 
 A task Dash assigns to an agent runs as that agent and not as the bench's owner.
-Before each runner starts, a resumed chat's included, the daemon fetches the
-agent's Claude token and, when the agent has a GitHub identity, a token of its
-GitHub App. They reach the runner only through its environment: they are not
+Before each runner starts, including each time a chat is resumed, the daemon
+fetches the agent's Claude token and, when the agent has a GitHub identity, a
+token of its GitHub App. They reach the runner only through its environment: they are not
 written to the ledger or the start line, and the daemon masks them in everything
 it relays from the runner: the chat's text, deltas and tool lines, the answer and
 the errors. It masks every token it has fetched since it started, so a resumed
@@ -748,7 +748,15 @@ has on, keeping `dash-heartbeats@dash` so Dash can follow it.
 
 No task, with an agent or without, inherits the daemon's Claude, Anthropic or
 GitHub credential variables. An inherited Anthropic key would outrank the
-agent's Claude token.
+agent's Claude token. So tasks without an agent no longer use credentials from
+the daemon's environment: the bench's owner signs in to Claude Code and `gh` on
+the bench itself.
+
+An agent's run also drops the daemon's `ANTHROPIC_BASE_URL` and its
+`CLAUDE_CODE_USE_*` model provider switches. The daemon cannot drop what Claude
+Code reads from its own settings. An `apiKeyHelper`, or those variables set
+through a settings `env` block, outranks or redirects the agent's token, so
+bench owners must not configure them on a bench that runs agents.
 
 ## Updating harnesses
 

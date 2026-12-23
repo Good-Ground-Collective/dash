@@ -140,7 +140,8 @@ func noCloneMessage(repository *string) string {
 // runnerEnvironment is the daemon's environment with the task's variables set
 // and the toolchain's directories first on PATH. No task inherits a credential
 // from the daemon: an inherited Anthropic key would outrank the agent's Claude
-// token. An agent's run gets its own credentials in their place.
+// token. An agent's run gets its own credentials in their place, and also loses
+// the switches that would send it to another model provider or address.
 func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, agent *agentRun) []string {
 	own := []string{"PATH", "AGENTIC_STATE_DIR", "DASH_STATE_DIR", "DASH_TASK_ID", "DASH_CLAUDE_PATH"}
 	credentials := []string{
@@ -149,7 +150,11 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, a
 	}
 	dropped := slices.Concat(own, credentials)
 	if agent != nil {
-		dropped = append(dropped, "OTEL_RESOURCE_ATTRIBUTES")
+		dropped = append(dropped,
+			"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+			"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
+			"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+		)
 	}
 	inherited := s.environ()
 
