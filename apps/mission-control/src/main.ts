@@ -259,6 +259,7 @@ const modules = new MissionControlModules({
   liveEvents,
   servicePrincipals,
   connectionRepository,
+  githubAppMinting: integrations.githubAppMinting,
   auth,
   agents,
   benches,

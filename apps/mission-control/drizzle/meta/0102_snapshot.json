@@ -1,9 +1,109 @@
 {
-  "id": "d1c3229f-2a43-4f26-9957-61118300fbbd",
+  "id": "3bbbac9e-6671-4bc8-aa72-bfcbab2902ac",
   "prevId": "ea3b0868-9c9f-422f-beda-add8560e4b6d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.agent_github_app": {
+      "name": "agent_github_app",
+      "schema": "",
+      "columns": {
+        "agent_profile_id": {
+          "name": "agent_profile_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "app_id": {
+          "name": "app_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed_private_key": {
+          "name": "sealed_private_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bot_login": {
+          "name": "bot_login",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bot_user_id": {
+          "name": "bot_user_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "broken_at": {
+          "name": "broken_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "broken_reason": {
+          "name": "broken_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "agent_github_app_agent_profile_id_agent_profile_id_fk": {
+          "name": "agent_github_app_agent_profile_id_agent_profile_id_fk",
+          "tableFrom": "agent_github_app",
+          "tableTo": "agent_profile",
+          "columnsFrom": [
+            "agent_profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.agent_profile_bench": {
       "name": "agent_profile_bench",
       "schema": "",
@@ -198,208 +298,6 @@
         "agent_profile_persona_length_check": {
           "name": "agent_profile_persona_length_check",
           "value": "char_length(\"agent_profile\".\"persona\") <= 8000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.claude_token_loan": {
-      "name": "claude_token_loan",
-      "schema": "",
-      "columns": {
-        "claude_token_id": {
-          "name": "claude_token_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agent_profile_id": {
-          "name": "agent_profile_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pinned": {
-          "name": "pinned",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "claude_token_loan_pinned_unique": {
-          "name": "claude_token_loan_pinned_unique",
-          "columns": [
-            {
-              "expression": "agent_profile_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"claude_token_loan\".\"pinned\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "claude_token_loan_claude_token_id_claude_token_id_fk": {
-          "name": "claude_token_loan_claude_token_id_claude_token_id_fk",
-          "tableFrom": "claude_token_loan",
-          "tableTo": "claude_token",
-          "columnsFrom": [
-            "claude_token_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "claude_token_loan_agent_profile_id_agent_profile_id_fk": {
-          "name": "claude_token_loan_agent_profile_id_agent_profile_id_fk",
-          "tableFrom": "claude_token_loan",
-          "tableTo": "agent_profile",
-          "columnsFrom": [
-            "agent_profile_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "claude_token_loan_claude_token_id_agent_profile_id_pk": {
-          "name": "claude_token_loan_claude_token_id_agent_profile_id_pk",
-          "columns": [
-            "claude_token_id",
-            "agent_profile_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.claude_token": {
-      "name": "claude_token",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "owner_user_id": {
-          "name": "owner_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_token": {
-          "name": "sealed_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_four": {
-          "name": "last_four",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "broken_at": {
-          "name": "broken_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "broken_reason": {
-          "name": "broken_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "five_hour_utilization": {
-          "name": "five_hour_utilization",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "five_hour_resets_at": {
-          "name": "five_hour_resets_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rate_limit_status": {
-          "name": "rate_limit_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "observed_at": {
-          "name": "observed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "claude_token_owner_user_id_user_id_fk": {
-          "name": "claude_token_owner_user_id_user_id_fk",
-          "tableFrom": "claude_token",
-          "tableTo": "user",
-          "columnsFrom": [
-            "owner_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "claude_token_five_hour_utilization_check": {
-          "name": "claude_token_five_hour_utilization_check",
-          "value": "\"claude_token\".\"five_hour_utilization\" between 0 and 1"
         }
       },
       "isRLSEnabled": false

@@ -208,6 +208,7 @@ export class MissionControlHttpModules {
       liveEvents: this.sources.liveEvents,
       servicePrincipals: this.sources.servicePrincipals,
       connectionRepository: this.sources.connectionRepository,
+      githubAppMinting: this.sources.integrations.githubAppMinting,
       auth: this.sources.auth,
       agents: this.agents,
       benches: this.benches,

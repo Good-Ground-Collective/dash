@@ -11,9 +11,29 @@ export class AgentProfileViews {
       personaEnabled: profile.personaEnabled,
       plugins: profile.plugins,
       benches: profile.benches,
+      githubApp: AgentProfileViews.githubApp(profile.githubApp),
       archivedAt: profile.archivedAt?.toISOString() ?? null,
       createdAt: profile.createdAt.toISOString(),
       updatedAt: profile.updatedAt.toISOString(),
+    };
+  }
+
+  private static githubApp(
+    app: OwnedAgentProfile['githubApp'],
+  ): AgentProfileView['githubApp'] {
+    if (app === null) {
+      return null;
+    }
+    return {
+      appId: app.appId,
+      slug: app.slug,
+      installationId: app.installationId,
+      botLogin: app.botLogin,
+      checkedAt: app.checkedAt.toISOString(),
+      broken:
+        app.broken === null
+          ? null
+          : { at: app.broken.at.toISOString(), reason: app.broken.reason },
     };
   }
 }

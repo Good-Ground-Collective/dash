@@ -1,0 +1,132 @@
+import { z } from 'zod';
+
+import type {
+  GithubAppMinter,
+  GithubAppMinting,
+} from '#src/agent-profiles/contracts/github-app-minting.ts';
+import {
+  AgentGithubAppNotConnectedError,
+  AgentGithubAppRefusedError,
+  AgentIdentityUnavailableError,
+} from '#src/agent-profiles/errors.ts';
+import type { AgentGithubAppRepository } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
+import type { AgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
+import type { HeldAgentGithubApp } from '#src/agent-profiles/services/agent-app-key-vault/held-agent-github-app.ts';
+
+const cachedAgentInstallationTokensPropsSchema = z.object({
+  vault: z.custom<AgentAppKeyVault>().nullable(),
+  apps: z.custom<Pick<AgentGithubAppRepository, 'markBroken'>>(),
+  minting: z.custom<GithubAppMinting>(),
+});
+
+/** The statuses with which GitHub refuses the App itself, as opposed to failing to answer. */
+const refusalSchema = z
+  .object({ status: z.union([z.literal(401), z.literal(404)]) })
+  .transform(({ status }) =>
+    status === 401
+      ? 'GitHub answered 401: it no longer accepts the App’s private key.'
+      : 'GitHub answered 404: the installation is gone.',
+  );
+
+const unopenableKeyReason =
+  'Mission Control can no longer open the App’s private key. Connect the App again.';
+
+export interface AgentInstallationToken {
+  token: string;
+  expiresAt: string;
+  slug: string;
+  botLogin: string;
+}
+
+/** Installation tokens that let a run act on GitHub as its agent. */
+export interface AgentInstallationTokens {
+  /**
+   * Throws `AgentIdentityUnavailableError` while agent identities are turned off, `AgentGithubAppNotConnectedError` without a usable App,
+   * and `AgentGithubAppRefusedError` when GitHub refuses it. A refusal, or a key that no longer opens, also marks the identity broken.
+   */
+  mint(props: { agentProfileId: string }): Promise<AgentInstallationToken>;
+}
+
+/** Keeps one minter per profile, so GitHub is asked for a new token only near expiry, and drops it when the profile's App, key or installation changes. */
+export class CachedAgentInstallationTokens implements AgentInstallationTokens {
+  private readonly vault: AgentAppKeyVault | null;
+  private readonly apps: Pick<AgentGithubAppRepository, 'markBroken'>;
+  private readonly minting: GithubAppMinting;
+  private readonly minters = new Map<
+    string,
+    { fingerprint: string; minter: GithubAppMinter }
+  >();
+
+  constructor(props: z.input<typeof cachedAgentInstallationTokensPropsSchema>) {
+    const parsed = cachedAgentInstallationTokensPropsSchema.parse(props);
+    this.vault = parsed.vault;
+    this.apps = parsed.apps;
+    this.minting = parsed.minting;
+  }
+
+  async mint(props: {
+    agentProfileId: string;
+  }): Promise<AgentInstallationToken> {
+    if (this.vault === null) {
+      throw new AgentIdentityUnavailableError();
+    }
+    const app = await this.vault.describe(props);
+    if (app === null) {
+      this.minters.delete(props.agentProfileId);
+      throw new AgentGithubAppNotConnectedError(props);
+    }
+
+    const minter = await this.minterFor({ ...props, app, vault: this.vault });
+    try {
+      const { token, expiresAt } = await minter.mint();
+      return { token, expiresAt, slug: app.slug, botLogin: app.botLogin };
+    } catch (error) {
+      const refusal = refusalSchema.safeParse(error);
+      if (!refusal.success) {
+        throw error;
+      }
+      this.minters.delete(props.agentProfileId);
+      await this.apps.markBroken({
+        agentProfileId: props.agentProfileId,
+        updatedAt: app.updatedAt,
+        reason: refusal.data,
+      });
+      throw new AgentGithubAppRefusedError({
+        agentProfileId: props.agentProfileId,
+        reason: refusal.data,
+      });
+    }
+  }
+
+  private async minterFor(props: {
+    agentProfileId: string;
+    app: HeldAgentGithubApp;
+    vault: AgentAppKeyVault;
+  }): Promise<GithubAppMinter> {
+    const { agentProfileId, app } = props;
+    const fingerprint = `${app.appId}:${app.installationId}:${app.updatedAt.toISOString()}`;
+    const kept = this.minters.get(agentProfileId);
+    if (kept?.fingerprint === fingerprint) {
+      return kept.minter;
+    }
+
+    const privateKey = await props.vault.open({ agentProfileId });
+    if (privateKey === null) {
+      this.minters.delete(agentProfileId);
+      await this.apps.markBroken({
+        agentProfileId,
+        updatedAt: app.updatedAt,
+        reason: unopenableKeyReason,
+      });
+      throw new AgentGithubAppNotConnectedError({ agentProfileId });
+    }
+    const minter = this.minting.minterFor({
+      appId: app.appId,
+      slug: app.slug,
+      installationId: app.installationId,
+      privateKey,
+    });
+    this.minters.set(agentProfileId, { fingerprint, minter });
+    return minter;
+  }
+}

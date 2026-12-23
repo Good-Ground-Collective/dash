@@ -1,10 +1,16 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
+import { AgentGithubAppRoutes } from '#src/agent-profiles/exposures/agent-github-app-routes/agent-github-app-routes.ts';
 import { AgentProfileBenchRoutes } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-bench-routes.ts';
 import { AgentProfileRoutes } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-routes.ts';
 import { AgentTokenLoanRoutes } from '#src/agent-profiles/exposures/agent-token-loan-routes/agent-token-loan-routes.ts';
 import { ClaudeTokenRoutes } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-routes.ts';
+import {
+  type AgentGithubAppRepository,
+  DrizzleAgentGithubAppRepository,
+} from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
 import {
   type AgentProfileBenchRepository,
   DrizzleAgentProfileBenchRepository,
@@ -21,6 +27,12 @@ import {
   type ClaudeTokenRepository,
   DrizzleClaudeTokenRepository,
 } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
+import { SealedAgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
+import { VerifiedAgentGithubApps } from '#src/agent-profiles/services/agent-github-apps/agent-github-apps.ts';
+import {
+  type AgentInstallationTokens,
+  CachedAgentInstallationTokens,
+} from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
 import { LiveAgentProfileUpdates } from '#src/agent-profiles/services/agent-profile-updates/agent-profile-updates.ts';
 import { StoredAgentTokenLoans } from '#src/agent-profiles/services/agent-token-loans/agent-token-loans.ts';
 import { LiveClaudeTokenUpdates } from '#src/agent-profiles/services/claude-token-updates/claude-token-updates.ts';
@@ -45,11 +57,17 @@ const agentProfilesModulePropsSchema = z.object({
   tokens: z.custom<ClaudeTokenRepository>(),
   loans: z.custom<ClaudeTokenLoanRepository>(),
   claudeTokenCipher: z.custom<TokenCipher>().nullable(),
+  githubApps: z.custom<AgentGithubAppRepository>(),
+  appKeys: z
+    .custom<TokenCipher>()
+    .nullable()
+    .describe('Seals App keys. Null turns agent identities off.'),
+  minting: z.custom<GithubAppMinting>(),
 });
 
 /**
  * The agents a person has set up: `GET` and `POST /api/agent-profiles`, `GET` and `PATCH /api/agent-profiles/:id`,
- * `PUT /api/agent-profiles/:id/benches` and `POST /api/agent-profiles/:id/archive` and `/unarchive`, each for
+ * `PUT /api/agent-profiles/:id/benches`, `PUT` and `DELETE /api/agent-profiles/:id/github-app` and `POST /api/agent-profiles/:id/archive` and `/unarchive`, each for
  * the signed-in owner alone. Every change announces `agent-profiles.updated` to the owner.
  *
  * It also holds the owner's Claude tokens (`GET` and `POST /api/claude-tokens`, `PATCH` and `DELETE /api/claude-tokens/:id`,
@@ -58,10 +76,28 @@ const agentProfilesModulePropsSchema = z.object({
  */
 export class AgentProfilesModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
+  /** Not served over HTTP here: a run reaches its agent's tokens through this. */
+  readonly installationTokens: AgentInstallationTokens;
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
+    const vault =
+      props.appKeys === null
+        ? null
+        : new SealedAgentAppKeyVault({
+            keys: props.githubApps,
+            cipher: props.appKeys,
+          });
+    this.installationTokens = new CachedAgentInstallationTokens({
+      vault,
+      apps: props.githubApps,
+      minting: props.minting,
+    });
     const profiles = new StoredOwnedAgentProfiles({
+      githubApps: new VerifiedAgentGithubApps({
+        vault,
+        minting: props.minting,
+      }),
       profiles: props.profiles,
       assignments: props.assignments,
       principals: props.principals,
@@ -70,6 +106,7 @@ export class AgentProfilesModule implements HttpModule {
     const routes = [
       new AgentProfileRoutes({ identity: props.identity, profiles }),
       new AgentProfileBenchRoutes({ identity: props.identity, profiles }),
+      new AgentGithubAppRoutes({ identity: props.identity, profiles }),
       ...AgentProfilesModule.claudeTokenRoutes(props),
     ];
     this.plugin = async (app) => {
@@ -79,13 +116,14 @@ export class AgentProfilesModule implements HttpModule {
     };
   }
 
-  /** Wires the module from what the composition root already holds. Profiles, tokens and loans are stored in `database`, benches are read from their service accounts, and tokens are sealed with the Claude token cipher. */
+  /** Wires the module from what the composition root already holds. Profiles, their GitHub Apps, Claude tokens and loans are stored in `database`, benches are read from their service accounts, and App keys and Claude tokens are sealed with the agent secret ciphers. */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'identity'>;
     liveEvents: LiveEvents;
     servicePrincipals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
-    ciphers: Pick<AgentSecretCiphers, 'claudeTokens'>;
+    ciphers: Pick<AgentSecretCiphers, 'appKeys' | 'claudeTokens'>;
+    minting: GithubAppMinting;
   }): AgentProfilesModule {
     return new AgentProfilesModule({
       profiles: new DrizzleAgentProfileRepository({ database: props.database }),
@@ -100,6 +138,11 @@ export class AgentProfilesModule implements HttpModule {
         database: props.database,
       }),
       claudeTokenCipher: props.ciphers.claudeTokens,
+      githubApps: new DrizzleAgentGithubAppRepository({
+        database: props.database,
+      }),
+      appKeys: props.ciphers.appKeys,
+      minting: props.minting,
     });
   }
 
