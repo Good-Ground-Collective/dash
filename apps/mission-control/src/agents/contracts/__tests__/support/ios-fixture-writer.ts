@@ -9,42 +9,44 @@ import { IosFixtureDirectoryMissingError } from '#src/agents/contracts/__tests__
 
 type JsonValue = z.infer<ReturnType<typeof z.json>>;
 
-/** Writes the golden JSON files the iOS app's tests decode, in `apps/ios/DashTests/NeedsYou/Fixtures`. A file is whatever Prettier makes of the value with keys sorted at every depth, so the same value always gives the same bytes. */
+/** A feature of the iOS app that has golden files, named as its folder in `apps/ios/DashTests` is. */
+export type IosFixtureFeature = 'NeedsYou' | 'Objectives';
+
+/** Writes the golden JSON files the iOS app's tests decode, in `apps/ios/DashTests/<feature>/Fixtures`. A file is whatever Prettier makes of the value with keys sorted at every depth, so the same value always gives the same bytes. */
 export class IosFixtureWriter {
-  private static readonly DIRECTORY = fileURLToPath(
-    new URL(
-      '../../../../../../../apps/ios/DashTests/NeedsYou/Fixtures',
-      import.meta.url,
-    ),
+  private static readonly TESTS = fileURLToPath(
+    new URL('../../../../../../../apps/ios/DashTests', import.meta.url),
   );
 
-  /** Replaces every `*.json` in the fixtures directory with one file per entry of `fixtures`, named `<key>.json`. The directory must already exist. */
-  static async replaceAll(fixtures: Map<string, JsonValue>): Promise<void> {
+  /** Replaces every `*.json` in the feature's fixtures directory with one file per entry of `fixtures`, named `<key>.json`. The directory must already exist. */
+  static async replaceAll(props: {
+    feature: IosFixtureFeature;
+    fixtures: Map<string, JsonValue>;
+  }): Promise<void> {
+    const directory = path.join(
+      IosFixtureWriter.TESTS,
+      props.feature,
+      'Fixtures',
+    );
     try {
-      await access(IosFixtureWriter.DIRECTORY);
+      await access(directory);
     } catch (cause) {
-      throw new IosFixtureDirectoryMissingError({
-        directory: IosFixtureWriter.DIRECTORY,
-        cause,
-      });
+      throw new IosFixtureDirectoryMissingError({ directory, cause });
     }
 
-    for (const stale of await readdir(IosFixtureWriter.DIRECTORY)) {
+    for (const stale of await readdir(directory)) {
       if (stale.endsWith('.json')) {
-        await rm(path.join(IosFixtureWriter.DIRECTORY, stale));
+        await rm(path.join(directory, stale));
       }
     }
 
-    for (const [name, value] of fixtures) {
-      await writeFile(
-        path.join(IosFixtureWriter.DIRECTORY, `${name}.json`),
-        await IosFixtureWriter.render(name, value),
-      );
+    for (const [name, value] of props.fixtures) {
+      const file = path.join(directory, `${name}.json`);
+      await writeFile(file, await IosFixtureWriter.render(file, value));
     }
   }
 
-  private static async render(name: string, value: JsonValue): Promise<string> {
-    const file = path.join(IosFixtureWriter.DIRECTORY, `${name}.json`);
+  private static async render(file: string, value: JsonValue): Promise<string> {
     const config = await resolveConfig(file);
 
     return format(JSON.stringify(IosFixtureWriter.sortKeys(value)), {

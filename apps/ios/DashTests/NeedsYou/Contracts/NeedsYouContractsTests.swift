@@ -14,7 +14,7 @@ struct NeedsYouContractsTests {
     func decodesEveryItemFixture(name: String) throws {
         let data = try NeedsYouFixtures.data(named: name)
 
-        let item = try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: data)
+        let item = try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: data)
 
         #expect(item.isKnown)
     }
@@ -33,7 +33,7 @@ struct NeedsYouContractsTests {
             NeedsYouFixtures.itemNames + NeedsYouFixtures.closedNames + NeedsYouFixtures.schemaNames
             + [NeedsYouFixtures.listingName]
 
-        #expect(NeedsYouFixtures.bundledNames == Set(declared))
+        #expect(GoldenFixtures.bundledNames.subtracting(ObjectiveFixtures.allNames) == Set(declared))
     }
 
     @Test func readsAPlainQuestionAsk() throws {
@@ -80,7 +80,7 @@ struct NeedsYouContractsTests {
     @Test func readsAnOffsetTimestampAsTheSameInstant() throws {
         let data = try NeedsYouFixtures.data(named: "mention")
 
-        let item = try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: data)
+        let item = try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: data)
 
         guard case .mention(let mention) = item else {
             Issue.record("expected a mention")
@@ -96,19 +96,19 @@ struct NeedsYouContractsTests {
         ("2026-11-27T04:30:00-05:00", 1_795_771_800.0),
     ])
     func readsIsoTimestamps(text: String, seconds: Double) {
-        #expect(NeedsYouTimestamp.date(from: text) == Date(timeIntervalSince1970: seconds))
+        #expect(MissionControlTimestamp.date(from: text) == Date(timeIntervalSince1970: seconds))
     }
 
     @Test(arguments: ["yesterday", "2026-11-27", ""])
     func readsNoTimestampFromOtherText(text: String) {
-        #expect(NeedsYouTimestamp.date(from: text) == nil)
+        #expect(MissionControlTimestamp.date(from: text) == nil)
     }
 
     @Test(arguments: ["orphaned_objective", "jira_due_issue", "something_new"])
     func decodesRetiredAndUnknownKindsToUnknown(kind: String) throws {
         let data = Data(#"{"id":"x","kind":"\#(kind)","anything":{"at":"all"}}"#.utf8)
 
-        let item = try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: data)
+        let item = try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: data)
 
         #expect(item == .unknown(kind: kind))
     }
@@ -138,7 +138,7 @@ struct NeedsYouContractsTests {
         let data = try JSONSerialization.data(withJSONObject: object)
 
         #expect(throws: DecodingError.self) {
-            try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: data)
+            try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: data)
         }
     }
 
@@ -150,7 +150,7 @@ struct NeedsYouContractsTests {
         let data = try JSONSerialization.data(withJSONObject: object)
 
         #expect(throws: DecodingError.self) {
-            try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: data)
+            try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: data)
         }
     }
 
@@ -169,7 +169,7 @@ struct NeedsYouContractsTests {
         let data = Data(#"{"id":"x"}"#.utf8)
 
         #expect(throws: DecodingError.self) {
-            try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: data)
+            try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: data)
         }
     }
 
@@ -222,7 +222,7 @@ struct NeedsYouContractsTests {
     }
 
     private func decodeAgentItem(named name: String) throws -> AgentNeedsYouItem {
-        let item = try JSONDecoder.needsYou.decode(NeedsYouItem.self, from: NeedsYouFixtures.data(named: name))
+        let item = try JSONDecoder.missionControl.decode(NeedsYouItem.self, from: NeedsYouFixtures.data(named: name))
         guard case .needsInput(let agent) = item else {
             throw NeedsYouFixtures.UnexpectedFixtureShape(name: name, expected: "needs_input")
         }

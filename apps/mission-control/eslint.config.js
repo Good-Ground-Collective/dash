@@ -16,7 +16,10 @@ export default [
     },
   },
   {
-    files: ['src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts'],
+    files: [
+      'src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts',
+      'src/objectives/__tests__/ios-objectives-fixtures.test.ts',
+    ],
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

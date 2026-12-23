@@ -2,8 +2,6 @@ import Foundation
 
 /// The golden JSON Mission Control's tests write into `DashTests/NeedsYou/Fixtures`.
 nonisolated enum NeedsYouFixtures {
-    private final class BundleToken {}
-
     static let itemNames = [
         "needs-input-plain-question",
         "needs-input-permission-ask",
@@ -31,20 +29,8 @@ nonisolated enum NeedsYouFixtures {
         "question-closed.schema",
     ]
 
-    static var bundledNames: Set<String> {
-        let urls = bundle.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
-        return Set(urls.map { $0.deletingPathExtension().lastPathComponent })
-    }
-
-    private static var bundle: Bundle {
-        Bundle(for: BundleToken.self)
-    }
-
     static func data(named name: String) throws -> Data {
-        guard let url = bundle.url(forResource: name, withExtension: "json") else {
-            throw MissingFixture(name: name)
-        }
-        return try Data(contentsOf: url)
+        try GoldenFixtures.data(named: name)
     }
 
     static func jsonObject(named name: String) throws -> [String: Any] {
@@ -53,10 +39,6 @@ nonisolated enum NeedsYouFixtures {
             throw UnexpectedFixtureShape(name: name, expected: "a JSON object")
         }
         return dictionary
-    }
-
-    nonisolated struct MissingFixture: Error {
-        let name: String
     }
 
     nonisolated struct UnexpectedFixtureShape: Error {

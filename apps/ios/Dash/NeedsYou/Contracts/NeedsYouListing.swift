@@ -20,6 +20,6 @@ nonisolated struct NeedsYouListing: Decodable, Sendable, Equatable {
 
     /// Decodes a listing body the way Mission Control writes its dates.
     static func decode(from data: Data) throws -> NeedsYouListing {
-        try JSONDecoder.needsYou.decode(NeedsYouListing.self, from: data)
+        try JSONDecoder.missionControl.decode(NeedsYouListing.self, from: data)
     }
 }

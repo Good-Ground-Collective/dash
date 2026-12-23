@@ -60,7 +60,10 @@ describe('iOS Needs you fixtures', () => {
   it.runIf(IosFixtureWritingConfig.writesFixtures())(
     'writes the golden fixtures for the iOS app',
     async () => {
-      await IosFixtureWriter.replaceAll(IosFixtureRun.fixtures());
+      await IosFixtureWriter.replaceAll({
+        feature: 'NeedsYou',
+        fixtures: IosFixtureRun.fixtures(),
+      });
     },
   );
 });

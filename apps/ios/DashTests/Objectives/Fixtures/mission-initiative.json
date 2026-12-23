@@ -1,0 +1,52 @@
+{
+  "mission": {
+    "harness": "claude-code",
+    "receivedAt": "2026-11-26T12:00:00.000Z",
+    "reportedAt": "2026-11-26T11:59:00.000Z",
+    "repository": "example/widgets",
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "status": {
+      "awaitingHuman": [],
+      "blocked": [],
+      "complete": false,
+      "counts": {
+        "awaitingHuman": 0,
+        "blocked": 0,
+        "done": 0,
+        "inFlight": 0,
+        "mergeable": 0,
+        "startable": 1
+      },
+      "crossEpicEdges": [],
+      "cycles": [],
+      "done": [],
+      "epicInFlight": "662",
+      "inFlight": [],
+      "mergeable": [],
+      "next": ["start"],
+      "scope": { "id": "4", "kind": "initiative", "title": "Companion app" },
+      "startable": [
+        {
+          "action": "start",
+          "excludedBy": null,
+          "pr": null,
+          "reasons": [
+            { "code": "ready-to-start", "detail": "Why ticket 735 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "735",
+            "repository": "example/widgets",
+            "status": "todo",
+            "title": "Ticket 735"
+          },
+          "wave": 0
+        }
+      ],
+      "v": 1,
+      "warnings": []
+    },
+    "stop": null
+  }
+}
