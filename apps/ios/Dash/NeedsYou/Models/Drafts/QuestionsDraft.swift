@@ -10,6 +10,12 @@ nonisolated struct QuestionsDraft: Equatable, Sendable {
         questions = ask.questions.enumerated().map { QuestionDraft(question: $1, position: $0) }
     }
 
+    /// Picks the option a variant stands for.
+    mutating func choose(_ choice: ArtifactVariantChoice) {
+        guard questions.indices.contains(choice.block) else { return }
+        questions[choice.block].choose(choice.label)
+    }
+
     /// One entry per question, in the order asked.
     func answers() throws(AnswerDraftError) -> NeedsYouAnswerRequest {
         var entries: [NeedsYouAnswer] = []

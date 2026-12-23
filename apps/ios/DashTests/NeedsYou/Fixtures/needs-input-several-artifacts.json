@@ -1,0 +1,213 @@
+{
+  "agentId": "hooks-builder",
+  "asks": [
+    {
+      "artifacts": [
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000002",
+          "history": [
+            {
+              "variants": [{ "key": "A", "label": "Wide board" }],
+              "version": 1,
+              "versionId": "e0000000-0000-4000-8000-000000000004"
+            }
+          ],
+          "kind": "html",
+          "openComments": 0,
+          "title": "Survey board",
+          "variants": [
+            {
+              "key": "A",
+              "label": "Wide board",
+              "thumbnails": {
+                "compact": "https://thumbnails.example.test/t/board-compact.png",
+                "wide": "https://thumbnails.example.test/t/board-wide.png"
+              }
+            }
+          ],
+          "version": 1,
+          "versionId": "e0000000-0000-4000-8000-000000000004",
+          "versions": 1,
+          "widths": ["wide"]
+        },
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000001",
+          "history": [
+            {
+              "variants": [{ "key": "A", "label": "Dense table" }],
+              "version": 2,
+              "versionId": "e0000000-0000-4000-8000-000000000002"
+            },
+            {
+              "variants": [
+                {
+                  "description": "Rows by bench",
+                  "key": "A",
+                  "label": "Dense table"
+                },
+                { "key": "B", "label": "Grouped by bench" }
+              ],
+              "version": 3,
+              "versionId": "e0000000-0000-4000-8000-000000000003"
+            }
+          ],
+          "kind": "html",
+          "openComments": 2,
+          "title": "Benches layout",
+          "variants": [
+            {
+              "description": "Rows by bench",
+              "key": "A",
+              "label": "Dense table",
+              "thumbnails": {
+                "compact": "https://thumbnails.example.test/t/A-compact.png",
+                "wide": "https://thumbnails.example.test/t/A-wide.png"
+              }
+            },
+            { "key": "B", "label": "Grouped by bench", "thumbnails": {} }
+          ],
+          "version": 3,
+          "versionId": "e0000000-0000-4000-8000-000000000003",
+          "versions": 3,
+          "widths": ["compact", "wide"]
+        },
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000003",
+          "history": [
+            {
+              "variants": [
+                { "key": "A", "label": "Stacked cards" },
+                { "key": "B", "label": "Swipe cards" }
+              ],
+              "version": 1,
+              "versionId": "e0000000-0000-4000-8000-000000000005"
+            }
+          ],
+          "kind": "mermaid",
+          "openComments": 0,
+          "title": "Bench cards",
+          "variants": [
+            { "key": "A", "label": "Stacked cards", "thumbnails": {} },
+            { "key": "B", "label": "Swipe cards", "thumbnails": {} }
+          ],
+          "version": 1,
+          "versionId": "e0000000-0000-4000-8000-000000000005",
+          "versions": 1,
+          "widths": ["compact"]
+        },
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000004",
+          "history": [
+            {
+              "variants": [{ "key": "A", "label": "Notes" }],
+              "version": 1,
+              "versionId": "e0000000-0000-4000-8000-000000000006"
+            }
+          ],
+          "kind": "document",
+          "openComments": 0,
+          "title": "Rollout notes",
+          "variants": [{ "key": "A", "label": "Notes", "thumbnails": {} }],
+          "version": 1,
+          "versionId": "e0000000-0000-4000-8000-000000000006",
+          "versions": 1,
+          "widths": ["wide"]
+        },
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000005",
+          "history": [
+            {
+              "variants": [{ "key": "A", "label": "Flow" }],
+              "version": 1,
+              "versionId": "e0000000-0000-4000-8000-000000000007"
+            }
+          ],
+          "kind": "mermaid",
+          "openComments": 0,
+          "title": "Cart flow",
+          "variants": [{ "key": "A", "label": "Flow", "thumbnails": {} }],
+          "version": 1,
+          "versionId": "e0000000-0000-4000-8000-000000000007",
+          "versions": 1,
+          "widths": []
+        }
+      ],
+      "blocking": true,
+      "context": "Several mockups and the notes that go with them.",
+      "openedAt": "2026-11-27T09:05:00.000Z",
+      "questionId": "c0000000-0000-4000-8000-000000000006",
+      "questions": [
+        {
+          "header": "Layouts",
+          "multiSelect": true,
+          "options": [
+            {
+              "label": "Wide board",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000002",
+                "key": "A"
+              }
+            },
+            {
+              "label": "Dense table",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000001",
+                "key": "A"
+              }
+            },
+            {
+              "label": "Grouped by bench",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000001",
+                "key": "B"
+              }
+            },
+            { "label": "Neither" }
+          ],
+          "question": "Which layouts should I keep?",
+          "recommended": "Dense table"
+        },
+        {
+          "header": "Phone",
+          "multiSelect": false,
+          "options": [
+            {
+              "label": "The table",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000001",
+                "key": "A"
+              }
+            },
+            {
+              "label": "Stacked cards",
+              "variant": {
+                "artifactId": "d0000000-0000-4000-8000-000000000003",
+                "key": "A"
+              }
+            }
+          ],
+          "question": "Which should a phone open on?",
+          "recommended": "Stacked cards"
+        }
+      ]
+    }
+  ],
+  "id": "a0000000-0000-4000-8000-000000000006",
+  "kind": "needs_input",
+  "openedAt": "2026-11-27T09:05:00.000Z",
+  "question": { "text": "Which designs should I keep?" },
+  "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+  "resolvedAt": null,
+  "sessionId": "session-1234567890",
+  "sessionSummary": {
+    "shortText": "Wiring the outbox relay",
+    "text": "Wiring the outbox relay into the hooks package."
+  },
+  "where": {
+    "benchId": "studio-mini",
+    "harness": "claude-code",
+    "hue": "teal",
+    "machine": "studio-mini",
+    "reporterName": "studio-mini"
+  }
+}

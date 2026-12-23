@@ -1,0 +1,66 @@
+{
+  "agentId": "hooks-builder",
+  "asks": [
+    {
+      "artifacts": [
+        {
+          "artifactId": "d0000000-0000-4000-8000-000000000006",
+          "history": [
+            {
+              "variants": [{ "key": "A", "label": "By week" }],
+              "version": 1,
+              "versionId": "e0000000-0000-4000-8000-000000000008"
+            }
+          ],
+          "kind": "mermaid",
+          "openComments": 0,
+          "title": "Release timeline",
+          "variants": [
+            {
+              "key": "A",
+              "label": "By week",
+              "thumbnails": {
+                "compact": "https://thumbnails.example.test/t/timeline-compact.png",
+                "wide": "https://thumbnails.example.test/t/timeline-wide.png"
+              }
+            }
+          ],
+          "version": 1,
+          "versionId": "e0000000-0000-4000-8000-000000000008",
+          "versions": 1,
+          "widths": ["wide"]
+        }
+      ],
+      "blocking": true,
+      "context": "The timeline only reads on a wide screen.",
+      "openedAt": "2026-11-27T09:00:00.000Z",
+      "questionId": "c0000000-0000-4000-8000-000000000007",
+      "questions": [
+        {
+          "header": "Timeline",
+          "multiSelect": false,
+          "options": [{ "label": "Yes" }, { "label": "No" }],
+          "question": "Is this timeline right?"
+        }
+      ]
+    }
+  ],
+  "id": "a0000000-0000-4000-8000-000000000007",
+  "kind": "needs_input",
+  "openedAt": "2026-11-27T09:00:00.000Z",
+  "question": { "text": "Is this timeline right?" },
+  "reportedBy": "2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099",
+  "resolvedAt": null,
+  "sessionId": "session-1234567890",
+  "sessionSummary": {
+    "shortText": "Wiring the outbox relay",
+    "text": "Wiring the outbox relay into the hooks package."
+  },
+  "where": {
+    "benchId": "studio-mini",
+    "harness": "claude-code",
+    "hue": "teal",
+    "machine": "studio-mini",
+    "reporterName": "studio-mini"
+  }
+}
