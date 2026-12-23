@@ -87,6 +87,24 @@ struct AskSubmissionTests {
         )
     }
 
+    @Test func keepsTheAnswersAsSentWhenAVariantIsChosenAfterwards() async throws {
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-multi-select-artifacts")
+        let submission = AskSubmission(ask: ask) { _ in }
+        let artifactId = try #require(ask.artifacts?.first?.artifactId)
+        let shown = ArtifactVariantRef(artifactId: artifactId, key: "B")
+        let choice = try #require(VariantChoices(ask: ask).choice(for: shown))
+        var answers = QuestionsDraft(ask: ask)
+        answers.questions[0].toggle("Dense table")
+        answers.questions[1].toggle("Dark")
+        submission.draft = .questions(answers)
+        await submission.submitAnswers()
+        try #require(submission.state == .sent)
+
+        submission.choose(choice)
+
+        #expect(submission.questionDrafts == answers.questions)
+    }
+
     @Test func sendsTheAnswerChosenForAQuestion() async throws {
         let ask = try NeedsYouFixtures.ask(named: "needs-input-plain-question")
         var sent: [NeedsYouAnswerRequest] = []

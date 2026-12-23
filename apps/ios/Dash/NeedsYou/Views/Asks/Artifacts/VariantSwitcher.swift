@@ -65,6 +65,8 @@ private struct VariantControls: View {
             }
             if let choice = choices.choice(for: shown) {
                 ChooseVariantButton(
+                    variantKey: shown.key,
+                    variantLabel: label(of: shown),
                     isRecommended: choice.isRecommended,
                     isChosen: choice.isPicked(in: submission.questionDrafts)
                 ) {
@@ -100,6 +102,8 @@ private struct VariantButton: View {
 }
 
 private struct ChooseVariantButton: View {
+    let variantKey: String
+    let variantLabel: String
     let isRecommended: Bool
     let isChosen: Bool
     let choose: () -> Void
@@ -116,6 +120,7 @@ private struct ChooseVariantButton: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .accessibilityLabel("Choose \(variantKey): \(variantLabel)")
             .accessibilityAddTraits(isChosen ? .isSelected : [])
         }
     }
