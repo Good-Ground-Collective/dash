@@ -196,17 +196,18 @@ export const objectivesQuerySchema = z.object({
 
 export const objectiveParamsSchema = z.object({ id: nodeIdSchema });
 
-/**
- * `GET /objectives/:id`: `objective` is shaped as an initiative or an epic of
- * `GET /objectives`, and `connection` is the entry of its `connections` that
- * `objective.connectionId` names. Native clients decode this, so change it only by adding.
- * They tell the two shapes of `objective` apart by `epics`: the initiative shape always has
- * it, including for an epic listed as an initiative because it sits in no initiative, and
- * the epic shape never does.
- */
+/** `GET /objectives/:id`. Native clients decode this, so change it only by adding. */
 export const objectiveResponseSchema = z.object({
-  objective: z.union([initiativeObjectiveSchema, epicObjectiveSchema]),
-  connection: objectivesConnectionSchema.nullable(),
+  objective: z
+    .union([initiativeObjectiveSchema, epicObjectiveSchema])
+    .describe(
+      'Shaped as an initiative or an epic of `GET /objectives`, told apart by `epics`: the initiative shape always has it, including for an epic listed as an initiative because it sits in no initiative, and the epic shape never does.',
+    ),
+  connection: objectivesConnectionSchema
+    .nullable()
+    .describe(
+      'The entry of `GET /objectives` `connections` that `objective.connectionId` names, or null when there is none.',
+    ),
 });
 
 export const overlayParamsSchema = z.object({ id: nodeIdSchema });
