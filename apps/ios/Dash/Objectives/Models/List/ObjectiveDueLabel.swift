@@ -1,6 +1,6 @@
 import Foundation
 
-/// An objective's due day as a row words it, such as "Due 12 Dec".
+/// An objective's due day in words, such as "Due 12 Dec".
 nonisolated struct ObjectiveDueLabel: Equatable, Sendable {
     let text: String
     /// Whether the day is before today. An objective due today is not overdue.

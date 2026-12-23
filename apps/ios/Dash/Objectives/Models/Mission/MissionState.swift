@@ -7,7 +7,7 @@ nonisolated enum MissionState: Sendable, Equatable {
     /// Waiting means there is human work and no agent action ahead. A ticket whose action Dash does not
     /// know is not counted as human work.
     init(_ status: MissionStatus) {
-        let unlisted = status.awaitingHuman.count { MissionAction(rawValue: $0.action) == nil }
+        let unlisted = status.awaitingHuman.count { !MissionAction.isKnown($0.action) }
         let humanWork = status.counts.awaitingHuman - unlisted
         let agentCanAct = status.next.contains { MissionAction(rawValue: $0)?.isAgentAction == true }
 

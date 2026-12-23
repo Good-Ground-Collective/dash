@@ -3,7 +3,7 @@ import SwiftUI
 struct ObjectiveDetailStateView: View {
     let state: ObjectiveDetailState
     let route: ObjectiveRoute
-    let retry: () async -> Void
+    let retry: () -> Void
 
     var body: some View {
         switch state {
@@ -21,17 +21,13 @@ struct ObjectiveDetailStateView: View {
 
 private struct ObjectiveLoadFailure: View {
     let url: URL
-    let retry: () async -> Void
+    let retry: () -> Void
 
     var body: some View {
         ContentUnavailableView {
             Label("Couldn't load this objective", systemImage: "exclamationmark.triangle.fill")
         } actions: {
-            Button("Retry") {
-                Task {
-                    await retry()
-                }
-            }
+            Button("Retry", action: retry)
             DashPageButton(title: "Open in Dash", url: url)
         }
     }

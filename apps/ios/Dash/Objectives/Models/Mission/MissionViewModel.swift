@@ -18,7 +18,6 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
     let unlisted: [MissionUnlistedItem]
     let pulls: [MissionPullRow]
 
-    /// How many tickets sit in one bucket.
     nonisolated struct Bucket: Identifiable, Sendable, Equatable {
         let key: MissionBucketKey
         let count: Int
@@ -55,7 +54,7 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
 
     private static func waiting(in status: MissionStatus, references: MissionReferences) -> [MissionWaiting] {
         status.awaitingHuman
-            .filter { MissionAction(rawValue: $0.action) != nil }
+            .filter { MissionAction.isKnown($0.action) }
             .map { item in
                 MissionWaiting(
                     id: item.ticket.id,
@@ -73,18 +72,16 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
             guard let action = MissionAction(rawValue: raw), let verb = action.verb else {
                 return nil
             }
-            let steps = items.filter { $0.action == raw }.map { item in
+            let steps = items.filter { $0.action == raw }.compactMap { item in
                 let target =
                     if action == .merge, let pr = item.pr {
                         references.pullRequest(pr.number)
                     } else {
                         references.ticket(item.ticket.id)
                     }
-                return MissionNextAction.Step(
-                    id: item.ticket.id,
-                    text: String(localized: "\(verb) \(target)"),
-                    title: item.ticket.title
-                )
+                return action.step(target).map { text in
+                    MissionNextAction.Step(id: item.ticket.id, text: text, title: item.ticket.title)
+                }
             }
             return MissionNextAction(action: action, label: verb, steps: steps)
         }
@@ -92,7 +89,7 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
 
     private static func unlisted(in status: MissionStatus, references: MissionReferences) -> [MissionUnlistedItem] {
         items(in: status)
-            .filter { MissionAction(rawValue: $0.action) == nil }
+            .filter { !MissionAction.isKnown($0.action) }
             .map { item in
                 MissionUnlistedItem(
                     id: item.ticket.id,

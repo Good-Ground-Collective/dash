@@ -14,7 +14,9 @@ enum ObjectiveDetailSample {
                     """
             ),
             mission: nil,
-            profile: ObjectiveProfile(description: "Ship the **new billing flow**.", engineer: nil)
+            profile: ObjectiveProfile(description: "Ship the **new billing flow**.", engineer: nil),
+            now: .now,
+            timeZone: .current
         )
     }
 
@@ -36,7 +38,9 @@ enum ObjectiveDetailSample {
             profile: ObjectiveProfile(
                 description: nil,
                 engineer: .init(name: "Grace Hopper", avatarUrl: nil, inherited: false)
-            )
+            ),
+            now: .now,
+            timeZone: .current
         )
     }
 

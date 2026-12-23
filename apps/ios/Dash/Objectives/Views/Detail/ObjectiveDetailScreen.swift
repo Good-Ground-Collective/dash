@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One initiative or epic and its mission. It is read on opening, on pull and on coming back to the foreground.
+/// One initiative or epic and its mission. It is read on opening, on pull, on retry and on coming back to the
+/// foreground.
 struct ObjectiveDetailScreen: View {
     private let route: ObjectiveRoute
 
@@ -18,7 +19,7 @@ struct ObjectiveDetailScreen: View {
             .refreshable {
                 await store.load()
             }
-            .task(id: scenePhase) {
+            .task(id: LoadTrigger(scenePhase: scenePhase, retries: store.retries)) {
                 if scenePhase == .active {
                     await store.load()
                 }
@@ -27,6 +28,12 @@ struct ObjectiveDetailScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .openInDash(DashWebPages.objective(id: route.objectiveId))
     }
+}
+
+/// A change in either starts the screen's load again.
+nonisolated private struct LoadTrigger: Equatable {
+    let scenePhase: ScenePhase
+    let retries: Int
 }
 
 #Preview {

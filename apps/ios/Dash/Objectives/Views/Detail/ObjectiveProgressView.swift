@@ -10,7 +10,7 @@ struct ObjectiveProgressView: View {
                 Text(progress.label)
                     .font(.subheadline.weight(.semibold))
                 ObjectiveProgressBar(segments: progress.segments)
-                ForEach(progress.segments.filter { $0.count > 0 }) { segment in
+                ForEach(progress.countedSegments) { segment in
                     ObjectiveStageCount(segment: segment)
                 }
             }

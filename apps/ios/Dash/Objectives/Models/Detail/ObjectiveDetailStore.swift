@@ -9,15 +9,19 @@ final class ObjectiveDetailStore {
     private static let logger = Logger(subsystem: "studio.doublel.dash", category: "objectives")
 
     private(set) var state = ObjectiveDetailState.loading
+    /// How many retries were asked for. The screen's load task starts again when it changes.
+    private(set) var retries = 0
 
     private let route: ObjectiveRoute
     private let client: DashClient
+    private let now: () -> Date
     private var startedLoads = 0
     private var appliedLoad = 0
 
-    init(route: ObjectiveRoute, client: DashClient) {
+    init(route: ObjectiveRoute, client: DashClient, now: @escaping () -> Date = { Date.now }) {
         self.route = route
         self.client = client
+        self.now = now
     }
 
     /// Reads all three again. A failed objective read keeps the objective already on screen, marked stale. A
@@ -28,9 +32,15 @@ final class ObjectiveDetailStore {
 
         do {
             async let response = client.objective(at: route)
-            async let mission = optional("mission") { try await client.mission(over: route) }
-            async let profile = optional("detail") { try await client.profile(of: route) }
-            let detail = try await ObjectiveDetail(objective: response.objective, mission: mission, profile: profile)
+            async let mission = readIfAvailable("mission") { try await client.mission(over: route) }
+            async let profile = readIfAvailable("detail") { try await client.profile(of: route) }
+            let detail = try await ObjectiveDetail(
+                objective: response.objective,
+                mission: mission,
+                profile: profile,
+                now: now(),
+                timeZone: .current
+            )
 
             apply(.loaded(detail, isStale: false), from: load)
         } catch let error where error.isCancellation {
@@ -43,10 +53,11 @@ final class ObjectiveDetailStore {
         }
     }
 
-    /// Shows the spinner again while a failed first load is retried.
-    func retry() async {
+    /// Shows the spinner again after a failed first load. It reads nothing itself: the screen's load task does,
+    /// so that leaving the screen cancels the reads.
+    func retry() {
         state = .loading
-        await load()
+        retries += 1
     }
 
     private var stateAfterFailure: ObjectiveDetailState {
@@ -62,7 +73,7 @@ final class ObjectiveDetailStore {
         state = newState
     }
 
-    private func optional<Value>(_ name: String, read: () async throws -> Value?) async throws -> Value? {
+    private func readIfAvailable<Value>(_ name: String, read: () async throws -> Value?) async throws -> Value? {
         do {
             return try await read()
         } catch let error where error.isCancellation {

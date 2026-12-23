@@ -56,6 +56,26 @@ struct MissionViewModelTests {
         #expect(mission.pulls.first?.pullState == nil)
     }
 
+    @Test func wordsAWaitStepAsOneSentence() throws {
+        let item = MissionSnapshots.item(id: "741", action: "wait")
+
+        let mission = try MissionSnapshots.mission(next: ["wait"], awaitingHuman: [item])
+
+        #expect(MissionViewModel(mission).next.flatMap(\.steps).map(\.text) == ["Wait for #741"])
+    }
+
+    @Test func treatsNothingToDoAsKnownButNeverAsAStep() throws {
+        let item = MissionSnapshots.item(id: "742", action: "none")
+
+        let mission = try MissionSnapshots.mission(next: ["none"], awaitingHuman: [item])
+        let viewModel = MissionViewModel(mission)
+
+        #expect(viewModel.unlisted.isEmpty)
+        #expect(viewModel.waiting.map(\.reference) == ["#742"])
+        #expect(viewModel.next.isEmpty)
+        #expect(viewModel.state == .waiting)
+    }
+
     @Test func tellsACompleteMission() throws {
         let mission = try viewModel(from: "mission-complete")
 

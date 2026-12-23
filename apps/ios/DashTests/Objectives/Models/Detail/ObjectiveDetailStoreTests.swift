@@ -65,6 +65,31 @@ struct ObjectiveDetailStoreTests {
         #expect(detail.engineer == nil)
     }
 
+    @Test func showsTheSpinnerOnRetryAndReadsAllThreeAgain() async throws {
+        let objective = try GoldenFixtures.data(named: "objective-epic")
+        let isDown = Mutex(true)
+        let server = StubServer { _ in
+            isDown.withLock { $0 } ? .json("{}", status: 500) : StubResponse(body: objective)
+        }
+        let store = store(for: "E1", server: server)
+        await store.load()
+        let earlierRequests = server.requests.count
+
+        isDown.withLock { $0 = false }
+        store.retry()
+
+        #expect(store.state == .loading)
+        #expect(store.retries == 1)
+
+        await store.load()
+
+        #expect(loaded(store) != nil)
+        #expect(
+            Set(server.requests.dropFirst(earlierRequests).map(\.url.lastPathComponent))
+                == ["E1", "mission", "detail"]
+        )
+    }
+
     @Test func keepsTheObjectiveOnScreenWhenARefreshFails() async throws {
         let objective = try GoldenFixtures.data(named: "objective-epic")
         let isDown = Mutex(false)

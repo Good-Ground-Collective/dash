@@ -6,22 +6,15 @@ import Testing
 struct ObjectiveProgressSummaryTests {
     @Test func countsAnInitiativesTicketsRatherThanItsClosedEpics() throws {
         let body = try ObjectiveFixtures.decode(ObjectiveResponse.self, from: "objective-initiative")
-        guard case .initiative(let initiative) = body.objective else {
-            Issue.record("expected an initiative")
-            return
-        }
-        let epics = initiative.epics
-        let tickets = epics.map(\.summary.progress).reduce(into: 0) { sum, progress in
-            if case .tracker(_, _, _, let total) = progress {
-                sum += total
-            }
-        }
+        let initiative = try #require(initiative(in: body.objective))
 
         let summary = try #require(
-            ObjectiveProgressSummary(progress: initiative.summary.progress, epics: epics)
+            ObjectiveProgressSummary(progress: initiative.summary.progress, epics: initiative.epics)
         )
 
-        #expect(summary.segments.map(\.count).reduce(0, +) == tickets)
+        #expect(summary.label == "2 of 4 done")
+        #expect(summary.segments.map(\.stage) == [.done, .open])
+        #expect(summary.countedSegments.map(\.count) == [2, 2])
     }
 
     @Test func splitsAnEpicsTicketsByStage() throws {
@@ -38,11 +31,16 @@ struct ObjectiveProgressSummaryTests {
         let summary = try #require(ObjectiveProgressSummary(progress: .manual(percent: 40), epics: []))
 
         #expect(summary.segments.map(\.fraction) == [0.4])
-        #expect(summary.segments.map(\.count) == [0])
+        #expect(summary.label == "40%")
+        #expect(summary.countedSegments.isEmpty)
     }
 
     @Test(arguments: [Dash.Progress.untracked, .unknown, .tracker(done: 0, review: 0, doing: 0, total: 0)])
     func showsNothingWhenNothingIsCounted(progress: Dash.Progress) {
         #expect(ObjectiveProgressSummary(progress: progress, epics: []) == nil)
+    }
+
+    private func initiative(in objective: Objective) -> InitiativeObjective? {
+        if case .initiative(let initiative) = objective { initiative } else { nil }
     }
 }

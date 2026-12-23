@@ -7,13 +7,13 @@ struct ObjectiveHeaderSection: View {
         Section {
             Text(detail.summary.title)
                 .font(.title2.weight(.semibold))
-            if detail.summary.priority != nil || detail.summary.dueDate != nil {
+            if detail.summary.priority != nil || detail.due != nil {
                 HStack {
                     if let priority = detail.summary.priority {
                         TonePill(label: priority.value, tone: .muted)
                     }
-                    if let due = detail.summary.dueDate {
-                        Text("Due \(ObjectiveDueDay.label(for: due.value, at: .now))")
+                    if let due = detail.due {
+                        Text(due.text)
                             .font(.subheadline)
                     }
                 }

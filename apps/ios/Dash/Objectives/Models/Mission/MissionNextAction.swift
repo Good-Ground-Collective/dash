@@ -7,9 +7,8 @@ nonisolated struct MissionNextAction: Identifiable, Sendable, Equatable {
     var id: MissionAction { action }
 
     nonisolated struct Step: Identifiable, Sendable, Equatable {
-        /// The ticket's id.
         let id: String
-        /// The verb and what it applies to, such as `Merge #813`.
+        /// The action and what it applies to as one sentence, such as `Merge #813`.
         let text: String
         let title: String
     }

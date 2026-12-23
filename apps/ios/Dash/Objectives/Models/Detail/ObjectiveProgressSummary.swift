@@ -6,6 +6,8 @@ nonisolated struct ObjectiveProgressSummary: Sendable, Equatable {
     let label: String
     /// Done, review, doing, then to do; stages with nothing in them are left out.
     let segments: [Segment]
+    /// The segments that count tickets, so none for a percent set by hand.
+    let countedSegments: [Segment]
 
     nonisolated struct Segment: Identifiable, Sendable, Equatable {
         let stage: Stage
@@ -44,16 +46,20 @@ nonisolated struct ObjectiveProgressSummary: Sendable, Equatable {
     init?(progress: Dash.Progress, epics: [EpicObjective]) {
         let tally = Tally(epics.isEmpty ? [progress] : epics.map(\.summary.progress))
 
+        let display: ObjectiveProgressDisplay
         switch progress {
         case .manual(let percent):
-            label = (Double(percent) / 100).formatted(.percent)
+            display = .percent(percent)
             segments = [Segment(stage: .done, count: 0, fraction: Double(percent) / 100)]
         case .tracker where tally.total > 0:
-            label = String(localized: "\(tally.done) of \(tally.total) done")
+            display = .counted(done: tally.done, total: tally.total)
             segments = Self.segments(of: tally)
         case .tracker, .untracked, .unknown:
             return nil
         }
+
+        label = display.text
+        countedSegments = segments.filter { $0.count > 0 }
     }
 
     private static func segments(of tally: Tally) -> [Segment] {

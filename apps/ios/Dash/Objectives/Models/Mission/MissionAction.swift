@@ -9,13 +9,20 @@ nonisolated enum MissionAction: String, Sendable {
     case close
     case wait
     case human
-    case none
+
+    /// What flight-rules writes for a ticket with nothing to do. It is part of the vocabulary but is no action.
+    private static let nothingToDo = "none"
+
+    /// Whether a reported action is in the vocabulary.
+    static func isKnown(_ reported: String) -> Bool {
+        reported == nothingToDo || MissionAction(rawValue: reported) != nil
+    }
 
     /// Whether an agent carries it out by itself.
     var isAgentAction: Bool {
         switch self {
         case .start, .merge, .remediate, .close: true
-        case .wait, .human, .none: false
+        case .wait, .human: false
         }
     }
 
@@ -27,7 +34,20 @@ nonisolated enum MissionAction: String, Sendable {
         case .remediate: String(localized: "Fix")
         case .close: String(localized: "Close")
         case .wait: String(localized: "Wait for")
-        case .human, .none: nil
+        case .human: nil
+        }
+    }
+
+    /// The step as it reads under what the orchestrator does next, such as `Merge #813`; nil for an action that is
+    /// never listed there.
+    func step(_ target: String) -> String? {
+        switch self {
+        case .start: String(localized: "Start \(target)")
+        case .merge: String(localized: "Merge \(target)")
+        case .remediate: String(localized: "Fix \(target)")
+        case .close: String(localized: "Close \(target)")
+        case .wait: String(localized: "Wait for \(target)")
+        case .human: nil
         }
     }
 }
