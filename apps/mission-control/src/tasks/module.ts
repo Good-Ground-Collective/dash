@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { AgentRunCredentials } from '#src/agent-profiles/services/agent-run-credentials/agent-run-credentials.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
@@ -17,14 +18,12 @@ import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
-import { BenchTaskImageRoutes } from '#src/tasks/images/exposures/bench-task-image-routes/bench-task-image-routes.ts';
 import { DrizzleTaskImagesModule } from '#src/tasks/images/module.ts';
 import type { BenchTaskImages } from '#src/tasks/images/services/bench-task-images/bench-task-images.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskImageRemoval } from '#src/tasks/images/services/task-image-removal/task-image-removal.ts';
+import { BenchTaskRouteSet } from '#src/tasks/exposures/bench-task-routes/bench-task-route-set.ts';
 import { OwnerTaskRoutes } from '#src/tasks/exposures/owner-task-routes/owner-task-routes.ts';
-import { BenchTaskChatRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-chat-routes.ts';
-import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
@@ -38,6 +37,10 @@ import {
   type ClaudeTokenWaits,
   SelectionClaudeTokenWaits,
 } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
+import {
+  FencedRunCredentials,
+  type RunCredentials,
+} from '#src/tasks/services/run-credentials/run-credentials.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
@@ -84,6 +87,7 @@ const tasksModulePropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
   settings: z.custom<OwnedTaskSettings>(),
   benchQueue: z.custom<BenchTaskQueue>(),
+  benchCredentials: z.custom<RunCredentials>(),
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
   threads: z.custom<OwnedTaskThreads>(),
@@ -125,24 +129,11 @@ export class TasksModule implements HttpModule, WorkflowModule {
     props.questionWatch.start();
 
     const ownerRoutes = new OwnerTaskRoutes(props);
-    const benchRoutes = new BenchTaskRoutes({
-      authentication: props.authentication,
-      queue: props.benchQueue,
-    });
-    const benchImageRoutes = new BenchTaskImageRoutes({
-      authentication: props.authentication,
-      images: props.benchImages,
-    });
-    const benchChatRoutes = new BenchTaskChatRoutes({
-      authentication: props.authentication,
-      chat: props.benchChat,
-    });
+    const benchRoutes = new BenchTaskRouteSet(props);
 
     this.plugin = async (app) => {
       ownerRoutes.register(app);
       benchRoutes.register(app);
-      benchChatRoutes.register(app);
-      benchImageRoutes.register(app);
     };
   }
 
@@ -154,7 +145,15 @@ export class TasksModule implements HttpModule, WorkflowModule {
     await this.workflows.activate();
   }
 
-  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the agent a task runs as, `tokenSelection` picks the Claude token its run draws on and `tokenRunReports` takes what the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and images are kept in `store`, which is null while artifact storage is not configured. */
+  /**
+   * Wires the module from what the composition root already holds. Tasks are stored in `database`,
+   * benches are read from their service accounts and call with keys `auth` checks, owners are known
+   * by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the
+   * agent a task runs as, `tokenSelection` picks the Claude token its run draws on,
+   * `runCredentials` hands the bench holding a run what it works with, `tokenRunReports` takes what
+   * the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and
+   * images are kept in `store`, which is null while artifact storage is not configured.
+   */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
@@ -164,6 +163,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     agents: AgentProfileLookup;
     tokenSelection: ClaudeTokenSelection;
     tokenRunReports: ClaudeTokenRunReports;
+    runCredentials: AgentRunCredentials;
   }): TasksModule {
     const { database, sessionQuestions, agents } = props;
     const { threads, tasks, settings, benchSettings } =
@@ -212,7 +212,6 @@ export class TasksModule implements HttpModule, WorkflowModule {
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       chats: chat.chats,
-      benchChat: chat.benchChat,
       questionWatch: chat.questionWatch,
       ...images,
     });
@@ -256,10 +255,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
     principals: DrizzleServicePrincipalRepository;
     tokenSelection: ClaudeTokenSelection;
     tokenRunReports: ClaudeTokenRunReports;
-  }): Pick<
-    z.input<typeof tasksModulePropsSchema>,
-    'benchQueue' | 'sweep' | 'capabilities' | 'tokenWaits'
-  > {
+    runCredentials: AgentRunCredentials;
+  }) {
     const { tasks, announcements, chat } = props;
     const tokenWaits = new SelectionClaudeTokenWaits({
       selection: props.tokenSelection,
@@ -267,6 +264,11 @@ export class TasksModule implements HttpModule, WorkflowModule {
     return {
       tokenWaits,
       capabilities: chat.capabilities,
+      benchChat: chat.benchChat,
+      benchCredentials: new FencedRunCredentials({
+        tasks,
+        agents: props.runCredentials,
+      }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
         benchSettings: props.benchSettings,

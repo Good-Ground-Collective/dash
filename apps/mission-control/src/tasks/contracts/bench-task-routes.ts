@@ -34,3 +34,25 @@ export const benchTaskLeaseSchema = z.object({
     .boolean()
     .describe('True once the owner asked to cancel, so the bench stops it.'),
 });
+
+export const benchTaskRunCredentialsSchema = z.object({
+  github: z
+    .object({
+      token: z.string(),
+      expiresAt: z.iso.datetime({ offset: true }),
+      slug: z.string(),
+      botLogin: z.string(),
+    })
+    .nullable()
+    .describe(
+      "The installation token of the agent's GitHub App, or `null` for an agent with no GitHub identity.",
+    ),
+  claude: z
+    .object({ tokenId: z.uuid(), token: z.string() })
+    .describe('The Claude token chosen when the task was claimed.'),
+  persona: z
+    .string()
+    .nullable()
+    .describe("The agent's persona, or `null` while it is turned off."),
+  plugins: z.array(z.string()),
+});

@@ -5,6 +5,7 @@ import type {
 import type { InjectOptions } from 'fastify';
 import { z } from 'zod';
 
+import type { AgentRunCredentialsWorld } from '#src/agent-profiles/__tests__/support/run-credentials/agent-run-credentials-world.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { apiKeyScopes } from '#src/auth/definitions/api-key-scopes/api-key-scopes.ts';
@@ -27,6 +28,7 @@ const benchTasksHarnessPropsSchema = z.object({
   world: z.instanceof(InMemoryTaskWorld),
   images: z.instanceof(InMemoryTaskImageServices),
   records: z.instanceof(InMemoryBenchRecords),
+  agentRuns: z.custom<AgentRunCredentialsWorld>(),
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   questions: z.custom<RecordedSessionQuestions>(),
   sweep: z.custom<TaskSweep>(),
@@ -53,6 +55,7 @@ export class BenchTasksHarness {
   /** The images the owner sends, and the object store that keeps them. */
   readonly images: InMemoryTaskImageServices;
   readonly records: InMemoryBenchRecords;
+  readonly agentRuns: AgentRunCredentialsWorld;
   /** The live events the routes published, in order. */
   readonly published: LiveEvent[];
   readonly questions: RecordedSessionQuestions;
@@ -68,6 +71,7 @@ export class BenchTasksHarness {
     this.world = parsed.world;
     this.images = parsed.images;
     this.records = parsed.records;
+    this.agentRuns = parsed.agentRuns;
     this.published = parsed.published;
     this.questions = parsed.questions;
     this.sweep = parsed.sweep;

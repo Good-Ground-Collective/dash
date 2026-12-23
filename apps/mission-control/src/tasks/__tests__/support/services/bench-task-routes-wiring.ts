@@ -1,15 +1,18 @@
 import { z } from 'zod';
 
+import { AgentRunCredentialsWorld } from '#src/agent-profiles/__tests__/support/run-credentials/agent-run-credentials-world.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/images/in-memory-task-image-services.ts';
 import { InMemoryChatServices } from '#src/tasks/__tests__/support/chat/in-memory-chat-services.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { BenchTaskCredentialRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-credential-routes.ts';
 import { BenchTaskChatRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-chat-routes.ts';
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { BenchTaskImageRoutes } from '#src/tasks/images/exposures/bench-task-image-routes/bench-task-image-routes.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
+import { FencedRunCredentials } from '#src/tasks/services/run-credentials/run-credentials.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const benchTaskRoutesWiringPropsSchema = z.object({
@@ -25,6 +28,9 @@ export class BenchTaskRoutesWiring {
   readonly routes: BenchTaskRoutes;
   readonly chatRoutes: BenchTaskChatRoutes;
   readonly imageRoutes: BenchTaskImageRoutes;
+  readonly credentialRoutes: BenchTaskCredentialRoutes;
+  /** The agents whose runs the credential route serves. */
+  readonly agentRuns: AgentRunCredentialsWorld;
   /** The image services the routes read from, and the store that keeps the bytes. */
   readonly images: InMemoryTaskImageServices;
 
@@ -61,6 +67,16 @@ export class BenchTaskRoutesWiring {
     this.imageRoutes = new BenchTaskImageRoutes({
       authentication,
       images: this.images.bench,
+    });
+    this.agentRuns = new AgentRunCredentialsWorld({
+      claudeTokens: world.claudeTokens,
+    });
+    this.credentialRoutes = new BenchTaskCredentialRoutes({
+      authentication,
+      credentials: new FencedRunCredentials({
+        tasks: world.tasks,
+        agents: this.agentRuns.credentials,
+      }),
     });
   }
 }
