@@ -1,5 +1,9 @@
 import { API_BASE_URL } from '$app/env/public';
 import {
+  type AgentIdentityAction,
+  MissionControlAgentIdentityAction,
+} from '#lib/server/agents/agent-identity-action.ts';
+import {
   type AgentProfilesAction,
   MissionControlAgentProfilesAction,
 } from '#lib/server/agents/agent-profiles-action.ts';
@@ -15,6 +19,9 @@ const agentProfilesLoader: AgentProfilesLoader =
 const agentProfilesAction: AgentProfilesAction =
   new MissionControlAgentProfilesAction({ apiBaseUrl: API_BASE_URL });
 
+const agentIdentityAction: AgentIdentityAction =
+  new MissionControlAgentIdentityAction({ apiBaseUrl: API_BASE_URL });
+
 export const load: PageServerLoad = agentProfilesLoader.profile;
 
 export const actions = {
@@ -26,4 +33,6 @@ export const actions = {
   bench: agentProfilesAction.bench,
   defaultBench: agentProfilesAction.defaultBench,
   archive: agentProfilesAction.archive,
+  connectGithubApp: agentIdentityAction.connectGithubApp,
+  disconnectGithubApp: agentIdentityAction.disconnectGithubApp,
 } satisfies Actions;

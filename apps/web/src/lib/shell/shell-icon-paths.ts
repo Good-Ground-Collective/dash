@@ -15,6 +15,7 @@ export const shellIconPaths = {
   sidebar: 'M2 4h20v16H2zM9.5 6.5v11h10v-11z',
   needsYou:
     'M2 3h20v14h-9l-5 5v-5H2zM10.7 5.5h2.6v5.2h-2.6zM10.5 13.3a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z',
+  jira: 'M12 1.5 22.5 12 12 22.5 1.5 12zM12 8 8 12l4 4 4-4z',
 } as const;
 
 export type ShellIconName = keyof typeof shellIconPaths;

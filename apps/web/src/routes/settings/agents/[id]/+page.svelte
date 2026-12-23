@@ -4,6 +4,7 @@
   import AgentPanel from '#lib/agent-profiles-ui/AgentPanel.svelte';
   import ArchiveAgent from '#lib/agent-profiles-ui/ArchiveAgent.svelte';
   import BenchAssignments from '#lib/agent-profiles-ui/BenchAssignments.svelte';
+  import IdentitySection from '#lib/agent-profiles-ui/IdentitySection.svelte';
   import PluginToggles from '#lib/agent-profiles-ui/PluginToggles.svelte';
   import type { AgentProfileSection } from '#lib/server/agents/agent-profiles-action.ts';
   import SettingsPageTitle from '#lib/settings-ui/SettingsPageTitle.svelte';
@@ -14,7 +15,7 @@
   let timeZone = $derived(data.viewer?.timeZone ?? 'UTC');
 
   const refusal = (section: AgentProfileSection): string | null =>
-    form?.agent.section === section ? form.agent.message : null;
+    form?.agent?.section === section ? form.agent.message : null;
 </script>
 
 <a class="back" href="/settings/agents">All agents</a>
@@ -33,9 +34,10 @@
     <AgentDetails
       {profile}
       message={refusal('details') ?? refusal('persona')}
-      saved={form?.agent.section === 'details' && form.agent.message === null}
+      saved={form?.agent?.section === 'details' && form.agent.message === null}
     />
     <PluginToggles {plugins} message={refusal('plugins')} />
+    <IdentitySection app={profile.githubApp} result={form?.identity ?? null} />
     <AgentClaudeTokensSection {tokens} {timeZone} message={refusal('tokens')} />
     <BenchAssignments {benches} message={refusal('benches')} />
     <ArchiveAgent {profile} message={refusal('archive')} />
