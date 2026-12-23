@@ -39,7 +39,8 @@ const assignmentSchema = z.object({
 /**
  * Mission Control's `/api/agent-profiles` routes for the e2e tests' one person, in memory. It
  * starts empty. Created ids count up from `a0000000-0000-4000-8000-000000000001` after each reset,
- * whatever `add` put in, so a test can name a profile's page. Benches are the person's bench service accounts, by name.
+ * whatever `add` put in, so a test can name a profile's page. Benches are the person's bench
+ * service accounts, by name.
  */
 export class AgentProfilesStub {
   private profiles: StubProfile[] = [];
@@ -55,7 +56,10 @@ export class AgentProfilesStub {
     this.created = 0;
   }
 
-  /** Adds bare agents with the given ids, as another stub's scenario needs them, skipping ids already held. */
+  /**
+   * Adds bare agents with the given ids, as another stub's scenario needs them, skipping ids
+   * already held.
+   */
   add(agents: { id: string; name: string }[]): void {
     for (const { id, name } of agents) {
       if (this.profiles.some((profile) => profile.id === id)) continue;

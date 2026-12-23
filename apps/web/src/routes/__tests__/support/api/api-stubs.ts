@@ -26,7 +26,10 @@ interface JsonStub {
   }): { status: number; body: object | null };
 }
 
-/** The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub` documents its own. */
+/**
+ * The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub`
+ * documents its own.
+ */
 export class ApiStubs {
   /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
   readonly serviceAccounts = new ServiceAccountsStub();

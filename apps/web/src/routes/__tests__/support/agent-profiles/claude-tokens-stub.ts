@@ -26,9 +26,10 @@ interface StubAnswer {
 
 /**
  * Mission Control's `/api/claude-tokens`. It keeps only the last four characters of a token.
- * `POST /api/claude-tokens/__stub/scenario?name=lent` holds two tokens, the first broken and lent to
- * two agents it adds to the agent profiles, `name=unavailable` refuses every change as a server without a secret does, any other
- * name is refused, and `POST /api/claude-tokens/__stub/break?lastFour=` marks one broken.
+ * `POST /api/claude-tokens/__stub/scenario?name=lent` holds two tokens, the first broken and lent
+ * to two agents it adds to the agent profiles, `name=unavailable` refuses every change as a server
+ * without a secret does, any other name is refused, and
+ * `POST /api/claude-tokens/__stub/break?lastFour=` marks one broken.
  */
 export class ClaudeTokensStub {
   private tokens: StubClaudeToken[] = [];
@@ -39,7 +40,10 @@ export class ClaudeTokensStub {
   ];
   private readonly addAgents: (agents: { id: string; name: string }[]) => void;
 
-  /** `addAgents` puts the agents the `lent` tokens are lent to where `/api/agent-profiles` lists them. */
+  /**
+   * `addAgents` puts the agents the `lent` tokens are lent to where `/api/agent-profiles` lists
+   * them.
+   */
   constructor(props: {
     addAgents: (agents: { id: string; name: string }[]) => void;
   }) {
