@@ -11,6 +11,8 @@ import {
   objectiveDetailSchema,
 } from '#src/objectives/contracts/objective-detail.ts';
 import {
+  objectiveParamsSchema,
+  objectiveResponseSchema,
   objectivesQuerySchema,
   objectivesSchema,
   overlayChangesSchema,
@@ -28,6 +30,7 @@ import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/ob
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveActivity } from '#src/objectives/services/objective-activity/objective-activity.ts';
 import type { ObjectiveDetail } from '#src/objectives/services/objective-detail/objective-detail.ts';
+import type { ObjectiveLookup } from '#src/objectives/services/objective-lookup/objective-lookup.ts';
 import type { ObjectiveOrphanResolution } from '#src/objectives/services/objective-orphan-resolution/objective-orphan-resolution.ts';
 import type { ObjectiveOverlays } from '#src/objectives/services/objective-overlays/objective-overlays.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
@@ -36,11 +39,11 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
  * `GET /objectives`, the signed-in person's initiatives and epics read from what the last
- * reconcile stored, `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside
- * the tracker, `GET /objectives/:id/activity`, which reads what the person's agents
- * published and ask for on its tickets, `GET /objectives/:id/detail`, which reads its
- * description and Engineer, and the person's orphaned overlays with the route
- * that settles each.
+ * reconcile stored, `GET /objectives/:id`, which reads one of them,
+ * `PATCH /objectives/:id/overlay`, which sets what Dash keeps beside the tracker,
+ * `GET /objectives/:id/activity`, which reads what the person's agents published and ask for
+ * on its tickets, `GET /objectives/:id/detail`, which reads its description and Engineer,
+ * and the person's orphaned overlays with the route that settles each.
  */
 export class ObjectivesRoutes {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -52,6 +55,7 @@ export class ObjectivesRoutes {
   private readonly orphans: ObjectiveOrphanResolution;
   private readonly activity: ObjectiveActivity;
   private readonly detail: ObjectiveDetail;
+  private readonly lookup: ObjectiveLookup;
   private readonly person: SignedInPerson;
 
   constructor(props: {
@@ -61,6 +65,7 @@ export class ObjectivesRoutes {
     orphans: ObjectiveOrphanResolution;
     activity: ObjectiveActivity;
     detail: ObjectiveDetail;
+    lookup: ObjectiveLookup;
     identity: Pick<Identity, 'session'>;
   }) {
     this.reader = props.reader;
@@ -69,6 +74,7 @@ export class ObjectivesRoutes {
     this.orphans = props.orphans;
     this.activity = props.activity;
     this.detail = props.detail;
+    this.lookup = props.lookup;
     this.person = new SignedInPerson({ identity: props.identity });
   }
 
@@ -119,6 +125,21 @@ export class ObjectivesRoutes {
   }
 
   private registerObjectiveReads(app: ZodFastifyInstance): void {
+    app.get(
+      '/objectives/:id',
+      {
+        schema: {
+          params: objectiveParamsSchema,
+          response: { 200: objectiveResponseSchema },
+        },
+      },
+      async (request) =>
+        this.lookup.read({
+          userId: await this.signedIn(request),
+          id: request.params.id,
+        }),
+    );
+
     app.get(
       '/objectives/:id/activity',
       {
