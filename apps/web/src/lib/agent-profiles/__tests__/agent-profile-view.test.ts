@@ -9,6 +9,7 @@ const profile: AgentProfile = {
   personaEnabled: true,
   plugins: ['notes@local'],
   benches: [{ benchId: 'attic', benchName: 'Attic', isDefault: true }],
+  githubApp: null,
   archivedAt: null,
 };
 

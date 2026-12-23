@@ -1,5 +1,6 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
+import { AgentIdentityCapture } from './support/agent-profiles/agent-identity-capture.ts';
 import { desktop, phone } from './support/layout/tap-targets.ts';
 import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
@@ -213,6 +214,12 @@ for (const theme of themes) {
       }
       await Screens.capturePhonePasses({
         page,
+        suffix: `${theme}-${mode}`,
+        testInfo,
+      });
+      await AgentIdentityCapture.capture({
+        page,
+        missionControl,
         suffix: `${theme}-${mode}`,
         testInfo,
       });

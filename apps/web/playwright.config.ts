@@ -146,6 +146,7 @@ export default defineConfig({
         '**/shell-width-sweep.e2e.test.ts',
         '**/agent-settings.e2e.test.ts',
         '**/agent-claude-tokens.e2e.test.ts',
+        '**/agent-identity.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],
