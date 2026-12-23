@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const agentProfileNameLimit = 100;
 export const agentProfilePersonaLimit = 8000;
+export const agentProfilePluginLimit = 50;
 
 export const assignedBenchSchema = z.object({
   benchId: z.string().describe('The bench’s service account id.'),

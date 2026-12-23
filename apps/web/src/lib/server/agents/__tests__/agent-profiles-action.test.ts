@@ -116,7 +116,7 @@ describe('MissionControlAgentProfilesAction refusals', () => {
     });
   });
 
-  it('leaves names and personas out when a plugin change is invalid', async () => {
+  it('gives the plugin limit when a plugin change is invalid', async () => {
     const post = Post.refused({
       fields: { plugin: 'flight-rules@flight-rules', enabled: 'true' },
       status: 400,
@@ -128,7 +128,7 @@ describe('MissionControlAgentProfilesAction refusals', () => {
       data: {
         agent: {
           section: 'plugins',
-          message: expect.not.stringMatching(/name|persona/iu),
+          message: 'Dash can’t save that. An agent takes at most 50 plugins.',
         },
       },
     });

@@ -9,6 +9,7 @@ import {
   type AgentProfile,
   agentProfileNameLimit,
   agentProfilePersonaLimit,
+  agentProfilePluginLimit,
 } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 import {
   type AgentProfilesClient,
@@ -60,7 +61,7 @@ const invalidChanges = {
   create: textLimits,
   details: textLimits,
   persona: unsaved,
-  plugins: `${unsaved} An agent takes at most 50 plugins.`,
+  plugins: `${unsaved} An agent takes at most ${agentProfilePluginLimit} plugins.`,
   benches: unsaved,
   archive: unsaved,
 } satisfies Record<AgentProfileSection, string>;
