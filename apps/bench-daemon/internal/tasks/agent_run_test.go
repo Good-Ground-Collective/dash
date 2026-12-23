@@ -269,6 +269,44 @@ func TestSupervisorMasksFetchedCredentialsInWhatAChatRelays(t *testing.T) {
 	}
 }
 
+func TestSupervisorMasksAnEarlierLifesCredentialsInAResumedChat(t *testing.T) {
+	rotated := agentCredentials()
+	rotated.Claude = dash.ClaudeCredential{TokenID: "token-2", Token: "rotated-claude-value"}
+	rotated.GitHub = &dash.GitHubCredential{Token: "rotated-github-value", Slug: "fake-app"}
+
+	b := newBench(t, "leak-earlier-life")
+	b.supervisor.Masker = &mailbox.Masker{}
+	chat := b.server.QueueAgentTask("What did you hold?", "chat", testAgentID, agentCredentials())
+	b.start()
+	waitFor(t, "the chat to be reported resumable", func() bool { return b.server.IsResumable(chat) })
+
+	b.server.RotateRunCredentials(chat, rotated)
+	b.server.ResumeChat(chat)
+	got := b.waitForResult().Payload
+
+	if env, _ := b.runnerFiles(chat); env["CLAUDE_CODE_OAUTH_TOKEN"] != rotated.Claude.Token || env["GH_TOKEN"] != rotated.GitHub.Token {
+		t.Fatal("the resumed runner was not given the rotated tokens")
+	}
+	deltas := strings.Join(b.server.ChatDeltas(chat), "")
+	if want := "holding [redacted] and [redacted] now"; deltas != want {
+		t.Errorf("deltas = %q, want %q", deltas, want)
+	}
+	wantNoCredential(t, "deltas", deltas)
+	transcript := b.server.ChatTranscript(chat)
+	if len(transcript) != 2 {
+		t.Fatalf("transcript = %+v, want the text and the tool line", transcript)
+	}
+	for _, stored := range transcript {
+		wantNoCredential(t, "transcript line", stored.Text, stored.ToolName)
+	}
+	if got.Answer == nil {
+		t.Fatalf("result = %+v, want an answer", got)
+	}
+	if want := "they were [redacted] and [redacted]"; *got.Answer != want {
+		t.Errorf("answer = %q, want %q", *got.Answer, want)
+	}
+}
+
 func TestSupervisorMasksFetchedCredentialsInADoneAnswer(t *testing.T) {
 	b := newBench(t, "leak-in-answer")
 	b.server.QueueAgentTask("What do you hold?", "research", testAgentID, agentCredentials())

@@ -55,7 +55,9 @@ type taskRun struct {
 	questionID *string
 	// rateLimit is the latest reading Dash has not answered an update with.
 	rateLimit *standards.TaskUpdateV1PayloadRateLimit
-	// secrets masks the run's fetched credentials in what the bench reports.
+	// secrets masks fetched credentials in what the bench reports: this runner
+	// life's and, with a Masker, every one fetched before it, since a resumed
+	// chat's session still holds what earlier lives were given.
 	// streamed does the same for the text that arrives in deltas.
 	secrets  redact.Values
 	streamed redact.Stream
@@ -133,8 +135,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 			}
 		}()
 	}
-	s.Masker.Protect(prepared.agent.secrets())
-	run.secrets = redact.New(prepared.agent.secrets())
+	run.secrets = s.Masker.Protect(prepared.agent.secrets())
 	run.streamed = run.secrets.Stream()
 	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
 	if run.leaseLost || run.shutDown {

@@ -2,6 +2,7 @@ package tasks_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -23,6 +24,27 @@ func leakInChat() {
 	say(map[string]any{"type": "text", "text": "I hold " + claude + " and " + github})
 	say(map[string]any{"type": "tool", "toolName": "Bash", "input": "echo " + claude + " " + github})
 	say(map[string]any{"type": "tool", "toolName": "Read", "input": "cut " + github + " " + claude[:12], "truncated": true})
+}
+
+// leakEarlierLife is a chat runner that goes idle the first time it runs. The
+// next time it repeats the first life's credentials, which its session still
+// holds, in a split delta, finished text, a tool line and its answer.
+func leakEarlierLife(out, taskID string) {
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	if countLives(out, taskID) == 0 {
+		keep(out, fmt.Sprintf("life-%s-1", taskID), "")
+		line(`{"type":"idle","sessionId":"session-1"}`)
+		return
+	}
+
+	for _, piece := range []string{"holding " + fakeClaudeToken[:9], fakeClaudeToken[9:] + " and " + fakeGitHubToken + " now"} {
+		say(map[string]any{"type": "text.delta", "text": piece})
+		time.Sleep(deltaPause)
+	}
+	both := fakeClaudeToken + " and " + fakeGitHubToken
+	say(map[string]any{"type": "text", "text": "I held " + both})
+	say(map[string]any{"type": "tool", "toolName": "Bash", "input": "echo " + both})
+	say(map[string]any{"type": "result", "outcome": "done", "answer": "they were " + both, "durationMs": 10})
 }
 
 // leakInAnswer is a runner whose answer repeats its credentials.

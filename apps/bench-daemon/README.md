@@ -733,8 +733,9 @@ agent's Claude token and, when the agent has a GitHub identity, a token of its
 GitHub App. They reach the runner only through its environment: they are not
 written to the ledger or the start line, and the daemon masks them in everything
 it relays from the runner: the chat's text, deltas and tool lines, the answer and
-the errors. A task whose credentials cannot be fetched fails with
-`credentials_unavailable`.
+the errors. It masks every token it has fetched since it started, so a resumed
+chat does not repeat one that an earlier runner held. A task whose credentials
+cannot be fetched fails with `credentials_unavailable`.
 
 A run also writes to the mailbox and the heartbeat outbox: its answer document,
 permission prompts, questions, artifacts and notes. The daemon masks the same

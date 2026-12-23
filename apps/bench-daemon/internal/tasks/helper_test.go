@@ -154,6 +154,8 @@ func runHelper(behaviour string) int {
 	case "leak-in-chat":
 		leakInChat()
 		return waitForCancel(stdin, out, taskID)
+	case "leak-earlier-life":
+		leakEarlierLife(out, taskID)
 	case "leak-to-mailbox":
 		return leakToMailbox()
 	case "leak-in-answer":

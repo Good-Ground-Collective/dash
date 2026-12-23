@@ -87,6 +87,17 @@ func (s *Server) QueueAgentTask(question, kind, agentID string, credentials dash
 	return id
 }
 
+// RotateRunCredentials makes the run-credentials route answer credentials for
+// the task from now on, as Dash does once an agent's tokens have changed.
+func (s *Server) RotateRunCredentials(taskID string, credentials dash.RunCredentials) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil {
+		task.credentials = credentials
+	}
+}
+
 // RefuseRunCredentials makes the run-credentials route answer 409 with code, as
 // Mission Control does when it cannot gather an agent's credentials.
 func (s *Server) RefuseRunCredentials(code string) {

@@ -30,10 +30,12 @@ type Masker struct {
 	values  redact.Values
 }
 
-// Protect adds secrets to the values that are masked from now on.
-func (m *Masker) Protect(secrets []string) {
+// Protect adds secrets to the values that are masked from now on, and answers
+// the Values that masks every value protected so far. A nil Masker remembers
+// nothing, so it answers a Values that masks secrets alone.
+func (m *Masker) Protect(secrets []string) redact.Values {
 	if m == nil {
-		return
+		return redact.New(secrets)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -44,6 +46,7 @@ func (m *Masker) Protect(secrets []string) {
 		}
 	}
 	m.values = redact.New(m.secrets)
+	return m.values
 }
 
 // Envelopes answers the envelopes with the protected values masked.
@@ -172,7 +175,7 @@ func (m *Masker) maskContentFile(session, hash string) (maskedContent, bool, err
 	if err != nil {
 		return maskedContent{}, false, fmt.Errorf("read the content file %s: %w", file, err)
 	}
-	redacted := []byte(m.values.Redact(string(content)))
+	redacted := []byte(m.values.RedactTruncated(string(content)))
 	if bytes.Equal(redacted, content) {
 		return maskedContent{}, false, nil
 	}

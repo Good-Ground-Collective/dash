@@ -80,6 +80,24 @@ func TestForwarderMasksCredentialsInAnAnswerDocumentBeforeSendingIt(t *testing.T
 	}
 }
 
+func TestForwarderDropsACredentialCutShortAtTheEndOfContent(t *testing.T) {
+	r := newRig(t)
+	prefix := fakeClaudeToken[:20]
+	original := r.writeContent(t, "s1", "the answer was cut at "+prefix)
+	masked := "the answer was cut at "
+	envelope := r.write(t, "s1", "a-1.json", artifactEnvelope("a-1", artifactOne, 1, "s1", original))
+	forwarder := r.contentForwarder()
+	forwarder.Masker = fakeMasker()
+	r.start(t, forwarder)
+
+	waitFor(t, "the envelope to be deleted", func() bool { return !fileExists(envelope) })
+
+	uploads := r.server.ArtifactUploads()
+	if len(uploads) != 1 || uploads[0].SHA256 != hashOf(masked) || uploads[0].Bytes != len(masked) {
+		t.Errorf("uploads = %+v, want only %q, without the prefix %q", uploads, masked, prefix)
+	}
+}
+
 func TestForwarderMasksCredentialsInAPermissionQuestion(t *testing.T) {
 	r := newRig(t)
 	path := r.write(t, "s1", "q-1.json", permissionQuestion("q-1"))
