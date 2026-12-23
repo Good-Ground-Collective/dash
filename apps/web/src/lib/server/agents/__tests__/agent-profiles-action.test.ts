@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonTextSchema } from '#lib/api/mission-control-endpoint.ts';
 import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
+import type { ClaudeToken } from '#lib/api/claude-tokens/claude-token-contracts.ts';
 import {
   type AgentProfileActionEvent,
   MissionControlAgentProfilesAction,
@@ -22,13 +23,41 @@ const reviewer: AgentProfile = {
   archivedAt: null,
 };
 
-/** One form post, with Mission Control answering reads with the agent and changes with `answer`. */
+const workId = 'c0000000-0000-4000-8000-000000000001';
+const spareId = 'c0000000-0000-4000-8000-000000000002';
+
+/** A healthy token with no reading, lent to the agent when `pinned` is given. */
+class HeldToken {
+  static of(props: {
+    id: string;
+    pinned?: boolean;
+    broken?: boolean;
+  }): ClaudeToken {
+    return {
+      id: props.id,
+      label: 'Work',
+      lastFour: 'abcd',
+      broken: props.broken ?? false,
+      fiveHour: null,
+      lentTo:
+        props.pinned === undefined
+          ? []
+          : [{ agentProfileId: agentId, pinned: props.pinned }],
+    };
+  }
+}
+
+/**
+ * One form post, with Mission Control answering reads with the agent, or with `tokens` when they
+ * are asked for, and changes with `answer`.
+ */
 class Post {
   readonly sent: { method: string; body: unknown }[] = [];
 
   constructor(
     private readonly props: {
       fields: Record<string, string>;
+      tokens?: ClaudeToken[];
       answer?: () => Response | Promise<Response>;
     },
   ) {}
@@ -44,15 +73,23 @@ class Post {
         method: 'POST',
         body: form,
       }),
-      fetch: async (_input, init) => {
+      fetch: async (input, init) => {
         const method = init?.method ?? 'GET';
         const sentBody = jsonTextSchema.safeParse(init?.body);
         this.sent.push({
           method,
           body: sentBody.success ? sentBody.data : null,
         });
-        if (method === 'GET') return Response.json(reviewer);
-        return this.props.answer?.() ?? Response.json(reviewer);
+        const onTokens = String(input).endsWith('/claude-tokens');
+        if (method === 'GET') {
+          return Response.json(
+            onTokens ? { tokens: this.props.tokens ?? [] } : reviewer,
+          );
+        }
+        return (
+          this.props.answer?.() ??
+          Response.json(onTokens ? { tokens: [] } : reviewer)
+        );
       },
     };
   }
@@ -204,6 +241,87 @@ describe('MissionControlAgentProfilesAction bench', () => {
       body: {
         benches: [{ benchId: 'mini' }, { benchId: 'tower' }],
         defaultBenchId: 'mini',
+      },
+    });
+  });
+});
+
+const saved = { agent: { section: 'tokens', message: null } };
+
+describe('MissionControlAgentProfilesAction pinToken', () => {
+  it('refuses to pin a broken token, without changing the loans', async () => {
+    const post = new Post({
+      fields: { claudeTokenId: workId, pinned: 'true' },
+      tokens: [HeldToken.of({ id: workId, pinned: false, broken: true })],
+    });
+
+    await expect(action.pinToken(post.event)).resolves.toMatchObject({
+      status: 409,
+      data: {
+        agent: {
+          section: 'tokens',
+          message: 'A broken token can’t be pinned.',
+        },
+      },
+    });
+    expect(post.sent.map(({ method }) => method)).toEqual(['GET']);
+  });
+
+  it('moves the pin from the token that had it to the one chosen', async () => {
+    const post = new Post({
+      fields: { claudeTokenId: spareId, pinned: 'true' },
+      tokens: [
+        HeldToken.of({ id: workId, pinned: true }),
+        HeldToken.of({ id: spareId, pinned: false }),
+        HeldToken.of({ id: 'c0000000-0000-4000-8000-000000000003' }),
+      ],
+    });
+
+    await expect(action.pinToken(post.event)).resolves.toEqual(saved);
+    expect(post.sent[1]).toEqual({
+      method: 'PUT',
+      body: {
+        tokens: [
+          { claudeTokenId: workId, pinned: false },
+          { claudeTokenId: spareId, pinned: true },
+        ],
+      },
+    });
+  });
+});
+
+describe('MissionControlAgentProfilesAction lendToken', () => {
+  it('takes back the pinned token and keeps the other loans', async () => {
+    const post = new Post({
+      fields: { claudeTokenId: workId, lent: 'false' },
+      tokens: [
+        HeldToken.of({ id: workId, pinned: true }),
+        HeldToken.of({ id: spareId, pinned: false }),
+      ],
+    });
+
+    await expect(action.lendToken(post.event)).resolves.toEqual(saved);
+    expect(post.sent[1]).toEqual({
+      method: 'PUT',
+      body: { tokens: [{ claudeTokenId: spareId, pinned: false }] },
+    });
+  });
+
+  it('says the token is gone when Mission Control no longer has it', async () => {
+    const post = new Post({
+      fields: { claudeTokenId: workId, lent: 'true' },
+      tokens: [HeldToken.of({ id: workId })],
+      answer: () =>
+        Response.json({ code: 'CLAUDE_TOKEN_NOT_FOUND' }, { status: 404 }),
+    });
+
+    await expect(action.lendToken(post.event)).resolves.toMatchObject({
+      status: 404,
+      data: {
+        agent: {
+          section: 'tokens',
+          message: 'That token is gone, or isn’t yours.',
+        },
       },
     });
   });
