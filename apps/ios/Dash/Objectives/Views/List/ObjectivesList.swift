@@ -2,18 +2,15 @@ import SwiftUI
 
 /// A failed load keeps the last list on screen, with the error above it.
 struct ObjectivesList: View {
-    let objectives: Objectives?
+    let listing: ObjectivesListing?
     let hasFailed: Bool
     let retry: () async -> Void
 
     var body: some View {
-        let now = Date.now
-        let timeZone = TimeZone.current
-        let connections = objectives?.connections.map { ConnectionSyncStatus($0, now: now) } ?? []
-        let entries = objectives?.initiatives.map { ObjectiveListEntry($0, now: now, timeZone: timeZone) } ?? []
+        let connections = listing?.connections ?? []
 
         List {
-            if hasFailed, objectives != nil {
+            if hasFailed, listing != nil {
                 HStack {
                     Label("Couldn't load objectives", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.red)
@@ -27,7 +24,7 @@ struct ObjectivesList: View {
                     ConnectionErrorBanner(connection: connection, error: error)
                 }
             }
-            ForEach(entries) { entry in
+            ForEach(listing?.entries ?? []) { entry in
                 ObjectiveLinkRow(model: entry.row)
                 ForEach(entry.epics) { epic in
                     ObjectiveLinkRow(model: epic)
@@ -44,7 +41,7 @@ struct ObjectivesList: View {
             }
         }
         .overlay {
-            ObjectivesPlaceholder(objectives: objectives, hasFailed: hasFailed, retry: retry)
+            ObjectivesPlaceholder(listing: listing, hasFailed: hasFailed, retry: retry)
         }
     }
 }
@@ -89,28 +86,28 @@ private struct StaleSyncFooter: View {
     let lastSyncedAt: Date
 
     var body: some View {
-        HStack {
+        Group {
             if let accountLogin {
-                Text(accountLogin)
+                Text("\(accountLogin) last synced \(lastSyncedAt, format: .relative(presentation: .named))")
+            } else {
+                Text("Last synced \(lastSyncedAt, format: .relative(presentation: .named))")
             }
-            Text("Last synced \(lastSyncedAt, format: .relative(presentation: .named))")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
         .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
     }
 }
 
 /// What stands in for the list before it has loaded, and when nothing is on it.
 private struct ObjectivesPlaceholder: View {
-    let objectives: Objectives?
+    let listing: ObjectivesListing?
     let hasFailed: Bool
     let retry: () async -> Void
 
     var body: some View {
-        if let objectives {
-            if objectives.initiatives.isEmpty {
+        if let listing {
+            if listing.showsEmptyState {
                 ContentUnavailableView("No active objectives.", systemImage: "target")
             }
         } else if hasFailed {
@@ -128,10 +125,10 @@ private struct ObjectivesPlaceholder: View {
 
 #Preview("Loaded") {
     NavigationStack {
-        ObjectivesList(objectives: ObjectivesSample.objectives, hasFailed: false) {}
+        ObjectivesList(listing: ObjectivesSample.listing, hasFailed: false) {}
     }
 }
 
 #Preview("Failed") {
-    ObjectivesList(objectives: nil, hasFailed: true) {}
+    ObjectivesList(listing: nil, hasFailed: true) {}
 }

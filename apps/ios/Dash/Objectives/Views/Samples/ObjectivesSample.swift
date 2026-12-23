@@ -2,7 +2,7 @@ import Foundation
 
 /// Made-up objectives for the previews.
 enum ObjectivesSample {
-    static var objectives: Objectives {
+    private static var objectives: Objectives {
         let json = """
             {"connections":[{"id":"10000000-0000-4000-8000-000000000001","provider":"github",
              "accountLogin":"acme","site":null,"lastSyncedAt":"2026-11-26T12:00:00Z",
@@ -28,8 +28,8 @@ enum ObjectivesSample {
         }
     }
 
-    static var entries: [ObjectiveListEntry] {
-        objectives.initiatives.map { ObjectiveListEntry($0, now: .now, timeZone: .current) }
+    static var listing: ObjectivesListing {
+        ObjectivesListing(objectives, hasFailed: false, now: .now, timeZone: .current)
     }
 
     /// A store on a phone with no token, so a preview never reaches the network.

@@ -21,7 +21,7 @@ struct ObjectivesStoreTests {
         #expect(sent.path == "/mc/objectives")
         #expect(sent.url.query() == "status=active")
         #expect(sent.header("Authorization") == "Bearer fake-token")
-        #expect(store.objectives?.initiatives.count == 4)
+        #expect(store.listing?.entries.count == 4)
     }
 
     @Test func keepsTheLastListWhenALoadFails() async {
@@ -36,8 +36,27 @@ struct ObjectivesStoreTests {
         await store.refresh()
         await store.refresh()
 
-        #expect(store.objectives?.initiatives.count == 4)
+        #expect(store.listing?.entries.count == 4)
         #expect(store.hasFailed)
+    }
+
+    @Test func judgesStalenessAgainWhenALoadFails() async throws {
+        let listing = listing
+        let calls = Counter()
+        let server = StubServer { _ in
+            calls.increment() == 1 ? StubResponse(body: listing) : StubResponse(status: 500)
+        }
+        let lastSyncedAt = try #require(MissionControlTimestamp.date(from: "2026-11-26T12:00:00Z"))
+        var now = lastSyncedAt + 60
+        let store = ObjectivesStore.stubbed(by: server, now: { now })
+
+        await store.refresh()
+        #expect(store.listing?.connections.map(\.staleSince) == [nil])
+
+        now = lastSyncedAt + 2 * 60 * 60
+        await store.refresh()
+
+        #expect(store.listing?.connections.map(\.staleSince) == [lastSyncedAt])
     }
 
     @Test func ignoresAnOlderReadThatFailsAfterANewerOne() async {
@@ -57,7 +76,7 @@ struct ObjectivesStoreTests {
         await older.value
 
         #expect(!store.hasFailed)
-        #expect(store.objectives != nil)
+        #expect(store.listing != nil)
     }
 
     @Test func saysNothingWhenARefreshIsCancelled() async {

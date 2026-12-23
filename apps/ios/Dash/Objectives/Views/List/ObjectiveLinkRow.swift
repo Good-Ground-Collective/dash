@@ -22,7 +22,7 @@ struct ObjectiveLinkRow: View {
 #Preview {
     NavigationStack {
         List {
-            ForEach(ObjectivesSample.entries) { entry in
+            ForEach(ObjectivesSample.listing.entries) { entry in
                 ObjectiveLinkRow(model: entry.row)
             }
         }

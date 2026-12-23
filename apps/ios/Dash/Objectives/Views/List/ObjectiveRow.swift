@@ -28,7 +28,6 @@ struct ObjectiveRow: View {
     }
 }
 
-/// The priority pill and the due day.
 private struct ObjectiveBadges: View {
     let priority: String?
     let due: ObjectiveDueLabel?
@@ -76,7 +75,7 @@ private struct ObjectiveProgressLine: View {
 
 #Preview {
     List {
-        ForEach(ObjectivesSample.entries) { entry in
+        ForEach(ObjectivesSample.listing.entries) { entry in
             ObjectiveRow(model: entry.row)
         }
     }

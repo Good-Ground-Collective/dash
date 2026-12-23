@@ -8,7 +8,7 @@ struct ObjectivesScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        ObjectivesList(objectives: store.objectives, hasFailed: store.hasFailed, retry: store.refresh)
+        ObjectivesList(listing: store.listing, hasFailed: store.hasFailed, retry: store.refresh)
             .refreshable {
                 await store.refresh()
             }

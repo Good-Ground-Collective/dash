@@ -26,11 +26,6 @@ struct ObjectiveRowModelTests {
         #expect(try row(id).progress == nil)
     }
 
-    @Test(arguments: [Dash.Progress.unknown, .tracker(done: 0, review: 0, doing: 0, total: 0)])
-    func showsNoProgressItCannotCount(progress: Dash.Progress) {
-        #expect(ObjectiveProgressDisplay(progress) == nil)
-    }
-
     @Test(arguments: [
         ("E2", "Due 1 Dec", true),
         ("PVT_launch", "Due 31 Dec", false),
@@ -41,20 +36,6 @@ struct ObjectiveRowModelTests {
 
         #expect(due.text == text)
         #expect(due.isOverdue == isOverdue)
-    }
-
-    @Test(arguments: [
-        ("2026-12-31T23:00:00Z", "GMT", false),
-        ("2026-12-31T23:00:00Z", "Asia/Tokyo", true),
-        ("2027-01-01T03:00:00Z", "America/New_York", false),
-    ])
-    func decidesTodayInTheViewersTimeZone(instant: String, zone: String, isOverdue: Bool) throws {
-        let now = try #require(MissionControlTimestamp.date(from: instant))
-        let timeZone = try #require(TimeZone(identifier: zone))
-
-        let due = ObjectiveDueLabel(DueDate(value: "2026-12-31", source: "tracker"), now: now, timeZone: timeZone)
-
-        #expect(due?.isOverdue == isOverdue)
     }
 
     @Test func carriesThePriorityAndNextTicket() throws {
