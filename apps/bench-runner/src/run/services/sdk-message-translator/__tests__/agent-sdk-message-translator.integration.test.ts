@@ -21,10 +21,13 @@ afterEach(() => {
 });
 
 describe('AgentSdkMessageTranslator rate limit in a run', () => {
-  it('writes a line for each rate limit event', async () => {
+  it('writes a line for each rate limit event with a readable status', async () => {
     const { harness } = TaskHarness.create([
       { yield: fixtures.rateLimit({ status: 'allowed', utilization: 0.1 }) },
       { yield: fixtures.rateLimit({ status: 'unheard_of' }) },
+      { yield: fixtures.rateLimit({ status: 'x'.repeat(64) }) },
+      { yield: fixtures.rateLimit({ status: 'x'.repeat(65) }) },
+      { yield: fixtures.rateLimit({ status: '' }) },
       { yield: fixtures.success({ result: 'ok' }) },
     ]);
     harness.send(starts.text());
@@ -33,6 +36,8 @@ describe('AgentSdkMessageTranslator rate limit in a run', () => {
 
     expect(harness.lineTypes).toEqual([
       'ready',
+      'rate_limit',
+      'rate_limit',
       'rate_limit',
       'artifact',
       'result',
@@ -44,6 +49,15 @@ describe('AgentSdkMessageTranslator rate limit in a run', () => {
         utilization: 0.1,
         observedAt: fixedNow,
       }),
+    );
+    expect(harness.stdoutLines.slice(2, 4)).toEqual(
+      ['unheard_of', 'x'.repeat(64)].map((status) =>
+        JSON.stringify({
+          type: 'rate_limit',
+          status,
+          observedAt: fixedNow,
+        }),
+      ),
     );
   });
 });

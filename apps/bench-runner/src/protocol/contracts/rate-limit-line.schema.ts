@@ -1,22 +1,28 @@
 import { z } from 'zod';
 
-export const rateLimitStatusSchema = z.enum([
+/** The rate-limit statuses Claude reports today. The line accepts any other status. */
+export const knownRateLimitStatuses = [
   'allowed',
   'allowed_warning',
   'rejected',
-]);
+] as const;
+
+export const rateLimitStatusSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .meta({ examples: [...knownRateLimitStatuses] });
 
 export const rateLimitLineSchema = z.object({
   type: z.literal('rate_limit'),
   status: rateLimitStatusSchema.describe(
-    'Whether the Claude token of the run still has headroom',
+    `Whether the Claude token of the run still has headroom. Known values: ${knownRateLimitStatuses.join(', ')}`,
   ),
   utilization: z
     .number()
     .min(0)
-    .max(1)
     .optional()
-    .describe('Share of the limit already used'),
+    .describe('Share of the limit already used, as a fraction'),
   resetsAt: z.iso.datetime().optional().describe('When the limit resets'),
   rateLimitType: z
     .string()

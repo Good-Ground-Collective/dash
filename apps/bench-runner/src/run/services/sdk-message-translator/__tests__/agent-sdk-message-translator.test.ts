@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { rateLimitLineSchema } from '#src/protocol/contracts/rate-limit-line.schema.ts';
 import { AgentSdkMessageTranslator } from '#src/run/services/sdk-message-translator/agent-sdk-message-translator.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 
@@ -47,52 +48,51 @@ describe('AgentSdkMessageTranslator rate limit', () => {
     });
   });
 
-  it('caps a use above the whole limit', () => {
+  it.each([0, 1.04])('relays a utilization of %s as read', (utilization) => {
     const line = translator.rateLimit(
-      fixtures.rateLimit({ status: 'rejected', utilization: 1.04 }),
+      fixtures.rateLimit({ status: 'rejected', utilization }),
     );
 
-    expect(line?.utilization).toBe(1);
+    expect(line?.utilization).toBe(utilization);
+    expect(rateLimitLineSchema.parse(line)).toMatchObject({ utilization });
   });
 
-  it.each([7, 'x'.repeat(65)])(
-    'leaves out only an unreadable limit type',
-    (rateLimitType) => {
-      const line = translator.rateLimit(
-        fixtures.rateLimit({ status: 'rejected', rateLimitType }),
-      );
-
-      expect(line).toEqual({
-        type: 'rate_limit',
-        status: 'rejected',
-        observedAt,
-      });
-    },
-  );
-
-  it('drops a reading whose status Dash does not know', () => {
-    expect(
-      translator.rateLimit(fixtures.rateLimit({ status: 'throttled' })),
-    ).toBeNull();
-  });
-});
-
-describe('AgentSdkMessageTranslator reset time', () => {
-  it('leaves out only a reset time beyond what an ISO instant holds', () => {
+  it.each([
+    { utilization: -0.1 },
+    { utilization: 'most' },
+    { resetsAt: -1 },
+    { resetsAt: 1_767_240_000_000 },
+    { rateLimitType: 7 },
+    { rateLimitType: 'x'.repeat(65) },
+  ])('leaves out only the unreadable field of %o', (unreadable) => {
     const line = translator.rateLimit(
-      fixtures.rateLimit({
-        status: 'rejected',
-        resetsAt: 1_767_240_000_000,
-      }),
+      fixtures.rateLimit({ status: 'rejected', ...unreadable }),
     );
 
-    expect(line).not.toHaveProperty('resetsAt');
-    expect(line).toEqual({
+    expect(JSON.parse(JSON.stringify(line))).toStrictEqual({
       type: 'rate_limit',
       status: 'rejected',
       observedAt,
     });
   });
+});
+
+describe('AgentSdkMessageTranslator rate limit status', () => {
+  it.each(['throttled', 'x'.repeat(64)])(
+    'relays the unknown status %s unchanged',
+    (status) => {
+      const line = translator.rateLimit(fixtures.rateLimit({ status }));
+
+      expect(rateLimitLineSchema.parse(line).status).toBe(status);
+    },
+  );
+
+  it.each(['', 'x'.repeat(65), 7, undefined])(
+    'drops a reading with the status %o',
+    (status) => {
+      expect(translator.rateLimit(fixtures.rateLimit({ status }))).toBeNull();
+    },
+  );
 });
 
 describe('AgentSdkMessageTranslator failure', () => {

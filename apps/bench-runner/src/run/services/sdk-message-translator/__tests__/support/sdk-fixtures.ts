@@ -49,8 +49,8 @@ export class SdkFixtures {
   }
 
   rateLimit(info: {
-    status: string;
-    utilization?: number;
+    status: unknown;
+    utilization?: unknown;
     resetsAt?: number;
     rateLimitType?: unknown;
   }): SDKMessage {
