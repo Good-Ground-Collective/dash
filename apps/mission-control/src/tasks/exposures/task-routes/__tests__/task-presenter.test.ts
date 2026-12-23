@@ -13,12 +13,76 @@ afterEach(async () => {
   await harness.stop();
 });
 
-const stranger = '00000000-0000-4000-8000-0000000000a9';
 const views = z.object({
   task: z.object({ id: z.uuid(), threadId: z.uuid() }),
 });
 
 describe('the agent a task route presents', () => {
+  it('presents a retry and a follow-up asked to run as the owner with no agent', async () => {
+    const agentId = harness.agents.add({ ownerUserId: harness.ownerId() });
+    const created = await harness.request({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: { question: 'Which queue?', benchId: deskId, agentId },
+    });
+    const { task } = views.parse(created.body);
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${task.id}/cancel`,
+    });
+    await harness.request({
+      method: 'PUT',
+      url: '/api/tasks/settings',
+      payload: { defaultBenchId: deskId },
+    });
+
+    const retried = await harness.request({
+      method: 'POST',
+      url: `/api/tasks/${task.id}/retry`,
+      payload: { agentId: null },
+    });
+    const followedUp = await harness.request({
+      method: 'POST',
+      url: `/api/tasks/threads/${task.threadId}/follow-ups`,
+      payload: { question: 'And why?', benchId: deskId, agentId: null },
+    });
+
+    const asOwner = {
+      statusCode: 201,
+      body: { agentId: null, agentName: null },
+    };
+    expect(retried).toMatchObject(asOwner);
+    expect(followedUp).toMatchObject(asOwner);
+  });
+});
+
+describe('the waiting an agent task route presents', () => {
+  it('says a queued agent task waits for its bench until the bench reports agents', async () => {
+    const agentId = harness.agents.add({ ownerUserId: harness.ownerId() });
+    const own = await harness.createTask({
+      question: 'As myself?',
+      benchId: deskId,
+    });
+    const created = await harness.request({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: { question: 'Which queue?', benchId: deskId, agentId },
+    });
+    const url = `/api/tasks/${views.parse(created.body).task.id}`;
+
+    await harness.report({
+      benchPrincipalId: deskId,
+      payload: { tasks: { ready: true, agents: true } },
+    });
+    const reported = await harness.request({ method: 'GET', url });
+
+    expect(own.body).toMatchObject({ task: { waitingForBench: false } });
+    expect(created.body).toMatchObject({ task: { waitingForBench: true } });
+    expect(reported.body).toMatchObject({ waitingForBench: false });
+  });
+});
+
+describe('the agent a task route presents on every route', () => {
   it('carries the agent through create, the thread, a follow-up and a retry', async () => {
     const agentId = harness.agents.add({
       ownerUserId: harness.ownerId(),
@@ -66,55 +130,6 @@ describe('the agent a task route presents', () => {
     expect(detail.body).toMatchObject({ tasks: [agent, agent, agent] });
     expect(listed.body).toMatchObject({ threads: [{ latestTask: agent }] });
     expect(read.body).toMatchObject(agent);
-  });
-});
-
-describe('the agent refusals of the task routes', () => {
-  it('answers 404 to create, follow-up and retry as an unknown agent', async () => {
-    const { threadId, taskId } = await harness.startedTask({
-      question: 'Which queue?',
-      benchId: deskId,
-    });
-    await harness.request({
-      method: 'POST',
-      url: `/api/tasks/${taskId}/cancel`,
-    });
-    const payload = { question: 'And why?', agentId: stranger };
-
-    const answers = await Promise.all(
-      [
-        { url: '/api/tasks', payload },
-        { url: `/api/tasks/threads/${threadId}/follow-ups`, payload },
-        { url: `/api/tasks/${taskId}/retry`, payload: { agentId: stranger } },
-      ].map((request) => harness.request({ method: 'POST', ...request })),
-    );
-
-    for (const answer of answers) {
-      expect(answer).toMatchObject({
-        statusCode: 404,
-        body: { code: 'AGENT_PROFILE_NOT_FOUND' },
-      });
-    }
-  });
-
-  it('answers 409 for a bench the agent is not assigned to', async () => {
-    const spareId = await harness.pairBench({ benchId: 'spare' });
-    const agentId = harness.agents.add({
-      ownerUserId: harness.ownerId(),
-      benchIds: [spareId],
-      defaultBenchId: spareId,
-    });
-
-    const answer = await harness.request({
-      method: 'POST',
-      url: '/api/tasks',
-      payload: { question: 'Which queue?', benchId: deskId, agentId },
-    });
-
-    expect(answer).toMatchObject({
-      statusCode: 409,
-      body: { code: 'BENCH_NOT_ASSIGNED' },
-    });
   });
 });
 

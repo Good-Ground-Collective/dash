@@ -9,7 +9,7 @@ const reportedBenchCapabilitiesPropsSchema = z.object({
 });
 
 /** The kinds of work a bench's daemon says it can run. */
-export interface BenchCapability {
+export interface ReportedCapabilities {
   chat: boolean;
   /** Tasks that run as an agent, with that agent's credentials. */
   agents: boolean;
@@ -17,7 +17,7 @@ export interface BenchCapability {
 
 export interface BenchCapabilities {
   /** What the bench's daemon said in its latest `bench.info`. A bench that never reported, or reported without saying, can do neither. `benchId` is the bench's service account id. */
-  of(props: { benchId: string }): Promise<BenchCapability>;
+  of(props: { benchId: string }): Promise<ReportedCapabilities>;
 }
 
 /** Offers a bench only the work it said it can run, so a daemon older than chat or agents never sees either. */
@@ -31,7 +31,7 @@ export class ReportedBenchCapabilities implements BenchCapabilities {
     this.states = parsed.states;
   }
 
-  async of(props: { benchId: string }): Promise<BenchCapability> {
+  async of(props: { benchId: string }): Promise<ReportedCapabilities> {
     const principal = await this.principals.find({ id: props.benchId });
     const state =
       principal?.benchId == null

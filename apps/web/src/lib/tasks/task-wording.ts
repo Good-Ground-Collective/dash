@@ -20,7 +20,7 @@ export class TaskWording {
     return reason === null ? 'Failed' : `Failed: ${reason}`;
   }
 
-  /** “Waiting for Studio Mac”: a queued task whose bench is offline. */
+  /** “Waiting for Studio Mac”: a queued task whose bench is offline or cannot run it. */
   static waitingForBench(benchName: string): string {
     return `Waiting for ${benchName}`;
   }

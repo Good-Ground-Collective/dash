@@ -5,7 +5,7 @@ import type { AgentProfileRepository } from '#src/agent-profiles/repositories/ag
 import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
 
 const repositoryAgentProfileLookupPropsSchema = z.object({
-  profiles: z.custom<Pick<AgentProfileRepository, 'get'>>(),
+  profiles: z.custom<Pick<AgentProfileRepository, 'get' | 'listNames'>>(),
   assignments: z.custom<Pick<AgentProfileBenchRepository, 'listFor'>>(),
 });
 
@@ -16,10 +16,15 @@ export interface AgentProfileLookup {
     ownerUserId: string;
     agentProfileId: string;
   }): Promise<AssignedAgentProfile | null>;
+  /** The names, by id, of those of `agentProfileIds` that are the owner's, archived profiles included. Unknown ids and other people's have no entry. */
+  namesFor(props: {
+    ownerUserId: string;
+    agentProfileIds: readonly string[];
+  }): Promise<ReadonlyMap<string, string>>;
 }
 
 export class RepositoryAgentProfileLookup implements AgentProfileLookup {
-  private readonly profiles: Pick<AgentProfileRepository, 'get'>;
+  private readonly profiles: Pick<AgentProfileRepository, 'get' | 'listNames'>;
   private readonly assignments: Pick<AgentProfileBenchRepository, 'listFor'>;
 
   constructor(props: z.input<typeof repositoryAgentProfileLookupPropsSchema>) {
@@ -51,5 +56,19 @@ export class RepositoryAgentProfileLookup implements AgentProfileLookup {
         ({ benchId, isDefault }) => ({ benchId, isDefault }),
       ),
     };
+  }
+
+  async namesFor(props: {
+    ownerUserId: string;
+    agentProfileIds: readonly string[];
+  }): Promise<ReadonlyMap<string, string>> {
+    if (props.agentProfileIds.length === 0) {
+      return new Map();
+    }
+    const named = await this.profiles.listNames({
+      ownerUserId: props.ownerUserId,
+      ids: props.agentProfileIds,
+    });
+    return new Map(named.map(({ id, name }) => [id, name]));
   }
 }

@@ -20,7 +20,7 @@ import {
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
-import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
+import type { TaskViewDetails } from '#src/tasks/services/task-view-details/task-view-details.ts';
 import type { OwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 
@@ -28,7 +28,7 @@ const taskThreadRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
   threads: z.custom<OwnedTaskThreads>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  agentNames: z.custom<TaskAgentNames>(),
+  details: z.custom<TaskViewDetails>(),
 });
 
 /**
@@ -40,14 +40,14 @@ export class TaskThreadRoutes {
   private readonly queue: TaskQueue;
   private readonly threads: OwnedTaskThreads;
   private readonly owner: TaskOwner;
-  private readonly agentNames: TaskAgentNames;
+  private readonly details: TaskViewDetails;
 
   constructor(props: z.input<typeof taskThreadRoutesPropsSchema>) {
     const parsed = taskThreadRoutesPropsSchema.parse(props);
     this.queue = parsed.queue;
     this.threads = parsed.threads;
     this.owner = new TaskOwner({ identity: parsed.identity });
-    this.agentNames = parsed.agentNames;
+    this.details = parsed.details;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -71,13 +71,13 @@ export class TaskThreadRoutes {
           ownerUserId,
           status: request.query.status,
         });
-        const agentNames = await this.agentNames.of({
+        const facts = await this.details.of({
           ownerUserId,
           tasks: listed.map((item) => item.latestTask),
         });
         return {
           threads: listed.map((item) =>
-            TaskPresenter.threadSummary({ ...item, agentNames }),
+            TaskPresenter.threadSummary({ ...item, facts }),
           ),
         };
       },
@@ -97,10 +97,10 @@ export class TaskThreadRoutes {
           ownerUserId,
           threadId: request.params.threadId,
         });
-        const agentNames = await this.agentNames.of({ ownerUserId, tasks });
+        const facts = await this.details.of({ ownerUserId, tasks });
         return {
           thread: TaskPresenter.thread(thread),
-          tasks: tasks.map((task) => TaskPresenter.task(task, agentNames)),
+          tasks: tasks.map((task) => TaskPresenter.task(task, facts)),
         };
       },
     );
@@ -209,10 +209,10 @@ export class TaskThreadRoutes {
   }
 
   private async view(task: Task): Promise<TaskView> {
-    const agentNames = await this.agentNames.of({
+    const facts = await this.details.of({
       ownerUserId: task.ownerUserId,
       tasks: [task],
     });
-    return TaskPresenter.task(task, agentNames);
+    return TaskPresenter.task(task, facts);
   }
 }

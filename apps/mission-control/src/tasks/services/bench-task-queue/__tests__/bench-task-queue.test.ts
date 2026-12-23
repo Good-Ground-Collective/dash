@@ -67,35 +67,6 @@ describe('LeasedBenchTaskQueue claims', () => {
   });
 });
 
-describe('LeasedBenchTaskQueue earlier turns', () => {
-  it('carries the thread’s chain of earlier turns, oldest first, at most ten', async () => {
-    const asked: { taskId: string; question: string; answer: string }[] = [];
-    let threadId: string | undefined;
-    for (let turn = 0; turn < 12; turn += 1) {
-      const question = `Question ${turn}`;
-      const answer = `Answer ${turn}`;
-      const done = await services.ended({
-        outcome: 'done',
-        question,
-        answer,
-        threadId,
-      });
-      threadId = done.threadId;
-      asked.push({ taskId: done.id, question, answer });
-      services.clock.advance(1000);
-    }
-    const next = await services.asked({ question: 'Question 12', threadId });
-
-    const message = await services.benchQueue.claim({
-      benchId: bench,
-      taskId: next.id,
-    });
-
-    expect(message.payload.earlier).toEqual(asked.slice(2));
-    expect(message.payload.parentTaskId).toBe(asked[11]?.taskId);
-  });
-});
-
 describe('LeasedBenchTaskQueue offers', () => {
   it('offers the oldest queued tasks up to the free slots and lists what it holds', async () => {
     const first = await services.asked({ question: 'One' });
@@ -255,10 +226,32 @@ describe('LeasedBenchTaskQueue concurrent endings', () => {
   });
 });
 
+describe('LeasedBenchTaskQueue agent tasks', () => {
+  it('offers and hands an agent task only to a bench that runs agents', async () => {
+    const { task } = await services.queue.create({
+      ownerUserId: taskIds.ada,
+      question: 'As the researcher?',
+      benchId: bench,
+      agentId: services.agents.add({ ownerUserId: taskIds.ada }),
+    });
+
+    const before = await services.benchQueue.offers({ benchId: bench });
+    await expect(
+      services.benchQueue.claim({ benchId: bench, taskId: task.id }),
+    ).rejects.toThrow(TaskNotClaimableError);
+    services.capableBenches.allowAgents(bench);
+    const after = await services.benchQueue.offers({ benchId: bench });
+
+    expect(before.offers).toEqual([]);
+    expect(await services.stored(task.id)).toMatchObject({ state: 'queued' });
+    expect(after.offers.map((offer) => offer.taskId)).toEqual([task.id]);
+  });
+});
+
 describe('LeasedBenchTaskQueue chats', () => {
   it('offers a queued chat only while the bench reports chat', async () => {
     const chat = await services.chatAsked();
-    services.capableBenches.revoke(bench);
+    services.capableBenches.revokeChat(bench);
 
     expect(
       (await services.benchQueue.offers({ benchId: bench })).offers,
@@ -267,7 +260,7 @@ describe('LeasedBenchTaskQueue chats', () => {
       services.benchQueue.claim({ benchId: bench, taskId: chat.id }),
     ).rejects.toThrow(TaskNotClaimableError);
 
-    services.capableBenches.allow(bench);
+    services.capableBenches.allowChat(bench);
     expect(
       (await services.benchQueue.offers({ benchId: bench })).offers,
     ).toMatchObject([{ taskId: chat.id }]);

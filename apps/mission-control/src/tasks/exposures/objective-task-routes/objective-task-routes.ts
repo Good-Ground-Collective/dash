@@ -8,26 +8,26 @@ import {
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
-import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
+import type { TaskViewDetails } from '#src/tasks/services/task-view-details/task-view-details.ts';
 import type { OwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 
 const objectiveTaskRoutesPropsSchema = z.object({
   threads: z.custom<OwnedTaskThreads>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  agentNames: z.custom<TaskAgentNames>(),
+  details: z.custom<TaskViewDetails>(),
 });
 
 /** `GET /objectives/:id/tasks`: the signed-in person's research threads linked to an initiative or epic, newest first, each with its latest task. Another person's threads never appear. */
 export class ObjectiveTaskRoutes {
   private readonly threads: OwnedTaskThreads;
   private readonly owner: TaskOwner;
-  private readonly agentNames: TaskAgentNames;
+  private readonly details: TaskViewDetails;
 
   constructor(props: z.input<typeof objectiveTaskRoutesPropsSchema>) {
     const parsed = objectiveTaskRoutesPropsSchema.parse(props);
     this.threads = parsed.threads;
     this.owner = new TaskOwner({ identity: parsed.identity });
-    this.agentNames = parsed.agentNames;
+    this.details = parsed.details;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -45,13 +45,13 @@ export class ObjectiveTaskRoutes {
           ownerUserId,
           objectiveId: request.params.id,
         });
-        const agentNames = await this.agentNames.of({
+        const facts = await this.details.of({
           ownerUserId,
           tasks: listed.map((item) => item.latestTask),
         });
         return {
           threads: listed.map((item) =>
-            TaskPresenter.threadSummary({ ...item, agentNames }),
+            TaskPresenter.threadSummary({ ...item, facts }),
           ),
         };
       },

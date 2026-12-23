@@ -4,6 +4,7 @@ import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 
 const unknownId = '00000000-0000-4000-8000-00000000dead';
 const question = 'Which queue?';
+const stranger = '00000000-0000-4000-8000-0000000000a9';
 
 let harness: TasksHarness;
 let deskId: string;
@@ -283,45 +284,51 @@ describe('retrying with no body', () => {
   });
 });
 
-describe('the live events of the task routes', () => {
-  it('tells Ada, and not Grace, of a new task and of her thread being answered', async () => {
+describe('the agent refusals of the task routes', () => {
+  it('answers 404 to create, follow-up and retry as an unknown agent', async () => {
     const { threadId, taskId } = await harness.startedTask({
-      question,
+      question: 'Which queue?',
       benchId: deskId,
     });
-    const ada = { kind: 'person', userId: harness.ownerId() };
-
-    expect(harness.eventsOf('task.updated')).toEqual([
-      {
-        type: 'task.updated',
-        audience: ada,
-        data: { taskId, threadId, state: 'queued' },
-      },
-    ]);
-    expect(harness.eventsOf('task.thread-updated')).toEqual([
-      {
-        type: 'task.thread-updated',
-        audience: ada,
-        data: { threadId, status: 'open', objectiveId: null },
-      },
-    ]);
-
     await harness.request({
       method: 'POST',
-      url: `/api/tasks/threads/${threadId}/answered`,
+      url: `/api/tasks/${taskId}/cancel`,
+    });
+    const payload = { question: 'And why?', agentId: stranger };
+
+    const answers = await Promise.all(
+      [
+        { url: '/api/tasks', payload },
+        { url: `/api/tasks/threads/${threadId}/follow-ups`, payload },
+        { url: `/api/tasks/${taskId}/retry`, payload: { agentId: stranger } },
+      ].map((request) => harness.request({ method: 'POST', ...request })),
+    );
+
+    for (const answer of answers) {
+      expect(answer).toMatchObject({
+        statusCode: 404,
+        body: { code: 'AGENT_PROFILE_NOT_FOUND' },
+      });
+    }
+  });
+
+  it('answers 409 for a bench the agent is not assigned to', async () => {
+    const spareId = await harness.pairBench({ benchId: 'spare' });
+    const agentId = harness.agents.add({
+      ownerUserId: harness.ownerId(),
+      benchIds: [spareId],
+      defaultBenchId: spareId,
     });
 
-    expect(harness.eventsOf('task.thread-updated')).toContainEqual({
-      type: 'task.thread-updated',
-      audience: ada,
-      data: { threadId, status: 'answered', objectiveId: null },
+    const answer = await harness.request({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: { question: 'Which queue?', benchId: deskId, agentId },
     });
-    expect(
-      harness.published.filter(
-        (event) =>
-          event.audience.kind === 'person' &&
-          event.audience.userId === harness.otherId(),
-      ),
-    ).toEqual([]);
+
+    expect(answer).toMatchObject({
+      statusCode: 409,
+      body: { code: 'BENCH_NOT_ASSIGNED' },
+    });
   });
 });

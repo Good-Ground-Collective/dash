@@ -33,7 +33,7 @@ import {
   DrizzleTaskClaimRepository,
   type TaskClaimRepository,
 } from '#src/tasks/repositories/tasks/task-claim-repository.ts';
-import { TaskKindExclusions } from '#src/tasks/repositories/tasks/task-kind-exclusions.ts';
+import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
 import {
   DrizzleTaskLimitRepository,
   type TaskLimitRepository,
@@ -181,7 +181,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.serviceProfileId, benchId),
           eq(taskTable.state, 'queued'),
-          ...TaskKindExclusions.of(options),
+          ...UnrunnableTaskExclusions.of(options),
         ),
       )
       .orderBy(asc(taskTable.queuedAt))

@@ -29,18 +29,9 @@ export class LookedUpTaskAgentNames implements TaskAgentNames {
     const agentIds = new Set(
       props.tasks.flatMap((task) => task?.agentId ?? []),
     );
-    const found = await Promise.all(
-      [...agentIds].map((agentProfileId) =>
-        this.agents.forOwner({
-          ownerUserId: props.ownerUserId,
-          agentProfileId,
-        }),
-      ),
-    );
-    return new Map(
-      found.flatMap((agent) =>
-        agent === null ? [] : [[agent.id, agent.name] as const],
-      ),
-    );
+    return this.agents.namesFor({
+      ownerUserId: props.ownerUserId,
+      agentProfileIds: [...agentIds],
+    });
   }
 }

@@ -14,8 +14,10 @@ const timestampSchema = z.iso.datetime({ offset: true });
 
 const taskAgentIdSchema = z
   .uuid()
-  .optional()
-  .describe('The agent profile to run the task as.');
+  .nullish()
+  .describe(
+    "The agent profile to run the task as, or `null` to run it as yourself. When left out, a follow-up keeps the agent of the thread's latest task and a retry that of the task retried.",
+  );
 
 export const followUpTaskBodySchema = z.object({
   question: taskQuestionSchema.describe(
@@ -31,6 +33,10 @@ export const followUpTaskBodySchema = z.object({
 });
 
 export const createTaskBodySchema = followUpTaskBodySchema.extend({
+  agentId: z
+    .uuid()
+    .optional()
+    .describe('The agent profile to run the task as.'),
   kind: taskKindSchema
     .default('research')
     .describe(
@@ -84,6 +90,11 @@ export const taskViewSchema = z.object({
   benchName: z.string(),
   agentId: z.uuid().nullable(),
   agentName: z.string().nullable(),
+  waitingForBench: z
+    .boolean()
+    .describe(
+      "Whether a queued agent task is waiting because its bench's daemon does not report in its latest `bench.info` that it runs agents.",
+    ),
   kind: z.string(),
   question: z.string(),
   repository: z.string().nullable(),

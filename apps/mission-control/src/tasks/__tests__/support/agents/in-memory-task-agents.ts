@@ -41,6 +41,37 @@ export class InMemoryTaskAgents implements AgentProfileLookup {
     }
   }
 
+  /** Replaces where the agent may run. */
+  reassign(props: {
+    agentProfileId: string;
+    benchIds: string[];
+    defaultBenchId?: string;
+  }): void {
+    const found = this.stored.get(props.agentProfileId);
+    if (found !== undefined) {
+      found.agent.benches = props.benchIds.map((benchId) => ({
+        benchId,
+        isDefault: benchId === props.defaultBenchId,
+      }));
+    }
+  }
+
+  async namesFor(props: {
+    ownerUserId: string;
+    agentProfileIds: readonly string[];
+  }): Promise<ReadonlyMap<string, string>> {
+    const found = await Promise.all(
+      props.agentProfileIds.map((agentProfileId) =>
+        this.forOwner({ ownerUserId: props.ownerUserId, agentProfileId }),
+      ),
+    );
+    return new Map(
+      found.flatMap((agent) =>
+        agent === null ? [] : [[agent.id, agent.name] as const],
+      ),
+    );
+  }
+
   async forOwner(props: {
     ownerUserId: string;
     agentProfileId: string;

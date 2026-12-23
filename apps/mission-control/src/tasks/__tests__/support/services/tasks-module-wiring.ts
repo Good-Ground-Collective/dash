@@ -49,6 +49,7 @@ export class TasksModuleWiring {
     return new TasksModule({
       authentication: accounts.auth.agentAuthentication,
       agents: props.agents,
+      capabilities: chat.capabilities,
       settings: TasksModuleWiring.settingsOf(props),
       queue: TasksModuleWiring.queueOf({
         ...props,

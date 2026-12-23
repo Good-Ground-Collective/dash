@@ -13,7 +13,7 @@ import type {
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
-import { TaskKindExclusions } from '#src/tasks/repositories/tasks/task-kind-exclusions.ts';
+import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -68,7 +68,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
             eq(taskTable.id, props.taskId),
             eq(taskTable.state, 'queued'),
             eq(taskTable.serviceProfileId, props.benchId),
-            ...TaskKindExclusions.of(props),
+            ...UnrunnableTaskExclusions.of(props),
           ),
         )
         .for('update', { skipLocked: true });

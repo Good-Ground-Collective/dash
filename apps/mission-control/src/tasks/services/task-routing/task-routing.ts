@@ -22,7 +22,7 @@ export interface TaskRouting {
   /**
    * Picks the bench for a task. `benchId` is what the person asked for; `previousBenchId` is where the work ran before, kept when the agent may still run there.
    *
-   * An agent with no bench to keep goes to its default bench, else the person's. Rejects with `AgentProfileNotFoundError` for an agent that is archived, unknown or another person's, with `TaskBenchNotAssignedError` for a `benchId` outside the agent's assigned benches, and as `OwnedTaskBenches.choose` does.
+   * An agent with no bench to keep goes to its default bench, else the person's. An agent with assigned benches runs only on one of them, however the bench was chosen. Rejects with `AgentProfileNotFoundError` for an agent that is archived, unknown or another person's, with `TaskBenchNotAssignedError` when the bench, named or a default, is outside the agent's assigned benches, and as `OwnedTaskBenches.choose` does.
    */
   route(props: {
     ownerUserId: string;
@@ -63,8 +63,8 @@ export class AgentTaskRouting implements TaskRouting {
       ownerUserId,
       benchId: benchId ?? AgentTaskRouting.preferred({ agent, previous }),
     });
-    if (benchId !== undefined && !AgentTaskRouting.mayRunOn(agent, benchId)) {
-      throw new TaskBenchNotAssignedError({ benchId });
+    if (!AgentTaskRouting.mayRunOn(agent, bench.id)) {
+      throw new TaskBenchNotAssignedError({ benchId: bench.id });
     }
     return { agentId, bench };
   }

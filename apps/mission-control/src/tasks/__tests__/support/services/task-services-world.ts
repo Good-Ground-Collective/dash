@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { z } from 'zod';
 
-import { CapableBenches } from '#src/tasks/__tests__/support/chat/capable-benches.ts';
+import { CapableBenches } from '#src/tasks/__tests__/support/benches/capable-benches.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
@@ -166,7 +166,7 @@ export class TaskServicesWorld {
 
   /** Ada starts a chat on the desk bench, which reports chat. */
   async chatAsked(props: { question?: string } = {}): Promise<Task> {
-    this.capableBenches.allow(taskIds.deskBench);
+    this.capableBenches.allowChat(taskIds.deskBench);
     const { task } = await this.queue.create({
       ownerUserId: taskIds.ada,
       kind: 'chat',

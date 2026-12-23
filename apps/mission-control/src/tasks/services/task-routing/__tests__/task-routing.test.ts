@@ -62,7 +62,9 @@ describe('AgentTaskRouting for a new task', () => {
 
     await expect(AdaWork.create({ agentId })).rejects.toThrow(TaskNoBenchError);
   });
+});
 
+describe('AgentTaskRouting over an agent’s assigned benches', () => {
   it('takes any owned bench for an agent with no assigned benches', async () => {
     const agentId = services.agents.add({ ownerUserId: ada });
 
@@ -83,6 +85,32 @@ describe('AgentTaskRouting for a new task', () => {
       code: 'BENCH_NOT_ASSIGNED',
     });
     expect(services.heard.changes).toEqual([]);
+  });
+
+  it("refuses the owner's default for an agent with no default that is not assigned there, and stores nothing", async () => {
+    await services.world.settings.put(ada, deskBench);
+    const agentId = services.agents.add({
+      ownerUserId: ada,
+      benchIds: [spareBench],
+    });
+
+    await expect(AdaWork.create({ agentId })).rejects.toThrow(
+      TaskBenchNotAssignedError,
+    );
+    expect(services.heard.changes).toEqual([]);
+    await expect(services.world.threads.list(ada)).resolves.toEqual([]);
+  });
+
+  it("takes the owner's default for an agent with no default that is assigned there", async () => {
+    await services.world.settings.put(ada, deskBench);
+    const agentId = services.agents.add({
+      ownerUserId: ada,
+      benchIds: [spareBench, deskBench],
+    });
+
+    await expect(AdaWork.create({ agentId })).resolves.toMatchObject({
+      benchId: deskBench,
+    });
   });
 
   it("answers another person's bench as not found, assigned or not", async () => {
@@ -191,6 +219,34 @@ describe('AgentTaskRouting for a retry', () => {
     });
 
     expect(task).toMatchObject({ agentId, benchId: spareBench });
+  });
+
+  it('goes to the default bench when the agent may no longer run on the previous one', async () => {
+    const agentId = services.agents.add({ ownerUserId: ada });
+    const failed = await cancelled({ agentId, benchId: deskBench });
+    services.agents.reassign({
+      agentProfileId: agentId,
+      benchIds: [spareBench],
+      defaultBenchId: spareBench,
+    });
+
+    await expect(
+      services.queue.retry({ ownerUserId: ada, taskId: failed.id }),
+    ).resolves.toMatchObject({ agentId, benchId: spareBench });
+  });
+
+  it('keeps a previous bench that is still assigned, over the default', async () => {
+    const agentId = services.agents.add({ ownerUserId: ada });
+    const failed = await cancelled({ agentId, benchId: deskBench });
+    services.agents.reassign({
+      agentProfileId: agentId,
+      benchIds: [spareBench, deskBench],
+      defaultBenchId: spareBench,
+    });
+
+    await expect(
+      services.queue.retry({ ownerUserId: ada, taskId: failed.id }),
+    ).resolves.toMatchObject({ agentId, benchId: deskBench });
   });
 
   it('routes a newly named agent by its own benches', async () => {

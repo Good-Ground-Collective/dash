@@ -73,6 +73,7 @@ import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows
 const tasksModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
   agents: z.custom<AgentProfileLookup>(),
+  capabilities: z.custom<BenchCapabilities>(),
   queue: z.custom<TaskQueue>(),
   settings: z.custom<OwnedTaskSettings>(),
   benchQueue: z.custom<BenchTaskQueue>(),
@@ -225,9 +226,13 @@ export class TasksModule implements HttpModule, WorkflowModule {
     announcements: ThreadedTaskAnnouncements;
     chat: TaskChatModule;
     principals: DrizzleServicePrincipalRepository;
-  }): Pick<z.input<typeof tasksModulePropsSchema>, 'benchQueue' | 'sweep'> {
+  }): Pick<
+    z.input<typeof tasksModulePropsSchema>,
+    'benchQueue' | 'sweep' | 'capabilities'
+  > {
     const { tasks, announcements, chat } = props;
     return {
+      capabilities: chat.capabilities,
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
         benchSettings: props.benchSettings,

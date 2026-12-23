@@ -17,14 +17,14 @@ import {
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
-import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
+import type { TaskViewDetails } from '#src/tasks/services/task-view-details/task-view-details.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 
 const taskChatRoutesPropsSchema = z.object({
   chats: z.custom<OwnedTaskChats>(),
   images: z.custom<Pick<OwnedTaskImages, 'available'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  agentNames: z.custom<TaskAgentNames>(),
+  details: z.custom<TaskViewDetails>(),
 });
 
 /**
@@ -34,14 +34,14 @@ export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
   private readonly images: Pick<OwnedTaskImages, 'available'>;
   private readonly owner: TaskOwner;
-  private readonly agentNames: TaskAgentNames;
+  private readonly details: TaskViewDetails;
 
   constructor(props: z.input<typeof taskChatRoutesPropsSchema>) {
     const parsed = taskChatRoutesPropsSchema.parse(props);
     this.chats = parsed.chats;
     this.images = parsed.images;
     this.owner = new TaskOwner({ identity: parsed.identity });
-    this.agentNames = parsed.agentNames;
+    this.details = parsed.details;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -67,7 +67,7 @@ export class TaskChatRoutes {
         return TaskPresenter.chatTask({
           ...chat,
           imagesAvailable: this.images.available,
-          agentNames: await this.agentNames.of({
+          facts: await this.details.of({
             ownerUserId,
             tasks: [chat.task],
           }),
@@ -139,7 +139,7 @@ export class TaskChatRoutes {
         });
         return TaskPresenter.task(
           task,
-          await this.agentNames.of({ ownerUserId, tasks: [task] }),
+          await this.details.of({ ownerUserId, tasks: [task] }),
         );
       },
     );

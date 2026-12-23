@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+
+import { CapableBenches } from '#src/tasks/__tests__/support/benches/capable-benches.ts';
+import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
+import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
+import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
+import { LookedUpTaskViewDetails } from '#src/tasks/services/task-view-details/task-view-details.ts';
+
+const { ada, deskBench } = taskIds;
+
+describe('LookedUpTaskViewDetails', () => {
+  it('counts only a queued agent task on a bench without agents as waiting for it', async () => {
+    const services = new TaskServicesWorld();
+    const agents = new InMemoryTaskAgents();
+    const benches = new CapableBenches();
+    const details = new LookedUpTaskViewDetails({
+      agentNames: new LookedUpTaskAgentNames({ agents }),
+      capabilities: benches,
+    });
+    const own = await services.asked();
+    const queued = {
+      ...own,
+      id: 'agent-task',
+      agentId: agents.add({ ownerUserId: ada }),
+    };
+    const running = {
+      ...queued,
+      id: 'running-task',
+      state: 'running' as const,
+    };
+    const read = () =>
+      details.of({ ownerUserId: ada, tasks: [own, queued, running, null] });
+
+    const without = await read();
+    benches.allowAgents(deskBench);
+    const withAgents = await read();
+
+    expect([...without.waitingForBench]).toEqual(['agent-task']);
+    expect([...withAgents.waitingForBench]).toEqual([]);
+  });
+});

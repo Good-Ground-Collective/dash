@@ -2,12 +2,8 @@ import { z } from 'zod';
 
 import type { ResearchThread, Task } from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
+import { type TaskKind } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
-  type TaskKind,
-  unheldTaskStates,
-} from '#src/tasks/definitions/task-states/task-states.ts';
-import {
-  TaskAlreadyEndedError,
   TaskBenchCannotChatError,
   TaskNotFoundError,
   TaskNotRetryableError,
@@ -20,6 +16,14 @@ import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/b
 import type { ObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import {
+  StoredTaskCancellation,
+  type TaskCancellation,
+} from '#src/tasks/services/task-cancellation/task-cancellation.ts';
+import {
+  type TaskAgentSuccession,
+  ThreadTaskAgentSuccession,
+} from '#src/tasks/services/task-agent-succession/task-agent-succession.ts';
 import {
   AgentTaskRouting,
   type TaskRouting,
@@ -47,20 +51,20 @@ export interface TaskQueue {
     objectiveId?: string | undefined;
     agentId?: string | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }>;
-  /** Queues another question in the person's thread, following the thread's latest `done` task and running as its agent unless `agentId` names another, and reopens the thread when it was answered. Rejects with `ThreadNotFoundError` for a thread that is not the person's, and as `create` does for the bench. */
+  /** Queues another question in the person's thread, following the thread's latest `done` task, and reopens the thread when it was answered. It runs as the agent of the thread's most recently queued task, whatever its state, unless `agentId` names another or is `null` to run as the person. Rejects with `ThreadNotFoundError` for a thread that is not the person's, and as `create` does for the bench. */
   followUp(props: {
     ownerUserId: string;
     threadId: string;
     question: string;
     benchId?: string | undefined;
-    agentId?: string | undefined;
+    agentId?: string | null | undefined;
   }): Promise<Task>;
-  /** Queues the question of a `failed` or `cancelled` task again in its thread, with the same parent and agent, to `benchId`, else the task's bench, else the person's default bench. An `agentId` replaces the agent and is routed as a new task is. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskNotRetryableError` for any other state. */
+  /** Queues the question of a `failed` or `cancelled` task again in its thread, with the same parent, to `benchId`, else the task's bench, else the person's default bench. It keeps the task's agent when `agentId` is left out. An `agentId`, or `null` to run as the person, replaces the agent and is routed as a new task is. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskNotRetryableError` for any other state. */
   retry(props: {
     ownerUserId: string;
     taskId: string;
     benchId?: string | undefined;
-    agentId?: string | undefined;
+    agentId?: string | null | undefined;
   }): Promise<Task>;
   /** Cancels a `queued` task, or a `resumable` chat, at once. A `running` or `waiting_on_you` task is asked to stop: its bench hears so on its next renewal. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskAlreadyEndedError` for one that ended. */
   cancel(props: { ownerUserId: string; taskId: string }): Promise<Task>;
@@ -74,6 +78,8 @@ export interface TaskQueue {
 /** The person's side of the research queue. Every call is scoped to the person: another person's bench, thread or task is "not found", never "forbidden". */
 export class OwnedTaskQueue implements TaskQueue {
   private readonly routing: TaskRouting;
+  private readonly succession: TaskAgentSuccession;
+  private readonly cancellation: TaskCancellation;
   private readonly threads: ResearchThreadRepository;
   private readonly tasks: TaskRepository;
   private readonly announcements: TaskAnnouncements;
@@ -83,6 +89,8 @@ export class OwnedTaskQueue implements TaskQueue {
   constructor(props: z.input<typeof ownedTaskQueuePropsSchema>) {
     const parsed = ownedTaskQueuePropsSchema.parse(props);
     this.routing = new AgentTaskRouting(parsed);
+    this.succession = new ThreadTaskAgentSuccession(parsed);
+    this.cancellation = new StoredTaskCancellation(parsed);
     this.threads = parsed.threads;
     this.tasks = parsed.tasks;
     this.announcements = parsed.announcements;
@@ -153,14 +161,17 @@ export class OwnedTaskQueue implements TaskQueue {
     threadId: string;
     question: string;
     benchId?: string | undefined;
-    agentId?: string | undefined;
+    agentId?: string | null | undefined;
   }): Promise<Task> {
     const question = taskQuestionSchema.parse(props.question);
     const thread = await this.ownedThread(props);
     const parent = await this.tasks.latestDone(thread.id);
     const { bench, agentId } = await this.routing.route({
       ...props,
-      agentId: props.agentId ?? parent?.agentId ?? null,
+      agentId: await this.succession.forFollowUp({
+        threadId: thread.id,
+        agentId: props.agentId,
+      }),
     });
     const links = await this.tasks.firstLinksForThread(thread.id);
     const now = new Date();
@@ -188,7 +199,7 @@ export class OwnedTaskQueue implements TaskQueue {
     ownerUserId: string;
     taskId: string;
     benchId?: string | undefined;
-    agentId?: string | undefined;
+    agentId?: string | null | undefined;
   }): Promise<Task> {
     const failed = await this.tasks.find(props.ownerUserId, props.taskId);
     if (failed === null) {
@@ -204,9 +215,8 @@ export class OwnedTaskQueue implements TaskQueue {
     });
     const { bench, agentId } = await this.routing.route({
       ownerUserId: props.ownerUserId,
-      agentId: props.agentId ?? failed.agentId,
       benchId: props.benchId,
-      previousBenchId: props.agentId === undefined ? failed.benchId : null,
+      ...this.succession.forRetry({ failed, agentId: props.agentId }),
     });
     const now = new Date();
 
@@ -230,26 +240,7 @@ export class OwnedTaskQueue implements TaskQueue {
   }
 
   async cancel(props: { ownerUserId: string; taskId: string }): Promise<Task> {
-    const task = await this.tasks.find(props.ownerUserId, props.taskId);
-    if (task === null) {
-      throw new TaskNotFoundError({ taskId: props.taskId });
-    }
-
-    const now = new Date();
-    const request = { ownerUserId: props.ownerUserId, taskId: task.id, now };
-    const cancelled = unheldTaskStates.some((state) => state === task.state)
-      ? await this.tasks.cancelQueued(request)
-      : null;
-    if (cancelled !== null) {
-      await this.announcements.announce({ task: cancelled, now });
-      return cancelled;
-    }
-
-    const requested = await this.tasks.requestCancel(request);
-    if (requested === null) {
-      throw new TaskAlreadyEndedError({ taskId: props.taskId });
-    }
-    return requested;
+    return this.cancellation.cancel(props);
   }
 
   async markAnswered(props: {
