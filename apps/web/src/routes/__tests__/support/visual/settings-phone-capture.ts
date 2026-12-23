@@ -6,11 +6,15 @@ import { ScreenShot } from '#support/visual/screen-shot.ts';
 const screens = [
   { name: 'settings-profile', path: '/settings/profile' },
   { name: 'settings-security', path: '/settings/security' },
+  { name: 'settings-claude-tokens', path: '/settings/claude-tokens' },
   { name: 'settings-agents', path: '/settings/agents' },
   { name: 'settings-agent', path: AgentProfileSeed.PATH },
 ];
 
-/** The Profile, Security and agent pages at phone width, scrolled to the top, then back to the desktop viewport. */
+/**
+ * The Profile, Security, Claude tokens and agent pages at phone width, scrolled to the top, then
+ * back to the desktop viewport.
+ */
 export class SettingsPhoneCapture {
   static async capture(props: {
     page: Page;

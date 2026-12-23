@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AgentProfilesStub } from '#support/agent-profiles/agent-profiles-stub.ts';
+import { ClaudeTokensStub } from '#support/agent-profiles/claude-tokens-stub.ts';
 import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
 import { BenchReportsStub } from '#support/benches/bench-reports-stub.ts';
 import { BenchesStub } from '#support/benches/benches-stub.ts';
@@ -14,7 +15,7 @@ const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** A stub whose routes each answer with a status and a JSON body. */
+/** A stub whose routes each answer with a status and a JSON body, or none. */
 interface JsonStub {
   serve(asked: {
     method: string;
@@ -22,14 +23,20 @@ interface JsonStub {
     query: URLSearchParams;
     body: string;
     signedIn: boolean;
-  }): { status: number; body: object };
+  }): { status: number; body: object | null };
 }
 
-/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, and `/api/tasks` is `StubTaskChat` for its one chat and `TasksStub` for the rest, and `/api/agent-profiles` is `AgentProfilesStub`. */
+/**
+ * The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub`
+ * documents its own.
+ */
 export class ApiStubs {
   /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
   readonly serviceAccounts = new ServiceAccountsStub();
   private readonly push = new PushStub();
+  private readonly claudeTokens = new ClaudeTokensStub({
+    addAgents: (agents) => this.agentProfiles.add(agents),
+  });
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
@@ -56,6 +63,7 @@ export class ApiStubs {
 
   reset(): void {
     this.push.reset();
+    this.claudeTokens.reset();
     this.benches.reset();
     this.benchReports.reset();
     this.githubFollows.reset();
@@ -81,6 +89,9 @@ export class ApiStubs {
     }
     if (GithubProjectFollowsStub.handles(pathname)) {
       return this.serveJson({ ...props, stub: this.githubFollows });
+    }
+    if (ClaudeTokensStub.handles(pathname)) {
+      return this.serveJson({ ...props, stub: this.claudeTokens });
     }
     if (AgentProfilesStub.handles(pathname)) {
       return this.serveJson({ ...props, stub: this.agentProfiles });
