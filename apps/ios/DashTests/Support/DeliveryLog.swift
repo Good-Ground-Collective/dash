@@ -6,6 +6,7 @@ nonisolated final class DeliveryLog: Sendable {
     struct Entry: Equatable, Sendable {
         let title: String
         let attachments: [String]
+        var category = ""
     }
 
     private let recorded = Mutex<[Entry]>([])
@@ -16,7 +17,11 @@ nonisolated final class DeliveryLog: Sendable {
     }
 
     func record(_ content: UNNotificationContent) {
-        let entry = Entry(title: content.title, attachments: content.attachments.map(\.identifier))
+        let entry = Entry(
+            title: content.title,
+            attachments: content.attachments.map(\.identifier),
+            category: content.categoryIdentifier
+        )
         recorded.withLock { $0.append(entry) }
         arrivals.continuation.yield()
     }

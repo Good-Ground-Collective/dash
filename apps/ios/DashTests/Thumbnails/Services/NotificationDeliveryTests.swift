@@ -38,6 +38,23 @@ nonisolated struct NotificationDeliveryTests {
         #expect(log.entries == [DeliveryLog.Entry(title: "Pick a chart", attachments: ["thumbnail"])])
     }
 
+    @Test func deliversWithItsOwnCategoryAndTheThumbnail() async {
+        let server = StubServer { _ in .thumbnail }
+
+        makeDelivery().deliver(withThumbnailAt: url, using: makeDownload(from: server)) { "QSS.1" }
+        await log.waitForDelivery()
+
+        let expected = DeliveryLog.Entry(title: "Pick a chart", attachments: ["thumbnail"], category: "QSS.1")
+        #expect(log.entries == [expected])
+    }
+
+    @Test func deliversWithItsOwnCategoryWithoutAThumbnail() async {
+        makeDelivery().deliver(withThumbnailAt: nil, using: nil) { "QSS.1" }
+        await log.waitForDelivery()
+
+        #expect(log.entries == [DeliveryLog.Entry(title: "Pick a chart", attachments: [], category: "QSS.1")])
+    }
+
     @Test func deliversTheOriginalWhenTheDownloadFails() async {
         let server = StubServer { _ in .json("{}", status: 500) }
 
