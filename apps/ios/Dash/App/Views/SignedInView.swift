@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Home and Settings. The inbox is read again each time the app comes to the foreground and, while it is
+/// Home, Objectives and Settings. The inbox is read again each time the app comes to the foreground and, while it is
 /// there, when a notification arrives or one is answered from the notification. Each of those three reads,
 /// when it succeeds, also clears the notifications the list no longer backs and updates the badge. A
-/// tapped notification opens its item.
+/// tapped notification opens its item on the inbox's tab.
 struct SignedInView: View {
     let client: DashClient
     let router: NotificationRouter
@@ -12,6 +12,8 @@ struct SignedInView: View {
     let signOut: () async -> Void
 
     @State private var inbox: InboxModel
+    @State private var objectives: ObjectivesStore
+    @State private var tab = SignedInTab.needsYou
     @State private var path: [NeedsYouItem] = []
     @State private var showsSettings = false
     @Environment(\.scenePhase) private var scenePhase
@@ -29,6 +31,12 @@ struct SignedInView: View {
         self.notificationReconciler = notificationReconciler
         self.signOut = signOut
         _inbox = State(initialValue: InboxModel(client: client))
+        _objectives = State(initialValue: ObjectivesStore(client: client))
+    }
+
+    private enum SignedInTab {
+        case needsYou
+        case objectives
     }
 
     /// What makes the inbox worth reading again.
@@ -38,18 +46,27 @@ struct SignedInView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            HomeView(inbox: inbox)
-                .toolbar {
-                    Button("Settings", systemImage: "gearshape") {
-                        showsSettings = true
-                    }
+        TabView(selection: $tab) {
+            Tab("Needs you", systemImage: "tray", value: SignedInTab.needsYou) {
+                NavigationStack(path: $path) {
+                    HomeView(inbox: inbox)
+                        .toolbar {
+                            Button("Settings", systemImage: "gearshape") {
+                                showsSettings = true
+                            }
+                        }
+                        .sheet(isPresented: $showsSettings) {
+                            NavigationStack {
+                                SettingsView(signOut: signOut)
+                            }
+                        }
                 }
-                .sheet(isPresented: $showsSettings) {
-                    NavigationStack {
-                        SettingsView(signOut: signOut)
-                    }
+            }
+            Tab("Objectives", systemImage: "target", value: SignedInTab.objectives) {
+                NavigationStack {
+                    ObjectivesScreen(store: objectives, client: client)
                 }
+            }
         }
         .task {
             await pushRegistration.start()
@@ -62,6 +79,7 @@ struct SignedInView: View {
         .task(id: router.openRequest) {
             guard let request = router.openRequest else { return }
             showsSettings = false
+            tab = .needsYou
             guard let destination = await inbox.refreshedPath(to: request.itemId) else { return }
             path = destination
             router.finish(request)

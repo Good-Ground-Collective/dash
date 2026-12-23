@@ -1,0 +1,210 @@
+{
+  "mission": {
+    "harness": "claude-code",
+    "receivedAt": "2026-11-26T12:00:00.000Z",
+    "reportedAt": "2026-11-26T11:59:00.000Z",
+    "repository": "example/widgets",
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "status": {
+      "awaitingHuman": [
+        {
+          "action": "human",
+          "excludedBy": null,
+          "pr": {
+            "baseRefName": "main",
+            "headSha": "814f0c2a9",
+            "isDraft": false,
+            "number": 814,
+            "state": "open",
+            "url": "https://github.com/example/widgets/pull/814"
+          },
+          "reasons": [
+            {
+              "code": "unresolved-threads",
+              "detail": "Why ticket 739 is here."
+            }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "739",
+            "repository": "example/widgets",
+            "status": "in-review",
+            "title": "Ticket 739"
+          },
+          "wave": 0
+        }
+      ],
+      "blocked": [
+        {
+          "action": "none",
+          "excludedBy": null,
+          "pr": null,
+          "reasons": [
+            {
+              "code": "waiting-on-blocker",
+              "detail": "Why ticket 740 is here."
+            }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "740",
+            "repository": "example/widgets",
+            "status": "todo",
+            "title": "Ticket 740"
+          },
+          "wave": 1
+        }
+      ],
+      "complete": false,
+      "counts": {
+        "awaitingHuman": 1,
+        "blocked": 1,
+        "done": 1,
+        "inFlight": 1,
+        "mergeable": 1,
+        "startable": 2
+      },
+      "crossEpicEdges": [],
+      "cycles": [],
+      "done": [
+        {
+          "action": "none",
+          "excludedBy": null,
+          "pr": {
+            "baseRefName": "main",
+            "headSha": "811f0c2a9",
+            "isDraft": false,
+            "number": 811,
+            "state": "merged",
+            "url": "https://github.com/example/widgets/pull/811"
+          },
+          "reasons": [
+            { "code": "ticket-done", "detail": "Why ticket 734 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "734",
+            "repository": "example/widgets",
+            "status": "done",
+            "title": "Ticket 734"
+          },
+          "wave": 0
+        }
+      ],
+      "epicInFlight": "662",
+      "inFlight": [
+        {
+          "action": "wait",
+          "excludedBy": null,
+          "pr": {
+            "baseRefName": "main",
+            "headSha": "812f0c2a9",
+            "isDraft": true,
+            "number": 812,
+            "state": "open",
+            "url": "https://github.com/example/widgets/pull/812"
+          },
+          "reasons": [
+            { "code": "checks-pending", "detail": "Why ticket 737 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "737",
+            "repository": "example/widgets",
+            "status": "in-progress",
+            "title": "Ticket 737"
+          },
+          "wave": 0
+        }
+      ],
+      "mergeable": [
+        {
+          "action": "merge",
+          "excludedBy": null,
+          "pr": {
+            "baseRefName": "main",
+            "headSha": "813f0c2a9",
+            "isDraft": false,
+            "number": 813,
+            "state": "open",
+            "url": "https://github.com/example/widgets/pull/813"
+          },
+          "reasons": [
+            { "code": "policy-ready", "detail": "Why ticket 738 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "738",
+            "repository": "example/widgets",
+            "status": "in-review",
+            "title": "Ticket 738"
+          },
+          "wave": 0
+        }
+      ],
+      "next": ["merge", "start"],
+      "run": {
+        "goAhead": {
+          "baseBranch": "main",
+          "bases": {
+            "example/gadgets": "release/1.x",
+            "example/widgets": "main"
+          },
+          "givenAt": "2026-11-26T09:30:00Z",
+          "subset": null,
+          "trustedLogins": ["review-bot[bot]"]
+        },
+        "settled": []
+      },
+      "scope": {
+        "id": "662",
+        "kind": "epic",
+        "title": "Mission status reports"
+      },
+      "startable": [
+        {
+          "action": "start",
+          "excludedBy": null,
+          "pr": null,
+          "reasons": [
+            { "code": "ready-to-start", "detail": "Why ticket 735 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "735",
+            "repository": "example/widgets",
+            "status": "todo",
+            "title": "Ticket 735"
+          },
+          "wave": 0
+        },
+        {
+          "action": "none",
+          "excludedBy": "subset",
+          "pr": null,
+          "reasons": [
+            { "code": "ready-to-start", "detail": "Why ticket 736 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "736",
+            "repository": "example/widgets",
+            "status": "todo",
+            "title": "Ticket 736"
+          },
+          "wave": 0
+        }
+      ],
+      "v": 1,
+      "warnings": []
+    },
+    "stop": null
+  }
+}

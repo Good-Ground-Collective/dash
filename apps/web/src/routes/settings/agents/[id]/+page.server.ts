@@ -28,6 +28,8 @@ export const actions = {
   save: agentProfilesAction.save,
   persona: agentProfilesAction.persona,
   plugin: agentProfilesAction.plugin,
+  lendToken: agentProfilesAction.lendToken,
+  pinToken: agentProfilesAction.pinToken,
   bench: agentProfilesAction.bench,
   defaultBench: agentProfilesAction.defaultBench,
   archive: agentProfilesAction.archive,

@@ -57,13 +57,14 @@ const assignmentSchema = z.object({
 
 /**
  * Mission Control's `/api/agent-profiles` routes for the e2e tests' one person, in memory. It
- * starts empty. Ids count up from `a0000000-0000-4000-8000-000000000001` after each reset, so a
- * test can name a profile's page. Benches are the person's bench service accounts, by name. A
- * GitHub App is accepted unless its installation id is `403`, and `POST :id/break-github-app`,
- * which only the stub has, marks it broken.
+ * starts empty. Created ids count up from `a0000000-0000-4000-8000-000000000001` after each reset,
+ * whatever `add` put in, so a test can name a profile's page. Benches are the person's bench
+ * service accounts, by name. A GitHub App is accepted unless its installation id is `403`, and
+ * `POST :id/break-github-app`, which only the stub has, marks it broken.
  */
 export class AgentProfilesStub {
   private profiles: StubProfile[] = [];
+  private created = 0;
   private readonly benchName: (benchId: string) => string | null;
 
   constructor(props: { benchName: (benchId: string) => string | null }) {
@@ -72,6 +73,27 @@ export class AgentProfilesStub {
 
   reset(): void {
     this.profiles = [];
+    this.created = 0;
+  }
+
+  /**
+   * Adds bare agents with the given ids, as another stub's scenario needs them, skipping ids
+   * already held.
+   */
+  add(agents: { id: string; name: string }[]): void {
+    for (const { id, name } of agents) {
+      if (this.profiles.some((profile) => profile.id === id)) continue;
+      this.profiles.push({
+        id,
+        name,
+        persona: '',
+        personaEnabled: true,
+        plugins: [],
+        benches: [],
+        githubApp: null,
+        archivedAt: null,
+      });
+    }
   }
 
   serve(props: {
@@ -127,7 +149,8 @@ export class AgentProfilesStub {
     if (this.taken({ name: parsed.data.name })) {
       return this.refuse(409, 'AGENT_PROFILE_NAME_TAKEN');
     }
-    const serial = String(this.profiles.length + 1).padStart(12, '0');
+    this.created += 1;
+    const serial = String(this.created).padStart(12, '0');
     const profile: StubProfile = {
       id: `a0000000-0000-4000-8000-${serial}`,
       ...parsed.data,

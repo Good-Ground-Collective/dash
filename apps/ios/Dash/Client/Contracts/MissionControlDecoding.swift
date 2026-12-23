@@ -3,11 +3,11 @@ import Foundation
 extension JSONDecoder {
     /// A decoder for Mission Control's JSON, whose timestamps are ISO-8601
     /// with an offset, with or without fractional seconds.
-    nonisolated static var needsYou: JSONDecoder {
+    nonisolated static var missionControl: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let text = try decoder.singleValueContainer().decode(String.self)
-            if let date = NeedsYouTimestamp.date(from: text) {
+            if let date = MissionControlTimestamp.date(from: text) {
                 return date
             }
             throw DecodingError.dataCorrupted(
@@ -22,7 +22,7 @@ extension JSONDecoder {
 }
 
 /// Reads the two spellings of an ISO-8601 instant Mission Control sends.
-nonisolated enum NeedsYouTimestamp {
+nonisolated enum MissionControlTimestamp {
     private static let withFraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
     private static let withoutFraction = Date.ISO8601FormatStyle()
 

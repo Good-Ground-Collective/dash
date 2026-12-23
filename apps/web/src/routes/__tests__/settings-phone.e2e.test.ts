@@ -18,6 +18,7 @@ const headings = {
   '/settings/benches': 'Benches',
   '/settings/tasks': 'Tasks',
   '/settings/summaries': 'Session summaries',
+  '/settings/claude-tokens': 'Claude tokens',
   '/settings/filtered-mentions': 'Filtered mentions',
   '/settings/needs-you-diagnostics': 'Needs you diagnostics',
   '/settings/briefings': 'Briefing spend',

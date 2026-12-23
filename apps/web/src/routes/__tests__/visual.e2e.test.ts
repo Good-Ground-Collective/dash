@@ -31,6 +31,7 @@ const screens = [
   { name: 'settings-github', path: '/settings/github' },
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },
+  { name: 'settings-claude-tokens', path: '/settings/claude-tokens' },
   { name: 'service-accounts', path: '/settings/service-accounts' },
   { name: 'settings-agents', path: '/settings/agents' },
   { name: 'settings-agent', path: AgentProfileSeed.PATH },
@@ -113,7 +114,7 @@ class Screens {
     await page.setViewportSize(desktop);
   }
 
-  /** The watched checks pass, then the Profile, Security and agent pages at phone width. */
+  /** The watched checks pass, then the Profile, Security, Claude tokens and agent pages at phone width. */
   static async capturePhonePasses(props: {
     page: Page;
     suffix: string;
@@ -184,17 +185,16 @@ for (const theme of themes) {
       await page.request.post(`${missionControl}/api/auth/__stub/reset`);
       await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
       await Screens.seedAccounts(page);
-      for (const stub of ['scenario?name=linked', 'feed?name=populated']) {
-        await page.request.post(
-          `${missionControl}/integrations/github/__stub/${stub}`,
-        );
+      for (const stub of [
+        '/integrations/github/__stub/scenario?name=linked',
+        '/integrations/github/__stub/feed?name=populated',
+        '/objectives/__stub/scenario?name=populated',
+        '/briefing/__stub/scenario?name=ready',
+        '/api/claude-tokens/__stub/scenario?name=lent',
+        `/api/claude-tokens/__stub/scenario?name=readings&agentProfileId=${AgentProfileSeed.ID}&pinned=bb80`,
+      ]) {
+        await page.request.post(`${missionControl}${stub}`);
       }
-      await page.request.post(
-        `${missionControl}/objectives/__stub/scenario?name=populated`,
-      );
-      await page.request.post(
-        `${missionControl}/briefing/__stub/scenario?name=ready`,
-      );
       await page.request.post(`${missionControl}/api/auth/appearance/update`, {
         data: { theme, mode },
       });

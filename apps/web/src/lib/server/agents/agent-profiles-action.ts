@@ -15,10 +15,18 @@ import {
   type AgentProfilesClient,
   HttpAgentProfiles,
 } from '#lib/api/agent-profiles/agent-profiles.ts';
+import { claudeTokensUnavailableCode } from '#lib/api/claude-tokens/claude-token-contracts.ts';
+import {
+  type ClaudeTokens,
+  HttpClaudeTokens,
+} from '#lib/api/claude-tokens/claude-tokens.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { AgentProfileBenchEdits } from '#lib/agent-profiles/agent-profile-bench-edits.ts';
 import { AgentProfileForms } from '#lib/agent-profiles/agent-profile-forms.ts';
+import { AgentProfileView } from '#lib/agent-profiles/agent-profile-view.ts';
+import { AgentTokenLoanEdits } from '#lib/agent-profiles/agent-token-loan-edits.ts';
+import { BrokenTokenPinError } from '#lib/agent-profiles/broken-token-pin-error.ts';
 
 export const agentProfilesActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -36,7 +44,13 @@ export type AgentProfileActionEvent = AgentProfilesActionEvent & {
 
 /** The part of the agent pages a form belongs to, so its refusal shows there. */
 export type AgentProfileSection =
-  'create' | 'details' | 'persona' | 'plugins' | 'benches' | 'archive';
+  | 'create'
+  | 'details'
+  | 'persona'
+  | 'plugins'
+  | 'tokens'
+  | 'benches'
+  | 'archive';
 
 /** What a form action answers: which part it was for, and why it didn't go through, or `null`. */
 export interface AgentProfileResult {
@@ -51,6 +65,8 @@ const refusals = new Map<string, string>([
   ['AGENT_PROFILE_NAME_TAKEN', 'You already have an agent with that name.'],
   ['BENCH_NOT_FOUND', 'That bench is gone, or isn’t yours.'],
   ['DEFAULT_BENCH_REQUIRED', 'An agent’s benches need a default among them.'],
+  ['CLAUDE_TOKEN_NOT_FOUND', 'That token is gone, or isn’t yours.'],
+  [claudeTokensUnavailableCode, 'Claude tokens are unavailable.'],
 ]);
 
 const unsaved = 'Dash can’t save that.';
@@ -62,6 +78,7 @@ const invalidChanges = {
   details: textLimits,
   persona: unsaved,
   plugins: `${unsaved} An agent takes at most ${agentProfilePluginLimit} plugins.`,
+  tokens: unsaved,
   benches: unsaved,
   archive: unsaved,
 } satisfies Record<AgentProfileSection, string>;
@@ -75,6 +92,10 @@ export interface AgentProfilesAction {
   readonly save: (event: AgentProfileActionEvent) => Promise<Reply>;
   readonly persona: (event: AgentProfileActionEvent) => Promise<Reply>;
   readonly plugin: (event: AgentProfileActionEvent) => Promise<Reply>;
+  /** Lends a token to the agent or takes it back. */
+  readonly lendToken: (event: AgentProfileActionEvent) => Promise<Reply>;
+  /** Pins a token, lending it if needed, or unpins it. A broken token can't be pinned. */
+  readonly pinToken: (event: AgentProfileActionEvent) => Promise<Reply>;
   readonly bench: (event: AgentProfileActionEvent) => Promise<Reply>;
   readonly defaultBench: (event: AgentProfileActionEvent) => Promise<Reply>;
   readonly archive: (event: AgentProfileActionEvent) => Promise<Reply>;
@@ -147,6 +168,58 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
     });
   };
 
+  readonly lendToken = async (
+    event: AgentProfileActionEvent,
+  ): Promise<Reply> => {
+    const form = AgentProfileForms.lendToken(await event.request.formData());
+    if (form === null) return this.unreadableForm('tokens');
+
+    const client = this.claudeTokens(event);
+    return this.apply({
+      section: 'tokens',
+      change: async () => {
+        const tokens = AgentProfileView.tokenChoices({
+          profileId: event.params.id,
+          tokens: await client.listTokens(),
+        });
+        await client.replaceLoans({
+          agentProfileId: event.params.id,
+          loans: AgentTokenLoanEdits.lend({
+            tokens,
+            claudeTokenId: form.claudeTokenId,
+            lent: form.lent,
+          }),
+        });
+      },
+    });
+  };
+
+  readonly pinToken = async (
+    event: AgentProfileActionEvent,
+  ): Promise<Reply> => {
+    const form = AgentProfileForms.pinToken(await event.request.formData());
+    if (form === null) return this.unreadableForm('tokens');
+
+    const client = this.claudeTokens(event);
+    return this.apply({
+      section: 'tokens',
+      change: async () => {
+        const tokens = AgentProfileView.tokenChoices({
+          profileId: event.params.id,
+          tokens: await client.listTokens(),
+        });
+        await client.replaceLoans({
+          agentProfileId: event.params.id,
+          loans: AgentTokenLoanEdits.pin({
+            tokens,
+            claudeTokenId: form.claudeTokenId,
+            pinned: form.pinned,
+          }),
+        });
+      },
+    });
+  };
+
   readonly bench = async (event: AgentProfileActionEvent): Promise<Reply> => {
     const form = AgentProfileForms.bench(await event.request.formData());
     if (form === null) return this.unreadableForm('benches');
@@ -211,9 +284,16 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
     });
   }
 
+  private claudeTokens(event: AgentProfilesActionEvent): ClaudeTokens {
+    return new HttpClaudeTokens({
+      baseUrl: this.apiBaseUrl,
+      fetch: event.fetch,
+    });
+  }
+
   private async apply(props: {
     section: AgentProfileSection;
-    change: () => Promise<AgentProfile>;
+    change: () => Promise<AgentProfile | void>;
   }): Promise<Reply> {
     try {
       await props.change();
@@ -231,6 +311,14 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
     error: unknown;
     section: AgentProfileSection;
   }): Reply {
+    if (props.error instanceof BrokenTokenPinError) {
+      return fail(409, {
+        agent: {
+          section: props.section,
+          message: 'A broken token can’t be pinned.',
+        },
+      });
+    }
     const refused =
       props.error instanceof MissionControlError ? props.error : null;
 

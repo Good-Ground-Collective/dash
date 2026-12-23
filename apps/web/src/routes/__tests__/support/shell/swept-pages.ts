@@ -44,6 +44,10 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
     (section) => section.getByText('One-line summaries are on.'),
   ],
   [
+    '/settings/claude-tokens',
+    (section) => section.getByText('Night shift laptop'),
+  ],
+  [
     '/settings/filtered-mentions',
     (section) => section.getByText('Could you review the cart change'),
   ],

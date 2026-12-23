@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AgentClaudeTokensSection from '#lib/agent-profiles-ui/AgentClaudeTokensSection.svelte';
   import AgentDetails from '#lib/agent-profiles-ui/AgentDetails.svelte';
   import AgentPanel from '#lib/agent-profiles-ui/AgentPanel.svelte';
   import ArchiveAgent from '#lib/agent-profiles-ui/ArchiveAgent.svelte';
@@ -10,6 +11,8 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+
+  let timeZone = $derived(data.viewer?.timeZone ?? 'UTC');
 
   const refusal = (section: AgentProfileSection): string | null =>
     form?.agent?.section === section ? form.agent.message : null;
@@ -24,7 +27,7 @@
     <p class="muted">Mission Control didn’t send this agent.</p>
   </AgentPanel>
 {:else}
-  {@const { profile, plugins, benches } = data.agent}
+  {@const { profile, plugins, tokens, benches } = data.agent}
   <SettingsPageTitle title={profile.name} />
 
   {#key profile.id}
@@ -34,6 +37,7 @@
       saved={form?.agent?.section === 'details' && form.agent.message === null}
     />
     <PluginToggles {plugins} message={refusal('plugins')} />
+    <AgentClaudeTokensSection {tokens} {timeZone} message={refusal('tokens')} />
     <BenchAssignments {benches} message={refusal('benches')} />
     <IdentitySection app={profile.githubApp} result={form?.identity ?? null} />
     <ArchiveAgent {profile} message={refusal('archive')} />

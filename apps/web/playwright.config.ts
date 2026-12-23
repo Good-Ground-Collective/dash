@@ -108,6 +108,7 @@ export default defineConfig({
         '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
         '**/bench-settings.e2e.test.ts',
+        '**/claude-token-settings.e2e.test.ts',
         '**/github-ci.e2e.test.ts',
         '**/github-ci-failures.e2e.test.ts',
         '**/notifications.e2e.test.ts',
@@ -144,6 +145,7 @@ export default defineConfig({
         '**/shell-sidebar{,-collapsed}.e2e.test.ts',
         '**/shell-width-sweep.e2e.test.ts',
         '**/agent-settings.e2e.test.ts',
+        '**/agent-claude-tokens.e2e.test.ts',
         '**/agent-identity.e2e.test.ts',
       ],
       use: {

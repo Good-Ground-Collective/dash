@@ -1,0 +1,82 @@
+{
+  "connection": {
+    "accountLogin": "acme",
+    "droppedKeys": [],
+    "id": "10000000-0000-4000-8000-000000000001",
+    "lastError": "The tracker answered 401. Dash tries again at the next sync.",
+    "lastSyncedAt": "2026-11-26T12:00:00.000Z",
+    "provider": "github",
+    "site": null,
+    "truncated": false
+  },
+  "objective": {
+    "connectionId": "10000000-0000-4000-8000-000000000001",
+    "dueAfterInitiative": true,
+    "dueDate": { "source": "tracker", "value": "2027-01-15" },
+    "hints": [],
+    "id": "E1",
+    "lastActivityAt": "2026-11-25T09:00:00.000Z",
+    "latestUpdate": {
+      "actor": "grace",
+      "kind": "commented",
+      "occurredAt": "2026-11-25T08:00:00.000Z",
+      "ticket": { "id": "T2", "title": "Ticket T2" },
+      "url": "https://github.com/acme/app/issues/T2#comment"
+    },
+    "nextTicket": {
+      "id": "T3",
+      "priority": "P1",
+      "title": "Ticket T3",
+      "url": "https://github.com/acme/app/issues/T3"
+    },
+    "priority": { "source": "tracker", "value": "P2" },
+    "progress": {
+      "doing": 0,
+      "done": 1,
+      "review": 0,
+      "source": "tracker",
+      "total": 3
+    },
+    "provider": "github",
+    "status": "active",
+    "tasks": {
+      "items": [
+        {
+          "assignees": ["grace"],
+          "id": "T2",
+          "stage": "todo",
+          "state": "open",
+          "statusName": "To do",
+          "title": "Ticket T2",
+          "url": "https://github.com/acme/app/issues/T2"
+        },
+        {
+          "assignees": [],
+          "id": "T3",
+          "stage": "todo",
+          "state": "open",
+          "statusName": "To do",
+          "title": "Ticket T3",
+          "url": "https://github.com/acme/app/issues/T3"
+        },
+        {
+          "assignees": [],
+          "id": "T1",
+          "stage": "done",
+          "state": "closed",
+          "statusName": "Done",
+          "title": "Ticket T1",
+          "url": "https://github.com/acme/app/issues/T1"
+        }
+      ],
+      "total": 3,
+      "urls": [
+        "https://github.com/acme/app/issues/T1",
+        "https://github.com/acme/app/issues/T2",
+        "https://github.com/acme/app/issues/T3"
+      ]
+    },
+    "title": "Epic E1",
+    "url": "https://github.com/acme/app/issues/E1"
+  }
+}

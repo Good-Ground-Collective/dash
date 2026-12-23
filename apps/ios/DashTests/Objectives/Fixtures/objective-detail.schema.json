@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "anyOf": [{ "maxLength": 20000, "type": "string" }, { "type": "null" }],
+      "description": "Markdown, or null when the tracker has none."
+    },
+    "engineer": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "avatarUrl": {
+              "anyOf": [
+                { "format": "uri", "type": "string" },
+                { "type": "null" }
+              ],
+              "description": "Null when the tracker has no avatar."
+            },
+            "inherited": {
+              "description": "True only when a Jira epic took its idea’s Engineer because its own was empty.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The engineer’s display name.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "source": {
+              "description": "Where the tracker found the engineer: the Jira epic’s own Engineer field, the Jira idea’s, or a GitHub assignee.",
+              "enum": ["jira-epic", "jira-idea", "github-assignee"],
+              "type": "string"
+            }
+          },
+          "required": ["name", "avatarUrl", "source", "inherited"],
+          "type": "object"
+        },
+        { "type": "null" }
+      ],
+      "description": "Null when the tracker names no Engineer."
+    }
+  },
+  "required": ["description", "engineer"],
+  "type": "object"
+}
