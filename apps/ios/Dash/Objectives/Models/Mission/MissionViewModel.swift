@@ -69,21 +69,19 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
         let items = items(in: status)
 
         return status.next.compactMap { raw in
-            guard let action = MissionAction(rawValue: raw), let verb = action.verb else {
+            guard let action = MissionAction(rawValue: raw), let listing = action.listing else {
                 return nil
             }
-            let steps = items.filter { $0.action == raw }.compactMap { item in
+            let steps = items.filter { $0.action == raw }.map { item in
                 let target =
                     if action == .merge, let pr = item.pr {
                         references.pullRequest(pr.number)
                     } else {
                         references.ticket(item.ticket.id)
                     }
-                return action.step(target).map { text in
-                    MissionNextAction.Step(id: item.ticket.id, text: text, title: item.ticket.title)
-                }
+                return MissionNextAction.Step(id: item.ticket.id, text: listing.step(target), title: item.ticket.title)
             }
-            return MissionNextAction(action: action, label: verb, steps: steps)
+            return MissionNextAction(action: action, label: listing.verb, steps: steps)
         }
     }
 

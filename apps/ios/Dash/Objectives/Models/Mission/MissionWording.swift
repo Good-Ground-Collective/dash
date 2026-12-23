@@ -46,13 +46,13 @@ nonisolated enum MissionWording {
     /// A reason a ticket waits on the reader, in the words that say what to do. A usage limit adds its detail,
     /// which flight-rules writes as `resets <time>`.
     static func waitingReason(_ reason: MissionReason) -> String {
-        let word =
-            reason.code == "verdict-not-approved"
-            ? String(localized: "Approve the merge") : Self.reason(reason.code)
         let detail = reason.detail.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard reason.code == "reviewer-usage-limit", !detail.isEmpty else { return word }
-        return String(localized: "\(word), \(detail)")
+        if reason.code == "reviewer-usage-limit", !detail.isEmpty {
+            return String(localized: "Review bot usage limit, \(detail)")
+        }
+        return reason.code == "verdict-not-approved"
+            ? String(localized: "Approve the merge") : Self.reason(reason.code)
     }
 
     /// `Merged`, `Closed` or `Draft` for a pull request that is not plainly open.

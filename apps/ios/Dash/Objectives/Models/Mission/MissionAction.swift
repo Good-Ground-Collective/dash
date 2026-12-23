@@ -26,28 +26,23 @@ nonisolated enum MissionAction: String, Sendable {
         }
     }
 
-    /// The verb it reads as under what the orchestrator does next; nil for an action that is never listed there.
-    var verb: String? {
+    /// How it reads under what the orchestrator does next; nil for an action that is never listed there.
+    var listing: Listing? {
         switch self {
-        case .start: String(localized: "Start")
-        case .merge: String(localized: "Merge")
-        case .remediate: String(localized: "Fix")
-        case .close: String(localized: "Close")
-        case .wait: String(localized: "Wait for")
+        case .start: Listing(verb: String(localized: "Start")) { String(localized: "Start \($0)") }
+        case .merge: Listing(verb: String(localized: "Merge")) { String(localized: "Merge \($0)") }
+        case .remediate: Listing(verb: String(localized: "Fix")) { String(localized: "Fix \($0)") }
+        case .close: Listing(verb: String(localized: "Close")) { String(localized: "Close \($0)") }
+        case .wait: Listing(verb: String(localized: "Wait for")) { String(localized: "Wait for \($0)") }
         case .human: nil
         }
     }
 
-    /// The step as it reads under what the orchestrator does next, such as `Merge #813`; nil for an action that is
-    /// never listed there.
-    func step(_ target: String) -> String? {
-        switch self {
-        case .start: String(localized: "Start \(target)")
-        case .merge: String(localized: "Merge \(target)")
-        case .remediate: String(localized: "Fix \(target)")
-        case .close: String(localized: "Close \(target)")
-        case .wait: String(localized: "Wait for \(target)")
-        case .human: nil
-        }
+    /// The words of a listed action.
+    nonisolated struct Listing: Sendable {
+        /// The verb the action's group is labelled with, such as `Merge`.
+        let verb: String
+        /// The step on one target, such as `Merge #813`.
+        let step: @Sendable (String) -> String
     }
 }
