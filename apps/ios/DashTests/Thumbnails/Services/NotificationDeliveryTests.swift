@@ -55,6 +55,37 @@ nonisolated struct NotificationDeliveryTests {
         #expect(log.entries == [DeliveryLog.Entry(title: "Pick a chart", attachments: [], category: "QSS.1")])
     }
 
+    @Test func keepsThePushedCategoryWhenNoneIsNamed() async {
+        let server = StubServer { _ in .thumbnail }
+        let delivery = makeDelivery()
+
+        delivery.deliver(withThumbnailAt: url, using: makeDownload(from: server)) { nil }
+        await log.waitForDelivery()
+        delivery.deliver()
+
+        #expect(log.entries == [DeliveryLog.Entry(title: "Pick a chart", attachments: ["thumbnail"])])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func deliversTheOriginalOnceWhenTimeRunsOutBeforeTheCategory() async {
+        let gate = StubGate()
+        let delivery = makeDelivery()
+        async let preparation: Void = TaskWitness.waitForTasks {
+            delivery.deliver(withThumbnailAt: nil, using: nil) {
+                await withCheckedContinuation { continuation in
+                    gate.hold { continuation.resume(returning: "QSS.1") }
+                }
+            }
+        }
+        await gate.waitUntilHeld()
+
+        delivery.deliver()
+        delivery.deliver()
+        gate.open()
+        await preparation
+
+        #expect(log.entries == [plain])
+    }
+
     @Test func deliversTheOriginalWhenTheDownloadFails() async {
         let server = StubServer { _ in .json("{}", status: 500) }
 

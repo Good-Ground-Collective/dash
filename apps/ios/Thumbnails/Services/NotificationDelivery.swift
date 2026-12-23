@@ -23,12 +23,13 @@ nonisolated final class NotificationDelivery: Sendable {
         pending = Mutex(Pending(content: content, contentHandler: contentHandler))
     }
 
-    /// Delivers once the category has been named and the thumbnail has been attached or has failed to
-    /// download, or at once when there is neither to wait for. Starts nothing after the first delivery.
+    /// Delivers once `category` has answered and the thumbnail has been attached or has failed to
+    /// download, or at once when there is neither to wait for. A `nil` category leaves the pushed one in
+    /// place. Starts nothing after the first delivery.
     func deliver(
         withThumbnailAt url: URL?,
         using download: ThumbnailDownload?,
-        categorizedBy category: (@Sendable () async -> String)? = nil
+        categorizedBy category: (@Sendable () async -> String?)? = nil
     ) {
         let thumbnail = url.flatMap { url in download.map { (url: url, download: $0) } }
         guard thumbnail != nil || category != nil else {
@@ -37,8 +38,8 @@ nonisolated final class NotificationDelivery: Sendable {
         }
         pending.withLock { pending in
             pending?.preparation = Task {
-                if let category {
-                    categorize(as: await category())
+                if let category, let identifier = await category() {
+                    categorize(as: identifier)
                 }
                 guard let thumbnail else {
                     deliver()

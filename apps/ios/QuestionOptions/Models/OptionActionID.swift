@@ -4,7 +4,7 @@ import Foundation
 /// requires action identifiers to be unique across categories.
 nonisolated struct OptionActionID: Equatable, Sendable {
     let questionId: UUID
-    /// The option's position among the question's options.
+    /// Indexes `AnswerOptions.labels`, and is checked against the labels the push carries on a tap.
     let index: Int
 
     var rawValue: String {

@@ -12,32 +12,42 @@ nonisolated struct QuestionCategoryRegistrar: Sendable {
     /// Waits briefly between looks for the new category.
     let pause: @Sendable () async throws -> Void
 
-    /// Returns the identifier to give the notification.
-    func register(_ options: AnswerOptions) async -> String {
+    private let queue = RegistrationQueue()
+
+    /// Calls on one registrar and its copies take turns. Waits briefly for iOS to store the category, and
+    /// returns `nil` when that wait gives up.
+    func register(_ options: AnswerOptions) async -> String? {
+        await queue.run { await add(options) }
+    }
+
+    private func add(_ options: AnswerOptions) async -> String? {
         let category = QuestionCategory.category(for: options)
-        let addition = QuestionCategoryAddition(
-            of: category,
-            to: await registeredCategories(),
-            history: loadHistory()
-        )
+        write(category, beside: await registeredCategories())
+        return await confirm(category) ? category.identifier : nil
+    }
+
+    private func write(_ category: UNNotificationCategory, beside registered: Set<UNNotificationCategory>) {
+        let addition = QuestionCategoryAddition(of: category, to: registered, history: loadHistory())
         setCategories(addition.categories)
         saveHistory(addition.history)
-        await confirm(category.identifier)
-        return category.identifier
     }
 
     /// Registering returns before iOS has necessarily stored the category, so this looks for it a few
-    /// times before the notification that needs it is delivered.
-    private func confirm(_ identifier: String) async {
+    /// times. A look that misses it adds it again to what was just read, in case a write from elsewhere
+    /// replaced the set.
+    private func confirm(_ category: UNNotificationCategory) async -> Bool {
         for _ in 0..<Self.confirmationAttempts {
-            if await registeredCategories().contains(where: { $0.identifier == identifier }) {
-                return
+            let registered = await registeredCategories()
+            if registered.contains(where: { $0.identifier == category.identifier }) {
+                return true
             }
+            write(category, beside: registered)
             do {
                 try await pause()
             } catch {
-                return
+                return false
             }
         }
+        return false
     }
 }

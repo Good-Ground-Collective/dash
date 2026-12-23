@@ -9,8 +9,8 @@ nonisolated enum NotificationCommand: Equatable, Sendable {
     /// An answer was asked for that cannot be put together, so the person has to give it in the app.
     /// It names the item when the notification did.
     case unsendable(itemId: UUID?)
-    /// An option's button that does not match what the notification carries. Nothing is sent, and the
-    /// person is taken to the question instead.
+    /// An option's button that does not match what the notification carries. Nothing is sent: the
+    /// question is queued to show when the app is next opened, and a notice asks the person to answer there.
     case unmatchedOption(itemId: UUID?)
     case ignore
 

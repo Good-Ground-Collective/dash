@@ -17,19 +17,21 @@ nonisolated struct QuestionCategoryAddition {
     ) {
         let registeredQuestions = Set(registered.map(\.identifier).filter(QuestionCategory.isQuestionCategory))
         let tracked = history.filter(registeredQuestions.contains)
+        let isNew = !registeredQuestions.contains(category.identifier)
         var order = registeredQuestions.subtracting(tracked).sorted() + tracked
-        if !registeredQuestions.contains(category.identifier) {
+        if isNew {
             order.append(category.identifier)
         }
-        let kept = Set(order.suffix(Self.limit))
+        let newest = Array(order.suffix(Self.limit))
+        let kept = Set(newest)
 
         var categories = registered
-        if !registeredQuestions.contains(category.identifier) {
+        if isNew {
             categories.insert(category)
         }
         self.categories = categories.filter {
             !QuestionCategory.isQuestionCategory($0.identifier) || kept.contains($0.identifier)
         }
-        self.history = Array(order.suffix(Self.limit))
+        self.history = newest
     }
 }
