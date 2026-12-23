@@ -1,8 +1,12 @@
 import { and, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 import type {
   TaskClaimProps,
   TaskClaimResult,
@@ -19,13 +23,14 @@ import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskClaimRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
+  claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose'>>(),
 });
 
 /**
  * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
  */
 export interface TaskClaimRepository {
-  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when `agents` is `false`. A `resumable` chat holds no slot. */
+  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when `agents` is `false`. A `resumable` chat holds no slot. An agent task also gets the Claude token for this run, chosen again on every claim, and is refused with `no_claude_token`, still queued, when its agent has none usable. */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
   renew(props: {
@@ -45,8 +50,12 @@ export interface TaskClaimRepository {
 export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   private readonly database: Database;
 
+  private readonly claudeTokens: Pick<ClaudeTokenSelection, 'choose'>;
+
   constructor(props: z.input<typeof drizzleTaskClaimRepositoryPropsSchema>) {
-    this.database = drizzleTaskClaimRepositoryPropsSchema.parse(props).database;
+    const parsed = drizzleTaskClaimRepositoryPropsSchema.parse(props);
+    this.database = parsed.database;
+    this.claudeTokens = parsed.claudeTokens;
   }
 
   async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
@@ -61,7 +70,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       }
 
       const [candidate] = await transaction
-        .select({ id: taskTable.id })
+        .select({ agentId: taskTable.agentProfileId })
         .from(taskTable)
         .where(
           and(
@@ -76,35 +85,11 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         return { kind: 'unavailable' };
       }
 
-      const [held] = await transaction
-        .select({ total: count() })
-        .from(taskTable)
-        .where(
-          and(
-            eq(taskTable.serviceProfileId, props.benchId),
-            inArray(taskTable.state, heldTaskStates),
-          ),
-        );
-      if ((held?.total ?? 0) >= taskLimits.maxRunningPerBench) {
+      if (await this.isFull(transaction, props.benchId)) {
         return { kind: 'bench_full' };
       }
 
-      const [row] = await transaction
-        .update(taskTable)
-        .set({
-          state: 'running',
-          claimId: crypto.randomUUID(),
-          claimedAt: props.now,
-          startedAt: props.now,
-          lastProgressAt: props.now,
-          leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
-        })
-        .where(eq(taskTable.id, props.taskId))
-        .returning();
-      if (row === undefined) {
-        return { kind: 'unavailable' };
-      }
-      return { kind: 'claimed', task: TaskRows.task(row) };
+      return this.startRun(transaction, { ...props, ...candidate });
     });
   }
 
@@ -212,6 +197,58 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         transitioned: true,
       };
     });
+  }
+
+  private async isFull(
+    transaction: Transaction,
+    benchId: string,
+  ): Promise<boolean> {
+    const [held] = await transaction
+      .select({ total: count() })
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.serviceProfileId, benchId),
+          inArray(taskTable.state, heldTaskStates),
+        ),
+      );
+    return (held?.total ?? 0) >= taskLimits.maxRunningPerBench;
+  }
+
+  /** Puts the locked task under a new claim, with a token chosen for it when it runs as an agent. */
+  private async startRun(
+    transaction: Transaction,
+    props: { taskId: string; agentId: string | null; now: Date },
+  ): Promise<TaskClaimResult> {
+    const claudeTokenId =
+      props.agentId === null
+        ? null
+        : await this.claudeTokens.choose({
+            transaction,
+            agentProfileId: props.agentId,
+            now: props.now,
+          });
+    if (props.agentId !== null && claudeTokenId === null) {
+      return { kind: 'no_claude_token' };
+    }
+
+    const [row] = await transaction
+      .update(taskTable)
+      .set({
+        state: 'running',
+        claudeTokenId,
+        claimId: crypto.randomUUID(),
+        claimedAt: props.now,
+        startedAt: props.now,
+        lastProgressAt: props.now,
+        leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
+      })
+      .where(eq(taskTable.id, props.taskId))
+      .returning();
+    if (row === undefined) {
+      return { kind: 'unavailable' };
+    }
+    return { kind: 'claimed', task: TaskRows.task(row) };
   }
 
   private static held(props: { taskId: string; claimId: string }) {

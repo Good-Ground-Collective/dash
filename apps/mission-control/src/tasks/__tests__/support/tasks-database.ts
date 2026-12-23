@@ -6,6 +6,8 @@ import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { DatabaseTaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/database-task-claude-tokens.ts';
+import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
@@ -39,6 +41,7 @@ export class TasksDatabase implements TaskWorld {
   readonly chatMessages: DrizzleTaskChatMessageRepository;
   readonly images: DrizzleTaskImageRepository;
   readonly benchSettings: DrizzleTaskBenchSettingsRepository;
+  readonly claudeTokens: TaskClaudeTokens;
 
   private constructor(props: z.input<typeof tasksDatabasePropsSchema>) {
     const parsed = tasksDatabasePropsSchema.parse(props);
@@ -49,7 +52,13 @@ export class TasksDatabase implements TaskWorld {
     this.threads = new DrizzleResearchThreadRepository({
       database: this.database,
     });
-    this.tasks = new DrizzleTaskRepository({ database: this.database });
+    this.claudeTokens = new TaskClaudeTokens({
+      store: new DatabaseTaskClaudeTokens({ database: this.database }),
+    });
+    this.tasks = new DrizzleTaskRepository({
+      database: this.database,
+      claudeTokens: this.claudeTokens.selection,
+    });
     this.chatTasks = new DrizzleChatTaskRepository({
       database: this.database,
     });

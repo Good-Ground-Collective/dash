@@ -51,6 +51,7 @@ export class BenchTaskRoutesWiring {
         messages: world.chatMessages,
         chatTasks: world.chatTasks,
         capabilities: chat.capabilities,
+        ...world.claudeTokens.queueServices,
       }),
     });
     this.chatRoutes = new BenchTaskChatRoutes({

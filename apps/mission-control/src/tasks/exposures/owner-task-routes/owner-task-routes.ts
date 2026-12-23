@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import { ObjectiveTaskRoutes } from '#src/tasks/exposures/objective-task-routes/objective-task-routes.ts';
@@ -27,6 +28,7 @@ const ownerTaskRoutesPropsSchema = z.object({
   images: z.custom<OwnedTaskImages>(),
   agents: z.custom<AgentProfileLookup>(),
   capabilities: z.custom<BenchCapabilities>(),
+  tokenWaits: z.custom<ClaudeTokenWaits>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
 });
 
@@ -42,6 +44,7 @@ export class OwnerTaskRoutes {
     const factsLookup = new CombinedTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents: parsed.agents }),
       capabilities: parsed.capabilities,
+      tokenWaits: parsed.tokenWaits,
     });
     this.routes = [
       new TaskThreadRoutes({

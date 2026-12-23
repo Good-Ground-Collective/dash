@@ -138,6 +138,7 @@ describe('AgentTaskRouting over an agent’s assigned benches', () => {
 describe('AgentTaskRouting for a follow-up', () => {
   const asked = async (agentId: string) => {
     services.capableBenches.allowAgents(spareBench);
+    await services.world.claudeTokens.lend({ agentId });
     const task = await AdaWork.create({ agentId });
     const { payload } = await services.benchQueue.claim({
       benchId: spareBench,

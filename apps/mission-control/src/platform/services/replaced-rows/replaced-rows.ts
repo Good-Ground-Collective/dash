@@ -6,11 +6,7 @@ import {
   type PgTable,
 } from 'drizzle-orm/pg-core';
 
-import type { Database } from '#src/platform/services/database/database.ts';
-
-export type Transaction = Parameters<
-  Parameters<Database['orm']['transaction']>[0]
->[0];
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 const bindParameterBudget = 60_000;
 

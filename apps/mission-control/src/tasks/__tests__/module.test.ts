@@ -7,11 +7,13 @@ import {
   expect,
   inject,
   it,
+  vi,
 } from 'vitest';
 
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
+import { ClaimedAgentRun } from '#src/tasks/__tests__/support/claude-tokens/claimed-agent-run.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
@@ -19,6 +21,14 @@ import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 
 const databaseUrl = inject('databaseUrl');
+
+const reading = {
+  status: 'rejected',
+  rateLimitType: 'five_hour',
+  utilization: 1.2,
+  resetsAt: '2026-03-01T15:00:00Z',
+  observedAt: '2026-01-01T12:00:00Z',
+} as const;
 
 describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
   let store: TasksDatabase | undefined;
@@ -50,6 +60,8 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       sessionQuestions,
       store: null,
       agents: { forOwner: async () => null, namesFor: async () => new Map() },
+      tokenSelection: store.claudeTokens.selection,
+      tokenRunReports: store.claudeTokens.runReports,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };
@@ -119,5 +131,109 @@ describe('the live events of the task routes', () => {
           event.audience.userId === harness.otherId(),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('what a bench reports about the Claude token of an agent run', () => {
+  let run: Awaited<ReturnType<typeof ClaimedAgentRun.claimed>>;
+  beforeEach(async () => {
+    run = await ClaimedAgentRun.claimed();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('stores a rate-limit reading from a task.update on the token', async () => {
+    await run.services.benchQueue.update({
+      ...run.ids,
+      state: 'running',
+      rateLimit: reading,
+    });
+
+    await expect(run.token()).resolves.toMatchObject({
+      rateLimitStatus: 'rejected',
+      fiveHourUtilization: 1,
+      fiveHourResetsAt: new Date(reading.resetsAt),
+      observedAt: new Date(reading.observedAt),
+    });
+    expect(run.claudeTokens.announced).toEqual([
+      { userId: taskIds.ada, claudeTokenId: run.claudeTokenId },
+    ]);
+  });
+
+  it('marks the token broken when the run fails with claude_auth_failed', async () => {
+    await run.failed('claude_auth_failed');
+
+    await expect(run.token()).resolves.toMatchObject({
+      brokenAt: expect.any(Date),
+      brokenReason: 'Claude refused the token of this run',
+    });
+    expect(run.claudeTokens.announced).toEqual([
+      { userId: taskIds.ada, claudeTokenId: run.claudeTokenId },
+    ]);
+  });
+
+  it('leaves the token alone when the run fails for another reason', async () => {
+    await run.failed('runner_error');
+
+    await expect(run.token()).resolves.toMatchObject({ brokenAt: null });
+    expect(run.claudeTokens.announced).toEqual([]);
+  });
+
+  it('leaves a value the owner added after the claim', async () => {
+    run.services.clock.advance(1000);
+    await run.claudeTokens.tokens.replaceValue({
+      ownerUserId: taskIds.ada,
+      id: run.claudeTokenId,
+      sealedToken: 'sealed-again',
+      lastFour: 'DDDD',
+    });
+
+    await run.failed('claude_auth_failed');
+
+    await expect(run.token()).resolves.toMatchObject({ brokenAt: null });
+    expect(run.claudeTokens.announced).toEqual([]);
+  });
+});
+
+describe('when the Claude token cannot be written', () => {
+  let run: Awaited<ReturnType<typeof ClaimedAgentRun.claimed>>;
+  beforeEach(async () => {
+    run = await ClaimedAgentRun.claimed();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const unwritable = new Error('the token store is down');
+
+  it('still announces the state a task.update reported', async () => {
+    vi.spyOn(run.claudeTokens.runReports, 'record').mockRejectedValue(
+      unwritable,
+    );
+
+    await expect(
+      run.services.benchQueue.update({
+        ...run.ids,
+        state: 'waiting_on_you',
+        questionId: 'question-1',
+        rateLimit: reading,
+      }),
+    ).rejects.toThrow(unwritable);
+
+    expect(run.services.heard.changes.at(-1)).toMatchObject({
+      state: 'waiting_on_you',
+    });
+  });
+
+  it('still announces the ending of a refused run', async () => {
+    vi.spyOn(run.claudeTokens.runReports, 'markBroken').mockRejectedValue(
+      unwritable,
+    );
+
+    await expect(run.failed('claude_auth_failed')).rejects.toThrow(unwritable);
+
+    expect(run.services.heard.endings).toEqual([
+      { taskId: run.ids.taskId, state: 'failed' },
+    ]);
   });
 });

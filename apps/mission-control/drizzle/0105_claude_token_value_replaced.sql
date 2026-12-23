@@ -1,0 +1,1 @@
+ALTER TABLE "claude_token" ADD COLUMN "value_replaced_at" timestamp with time zone;

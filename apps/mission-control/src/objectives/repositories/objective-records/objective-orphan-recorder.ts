@@ -10,7 +10,7 @@ import {
   objectiveInitiativeTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
-import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /** The orphan bookkeeping of a replace: runs inside its transaction, around the prune. */
 export class ObjectiveOrphanRecorder {

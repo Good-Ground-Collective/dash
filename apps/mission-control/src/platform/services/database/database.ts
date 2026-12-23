@@ -24,6 +24,11 @@ export type DatabaseExecutor = Pick<
   'select' | 'insert' | 'update' | 'delete'
 >;
 
+/** An open database transaction, for work that has to stand or fall with its caller's. */
+export type Transaction = Parameters<
+  Parameters<Database['orm']['transaction']>[0]
+>[0];
+
 export interface Database extends HealthProbe {
   readonly orm: NodePgDatabase;
   close(): Promise<void>;

@@ -228,11 +228,13 @@ describe('LeasedBenchTaskQueue concurrent endings', () => {
 
 describe('LeasedBenchTaskQueue agent tasks', () => {
   it('offers and hands an agent task only to a bench that runs agents', async () => {
+    const agentId = services.agents.add({ ownerUserId: taskIds.ada });
+    await services.world.claudeTokens.lend({ agentId });
     const { task } = await services.queue.create({
       ownerUserId: taskIds.ada,
       question: 'As the researcher?',
       benchId: bench,
-      agentId: services.agents.add({ ownerUserId: taskIds.ada }),
+      agentId,
     });
 
     const before = await services.benchQueue.offers({ benchId: bench });

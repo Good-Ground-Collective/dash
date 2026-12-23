@@ -15,6 +15,7 @@ export class TaskRows {
       benchId: row.serviceProfileId,
       benchName: row.benchName,
       agentId: row.agentProfileId,
+      claudeTokenId: row.claudeTokenId,
       kind: row.kind,
       question: row.question,
       repository: row.repository,

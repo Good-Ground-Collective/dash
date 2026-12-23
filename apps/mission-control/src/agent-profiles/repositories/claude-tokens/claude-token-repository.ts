@@ -1,6 +1,7 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { KeptReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import { ClaudeTokenStoreWriteError } from '#src/agent-profiles/errors.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -42,6 +43,18 @@ export interface ClaudeTokenRepository {
   ): Promise<StoredClaudeToken | null>;
   /** Removes the token and every loan of it. False for no such token. */
   remove(key: ClaudeTokenKey): Promise<boolean>;
+  /** Stores what a run read, unless a reading observed as late or later is held. Answers `null` when nothing changed. */
+  recordReading(props: {
+    id: string;
+    reading: KeptReading;
+  }): Promise<StoredClaudeToken | null>;
+  /** Notes that the token stopped working for a run claimed at `claimedAt`. Answers `null`, changing nothing, for no such token or one whose value was replaced after that claim. */
+  markBroken(props: {
+    id: string;
+    reason: string;
+    at: Date;
+    claimedAt: Date;
+  }): Promise<StoredClaudeToken | null>;
 }
 
 export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
@@ -110,6 +123,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
         lastFour: props.lastFour,
         brokenAt: null,
         brokenReason: null,
+        valueReplacedAt: new Date(),
         updatedAt: sql`now()`,
       })
       .where(this.matching(props))
@@ -123,6 +137,52 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
       .where(this.matching(key))
       .returning({ id: claudeTokenTable.id });
     return removed.length > 0;
+  }
+
+  async recordReading(props: {
+    id: string;
+    reading: KeptReading;
+  }): Promise<StoredClaudeToken | null> {
+    const [row] = await this.database.orm
+      .update(claudeTokenTable)
+      .set(props.reading)
+      .where(
+        and(
+          eq(claudeTokenTable.id, props.id),
+          or(
+            isNull(claudeTokenTable.observedAt),
+            lt(claudeTokenTable.observedAt, props.reading.observedAt),
+          ),
+        ),
+      )
+      .returning();
+    return row ?? null;
+  }
+
+  async markBroken(props: {
+    id: string;
+    reason: string;
+    at: Date;
+    claimedAt: Date;
+  }): Promise<StoredClaudeToken | null> {
+    const [row] = await this.database.orm
+      .update(claudeTokenTable)
+      .set({
+        brokenAt: props.at,
+        brokenReason: props.reason,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(claudeTokenTable.id, props.id),
+          or(
+            isNull(claudeTokenTable.valueReplacedAt),
+            lte(claudeTokenTable.valueReplacedAt, props.claimedAt),
+          ),
+        ),
+      )
+      .returning();
+    return row ?? null;
   }
 
   private matching(key: ClaudeTokenKey) {

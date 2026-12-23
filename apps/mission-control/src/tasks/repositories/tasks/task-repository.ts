@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm';
 import { z } from 'zod';
 
+import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { NewTask, Task, TaskLinks } from '#src/tasks/contracts/task.ts';
 import type {
@@ -44,6 +45,7 @@ import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleTaskRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
+  claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose'>>(),
 });
 
 export interface TaskRepository
@@ -88,8 +90,9 @@ export class DrizzleTaskRepository implements TaskRepository {
   private readonly limits: TaskLimitRepository;
 
   constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
-    this.database = drizzleTaskRepositoryPropsSchema.parse(props).database;
-    this.claims = new DrizzleTaskClaimRepository({ database: this.database });
+    const parsed = drizzleTaskRepositoryPropsSchema.parse(props);
+    this.database = parsed.database;
+    this.claims = new DrizzleTaskClaimRepository(parsed);
     this.limits = new DrizzleTaskLimitRepository({ database: this.database });
   }
 
@@ -207,11 +210,9 @@ export class DrizzleTaskRepository implements TaskRepository {
     return this.claims.claim(props);
   }
 
-  renew(props: {
-    taskId: string;
-    claimId: string;
-    now: Date;
-  }): Promise<TaskLeaseResult> {
+  renew(
+    props: Parameters<TaskClaimRepository['renew']>[0],
+  ): Promise<TaskLeaseResult> {
     return this.claims.renew(props);
   }
 

@@ -12,7 +12,7 @@ import { rateLimitStatuses } from '#src/agent-profiles/contracts/claude-tokens.t
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 
 /**
- * One row per Claude Code token an engineer has added. The value is sealed and bound to the row's id, so the id is chosen before the row is written, and only its last four characters are kept in the clear. The five-hour and rate-limit columns hold the latest reading a run reported.
+ * One row per Claude Code token an engineer has added. The value is sealed and bound to the row's id, so the id is chosen before the row is written, and only its last four characters are kept in the clear. The five-hour and rate-limit columns hold the latest reading a run reported; after a rejection by another limit, the reset column holds that limit's reset.
  */
 export const claudeTokenTable = pgTable(
   'claude_token',
@@ -26,7 +26,10 @@ export const claudeTokenTable = pgTable(
     lastFour: text('last_four').notNull(),
     brokenAt: timestamp('broken_at', { withTimezone: true }),
     brokenReason: text('broken_reason'),
+    /** When the owner last added the token again, or null while it holds its first value. */
+    valueReplacedAt: timestamp('value_replaced_at', { withTimezone: true }),
     fiveHourUtilization: real('five_hour_utilization'),
+    /** When the five-hour window resets, or after a rejection by another limit, when that limit does. */
     fiveHourResetsAt: timestamp('five_hour_resets_at', { withTimezone: true }),
     rateLimitStatus: text('rate_limit_status', {
       enum: rateLimitStatuses,

@@ -49,6 +49,9 @@ class AdaThread {
   /** Runs the task on the spare bench and ends it `outcome`. */
   static async ended(task: Task, outcome: 'done' | 'failed'): Promise<void> {
     services.capableBenches.allowAgents(spareBench);
+    if (task.agentId !== null) {
+      await services.world.claudeTokens.lend({ agentId: task.agentId });
+    }
     const { payload } = await services.benchQueue.claim({
       benchId: spareBench,
       taskId: task.id,

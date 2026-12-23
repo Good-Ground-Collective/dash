@@ -4,7 +4,9 @@ const agentTokenLoanSchema = z.object({
   claudeTokenId: z.uuid(),
   pinned: z
     .boolean()
-    .describe('Whether runs of the agent use this token and no other.'),
+    .describe(
+      'Whether runs of the agent use this token ahead of the others while it is not broken and still opens. While Claude is rejecting it for having reached a limit, another lent token that is not broken and still opens is used instead until the limit resets; with none, the agent’s runs wait until then.',
+    ),
 });
 
 export type AgentTokenLoan = z.infer<typeof agentTokenLoanSchema>;

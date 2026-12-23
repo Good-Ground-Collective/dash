@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
-import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /** The Jira bookkeeping of a replace: runs inside its transaction. */
 export class JiraSiteCheckRecorder {

@@ -8,6 +8,18 @@ import { AgentProfileRoutes } from '#src/agent-profiles/exposures/agent-profile-
 import { AgentTokenLoanRoutes } from '#src/agent-profiles/exposures/agent-token-loan-routes/agent-token-loan-routes.ts';
 import { ClaudeTokenRoutes } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-routes.ts';
 import {
+  type ClaudeTokenRunReports,
+  StoredClaudeTokenRunReports,
+} from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
+import {
+  type ClaudeTokenSelection,
+  LentClaudeTokenSelection,
+} from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import {
+  type LentClaudeTokenRepository,
+  DrizzleLentClaudeTokenRepository,
+} from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
+import {
   type AgentGithubAppRepository,
   DrizzleAgentGithubAppRepository,
 } from '#src/agent-profiles/repositories/agent-github-apps/agent-github-app-repository.ts';
@@ -60,6 +72,7 @@ const agentProfilesModulePropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   tokens: z.custom<ClaudeTokenRepository>(),
   loans: z.custom<ClaudeTokenLoanRepository>(),
+  lent: z.custom<LentClaudeTokenRepository>(),
   claudeTokenCipher: z.custom<TokenCipher>().nullable(),
   githubApps: z.custom<AgentGithubAppRepository>(),
   appKeys: z
@@ -84,6 +97,10 @@ export class AgentProfilesModule implements HttpModule {
   readonly installationTokens: AgentInstallationTokens;
   /** Not served over HTTP here: tasks read the agent they run as through this. */
   readonly lookup: AgentProfileLookup;
+  /** Not served over HTTP here: a claim picks its agent's Claude token through this. */
+  readonly tokenSelection: ClaudeTokenSelection;
+  /** Not served over HTTP here: runs report on the token they draw on through this. */
+  readonly tokenRunReports: ClaudeTokenRunReports;
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
@@ -103,6 +120,21 @@ export class AgentProfilesModule implements HttpModule {
       profiles: props.profiles,
       assignments: props.assignments,
     });
+    const claudeTokens = new SealedClaudeTokenVault({
+      tokens: props.tokens,
+      cipher: props.claudeTokenCipher,
+    });
+    const claudeTokenUpdates = new LiveClaudeTokenUpdates({
+      liveEvents: props.liveEvents,
+    });
+    this.tokenSelection = new LentClaudeTokenSelection({
+      lent: props.lent,
+      vault: claudeTokens,
+    });
+    this.tokenRunReports = new StoredClaudeTokenRunReports({
+      tokens: props.tokens,
+      updates: claudeTokenUpdates,
+    });
     const profiles = new StoredOwnedAgentProfiles({
       githubApps: new VerifiedAgentGithubApps({
         vault,
@@ -117,7 +149,11 @@ export class AgentProfilesModule implements HttpModule {
       new AgentProfileRoutes({ identity: props.identity, profiles }),
       new AgentProfileBenchRoutes({ identity: props.identity, profiles }),
       new AgentGithubAppRoutes({ identity: props.identity, profiles }),
-      ...AgentProfilesModule.claudeTokenRoutes(props),
+      ...AgentProfilesModule.claudeTokenRoutes({
+        ...props,
+        vault: claudeTokens,
+        updates: claudeTokenUpdates,
+      }),
     ];
     this.plugin = async (app) => {
       for (const route of routes) {
@@ -147,6 +183,7 @@ export class AgentProfilesModule implements HttpModule {
       loans: new DrizzleClaudeTokenLoanRepository({
         database: props.database,
       }),
+      lent: new DrizzleLentClaudeTokenRepository({ database: props.database }),
       claudeTokenCipher: props.ciphers.claudeTokens,
       githubApps: new DrizzleAgentGithubAppRepository({
         database: props.database,
@@ -157,15 +194,12 @@ export class AgentProfilesModule implements HttpModule {
   }
 
   private static claudeTokenRoutes(
-    props: z.output<typeof agentProfilesModulePropsSchema>,
+    props: z.output<typeof agentProfilesModulePropsSchema> & {
+      vault: SealedClaudeTokenVault;
+      updates: LiveClaudeTokenUpdates;
+    },
   ) {
-    const vault = new SealedClaudeTokenVault({
-      tokens: props.tokens,
-      cipher: props.claudeTokenCipher,
-    });
-    const updates = new LiveClaudeTokenUpdates({
-      liveEvents: props.liveEvents,
-    });
+    const { vault, updates } = props;
     const tokens = new StoredOwnedClaudeTokens({
       vault,
       loans: props.loans,

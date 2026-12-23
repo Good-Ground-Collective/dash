@@ -109,14 +109,7 @@ export class TaskServicesWorld {
       capabilities: this.capableBenches,
       agents: this.agents,
     });
-    this.benchQueue = new LeasedBenchTaskQueue({
-      tasks,
-      benchSettings,
-      announcements,
-      messages: this.world.chatMessages,
-      chatTasks: this.world.chatTasks,
-      capabilities: this.capableBenches,
-    });
+    this.benchQueue = this.benchQueueOver(announcements);
     this.chats = new StoredOwnedTaskChats({
       tasks,
       chatTasks: this.world.chatTasks,
@@ -253,5 +246,20 @@ export class TaskServicesWorld {
 
   async stored(taskId: string): Promise<Task | null> {
     return this.world.tasks.find(taskIds.ada, taskId);
+  }
+
+  private benchQueueOver(
+    announcements: ThreadedTaskAnnouncements,
+  ): BenchTaskQueue {
+    const { tasks, benchSettings, chatMessages, chatTasks } = this.world;
+    return new LeasedBenchTaskQueue({
+      tasks,
+      benchSettings,
+      announcements,
+      messages: chatMessages,
+      chatTasks,
+      capabilities: this.capableBenches,
+      ...this.world.claudeTokens.queueServices,
+    });
   }
 }

@@ -1,3 +1,4 @@
+import type { KeptReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import type {
   ClaudeTokenKey,
   ClaudeTokenRepository,
@@ -33,6 +34,7 @@ export class InMemoryClaudeTokens implements ClaudeTokenRepository {
       ...props,
       brokenAt: null,
       brokenReason: null,
+      valueReplacedAt: null,
       fiveHourUtilization: null,
       fiveHourResetsAt: null,
       rateLimitStatus: null,
@@ -59,11 +61,44 @@ export class InMemoryClaudeTokens implements ClaudeTokenRepository {
       lastFour: props.lastFour,
       brokenAt: null,
       brokenReason: null,
+      valueReplacedAt: new Date(),
     });
   }
 
   async remove(key: ClaudeTokenKey): Promise<boolean> {
     return this.row(key) !== undefined && this.rows.delete(key.id);
+  }
+
+  async recordReading(props: {
+    id: string;
+    reading: KeptReading;
+  }): Promise<StoredClaudeToken | null> {
+    const row = this.rows.get(props.id);
+    if (
+      row === undefined ||
+      (row.observedAt !== null && row.observedAt >= props.reading.observedAt)
+    ) {
+      return null;
+    }
+    Object.assign(row, props.reading);
+    return structuredClone(row);
+  }
+
+  async markBroken(props: {
+    id: string;
+    reason: string;
+    at: Date;
+    claimedAt: Date;
+  }): Promise<StoredClaudeToken | null> {
+    const row = this.rows.get(props.id);
+    if (
+      row === undefined ||
+      (row.valueReplacedAt !== null && row.valueReplacedAt > props.claimedAt)
+    ) {
+      return null;
+    }
+    Object.assign(row, { brokenAt: props.at, brokenReason: props.reason });
+    return structuredClone(row);
   }
 
   /** Writes what a run records about a token: that it broke, or what its rate limit read. */

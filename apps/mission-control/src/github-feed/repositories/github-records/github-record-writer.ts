@@ -20,10 +20,8 @@ import {
   githubWorkflowRunTable,
 } from '#src/github-feed/repositories/github-records/github-records-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import {
-  ReplacedRows,
-  type Transaction,
-} from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
+import { ReplacedRows } from '#src/platform/services/replaced-rows/replaced-rows.ts';
 
 const prunedTables = [
   githubRepoTable,

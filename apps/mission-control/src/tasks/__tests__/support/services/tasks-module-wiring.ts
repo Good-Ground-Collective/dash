@@ -33,7 +33,7 @@ export class TasksModuleWiring {
     agents: AgentProfileLookup;
   }): TasksModule {
     const { accounts, world, records, liveEvents } = props;
-    const { threads, tasks, chatTasks } = world;
+    const { threads, tasks } = world;
     const changes = new ListenedTaskChanges();
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
     const chat = new InMemoryChatServices({
@@ -50,18 +50,16 @@ export class TasksModuleWiring {
       authentication: accounts.auth.agentAuthentication,
       agents: props.agents,
       capabilities: chat.capabilities,
+      tokenWaits: world.claudeTokens.waits,
       settings: TasksModuleWiring.settingsOf(props),
       queue: TasksModuleWiring.queueOf({
         ...props,
         announcements,
         capabilities: chat.capabilities,
       }),
-      benchQueue: new LeasedBenchTaskQueue({
-        tasks,
-        benchSettings: world.benchSettings,
+      benchQueue: TasksModuleWiring.benchQueueOf({
+        world,
         announcements,
-        messages: world.chatMessages,
-        chatTasks,
         capabilities: chat.capabilities,
       }),
       chats: chat.chats,
@@ -80,6 +78,23 @@ export class TasksModuleWiring {
       images: props.images.owned,
       benchImages: props.images.bench,
       imageRemoval: props.images.removal,
+    });
+  }
+
+  private static benchQueueOf(props: {
+    world: InMemoryTaskWorld;
+    announcements: ThreadedTaskAnnouncements;
+    capabilities: BenchCapabilities;
+  }): LeasedBenchTaskQueue {
+    const { world, announcements, capabilities } = props;
+    return new LeasedBenchTaskQueue({
+      tasks: world.tasks,
+      benchSettings: world.benchSettings,
+      announcements,
+      messages: world.chatMessages,
+      chatTasks: world.chatTasks,
+      capabilities,
+      ...world.claudeTokens.queueServices,
     });
   }
 

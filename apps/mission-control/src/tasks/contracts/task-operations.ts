@@ -18,6 +18,7 @@ export interface TaskClaimProps {
 export type TaskClaimResult =
   | { kind: 'claimed'; task: Task }
   | { kind: 'bench_full' }
+  | { kind: 'no_claude_token' }
   | { kind: 'unavailable' };
 
 /** What a bench's renewal or update under a claim came to: the task as it still stands held, or that the claim is no longer the task's. */

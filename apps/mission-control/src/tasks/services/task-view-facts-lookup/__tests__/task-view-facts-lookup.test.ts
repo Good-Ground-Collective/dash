@@ -17,6 +17,7 @@ describe('CombinedTaskViewFactsLookup', () => {
     const factsLookup = new CombinedTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents }),
       capabilities: benches,
+      tokenWaits: services.world.claudeTokens.waits,
     });
     const own = await services.asked();
     const queued = {

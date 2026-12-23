@@ -4,4 +4,6 @@ export interface TaskViewFacts {
   agentNames: ReadonlyMap<string, string>;
   /** The ids of the queued agent tasks whose bench's daemon does not report that it runs agents. */
   waitingForBench: ReadonlySet<string>;
+  /** The ids of the queued agent tasks whose agent has no usable Claude token. */
+  waitingForClaudeToken: ReadonlySet<string>;
 }
