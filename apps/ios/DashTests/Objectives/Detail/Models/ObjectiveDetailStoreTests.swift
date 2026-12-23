@@ -82,6 +82,28 @@ struct ObjectiveDetailStoreTests {
         #expect(store.state == .loaded(first, isStale: true))
     }
 
+    @Test func keepsTheNewerObjectiveWhenAnOlderReadArrivesLast() async throws {
+        let gate = StubGate()
+        let older = try GoldenFixtures.data(named: "objective-epic")
+        let newer = try GoldenFixtures.data(named: "objective-initiative")
+        let objectiveReads = Counter()
+        let server = StubServer { request in
+            guard request.url.lastPathComponent == "E1" else { return .json("{}", status: 404) }
+            return objectiveReads.increment() == 1
+                ? StubResponse(body: older, gate: gate) : StubResponse(body: newer)
+        }
+        let store = store(for: "E1", server: server)
+
+        let olderLoad = Task { await store.load() }
+        await gate.waitUntilHeld()
+        await store.load()
+        let shown = try #require(loaded(store))
+        gate.open()
+        await olderLoad.value
+
+        #expect(store.state == .loaded(shown, isStale: false))
+    }
+
     @Test func percentEncodesTheTrackersID() async {
         let server = StubServer { _ in .json("{}", status: 404) }
         let store = store(for: "site/PROJ 1", server: server)
