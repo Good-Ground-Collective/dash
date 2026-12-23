@@ -8,6 +8,8 @@ nonisolated enum NeedsYouFixtures {
         "needs-input-plain-question",
         "needs-input-permission-ask",
         "needs-input-multi-select-artifacts",
+        "needs-input-several-artifacts",
+        "needs-input-wide-only-artifact",
         "needs-input-without-where-summary-asks",
         "stopped-responding",
         "major-break",
@@ -22,7 +24,8 @@ nonisolated enum NeedsYouFixtures {
 
     static let listingName = "listing"
 
-    /// JSON Schemas of the wire contracts. They are committed so that a loosened field shows as a change, and are never decoded.
+    /// JSON Schemas of the wire contracts. They are committed so that a loosened field shows as a change, and
+    /// are never decoded.
     static let schemaNames = [
         "needs-you-items.schema",
         "question-closed.schema",

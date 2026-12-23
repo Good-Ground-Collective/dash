@@ -8,8 +8,8 @@ struct AskView: View {
     var body: some View {
         Section {
             Text(submission.ask.context)
-            ForEach(submission.ask.artifacts ?? [], id: \.artifactId) { artifact in
-                DashPageButton(title: artifact.title, url: DashWebPages.artifact(artifact.artifactId))
+            if submission.ask.artifacts?.isEmpty == false {
+                AskArtifacts(submission: submission)
             }
             if showsPageButton {
                 DashPageButton(

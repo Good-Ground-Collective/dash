@@ -27,4 +27,25 @@ struct InboxModelRoutingTests {
         #expect(path == [expected])
         #expect(server.requests.count == 1)
     }
+
+    @Test func opensATappedItemOnItsArtifactsCurrentVersion() async throws {
+        let name = "needs-input-multi-select-artifacts"
+        let older = String(decoding: try NeedsYouFixtures.data(named: name), as: UTF8.self)
+        let current = older.replacingOccurrences(
+            of: "e0000000-0000-4000-8000-000000000003",
+            with: "e0000000-0000-4000-8000-000000000004"
+        )
+        let reads = Counter()
+        let server = StubServer { _ in
+            .json("{\"items\":[\(reads.increment() == 1 ? older : current)]}")
+        }
+        let inbox = InboxModel.stubbed(by: server)
+        await inbox.refresh()
+        let listed = try #require(inbox.items?.first)
+
+        let path = await inbox.refreshedPath(to: listed.itemId)
+
+        let versionId = path?.first?.openAsks.first?.artifacts?.first?.versionId
+        #expect(versionId == UUID(uuidString: "e0000000-0000-4000-8000-000000000004"))
+    }
 }
