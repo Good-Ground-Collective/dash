@@ -60,7 +60,7 @@
       autocapitalize="none"
       spellcheck="false"
       required
-      aria-invalid={problem !== null && problem.field !== 'label'}
+      aria-invalid={problem?.field === 'token'}
       bind:value={token}
     />
   </div>

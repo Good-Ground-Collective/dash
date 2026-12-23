@@ -56,7 +56,7 @@ describe('HttpClaudeTokens', () => {
     );
 
     await expect(recording.client().list()).resolves.toEqual([
-      { ...token, agentNames: [] },
+      { ...token, agentNames: null },
     ]);
   });
 

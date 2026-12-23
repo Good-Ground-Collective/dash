@@ -22,5 +22,5 @@ export const agentNameListSchema = z.object({
   profiles: z.array(z.object({ id: z.uuid(), name: z.string() })),
 });
 
-/** A Claude token with the names of the agents it is lent to. */
-export type ListedClaudeToken = ClaudeToken & { agentNames: string[] };
+/** A Claude token with the names of the agents it is lent to, `null` when they couldn't be read. */
+export type ListedClaudeToken = ClaudeToken & { agentNames: string[] | null };

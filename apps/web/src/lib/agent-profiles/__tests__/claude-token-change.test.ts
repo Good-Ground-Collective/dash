@@ -34,19 +34,21 @@ describe('ClaudeTokenChange', () => {
   });
 
   it.each([
-    { status: 400, message: notAToken },
-    { status: 401, message: sessionEnded },
-    { status: 500, message: saveFailed },
+    { status: 400, problem: { message: notAToken, field: 'token' } },
+    { status: 401, problem: { message: sessionEnded } },
+    { status: 500, problem: { message: saveFailed } },
   ])(
     'words a $status refusal of a token’s value',
-    async ({ status, message }) => {
+    async ({ status, problem }) => {
       const change = Refusal.change({ status });
-      const problem = { kind: 'problem', message };
+      const outcome = { kind: 'problem', ...problem };
 
-      await expect(ClaudeTokenChange.add('Laptop', change)).resolves.toEqual(
-        problem,
+      await expect(
+        ClaudeTokenChange.add('Laptop', change),
+      ).resolves.toStrictEqual(outcome);
+      await expect(ClaudeTokenChange.replace(change)).resolves.toStrictEqual(
+        outcome,
       );
-      await expect(ClaudeTokenChange.replace(change)).resolves.toEqual(problem);
     },
   );
 });
@@ -70,7 +72,7 @@ describe('ClaudeTokenChange labels and removals', () => {
   it('doesn’t blame a refused rename on the token', async () => {
     await expect(
       ClaudeTokenChange.rename('Desk', Refusal.change({ status: 400 })),
-    ).resolves.toEqual({ kind: 'problem', message: saveFailed });
+    ).resolves.toStrictEqual({ kind: 'problem', message: saveFailed });
   });
 
   it.each([400, 404, 500])(

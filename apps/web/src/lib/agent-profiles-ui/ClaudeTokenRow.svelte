@@ -28,6 +28,9 @@
   let replaceButton = $state<HTMLButtonElement | null>(null);
 
   let fieldId = $derived(`claude-token-${token.id}`);
+  let lentCount = $derived(
+    token.lentTo.length === 1 ? '1 agent' : `${token.lentTo.length} agents`,
+  );
 
   const edit = async (field: 'label' | 'value'): Promise<void> => {
     editing = field;
@@ -63,7 +66,11 @@
   <div class="text">
     <h2>{token.label}</h2>
     <p class="muted mono">…{token.lastFour}</p>
-    {#if token.agentNames.length > 0}
+    {#if token.agentNames === null}
+      {#if token.lentTo.length > 0}
+        <p class="muted lent">Lent to {lentCount}</p>
+      {/if}
+    {:else if token.agentNames.length > 0}
       <ul class="agents" aria-label={`Agents ${token.label} is lent to`}>
         {#each token.agentNames as name (name)}
           <li>{name}</li>
@@ -181,6 +188,10 @@
 
   .mono {
     font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+  }
+
+  .lent {
     font-size: var(--font-size-sm);
   }
 

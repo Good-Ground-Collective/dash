@@ -3,12 +3,12 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 
 /**
  * What changing a Claude token gave. `problem` is a message to show beside the control, with
- * `field: 'label'` when the label is what's wrong, and `unavailable` means the server can't keep
- * tokens.
+ * `field` naming the input that's wrong (none when neither is, as with an ended session), and
+ * `unavailable` means the server can't keep tokens.
  */
 export type ClaudeTokenOutcome =
   | { kind: 'saved' }
-  | { kind: 'problem'; message: string; field?: 'label' }
+  | { kind: 'problem'; message: string; field?: 'label' | 'token' }
   | { kind: 'unavailable' };
 
 interface RefusalWording {
@@ -87,7 +87,7 @@ export class ClaudeTokenChange {
       };
     }
     if (error?.status === 400 && wording.invalid !== undefined) {
-      return { kind: 'problem', message: wording.invalid };
+      return { kind: 'problem', message: wording.invalid, field: 'token' };
     }
     return { kind: 'problem', message: wording.failed };
   }

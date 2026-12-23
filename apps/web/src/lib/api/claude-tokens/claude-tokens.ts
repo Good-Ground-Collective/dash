@@ -25,7 +25,7 @@ export type HttpClaudeTokensProps = z.input<typeof httpClaudeTokensPropsSchema>;
 export interface ClaudeTokens {
   /**
    * Oldest first, each with the names of the agents it is lent to, archived agents included. The
-   * names are left empty when Mission Control can't list the agents.
+   * names are `null`, which says nothing about lending, when Mission Control can't list the agents.
    */
   list(): Promise<ListedClaudeToken[]>;
   add(props: { label: string; token: string }): Promise<ClaudeToken>;
@@ -58,9 +58,11 @@ export class HttpClaudeTokens implements ClaudeTokens {
     ]);
     return tokens.map((token) => ({
       ...token,
-      agentNames: token.lentTo.flatMap(
-        ({ agentProfileId }) => names.get(agentProfileId) ?? [],
-      ),
+      agentNames:
+        names &&
+        token.lentTo.flatMap(
+          ({ agentProfileId }) => names.get(agentProfileId) ?? [],
+        ),
     }));
   }
 
@@ -97,7 +99,7 @@ export class HttpClaudeTokens implements ClaudeTokens {
     await this.endpoint.readNoContent({ path, response });
   }
 
-  private async agentNames(): Promise<Map<string, string>> {
+  private async agentNames(): Promise<Map<string, string> | null> {
     try {
       const { profiles } = await this.read({
         path: 'api/agent-profiles?archived=true',
@@ -106,7 +108,7 @@ export class HttpClaudeTokens implements ClaudeTokens {
       return new Map(profiles.map(({ id, name }) => [id, name]));
     } catch (error) {
       console.warn(`Mission Control did not list agents: ${String(error)}`);
-      return new Map();
+      return null;
     }
   }
 
