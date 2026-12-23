@@ -15,5 +15,6 @@
     font-weight: var(--font-weight-semibold);
     letter-spacing: -0.015em;
     line-height: var(--line-height-tight);
+    overflow-wrap: anywhere;
   }
 </style>

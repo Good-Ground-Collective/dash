@@ -16,7 +16,6 @@ import { OnboardingStub } from './onboarding-stub.ts';
 import { PasskeysStub } from './passkeys-stub.ts';
 import { RecoveryCodesStub } from './recovery-codes-stub.ts';
 import { RecoveryStub } from './recovery-stub.ts';
-import { ServiceAccountsStub } from './service-accounts-stub.ts';
 import { SetupStub } from './setup-stub.ts';
 import {
   credentialBodySchema,
@@ -47,7 +46,7 @@ export class MissionControlStub {
   private readonly appearance = new AppearanceStub();
   private readonly timeZone = new TimeZoneStub();
   private readonly api = new ApiStubs({ live: () => this.live });
-  private readonly serviceAccounts = new ServiceAccountsStub();
+  private readonly serviceAccounts = this.api.serviceAccounts;
   private readonly deviceRegistry = new DeviceRegistryStub({
     stale: () => this.sessionStale,
   });

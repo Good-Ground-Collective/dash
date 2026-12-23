@@ -23,6 +23,7 @@ describe('settingsGroups', () => {
       [
         'Agents',
         [
+          'Agents',
           'Service accounts',
           'Benches',
           'Tasks',

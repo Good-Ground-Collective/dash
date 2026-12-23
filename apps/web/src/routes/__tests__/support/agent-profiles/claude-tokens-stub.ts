@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
-const paths = /^\/api\/(claude-tokens(\/|$)|agent-profiles$)/u;
+const paths = /^\/api\/claude-tokens(\/|$)/u;
 const tokenPath =
   /^\/api\/claude-tokens\/(?<id>[0-9a-f-]+)(?<value>\/value)?$/u;
 
@@ -25,10 +25,9 @@ interface StubAnswer {
 }
 
 /**
- * Mission Control's `/api/claude-tokens`. It also answers `/api/agent-profiles`, with the two agents
- * its loans point at. It keeps only the last four characters of a token.
+ * Mission Control's `/api/claude-tokens`. It keeps only the last four characters of a token.
  * `POST /api/claude-tokens/__stub/scenario?name=lent` holds two tokens, the first broken and lent to
- * both agents, `name=unavailable` refuses every change as a server without a secret does, any other
+ * two agents it adds to the agent profiles, `name=unavailable` refuses every change as a server without a secret does, any other
  * name is refused, and `POST /api/claude-tokens/__stub/break?lastFour=` marks one broken.
  */
 export class ClaudeTokensStub {
@@ -38,6 +37,14 @@ export class ClaudeTokensStub {
     { id: '30000000-0000-4000-8000-000000000001', name: 'Release captain' },
     { id: '30000000-0000-4000-8000-000000000002', name: 'Night reviewer' },
   ];
+  private readonly addAgents: (agents: { id: string; name: string }[]) => void;
+
+  /** `addAgents` puts the agents the `lent` tokens are lent to where `/api/agent-profiles` lists them. */
+  constructor(props: {
+    addAgents: (agents: { id: string; name: string }[]) => void;
+  }) {
+    this.addAgents = props.addAgents;
+  }
 
   reset(): void {
     this.tokens = [];
@@ -55,9 +62,6 @@ export class ClaudeTokensStub {
       return this.arrange(props);
     }
     if (!props.signedIn) return ClaudeTokensStub.fail(401, 'SIGN_IN_REQUIRED');
-    if (props.pathname === '/api/agent-profiles') {
-      return { status: 200, body: { profiles: this.agents } };
-    }
     if (props.method === 'GET') {
       return { status: 200, body: { tokens: this.tokens } };
     }
@@ -82,6 +86,7 @@ export class ClaudeTokensStub {
       this.unavailable = true;
     } else if (props.query.get('name') === 'lent') {
       this.tokens = this.lentTokens();
+      this.addAgents(this.agents);
     } else {
       return ClaudeTokensStub.fail(400, 'UNKNOWN_SCENARIO');
     }

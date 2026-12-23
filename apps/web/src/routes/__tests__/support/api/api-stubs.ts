@@ -1,10 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { AgentProfilesStub } from '#support/agent-profiles/agent-profiles-stub.ts';
 import { ClaudeTokensStub } from '#support/agent-profiles/claude-tokens-stub.ts';
 import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
 import { BenchReportsStub } from '#support/benches/bench-reports-stub.ts';
 import { BenchesStub } from '#support/benches/benches-stub.ts';
 import { GithubProjectFollowsStub } from '#support/github-follows/github-project-follows-stub.ts';
 import { PushStub } from '#support/push/push-stub.ts';
+import { ServiceAccountsStub } from '#support/service-accounts-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 import { chatTaskId, StubTaskChat } from '#support/tasks/stub-task-chat.ts';
 import { TasksStub } from '#support/tasks/tasks-stub.ts';
@@ -13,16 +15,34 @@ const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
+/** A stub whose routes each answer with a status and a JSON body, or none. */
+interface JsonStub {
+  serve(asked: {
+    method: string;
+    pathname: string;
+    query: URLSearchParams;
+    body: string;
+    signedIn: boolean;
+  }): { status: number; body: object | null };
+}
+
 /** The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub` documents its own. */
 export class ApiStubs {
+  /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
+  readonly serviceAccounts = new ServiceAccountsStub();
   private readonly push = new PushStub();
-  private readonly claudeTokens = new ClaudeTokensStub();
+  private readonly claudeTokens = new ClaudeTokensStub({
+    addAgents: (agents) => this.agentProfiles.add(agents),
+  });
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
   private readonly artifactFrames = new ArtifactFrameStub();
   private readonly tasks: TasksStub;
   private readonly taskChat: StubTaskChat;
+  private readonly agentProfiles = new AgentProfilesStub({
+    benchName: (benchId) => this.serviceAccounts.benchName(benchId),
+  });
 
   constructor(props: {
     live: () => { publish: (frame: { type: string; data: object }) => void };
@@ -46,6 +66,7 @@ export class ApiStubs {
     this.githubFollows.reset();
     this.tasks.reset();
     this.taskChat.reset();
+    this.agentProfiles.reset();
   }
 
   /** Answers the request and says so, or answers `false` when its path isn't one of these stubs' routes. */
@@ -64,16 +85,16 @@ export class ApiStubs {
       return true;
     }
     if (GithubProjectFollowsStub.handles(pathname)) {
-      await this.respondFrom(this.githubFollows, props);
-      return true;
+      return this.serveJson({ ...props, stub: this.githubFollows });
     }
     if (ClaudeTokensStub.handles(pathname)) {
-      await this.respondFrom(this.claudeTokens, props);
-      return true;
+      return this.serveJson({ ...props, stub: this.claudeTokens });
+    }
+    if (AgentProfilesStub.handles(pathname)) {
+      return this.serveJson({ ...props, stub: this.agentProfiles });
     }
     if (TasksStub.handles(pathname)) {
-      await this.serveTasks(props);
-      return true;
+      return this.serveTasks(props);
     }
     if (!servedPaths.test(pathname)) {
       return false;
@@ -106,18 +127,16 @@ export class ApiStubs {
     return true;
   }
 
-  private async respondFrom(
-    stub: GithubProjectFollowsStub | ClaudeTokensStub,
-    props: {
-      request: IncomingMessage;
-      response: ServerResponse;
-      url: URL;
-      signedIn: boolean;
-    },
-  ): Promise<void> {
+  private async serveJson(props: {
+    request: IncomingMessage;
+    response: ServerResponse;
+    url: URL;
+    signedIn: boolean;
+    stub: JsonStub;
+  }): Promise<true> {
     StubRequest.respond({
       response: props.response,
-      answer: stub.serve({
+      answer: props.stub.serve({
         method: props.request.method ?? 'GET',
         pathname: props.url.pathname,
         query: props.url.searchParams,
@@ -125,6 +144,7 @@ export class ApiStubs {
         signedIn: props.signedIn,
       }),
     });
+    return true;
   }
 
   private async serveTasks(props: {
@@ -132,7 +152,7 @@ export class ApiStubs {
     response: ServerResponse;
     url: URL;
     signedIn: boolean;
-  }): Promise<void> {
+  }): Promise<true> {
     const asked = {
       method: props.request.method ?? 'GET',
       pathname: props.url.pathname,
@@ -147,12 +167,13 @@ export class ApiStubs {
       props.response
         .writeHead(200, { 'content-type': 'image/png' })
         .end(picture);
-      return;
+      return true;
     }
     StubRequest.respond({
       response: props.response,
       answer: this.taskChat.serve(asked) ?? this.tasks.serve(asked),
     });
+    return true;
   }
 
   private finishUpdates(pathname: string): boolean {

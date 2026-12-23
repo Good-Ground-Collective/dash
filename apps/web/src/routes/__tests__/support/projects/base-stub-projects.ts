@@ -95,4 +95,5 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'shell-sidebar-collapsed', port: 4528 },
   { name: 'shell-width-sweep', port: 4530 },
   { name: 'claude-token-settings', port: 4461 },
+  { name: 'agent-settings', port: 4540 },
 ];

@@ -1,0 +1,154 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
+import type { Viewer } from '#lib/api/mission-control.ts';
+import {
+  type AgentProfilePageEvent,
+  MissionControlAgentProfilesLoader,
+} from '#lib/server/agents/agent-profiles-loader.ts';
+
+const ada: Viewer = {
+  id: 'u1',
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  theme: 'characters',
+  colorMode: null,
+  timeZone: 'America/New_York',
+};
+
+const agentId = 'a0000000-0000-4000-8000-000000000001';
+const profilePath = `/api/agent-profiles/${agentId}`;
+const accountsPath = '/api/auth/service-accounts/list';
+
+const reviewer: AgentProfile = {
+  id: agentId,
+  name: 'Reviewer',
+  persona: '',
+  personaEnabled: true,
+  plugins: ['flight-rules@flight-rules'],
+  benches: [],
+  archivedAt: null,
+};
+
+/** One visit to an agent's page, with Mission Control answering each path through `answer`. */
+class Visit {
+  static of(props: {
+    id?: string;
+    answer: (path: string) => Response | Promise<Response>;
+  }): AgentProfilePageEvent & { requested: string[] } {
+    const requested: string[] = [];
+    return {
+      requested,
+      params: { id: props.id ?? agentId },
+      parent: async () => ({ viewer: ada, recoveryCodes: null }),
+      fetch: async (input) => {
+        const { pathname } = new URL(String(input));
+        requested.push(pathname);
+        return props.answer(pathname);
+      },
+    };
+  }
+
+  static noBenches(): Response {
+    return Response.json({ serviceAccounts: [] });
+  }
+
+  static failure(status: number): Response {
+    return Response.json({ code: 'UNAVAILABLE' }, { status });
+  }
+}
+
+const loader = new MissionControlAgentProfilesLoader({
+  apiBaseUrl: 'https://api.example.test',
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('MissionControlAgentProfilesLoader profile', () => {
+  it('answers 404 for an id that isn’t one, without asking Mission Control', async () => {
+    const event = Visit.of({ id: 'nope', answer: () => Visit.noBenches() });
+
+    await expect(loader.profile(event)).rejects.toMatchObject({ status: 404 });
+    expect(event.requested).toEqual([]);
+  });
+
+  it('answers 404 for a profile Mission Control doesn’t have for this person', async () => {
+    const event = Visit.of({
+      answer: (path) =>
+        path === profilePath ? Visit.failure(404) : Visit.noBenches(),
+    });
+
+    await expect(loader.profile(event)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('MissionControlAgentProfilesLoader degraded reads', () => {
+  it('still renders the page when the profile can’t be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const event = Visit.of({
+      answer: (path) =>
+        path === profilePath ? Visit.failure(500) : Visit.noBenches(),
+    });
+
+    await expect(loader.profile(event)).resolves.toEqual({
+      agent: { status: 'failed' },
+    });
+  });
+
+  it('keeps the selected plugins when the benches can’t be listed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const event = Visit.of({
+      answer: (path) =>
+        path === accountsPath ? Visit.failure(500) : Response.json(reviewer),
+    });
+
+    await expect(loader.profile(event)).resolves.toEqual({
+      agent: {
+        status: 'loaded',
+        profile: reviewer,
+        plugins: [{ id: 'flight-rules@flight-rules', selected: true }],
+        benches: null,
+      },
+    });
+  });
+});
+
+describe('MissionControlAgentProfilesLoader plugin choices', () => {
+  it('reads the benches’ plugins without waiting for the profile', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const profile = Promise.withResolvers<Response>();
+    const event = Visit.of({
+      answer: (path) => {
+        if (path === profilePath) return profile.promise;
+        if (path !== accountsPath) return Visit.failure(500);
+        return Response.json({
+          serviceAccounts: [
+            {
+              id: 'studio',
+              kind: 'bench',
+              name: 'Studio Mac',
+              benchId: 'studio-mac',
+              agentName: null,
+              description: '',
+              hue: null,
+              scopes: [],
+              createdAt: '2026-01-01T00:00:00.000Z',
+              keys: [],
+            },
+          ],
+        });
+      },
+    });
+
+    const page = loader.profile(event);
+
+    await vi.waitFor(() => {
+      expect(event.requested).toHaveLength(3);
+    });
+    profile.resolve(Response.json(reviewer));
+    await expect(page).resolves.toMatchObject({
+      agent: { status: 'loaded' },
+    });
+  });
+});
