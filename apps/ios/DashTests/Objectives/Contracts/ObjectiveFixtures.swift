@@ -8,6 +8,8 @@ nonisolated enum ObjectiveFixtures {
         "objectives-list",
         "objective-initiative",
         "objective-epic",
+        "objective-detail-initiative",
+        "objective-detail-epic",
     ]
 
     private static let missionNames = [
@@ -26,6 +28,7 @@ nonisolated enum ObjectiveFixtures {
     private static let schemaNames = [
         "objectives.schema",
         "objective.schema",
+        "objective-detail.schema",
         "objective-mission.schema",
     ]
 

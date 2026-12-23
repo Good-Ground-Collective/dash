@@ -1,0 +1,9 @@
+{
+  "description": null,
+  "engineer": {
+    "avatarUrl": "https://avatars.example.test/grace.png",
+    "inherited": true,
+    "name": "Grace Hopper",
+    "source": "jira-idea"
+  }
+}

@@ -8,6 +8,10 @@ import {
 import type { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
 import {
+  type ObjectiveDetailReport,
+  objectiveDetailSchema,
+} from '#src/objectives/contracts/objective-detail.ts';
+import {
   type ObjectiveResponse,
   type Objectives,
 } from '#src/objectives/contracts/objectives.ts';
@@ -26,6 +30,15 @@ export class IosObjectiveScenarios {
 
   static async epic(harness: ObjectivesHarness): Promise<ObjectiveResponse> {
     return Served.found(harness, 'E1');
+  }
+
+  static async profile(
+    harness: ObjectivesHarness,
+    id: string,
+  ): Promise<ObjectiveDetailReport> {
+    const response = await Served.detail(harness, id);
+    expect(response.statusCode).toBe(200);
+    return objectiveDetailSchema.parse(response.json());
   }
 
   static async harness(): Promise<ObjectivesHarness> {
