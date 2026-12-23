@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import type { ClaudeTokenReadings } from '#src/agent-profiles/services/claude-token-readings/claude-token-readings.ts';
+import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
@@ -154,7 +154,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     await this.workflows.activate();
   }
 
-  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the agent a task runs as, `tokenSelection` picks the Claude token its run draws on and `tokenReadings` takes what the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and images are kept in `store`, which is null while artifact storage is not configured. */
+  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the agent a task runs as, `tokenSelection` picks the Claude token its run draws on and `tokenRunReports` takes what the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and images are kept in `store`, which is null while artifact storage is not configured. */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
@@ -163,7 +163,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     store: ObjectStore | null;
     agents: AgentProfileLookup;
     tokenSelection: ClaudeTokenSelection;
-    tokenReadings: ClaudeTokenReadings;
+    tokenRunReports: ClaudeTokenRunReports;
   }): TasksModule {
     const { database, sessionQuestions, agents } = props;
     const { threads, tasks, settings, benchSettings } =
@@ -255,7 +255,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     chat: TaskChatModule;
     principals: DrizzleServicePrincipalRepository;
     tokenSelection: ClaudeTokenSelection;
-    tokenReadings: ClaudeTokenReadings;
+    tokenRunReports: ClaudeTokenRunReports;
   }): Pick<
     z.input<typeof tasksModulePropsSchema>,
     'benchQueue' | 'sweep' | 'capabilities' | 'tokenWaits'
@@ -275,7 +275,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
         chatTasks: chat.chatTasks,
         capabilities: chat.capabilities,
         tokenWaits,
-        tokenReadings: props.tokenReadings,
+        tokenRunReports: props.tokenRunReports,
       }),
       sweep: new EndingTaskSweep({
         tasks,

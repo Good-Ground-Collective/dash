@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import {
-  fiveHourReadingSchema,
+  keptReadingSchema,
   type ReportedRateLimit,
 } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import type {
@@ -10,36 +10,37 @@ import type {
 } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { ClaudeTokenUpdates } from '#src/agent-profiles/services/claude-token-updates/claude-token-updates.ts';
 
-const storedClaudeTokenReadingsPropsSchema = z.object({
+const storedClaudeTokenRunReportsPropsSchema = z.object({
   tokens:
     z.custom<Pick<ClaudeTokenRepository, 'recordReading' | 'markBroken'>>(),
   updates: z.custom<ClaudeTokenUpdates>(),
 });
 
-/** What runs learn about the token they draw on. Each change is announced to the token's owner. */
-export interface ClaudeTokenReadings {
-  /** Keeps a five-hour reading newer than the one held. Any other reading is dropped. */
+/** What runs report about the token they draw on: rate-limit readings and refusals. Each change is announced to the token's owner. */
+export interface ClaudeTokenRunReports {
+  /** Keeps a five-hour reading, or a rejection by any limit, newer than the one held. Any other reading is dropped. */
   record(props: {
     claudeTokenId: string;
     reading: ReportedRateLimit;
   }): Promise<void>;
-  /** Claude refused the token, so no run picks it until its owner adds it again. */
+  /** Claude refused the token of a run claimed at `claimedAt`, so no run picks it until its owner adds it again. A value added after that claim is left alone. */
   markBroken(props: {
     claudeTokenId: string;
     reason: string;
     at: Date;
+    claimedAt: Date;
   }): Promise<void>;
 }
 
-export class StoredClaudeTokenReadings implements ClaudeTokenReadings {
+export class StoredClaudeTokenRunReports implements ClaudeTokenRunReports {
   private readonly tokens: Pick<
     ClaudeTokenRepository,
     'recordReading' | 'markBroken'
   >;
   private readonly updates: ClaudeTokenUpdates;
 
-  constructor(props: z.input<typeof storedClaudeTokenReadingsPropsSchema>) {
-    const parsed = storedClaudeTokenReadingsPropsSchema.parse(props);
+  constructor(props: z.input<typeof storedClaudeTokenRunReportsPropsSchema>) {
+    const parsed = storedClaudeTokenRunReportsPropsSchema.parse(props);
     this.tokens = parsed.tokens;
     this.updates = parsed.updates;
   }
@@ -48,7 +49,7 @@ export class StoredClaudeTokenReadings implements ClaudeTokenReadings {
     claudeTokenId: string;
     reading: ReportedRateLimit;
   }): Promise<void> {
-    const reading = fiveHourReadingSchema.safeParse(props.reading);
+    const reading = keptReadingSchema.safeParse(props.reading);
     if (!reading.success) {
       return;
     }
@@ -64,12 +65,14 @@ export class StoredClaudeTokenReadings implements ClaudeTokenReadings {
     claudeTokenId: string;
     reason: string;
     at: Date;
+    claimedAt: Date;
   }): Promise<void> {
     this.announce(
       await this.tokens.markBroken({
         id: props.claudeTokenId,
         reason: props.reason,
         at: props.at,
+        claimedAt: props.claimedAt,
       }),
     );
   }

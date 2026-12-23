@@ -6,13 +6,14 @@ export interface ClaudeTokenCandidate {
   pinned: boolean;
   brokenAt: Date | null;
   fiveHourUtilization: number | null;
+  /** After a rejection by another limit, this is that limit's reset. */
   fiveHourResetsAt: Date | null;
   rateLimitStatus: (typeof rateLimitStatuses)[number] | null;
   lastUsedAt: Date | null;
 }
 
 /**
- * Which of an agent's tokens a run draws on. A broken token is never picked. The pinned token wins; otherwise the one with the most of its five-hour window left does, and of equals the one used longest ago.
+ * Which of an agent's tokens a run draws on. A broken token is never picked. The pinned token wins, even while it is rejected and another has room, so the owner's pin is never passed over for having reached a limit; otherwise the one with the most of its five-hour window left does, and of equals the one used longest ago.
  */
 export class ClaudeTokenRanking {
   static pick<Candidate extends ClaudeTokenCandidate>(

@@ -263,7 +263,7 @@ const tasks = TasksModule.on({
   store: artifacts.store,
   agents: agentProfiles.lookup,
   tokenSelection: agentProfiles.tokenSelection,
-  tokenReadings: agentProfiles.tokenReadings,
+  tokenRunReports: agentProfiles.tokenRunReports,
 });
 const modules = new MissionControlModules({
   config,

@@ -61,6 +61,7 @@ export class ClaudeTokenClaimCases {
         id,
         reason: 'Refused',
         at: TaskFixtures.after(1),
+        claimedAt: TaskFixtures.after(1),
       });
       const task = await TaskQueueing.queue(world(), { agentId });
 
@@ -110,6 +111,7 @@ export class ClaudeTokenClaimCases {
         id: first.task.claudeTokenId,
         reason: 'Refused',
         at: TaskFixtures.after(2),
+        claimedAt: TaskFixtures.after(2),
       });
       await tasks.applyUpdate({
         taskId: task.id,

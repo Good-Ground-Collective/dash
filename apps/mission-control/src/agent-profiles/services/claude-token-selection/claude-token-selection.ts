@@ -2,10 +2,10 @@ import { z } from 'zod';
 
 import { ClaudeTokenRanking } from '#src/agent-profiles/definitions/claude-token-ranking/claude-token-ranking.ts';
 import type {
-  ClaudeTokenTransaction,
   LentClaudeToken,
   LentClaudeTokenRepository,
 } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 import type { ClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 
 const lentClaudeTokenSelectionPropsSchema = z.object({
@@ -17,7 +17,7 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
 export interface ClaudeTokenSelection {
   /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. */
   choose(props: {
-    transaction: ClaudeTokenTransaction;
+    transaction: Transaction;
     agentProfileId: string;
     now: Date;
   }): Promise<string | null>;
@@ -39,7 +39,7 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
   }
 
   async choose(props: {
-    transaction: ClaudeTokenTransaction;
+    transaction: Transaction;
     agentProfileId: string;
     now: Date;
   }): Promise<string | null> {

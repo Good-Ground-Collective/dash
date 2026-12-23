@@ -3,16 +3,14 @@ import { z } from 'zod';
 
 import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 
 const drizzleLentClaudeTokenRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
-
-/** The transaction a claim is made in, so choosing a token stands or falls with it. */
-export type ClaudeTokenTransaction = Parameters<
-  Parameters<Database['orm']['transaction']>[0]
->[0];
 
 const lentColumns = {
   agentProfileId: claudeTokenLoanTable.agentProfileId,
@@ -41,15 +39,15 @@ export type LentClaudeToken = Pick<
 export interface LentClaudeTokenRepository {
   /** The tokens lent to the profile, each held to the end of the transaction, so two claims cannot choose from the same standing. */
   holdLentTo(props: {
-    transaction: ClaudeTokenTransaction;
+    transaction: Transaction;
     agentProfileId: string;
   }): Promise<LentClaudeToken[]>;
   markUsed(props: {
-    transaction: ClaudeTokenTransaction;
+    transaction: Transaction;
     claudeTokenId: string;
     at: Date;
   }): Promise<void>;
-  /** The tokens lent to any of the profiles. */
+  /** Takes no row locks, unlike `holdLentTo`. */
   listLentTo(props: {
     agentProfileIds: readonly string[];
   }): Promise<LentClaudeToken[]>;
@@ -66,7 +64,7 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
   }
 
   async holdLentTo(props: {
-    transaction: ClaudeTokenTransaction;
+    transaction: Transaction;
     agentProfileId: string;
   }): Promise<LentClaudeToken[]> {
     return props.transaction
@@ -82,7 +80,7 @@ export class DrizzleLentClaudeTokenRepository implements LentClaudeTokenReposito
   }
 
   async markUsed(props: {
-    transaction: ClaudeTokenTransaction;
+    transaction: Transaction;
     claudeTokenId: string;
     at: Date;
   }): Promise<void> {

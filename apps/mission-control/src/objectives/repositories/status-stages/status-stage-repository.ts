@@ -21,7 +21,7 @@ import {
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { trackerStatusStageTable } from '#src/objectives/repositories/status-stages/status-stages-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 export interface StatusStageRepository {
   /** Remembers the statuses a read found, with the stage the default rules gave each. A status already known keeps the stage its owner chose. Inside `transaction` when one is given. */

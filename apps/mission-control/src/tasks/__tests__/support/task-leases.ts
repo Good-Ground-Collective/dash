@@ -40,7 +40,6 @@ export class TaskLeases {
     return new Date(now.getTime() + taskLimits.leaseTtlMs);
   }
 
-  /** Puts the task under a new claim. */
   static start(
     task: Task,
     claim: { claudeTokenId: string | null; now: Date },
@@ -54,7 +53,6 @@ export class TaskLeases {
     task.leaseExpiresAt = TaskLeases.leaseEnd(claim.now);
   }
 
-  /** Ends a held task as the bench reported. */
   static end(task: Task, finish: TaskFinishProps): void {
     const failed = finish.outcome === 'failed';
     task.state = finish.outcome;

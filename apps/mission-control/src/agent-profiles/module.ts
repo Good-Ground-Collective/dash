@@ -8,9 +8,9 @@ import { AgentProfileRoutes } from '#src/agent-profiles/exposures/agent-profile-
 import { AgentTokenLoanRoutes } from '#src/agent-profiles/exposures/agent-token-loan-routes/agent-token-loan-routes.ts';
 import { ClaudeTokenRoutes } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-routes.ts';
 import {
-  type ClaudeTokenReadings,
-  StoredClaudeTokenReadings,
-} from '#src/agent-profiles/services/claude-token-readings/claude-token-readings.ts';
+  type ClaudeTokenRunReports,
+  StoredClaudeTokenRunReports,
+} from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import {
   type ClaudeTokenSelection,
   LentClaudeTokenSelection,
@@ -100,7 +100,7 @@ export class AgentProfilesModule implements HttpModule {
   /** Not served over HTTP here: a claim picks its agent's Claude token through this. */
   readonly tokenSelection: ClaudeTokenSelection;
   /** Not served over HTTP here: runs report on the token they draw on through this. */
-  readonly tokenReadings: ClaudeTokenReadings;
+  readonly tokenRunReports: ClaudeTokenRunReports;
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
@@ -131,7 +131,7 @@ export class AgentProfilesModule implements HttpModule {
       lent: props.lent,
       vault: claudeTokens,
     });
-    this.tokenReadings = new StoredClaudeTokenReadings({
+    this.tokenRunReports = new StoredClaudeTokenRunReports({
       tokens: props.tokens,
       updates: claudeTokenUpdates,
     });

@@ -162,6 +162,7 @@ export class SealedClaudeTokenVault implements ClaudeTokenVault {
       lastFour: stored.lastFour,
       brokenAt: stored.brokenAt,
       brokenReason: stored.brokenReason,
+      valueReplacedAt: stored.valueReplacedAt,
       fiveHourUtilization: stored.fiveHourUtilization,
       fiveHourResetsAt: stored.fiveHourResetsAt,
       rateLimitStatus: stored.rateLimitStatus,

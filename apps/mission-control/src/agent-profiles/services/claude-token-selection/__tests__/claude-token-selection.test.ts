@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { LentClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
-import { InMemoryTaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/in-memory-task-claude-tokens.ts';
-import { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
+import { InMemoryLentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-token-store.ts';
+import { LentClaudeTokenWorld } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
 
 describe('LentClaudeTokenSelection', () => {
   it('finds no usable token for an agent whose tokens no longer open', async () => {
-    const store = new InMemoryTaskClaudeTokens();
-    const claudeTokens = new TaskClaudeTokens({ store });
+    const store = new InMemoryLentClaudeTokenStore();
+    const claudeTokens = new LentClaudeTokenWorld({ store });
     const agentId = await claudeTokens.addAgent();
     await claudeTokens.lend({ agentId });
     const unsealing = new LentClaudeTokenSelection({

@@ -1,10 +1,12 @@
 import { and, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { ClaudeTokenTransaction } from '#src/agent-profiles/repositories/lent-claude-tokens/lent-claude-token-repository.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  Database,
+  Transaction,
+} from '#src/platform/services/database/database.ts';
 import type {
   TaskClaimProps,
   TaskClaimResult,
@@ -19,7 +21,7 @@ import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnab
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
-export const drizzleTaskClaimRepositoryPropsSchema = z.object({
+const drizzleTaskClaimRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
   claudeTokens: z.custom<Pick<ClaudeTokenSelection, 'choose'>>(),
 });
@@ -198,7 +200,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   }
 
   private async isFull(
-    transaction: ClaudeTokenTransaction,
+    transaction: Transaction,
     benchId: string,
   ): Promise<boolean> {
     const [held] = await transaction
@@ -215,7 +217,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
 
   /** Puts the locked task under a new claim, with a token chosen for it when it runs as an agent. */
   private async startRun(
-    transaction: ClaudeTokenTransaction,
+    transaction: Transaction,
     props: { taskId: string; agentId: string | null; now: Date },
   ): Promise<TaskClaimResult> {
     const claudeTokenId =

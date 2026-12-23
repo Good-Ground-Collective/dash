@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import { InMemoryLentClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-lent-claude-tokens.ts';
-import type { TaskClaudeTokenStore } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
+import type { LentClaudeTokenStore } from '#src/agent-profiles/__tests__/support/claude-tokens/lent-claude-token-world.ts';
 
-export class InMemoryTaskClaudeTokens implements TaskClaudeTokenStore {
+export class InMemoryLentClaudeTokenStore implements LentClaudeTokenStore {
   readonly tokens = new InMemoryClaudeTokens();
   readonly lent = new InMemoryLentClaudeTokens({ tokens: this.tokens });
 

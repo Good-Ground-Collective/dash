@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
-import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 import type { StatusStageRepository } from '#src/objectives/repositories/status-stages/status-stage-repository.ts';
 import { StatusScopedRecords } from '#src/objectives/services/status-stage-overrides/status-scoped-records.ts';
 

@@ -10,7 +10,7 @@ import {
   objectivePlacementTable,
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
-import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 /** Moves the stored objectives that carry a status to the stage chosen for it. */
 export class StatusStageRestaging {

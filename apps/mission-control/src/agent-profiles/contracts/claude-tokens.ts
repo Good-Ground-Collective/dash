@@ -56,7 +56,7 @@ export const claudeTokenViewSchema = z.object({
     })
     .nullable()
     .describe(
-      'The latest reading of the 5-hour rate limit, or null before the first one.',
+      'The latest reading of the 5-hour rate limit, or null before the first one. After a rejection by another limit, status is `rejected`, resetsAt is when that limit resets and utilization is still the 5-hour one.',
     ),
   lastUsedAt: timestampSchema.nullable(),
   lentTo: z

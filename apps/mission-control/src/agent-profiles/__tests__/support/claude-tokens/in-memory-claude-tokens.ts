@@ -1,4 +1,4 @@
-import type { FiveHourReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
+import type { KeptReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import type {
   ClaudeTokenKey,
   ClaudeTokenRepository,
@@ -34,6 +34,7 @@ export class InMemoryClaudeTokens implements ClaudeTokenRepository {
       ...props,
       brokenAt: null,
       brokenReason: null,
+      valueReplacedAt: null,
       fiveHourUtilization: null,
       fiveHourResetsAt: null,
       rateLimitStatus: null,
@@ -60,6 +61,7 @@ export class InMemoryClaudeTokens implements ClaudeTokenRepository {
       lastFour: props.lastFour,
       brokenAt: null,
       brokenReason: null,
+      valueReplacedAt: new Date(),
     });
   }
 
@@ -69,7 +71,7 @@ export class InMemoryClaudeTokens implements ClaudeTokenRepository {
 
   async recordReading(props: {
     id: string;
-    reading: FiveHourReading;
+    reading: KeptReading;
   }): Promise<StoredClaudeToken | null> {
     const row = this.rows.get(props.id);
     if (
@@ -86,9 +88,13 @@ export class InMemoryClaudeTokens implements ClaudeTokenRepository {
     id: string;
     reason: string;
     at: Date;
+    claimedAt: Date;
   }): Promise<StoredClaudeToken | null> {
     const row = this.rows.get(props.id);
-    if (row === undefined) {
+    if (
+      row === undefined ||
+      (row.valueReplacedAt !== null && row.valueReplacedAt > props.claimedAt)
+    ) {
       return null;
     }
     Object.assign(row, { brokenAt: props.at, brokenReason: props.reason });

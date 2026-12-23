@@ -45,6 +45,21 @@ describe('ClaudeTokenRanking', () => {
     ).toBe('pinned');
   });
 
+  it('takes a rejected pinned token over a spare with headroom', () => {
+    expect(
+      Candidates.picked(
+        Candidates.token('spare', Candidates.used(0.1)),
+        Candidates.token('pinned', {
+          pinned: true,
+          ...Candidates.used(1),
+          rateLimitStatus: 'rejected',
+        }),
+      ),
+    ).toBe('pinned');
+  });
+});
+
+describe('ClaudeTokenRanking by headroom', () => {
   it('takes the token with the most headroom', () => {
     expect(
       Candidates.picked(

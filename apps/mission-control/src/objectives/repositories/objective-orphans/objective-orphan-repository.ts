@@ -24,7 +24,7 @@ import {
   objectiveTicketTable,
 } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import type { Transaction } from '#src/platform/services/replaced-rows/replaced-rows.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
 
 export interface ObjectiveOrphanRepository {
   /**

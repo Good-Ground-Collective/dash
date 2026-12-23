@@ -1,7 +1,7 @@
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import type { FiveHourReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
+import type { KeptReading } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
 import { ClaudeTokenStoreWriteError } from '#src/agent-profiles/errors.ts';
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -46,13 +46,14 @@ export interface ClaudeTokenRepository {
   /** Stores what a run read, unless a reading observed as late or later is held. Answers `null` when nothing changed. */
   recordReading(props: {
     id: string;
-    reading: FiveHourReading;
+    reading: KeptReading;
   }): Promise<StoredClaudeToken | null>;
-  /** Notes that the token stopped working. Answers `null` for no such token. */
+  /** Notes that the token stopped working for a run claimed at `claimedAt`. Answers `null`, changing nothing, for no such token or one whose value was replaced after that claim. */
   markBroken(props: {
     id: string;
     reason: string;
     at: Date;
+    claimedAt: Date;
   }): Promise<StoredClaudeToken | null>;
 }
 
@@ -122,6 +123,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
         lastFour: props.lastFour,
         brokenAt: null,
         brokenReason: null,
+        valueReplacedAt: new Date(),
         updatedAt: sql`now()`,
       })
       .where(this.matching(props))
@@ -139,7 +141,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
 
   async recordReading(props: {
     id: string;
-    reading: FiveHourReading;
+    reading: KeptReading;
   }): Promise<StoredClaudeToken | null> {
     const [row] = await this.database.orm
       .update(claudeTokenTable)
@@ -161,6 +163,7 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
     id: string;
     reason: string;
     at: Date;
+    claimedAt: Date;
   }): Promise<StoredClaudeToken | null> {
     const [row] = await this.database.orm
       .update(claudeTokenTable)
@@ -169,7 +172,15 @@ export class DrizzleClaudeTokenRepository implements ClaudeTokenRepository {
         brokenReason: props.reason,
         updatedAt: sql`now()`,
       })
-      .where(eq(claudeTokenTable.id, props.id))
+      .where(
+        and(
+          eq(claudeTokenTable.id, props.id),
+          or(
+            isNull(claudeTokenTable.valueReplacedAt),
+            lte(claudeTokenTable.valueReplacedAt, props.claimedAt),
+          ),
+        ),
+      )
       .returning();
     return row ?? null;
   }

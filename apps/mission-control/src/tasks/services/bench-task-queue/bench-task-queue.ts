@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { ReportedRateLimit } from '#src/agent-profiles/contracts/claude-rate-limit-reading.ts';
-import type { ClaudeTokenReadings } from '#src/agent-profiles/services/claude-token-readings/claude-token-readings.ts';
+import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type {
   TaskFinishProps,
@@ -37,7 +37,7 @@ const leasedBenchTaskQueuePropsSchema = z.object({
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume' | 'openForBench'>>(),
   capabilities: z.custom<BenchCapabilities>(),
   tokenWaits: z.custom<ClaudeTokenWaits>(),
-  tokenReadings: z.custom<ClaudeTokenReadings>(),
+  tokenRunReports: z.custom<ClaudeTokenRunReports>(),
 });
 
 export interface BenchTaskQueue {
@@ -61,7 +61,7 @@ export interface BenchTaskQueue {
       rateLimit?: ReportedRateLimit;
     },
   ): Promise<TaskLeaseGrant>;
-  /** Ends the task as the bench reported. A `claude_auth_failed` failure marks the run's Claude token broken. Sending the same ending again under the same claim changes nothing and answers the task as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task. */
+  /** Ends the task as the bench reported. A `claude_auth_failed` failure marks the run's Claude token broken, unless its owner replaced the value since the claim. Sending the same ending again under the same claim changes nothing and answers the task as it ended. Rejects with `TaskLeaseLostError` when the claim is not the bench's for this task. */
   finish(
     props: Omit<TaskFinishProps, 'now'> & { benchId: string },
   ): Promise<Task>;
@@ -79,7 +79,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   >;
   private readonly capabilities: BenchCapabilities;
   private readonly tokenWaits: ClaudeTokenWaits;
-  private readonly tokenReadings: ClaudeTokenReadings;
+  private readonly tokenRunReports: ClaudeTokenRunReports;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
@@ -90,7 +90,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     this.chatTasks = parsed.chatTasks;
     this.capabilities = parsed.capabilities;
     this.tokenWaits = parsed.tokenWaits;
-    this.tokenReadings = parsed.tokenReadings;
+    this.tokenRunReports = parsed.tokenRunReports;
   }
 
   async offers(props: { benchId: string }): Promise<TaskOffers> {
@@ -177,8 +177,6 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
 
-    await this.recordReading(result.task, rateLimit);
-
     const grant = LeasedBenchTaskQueue.grant(result.task);
     let task = result.task;
     if (task.state === 'resumable' && (await this.hasWaitingMessage(task))) {
@@ -191,6 +189,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     if (task.state !== before.state || task.questionId !== before.questionId) {
       await this.announcements.announce({ task, now });
     }
+    await this.recordReading(result.task, rateLimit);
     return grant;
   }
 
@@ -204,13 +203,13 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     }
 
     if (result.transitioned) {
-      await this.markRefusedToken(result.task, now);
       await this.announcements.announce({ task: result.task, now });
+      await this.markRefusedToken(result.task, now);
     }
     return result.task;
   }
 
-  /** The bench's oldest queued tasks it could claim now. Those waiting for a Claude token are passed over, so they never fill the offers ahead of work that can start. */
+  /** The tasks the bench could claim now among its oldest `offerScanLimit` queued ones. Those waiting for a Claude token are passed over, so they take none of the offers; work queued behind the whole scan is not seen. */
   private async startable(
     props: { benchId: string },
     free: number,
@@ -229,7 +228,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     reading: ReportedRateLimit | undefined,
   ): Promise<void> {
     if (task.claudeTokenId !== null && reading !== undefined) {
-      await this.tokenReadings.record({
+      await this.tokenRunReports.record({
         claudeTokenId: task.claudeTokenId,
         reading,
       });
@@ -239,12 +238,14 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private async markRefusedToken(task: Task, now: Date): Promise<void> {
     if (
       task.claudeTokenId !== null &&
+      task.claimedAt !== null &&
       task.failureReason === 'claude_auth_failed'
     ) {
-      await this.tokenReadings.markBroken({
+      await this.tokenRunReports.markBroken({
         claudeTokenId: task.claudeTokenId,
         reason: task.failureMessage || 'Claude refused the token.',
         at: now,
+        claimedAt: task.claimedAt,
       });
     }
   }
