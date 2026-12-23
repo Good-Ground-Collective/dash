@@ -14,7 +14,7 @@ const jiraTokenVariableSchemas = {
         .optional(),
     )
     .describe(
-      'Encrypts the API tokens people add to read their Jira sites. Required in production and never the auth secret or the Projects token secret, so replacing one never disturbs the others. Unset elsewhere, the Jira sites are off.',
+      'Encrypts the API tokens people add to read their Jira sites. Required in production and never another secret Dash holds, so replacing one never disturbs the others. Unset elsewhere, the Jira sites are off.',
     ),
 };
 
@@ -36,11 +36,14 @@ export class JiraTokenEnvironment {
       BETTER_AUTH_SECRET: string;
       PROJECTS_TOKEN_SECRET?: string | undefined;
       GITHUB_GUEST_TOKEN_SECRET?: string | undefined;
+      AGENT_APP_KEY_SECRET?: string | undefined;
+      CLAUDE_TOKEN_SECRET?: string | undefined;
     };
     context: z.RefinementCtx;
   }): void {
     const { env, context } = props;
-    if (env.NODE_ENV === 'production' && env.JIRA_TOKEN_SECRET === undefined) {
+    const secret = env.JIRA_TOKEN_SECRET;
+    if (env.NODE_ENV === 'production' && secret === undefined) {
       context.addIssue({
         code: 'custom',
         message:
@@ -48,35 +51,21 @@ export class JiraTokenEnvironment {
         path: ['JIRA_TOKEN_SECRET'],
       });
     }
-    if (env.JIRA_TOKEN_SECRET === env.BETTER_AUTH_SECRET) {
-      context.addIssue({
-        code: 'custom',
-        message:
-          'JIRA_TOKEN_SECRET must differ from BETTER_AUTH_SECRET: they key different data',
-        path: ['JIRA_TOKEN_SECRET'],
-      });
-    }
-    if (
-      env.JIRA_TOKEN_SECRET !== undefined &&
-      env.JIRA_TOKEN_SECRET === env.PROJECTS_TOKEN_SECRET
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message:
-          'JIRA_TOKEN_SECRET must differ from PROJECTS_TOKEN_SECRET: they key different data',
-        path: ['JIRA_TOKEN_SECRET'],
-      });
-    }
-    if (
-      env.JIRA_TOKEN_SECRET !== undefined &&
-      env.JIRA_TOKEN_SECRET === env.GITHUB_GUEST_TOKEN_SECRET
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message:
-          'JIRA_TOKEN_SECRET must differ from GITHUB_GUEST_TOKEN_SECRET: they key different data',
-        path: ['JIRA_TOKEN_SECRET'],
-      });
+    const others = [
+      ['BETTER_AUTH_SECRET', env.BETTER_AUTH_SECRET],
+      ['PROJECTS_TOKEN_SECRET', env.PROJECTS_TOKEN_SECRET],
+      ['GITHUB_GUEST_TOKEN_SECRET', env.GITHUB_GUEST_TOKEN_SECRET],
+      ['AGENT_APP_KEY_SECRET', env.AGENT_APP_KEY_SECRET],
+      ['CLAUDE_TOKEN_SECRET', env.CLAUDE_TOKEN_SECRET],
+    ] as const;
+    for (const [name, value] of others) {
+      if (secret !== undefined && secret === value) {
+        context.addIssue({
+          code: 'custom',
+          message: `JIRA_TOKEN_SECRET must differ from ${name}: they key different data`,
+          path: ['JIRA_TOKEN_SECRET'],
+        });
+      }
     }
   }
 }

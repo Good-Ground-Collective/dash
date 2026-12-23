@@ -36,6 +36,8 @@ export class GithubGuestTokenEnvironment {
       BETTER_AUTH_SECRET: string;
       PROJECTS_TOKEN_SECRET?: string | undefined;
       JIRA_TOKEN_SECRET?: string | undefined;
+      AGENT_APP_KEY_SECRET?: string | undefined;
+      CLAUDE_TOKEN_SECRET?: string | undefined;
     };
     context: z.RefinementCtx;
   }): void {
@@ -53,6 +55,8 @@ export class GithubGuestTokenEnvironment {
       ['BETTER_AUTH_SECRET', env.BETTER_AUTH_SECRET],
       ['PROJECTS_TOKEN_SECRET', env.PROJECTS_TOKEN_SECRET],
       ['JIRA_TOKEN_SECRET', env.JIRA_TOKEN_SECRET],
+      ['AGENT_APP_KEY_SECRET', env.AGENT_APP_KEY_SECRET],
+      ['CLAUDE_TOKEN_SECRET', env.CLAUDE_TOKEN_SECRET],
     ] as const;
     for (const [name, value] of others) {
       if (secret !== undefined && secret === value) {

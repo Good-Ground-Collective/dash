@@ -15,6 +15,8 @@ const baseEnv = {
   PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
   JIRA_TOKEN_SECRET: 'jira-token-secret-that-is-long-enough-here',
   GITHUB_GUEST_TOKEN_SECRET: 'github-guest-token-secret-long-enough-x',
+  AGENT_APP_KEY_SECRET: 'agent-app-key-secret-that-is-long-enough',
+  CLAUDE_TOKEN_SECRET: 'claude-token-secret-that-is-long-enough',
   GITHUB_APP_ID: '5947367',
   GITHUB_APP_SLUG: 'good-ground-dash',
   GITHUB_APP_CLIENT_ID: 'Iv23-client',

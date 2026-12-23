@@ -11,6 +11,8 @@ const baseEnv = {
   PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
   JIRA_TOKEN_SECRET: 'jira-token-secret-that-is-long-enough-here',
   GITHUB_GUEST_TOKEN_SECRET: 'github-guest-token-secret-long-enough-x',
+  AGENT_APP_KEY_SECRET: 'agent-app-key-secret-that-is-long-enough',
+  CLAUDE_TOKEN_SECRET: 'claude-token-secret-that-is-long-enough',
   GITHUB_APP_ID: '5947367',
   GITHUB_APP_SLUG: 'good-ground-dash',
   GITHUB_APP_CLIENT_ID: 'Iv23-client',
@@ -31,79 +33,70 @@ const developmentEnv = {
   BETTER_AUTH_URL: 'http://localhost:3000',
 };
 
-describe('AppConfig GitHub guest token secret', () => {
+describe('AppConfig agent app key secret', () => {
   it('is read from the environment', () => {
-    expect(new AppConfig(productionEnv).githubGuestTokenSecret).toBe(
-      productionEnv.GITHUB_GUEST_TOKEN_SECRET,
+    expect(new AppConfig(productionEnv).agentAppKeySecret).toBe(
+      productionEnv.AGENT_APP_KEY_SECRET,
     );
   });
 
   it('is required in production', () => {
-    const { GITHUB_GUEST_TOKEN_SECRET: omitted, ...withoutSecret } =
-      productionEnv;
+    const { AGENT_APP_KEY_SECRET: omitted, ...withoutSecret } = productionEnv;
 
     expect(omitted).toBeDefined();
     expect(() => new AppConfig(withoutSecret)).toThrow(ConfigError);
     expect(
-      () => new AppConfig({ ...withoutSecret, GITHUB_GUEST_TOKEN_SECRET: '' }),
+      () => new AppConfig({ ...withoutSecret, AGENT_APP_KEY_SECRET: '' }),
     ).toThrow(ConfigError);
   });
 
-  it('is optional outside production, where the guest connections are off', () => {
-    const { GITHUB_GUEST_TOKEN_SECRET: secret, ...withoutSecret } =
-      developmentEnv;
+  it('is optional outside production, where the agent apps are off', () => {
+    const { AGENT_APP_KEY_SECRET: secret, ...withoutSecret } = developmentEnv;
 
-    expect(new AppConfig(withoutSecret).githubGuestTokenSecret).toBeNull();
-    expect(new AppConfig(developmentEnv).githubGuestTokenSecret).toBe(secret);
+    expect(new AppConfig(withoutSecret).agentAppKeySecret).toBeNull();
+    expect(
+      new AppConfig({ ...withoutSecret, AGENT_APP_KEY_SECRET: '' })
+        .agentAppKeySecret,
+    ).toBeNull();
+    expect(new AppConfig(developmentEnv).agentAppKeySecret).toBe(secret);
   });
 });
 
-describe('AppConfig GitHub guest token secret validity', () => {
+describe('AppConfig agent app key secret validity', () => {
   it('refuses a short secret', () => {
     expect(
-      () =>
-        new AppConfig({ ...productionEnv, GITHUB_GUEST_TOKEN_SECRET: 'short' }),
+      () => new AppConfig({ ...productionEnv, AGENT_APP_KEY_SECRET: 'short' }),
     ).toThrow(ConfigError);
   });
 
-  it('refuses the auth secret and the Projects token secret in its place', () => {
+  it.each([
+    'BETTER_AUTH_SECRET',
+    'PROJECTS_TOKEN_SECRET',
+    'JIRA_TOKEN_SECRET',
+    'GITHUB_GUEST_TOKEN_SECRET',
+    'CLAUDE_TOKEN_SECRET',
+  ] as const)('refuses %s in its place', (other) => {
     expect(
       () =>
         new AppConfig({
           ...productionEnv,
-          GITHUB_GUEST_TOKEN_SECRET: productionEnv.BETTER_AUTH_SECRET,
+          AGENT_APP_KEY_SECRET: productionEnv[other],
         }),
-    ).toThrow(ConfigError);
-    expect(
-      () =>
-        new AppConfig({
-          ...productionEnv,
-          GITHUB_GUEST_TOKEN_SECRET: productionEnv.PROJECTS_TOKEN_SECRET,
-        }),
-    ).toThrow(ConfigError);
-    expect(
-      () =>
-        new AppConfig({
-          ...productionEnv,
-          GITHUB_GUEST_TOKEN_SECRET: productionEnv.JIRA_TOKEN_SECRET,
-        }),
-    ).toThrow(ConfigError);
+    ).toThrow(`AGENT_APP_KEY_SECRET must differ from ${other}`);
   });
 
-  it('is refused as the Jira or Projects token secret too', () => {
+  it.each([
+    'PROJECTS_TOKEN_SECRET',
+    'JIRA_TOKEN_SECRET',
+    'GITHUB_GUEST_TOKEN_SECRET',
+    'CLAUDE_TOKEN_SECRET',
+  ] as const)('is refused as %s too', (other) => {
     expect(
       () =>
         new AppConfig({
           ...productionEnv,
-          JIRA_TOKEN_SECRET: productionEnv.GITHUB_GUEST_TOKEN_SECRET,
+          [other]: productionEnv.AGENT_APP_KEY_SECRET,
         }),
-    ).toThrow(ConfigError);
-    expect(
-      () =>
-        new AppConfig({
-          ...productionEnv,
-          PROJECTS_TOKEN_SECRET: productionEnv.GITHUB_GUEST_TOKEN_SECRET,
-        }),
-    ).toThrow(ConfigError);
+    ).toThrow(`${other} must differ from AGENT_APP_KEY_SECRET`);
   });
 });

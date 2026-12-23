@@ -288,22 +288,34 @@ Pull requests run `image-check` for each app, so a broken image fails before mer
 
    Kamal's env file turns the key's newlines into literal `\n`; Mission Control turns them back. Locally, `bin/kamal` passes the same `DASH_GITHUB_*` names through from the environment.
 
-   Mission Control encrypts the personal tokens people add to read their personal GitHub Projects with a key of its own, and refuses to start in production without it, or with the auth secret or the GitHub guest token secret in its place. Generate it once; Mission Control reads it as `PROJECTS_TOKEN_SECRET`. Replacing it makes every stored token unreadable, so people add theirs again:
+   Mission Control encrypts the personal tokens people add to read their personal GitHub Projects with a key of its own, and refuses to start in production without it, or with the auth secret or another token secret in its place. Generate it once; Mission Control reads it as `PROJECTS_TOKEN_SECRET`. Replacing it makes every stored token unreadable, so people add theirs again:
 
    ```sh
    openssl rand -base64 32 | gh secret set DASH_PROJECTS_TOKEN_SECRET --env production
    ```
 
-   Mission Control encrypts the API tokens people add for their Jira sites with a key of its own too, and refuses to start in production without it, or with the auth secret, the Projects token secret or the GitHub guest token secret in its place. Generate it once; Mission Control reads it as `JIRA_TOKEN_SECRET`. Replacing it makes every stored Jira token unreadable, so people add their sites again:
+   Mission Control encrypts the API tokens people add for their Jira sites with a key of its own too, and refuses to start in production without it, or with the auth secret or another token secret in its place. Generate it once; Mission Control reads it as `JIRA_TOKEN_SECRET`. Replacing it makes every stored Jira token unreadable, so people add their sites again:
 
    ```sh
    openssl rand -base64 32 | gh secret set DASH_JIRA_TOKEN_SECRET --env production
    ```
 
-   Mission Control encrypts the tokens people add to read their work GitHub organizations as guests with a key of its own too, and refuses to start in production without it, or with the auth secret, the Projects token secret or the Jira token secret in its place (and those refuse it in turn). Generate it once; Mission Control reads it as `GITHUB_GUEST_TOKEN_SECRET`. Replacing it makes every stored guest token unreadable, so people add theirs again:
+   Mission Control encrypts the tokens people add to read their work GitHub organizations as guests with a key of its own too, and refuses to start in production without it, or with the auth secret or another token secret in its place. Generate it once; Mission Control reads it as `GITHUB_GUEST_TOKEN_SECRET`. Replacing it makes every stored guest token unreadable, so people add theirs again:
 
    ```sh
    openssl rand -base64 32 | gh secret set DASH_GITHUB_GUEST_TOKEN_SECRET --env production
+   ```
+
+   Mission Control encrypts the private keys of the GitHub Apps that agents act as with a key of its own too, and refuses to start in production without it, or with the auth secret or another token secret in its place. Generate it once; Mission Control reads it as `AGENT_APP_KEY_SECRET`. Replacing it makes every stored private key unreadable:
+
+   ```sh
+   openssl rand -base64 32 | gh secret set DASH_AGENT_APP_KEY_SECRET --env production
+   ```
+
+   Mission Control encrypts the Claude tokens engineers add with a key of its own too, and refuses to start in production without it, or with the auth secret or another token secret in its place. Generate it once; Mission Control reads it as `CLAUDE_TOKEN_SECRET`. Replacing it makes every stored Claude token unreadable, so engineers add theirs again:
+
+   ```sh
+   openssl rand -base64 32 | gh secret set DASH_CLAUDE_TOKEN_SECRET --env production
    ```
 
    The AI briefing is optional and Mission Control boots without it. To turn it on, set the OpenAI key as a secret; Mission Control reads it as `OPENAI_API_KEY`:
