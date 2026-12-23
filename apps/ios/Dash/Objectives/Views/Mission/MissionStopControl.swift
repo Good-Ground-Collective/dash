@@ -27,9 +27,7 @@ struct MissionStopControl: View {
         }
         .sheet(isPresented: $isConfirming) {
             MissionStopConfirmation {
-                Task {
-                    await submission.submit()
-                }
+                submission.start()
             }
         }
     }

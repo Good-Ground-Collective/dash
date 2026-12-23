@@ -9,6 +9,10 @@ final class MissionStopSubmission {
 
     private(set) var state = State.ready
 
+    /// The ask on its way, if there is one. A confirmed stop is never cancelled, so it still reaches Mission Control
+    /// after the person leaves the screen.
+    private(set) var sending: Task<Void, Never>?
+
     private let send: () async throws -> Void
 
     nonisolated enum State: Sendable, Equatable {
@@ -22,18 +26,30 @@ final class MissionStopSubmission {
     }
 
     /// Does nothing while an earlier ask is still on its way.
-    func submit() async {
-        guard state != .sending else { return }
+    func start() {
+        guard sending == nil else { return }
         state = .sending
 
+        sending = Task { [weak self, send] in
+            let outcome = await Self.outcome(of: send)
+            self?.finish(with: outcome)
+        }
+    }
+
+    private static func outcome(of send: () async throws -> Void) async -> State {
         do {
             try await send()
-            state = .ready
+            return .ready
         } catch let error where error.isCancellation {
-            state = .ready
+            return .ready
         } catch {
-            Self.logger.error("Asking a mission to stop failed: \(String(describing: error), privacy: .private)")
-            state = .failed(MissionStopFailureMessage.text(for: error))
+            logger.error("Asking a mission to stop failed: \(String(describing: error), privacy: .private)")
+            return .failed(MissionStopFailureMessage.text(for: error))
         }
+    }
+
+    private func finish(with outcome: State) {
+        state = outcome
+        sending = nil
     }
 }
