@@ -63,6 +63,30 @@ struct AskSubmissionTests {
         )
     }
 
+    @Test func sendsTheOptionThatTheChosenVariantStandsFor() async throws {
+        let ask = try NeedsYouFixtures.ask(named: "needs-input-multi-select-artifacts")
+        var sent: [NeedsYouAnswerRequest] = []
+        let submission = AskSubmission(ask: ask) { sent.append($0) }
+        let artifactId = try #require(ask.artifacts?.first?.artifactId)
+        let shown = ArtifactVariantRef(artifactId: artifactId, key: "B")
+        let choice = try #require(VariantChoices(ask: ask).choice(for: shown))
+        var answers = QuestionsDraft(ask: ask)
+        answers.questions[1].toggle("Dark")
+        submission.draft = .questions(answers)
+
+        submission.choose(choice)
+        await submission.submitAnswers()
+
+        #expect(
+            sent.map(\.reply) == [
+                .answers([
+                    NeedsYouAnswer(selected: ["Grouped by bench"]),
+                    NeedsYouAnswer(selected: ["Dark"]),
+                ])
+            ]
+        )
+    }
+
     @Test func sendsTheAnswerChosenForAQuestion() async throws {
         let ask = try NeedsYouFixtures.ask(named: "needs-input-plain-question")
         var sent: [NeedsYouAnswerRequest] = []

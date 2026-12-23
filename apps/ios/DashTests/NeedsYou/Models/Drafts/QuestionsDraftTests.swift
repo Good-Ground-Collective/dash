@@ -38,6 +38,27 @@ struct QuestionsDraftTests {
         )
     }
 
+    @Test func choosingAVariantsOptionNeverUnpicksItAndKeepsOtherPicks() throws {
+        var draft = QuestionsDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-multi-select-artifacts"))
+        draft.questions[0].toggle("Grouped by bench")
+        let dense = ArtifactVariantChoice(block: 0, label: "Dense table", isRecommended: true)
+
+        draft.choose(dense)
+        draft.choose(dense)
+
+        #expect(draft.questions[0].selected == ["Dense table", "Grouped by bench"])
+    }
+
+    @Test func choosingOnASingleSelectQuestionReplacesThePickAndTheTypedAnswer() throws {
+        var draft = QuestionsDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-plain-question"))
+        draft.questions[0].toggle("Table")
+        draft.questions[0].other = "Something else"
+
+        draft.choose(ArtifactVariantChoice(block: 0, label: "Cards", isRecommended: false))
+
+        #expect(try draft.questions[0].answer() == NeedsYouAnswer(selected: ["Cards"]))
+    }
+
     @Test func refusesAQuestionLeftUnanswered() throws {
         let draft = QuestionsDraft(ask: try NeedsYouFixtures.ask(named: "needs-input-plain-question"))
 

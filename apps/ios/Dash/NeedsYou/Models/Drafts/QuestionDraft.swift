@@ -26,6 +26,19 @@ nonisolated struct QuestionDraft: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// Picks an offered option and never unpicks it. On a single-select question the choice also replaces
+    /// any typed answer, as it does on the web.
+    mutating func choose(_ label: String) {
+        guard question.options.contains(where: { $0.label == label }) else { return }
+
+        if !selected.contains(label) {
+            toggle(label)
+        }
+        if !question.multiSelect {
+            other = ""
+        }
+    }
+
     /// The entry to send, with labels in the order they were offered.
     func answer() throws(AnswerDraftError) -> NeedsYouAnswer {
         let labels = question.options.map(\.label).filter(selected.contains)

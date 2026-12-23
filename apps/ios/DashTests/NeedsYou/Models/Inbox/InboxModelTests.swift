@@ -28,8 +28,8 @@ struct InboxModelTests {
         await model.refresh()
 
         let items = try #require(model.items)
-        #expect(items.count == 8)
-        #expect(model.waitingCount == 6)
+        #expect(items.count == 10)
+        #expect(model.waitingCount == 8)
     }
 
     @Test func skipsKindsItDoesNotKnow() async throws {
@@ -57,7 +57,7 @@ struct InboxModelTests {
         await model.refresh()
         await model.refresh()
 
-        #expect(model.items?.count == 8)
+        #expect(model.items?.count == 10)
         #expect(model.loadError == "Couldn't load Needs you. Pull to try again.")
     }
 
@@ -86,7 +86,7 @@ struct InboxModelTests {
         gate.open()
         let fetched = await older.value
 
-        #expect(fetched?.count == 8)
+        #expect(fetched?.count == 10)
         #expect(model.items?.count == 1)
     }
 
@@ -102,7 +102,7 @@ struct InboxModelTests {
         await older.value
 
         #expect(model.loadError == nil)
-        #expect(model.items?.count == 8)
+        #expect(model.items?.count == 10)
     }
 
     @Test func saysNothingWhenARefreshIsCancelled() async throws {

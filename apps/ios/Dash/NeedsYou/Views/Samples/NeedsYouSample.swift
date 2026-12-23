@@ -32,6 +32,27 @@ enum NeedsYouSample {
         )
     }
 
+    /// A question about an artifact with two variants, neither rendered yet.
+    private static var artifactRequest: NeedsYouItem {
+        item(
+            """
+            {"kind":"needs_input","id":"a0000000-0000-4000-8000-000000000004",
+             "reportedBy":"2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099","sessionId":"session-4",
+             "agentId":"builder","openedAt":"2026-11-27T09:50:00Z","question":{"text":"Which layout?"},
+             "asks":[{"questionId":"c0000000-0000-4000-8000-000000000004",
+             "openedAt":"2026-11-27T09:50:00Z","context":"I mocked up two layouts.","blocking":true,
+             "artifacts":[{"artifactId":"d0000000-0000-4000-8000-000000000001",
+             "versionId":"e0000000-0000-4000-8000-000000000001","title":"Benches layout","kind":"html",
+             "widths":["compact"],"version":1,"versions":1,"openComments":0,"history":[],
+             "variants":[{"key":"A","label":"Dense table","thumbnails":{}},
+             {"key":"B","label":"Grouped by bench","thumbnails":{}}]}],
+             "questions":[{"header":"Layout","question":"Which layout?","recommended":"Table",
+             "options":[{"label":"Table","variant":{"artifactId":"d0000000-0000-4000-8000-000000000001","key":"A"}},
+             {"label":"Cards","variant":{"artifactId":"d0000000-0000-4000-8000-000000000001","key":"B"}}]}]}]}
+            """
+        )
+    }
+
     static var lostAgent: NeedsYouItem {
         item(
             """
@@ -44,6 +65,10 @@ enum NeedsYouSample {
 
     static var questionSubmission: AskSubmission {
         submission(for: question)
+    }
+
+    static var artifactSubmission: AskSubmission {
+        submission(for: artifactRequest)
     }
 
     static var permissionSubmission: AskSubmission {

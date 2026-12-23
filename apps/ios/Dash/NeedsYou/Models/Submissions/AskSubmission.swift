@@ -21,6 +21,19 @@ final class AskSubmission: Identifiable {
 
     var id: UUID { ask.questionId }
 
+    /// The answers being written; none for a permission ask.
+    var questionDrafts: [QuestionDraft] {
+        guard case .questions(let answers) = draft else { return [] }
+        return answers.questions
+    }
+
+    /// Picks the option a variant stands for, while the reply can still change.
+    func choose(_ choice: ArtifactVariantChoice) {
+        guard state.acceptsInput, case .questions(var answers) = draft else { return }
+        answers.choose(choice)
+        draft = .questions(answers)
+    }
+
     func submitAnswers() async {
         guard case .questions(let answers) = draft else { return }
         await submit { () throws(AnswerDraftError) in try answers.answers() }
