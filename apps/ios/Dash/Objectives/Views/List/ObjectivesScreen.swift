@@ -4,6 +4,7 @@ import SwiftUI
 /// while it is showing.
 struct ObjectivesScreen: View {
     let store: ObjectivesStore
+    let client: DashClient
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -18,15 +19,16 @@ struct ObjectivesScreen: View {
                 }
             }
             .navigationTitle("Objectives")
-            .navigationDestination(for: ObjectiveRoute.self) { route in
-                ObjectiveDetailPlaceholder(route: route)
-            }
+            .objectiveDestination(client: client)
             .openInDash(DashWebPages.objectives)
     }
 }
 
 #Preview {
     NavigationStack {
-        ObjectivesScreen(store: ObjectivesSample.store)
+        ObjectivesScreen(
+            store: ObjectivesSample.store,
+            client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {})
+        )
     }
 }

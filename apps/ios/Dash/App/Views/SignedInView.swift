@@ -64,7 +64,7 @@ struct SignedInView: View {
             }
             Tab("Objectives", systemImage: "target", value: SignedInTab.objectives) {
                 NavigationStack {
-                    ObjectivesScreen(store: objectives)
+                    ObjectivesScreen(store: objectives, client: client)
                 }
             }
         }

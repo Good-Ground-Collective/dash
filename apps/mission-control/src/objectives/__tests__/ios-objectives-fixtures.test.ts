@@ -7,6 +7,7 @@ import { IosMissionScenarios } from '#src/missions/__tests__/support/ios-mission
 import { objectiveMissionResponseSchema } from '#src/missions/contracts/objective-mission.ts';
 import { IosObjectiveScenarios } from '#src/objectives/__tests__/support/ios-objective-scenarios.ts';
 import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
+import { objectiveDetailSchema } from '#src/objectives/contracts/objective-detail.ts';
 import {
   objectiveResponseSchema,
   objectivesSchema,
@@ -23,9 +24,18 @@ class IosObjectiveFixtureRun {
       ['objectives-list', await IosObjectiveScenarios.listing(harness)],
       ['objective-initiative', await IosObjectiveScenarios.initiative(harness)],
       ['objective-epic', await IosObjectiveScenarios.epic(harness)],
+      [
+        'objective-detail-initiative',
+        await IosObjectiveScenarios.profile(harness, 'PVT_launch'),
+      ],
+      [
+        'objective-detail-epic',
+        await IosObjectiveScenarios.profile(harness, 'E1'),
+      ],
       ...missions,
       ['objectives.schema', z.toJSONSchema(objectivesSchema)],
       ['objective.schema', z.toJSONSchema(objectiveResponseSchema)],
+      ['objective-detail.schema', z.toJSONSchema(objectiveDetailSchema)],
       [
         'objective-mission.schema',
         z.toJSONSchema(objectiveMissionResponseSchema),
