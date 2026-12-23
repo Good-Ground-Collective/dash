@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { jsonTextSchema } from '#lib/api/mission-control-endpoint.ts';
 import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
-import type { ClaudeToken } from '#lib/api/claude-tokens/claude-token-contracts.ts';
+import {
+  type ClaudeToken,
+  claudeTokenSchema,
+} from '#lib/api/claude-tokens/claude-token-contracts.ts';
 import {
   type AgentProfileActionEvent,
   MissionControlAgentProfilesAction,
@@ -47,6 +51,16 @@ class HeldToken {
   }
 }
 
+const postPropsSchema = z.object({
+  fields: z.record(z.string(), z.string()),
+  tokens: z.array(claudeTokenSchema).default([]),
+  answer: z
+    .custom<() => Response | Promise<Response>>(
+      (value) => value instanceof Function,
+    )
+    .optional(),
+});
+
 /**
  * One form post, with Mission Control answering reads with the agent, or with `tokens` when they
  * are asked for, and changes with `answer`.
@@ -54,13 +68,11 @@ class HeldToken {
 class Post {
   readonly sent: { method: string; body: unknown }[] = [];
 
-  constructor(
-    private readonly props: {
-      fields: Record<string, string>;
-      tokens?: ClaudeToken[];
-      answer?: () => Response | Promise<Response>;
-    },
-  ) {}
+  private readonly props: z.output<typeof postPropsSchema>;
+
+  constructor(props: z.input<typeof postPropsSchema>) {
+    this.props = postPropsSchema.parse(props);
+  }
 
   get event(): AgentProfileActionEvent {
     const form = new FormData();
@@ -83,7 +95,7 @@ class Post {
         const onTokens = String(input).endsWith('/claude-tokens');
         if (method === 'GET') {
           return Response.json(
-            onTokens ? { tokens: this.props.tokens ?? [] } : reviewer,
+            onTokens ? { tokens: this.props.tokens } : reviewer,
           );
         }
         return (
