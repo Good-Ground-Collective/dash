@@ -3,7 +3,7 @@ import Foundation
 extension DashClient {
     /// The open Needs you items, newest first, without the kinds this build does not know.
     func needsYou() async throws -> [NeedsYouItem] {
-        try await get("/api/needs-you", as: NeedsYouListing.self, decoder: .needsYou).items
+        try await get("/api/needs-you", as: NeedsYouListing.self, decoder: .missionControl).items
     }
 
     /// Answers the question asked under an item.

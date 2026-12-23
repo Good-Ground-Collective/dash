@@ -20,7 +20,9 @@ struct InboxModelRoutingTests {
         let listing = try NeedsYouFixtures.data(named: NeedsYouFixtures.listingName)
         let server = StubServer { _ in StubResponse(body: listing) }
         let inbox = InboxModel.stubbed(by: server)
-        let expected = try #require(try JSONDecoder.needsYou.decode(NeedsYouListing.self, from: listing).items.first)
+        let expected = try #require(
+            try JSONDecoder.missionControl.decode(NeedsYouListing.self, from: listing).items.first
+        )
 
         let path = await inbox.refreshedPath(to: expected.itemId)
 

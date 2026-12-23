@@ -1,0 +1,59 @@
+{
+  "mission": {
+    "harness": "claude-code",
+    "receivedAt": "2026-11-26T12:00:00.000Z",
+    "reportedAt": "2026-11-26T11:59:00.000Z",
+    "repository": "example/widgets",
+    "sessionId": "3b7e9f20-5c4a-4d1e-8a6b-2f9c0d1e3a4b",
+    "status": {
+      "awaitingHuman": [],
+      "blocked": [],
+      "complete": true,
+      "counts": {
+        "awaitingHuman": 0,
+        "blocked": 0,
+        "done": 1,
+        "inFlight": 0,
+        "mergeable": 0,
+        "startable": 0
+      },
+      "crossEpicEdges": [],
+      "cycles": [],
+      "done": [
+        {
+          "action": "none",
+          "excludedBy": null,
+          "pr": {
+            "baseRefName": "main",
+            "headSha": "811f0c2a9",
+            "isDraft": false,
+            "number": 811,
+            "state": "merged",
+            "url": "https://github.com/example/widgets/pull/811"
+          },
+          "reasons": [
+            { "code": "ticket-done", "detail": "Why ticket 735 is here." }
+          ],
+          "repository": "example/widgets",
+          "ticket": {
+            "epicId": "662",
+            "id": "735",
+            "repository": "example/widgets",
+            "status": "done",
+            "title": "Ticket 735"
+          },
+          "wave": 0
+        }
+      ],
+      "epicInFlight": null,
+      "inFlight": [],
+      "mergeable": [],
+      "next": [],
+      "scope": { "id": "662", "kind": "epic", "title": "Mission Control" },
+      "startable": [],
+      "v": 1,
+      "warnings": []
+    },
+    "stop": null
+  }
+}
