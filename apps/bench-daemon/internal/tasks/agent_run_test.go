@@ -324,7 +324,8 @@ func TestSupervisorMasksAnEarlierLifesCredentialsInAResumedChat(t *testing.T) {
 	got := b.waitForResult().Payload
 
 	if env, _ := b.runnerFiles(chat); env["CLAUDE_CODE_OAUTH_TOKEN"] != rotated.Claude.Token || env["GH_TOKEN"] != rotated.GitHub.Token {
-		t.Fatal("the resumed runner was not given the rotated tokens")
+		t.Fatalf("resumed runner CLAUDE_CODE_OAUTH_TOKEN = %q, GH_TOKEN = %q, want %q, %q",
+			env["CLAUDE_CODE_OAUTH_TOKEN"], env["GH_TOKEN"], rotated.Claude.Token, rotated.GitHub.Token)
 	}
 	deltas := strings.Join(b.server.ChatDeltas(chat), "")
 	if want := "holding [redacted] and [redacted] now"; deltas != want {

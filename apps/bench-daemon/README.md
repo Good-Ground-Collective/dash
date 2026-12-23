@@ -741,7 +741,16 @@ A run also writes to the mailbox and the heartbeat outbox: its answer document,
 permission prompts, questions, artifacts and notes. The daemon masks the same
 values there. It rewrites each mailbox file and the artifact content it names,
 before sending it and again when the run ends, and masks each heartbeat as it
-sends it. The daemon remembers the values only while it is running.
+sends it.
+
+The daemon remembers the values only while it is running, so this masking has two
+gaps, tracked in
+[#1287](https://github.com/Good-Ground-Collective/dash/issues/1287):
+
+- After a daemon restart, the heartbeats an agent run left unsent, and any of its
+  mailbox files not yet rewritten, are sent unmasked.
+- What the `dash-hooks` plugin sends while it holds the relay claim never passes
+  through the daemon's masking.
 
 The run turns on the agent's plugins and turns off every other plugin the bench
 has on, keeping `dash-heartbeats@dash` so Dash can follow it.

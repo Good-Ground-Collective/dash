@@ -28,11 +28,15 @@ var (
 	errContentLeft = errors.New("could not remove the unmasked content")
 )
 
-// Masker keeps the credentials agent runs were given out of what the bench
-// forwards. It rewrites the mailbox files themselves, so whoever sends them
-// later, this daemon after a restart or the hooks' relay, sends them masked. It
-// remembers every value for as long as it lives, since a file may wait long
-// after its run has ended. The zero value and nil mask nothing.
+// Masker keeps the credentials agent runs were given out of what this daemon
+// forwards. It rewrites the mailbox files themselves, so a file it has already
+// rewritten goes out masked whoever sends it later, this daemon after a restart
+// or the hooks' relay. It remembers every value for as long as it lives, since a
+// file may wait long after its run has ended, but only in memory: after a
+// restart, heartbeat lines, which are masked only as they are sent, and mailbox
+// files not rewritten before the daemon stopped go out unmasked. What the hooks'
+// relay sends never passes through a Masker. The zero value and nil mask
+// nothing.
 type Masker struct {
 	mu       sync.Mutex
 	secrets  []string
