@@ -7,7 +7,7 @@ const accountsSchema = z.object({
   ),
 });
 
-/** Gives the agent pages something to show: one agent with a persona, plugins and a default bench, and one archived. */
+/** Gives the agent pages something to show: one agent with a persona, plugins, a default bench and a connected GitHub App, and one archived. */
 export class AgentProfileSeed {
   /** The first agent's page. The stub numbers profiles from one after each reset. */
   static readonly PATH =
@@ -43,6 +43,18 @@ export class AgentProfileSeed {
         data: {
           benches: benches.map(({ id }) => ({ benchId: id })),
           defaultBenchId: benches[0]?.id ?? null,
+        },
+      },
+    );
+    await page.request.put(
+      `${profiles}/a0000000-0000-4000-8000-000000000001/github-app`,
+      {
+        data: {
+          appId: '1234',
+          slug: 'night-shift',
+          installationId: '5678',
+          privateKey:
+            '-----BEGIN FAKE KEY-----\nnot-a-key\n-----END FAKE KEY-----',
         },
       },
     );

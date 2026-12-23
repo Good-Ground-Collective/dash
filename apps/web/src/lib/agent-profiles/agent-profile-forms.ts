@@ -19,6 +19,13 @@ const benchSchema = z.object({
 });
 const defaultBenchSchema = z.object({ benchId: z.string().min(1) });
 const archiveSchema = z.object({ archived: flagSchema });
+const filledSchema = z.string().trim().min(1);
+const githubAppSchema = z.object({
+  appId: filledSchema,
+  slug: filledSchema,
+  installationId: filledSchema,
+  privateKey: textAreaSchema.pipe(filledSchema),
+});
 
 /** Reads the fields each agent form posts, answering `null` when one it needs is missing or invalid. */
 export class AgentProfileForms {
@@ -48,6 +55,10 @@ export class AgentProfileForms {
 
   static archive(data: FormData) {
     return AgentProfileForms.parse(archiveSchema, data);
+  }
+
+  static githubApp(data: FormData) {
+    return AgentProfileForms.parse(githubAppSchema, data);
   }
 
   private static parse<T>(schema: z.ZodType<T>, data: FormData): T | null {

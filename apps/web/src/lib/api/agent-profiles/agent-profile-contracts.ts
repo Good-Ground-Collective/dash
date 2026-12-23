@@ -10,6 +10,41 @@ export const assignedBenchSchema = z.object({
   isDefault: z.boolean(),
 });
 
+/** The GitHub App an agent acts as. Its private key is never read back. */
+export const agentGithubAppSchema = z.object({
+  appId: z.string(),
+  slug: z.string(),
+  installationId: z.string(),
+  botLogin: z.string().describe('The login the agent acts as on GitHub.'),
+  checkedAt: z.iso.datetime({ offset: true }),
+  broken: z
+    .object({ at: z.iso.datetime({ offset: true }), reason: z.string() })
+    .nullable()
+    .describe('Set once GitHub refuses the App, until it is connected again.'),
+});
+
+export const githubAppPermissionSchema = z.object({
+  permission: z.string().describe('GitHub’s own name, such as `issues`.'),
+  access: z.enum(['read', 'write']),
+});
+
+/** The 422 body of `PUT /api/agent-profiles/:id/github-app`. */
+export const githubAppRejectionSchema = z
+  .object({
+    code: z.literal('GITHUB_APP_REJECTED'),
+    reason: z.enum([
+      'key_mismatch',
+      'installation_not_found',
+      'suspended',
+      'missing_permissions',
+    ]),
+    missing: z.array(githubAppPermissionSchema),
+  })
+  .transform(({ reason, missing }) => ({
+    reason,
+    missingPermissions: missing,
+  }));
+
 export const agentProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -17,6 +52,7 @@ export const agentProfileSchema = z.object({
   personaEnabled: z.boolean(),
   plugins: z.array(z.string()).describe('`name@marketplace` ids.'),
   benches: z.array(assignedBenchSchema),
+  githubApp: agentGithubAppSchema.nullable(),
   archivedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
@@ -27,6 +63,17 @@ export const agentProfileListSchema = z.object({
 
 export type AssignedBench = z.infer<typeof assignedBenchSchema>;
 export type AgentProfile = z.infer<typeof agentProfileSchema>;
+export type AgentGithubApp = z.infer<typeof agentGithubAppSchema>;
+export type GithubAppPermission = z.infer<typeof githubAppPermissionSchema>;
+export type GithubAppRejection = z.infer<typeof githubAppRejectionSchema>;
+
+/** What connecting a GitHub App takes. `privateKey` is the App's PEM. */
+export interface AgentGithubAppConnection {
+  appId: string;
+  slug: string;
+  installationId: string;
+  privateKey: string;
+}
 
 export interface AgentProfileChanges {
   name?: string;

@@ -144,6 +144,7 @@ export default defineConfig({
         '**/shell-sidebar{,-collapsed}.e2e.test.ts',
         '**/shell-width-sweep.e2e.test.ts',
         '**/agent-settings.e2e.test.ts',
+        '**/agent-identity.e2e.test.ts',
       ],
       use: {
         ...devices['Desktop Chrome'],

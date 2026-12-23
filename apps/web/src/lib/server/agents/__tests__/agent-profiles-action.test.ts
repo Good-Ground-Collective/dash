@@ -19,6 +19,7 @@ const reviewer: AgentProfile = {
     { benchId: 'mini', benchName: 'Mac mini', isDefault: false },
     { benchId: 'tower', benchName: 'Tower', isDefault: false },
   ],
+  githubApp: null,
   archivedAt: null,
 };
 

@@ -26,6 +26,7 @@ const reviewer: AgentProfile = {
   personaEnabled: true,
   plugins: ['flight-rules@flight-rules'],
   benches: [],
+  githubApp: null,
   archivedAt: null,
 };
 
