@@ -3,8 +3,8 @@ import SwiftUI
 /// The sections of a list that show a mission.
 struct MissionSection<StopControl: View>: View {
     let mission: MissionViewModel
-    /// What sits opposite the mission's state.
-    @ViewBuilder let stopControl: () -> StopControl
+    /// What sits opposite the mission's state, given the moment the state is judged at.
+    @ViewBuilder let stopControl: (Date) -> StopControl
 
     var body: some View {
         Section("Mission") {
@@ -36,6 +36,6 @@ struct MissionSection<StopControl: View>: View {
 
 #Preview {
     List {
-        MissionSection(mission: ObjectiveDetailSample.missionViewModel) {}
+        MissionSection(mission: ObjectiveDetailSample.missionViewModel) { _ in }
     }
 }

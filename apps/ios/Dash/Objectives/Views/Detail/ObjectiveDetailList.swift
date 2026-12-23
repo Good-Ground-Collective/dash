@@ -4,6 +4,7 @@ struct ObjectiveDetailList: View {
     let detail: ObjectiveDetail
     /// Whether the newest read of the objective failed, leaving an older one on screen.
     let isStale: Bool
+    let stopSubmission: MissionStopSubmission
 
     var body: some View {
         List {
@@ -18,7 +19,9 @@ struct ObjectiveDetailList: View {
                 }
             }
             if let mission = detail.mission {
-                MissionSection(mission: mission) {}
+                MissionSection(mission: mission) { now in
+                    MissionStopControl(request: mission.stopRequest, now: now, submission: stopSubmission)
+                }
             } else {
                 Section("Mission") {
                     Text("No mission reporting")
@@ -34,13 +37,21 @@ struct ObjectiveDetailList: View {
 
 #Preview("Initiative") {
     NavigationStack {
-        ObjectiveDetailList(detail: ObjectiveDetailSample.initiative, isStale: false)
-            .objectiveDestination(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
+        ObjectiveDetailList(
+            detail: ObjectiveDetailSample.initiative,
+            isStale: false,
+            stopSubmission: MissionStopSubmission {}
+        )
+        .objectiveDestination(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
     }
 }
 
 #Preview("Epic with a mission") {
     NavigationStack {
-        ObjectiveDetailList(detail: ObjectiveDetailSample.epic, isStale: false)
+        ObjectiveDetailList(
+            detail: ObjectiveDetailSample.epic,
+            isStale: false,
+            stopSubmission: MissionStopSubmission {}
+        )
     }
 }

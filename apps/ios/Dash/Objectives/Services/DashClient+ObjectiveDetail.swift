@@ -10,6 +10,12 @@ extension DashClient {
         try await get("\(route.path)/mission", as: ObjectiveMissionResponse.self, decoder: .missionControl).mission
     }
 
+    /// Asks the mission over the objective to stop, and returns when the pending request was made.
+    func stopMission(over route: ObjectiveRoute) async throws -> Date {
+        try await post("\(route.path)/mission/stop", as: MissionStopResponse.self, decoder: .missionControl)
+            .stop.requestedAt
+    }
+
     func profile(of route: ObjectiveRoute) async throws -> ObjectiveProfile {
         try await get("\(route.path)/detail", as: ObjectiveProfile.self)
     }

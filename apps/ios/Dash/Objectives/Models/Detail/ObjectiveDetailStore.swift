@@ -60,6 +60,38 @@ final class ObjectiveDetailStore {
         retries += 1
     }
 
+    /// Asks the mission to stop, shows the request as soon as Mission Control takes it, then reads the mission
+    /// again. Reads already under way predate the request, so what they bring is dropped.
+    func requestMissionStop() async throws {
+        let requestedAt = try await client.stopMission(over: route)
+
+        startedLoads += 1
+        apply(changingDetail { $0.recordStopRequest(at: requestedAt) }, from: startedLoads)
+
+        await reloadMission()
+    }
+
+    /// A read that fails leaves the mission on screen as it is.
+    private func reloadMission() async {
+        startedLoads += 1
+        let load = startedLoads
+
+        do {
+            let mission = try await client.mission(over: route)
+            apply(changingDetail { $0.replaceMission(with: mission) }, from: load)
+        } catch let error where error.isCancellation {
+            return
+        } catch {
+            Self.logger.error("Reloading a mission failed: \(String(describing: error), privacy: .private)")
+        }
+    }
+
+    private func changingDetail(_ change: (inout ObjectiveDetail) -> Void) -> ObjectiveDetailState {
+        guard case .loaded(var detail, let isStale) = state else { return state }
+        change(&detail)
+        return .loaded(detail, isStale: isStale)
+    }
+
     private var stateAfterFailure: ObjectiveDetailState {
         switch state {
         case .loaded(let detail, _): .loaded(detail, isStale: true)

@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The mission's health on the left, room for a control on the right, and who is running it underneath. The
-/// health is judged again every second, so a mission that goes quiet says so while the screen is open.
+/// health is judged again every second, so a mission that goes quiet says so while the screen is open. The control
+/// is given the same moment.
 struct MissionStatusRow<StopControl: View>: View {
     let mission: MissionViewModel
-    @ViewBuilder let stopControl: () -> StopControl
+    @ViewBuilder let stopControl: (Date) -> StopControl
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
@@ -14,7 +15,7 @@ struct MissionStatusRow<StopControl: View>: View {
                 HStack {
                     TonePill(label: health.label, tone: health.tone)
                     Spacer()
-                    stopControl()
+                    stopControl(timeline.date)
                 }
                 MissionScopeLine(mission: mission)
                     .font(.subheadline.weight(.medium))
@@ -43,6 +44,6 @@ private struct MissionScopeLine: View {
 
 #Preview {
     List {
-        MissionStatusRow(mission: ObjectiveDetailSample.missionViewModel) {}
+        MissionStatusRow(mission: ObjectiveDetailSample.missionViewModel) { _ in }
     }
 }

@@ -6,27 +6,36 @@ struct ObjectiveDetailScreen: View {
     private let route: ObjectiveRoute
 
     @State private var store: ObjectiveDetailStore
+    @State private var stopSubmission: MissionStopSubmission
     @Environment(\.scenePhase) private var scenePhase
 
     init(objectiveId: String, client: DashClient) {
         let route = ObjectiveRoute(objectiveId: objectiveId)
         self.route = route
-        _store = State(initialValue: ObjectiveDetailStore(route: route, client: client))
+
+        let store = ObjectiveDetailStore(route: route, client: client)
+        _store = State(initialValue: store)
+        _stopSubmission = State(initialValue: MissionStopSubmission(send: store.requestMissionStop))
     }
 
     var body: some View {
-        ObjectiveDetailStateView(state: store.state, route: route, retry: store.retry)
-            .refreshable {
+        ObjectiveDetailStateView(
+            state: store.state,
+            route: route,
+            stopSubmission: stopSubmission,
+            retry: store.retry
+        )
+        .refreshable {
+            await store.load()
+        }
+        .task(id: LoadTrigger(scenePhase: scenePhase, retries: store.retries)) {
+            if scenePhase == .active {
                 await store.load()
             }
-            .task(id: LoadTrigger(scenePhase: scenePhase, retries: store.retries)) {
-                if scenePhase == .active {
-                    await store.load()
-                }
-            }
-            .navigationTitle("Objective")
-            .navigationBarTitleDisplayMode(.inline)
-            .openInDash(DashWebPages.objective(id: route.objectiveId))
+        }
+        .navigationTitle("Objective")
+        .navigationBarTitleDisplayMode(.inline)
+        .openInDash(DashWebPages.objective(id: route.objectiveId))
     }
 }
 
