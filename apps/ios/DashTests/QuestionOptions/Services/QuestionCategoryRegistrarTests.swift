@@ -52,15 +52,18 @@ nonisolated struct QuestionCategoryRegistrarTests {
         #expect(store.history == [identifier])
     }
 
-    /// Each read takes its answer and then gives way many times, so registrations that overlapped would
-    /// both work from the set as it was before either wrote.
-    @Test func overlappingRegistrationsKeepEachOthersCategories() async throws {
+    /// The first read is held after it has taken its answer, so a registration that overlapped it would
+    /// write before the first one did, and then lose what it wrote.
+    @MainActor
+    @Test(.timeLimit(.minutes(1))) func overlappingRegistrationsKeepEachOthersCategories() async throws {
         let store = CategoryStore(holding: ["NEEDS_YOU"])
+        let gate = StubGate()
+        let reads = Counter()
         let registrar = QuestionCategoryRegistrar(
             registeredCategories: {
                 let categories = store.categories
-                for _ in 0..<1_000 {
-                    await Task.yield()
+                if reads.increment() == 1 {
+                    await gate.holdUntilOpened()
                 }
                 return categories
             },
@@ -72,12 +75,13 @@ nonisolated struct QuestionCategoryRegistrarTests {
         let first = try AnswerOptions.stub()
         let second = try AnswerOptions.stub()
 
-        async let firstIdentifier = registrar.register(first)
-        async let secondIdentifier = registrar.register(second)
-        let identifiers = await [firstIdentifier, secondIdentifier].compactMap(\.self)
+        let firstRegistration = Task.immediate { await registrar.register(first) }
+        await gate.waitUntilHeld()
+        let secondRegistration = Task.immediate { await registrar.register(second) }
+        gate.open()
+        let identifiers = await [firstRegistration.value, secondRegistration.value].compactMap(\.self)
 
         #expect(identifiers.count == 2)
-
         #expect(store.identifiers == Set(identifiers + ["NEEDS_YOU"]))
         #expect(store.history.sorted() == identifiers.sorted())
     }
