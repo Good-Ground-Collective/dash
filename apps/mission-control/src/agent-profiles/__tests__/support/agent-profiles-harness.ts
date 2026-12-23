@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { InMemoryAgentProfileBenches } from '#src/agent-profiles/__tests__/support/in-memory-agent-profile-benches.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
 import { agentProfileViewSchema } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
@@ -43,7 +45,7 @@ export class AgentProfilesHarness {
 
   /** Asks as the owner unless `cookie` says otherwise; a `null` cookie asks with no session. The body is `null` when there was none. */
   async request(props: {
-    method: 'GET' | 'POST' | 'PATCH';
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT';
     url: string;
     payload?: object | undefined;
     cookie?: string | null | undefined;
@@ -71,6 +73,36 @@ export class AgentProfilesHarness {
     return agentProfileViewSchema.parse(answer.body).id;
   }
 
+  /** Pairs a bench called `name`, the owner's unless `ownerEmail` says otherwise, and answers its service account id. */
+  async benchId(name: string, ownerEmail = 'ada@example.com'): Promise<string> {
+    const bench = await this.accounts.repository.create(
+      AgentProfileFixtures.bench({
+        name,
+        ownerUserId: this.accounts.personIdOf({ email: ownerEmail }),
+      }),
+    );
+    return bench.id;
+  }
+
+  /** Assigns `benchIds` to the profile `id` as the owner, the first as its default unless `defaultBenchId` says otherwise. */
+  async assign(props: {
+    id: string;
+    benchIds: string[];
+    defaultBenchId?: string | null | undefined;
+  }): Promise<{ statusCode: number; body: unknown }> {
+    return this.request({
+      method: 'PUT',
+      url: `/api/agent-profiles/${props.id}/benches`,
+      payload: {
+        benches: props.benchIds.map((benchId) => ({ benchId })),
+        defaultBenchId:
+          props.defaultBenchId === undefined
+            ? props.benchIds[0]
+            : props.defaultBenchId,
+      },
+    });
+  }
+
   async stop(): Promise<void> {
     await this.app.close();
   }
@@ -82,6 +114,7 @@ export class AgentProfilesHarness {
       { method: 'PATCH', url, payload: { persona: 'Hi' } },
       { method: 'POST', url: `${url}/archive` },
       { method: 'POST', url: `${url}/unarchive` },
+      { method: 'PUT', url: `${url}/benches`, payload: { benches: [] } },
     ] as const;
   }
 
@@ -91,6 +124,7 @@ export class AgentProfilesHarness {
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
 
+    const profiles = new InMemoryAgentProfiles();
     const app = await new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
@@ -100,7 +134,12 @@ export class AgentProfilesHarness {
       modules: [
         accounts.auth,
         new AgentProfilesModule({
-          profiles: new InMemoryAgentProfiles(),
+          profiles,
+          assignments: new InMemoryAgentProfileBenches({
+            profiles,
+            principals: accounts.repository,
+          }),
+          principals: accounts.repository,
           identity: accounts.auth.identity,
           liveEvents,
         }),

@@ -44,6 +44,42 @@ describe('POST and GET /api/agent-profiles', () => {
   });
 });
 
+describe('GET /api/agent-profiles/:id', () => {
+  let id: string;
+  beforeEach(async () => {
+    id = await harness.createdId('Scout');
+  });
+
+  it('reads the owner their own new profile, with no benches', async () => {
+    expect(
+      await harness.request({ method: 'GET', url: `${path}/${id}` }),
+    ).toMatchObject({ statusCode: 200, body: { id, benches: [] } });
+  });
+
+  it('answers 404 AGENT_PROFILE_NOT_FOUND for another person’s profile', async () => {
+    expect(
+      await harness.request({
+        method: 'GET',
+        url: `${path}/${id}`,
+        cookie: harness.otherCookie,
+      }),
+    ).toMatchObject({
+      statusCode: 404,
+      body: { code: 'AGENT_PROFILE_NOT_FOUND' },
+    });
+  });
+
+  it('answers 401 SIGN_IN_REQUIRED without a person’s session', async () => {
+    expect(
+      await harness.request({
+        method: 'GET',
+        url: `${path}/${id}`,
+        cookie: null,
+      }),
+    ).toMatchObject({ statusCode: 401, body: { code: 'SIGN_IN_REQUIRED' } });
+  });
+});
+
 describe('the rules a profile is held to', () => {
   it('answers 409 AGENT_PROFILE_NAME_TAKEN for a name in another case, on create and on rename', async () => {
     await harness.createdId('Scout');
@@ -203,7 +239,7 @@ describe('live events', () => {
     }
 
     expect(harness.published).toEqual(
-      Array.from({ length: 4 }, () => ({
+      Array.from({ length: 5 }, () => ({
         type: 'agent-profiles.updated',
         audience: { kind: 'person', userId: harness.ownerId() },
         data: { id },

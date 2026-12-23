@@ -11,6 +11,8 @@ const baseEnv = {
   PROJECTS_TOKEN_SECRET: 'projects-token-secret-that-is-long-enough',
   JIRA_TOKEN_SECRET: 'jira-token-secret-that-is-long-enough-here',
   GITHUB_GUEST_TOKEN_SECRET: 'github-guest-token-secret-long-enough-x',
+  AGENT_APP_KEY_SECRET: 'agent-app-key-secret-that-is-long-enough',
+  CLAUDE_TOKEN_SECRET: 'claude-token-secret-that-is-long-enough',
   GITHUB_APP_ID: '5947367',
   GITHUB_APP_SLUG: 'good-ground-dash',
   GITHUB_APP_CLIENT_ID: 'Iv23-client',
@@ -31,33 +33,38 @@ const developmentEnv = {
   BETTER_AUTH_URL: 'http://localhost:3000',
 };
 
-describe('AppConfig Jira token secret', () => {
+describe('AppConfig GitHub guest token secret', () => {
   it('is read from the environment', () => {
-    expect(new AppConfig(productionEnv).jiraTokenSecret).toBe(
-      productionEnv.JIRA_TOKEN_SECRET,
+    expect(new AppConfig(productionEnv).githubGuestTokenSecret).toBe(
+      productionEnv.GITHUB_GUEST_TOKEN_SECRET,
     );
   });
 
   it('is required in production', () => {
-    const { JIRA_TOKEN_SECRET: omitted, ...withoutSecret } = productionEnv;
+    const { GITHUB_GUEST_TOKEN_SECRET: omitted, ...withoutSecret } =
+      productionEnv;
 
     expect(omitted).toBeDefined();
     expect(() => new AppConfig(withoutSecret)).toThrow(ConfigError);
     expect(
-      () => new AppConfig({ ...withoutSecret, JIRA_TOKEN_SECRET: '' }),
+      () => new AppConfig({ ...withoutSecret, GITHUB_GUEST_TOKEN_SECRET: '' }),
     ).toThrow(ConfigError);
   });
 
-  it('is optional outside production, where the Jira sites are off', () => {
-    const { JIRA_TOKEN_SECRET: secret, ...withoutSecret } = developmentEnv;
+  it('is optional outside production, where the guest connections are off', () => {
+    const { GITHUB_GUEST_TOKEN_SECRET: secret, ...withoutSecret } =
+      developmentEnv;
 
-    expect(new AppConfig(withoutSecret).jiraTokenSecret).toBeNull();
-    expect(new AppConfig(developmentEnv).jiraTokenSecret).toBe(secret);
+    expect(new AppConfig(withoutSecret).githubGuestTokenSecret).toBeNull();
+    expect(new AppConfig(developmentEnv).githubGuestTokenSecret).toBe(secret);
   });
+});
 
+describe('AppConfig GitHub guest token secret validity', () => {
   it('refuses a short secret', () => {
     expect(
-      () => new AppConfig({ ...productionEnv, JIRA_TOKEN_SECRET: 'short' }),
+      () =>
+        new AppConfig({ ...productionEnv, GITHUB_GUEST_TOKEN_SECRET: 'short' }),
     ).toThrow(ConfigError);
   });
 
@@ -66,14 +73,38 @@ describe('AppConfig Jira token secret', () => {
       () =>
         new AppConfig({
           ...productionEnv,
-          JIRA_TOKEN_SECRET: productionEnv.BETTER_AUTH_SECRET,
+          GITHUB_GUEST_TOKEN_SECRET: productionEnv.BETTER_AUTH_SECRET,
         }),
     ).toThrow(ConfigError);
     expect(
       () =>
         new AppConfig({
           ...productionEnv,
-          JIRA_TOKEN_SECRET: productionEnv.PROJECTS_TOKEN_SECRET,
+          GITHUB_GUEST_TOKEN_SECRET: productionEnv.PROJECTS_TOKEN_SECRET,
+        }),
+    ).toThrow(ConfigError);
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          GITHUB_GUEST_TOKEN_SECRET: productionEnv.JIRA_TOKEN_SECRET,
+        }),
+    ).toThrow(ConfigError);
+  });
+
+  it('is refused as the Jira or Projects token secret too', () => {
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          JIRA_TOKEN_SECRET: productionEnv.GITHUB_GUEST_TOKEN_SECRET,
+        }),
+    ).toThrow(ConfigError);
+    expect(
+      () =>
+        new AppConfig({
+          ...productionEnv,
+          PROJECTS_TOKEN_SECRET: productionEnv.GITHUB_GUEST_TOKEN_SECRET,
         }),
     ).toThrow(ConfigError);
   });

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { assignedBenchViewSchema } from '#src/agent-profiles/contracts/agent-profile-benches.ts';
+
 const timestampSchema = z.iso.datetime({ offset: true });
 
 const agentProfileNameSchema = z
@@ -71,6 +73,11 @@ export const agentProfileViewSchema = z.object({
   persona: z.string(),
   personaEnabled: z.boolean(),
   plugins: z.array(z.string()),
+  benches: z
+    .array(assignedBenchViewSchema)
+    .describe(
+      'The benches the agent may run on, ordered by name. At most one is the default; none is until the owner picks one.',
+    ),
   archivedAt: timestampSchema.nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,

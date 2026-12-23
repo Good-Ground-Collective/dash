@@ -20,6 +20,17 @@ export class AgentProfileNameTakenError extends Error {
   }
 }
 
+/** Benches were assigned with no default among them. Fastify answers with `statusCode` and `code`. */
+export class DefaultBenchRequiredError extends Error {
+  override name = 'DefaultBenchRequiredError';
+  readonly statusCode = 400;
+  readonly code = 'DEFAULT_BENCH_REQUIRED';
+
+  constructor() {
+    super('Choose one of the listed benches as the default.');
+  }
+}
+
 /** An agent profile route was called without a signed-in person. Fastify answers with `statusCode` and `code`. */
 export class AgentProfilesSignInRequiredError extends Error {
   override name = 'AgentProfilesSignInRequiredError';

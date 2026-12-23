@@ -2,8 +2,11 @@ import pg from 'pg';
 import { z } from 'zod';
 
 import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { DrizzleAgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
 import { DrizzleAgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
@@ -13,6 +16,8 @@ const agentProfilesDatabasePropsSchema = z.object({ url: z.url() });
 export class AgentProfilesDatabase {
   readonly database: PostgresDatabase;
   readonly profiles: DrizzleAgentProfileRepository;
+  readonly assignments: DrizzleAgentProfileBenchRepository;
+  readonly principals: DrizzleServicePrincipalRepository;
 
   private constructor(props: z.input<typeof agentProfilesDatabasePropsSchema>) {
     this.database = new PostgresDatabase({
@@ -22,10 +27,17 @@ export class AgentProfilesDatabase {
     this.profiles = new DrizzleAgentProfileRepository({
       database: this.database,
     });
+    this.assignments = new DrizzleAgentProfileBenchRepository({
+      database: this.database,
+    });
+    this.principals = new DrizzleServicePrincipalRepository({
+      database: this.database,
+    });
   }
 
-  /** Deleting the people takes their profiles with them. */
+  /** Deleting the people takes their profiles with them. Service accounts go first, since a person who owns one cannot be deleted. */
   async reset(): Promise<void> {
+    await this.database.orm.delete(serviceProfileTable);
     await this.database.orm.delete(userTable);
     await this.database.orm.insert(userTable).values([
       {
