@@ -28,6 +28,51 @@
           "minLength": 1,
           "type": "string"
         },
+        "rateLimit": {
+          "description": "A reading of the Claude rate limit on the token the run is using. Absent when there is nothing new to report.",
+          "properties": {
+            "observedAt": {
+              "description": "When the run saw this reading.",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "type": "string"
+            },
+            "rateLimitType": {
+              "description": "Names the limit the reading measures. Absent: the limit was not named. Open: a known value such as `five_hour` or `seven_day`, or a newer one.",
+              "examples": [
+                "five_hour",
+                "seven_day",
+                "seven_day_opus",
+                "seven_day_sonnet",
+                "seven_day_overage_included",
+                "overage"
+              ],
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "resetsAt": {
+              "description": "When the limit resets.",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "type": "string"
+            },
+            "status": {
+              "description": "Whether Claude is still taking requests on the token. Open: a known value `allowed`, `allowed_warning` or `rejected`, or a newer one. `rejected` leaves no headroom until `resetsAt`. A `rejected` reading without `resetsAt` holds until a later reading says otherwise; a reader may still try the token to get one.",
+              "examples": ["allowed", "allowed_warning", "rejected"],
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "utilization": {
+              "description": "The share of the limit already used, as a fraction: 1 is the whole limit, and values above 1 occur.",
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": ["status", "observedAt"],
+          "type": "object"
+        },
         "seq": {
           "description": "Monotonic per task. Mission Control ignores an update older than one it has seen.",
           "maximum": 9007199254740991,
@@ -64,7 +109,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.1"],
+      "examples": ["1.2"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

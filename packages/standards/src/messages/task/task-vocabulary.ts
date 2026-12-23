@@ -22,6 +22,24 @@ export const knownTaskFailureCodes = [
   'artifact_refused',
   'daemon_restarted',
   'unknown_kind',
+  'claude_auth_failed',
+] as const;
+
+/** What Claude says about a token's rate limit today. The wire accepts any other status. */
+export const knownTaskRateLimitStatuses = [
+  'allowed',
+  'allowed_warning',
+  'rejected',
+] as const;
+
+/** The Claude rate-limit windows a reading names today. The wire accepts any other name. */
+export const knownTaskRateLimitTypes = [
+  'five_hour',
+  'seven_day',
+  'seven_day_opus',
+  'seven_day_sonnet',
+  'seven_day_overage_included',
+  'overage',
 ] as const;
 
 /** The longest question, in characters. */
@@ -42,5 +60,5 @@ export const taskSummaryMax = 500;
 /** The longest failure message, in characters. */
 export const taskFailureMessageMax = 2000;
 
-/** The longest open string for a kind, state or failure code, in characters. */
+/** The longest open string for a kind, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;

@@ -32,6 +32,10 @@ type TaskUpdateV1Payload struct {
 	// The permission question the task waits on, with `waiting-on-you`.
 	QuestionID *string `json:"questionId,omitempty,omitzero"`
 
+	// A reading of the Claude rate limit on the token the run is using. Absent when
+	// there is nothing new to report.
+	RateLimit *TaskUpdateV1PayloadRateLimit `json:"rateLimit,omitempty,omitzero"`
+
 	// Monotonic per task. Mission Control ignores an update older than one it has
 	// seen.
 	Seq *int `json:"seq,omitempty,omitzero"`
@@ -49,6 +53,70 @@ type TaskUpdateV1Payload struct {
 
 	// The task.
 	TaskID string `json:"taskId"`
+}
+
+// A reading of the Claude rate limit on the token the run is using. Absent when
+// there is nothing new to report.
+type TaskUpdateV1PayloadRateLimit struct {
+	// When the run saw this reading.
+	ObservedAt time.Time `json:"observedAt"`
+
+	// Names the limit the reading measures. Absent: the limit was not named. Open: a
+	// known value such as `five_hour` or `seven_day`, or a newer one.
+	RateLimitType *string `json:"rateLimitType,omitempty,omitzero"`
+
+	// When the limit resets.
+	ResetsAt *time.Time `json:"resetsAt,omitempty,omitzero"`
+
+	// Whether Claude is still taking requests on the token. Open: a known value
+	// `allowed`, `allowed_warning` or `rejected`, or a newer one. `rejected` leaves
+	// no headroom until `resetsAt`. A `rejected` reading without `resetsAt` holds
+	// until a later reading says otherwise; a reader may still try the token to get
+	// one.
+	Status string `json:"status"`
+
+	// The share of the limit already used, as a fraction: 1 is the whole limit, and
+	// values above 1 occur.
+	Utilization *float64 `json:"utilization,omitempty,omitzero"`
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *TaskUpdateV1PayloadRateLimit) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictTaskUpdateV1PayloadRateLimit, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["observedAt"]; raw != nil && !ok {
+		return fmt.Errorf("field observedAt in TaskUpdateV1PayloadRateLimit: required")
+	}
+	if _, ok := raw["status"]; raw != nil && !ok {
+		return fmt.Errorf("field status in TaskUpdateV1PayloadRateLimit: required")
+	}
+	type Plain TaskUpdateV1PayloadRateLimit
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if plain.RateLimitType != nil && utf8.RuneCountInString(string(*plain.RateLimitType)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "rateLimitType", 1)
+	}
+	if plain.RateLimitType != nil && utf8.RuneCountInString(string(*plain.RateLimitType)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "rateLimitType", 64)
+	}
+	if utf8.RuneCountInString(string(plain.Status)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "status", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Status)) > 64 {
+		return fmt.Errorf("field %s length: must be <= %d", "status", 64)
+	}
+	if plain.Utilization != nil && 0 > *plain.Utilization {
+		return fmt.Errorf("field %s: must be >= %v", "utilization", 0)
+	}
+	*j = TaskUpdateV1PayloadRateLimit(plain)
+	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.

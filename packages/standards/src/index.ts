@@ -184,6 +184,8 @@ export {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskOutcomes,
+  knownTaskRateLimitStatuses,
+  knownTaskRateLimitTypes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,

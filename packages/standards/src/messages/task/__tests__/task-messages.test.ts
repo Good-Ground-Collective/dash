@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MessageContract } from '#src/messages/__tests__/support/message-contract.js';
 import { SharedFixtures } from '#src/messages/__tests__/support/shared-fixtures.js';
+import { TaskMessages } from '#src/messages/task/__tests__/support/task-messages.js';
 import {
   taskAssigned,
   taskResult,
@@ -10,10 +11,13 @@ import {
 import {
   knownTaskFailureCodes,
   knownTaskKinds,
+  knownTaskRateLimitStatuses,
+  knownTaskRateLimitTypes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
+  taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
   taskSummaryMax,
@@ -25,74 +29,6 @@ await MessageContract.describe(taskResult);
 const validateAssigned = await SharedFixtures.compileJsonSchema(taskAssigned);
 const validateUpdate = await SharedFixtures.compileJsonSchema(taskUpdate);
 const validateResult = await SharedFixtures.compileJsonSchema(taskResult);
-
-const envelope = {
-  schemaVersion: '1.0',
-  id: '6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f',
-  emittedAt: '2026-12-20T09:30:00Z',
-};
-const assigned = {
-  taskId: 'task-1',
-  claimId: 'claim-1',
-  threadId: 'thread-1',
-  ownerId: 'owner-1',
-  kind: 'research',
-  question: 'Why is the build slow?',
-  earlier: [],
-  links: {},
-  leaseExpiresAt: '2026-12-20T09:32:00Z',
-  limits: { maxRunSeconds: 1800, permissionWaitSeconds: 900 },
-  queuedAt: '2026-12-20T09:29:00Z',
-};
-const update = { taskId: 'task-1', claimId: 'claim-1', state: 'running' };
-const result = {
-  taskId: 'task-1',
-  claimId: 'claim-1',
-  outcome: 'done',
-  startedAt: '2026-12-20T09:30:00Z',
-  endedAt: '2026-12-20T09:40:00Z',
-};
-
-type Json = string | number | boolean | Json[] | { [key: string]: Json };
-type Payload = Record<string, Json>;
-
-class TaskMessages {
-  static assigned(payload: Payload) {
-    return {
-      ...envelope,
-      kind: 'task.assigned',
-      payload: { ...assigned, ...payload },
-    };
-  }
-
-  static update(payload: Payload) {
-    return {
-      ...envelope,
-      kind: 'task.update',
-      payload: { ...update, ...payload },
-    };
-  }
-
-  static result(payload: Payload) {
-    return {
-      ...envelope,
-      kind: 'task.result',
-      payload: { ...result, ...payload },
-    };
-  }
-
-  static earlierTurns(count: number) {
-    return Array.from({ length: count }, () => TaskMessages.turn('a'));
-  }
-
-  static permissionWait(permissionWaitSeconds: number) {
-    return { limits: { maxRunSeconds: 1800, permissionWaitSeconds } };
-  }
-
-  static turn(answer: string) {
-    return { taskId: 'task-0', question: 'Before?', answer };
-  }
-}
 
 describe('task.assigned', () => {
   it.each([
@@ -212,6 +148,58 @@ describe('task.update', () => {
 
   it('fails to parse an empty state', () => {
     const message = TaskMessages.update({ state: '' });
+
+    expect(taskUpdate.schema.safeParse(message).success).toBe(false);
+    expect(validateUpdate(message)).toBe(false);
+  });
+});
+
+describe('task.update rate limit', () => {
+  it.each([...knownTaskRateLimitStatuses, 'throttled'])(
+    'parses the rate-limit status %s, known or not',
+    (status) => {
+      const message = TaskMessages.rateLimit({ status });
+
+      expect(taskUpdate.schema.safeParse(message).success).toBe(true);
+      expect(validateUpdate(message)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['an empty', ''],
+    ['a 65 character', 's'.repeat(taskOpenStringMax + 1)],
+  ])('fails to parse %s rate-limit status', (_name, status) => {
+    const message = TaskMessages.rateLimit({ status });
+
+    expect(taskUpdate.schema.safeParse(message).success).toBe(false);
+    expect(validateUpdate(message)).toBe(false);
+  });
+
+  it.each([0, 1, 1.5])(
+    'parses a rate-limit utilization of exactly %s',
+    (utilization) => {
+      const message = TaskMessages.rateLimit({ utilization });
+
+      expect(taskUpdate.schema.safeParse(message).success).toBe(true);
+      expect(validateUpdate(message)).toBe(true);
+    },
+  );
+
+  it.each([...knownTaskRateLimitTypes, 'thirty_day'])(
+    'parses the rate-limit type %s, known or not',
+    (rateLimitType) => {
+      const message = TaskMessages.rateLimit({ rateLimitType });
+
+      expect(taskUpdate.schema.safeParse(message).success).toBe(true);
+      expect(validateUpdate(message)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['an empty', ''],
+    ['a 65 character', 't'.repeat(taskOpenStringMax + 1)],
+  ])('fails to parse %s rate-limit type', (_name, rateLimitType) => {
+    const message = TaskMessages.rateLimit({ rateLimitType });
 
     expect(taskUpdate.schema.safeParse(message).success).toBe(false);
     expect(validateUpdate(message)).toBe(false);

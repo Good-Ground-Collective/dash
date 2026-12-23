@@ -6,6 +6,8 @@ import {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskOutcomes,
+  knownTaskRateLimitStatuses,
+  knownTaskRateLimitTypes,
   knownTaskStates,
   taskAnswerMax,
   taskEarlierMax,
@@ -69,6 +71,26 @@ const failure = z.object({
     .string()
     .max(taskFailureMessageMax)
     .describe('What went wrong, redacted by the daemon.'),
+});
+
+const rateLimit = z.object({
+  status: openStringSchema(knownTaskRateLimitStatuses).describe(
+    'Whether Claude is still taking requests on the token. Open: a known value `allowed`, `allowed_warning` or `rejected`, or a newer one. `rejected` leaves no headroom until `resetsAt`. A `rejected` reading without `resetsAt` holds until a later reading says otherwise; a reader may still try the token to get one.',
+  ),
+  utilization: z
+    .number()
+    .min(0)
+    .optional()
+    .describe(
+      'The share of the limit already used, as a fraction: 1 is the whole limit, and values above 1 occur.',
+    ),
+  rateLimitType: openStringSchema(knownTaskRateLimitTypes)
+    .optional()
+    .describe(
+      'Names the limit the reading measures. Absent: the limit was not named. Open: a known value such as `five_hour` or `seven_day`, or a newer one.',
+    ),
+  resetsAt: time.optional().describe('When the limit resets.'),
+  observedAt: time.describe('When the run saw this reading.'),
 });
 
 /** The fields the task messages are built from, each described once. */
@@ -140,6 +162,17 @@ export const taskFields = {
     .optional()
     .describe(
       'Monotonic per task. Mission Control ignores an update older than one it has seen.',
+    ),
+  agentId: z
+    .uuid()
+    .optional()
+    .describe(
+      "The agent the task runs as. Absent: the task runs with the bench's own credentials.",
+    ),
+  rateLimit: rateLimit
+    .optional()
+    .describe(
+      'A reading of the Claude rate limit on the token the run is using. Absent when there is nothing new to report.',
     ),
   outcome: z.enum(knownTaskOutcomes).describe('How the task ended.'),
   failure: failure

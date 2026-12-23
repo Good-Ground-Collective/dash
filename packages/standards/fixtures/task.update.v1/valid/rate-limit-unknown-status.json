@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "1.2",
+  "kind": "task.update",
+  "id": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f",
+  "emittedAt": "2026-12-20T09:30:00Z",
+  "payload": {
+    "taskId": "task-1",
+    "claimId": "claim-1",
+    "state": "running",
+    "rateLimit": {
+      "status": "throttled",
+      "utilization": 0.82,
+      "resetsAt": "2026-12-20T14:00:00Z",
+      "observedAt": "2026-12-20T09:30:00Z"
+    }
+  }
+}

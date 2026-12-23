@@ -26,6 +26,10 @@ type TaskAssignedV1 struct {
 }
 
 type TaskAssignedV1Payload struct {
+	// The agent the task runs as. Absent: the task runs with the bench's own
+	// credentials.
+	AgentID *string `json:"agentId,omitempty,omitzero"`
+
 	// The fencing token for this claim. Every later bench call for the task sends it.
 	ClaimID string `json:"claimId"`
 
@@ -281,6 +285,11 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	var plain Plain
 	if err := json.Unmarshal(value, &plain); err != nil {
 		return err
+	}
+	if plain.AgentID != nil {
+		if matched, _ := regexp.MatchString(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`, string(*plain.AgentID)); !matched {
+			return fmt.Errorf("field %s pattern match: must match %s", "AgentID", `^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
+		}
 	}
 	if utf8.RuneCountInString(string(plain.ClaimID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "claimId", 1)

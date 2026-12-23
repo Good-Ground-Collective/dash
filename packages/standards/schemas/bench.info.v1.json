@@ -110,6 +110,10 @@
         "tasks": {
           "description": "Whether the bench can run tasks, and the tools it found. Absent from a daemon that predates tasks.",
           "properties": {
+            "agents": {
+              "description": "Whether the daemon can run a task as an agent. Absent from a daemon that predates agents: Mission Control offers it no agent tasks.",
+              "type": "boolean"
+            },
             "chat": {
               "description": "Whether the daemon supports chat sessions. Absent from a daemon that predates chat: Mission Control offers it no chat.",
               "type": "boolean"
@@ -191,7 +195,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.3"],
+      "examples": ["1.4"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }
