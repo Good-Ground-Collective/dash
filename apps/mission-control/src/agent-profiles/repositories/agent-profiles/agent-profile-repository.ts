@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type {
@@ -39,6 +39,11 @@ export interface AgentProfileRepository {
     includeArchived: boolean;
   }): Promise<AgentProfile[]>;
   get(key: AgentProfileKey): Promise<AgentProfile | null>;
+  /** The names of those of `ids` that are the owner's, archived ones included, in one read. */
+  listNames(props: {
+    ownerUserId: string;
+    ids: readonly string[];
+  }): Promise<Pick<AgentProfile, 'id' | 'name'>[]>;
   /** Throws `AgentProfileNameTakenError` when the owner already has the name, whatever its letter case. */
   create(
     props: NewAgentProfile & { ownerUserId: string },
@@ -85,6 +90,21 @@ export class DrizzleAgentProfileRepository implements AgentProfileRepository {
       .from(agentProfileTable)
       .where(this.matching(key));
     return row ?? null;
+  }
+
+  async listNames(props: {
+    ownerUserId: string;
+    ids: readonly string[];
+  }): Promise<Pick<AgentProfile, 'id' | 'name'>[]> {
+    return this.database.orm
+      .select({ id: agentProfileTable.id, name: agentProfileTable.name })
+      .from(agentProfileTable)
+      .where(
+        and(
+          eq(agentProfileTable.ownerUserId, props.ownerUserId),
+          inArray(agentProfileTable.id, [...props.ids]),
+        ),
+      );
   }
 
   async create(

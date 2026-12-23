@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
@@ -15,17 +16,13 @@ import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts'
 import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import { BenchTaskImageRoutes } from '#src/tasks/images/exposures/bench-task-image-routes/bench-task-image-routes.ts';
-import { TaskImageRoutes } from '#src/tasks/images/exposures/task-image-routes/task-image-routes.ts';
 import { DrizzleTaskImagesModule } from '#src/tasks/images/module.ts';
 import type { BenchTaskImages } from '#src/tasks/images/services/bench-task-images/bench-task-images.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
 import type { TaskImageRemoval } from '#src/tasks/images/services/task-image-removal/task-image-removal.ts';
-import { ObjectiveTaskRoutes } from '#src/tasks/exposures/objective-task-routes/objective-task-routes.ts';
+import { OwnerTaskRoutes } from '#src/tasks/exposures/owner-task-routes/owner-task-routes.ts';
 import { BenchTaskChatRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-chat-routes.ts';
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
-import { TaskChatRoutes } from '#src/tasks/exposures/task-routes/task-chat-routes.ts';
-import { TaskSettingsRoutes } from '#src/tasks/exposures/task-routes/task-settings-routes.ts';
-import { TaskThreadRoutes } from '#src/tasks/exposures/task-routes/task-thread-routes.ts';
 import { DrizzleResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import { DrizzleTaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import { DrizzleTaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
@@ -36,7 +33,7 @@ import {
   LeasedBenchTaskQueue,
 } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
-import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import {
   DrizzleTaskChatModule,
@@ -75,6 +72,8 @@ import { DbosTaskSweepWorkflows } from '#src/tasks/services/task-sweep-workflows
 
 const tasksModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
+  agents: z.custom<AgentProfileLookup>(),
+  capabilities: z.custom<BenchCapabilities>(),
   queue: z.custom<TaskQueue>(),
   settings: z.custom<OwnedTaskSettings>(),
   benchQueue: z.custom<BenchTaskQueue>(),
@@ -118,33 +117,10 @@ export class TasksModule implements HttpModule, WorkflowModule {
     );
     props.questionWatch.start();
 
-    const threadRoutes = new TaskThreadRoutes({
-      queue: props.queue,
-      threads: props.threads,
-      identity: props.identity,
-    });
-    const settingsRoutes = new TaskSettingsRoutes({
-      settings: props.settings,
-      benchPicker: props.benchPicker,
-      identity: props.identity,
-    });
-    const objectiveRoutes = new ObjectiveTaskRoutes({
-      threads: props.threads,
-      identity: props.identity,
-    });
+    const ownerRoutes = new OwnerTaskRoutes(props);
     const benchRoutes = new BenchTaskRoutes({
       authentication: props.authentication,
       queue: props.benchQueue,
-    });
-
-    const chatRoutes = new TaskChatRoutes({
-      chats: props.chats,
-      images: props.images,
-      identity: props.identity,
-    });
-    const imageRoutes = new TaskImageRoutes({
-      images: props.images,
-      identity: props.identity,
     });
     const benchImageRoutes = new BenchTaskImageRoutes({
       authentication: props.authentication,
@@ -156,11 +132,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     });
 
     this.plugin = async (app) => {
-      threadRoutes.register(app);
-      chatRoutes.register(app);
-      imageRoutes.register(app);
-      settingsRoutes.register(app);
-      objectiveRoutes.register(app);
+      ownerRoutes.register(app);
       benchRoutes.register(app);
       benchChatRoutes.register(app);
       benchImageRoutes.register(app);
@@ -175,19 +147,18 @@ export class TasksModule implements HttpModule, WorkflowModule {
     await this.workflows.activate();
   }
 
-  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, `sessionQuestions` closes the prompts of a task that ended, and images are kept in `store`, which is null while artifact storage is not configured. */
+  /** Wires the module from what the composition root already holds. Tasks are stored in `database`, benches are read from their service accounts and call with keys `auth` checks, owners are known by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the agent a task runs as, `sessionQuestions` closes the prompts of a task that ended, and images are kept in `store`, which is null while artifact storage is not configured. */
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
     sessionQuestions: SessionQuestions;
     store: ObjectStore | null;
+    agents: AgentProfileLookup;
   }): TasksModule {
-    const { database, sessionQuestions } = props;
-    const threads = new DrizzleResearchThreadRepository({ database });
-    const tasks = new DrizzleTaskRepository({ database });
-    const settings = new DrizzleTaskSettingsRepository({ database });
-    const benchSettings = new DrizzleTaskBenchSettingsRepository({ database });
+    const { database, sessionQuestions, agents } = props;
+    const { threads, tasks, settings, benchSettings } =
+      TasksModule.repositoriesOn(database);
     const principals = new DrizzleServicePrincipalRepository({ database });
     const changes = new ListenedTaskChanges();
     changes.listen(new TaskQuestionCloser({ questions: sessionQuestions }));
@@ -210,6 +181,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
 
     return new TasksModule({
       authentication: props.auth.agentAuthentication,
+      agents,
       settings: TasksModule.settingsOn({ benches, settings, benchSettings }),
       queue: TasksModule.queueOn({
         database,
@@ -217,7 +189,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
         threads,
         tasks,
         announcements,
-        chatSupport: chat.support,
+        capabilities: chat.capabilities,
+        agents,
       }),
       ...TasksModule.benchSideOn({
         tasks,
@@ -238,22 +211,35 @@ export class TasksModule implements HttpModule, WorkflowModule {
     });
   }
 
+  private static repositoriesOn(database: Database) {
+    return {
+      threads: new DrizzleResearchThreadRepository({ database }),
+      tasks: new DrizzleTaskRepository({ database }),
+      settings: new DrizzleTaskSettingsRepository({ database }),
+      benchSettings: new DrizzleTaskBenchSettingsRepository({ database }),
+    };
+  }
+
   private static benchSideOn(props: {
     tasks: DrizzleTaskRepository;
     benchSettings: DrizzleTaskBenchSettingsRepository;
     announcements: ThreadedTaskAnnouncements;
     chat: TaskChatModule;
     principals: DrizzleServicePrincipalRepository;
-  }): Pick<z.input<typeof tasksModulePropsSchema>, 'benchQueue' | 'sweep'> {
+  }): Pick<
+    z.input<typeof tasksModulePropsSchema>,
+    'benchQueue' | 'sweep' | 'capabilities'
+  > {
     const { tasks, announcements, chat } = props;
     return {
+      capabilities: chat.capabilities,
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
         benchSettings: props.benchSettings,
         announcements,
         messages: chat.messages,
         chatTasks: chat.chatTasks,
-        chatSupport: chat.support,
+        capabilities: chat.capabilities,
       }),
       sweep: new EndingTaskSweep({
         tasks,
@@ -290,7 +276,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
     threads: DrizzleResearchThreadRepository;
     tasks: DrizzleTaskRepository;
     announcements: ThreadedTaskAnnouncements;
-    chatSupport: BenchChatSupport;
+    capabilities: BenchCapabilities;
+    agents: AgentProfileLookup;
   }): TaskQueue {
     return new OwnedTaskQueue({
       benches: props.benches,
@@ -302,7 +289,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
           database: props.database,
         }),
       }),
-      chatSupport: props.chatSupport,
+      capabilities: props.capabilities,
+      agents: props.agents,
     });
   }
 }

@@ -722,6 +722,13 @@
       "when": 1797992233265,
       "tag": "0103_claude_token",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797993570538,
+      "tag": "0104_task_agent_profile",
+      "breakpoints": true
     }
   ]
 }

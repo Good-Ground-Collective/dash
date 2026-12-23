@@ -71,6 +71,17 @@ export class TaskBenchNotPairedForTasksError extends Error {
   }
 }
 
+/** A task named a bench that its agent is not assigned to. Fastify answers with `statusCode` and `code`. */
+export class TaskBenchNotAssignedError extends Error {
+  override name = 'TaskBenchNotAssignedError';
+  readonly statusCode = 409;
+  readonly code = 'BENCH_NOT_ASSIGNED';
+
+  constructor(props: { benchId: string }) {
+    super(`This agent is not assigned to bench “${props.benchId}”.`);
+  }
+}
+
 /** The bench asked to claim a task that is taken, cancelled, not its own, or would be one too many for it. Fastify answers with `statusCode` and `code`. */
 export class TaskNotClaimableError extends Error {
   override name = 'TaskNotClaimableError';

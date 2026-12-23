@@ -79,6 +79,12 @@ export const taskSchema = z.object({
   benchName: z
     .string()
     .describe('The name the bench had when the task was queued.'),
+  agentId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The agent profile the task runs as, or `null` when it runs as its owner.',
+    ),
   kind: z.string(),
   question: z.string().describe('What the owner asked. Data, never a command.'),
   repository: z.string().nullable(),
@@ -149,6 +155,7 @@ export const newTaskSchema = taskSchema.pick({
   ownerUserId: true,
   benchId: true,
   benchName: true,
+  agentId: true,
   kind: true,
   question: true,
   repository: true,

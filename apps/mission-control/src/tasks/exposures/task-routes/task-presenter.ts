@@ -4,6 +4,7 @@ import type {
   TranscriptEntryView,
 } from '#src/tasks/contracts/task-chat-routes.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
+import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
 import type { TaskOpenQuestion } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import type {
   TaskView,
@@ -31,15 +32,18 @@ export class TaskPresenter {
   static threadSummary(props: {
     thread: ResearchThread;
     latestTask: Task | null;
+    facts: TaskViewFacts;
   }): ThreadSummaryView {
     return {
       ...TaskPresenter.thread(props.thread),
       latestTask:
-        props.latestTask === null ? null : TaskPresenter.task(props.latestTask),
+        props.latestTask === null
+          ? null
+          : TaskPresenter.task(props.latestTask, props.facts),
     };
   }
 
-  static task(task: Task): TaskView {
+  static task(task: Task, facts: TaskViewFacts): TaskView {
     return {
       id: task.id,
       threadId: task.threadId,
@@ -47,6 +51,12 @@ export class TaskPresenter {
       origin: task.origin,
       benchId: task.benchId,
       benchName: task.benchName,
+      agentId: task.agentId,
+      agentName:
+        task.agentId === null
+          ? null
+          : (facts.agentNames.get(task.agentId) ?? null),
+      waitingForBench: facts.waitingForBench.has(task.id),
       kind: task.kind,
       question: task.question,
       repository: task.repository,
@@ -70,9 +80,10 @@ export class TaskPresenter {
     task: Task;
     openQuestions: TaskOpenQuestion[];
     imagesAvailable: boolean;
+    facts: TaskViewFacts;
   }): ChatTaskView {
     return {
-      ...TaskPresenter.task(props.task),
+      ...TaskPresenter.task(props.task, props.facts),
       interruptRequestedAt:
         props.task.interruptRequestedAt?.toISOString() ?? null,
       imagesAvailable: props.imagesAvailable,

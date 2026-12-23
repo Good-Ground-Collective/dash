@@ -1,3 +1,4 @@
+import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
@@ -26,6 +27,7 @@ import { DrizzleLinkedAccountRepository } from '#src/connections/repositories/li
 import { DrizzleWebhookDeliveryRepository } from '#src/connections/repositories/webhook-deliveries/webhook-delivery-repository.ts';
 import { StoredFollows } from '#src/connections/services/stored-follows/stored-follows.ts';
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
+import { AgentSecretCiphers } from '#src/connections/services/agent-secret-ciphers/agent-secret-ciphers.ts';
 import { TokenVaults } from '#src/connections/services/token-vaults/token-vaults.ts';
 import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-event-registry/webhook-event-registry.ts';
 import { GithubFeedModule } from '#src/github-feed/module.ts';
@@ -244,12 +246,22 @@ const reviewPicks = ReviewPicksModule.on({
   identity: auth.identity,
 });
 
+const agentProfiles = AgentProfilesModule.on({
+  database,
+  auth,
+  liveEvents,
+  servicePrincipals,
+  ciphers: new AgentSecretCiphers({ secrets: config }),
+  minting: integrations.githubAppMinting,
+});
+
 const tasks = TasksModule.on({
   database,
   auth,
   liveEvents,
   sessionQuestions,
   store: artifacts.store,
+  agents: agentProfiles.lookup,
 });
 const modules = new MissionControlModules({
   config,
@@ -259,9 +271,9 @@ const modules = new MissionControlModules({
   liveEvents,
   servicePrincipals,
   connectionRepository,
-  githubAppMinting: integrations.githubAppMinting,
   auth,
   agents,
+  agentProfiles,
   benches,
   connections,
   githubFeed,

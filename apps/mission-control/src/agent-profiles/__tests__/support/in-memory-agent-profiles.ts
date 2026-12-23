@@ -31,6 +31,18 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
     return row === undefined ? null : structuredClone(row);
   }
 
+  async listNames(props: {
+    ownerUserId: string;
+    ids: readonly string[];
+  }): Promise<Pick<AgentProfile, 'id' | 'name'>[]> {
+    return this.rows
+      .filter(
+        (row) =>
+          row.ownerUserId === props.ownerUserId && props.ids.includes(row.id),
+      )
+      .map(({ id, name }) => ({ id, name }));
+  }
+
   async create(
     props: NewAgentProfile & { ownerUserId: string },
   ): Promise<AgentProfile> {

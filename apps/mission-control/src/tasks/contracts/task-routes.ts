@@ -12,6 +12,13 @@ import {
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
+const taskAgentIdSchema = z
+  .uuid()
+  .nullish()
+  .describe(
+    "The agent profile to run the task as, or `null` to run it as yourself. When left out, a follow-up keeps the agent of the thread's latest task and a retry that of the task retried.",
+  );
+
 export const followUpTaskBodySchema = z.object({
   question: taskQuestionSchema.describe(
     'What to research: 1 to 4,000 characters after trimming.',
@@ -20,11 +27,16 @@ export const followUpTaskBodySchema = z.object({
     .uuid()
     .optional()
     .describe(
-      "The bench to run it on, as its service account id. The person's default bench when left out.",
+      "The bench to run it on, as its service account id. When left out: the agent's default bench, else the person's default bench.",
     ),
+  agentId: taskAgentIdSchema,
 });
 
 export const createTaskBodySchema = followUpTaskBodySchema.extend({
+  agentId: z
+    .uuid()
+    .optional()
+    .describe('The agent profile to run the task as.'),
   kind: taskKindSchema
     .default('research')
     .describe(
@@ -76,6 +88,13 @@ export const taskViewSchema = z.object({
   origin: taskOriginSchema,
   benchId: z.uuid().nullable(),
   benchName: z.string(),
+  agentId: z.uuid().nullable(),
+  agentName: z.string().nullable(),
+  waitingForBench: z
+    .boolean()
+    .describe(
+      "Whether a queued agent task is waiting because its bench's daemon does not report in its latest `bench.info` that it runs agents.",
+    ),
   kind: z.string(),
   question: z.string(),
   repository: z.string().nullable(),
@@ -120,7 +139,7 @@ export const threadDetailSchema = z.object({
 });
 
 export const retryTaskBodySchema = z
-  .object({ benchId: z.uuid().optional() })
+  .object({ benchId: z.uuid().optional(), agentId: taskAgentIdSchema })
   .nullish()
   .describe('Optional: a retry may be sent with no body at all.');
 

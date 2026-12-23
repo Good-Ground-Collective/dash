@@ -50,7 +50,7 @@ export class BenchTaskRoutesWiring {
         announcements,
         messages: world.chatMessages,
         chatTasks: world.chatTasks,
-        chatSupport: chat.support,
+        capabilities: chat.capabilities,
       }),
     });
     this.chatRoutes = new BenchTaskChatRoutes({

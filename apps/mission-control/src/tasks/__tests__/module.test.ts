@@ -1,5 +1,6 @@
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -14,6 +15,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
+import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 
 const databaseUrl = inject('databaseUrl');
@@ -47,6 +49,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       liveEvents: new InProcessLiveEvents(),
       sessionQuestions,
       store: null,
+      agents: { forOwner: async () => null, namesFor: async () => new Map() },
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };
@@ -63,5 +66,58 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
     expect(sessionQuestions.announced).toEqual([
       { ownerUserId: taskIds.ada, cancelled: [] },
     ]);
+  });
+});
+
+describe('the live events of the task routes', () => {
+  let harness: TasksHarness;
+  let deskId: string;
+  beforeEach(async () => {
+    harness = await TasksHarness.start();
+    deskId = await harness.pairBench({ benchId: 'desk' });
+  });
+  afterEach(async () => {
+    await harness.stop();
+  });
+
+  it('tells Ada, and not Grace, of a new task and of her thread being answered', async () => {
+    const { threadId, taskId } = await harness.startedTask({
+      question: 'Which queue?',
+      benchId: deskId,
+    });
+    const ada = { kind: 'person', userId: harness.ownerId() };
+
+    expect(harness.eventsOf('task.updated')).toEqual([
+      {
+        type: 'task.updated',
+        audience: ada,
+        data: { taskId, threadId, state: 'queued' },
+      },
+    ]);
+    expect(harness.eventsOf('task.thread-updated')).toEqual([
+      {
+        type: 'task.thread-updated',
+        audience: ada,
+        data: { threadId, status: 'open', objectiveId: null },
+      },
+    ]);
+
+    await harness.request({
+      method: 'POST',
+      url: `/api/tasks/threads/${threadId}/answered`,
+    });
+
+    expect(harness.eventsOf('task.thread-updated')).toContainEqual({
+      type: 'task.thread-updated',
+      audience: ada,
+      data: { threadId, status: 'answered', objectiveId: null },
+    });
+    expect(
+      harness.published.filter(
+        (event) =>
+          event.audience.kind === 'person' &&
+          event.audience.userId === harness.otherId(),
+      ),
+    ).toEqual([]);
   });
 });

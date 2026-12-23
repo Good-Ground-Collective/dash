@@ -23,7 +23,7 @@ import {
   type TaskAssignedMessage,
   TaskAssignment,
 } from '#src/tasks/services/bench-task-queue/task-assignment.ts';
-import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const leasedBenchTaskQueuePropsSchema = z.object({
@@ -32,11 +32,11 @@ const leasedBenchTaskQueuePropsSchema = z.object({
   announcements: z.custom<TaskAnnouncements>(),
   messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume' | 'openForBench'>>(),
-  chatSupport: z.custom<BenchChatSupport>(),
+  capabilities: z.custom<BenchCapabilities>(),
 });
 
 export interface BenchTaskQueue {
-  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
+  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A `resumable` chat holds no slot. `benchId` is the bench's own account, taken from its key. */
   offers(props: { benchId: string }): Promise<TaskOffers>;
   /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, or the bench already holds its two tasks. */
   claim(props: {
@@ -69,7 +69,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     ChatTaskRepository,
     'resume' | 'openForBench'
   >;
-  private readonly chatSupport: BenchChatSupport;
+  private readonly capabilities: BenchCapabilities;
 
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
@@ -78,7 +78,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     this.announcements = parsed.announcements;
     this.messages = parsed.messages;
     this.chatTasks = parsed.chatTasks;
-    this.chatSupport = parsed.chatSupport;
+    this.capabilities = parsed.capabilities;
   }
 
   async offers(props: { benchId: string }): Promise<TaskOffers> {
@@ -87,9 +87,11 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     const offered =
       free === 0
         ? []
-        : await this.tasks.offers(props.benchId, free, {
-            chat: await this.chatSupport.supports(props),
-          });
+        : await this.tasks.offers(
+            props.benchId,
+            free,
+            await this.capabilities.of(props),
+          );
 
     return {
       offers: offered.map((task) => ({
@@ -116,7 +118,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     const result = await this.tasks.claim({
       ...props,
       now,
-      chat: await this.chatSupport.supports(props),
+      ...(await this.capabilities.of(props)),
     });
     if (result.kind !== 'claimed') {
       throw new TaskNotClaimableError({ taskId: props.taskId });

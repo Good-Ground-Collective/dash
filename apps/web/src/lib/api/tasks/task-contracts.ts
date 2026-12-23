@@ -28,6 +28,12 @@ export const taskSchema = z.object({
   threadId: z.uuid(),
   benchId: z.uuid().nullable().describe('`null` once the bench was removed.'),
   benchName: z.string(),
+  waitingForBench: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether a queued task is waiting because its bench cannot run it yet. Absent from a Mission Control that predates agent tasks, which reads as false.',
+    ),
   kind: z
     .string()
     .default('research')
