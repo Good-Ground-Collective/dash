@@ -1,0 +1,187 @@
+import { error, redirect, type ServerLoadEvent } from '@sveltejs/kit';
+import { z } from 'zod';
+import type { AgentProfile } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
+import { HttpAgentProfiles } from '#lib/api/agent-profiles/agent-profiles.ts';
+import {
+  HttpMissionControl,
+  missionControlBaseUrlSchema,
+} from '#lib/api/mission-control.ts';
+import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import {
+  AgentProfileView,
+  type BenchChoice,
+  type PluginChoice,
+} from '#lib/agent-profiles/agent-profile-view.ts';
+import {
+  type AuthPageLoadEvent,
+  shellDataSchema,
+} from '#lib/server/auth-page-loader.ts';
+import {
+  type BenchToolingReader,
+  MissionControlBenchToolingReader,
+} from '#lib/server/benches/bench-tooling-reader.ts';
+
+const notFound = 'That agent isn’t yours, or it’s gone.';
+
+export const agentProfilesLoaderPropsSchema = z.object({
+  apiBaseUrl: missionControlBaseUrlSchema,
+});
+
+export type AgentProfilesLoaderProps = z.input<
+  typeof agentProfilesLoaderPropsSchema
+>;
+
+export type AgentProfilesState =
+  { status: 'loaded'; profiles: AgentProfile[] } | { status: 'failed' };
+
+export type AgentProfileState =
+  | {
+      status: 'loaded';
+      profile: AgentProfile;
+      plugins: PluginChoice[];
+      /** `null` when Mission Control couldn't list the owner's benches. */
+      benches: BenchChoice[] | null;
+    }
+  | { status: 'failed' };
+
+export type AgentProfilePageEvent = AuthPageLoadEvent &
+  Pick<ServerLoadEvent, 'params'>;
+
+interface OwnedBenches {
+  /** The owner's benches, with the id each daemon reports under. */
+  list: { id: string; name: string; benchId: string }[];
+}
+
+/** Reads the agent pages under Settings. A failed read never fails the page. */
+export interface AgentProfilesLoader {
+  /** `/settings/agents`, for a signed-in person. */
+  readonly list: (
+    event: AuthPageLoadEvent,
+  ) => Promise<{ agents: AgentProfilesState }>;
+  /** `/settings/agents/[id]`, for a signed-in person. Answers 404 for a profile that isn't theirs. */
+  readonly profile: (
+    event: AgentProfilePageEvent,
+  ) => Promise<{ agent: AgentProfileState }>;
+}
+
+export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
+  private readonly apiBaseUrl: string;
+  private readonly tooling: BenchToolingReader;
+
+  constructor(props: AgentProfilesLoaderProps) {
+    this.apiBaseUrl = agentProfilesLoaderPropsSchema.parse(props).apiBaseUrl;
+    this.tooling = new MissionControlBenchToolingReader({
+      apiBaseUrl: this.apiBaseUrl,
+    });
+  }
+
+  readonly list = async (
+    event: AuthPageLoadEvent,
+  ): Promise<{ agents: AgentProfilesState }> => {
+    await this.signedIn(event);
+    try {
+      const profiles = await this.client(event).list();
+      return { agents: { status: 'loaded', profiles } };
+    } catch (failure) {
+      console.warn(
+        `Mission Control did not list agent profiles: ${String(failure)}`,
+      );
+      return { agents: { status: 'failed' } };
+    }
+  };
+
+  readonly profile = async (
+    event: AgentProfilePageEvent,
+  ): Promise<{ agent: AgentProfileState }> => {
+    await this.signedIn(event);
+    const id = z.uuid().safeParse(event.params['id']);
+    if (!id.success) error(404, notFound);
+
+    const [profile, benches] = await Promise.all([
+      this.read({ event, id: id.data }),
+      this.benches(event),
+    ]);
+    if (profile === null) return { agent: { status: 'failed' } };
+
+    return {
+      agent: {
+        status: 'loaded',
+        profile,
+        plugins: AgentProfileView.pluginChoices({
+          profile,
+          reported: await this.reportedPlugins({ event, benches }),
+        }),
+        benches:
+          benches === null
+            ? null
+            : AgentProfileView.benchChoices({
+                profile,
+                benches: benches.list,
+              }),
+      },
+    };
+  };
+
+  private async signedIn(event: AuthPageLoadEvent): Promise<void> {
+    const shell = shellDataSchema.parse(await event.parent());
+    if (shell.viewer === null) redirect(303, '/sign-in');
+  }
+
+  private client(event: AuthPageLoadEvent): HttpAgentProfiles {
+    return new HttpAgentProfiles({
+      baseUrl: this.apiBaseUrl,
+      fetch: event.fetch,
+    });
+  }
+
+  /** `null` when Mission Control could not read it. */
+  private async read(props: {
+    event: AuthPageLoadEvent;
+    id: string;
+  }): Promise<AgentProfile | null> {
+    try {
+      return await this.client(props.event).get({ id: props.id });
+    } catch (failure) {
+      if (failure instanceof MissionControlError && failure.status === 404) {
+        error(404, notFound);
+      }
+      console.warn(
+        `Mission Control did not send agent profile ${props.id}: ${String(failure)}`,
+      );
+      return null;
+    }
+  }
+
+  /** The service accounts that are benches, the same rule Mission Control assigns by. `null` when it could not list them. */
+  private async benches(
+    event: AuthPageLoadEvent,
+  ): Promise<OwnedBenches | null> {
+    try {
+      const accounts = await new HttpMissionControl({
+        baseUrl: this.apiBaseUrl,
+        fetch: event.fetch,
+      }).listServiceAccounts();
+      return {
+        list: accounts.flatMap(({ id, name, benchId }) =>
+          benchId === null ? [] : [{ id, name, benchId }],
+        ),
+      };
+    } catch (failure) {
+      console.warn(`Mission Control did not list benches: ${String(failure)}`);
+      return null;
+    }
+  }
+
+  private async reportedPlugins(props: {
+    event: AuthPageLoadEvent;
+    benches: OwnedBenches | null;
+  }): Promise<string[]> {
+    const tooling = await this.tooling.read({
+      fetch: props.event.fetch,
+      benchIds: props.benches?.list.map(({ benchId }) => benchId) ?? [],
+    });
+    return Object.values(tooling).flatMap(({ plugins }) =>
+      plugins.map(({ id }) => id),
+    );
+  }
+}

@@ -8,14 +8,18 @@
     title,
     description,
     confirmLabel,
+    cancelLabel = 'Keep',
+    confirmTone = 'danger',
     disabled,
     onConfirm,
   }: {
     triggerLabel: string;
     triggerAriaLabel: string;
     title: string;
-    description: string;
+    description?: string;
     confirmLabel: string;
+    cancelLabel?: string;
+    confirmTone?: 'danger' | 'primary';
     disabled: boolean;
     onConfirm: () => void;
   } = $props();
@@ -54,20 +58,28 @@
               <h2 {...titleProps}>{title}</h2>
             {/snippet}
           </AlertDialog.Title>
-          <AlertDialog.Description>
-            {#snippet child({ props: descriptionProps })}
-              <p {...descriptionProps}>{description}</p>
-            {/snippet}
-          </AlertDialog.Description>
+          {#if description !== undefined}
+            <AlertDialog.Description>
+              {#snippet child({ props: descriptionProps })}
+                <p {...descriptionProps}>{description}</p>
+              {/snippet}
+            </AlertDialog.Description>
+          {/if}
           <div class="actions">
             <AlertDialog.Cancel>
               {#snippet child({ props: cancelProps })}
-                <button {...cancelProps} class="auth-button quiet">Keep</button>
+                <button {...cancelProps} class="auth-button quiet">
+                  {cancelLabel}
+                </button>
               {/snippet}
             </AlertDialog.Cancel>
             <AlertDialog.Action onclick={confirm}>
               {#snippet child({ props: actionProps })}
-                <button {...actionProps} class="auth-button danger">
+                <button
+                  {...actionProps}
+                  class="auth-button"
+                  class:danger={confirmTone === 'danger'}
+                >
                   {confirmLabel}
                 </button>
               {/snippet}

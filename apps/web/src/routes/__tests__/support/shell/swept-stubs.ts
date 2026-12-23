@@ -38,6 +38,12 @@ export class SweptStubs {
         },
       });
     }
+    await post('/api/agent-profiles', {
+      data: {
+        name: 'Night shift reviewer for the synthetic engineering platform',
+        plugins: ['flight-rules@flight-rules'],
+      },
+    });
     await post('/api/auth/__stub/device-tokens', {
       data: {
         devices: [

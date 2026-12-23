@@ -30,6 +30,10 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
     (section) => section.getByRole('combobox').first(),
   ],
   [
+    '/settings/agents',
+    (section) => section.getByRole('link', { name: /Night shift reviewer/u }),
+  ],
+  [
     '/settings/service-accounts',
     (section) => section.getByText('on the desk').first(),
   ],
