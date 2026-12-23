@@ -5,6 +5,7 @@ import {
   type AgentProfilesClient,
   HttpAgentProfiles,
 } from '#lib/api/agent-profiles/agent-profiles.ts';
+import { HttpClaudeTokens } from '#lib/api/claude-tokens/claude-tokens.ts';
 import {
   HttpMissionControl,
   missionControlBaseUrlSchema,
@@ -14,6 +15,7 @@ import {
   AgentProfileView,
   type BenchChoice,
   type PluginChoice,
+  type TokenChoice,
 } from '#lib/agent-profiles/agent-profile-view.ts';
 import {
   type AuthPageLoadEvent,
@@ -42,6 +44,8 @@ export type AgentProfileState =
       status: 'loaded';
       profile: AgentProfile;
       plugins: PluginChoice[];
+      /** `null` when Mission Control couldn't list the owner's Claude tokens. */
+      tokens: TokenChoice[] | null;
       /** `null` when Mission Control couldn't list the owner's benches. */
       benches: BenchChoice[] | null;
     }
@@ -101,10 +105,11 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
     if (!id.success) error(404, notFound);
 
     const listing = this.benches(event);
-    const [profile, benches, reported] = await Promise.all([
+    const [profile, benches, reported, tokens] = await Promise.all([
       this.read({ event, id: id.data }),
       listing,
       listing.then((found) => this.reportedPlugins({ event, benches: found })),
+      this.tokens({ event, profileId: id.data }),
     ]);
     if (profile === null) return { agent: { status: 'failed' } };
 
@@ -113,6 +118,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
         status: 'loaded',
         profile,
         plugins: AgentProfileView.pluginChoices({ profile, reported }),
+        tokens,
         benches:
           benches === null
             ? null
@@ -149,6 +155,28 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
       }
       console.warn(
         `Mission Control did not send agent profile ${props.id}: ${String(failure)}`,
+      );
+      return null;
+    }
+  }
+
+  /** `null` when Mission Control could not list them. */
+  private async tokens(props: {
+    event: AuthPageLoadEvent;
+    profileId: string;
+  }): Promise<TokenChoice[] | null> {
+    try {
+      const tokens = await new HttpClaudeTokens({
+        baseUrl: this.apiBaseUrl,
+        fetch: props.event.fetch,
+      }).held();
+      return AgentProfileView.tokenChoices({
+        profileId: props.profileId,
+        tokens,
+      });
+    } catch (failure) {
+      console.warn(
+        `Mission Control did not list Claude tokens: ${String(failure)}`,
       );
       return null;
     }

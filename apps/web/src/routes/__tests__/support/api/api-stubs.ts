@@ -34,9 +34,7 @@ export class ApiStubs {
   /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
   readonly serviceAccounts = new ServiceAccountsStub();
   private readonly push = new PushStub();
-  private readonly claudeTokens = new ClaudeTokensStub({
-    addAgents: (agents) => this.agentProfiles.add(agents),
-  });
+  private readonly claudeTokens: ClaudeTokensStub;
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
@@ -50,6 +48,10 @@ export class ApiStubs {
   constructor(props: {
     live: () => { publish: (frame: { type: string; data: object }) => void };
   }) {
+    this.claudeTokens = new ClaudeTokensStub({
+      addAgents: (agents) => this.agentProfiles.add(agents),
+      publish: (frame) => props.live().publish(frame),
+    });
     this.benchReports = new BenchReportsStub({
       publish: (frame) => props.live().publish(frame),
     });

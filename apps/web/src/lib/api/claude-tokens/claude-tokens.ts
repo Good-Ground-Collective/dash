@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   agentNameListSchema,
+  type AgentTokenLoan,
+  agentTokenLoansSchema,
   type ClaudeToken,
   claudeTokenListSchema,
   claudeTokenSchema,
@@ -28,6 +30,13 @@ export interface ClaudeTokens {
    * names are `null`, which says nothing about lending, when Mission Control can't list the agents.
    */
   list(): Promise<ListedClaudeToken[]>;
+  /** Oldest first, without asking which agents they are lent to by name. */
+  held(): Promise<ClaudeToken[]>;
+  /** Replaces every token lent to the agent. */
+  lend(props: {
+    agentProfileId: string;
+    loans: AgentTokenLoan[];
+  }): Promise<void>;
   add(props: { label: string; token: string }): Promise<ClaudeToken>;
   rename(props: { id: string; label: string }): Promise<ClaudeToken>;
   /** Gives the token a new value, which clears its broken state. */
@@ -49,13 +58,7 @@ export class HttpClaudeTokens implements ClaudeTokens {
   }
 
   async list(): Promise<ListedClaudeToken[]> {
-    const [{ tokens }, names] = await Promise.all([
-      this.read({
-        path: 'api/claude-tokens',
-        schema: claudeTokenListSchema,
-      }),
-      this.agentNames(),
-    ]);
+    const [tokens, names] = await Promise.all([this.held(), this.agentNames()]);
     return tokens.map((token) => ({
       ...token,
       agentNames:
@@ -64,6 +67,31 @@ export class HttpClaudeTokens implements ClaudeTokens {
           ({ agentProfileId }) => names.get(agentProfileId) ?? [],
         ),
     }));
+  }
+
+  async held(): Promise<ClaudeToken[]> {
+    const { tokens } = await this.read({
+      path: 'api/claude-tokens',
+      schema: claudeTokenListSchema,
+    });
+    return tokens;
+  }
+
+  async lend(props: {
+    agentProfileId: string;
+    loans: AgentTokenLoan[];
+  }): Promise<void> {
+    const path = `api/agent-profiles/${encodeURIComponent(props.agentProfileId)}/claude-tokens`;
+    const response = await this.send({
+      method: 'PUT',
+      path,
+      body: { tokens: props.loans },
+    });
+    await this.endpoint.read({
+      path,
+      response,
+      schema: agentTokenLoansSchema,
+    });
   }
 
   async add(props: { label: string; token: string }): Promise<ClaudeToken> {

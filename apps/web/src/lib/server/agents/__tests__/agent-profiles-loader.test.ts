@@ -109,6 +109,33 @@ describe('MissionControlAgentProfilesLoader degraded reads', () => {
         profile: reviewer,
         plugins: [{ id: 'flight-rules@flight-rules', selected: true }],
         benches: null,
+        tokens: null,
+      },
+    });
+  });
+});
+
+describe('MissionControlAgentProfilesLoader tokens', () => {
+  it('marks which tokens this agent is lent and pinned to', async () => {
+    const token = {
+      id: '40000000-0000-4000-8000-000000000001',
+      label: 'Laptop',
+      lastFour: 'a1b2',
+      broken: false,
+      fiveHour: null,
+      lentTo: [{ agentProfileId: agentId, pinned: true }],
+    };
+    const event = Visit.of({
+      answer: (path) => {
+        if (path === profilePath) return Response.json(reviewer);
+        if (path === accountsPath) return Visit.noBenches();
+        return Response.json({ tokens: [token] });
+      },
+    });
+
+    await expect(loader.profile(event)).resolves.toMatchObject({
+      agent: {
+        tokens: [{ id: token.id, lent: true, pinned: true }],
       },
     });
   });
@@ -144,7 +171,7 @@ describe('MissionControlAgentProfilesLoader plugin choices', () => {
     const page = loader.profile(event);
 
     await vi.waitFor(() => {
-      expect(event.requested).toHaveLength(3);
+      expect(event.requested).toHaveLength(4);
     });
     profile.resolve(Response.json(reviewer));
     await expect(page).resolves.toMatchObject({
