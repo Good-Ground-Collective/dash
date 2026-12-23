@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { startAgentSchema } from '#src/protocol/contracts/start-agent.schema.ts';
+
 export const startLineSchema = z.object({
   type: z.literal('start'),
   protocol: z.literal(1).describe('Protocol version the daemon speaks'),
@@ -60,6 +62,9 @@ export const startLineSchema = z.object({
     .min(1)
     .optional()
     .describe('Chat only: the SDK session to resume in the same directory'),
+  agent: startAgentSchema
+    .optional()
+    .describe('The agent the run is for; absent means the bench as it is'),
 });
 
 export type StartLine = z.infer<typeof startLineSchema>;

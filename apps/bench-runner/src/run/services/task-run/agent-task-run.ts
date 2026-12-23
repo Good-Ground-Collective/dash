@@ -1,4 +1,4 @@
-import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk/core';
 import type { z } from 'zod';
 
 import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
@@ -10,6 +10,7 @@ import { exitCodes } from '#src/run/definitions/exit-codes/exit-codes.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 import type { SessionFacts } from '#src/run/definitions/session-facts/session-facts.ts';
 import type {
+  FailedWork,
   SessionEnd,
   WorkOutcome,
 } from '#src/run/definitions/work-outcome/work-outcome.ts';
@@ -18,6 +19,8 @@ import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-ch
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
+import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
+import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
 import type { AgentTaskRunProps } from '#src/run/services/task-run/agent-task-run-props.ts';
 import { RunTimeLimit } from '#src/run/services/task-run/run-time-limit.ts';
@@ -28,11 +31,16 @@ export class AgentTaskRun implements TaskRun {
   private readonly props: AgentTaskRunProps;
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
   private readonly runTimeLimit = new RunTimeLimit();
+  private readonly runOptions: AgentRunOptions;
   private publishing = false;
   private chat: ChatSession | null = null;
 
   constructor(props: z.input<typeof agentTaskRunPropsSchema>) {
     this.props = agentTaskRunPropsSchema.parse(props);
+    this.runOptions = new SdkAgentRunOptions({
+      taskPrompt: this.props.taskPrompt,
+      permissions: this.props.permissions,
+    });
   }
 
   async run(): Promise<number> {
@@ -152,25 +160,26 @@ export class AgentTaskRun implements TaskRun {
         return await chat.drive({
           query: this.props.query({
             prompt: chat.prompt(),
-            options: this.chatOptions(start, abort, facts),
+            options: this.runOptions.chat({ start, abort, facts }),
           }),
-          observe: (message) => {
-            this.observe(message, facts);
-          },
+          observe: (message) => this.observe(message, facts),
           abort,
         });
       }
 
       const messages = this.props.query({
         prompt: this.props.taskPrompt.prompt(start),
-        options: this.options(start, abort, facts),
+        options: this.runOptions.research({ start, abort, facts }),
       });
       for await (const message of messages) {
         if (abort.reason !== null) {
           return { kind: 'aborted', reason: abort.reason };
         }
 
-        this.observe(message, facts);
+        const failure = this.observe(message, facts);
+        if (failure !== null) {
+          return failure;
+        }
         const summary = this.props.translator.summary(message);
         if (summary !== null) {
           return await this.finished({ start, summary, abort });
@@ -213,72 +222,20 @@ export class AgentTaskRun implements TaskRun {
     return { kind: 'finished', summary, artifact };
   }
 
-  private observe(message: SDKMessage, facts: SessionFacts): void {
+  /** Records and reports what a message says about the run, and returns the failure it ends the run with, if any. */
+  private observe(message: SDKMessage, facts: SessionFacts): FailedWork | null {
     const session = this.props.translator.session(message);
     if (session !== null) {
       facts.sessionId = session.sessionId;
       facts.pluginErrors = session.pluginErrors;
       this.props.writer.write(session);
     }
-  }
 
-  /**
-   * The options the query runs with. The task's folder is a fresh worktree of a
-   * repository the bench owner cloned, holding only committed files and so no
-   * `settings.local.json`, or an empty scratch folder. Only the bench owner can
-   * queue tasks, so the project settings loaded here are the same ones the owner
-   * gets running `claude` in that repository. `permissionMode` stays `default` because the
-   * other modes skip `canUseTool`, which would keep the prompts from the owner.
-   */
-  private options(
-    start: StartLine,
-    abort: RunAbort,
-    facts: SessionFacts,
-  ): Options {
-    const options: Options = {
-      abortController: abort.controller,
-      settingSources: ['user', 'project', 'local'],
-      permissionMode: 'default',
-      systemPrompt: {
-        type: 'preset',
-        preset: 'claude_code',
-        append: this.props.taskPrompt.instructions(),
-      },
-      pathToClaudeCodeExecutable: start.claudePath,
-      cwd: start.cwd,
-      canUseTool: (toolName, input, details) =>
-        this.props.permissions.decide({
-          start,
-          sessionId: facts.sessionId,
-          toolName,
-          input,
-          toolUseId: details.toolUseID,
-          signal: AbortSignal.any([details.signal, abort.controller.signal]),
-        }),
-    };
-    if (start.model !== undefined) {
-      options.model = start.model;
+    const rateLimit = this.props.translator.rateLimit(message);
+    if (rateLimit !== null) {
+      this.props.writer.write(rateLimit);
     }
-    return options;
-  }
-
-  /** Chat options: the research options with chat instructions in place of the research ones, plus streamed text, and the session to resume when there is one. */
-  private chatOptions(
-    start: StartLine,
-    abort: RunAbort,
-    facts: SessionFacts,
-  ): Options {
-    const options = this.options(start, abort, facts);
-    options.systemPrompt = {
-      type: 'preset',
-      preset: 'claude_code',
-      append: this.props.taskPrompt.chatInstructions(),
-    };
-    options.includePartialMessages = true;
-    if (start.resumeSessionId !== undefined) {
-      options.resume = start.resumeSessionId;
-    }
-    return options;
+    return this.props.translator.failure(message);
   }
 
   private exitCode(outcome: string): number {

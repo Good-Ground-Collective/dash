@@ -5,7 +5,10 @@ import type {
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 import type { AgentQueryHandle } from '#src/run/definitions/agent-query/agent-query.ts';
-import type { SessionEnd } from '#src/run/definitions/work-outcome/work-outcome.ts';
+import type {
+  FailedWork,
+  SessionEnd,
+} from '#src/run/definitions/work-outcome/work-outcome.ts';
 import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 
 export interface ChatSession {
@@ -20,11 +23,12 @@ export interface ChatSession {
   interrupt(): Promise<void>;
   /**
    * Plays every SDK message of the session as protocol lines. Each `result` ends one turn, not
-   * the session. Ends when the run aborts, the SDK stops, or no message came for the idle timeout.
+   * the session. Ends when the run aborts, the SDK stops, `observe` returns a failure, or no message
+   * came for the idle timeout.
    */
   drive(props: {
     query: AgentQueryHandle;
-    observe: (message: SDKMessage) => void;
+    observe: (message: SDKMessage) => FailedWork | null;
     abort: RunAbort;
   }): Promise<SessionEnd>;
 }

@@ -7,7 +7,10 @@ import { z } from 'zod';
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
 import type { AgentQueryHandle } from '#src/run/definitions/agent-query/agent-query.ts';
-import type { SessionEnd } from '#src/run/definitions/work-outcome/work-outcome.ts';
+import type {
+  FailedWork,
+  SessionEnd,
+} from '#src/run/definitions/work-outcome/work-outcome.ts';
 import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
 import { ChatSpend } from '#src/run/services/chat-session/chat-spend.ts';
@@ -97,7 +100,7 @@ export class AgentChatSession implements ChatSession {
 
   async drive(props: {
     query: AgentQueryHandle;
-    observe: (message: SDKMessage) => void;
+    observe: (message: SDKMessage) => FailedWork | null;
     abort: RunAbort;
   }): Promise<SessionEnd> {
     const { query, observe, abort } = props;
@@ -112,7 +115,11 @@ export class AgentChatSession implements ChatSession {
         if (abort.reason !== null) {
           return { kind: 'aborted', reason: abort.reason };
         }
-        observe(message);
+        const failure = observe(message);
+        if (failure !== null) {
+          this.props.queue.close();
+          return failure;
+        }
         sessionId = this.play(message) ?? sessionId;
       }
       return this.idleFired
