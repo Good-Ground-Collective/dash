@@ -88,6 +88,11 @@
 			path = NotificationService;
 			sourceTree = "<group>";
 		};
+		A1000000000000000000001E /* QuestionOptions */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = QuestionOptions;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000019 /* Thumbnails */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Thumbnails;
@@ -128,6 +133,7 @@
 				A10000000000000000000013 /* Dash */,
 				A10000000000000000000014 /* DashTests */,
 				A10000000000000000000018 /* NotificationService */,
+				A1000000000000000000001E /* QuestionOptions */,
 				A10000000000000000000019 /* Thumbnails */,
 				A10000000000000000000051 /* Config */,
 				A10000000000000000000052 /* Products */,
@@ -174,6 +180,7 @@
 				A10000000000000000000013 /* Dash */,
 				A1000000000000000000001D /* ArtifactOrigins */,
 				A1000000000000000000001C /* Cancellation */,
+				A1000000000000000000001E /* QuestionOptions */,
 				A10000000000000000000019 /* Thumbnails */,
 			);
 			name = Dash;
@@ -218,6 +225,7 @@
 				A10000000000000000000018 /* NotificationService */,
 				A1000000000000000000001D /* ArtifactOrigins */,
 				A1000000000000000000001C /* Cancellation */,
+				A1000000000000000000001E /* QuestionOptions */,
 				A10000000000000000000019 /* Thumbnails */,
 			);
 			name = NotificationService;

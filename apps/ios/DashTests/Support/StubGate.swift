@@ -20,3 +20,12 @@ nonisolated final class StubGate: Sendable {
         release.withLock { $0 }?()
     }
 }
+
+extension StubGate {
+    /// Suspends the caller at the gate until it opens.
+    func holdUntilOpened() async {
+        await withCheckedContinuation { continuation in
+            hold { continuation.resume() }
+        }
+    }
+}

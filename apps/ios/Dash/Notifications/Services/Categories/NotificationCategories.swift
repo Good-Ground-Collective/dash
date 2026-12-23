@@ -2,6 +2,22 @@ import UserNotifications
 
 /// The fixed categories registered at launch. iOS fixes a category's button titles, so they are generic.
 nonisolated enum NotificationCategories {
+    /// Registers the fixed categories beside whatever else is registered. iOS replaces the whole set at
+    /// once, and the notification extension adds a category for each question with options, so the current
+    /// set is read first and those are carried over.
+    static func register(
+        reading registered: () async -> Set<UNNotificationCategory>,
+        writing register: (Set<UNNotificationCategory>) -> Void
+    ) async {
+        register(merged(into: await registered()))
+    }
+
+    /// The set with its fixed categories replaced by this build's.
+    private static func merged(into registered: Set<UNNotificationCategory>) -> Set<UNNotificationCategory> {
+        let fixed = Set(NotificationCategoryID.allCases.map(\.rawValue))
+        return registered.filter { !fixed.contains($0.identifier) }.union(all)
+    }
+
     static var all: Set<UNNotificationCategory> {
         Set(NotificationCategoryID.allCases.map(category))
     }
