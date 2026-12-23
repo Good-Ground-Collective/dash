@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   adaId,
@@ -6,75 +6,10 @@ import {
   graceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
+import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
 import { objectiveDetailSchema } from '#src/objectives/contracts/objective-detail.ts';
-import {
-  type Objectives,
-  objectivesSchema,
-} from '#src/objectives/contracts/objectives.ts';
 
-/** A request body as a client might send it, valid or not. */
-type SentBody = Readonly<Record<string, string | number | boolean | null>>;
-
-const running: ObjectivesHarness[] = [];
-
-class Served {
-  static async synced(): Promise<ObjectivesHarness> {
-    const harness = await new ObjectivesHarness().sync();
-    running.push(harness);
-    return harness;
-  }
-
-  static async objectives(
-    harness: ObjectivesHarness,
-    query = '',
-    userId = adaId,
-  ): Promise<Objectives> {
-    const response = await (
-      await harness.start()
-    ).inject({
-      url: `/objectives${query}`,
-      headers: ObjectivesHarness.cookie(userId),
-    });
-    expect(response.statusCode).toBe(200);
-    return objectivesSchema.parse(response.json());
-  }
-
-  static async patch(
-    harness: ObjectivesHarness,
-    id: string,
-    payload: SentBody,
-  ) {
-    return (await harness.start()).inject({
-      method: 'PATCH',
-      url: `/objectives/${id}/overlay`,
-      headers: {
-        ...ObjectivesHarness.cookie(adaId),
-        'content-type': 'application/json',
-      },
-      payload: JSON.stringify(payload),
-    });
-  }
-
-  static async detail(harness: ObjectivesHarness, id: string, userId = adaId) {
-    return (await harness.start()).inject({
-      url: `/objectives/${id}/detail`,
-      headers: ObjectivesHarness.cookie(userId),
-    });
-  }
-
-  static titles(objectives: Objectives): string[] {
-    return objectives.initiatives.map(({ title }) => title);
-  }
-}
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
-});
-
-afterEach(async () => {
-  await Promise.all(running.splice(0).map(async (harness) => harness.stop()));
-  vi.useRealTimers();
-});
+Served.install();
 
 describe('GET /objectives', () => {
   it('needs a signed-in person', async () => {
@@ -335,4 +270,96 @@ describe('GET /objectives/:id/detail', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
   });
+});
+
+describe('GET /objectives/:id', () => {
+  it('gives an initiative as the list shows it, with its connection', async () => {
+    const harness = await Served.synced();
+    const list = await Served.objectives(harness);
+
+    expect(await Served.found(harness, 'PVT_launch')).toEqual({
+      objective: list.initiatives.find(({ id }) => id === 'PVT_launch'),
+      connection: list.connections[0],
+    });
+  });
+
+  it('gives an epic as the list shows it, with its connection', async () => {
+    const harness = await Served.synced();
+    const list = await Served.objectives(harness);
+
+    expect(await Served.found(harness, 'E1')).toEqual({
+      objective: list.initiatives
+        .flatMap(({ epics }) => epics)
+        .find(({ id }) => id === 'E1'),
+      connection: list.connections[0],
+    });
+  });
+
+  it('gives a done initiative, which the list leaves out unasked', async () => {
+    const { objective } = await Served.found(
+      await Served.synced(),
+      'PVT_archive',
+    );
+
+    expect(objective).toMatchObject({ id: 'PVT_archive', status: 'done' });
+  });
+
+  it('gives an active epic under a parked initiative', async () => {
+    const harness = await Served.synced();
+    await Served.patch(harness, 'PVT_launch', { parked: true });
+
+    const { objective } = await Served.found(harness, 'E1');
+
+    expect(objective).toMatchObject({ id: 'E1', status: 'active' });
+  });
+
+  it('takes an epic of several initiatives from the first in list order', async () => {
+    const harness = await Served.synced();
+    const snapshot = harness.tracker.snapshot;
+    harness.tracker.snapshot = {
+      ...snapshot,
+      epics: snapshot.epics.map((epic) => ({
+        ...epic,
+        initiativeIds: ['PVT_billing', 'PVT_launch'],
+      })),
+    };
+    await harness.sync();
+
+    const { objective } = await Served.found(harness, 'E1');
+
+    expect(objective).toMatchObject({ id: 'E1', dueAfterInitiative: true });
+  });
+});
+
+describe('GET /objectives/:id refusals', () => {
+  it('needs a signed-in person', async () => {
+    const harness = await Served.synced();
+
+    const response = await (
+      await harness.start()
+    ).inject({ url: '/objectives/PVT_launch' });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' });
+  });
+
+  it.each([
+    ['another person’s objective', 'PVT_launch', graceId],
+    ['an id no connection holds', 'PVT_other', adaId],
+  ])('answers 404 for %s', async (_label, id, userId) => {
+    const response = await Served.objective(await Served.synced(), id, userId);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
+  });
+
+  it.each(['orphans', 'settings'])(
+    'leaves /objectives/%s to its own route',
+    async (path) => {
+      const response = await Served.objective(await Served.synced(), path);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).not.toHaveProperty('objective');
+    },
+  );
 });
