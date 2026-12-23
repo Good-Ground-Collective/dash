@@ -715,6 +715,13 @@
       "when": 1797989598338,
       "tag": "0102_agent_github_app",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797992233265,
+      "tag": "0103_claude_token",
+      "breakpoints": true
     }
   ]
 }

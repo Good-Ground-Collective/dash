@@ -129,7 +129,7 @@ export class MissionControlModules {
         auth,
         liveEvents,
         servicePrincipals: props.servicePrincipals,
-        appKeys: new AgentSecretCiphers({ secrets: config }).appKeys,
+        ciphers: new AgentSecretCiphers({ secrets: config }),
         minting: props.githubAppMinting,
       }),
       props.tasks,

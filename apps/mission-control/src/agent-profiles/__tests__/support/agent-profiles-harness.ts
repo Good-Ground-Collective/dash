@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
+import { InMemoryClaudeTokenLoans } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-token-loans.ts';
+import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import { InMemoryAgentGithubApps } from '#src/agent-profiles/__tests__/support/in-memory-agent-github-apps.ts';
 import { InMemoryAgentProfileBenches } from '#src/agent-profiles/__tests__/support/in-memory-agent-profile-benches.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
@@ -24,6 +27,7 @@ const agentProfilesHarnessPropsSchema = z.object({
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   cookie: z.string().min(1),
   otherCookie: z.string().min(1),
+  tokens: z.instanceof(InMemoryClaudeTokens),
   github: z.instanceof(StubGithubAppMinting),
   installationTokens: z.custom<AgentInstallationTokens>(),
 });
@@ -33,6 +37,7 @@ export class AgentProfilesHarness {
   readonly accounts: ServiceAccountHarness;
   readonly published: LiveEvent[];
   readonly otherCookie: string;
+  readonly tokens: InMemoryClaudeTokens;
   readonly github: StubGithubAppMinting;
   readonly installationTokens: AgentInstallationTokens;
   private readonly app: ZodFastifyInstance;
@@ -45,6 +50,7 @@ export class AgentProfilesHarness {
     this.published = parsed.published;
     this.cookie = parsed.cookie;
     this.otherCookie = parsed.otherCookie;
+    this.tokens = parsed.tokens;
     this.github = parsed.github;
     this.installationTokens = parsed.installationTokens;
   }
@@ -128,9 +134,9 @@ export class AgentProfilesHarness {
     ] as const;
   }
 
-  /** Agent identities are turned off with `identities: false`, as when the app key secret is unset. */
+  /** `claudeTokenSecret: false` starts it with no secret to seal Claude tokens with; `identities: false` turns agent identities off, as when the app key secret is unset. */
   static async start(
-    props: { identities?: boolean } = {},
+    props: { claudeTokenSecret?: boolean; identities?: boolean } = {},
   ): Promise<AgentProfilesHarness> {
     const accounts = new ServiceAccountHarness();
     const published: LiveEvent[] = [];
@@ -138,6 +144,7 @@ export class AgentProfilesHarness {
     liveEvents.subscribe((event) => published.push(event));
 
     const profiles = new InMemoryAgentProfiles();
+    const tokens = new InMemoryClaudeTokens();
     const github = new StubGithubAppMinting();
     const module = new AgentProfilesModule({
       profiles,
@@ -156,6 +163,10 @@ export class AgentProfilesHarness {
               secret: 'test-app-key-secret-of-32-characters',
             }),
       minting: github,
+      tokens,
+      loans: new InMemoryClaudeTokenLoans({ profiles, tokens }),
+      claudeTokenCipher:
+        props.claudeTokenSecret === false ? null : ClaudeTokenFixtures.cipher(),
     });
     const app = await new HttpServer({
       config: {
@@ -169,6 +180,7 @@ export class AgentProfilesHarness {
       accounts,
       app,
       published,
+      tokens,
       cookie: await accounts.signIn(),
       otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
       github,
