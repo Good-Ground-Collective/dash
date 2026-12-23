@@ -38,6 +38,17 @@ interface StubAnswer {
   body: object | null;
 }
 
+export const claudeTokensStubPropsSchema = z.object({
+  addAgents: z.custom<(agents: { id: string; name: string }[]) => void>(
+    (value) => value instanceof Function,
+  ),
+  publish: z.custom<(frame: { type: string; data: object }) => void>(
+    (value) => value instanceof Function,
+  ),
+});
+
+export type ClaudeTokensStubProps = z.input<typeof claudeTokensStubPropsSchema>;
+
 /**
  * Mission Control's `/api/claude-tokens`. It keeps only the last four characters of a token.
  * `POST /api/claude-tokens/__stub/scenario?name=lent` holds two tokens, the first broken and lent
@@ -46,9 +57,10 @@ interface StubAnswer {
  * `POST /api/claude-tokens/__stub/break?lastFour=` marks one broken.
  *
  * `name=readings&agentProfileId=` adds one token per meter state, lent to that agent, and a broken
- * one lent to nobody, pinning the one whose last four characters `&pinned=` names. `POST /api/claude-tokens/__stub/reading?lastFour=&utilization=` gives a token
- * a new reading and announces it on `/events`. `PUT /api/agent-profiles/:id/claude-tokens`
- * replaces the agent's loans.
+ * one lent to nobody, pinning the one whose last four characters `&pinned=` names.
+ * `POST /api/claude-tokens/__stub/reading?lastFour=&utilization=` gives a token a new reading and
+ * announces it on `/events`. `PUT /api/agent-profiles/:id/claude-tokens` replaces the agent's
+ * loans.
  */
 export class ClaudeTokensStub {
   private tokens: StubClaudeToken[] = [];
@@ -64,12 +76,10 @@ export class ClaudeTokensStub {
    * `addAgents` puts the agents the `lent` tokens are lent to where `/api/agent-profiles` lists
    * them.
    */
-  constructor(props: {
-    addAgents: (agents: { id: string; name: string }[]) => void;
-    publish: (frame: { type: string; data: object }) => void;
-  }) {
-    this.addAgents = props.addAgents;
-    this.publish = props.publish;
+  constructor(props: ClaudeTokensStubProps) {
+    const valid = claudeTokensStubPropsSchema.parse(props);
+    this.addAgents = valid.addAgents;
+    this.publish = valid.publish;
   }
 
   reset(): void {

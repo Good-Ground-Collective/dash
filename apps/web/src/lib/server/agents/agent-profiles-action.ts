@@ -180,9 +180,9 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
       change: async () => {
         const tokens = AgentProfileView.tokenChoices({
           profileId: event.params.id,
-          tokens: await client.held(),
+          tokens: await client.listTokens(),
         });
-        await client.lend({
+        await client.replaceLoans({
           agentProfileId: event.params.id,
           loans: AgentTokenLoanEdits.lend({
             tokens,
@@ -206,9 +206,9 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
       change: async () => {
         const tokens = AgentProfileView.tokenChoices({
           profileId: event.params.id,
-          tokens: await client.held(),
+          tokens: await client.listTokens(),
         });
-        await client.lend({
+        await client.replaceLoans({
           agentProfileId: event.params.id,
           loans: AgentTokenLoanEdits.pin({
             tokens,

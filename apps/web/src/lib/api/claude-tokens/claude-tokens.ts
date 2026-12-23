@@ -31,9 +31,9 @@ export interface ClaudeTokens {
    */
   list(): Promise<ListedClaudeToken[]>;
   /** Oldest first, without asking which agents they are lent to by name. */
-  held(): Promise<ClaudeToken[]>;
+  listTokens(): Promise<ClaudeToken[]>;
   /** Replaces every token lent to the agent. */
-  lend(props: {
+  replaceLoans(props: {
     agentProfileId: string;
     loans: AgentTokenLoan[];
   }): Promise<void>;
@@ -58,7 +58,10 @@ export class HttpClaudeTokens implements ClaudeTokens {
   }
 
   async list(): Promise<ListedClaudeToken[]> {
-    const [tokens, names] = await Promise.all([this.held(), this.agentNames()]);
+    const [tokens, names] = await Promise.all([
+      this.listTokens(),
+      this.agentNames(),
+    ]);
     return tokens.map((token) => ({
       ...token,
       agentNames:
@@ -69,7 +72,7 @@ export class HttpClaudeTokens implements ClaudeTokens {
     }));
   }
 
-  async held(): Promise<ClaudeToken[]> {
+  async listTokens(): Promise<ClaudeToken[]> {
     const { tokens } = await this.read({
       path: 'api/claude-tokens',
       schema: claudeTokenListSchema,
@@ -77,7 +80,7 @@ export class HttpClaudeTokens implements ClaudeTokens {
     return tokens;
   }
 
-  async lend(props: {
+  async replaceLoans(props: {
     agentProfileId: string;
     loans: AgentTokenLoan[];
   }): Promise<void> {

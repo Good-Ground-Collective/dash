@@ -80,3 +80,27 @@ describe('AgentTokenLoanEdits', () => {
     ).toThrow(BrokenTokenPinError);
   });
 });
+
+describe('AgentTokenLoanEdits from an out-of-date page', () => {
+  it('lending a token that is already lent and pinned keeps its pin', () => {
+    expect(
+      AgentTokenLoanEdits.lend({ tokens, claudeTokenId: 'pinned', lent: true }),
+    ).toEqual([
+      { claudeTokenId: 'pinned', pinned: true },
+      { claudeTokenId: 'lent', pinned: false },
+    ]);
+  });
+
+  it('unpinning a token that is no longer lent leaves the loans as they are', () => {
+    expect(
+      AgentTokenLoanEdits.pin({
+        tokens,
+        claudeTokenId: 'spare',
+        pinned: false,
+      }),
+    ).toEqual([
+      { claudeTokenId: 'pinned', pinned: true },
+      { claudeTokenId: 'lent', pinned: false },
+    ]);
+  });
+});

@@ -169,7 +169,7 @@ export class MissionControlAgentProfilesLoader implements AgentProfilesLoader {
       const tokens = await new HttpClaudeTokens({
         baseUrl: this.apiBaseUrl,
         fetch: props.event.fetch,
-      }).held();
+      }).listTokens();
       return AgentProfileView.tokenChoices({
         profileId: props.profileId,
         tokens,

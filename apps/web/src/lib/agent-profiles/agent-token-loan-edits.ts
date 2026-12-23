@@ -4,23 +4,29 @@ import type { AgentTokenLoan } from '#lib/api/claude-tokens/claude-token-contrac
 
 /** How the tokens lent to an agent change. At most one of them is pinned. */
 export class AgentTokenLoanEdits {
-  /** Lends a token or takes it back, which also unpins it. */
+  /**
+   * Lends a token or takes it back, which also unpins it. Lending a token that is already lent
+   * changes nothing.
+   */
   static lend(props: {
     tokens: readonly TokenChoice[];
     claudeTokenId: string;
     lent: boolean;
   }): AgentTokenLoan[] {
-    const others = AgentTokenLoanEdits.current(props.tokens).filter(
-      ({ claudeTokenId }) => claudeTokenId !== props.claudeTokenId,
-    );
-    return props.lent
-      ? [...others, { claudeTokenId: props.claudeTokenId, pinned: false }]
-      : others;
+    const { claudeTokenId, lent } = props;
+    const loans = AgentTokenLoanEdits.current(props.tokens);
+    if (!lent) {
+      return loans.filter((loan) => loan.claudeTokenId !== claudeTokenId);
+    }
+    return loans.some((loan) => loan.claudeTokenId === claudeTokenId)
+      ? loans
+      : [...loans, { claudeTokenId, pinned: false }];
   }
 
   /**
    * Pins a token in place of any other, lending it if it isn't yet, or unpins it and leaves it
-   * lent. Throws `BrokenTokenPinError` for a broken token.
+   * lent. Unpinning a token that isn't lent changes nothing. Throws `BrokenTokenPinError` for
+   * pinning a broken token.
    */
   static pin(props: {
     tokens: readonly TokenChoice[];
@@ -35,7 +41,15 @@ export class AgentTokenLoanEdits {
       throw new BrokenTokenPinError(`Token ${claudeTokenId} is broken`);
     }
 
-    const others = AgentTokenLoanEdits.current(props.tokens)
+    const loans = AgentTokenLoanEdits.current(props.tokens);
+    if (
+      !pinned &&
+      !loans.some((loan) => loan.claudeTokenId === claudeTokenId)
+    ) {
+      return loans;
+    }
+
+    const others = loans
       .filter((loan) => loan.claudeTokenId !== claudeTokenId)
       .map((loan) => ({ ...loan, pinned: loan.pinned && !pinned }));
     return [...others, { claudeTokenId, pinned }];
