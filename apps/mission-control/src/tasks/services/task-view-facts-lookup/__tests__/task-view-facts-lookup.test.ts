@@ -5,16 +5,16 @@ import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memor
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
-import { LookedUpTaskViewDetails } from '#src/tasks/services/task-view-details/task-view-details.ts';
+import { StoredTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 
 const { ada, deskBench } = taskIds;
 
-describe('LookedUpTaskViewDetails', () => {
+describe('StoredTaskViewFactsLookup', () => {
   it('counts only a queued agent task on a bench without agents as waiting for it', async () => {
     const services = new TaskServicesWorld();
     const agents = new InMemoryTaskAgents();
     const benches = new CapableBenches();
-    const details = new LookedUpTaskViewDetails({
+    const factsLookup = new StoredTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents }),
       capabilities: benches,
     });
@@ -30,7 +30,7 @@ describe('LookedUpTaskViewDetails', () => {
       state: 'running' as const,
     };
     const read = () =>
-      details.of({ ownerUserId: ada, tasks: [own, queued, running, null] });
+      factsLookup.of({ ownerUserId: ada, tasks: [own, queued, running, null] });
 
     const without = await read();
     benches.allowAgents(deskBench);

@@ -3,20 +3,14 @@ import { z } from 'zod';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
-import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import { TaskBenchNotAssignedError } from '#src/tasks/errors.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
+import type { TaskRoute } from '#src/tasks/services/task-routing/task-route.ts';
 
 const agentTaskRoutingPropsSchema = z.object({
   benches: z.custom<Pick<OwnedTaskBenches, 'choose'>>(),
   agents: z.custom<AgentProfileLookup>(),
 });
-
-/** Who a task runs as, `null` for its owner, and the bench it goes to. */
-export interface TaskRoute {
-  agentId: string | null;
-  bench: ServicePrincipal;
-}
 
 export interface TaskRouting {
   /**

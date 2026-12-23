@@ -3,33 +3,26 @@ import { z } from 'zod';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { TaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
+import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
 
-const lookedUpTaskViewDetailsPropsSchema = z.object({
+const storedTaskViewFactsLookupPropsSchema = z.object({
   agentNames: z.custom<TaskAgentNames>(),
   capabilities: z.custom<BenchCapabilities>(),
 });
 
-/** What a person is told about their tasks beyond what each task stores. */
-export interface TaskViewFacts {
-  /** The names of the agents the tasks run as, by agent id. */
-  agentNames: ReadonlyMap<string, string>;
-  /** The ids of the queued agent tasks whose bench's daemon does not report that it runs agents. */
-  waitingForBench: ReadonlySet<string>;
-}
-
-export interface TaskViewDetails {
+export interface TaskViewFactsLookup {
   of(props: {
     ownerUserId: string;
     tasks: readonly (Task | null)[];
   }): Promise<TaskViewFacts>;
 }
 
-export class LookedUpTaskViewDetails implements TaskViewDetails {
+export class StoredTaskViewFactsLookup implements TaskViewFactsLookup {
   private readonly agentNames: TaskAgentNames;
   private readonly capabilities: BenchCapabilities;
 
-  constructor(props: z.input<typeof lookedUpTaskViewDetailsPropsSchema>) {
-    const parsed = lookedUpTaskViewDetailsPropsSchema.parse(props);
+  constructor(props: z.input<typeof storedTaskViewFactsLookupPropsSchema>) {
+    const parsed = storedTaskViewFactsLookupPropsSchema.parse(props);
     this.agentNames = parsed.agentNames;
     this.capabilities = parsed.capabilities;
   }
@@ -53,20 +46,29 @@ export class LookedUpTaskViewDetails implements TaskViewDetails {
         ? [{ taskId: task.id, benchId: task.benchId }]
         : [],
     );
-    const benchIds = [...new Set(queued.map(({ benchId }) => benchId))];
-    const reports = await Promise.all(
-      benchIds.map(async (benchId) => ({
-        benchId,
-        ...(await this.capabilities.of({ benchId })),
-      })),
+
+    const without = await this.benchesWithoutAgents(
+      new Set(queued.map(({ benchId }) => benchId)),
     );
-    const without = new Set(
-      reports.flatMap(({ benchId, agents }) => (agents ? [] : [benchId])),
-    );
+
     return new Set(
       queued.flatMap(({ taskId, benchId }) =>
         without.has(benchId) ? [taskId] : [],
       ),
+    );
+  }
+
+  private async benchesWithoutAgents(
+    benchIds: ReadonlySet<string>,
+  ): Promise<ReadonlySet<string>> {
+    const reports = await Promise.all(
+      [...benchIds].map(async (benchId) => ({
+        benchId,
+        ...(await this.capabilities.of({ benchId })),
+      })),
+    );
+    return new Set(
+      reports.flatMap(({ benchId, agents }) => (agents ? [] : [benchId])),
     );
   }
 }

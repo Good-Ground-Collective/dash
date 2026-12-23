@@ -1,7 +1,5 @@
-import type {
-  BenchCapabilities,
-  ReportedCapabilities,
-} from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type { ReportedCapabilities } from '#src/tasks/services/bench-capabilities/reported-capabilities.ts';
 
 /** Benches whose daemon a test says runs chats or agents, by the id of their service account. */
 export class CapableBenches implements BenchCapabilities {

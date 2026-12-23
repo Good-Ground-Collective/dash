@@ -15,7 +15,7 @@ import type { OwnedTaskSettings } from '#src/tasks/services/owned-task-settings/
 import type { OwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/task-agent-names.ts';
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
-import { LookedUpTaskViewDetails } from '#src/tasks/services/task-view-details/task-view-details.ts';
+import { StoredTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 
 const ownerTaskRoutesPropsSchema = z.object({
@@ -39,7 +39,7 @@ export class OwnerTaskRoutes {
   constructor(props: z.input<typeof ownerTaskRoutesPropsSchema>) {
     const parsed = ownerTaskRoutesPropsSchema.parse(props);
     const { identity, threads, images } = parsed;
-    const details = new LookedUpTaskViewDetails({
+    const factsLookup = new StoredTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents: parsed.agents }),
       capabilities: parsed.capabilities,
     });
@@ -48,13 +48,13 @@ export class OwnerTaskRoutes {
         queue: parsed.queue,
         threads,
         identity,
-        details,
+        factsLookup,
       }),
       new TaskChatRoutes({
         chats: parsed.chats,
         images,
         identity,
-        details,
+        factsLookup,
       }),
       new TaskImageRoutes({ images, identity }),
       new TaskSettingsRoutes({
@@ -62,7 +62,7 @@ export class OwnerTaskRoutes {
         benchPicker: parsed.benchPicker,
         identity,
       }),
-      new ObjectiveTaskRoutes({ threads, identity, details }),
+      new ObjectiveTaskRoutes({ threads, identity, factsLookup }),
     ];
   }
 

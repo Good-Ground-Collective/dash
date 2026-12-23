@@ -2,18 +2,12 @@ import { z } from 'zod';
 
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { ReportedCapabilities } from '#src/tasks/services/bench-capabilities/reported-capabilities.ts';
 
 const reportedBenchCapabilitiesPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
 });
-
-/** The kinds of work a bench's daemon says it can run. */
-export interface ReportedCapabilities {
-  chat: boolean;
-  /** Tasks that run as an agent, with that agent's credentials. */
-  agents: boolean;
-}
 
 export interface BenchCapabilities {
   /** What the bench's daemon said in its latest `bench.info`. A bench that never reported, or reported without saying, can do neither. `benchId` is the bench's service account id. */

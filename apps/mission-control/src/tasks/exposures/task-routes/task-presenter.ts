@@ -4,7 +4,7 @@ import type {
   TranscriptEntryView,
 } from '#src/tasks/contracts/task-chat-routes.ts';
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
-import type { TaskViewFacts } from '#src/tasks/services/task-view-details/task-view-details.ts';
+import type { TaskViewFacts } from '#src/tasks/services/task-view-facts-lookup/task-view-facts.ts';
 import type { TaskOpenQuestion } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import type {
   TaskView,
