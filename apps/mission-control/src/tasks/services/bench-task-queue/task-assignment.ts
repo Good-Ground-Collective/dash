@@ -59,6 +59,7 @@ export class TaskAssignment {
         queuedAt: task.queuedAt.toISOString(),
         resumeSessionId:
           task.kind === 'chat' ? (task.sessionId ?? undefined) : undefined,
+        agentId: task.agentId ?? undefined,
       },
     });
   }

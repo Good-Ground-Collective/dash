@@ -33,6 +33,10 @@ import {
   type AgentInstallationTokens,
   CachedAgentInstallationTokens,
 } from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
+import {
+  type AgentProfileLookup,
+  RepositoryAgentProfileLookup,
+} from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import { LiveAgentProfileUpdates } from '#src/agent-profiles/services/agent-profile-updates/agent-profile-updates.ts';
 import { StoredAgentTokenLoans } from '#src/agent-profiles/services/agent-token-loans/agent-token-loans.ts';
 import { LiveClaudeTokenUpdates } from '#src/agent-profiles/services/claude-token-updates/claude-token-updates.ts';
@@ -78,6 +82,8 @@ export class AgentProfilesModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Not served over HTTP here: a run reaches its agent's tokens through this. */
   readonly installationTokens: AgentInstallationTokens;
+  /** Not served over HTTP here: tasks read the agent they run as through this. */
+  readonly lookup: AgentProfileLookup;
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
@@ -92,6 +98,10 @@ export class AgentProfilesModule implements HttpModule {
       vault,
       apps: props.githubApps,
       minting: props.minting,
+    });
+    this.lookup = new RepositoryAgentProfileLookup({
+      profiles: props.profiles,
+      assignments: props.assignments,
     });
     const profiles = new StoredOwnedAgentProfiles({
       githubApps: new VerifiedAgentGithubApps({

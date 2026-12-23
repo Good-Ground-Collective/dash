@@ -258,7 +258,7 @@ describe('LeasedBenchTaskQueue concurrent endings', () => {
 describe('LeasedBenchTaskQueue chats', () => {
   it('offers a queued chat only while the bench reports chat', async () => {
     const chat = await services.chatAsked();
-    services.chatBenches.revoke(bench);
+    services.capableBenches.revoke(bench);
 
     expect(
       (await services.benchQueue.offers({ benchId: bench })).offers,
@@ -267,7 +267,7 @@ describe('LeasedBenchTaskQueue chats', () => {
       services.benchQueue.claim({ benchId: bench, taskId: chat.id }),
     ).rejects.toThrow(TaskNotClaimableError);
 
-    services.chatBenches.allow(bench);
+    services.capableBenches.allow(bench);
     expect(
       (await services.benchQueue.offers({ benchId: bench })).offers,
     ).toMatchObject([{ taskId: chat.id }]);

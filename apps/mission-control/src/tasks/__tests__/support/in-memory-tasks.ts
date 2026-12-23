@@ -131,7 +131,7 @@ export class InMemoryTasks implements TaskRepository {
   async offers(
     benchId: string,
     limit: number,
-    options: { chat?: boolean } = {},
+    options: { chat?: boolean; agents?: boolean } = {},
   ): Promise<Task[]> {
     return this.select(
       (task) => TaskLeases.isClaimableBy(task, { benchId, ...options }),

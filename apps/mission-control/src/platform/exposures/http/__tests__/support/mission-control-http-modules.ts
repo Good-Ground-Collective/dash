@@ -1,3 +1,5 @@
+import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
+import { AgentSecretCiphers } from '#src/connections/services/agent-secret-ciphers/agent-secret-ciphers.ts';
 import { AgentsModule } from '#src/agents/module.ts';
 import { DrizzleAgentHeartbeatRepository } from '#src/agents/repositories/agent-heartbeats/agent-heartbeat-repository.ts';
 import { DrizzleAgentSessionUsageRepository } from '#src/agents/repositories/agent-session-usage/agent-session-usage-repository.ts';
@@ -188,6 +190,14 @@ export class MissionControlHttpModules {
     webOrigin: this.sources.config.webOrigin,
     memory: this.memory,
   });
+  private readonly agentProfiles = AgentProfilesModule.on({
+    database: this.sources.database,
+    auth: this.sources.auth,
+    liveEvents: this.sources.liveEvents,
+    servicePrincipals: this.sources.servicePrincipals,
+    ciphers: new AgentSecretCiphers({ secrets: this.sources.config }),
+    minting: this.sources.integrations.githubAppMinting,
+  });
   private readonly composed: MissionControlModules;
 
   constructor() {
@@ -208,9 +218,9 @@ export class MissionControlHttpModules {
       liveEvents: this.sources.liveEvents,
       servicePrincipals: this.sources.servicePrincipals,
       connectionRepository: this.sources.connectionRepository,
-      githubAppMinting: this.sources.integrations.githubAppMinting,
       auth: this.sources.auth,
       agents: this.agents,
+      agentProfiles: this.agentProfiles,
       benches: this.benches,
       connections: this.connections,
       githubFeed: this.githubFeed,
@@ -234,6 +244,7 @@ export class MissionControlHttpModules {
         liveEvents: this.sources.liveEvents,
         sessionQuestions: this.sources.sessionQuestions,
         store: this.artifacts.store,
+        agents: this.agentProfiles.lookup,
       }),
     });
   }

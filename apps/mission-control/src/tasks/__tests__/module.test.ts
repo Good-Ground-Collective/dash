@@ -47,6 +47,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       liveEvents: new InProcessLiveEvents(),
       sessionQuestions,
       store: null,
+      agents: { forOwner: async () => null },
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };

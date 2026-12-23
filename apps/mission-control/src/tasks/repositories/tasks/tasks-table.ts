@@ -12,6 +12,8 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
+import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
+import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 import type { TaskLinks } from '#src/tasks/contracts/task.ts';
@@ -25,6 +27,8 @@ import {
  * One row per run of a question on a bench. A bench claims a `queued` task under a claim id and holds it with a lease it must keep renewing; the claim id fences every later call. The row outlives its bench: removing the bench's service account nulls `service_profile_id` and `bench_name` keeps the name. It is deleted with its thread or its owner.
  *
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot. The owner's next message queues it again, and a chat resumable for seven days closes as done. `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the bench.
+ *
+ * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner. `claude_token_id` is the Claude token the run draws on, and null when it uses its bench's own sign-in.
  *
  * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task row must outlive them.
  */
@@ -48,6 +52,14 @@ export const taskTable = pgTable(
       { onDelete: 'set null' },
     ),
     benchName: text('bench_name').notNull(),
+    agentProfileId: uuid('agent_profile_id').references(
+      () => agentProfileTable.id,
+      { onDelete: 'set null' },
+    ),
+    claudeTokenId: uuid('claude_token_id').references(
+      () => claudeTokenTable.id,
+      { onDelete: 'set null' },
+    ),
     kind: text('kind').notNull(),
     question: text('question').notNull(),
     repository: text('repository'),

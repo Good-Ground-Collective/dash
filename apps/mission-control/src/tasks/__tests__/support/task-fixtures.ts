@@ -46,6 +46,7 @@ export class TaskFixtures {
       ownerUserId: taskIds.ada,
       benchId: taskIds.deskBench,
       benchName: 'desk-bench',
+      agentId: null,
       kind: 'research',
       question: 'Which queue suits a long run?',
       repository: null,

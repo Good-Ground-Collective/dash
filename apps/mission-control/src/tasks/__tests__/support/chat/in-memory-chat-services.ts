@@ -5,7 +5,7 @@ import type { BenchStateRepository } from '#src/benches/repositories/bench-state
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
-import { ReportedBenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { FencedBenchTaskChat } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
 import { StoredOwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
@@ -26,7 +26,7 @@ const inMemoryChatServicesPropsSchema = z.object({
 
 /** The chat services over the in-memory task world, as the harnesses wire them. */
 export class InMemoryChatServices {
-  readonly support: ReportedBenchChatSupport;
+  readonly capabilities: ReportedBenchCapabilities;
   readonly chats: StoredOwnedTaskChats;
   readonly benchChat: FencedBenchTaskChat;
   readonly questionWatch: LiveTaskQuestionWatch;
@@ -38,7 +38,7 @@ export class InMemoryChatServices {
     const messages = world.chatMessages;
     const events = new PublishedTaskLiveUpdates({ liveEvents });
 
-    this.support = new ReportedBenchChatSupport({
+    this.capabilities = new ReportedBenchCapabilities({
       principals: parsed.principals,
       states: parsed.states,
     });

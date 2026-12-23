@@ -31,15 +31,18 @@ export class TaskPresenter {
   static threadSummary(props: {
     thread: ResearchThread;
     latestTask: Task | null;
+    agentNames: ReadonlyMap<string, string>;
   }): ThreadSummaryView {
     return {
       ...TaskPresenter.thread(props.thread),
       latestTask:
-        props.latestTask === null ? null : TaskPresenter.task(props.latestTask),
+        props.latestTask === null
+          ? null
+          : TaskPresenter.task(props.latestTask, props.agentNames),
     };
   }
 
-  static task(task: Task): TaskView {
+  static task(task: Task, agentNames: ReadonlyMap<string, string>): TaskView {
     return {
       id: task.id,
       threadId: task.threadId,
@@ -47,6 +50,9 @@ export class TaskPresenter {
       origin: task.origin,
       benchId: task.benchId,
       benchName: task.benchName,
+      agentId: task.agentId,
+      agentName:
+        task.agentId === null ? null : (agentNames.get(task.agentId) ?? null),
       kind: task.kind,
       question: task.question,
       repository: task.repository,
@@ -70,9 +76,10 @@ export class TaskPresenter {
     task: Task;
     openQuestions: TaskOpenQuestion[];
     imagesAvailable: boolean;
+    agentNames: ReadonlyMap<string, string>;
   }): ChatTaskView {
     return {
-      ...TaskPresenter.task(props.task),
+      ...TaskPresenter.task(props.task, props.agentNames),
       interruptRequestedAt:
         props.task.interruptRequestedAt?.toISOString() ?? null,
       imagesAvailable: props.imagesAvailable,

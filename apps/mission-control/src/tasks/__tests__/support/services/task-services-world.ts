@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
 import { z } from 'zod';
 
-import { ChatCapableBenches } from '#src/tasks/__tests__/support/chat/chat-capable-benches.ts';
+import { CapableBenches } from '#src/tasks/__tests__/support/chat/capable-benches.ts';
+import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
@@ -72,18 +73,19 @@ export class TaskServicesWorld {
   readonly sweep: TaskSweep;
   /** The bench accounts the services look up, with a record of each lookup. */
   readonly principals: TaskBenchPrincipals;
-  /** The benches whose daemon reports chat. None does until a test allows it. */
-  readonly chatBenches = new ChatCapableBenches();
+  /** The benches whose daemon reports chat or agents. None does until a test allows it. */
+  readonly capableBenches = new CapableBenches();
+  /** The agents of the people in the tests. */
+  readonly agents = new InMemoryTaskAgents();
   /** The images Ada sends, and the object store that keeps them. */
   readonly images = new InMemoryTaskImageServices({ world: this.world });
 
   constructor(props: z.input<typeof taskServicesWorldPropsSchema> = {}) {
     const parsed = taskServicesWorldPropsSchema.parse(props);
-    const principals = new TaskBenchPrincipals({
+    this.principals = new TaskBenchPrincipals({
       unpaired: parsed.unpairedBenches,
     });
-    this.principals = principals;
-    const { changes } = this;
+    const { principals, changes } = this;
     changes.listen(this.heard);
     const { threads, tasks, settings, benchSettings } = this.world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
@@ -104,7 +106,8 @@ export class TaskServicesWorld {
           visibleTo: () => taskIds.ada,
         }),
       }),
-      chatSupport: this.chatBenches,
+      capabilities: this.capableBenches,
+      agents: this.agents,
     });
     this.benchQueue = new LeasedBenchTaskQueue({
       tasks,
@@ -112,7 +115,7 @@ export class TaskServicesWorld {
       announcements,
       messages: this.world.chatMessages,
       chatTasks: this.world.chatTasks,
-      chatSupport: this.chatBenches,
+      capabilities: this.capableBenches,
     });
     this.chats = new StoredOwnedTaskChats({
       tasks,
@@ -163,7 +166,7 @@ export class TaskServicesWorld {
 
   /** Ada starts a chat on the desk bench, which reports chat. */
   async chatAsked(props: { question?: string } = {}): Promise<Task> {
-    this.chatBenches.allow(taskIds.deskBench);
+    this.capableBenches.allow(taskIds.deskBench);
     const { task } = await this.queue.create({
       ownerUserId: taskIds.ada,
       kind: 'chat',

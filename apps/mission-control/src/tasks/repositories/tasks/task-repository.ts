@@ -7,7 +7,6 @@ import {
   isNotNull,
   isNull,
   lt,
-  ne,
   sql,
 } from 'drizzle-orm';
 import { z } from 'zod';
@@ -34,6 +33,7 @@ import {
   DrizzleTaskClaimRepository,
   type TaskClaimRepository,
 } from '#src/tasks/repositories/tasks/task-claim-repository.ts';
+import { TaskKindExclusions } from '#src/tasks/repositories/tasks/task-kind-exclusions.ts';
 import {
   DrizzleTaskLimitRepository,
   type TaskLimitRepository,
@@ -60,11 +60,11 @@ export interface TaskRepository
   latestForThreads(threadIds: string[]): Promise<Map<string, Task>>;
   /** The thread's most recently ended `done` task, or `null` when none is. */
   latestDone(threadId: string): Promise<Task | null>;
-  /** The bench's `queued` tasks, oldest `queuedAt` first, at most `limit`. Chats are left out when `options.chat` is `false`, and counted toward nothing; they are offered unless said otherwise. */
+  /** The bench's `queued` tasks, oldest `queuedAt` first, at most `limit`. Chats are left out when `options.chat` is `false`, and agent tasks when `options.agents` is `false`; neither is counted toward anything, and both are offered unless said otherwise. */
   offers(
     benchId: string,
     limit: number,
-    options?: { chat?: boolean },
+    options?: { chat?: boolean; agents?: boolean },
   ): Promise<Task[]>;
   /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. A `resumable` chat is not held. */
   held(benchId: string): Promise<Task[]>;
@@ -104,6 +104,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         ownerUserId: task.ownerUserId,
         serviceProfileId: task.benchId,
         benchName: task.benchName,
+        agentProfileId: task.agentId,
         kind: task.kind,
         question: task.question,
         repository: task.repository,
@@ -171,7 +172,7 @@ export class DrizzleTaskRepository implements TaskRepository {
   async offers(
     benchId: string,
     limit: number,
-    options: { chat?: boolean } = {},
+    options: { chat?: boolean; agents?: boolean } = {},
   ): Promise<Task[]> {
     const rows = await this.database.orm
       .select()
@@ -180,7 +181,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         and(
           eq(taskTable.serviceProfileId, benchId),
           eq(taskTable.state, 'queued'),
-          options.chat === false ? ne(taskTable.kind, 'chat') : undefined,
+          ...TaskKindExclusions.of(options),
         ),
       )
       .orderBy(asc(taskTable.queuedAt))

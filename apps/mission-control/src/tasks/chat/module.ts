@@ -11,10 +11,6 @@ import {
 } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import {
-  type BenchChatSupport,
-  ReportedBenchChatSupport,
-} from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
-import {
   type BenchTaskChat,
   FencedBenchTaskChat,
 } from '#src/tasks/chat/services/bench-task-chat/bench-task-chat.ts';
@@ -23,6 +19,10 @@ import {
   StoredOwnedTaskChats,
 } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
+import {
+  type BenchCapabilities,
+  ReportedBenchCapabilities,
+} from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
 import {
@@ -37,8 +37,8 @@ export interface TaskChatModule {
   chatTasks: ChatTaskRepository;
   /** The owner's messages waiting for their bench. */
   messages: TaskChatMessageRepository;
-  /** Whether a bench's daemon says it runs chats. */
-  support: BenchChatSupport;
+  /** What a bench's daemon says it runs. */
+  capabilities: BenchCapabilities;
   chats: OwnedTaskChats;
   benchChat: BenchTaskChat;
   questionWatch: TaskQuestionWatch;
@@ -65,7 +65,7 @@ export class DrizzleTaskChatModule {
     return {
       chatTasks,
       messages,
-      support: new ReportedBenchChatSupport({
+      capabilities: new ReportedBenchCapabilities({
         principals: props.principals,
         states: new DrizzleBenchStateRepository({ database }),
       }),

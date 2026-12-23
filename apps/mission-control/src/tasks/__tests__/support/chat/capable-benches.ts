@@ -1,0 +1,29 @@
+import type {
+  BenchCapabilities,
+  BenchCapability,
+} from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+
+/** Benches whose daemon a test says runs chats or agents, by the id of their service account. */
+export class CapableBenches implements BenchCapabilities {
+  private readonly chat = new Set<string>();
+  private readonly agents = new Set<string>();
+
+  allow(benchId: string): void {
+    this.chat.add(benchId);
+  }
+
+  revoke(benchId: string): void {
+    this.chat.delete(benchId);
+  }
+
+  allowAgents(benchId: string): void {
+    this.agents.add(benchId);
+  }
+
+  async of(props: { benchId: string }): Promise<BenchCapability> {
+    return {
+      chat: this.chat.has(props.benchId),
+      agents: this.agents.has(props.benchId),
+    };
+  }
+}
