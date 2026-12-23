@@ -17,6 +17,7 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
     let next: [MissionNextAction]
     let unlisted: [MissionUnlistedItem]
     let pulls: [MissionPullRow]
+    private(set) var stopRequest: MissionStopRequest
 
     nonisolated struct Bucket: Identifiable, Sendable, Equatable {
         let key: MissionBucketKey
@@ -42,6 +43,15 @@ nonisolated struct MissionViewModel: Sendable, Equatable {
         next = Self.next(in: status, references: references)
         unlisted = Self.unlisted(in: status, references: references)
         pulls = Self.pulls(in: status, references: references)
+        stopRequest = MissionStopRequest(stop: mission.stop, isMissionComplete: status.complete)
+    }
+
+    /// Takes a stop Mission Control has just accepted, ahead of the next report of the mission.
+    mutating func recordStopRequest(at requestedAt: Date) {
+        stopRequest = MissionStopRequest(
+            stop: MissionStop(requestedAt: requestedAt, delivery: .pending),
+            isMissionComplete: stopRequest.isMissionComplete
+        )
     }
 
     func health(at now: Date) -> MissionHealth {

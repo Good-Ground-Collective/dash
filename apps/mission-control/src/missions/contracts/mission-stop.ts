@@ -8,6 +8,10 @@ export const missionStopClaimLimit = 100;
  * How long a stop may wait for its forwarder before it expires. A forwarder polls every few
  * seconds, so a stop still waiting after this long is addressed to a session with no mailbox
  * on that machine, or a machine that stayed offline well past when a stop was useful.
+ *
+ * Mission Control doesn't send the moment a stop expires, so the clients repeat this number in
+ * `apps/web/src/lib/objectives/mission/mission-stop.ts` and
+ * `apps/ios/Dash/Objectives/Models/Mission/MissionStopRequest.swift`.
  */
 export const missionStopExpiryMilliseconds = 6 * 60 * 60 * 1000;
 

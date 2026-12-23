@@ -2,7 +2,11 @@ import { z } from 'zod';
 import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { MissionStopState } from '#lib/objectives/mission/mission-wording.ts';
 
-/** How long a stop may wait for delivery before Mission Control expires it; mirrors the server's bound. */
+/**
+ * How long a stop may wait for delivery before Mission Control expires it; mirrors the server's bound in
+ * `apps/mission-control/src/missions/contracts/mission-stop.ts`, as does
+ * `apps/ios/Dash/Objectives/Models/Mission/MissionStopRequest.swift`.
+ */
 export const missionStopExpiryMilliseconds = 6 * 60 * 60 * 1000;
 
 export const missionStopPropsSchema = z.object({

@@ -3,6 +3,7 @@ import SwiftUI
 struct ObjectiveDetailStateView: View {
     let state: ObjectiveDetailState
     let route: ObjectiveRoute
+    let stopSubmission: MissionStopSubmission
     let retry: () -> Void
 
     var body: some View {
@@ -10,7 +11,7 @@ struct ObjectiveDetailStateView: View {
         case .loading:
             ProgressView()
         case .loaded(let detail, let isStale):
-            ObjectiveDetailList(detail: detail, isStale: isStale)
+            ObjectiveDetailList(detail: detail, isStale: isStale, stopSubmission: stopSubmission)
         case .notFound:
             ContentUnavailableView("That objective isn't in your trackers.", systemImage: "questionmark.folder.fill")
         case .failed:
@@ -37,6 +38,7 @@ private struct ObjectiveLoadFailure: View {
     ObjectiveDetailStateView(
         state: .failed,
         route: ObjectiveRoute(objectiveId: "PVT_launch"),
+        stopSubmission: MissionStopSubmission {},
         retry: {}
     )
 }
@@ -45,6 +47,7 @@ private struct ObjectiveLoadFailure: View {
     ObjectiveDetailStateView(
         state: .notFound,
         route: ObjectiveRoute(objectiveId: "PVT_gone"),
+        stopSubmission: MissionStopSubmission {},
         retry: {}
     )
 }

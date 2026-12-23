@@ -19,6 +19,11 @@ nonisolated struct MissionStop: Decodable, Sendable, Equatable {
         case expiredAt
     }
 
+    init(requestedAt: Date, delivery: Delivery) {
+        self.requestedAt = requestedAt
+        self.delivery = delivery
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         requestedAt = try container.decode(Date.self, forKey: .requestedAt)

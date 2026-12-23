@@ -54,6 +54,15 @@ final class DashClient {
         return try DashTransport.decode(type, from: data)
     }
 
+    func post<Response: Decodable>(
+        _ path: String,
+        as type: Response.Type,
+        decoder: JSONDecoder = JSONDecoder()
+    ) async throws -> Response {
+        let data = try await sendWithBearer(method: "POST", path: path, body: nil)
+        return try DashTransport.decode(type, from: data, using: decoder)
+    }
+
     func put<Body: Encodable>(_ path: String, body: Body) async throws {
         _ = try await sendWithBearer(method: "PUT", path: path, body: JSONEncoder().encode(body))
     }
