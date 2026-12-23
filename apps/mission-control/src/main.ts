@@ -264,6 +264,7 @@ const tasks = TasksModule.on({
   agents: agentProfiles.lookup,
   tokenSelection: agentProfiles.tokenSelection,
   tokenRunReports: agentProfiles.tokenRunReports,
+  runCredentialIssuer: agentProfiles.runCredentialIssuer,
 });
 const modules = new MissionControlModules({
   config,

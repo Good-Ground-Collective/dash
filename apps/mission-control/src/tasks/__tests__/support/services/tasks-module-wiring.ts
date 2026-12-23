@@ -1,3 +1,4 @@
+import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
@@ -19,6 +20,7 @@ import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
+import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 
 /** The tasks module over the in-memory task world, with the owner's accounts, the bench records and the questions agents asked. */
@@ -62,6 +64,7 @@ export class TasksModuleWiring {
         announcements,
         capabilities: chat.capabilities,
       }),
+      runCredentialRelease: TasksModuleWiring.releaseOf(world),
       chats: chat.chats,
       benchChat: chat.benchChat,
       questionWatch: chat.questionWatch,
@@ -78,6 +81,16 @@ export class TasksModuleWiring {
       images: props.images.owned,
       benchImages: props.images.bench,
       imageRemoval: props.images.removal,
+    });
+  }
+
+  private static releaseOf(
+    world: InMemoryTaskWorld,
+  ): FencedRunCredentialRelease {
+    const { claudeTokens, tasks } = world;
+    return new FencedRunCredentialRelease({
+      tasks,
+      issuer: new AgentRunCredentialIssuerWorld({ claudeTokens }).issuer,
     });
   }
 

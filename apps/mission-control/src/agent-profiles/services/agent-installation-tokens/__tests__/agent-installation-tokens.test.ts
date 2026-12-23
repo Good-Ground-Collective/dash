@@ -151,3 +151,40 @@ describe('CachedAgentInstallationTokens when GitHub refuses or fails', () => {
     );
   });
 });
+
+describe('CachedAgentInstallationTokens on a GitHub 403', () => {
+  let apps: InMemoryAgentGithubApps;
+  let vault: SealedAgentAppKeyVault;
+  let github: StubGithubAppMinting;
+  let tokens: CachedAgentInstallationTokens;
+  beforeEach(async () => {
+    apps = new InMemoryAgentGithubApps();
+    vault = SealedAgentApps.vault(apps);
+    github = new StubGithubAppMinting();
+    tokens = new CachedAgentInstallationTokens({
+      vault,
+      apps,
+      minting: github,
+    });
+    await vault.hold(heldAgentApp);
+  });
+
+  it('marks the identity broken when the installation is suspended', async () => {
+    github.failure = StubGithubAppMinting.suspended();
+
+    await expect(tokens.mint(profile)).rejects.toBeInstanceOf(
+      AgentGithubAppRefusedError,
+    );
+
+    const app = await vault.describe(profile);
+    expect(app?.broken?.reason).toContain('suspended');
+  });
+
+  it('leaves the identity whole on a rate-limit 403', async () => {
+    const limited = StubGithubAppMinting.rateLimited();
+    github.failure = limited;
+
+    await expect(tokens.mint(profile)).rejects.toBe(limited);
+    expect((await vault.describe(profile))?.broken).toBeNull();
+  });
+});

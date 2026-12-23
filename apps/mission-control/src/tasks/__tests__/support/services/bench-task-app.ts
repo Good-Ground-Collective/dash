@@ -1,3 +1,4 @@
+import type { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import {
   harnessWebOrigin,
@@ -25,6 +26,7 @@ export interface BenchTaskAppParts {
   accounts: ServiceAccountHarness;
   world: InMemoryTaskWorld;
   images: InMemoryTaskImageServices;
+  agentRuns: AgentRunCredentialIssuerWorld;
   records: InMemoryBenchRecords;
   published: LiveEvent[];
   questions: RecordedSessionQuestions;
@@ -48,14 +50,13 @@ export class BenchTaskApp {
     changes.listen(new TaskQuestionCloser({ questions }));
     const { threads, tasks } = world;
     const announcements = new ThreadedTaskAnnouncements({ threads, changes });
-    const { routes, chatRoutes, imageRoutes, images } =
-      new BenchTaskRoutesWiring({
-        accounts,
-        world,
-        records,
-        liveEvents,
-        announcements,
-      });
+    const wiring = new BenchTaskRoutesWiring({
+      accounts,
+      world,
+      records,
+      liveEvents,
+      announcements,
+    });
 
     const app = await new HttpServer({
       config: {
@@ -68,9 +69,10 @@ export class BenchTaskApp {
         accounts.auth,
         {
           plugin: async (scope) => {
-            routes.register(scope);
-            chatRoutes.register(scope);
-            imageRoutes.register(scope);
+            wiring.routes.register(scope);
+            wiring.chatRoutes.register(scope);
+            wiring.imageRoutes.register(scope);
+            wiring.credentialRoutes.register(scope);
           },
         },
       ],
@@ -79,7 +81,8 @@ export class BenchTaskApp {
     return {
       accounts,
       world,
-      images,
+      images: wiring.images,
+      agentRuns: wiring.agentRuns,
       records,
       published,
       questions,

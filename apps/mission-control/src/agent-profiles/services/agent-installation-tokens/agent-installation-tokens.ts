@@ -19,14 +19,27 @@ const cachedAgentInstallationTokensPropsSchema = z.object({
   minting: z.custom<GithubAppMinting>(),
 });
 
-/** The statuses with which GitHub refuses the App itself, as opposed to failing to answer. */
-const refusalSchema = z
-  .object({ status: z.union([z.literal(401), z.literal(404)]) })
-  .transform(({ status }) =>
-    status === 401
-      ? 'GitHub answered 401: it no longer accepts the App’s private key.'
-      : 'GitHub answered 404: the installation is gone.',
-  );
+/**
+ * The answers with which GitHub refuses the App itself, as opposed to failing to answer. A 403
+ * counts only when it says the installation is suspended: GitHub also answers 403 to a rate limit,
+ * which passes on its own.
+ */
+const refusalSchema = z.union([
+  z
+    .object({ status: z.literal(401) })
+    .transform(
+      () => 'GitHub answered 401: it no longer accepts the App’s private key.',
+    ),
+  z
+    .object({ status: z.literal(404) })
+    .transform(() => 'GitHub answered 404: the installation is gone.'),
+  z
+    .object({
+      status: z.literal(403),
+      message: z.string().regex(/installation has been suspended/iu),
+    })
+    .transform(() => 'GitHub answered 403: the installation is suspended.'),
+]);
 
 const unopenableKeyReason =
   'Mission Control can no longer open the App’s private key. Connect the App again.';

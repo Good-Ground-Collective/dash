@@ -135,6 +135,7 @@ describe('the write routes main.ts serves', () => {
       'POST /api/benches/:benchId/tasks/:taskId/lease': 'machine',
       'POST /api/benches/:benchId/tasks/:taskId/updates': 'machine',
       'POST /api/benches/:benchId/tasks/:taskId/result': 'machine',
+      'POST /api/benches/:benchId/tasks/:taskId/run-credentials': 'machine',
       'POST /api/agents/:reporterName/mailbox': 'machine',
       'POST /api/agents/:reporterName/mailbox/answers/ack': 'machine',
       'PUT /api/agents/:reporterName/presence': 'machine',

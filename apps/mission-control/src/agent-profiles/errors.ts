@@ -118,14 +118,17 @@ export class GithubAppRejectedError extends Error {
   }
 }
 
-/** GitHub could not be asked about an App. Fastify answers with `statusCode` and `code`. */
+/**
+ * GitHub failed to answer while an App was being verified or its installation token minted.
+ * Fastify answers with `statusCode` and `code`.
+ */
 export class GithubUnreachableError extends Error {
   override name = 'GithubUnreachableError';
   readonly statusCode = 502;
   readonly code = 'GITHUB_UNREACHABLE';
 
   constructor(props: { cause: unknown }) {
-    super('GitHub could not check the App. Try again.', {
+    super('GitHub could not be reached. Try again.', {
       cause: props.cause,
     });
   }
@@ -165,5 +168,36 @@ export class AgentGithubAppRefusedError extends Error {
     super(
       `The GitHub App of agent profile “${props.agentProfileId}” is broken. ${props.reason}`,
     );
+  }
+}
+
+/**
+ * A run asked for its agent's GitHub identity, which is broken or which GitHub refuses. Fastify
+ * answers with `statusCode` and `code`.
+ */
+export class AgentIdentityBrokenError extends Error {
+  override name = 'AgentIdentityBrokenError';
+  readonly statusCode = 409;
+  readonly code = 'AGENT_IDENTITY_BROKEN';
+
+  constructor(props: { agentProfileId: string; cause?: unknown }) {
+    super(
+      `The GitHub identity of agent profile “${props.agentProfileId}” is broken.`,
+      { cause: props.cause },
+    );
+  }
+}
+
+/**
+ * The Claude token chosen for a run is gone, broken or no longer opens. Fastify answers with
+ * `statusCode` and `code`.
+ */
+export class RunClaudeTokenUnavailableError extends Error {
+  override name = 'RunClaudeTokenUnavailableError';
+  readonly statusCode = 409;
+  readonly code = 'CLAUDE_TOKEN_UNAVAILABLE';
+
+  constructor() {
+    super('The Claude token chosen for this run can no longer be used.');
   }
 }

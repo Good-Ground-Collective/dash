@@ -51,7 +51,26 @@ export class StubGithubAppMinting implements GithubAppMinting {
   }
 
   /** An error carrying GitHub's HTTP status, as `@octokit/request` rejects. */
-  static answering(status: number): Error {
-    return Object.assign(new Error(`GitHub answered ${status}`), { status });
+  static answering(
+    status: number,
+    message = `GitHub answered ${status}`,
+  ): Error {
+    return Object.assign(new Error(message), { status });
+  }
+
+  /** GitHub's refusal to mint for a suspended installation. */
+  static suspended(): Error {
+    return StubGithubAppMinting.answering(
+      403,
+      'This installation has been suspended',
+    );
+  }
+
+  /** GitHub's 403 to a caller over a rate limit. */
+  static rateLimited(): Error {
+    return StubGithubAppMinting.answering(
+      403,
+      'You have exceeded a secondary rate limit',
+    );
   }
 }

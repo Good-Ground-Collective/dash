@@ -168,4 +168,22 @@ describe('GithubAppTokenMinter errors', () => {
     expect(reported).not.toContain(github.firstJwt());
     expect(reported).not.toContain('PRIVATE KEY');
   });
+
+  it('rejects a mint for a suspended installation with GitHub’s status and words', async () => {
+    const github = new FakeGithubApp({
+      replies: {
+        [tokenRoute]: {
+          status: 403,
+          body: { message: 'This installation has been suspended' },
+        },
+      },
+    });
+
+    await expect(
+      github.minter().mint({ installationId: '42' }),
+    ).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringContaining('installation has been suspended'),
+    });
+  });
 });

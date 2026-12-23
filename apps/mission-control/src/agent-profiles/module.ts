@@ -8,6 +8,10 @@ import { AgentProfileRoutes } from '#src/agent-profiles/exposures/agent-profile-
 import { AgentTokenLoanRoutes } from '#src/agent-profiles/exposures/agent-token-loan-routes/agent-token-loan-routes.ts';
 import { ClaudeTokenRoutes } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-routes.ts';
 import {
+  type AgentRunCredentialIssuer,
+  StoredAgentRunCredentialIssuer,
+} from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
+import {
   type ClaudeTokenRunReports,
   StoredClaudeTokenRunReports,
 } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
@@ -101,6 +105,11 @@ export class AgentProfilesModule implements HttpModule {
   readonly tokenSelection: ClaudeTokenSelection;
   /** Not served over HTTP here: runs report on the token they draw on through this. */
   readonly tokenRunReports: ClaudeTokenRunReports;
+  /**
+   * Not served over HTTP here: a run's secrets, persona and plugins, which tasks release to the
+   * bench that holds it.
+   */
+  readonly runCredentialIssuer: AgentRunCredentialIssuer;
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
@@ -135,20 +144,16 @@ export class AgentProfilesModule implements HttpModule {
       tokens: props.tokens,
       updates: claudeTokenUpdates,
     });
-    const profiles = new StoredOwnedAgentProfiles({
-      githubApps: new VerifiedAgentGithubApps({
-        vault,
-        minting: props.minting,
-      }),
+    this.runCredentialIssuer = new StoredAgentRunCredentialIssuer({
       profiles: props.profiles,
-      assignments: props.assignments,
-      principals: props.principals,
-      updates: new LiveAgentProfileUpdates({ liveEvents: props.liveEvents }),
+      githubApps: props.githubApps,
+      installationTokens: this.installationTokens,
+      tokens: props.tokens,
+      claudeTokens,
+      tokenRunReports: this.tokenRunReports,
     });
     const routes = [
-      new AgentProfileRoutes({ identity: props.identity, profiles }),
-      new AgentProfileBenchRoutes({ identity: props.identity, profiles }),
-      new AgentGithubAppRoutes({ identity: props.identity, profiles }),
+      ...AgentProfilesModule.profileRoutes({ ...props, appKeyVault: vault }),
       ...AgentProfilesModule.claudeTokenRoutes({
         ...props,
         vault: claudeTokens,
@@ -191,6 +196,28 @@ export class AgentProfilesModule implements HttpModule {
       appKeys: props.ciphers.appKeys,
       minting: props.minting,
     });
+  }
+
+  private static profileRoutes(
+    props: z.output<typeof agentProfilesModulePropsSchema> & {
+      appKeyVault: SealedAgentAppKeyVault | null;
+    },
+  ) {
+    const profiles = new StoredOwnedAgentProfiles({
+      githubApps: new VerifiedAgentGithubApps({
+        vault: props.appKeyVault,
+        minting: props.minting,
+      }),
+      profiles: props.profiles,
+      assignments: props.assignments,
+      principals: props.principals,
+      updates: new LiveAgentProfileUpdates({ liveEvents: props.liveEvents }),
+    });
+    return [
+      new AgentProfileRoutes({ identity: props.identity, profiles }),
+      new AgentProfileBenchRoutes({ identity: props.identity, profiles }),
+      new AgentGithubAppRoutes({ identity: props.identity, profiles }),
+    ];
   }
 
   private static claudeTokenRoutes(
