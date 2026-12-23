@@ -22,11 +22,11 @@
     refused || data.claudeTokens.status === 'unavailable',
   );
 
-  const change = async <T,>(
-    work: () => Promise<T>,
+  const change = async (
+    attempt: () => Promise<ClaudeTokenOutcome>,
   ): Promise<ClaudeTokenOutcome> => {
     busy = true;
-    const outcome = await ClaudeTokenChange.attempt(work);
+    const outcome = await attempt();
     if (outcome.kind === 'saved') await invalidateAll();
     if (outcome.kind === 'unavailable') refused = true;
     busy = false;
@@ -45,7 +45,10 @@
 {:else}
   <AddClaudeTokenForm
     {busy}
-    onAdd={(input) => change(() => claudeTokens.add(input))}
+    onAdd={(input) =>
+      change(() =>
+        ClaudeTokenChange.add(input.label, () => claudeTokens.add(input)),
+      )}
   />
   {#if data.claudeTokens.tokens.length === 0}
     <p class="panel muted">No tokens</p>
@@ -56,12 +59,23 @@
           {token}
           {busy}
           onRename={(label) =>
-            change(() => claudeTokens.rename({ id: token.id, label }))}
+            change(() =>
+              ClaudeTokenChange.rename(label, () =>
+                claudeTokens.rename({ id: token.id, label }),
+              ),
+            )}
           onReplace={(value) =>
             change(() =>
-              claudeTokens.replaceValue({ id: token.id, token: value }),
+              ClaudeTokenChange.replace(() =>
+                claudeTokens.replaceValue({ id: token.id, token: value }),
+              ),
             )}
-          onRemove={() => change(() => claudeTokens.remove({ id: token.id }))}
+          onRemove={() =>
+            change(() =>
+              ClaudeTokenChange.remove(() =>
+                claudeTokens.remove({ id: token.id }),
+              ),
+            )}
         />
       {/each}
     </ul>

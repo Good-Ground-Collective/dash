@@ -13,7 +13,7 @@ const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, `/api/claude-tokens` and the `/api/agent-profiles` names beside them are `ClaudeTokensStub`, and `/api/tasks` is `StubTaskChat` for its one chat and `TasksStub` for the rest. */
+/** The Mission Control `/api` routes and artifact frame pages the e2e server fakes; each `*Stub` documents its own. */
 export class ApiStubs {
   private readonly push = new PushStub();
   private readonly claudeTokens = new ClaudeTokensStub();

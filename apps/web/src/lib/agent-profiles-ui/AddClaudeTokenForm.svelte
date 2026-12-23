@@ -16,7 +16,9 @@
 
   let label = $state('');
   let token = $state('');
-  let problem = $state<string | null>(null);
+  let problem = $state<Extract<ClaudeTokenOutcome, { kind: 'problem' }> | null>(
+    null,
+  );
   let mounted = $state(false);
 
   const add = async (event: SubmitEvent): Promise<void> => {
@@ -27,7 +29,7 @@
       label = '';
       token = '';
     } else if (outcome.kind === 'problem') {
-      problem = outcome.message;
+      problem = outcome;
     }
   };
 
@@ -44,6 +46,7 @@
       autocomplete="off"
       maxlength="100"
       required
+      aria-invalid={problem?.field === 'label'}
       bind:value={label}
     />
   </div>
@@ -57,7 +60,7 @@
       autocapitalize="none"
       spellcheck="false"
       required
-      aria-invalid={problem !== null}
+      aria-invalid={problem !== null && problem.field !== 'label'}
       bind:value={token}
     />
   </div>
@@ -65,7 +68,7 @@
     Add
   </button>
   {#if problem !== null}
-    <p class="auth-error" role="alert">{problem}</p>
+    <p class="auth-error" role="alert">{problem.message}</p>
   {/if}
 </form>
 

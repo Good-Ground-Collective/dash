@@ -51,12 +51,12 @@ export class MissionControlClaudeTokensLoader implements ClaudeTokensLoader {
   };
 
   private async read(event: AuthPageLoadEvent): Promise<ClaudeTokensState> {
-    const reads = new HttpClaudeTokens({
+    const claudeTokens = new HttpClaudeTokens({
       baseUrl: this.apiBaseUrl,
       fetch: event.fetch,
     });
     try {
-      return { status: 'loaded', tokens: await reads.list() };
+      return { status: 'loaded', tokens: await claudeTokens.list() };
     } catch (error) {
       if (
         error instanceof MissionControlError &&

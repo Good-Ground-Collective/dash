@@ -25,10 +25,11 @@ interface StubAnswer {
 }
 
 /**
- * Mission Control's `/api/claude-tokens`, and the agent names its loans point at. It keeps only the
- * last four characters of a token. `POST /api/claude-tokens/__stub/scenario?name=lent` holds two
- * tokens, the first broken and lent to two agents, `name=unavailable` refuses every change as a
- * server without a secret does, and `POST /api/claude-tokens/__stub/break?lastFour=` marks one broken.
+ * Mission Control's `/api/claude-tokens`. It also answers `/api/agent-profiles`, with the two agents
+ * its loans point at. It keeps only the last four characters of a token.
+ * `POST /api/claude-tokens/__stub/scenario?name=lent` holds two tokens, the first broken and lent to
+ * both agents, `name=unavailable` refuses every change as a server without a secret does, any other
+ * name is refused, and `POST /api/claude-tokens/__stub/break?lastFour=` marks one broken.
  */
 export class ClaudeTokensStub {
   private tokens: StubClaudeToken[] = [];
@@ -79,8 +80,10 @@ export class ClaudeTokensStub {
       }
     } else if (props.query.get('name') === 'unavailable') {
       this.unavailable = true;
-    } else {
+    } else if (props.query.get('name') === 'lent') {
       this.tokens = this.lentTokens();
+    } else {
+      return ClaudeTokensStub.fail(400, 'UNKNOWN_SCENARIO');
     }
     return { status: 204, body: null };
   }

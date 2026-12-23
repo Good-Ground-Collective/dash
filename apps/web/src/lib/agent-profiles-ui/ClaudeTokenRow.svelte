@@ -46,7 +46,7 @@
     (opener === 'label' ? renameButton : replaceButton)?.focus();
   };
 
-  const show = (outcome: ClaudeTokenOutcome): void => {
+  const showProblem = (outcome: ClaudeTokenOutcome): void => {
     problem = outcome.kind === 'problem' ? outcome.message : null;
   };
 
@@ -55,7 +55,7 @@
     const change = editing === 'label' ? onRename : onReplace;
     const outcome = await change(entered.trim());
     if (outcome.kind === 'saved') await close();
-    else show(outcome);
+    else showProblem(outcome);
   };
 </script>
 
@@ -107,7 +107,7 @@
           description="Agents lose this token."
           confirmLabel="Remove token"
           disabled={busy}
-          onConfirm={() => void onRemove().then(show)}
+          onConfirm={() => void onRemove().then(showProblem)}
         />
       </div>
     </div>

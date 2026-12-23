@@ -47,6 +47,31 @@ describe('HttpClaudeTokens', () => {
       'https://api.example.test/mc/api/agent-profiles?archived=true',
     ]);
   });
+
+  it('still lists the tokens when the agents can’t be read', async () => {
+    const recording = new RecordingFetch((url) =>
+      url.includes('agent-profiles')
+        ? new Response(null, { status: 500 })
+        : Response.json({ tokens: [token] }),
+    );
+
+    await expect(recording.client().list()).resolves.toEqual([
+      { ...token, agentNames: [] },
+    ]);
+  });
+
+  it('fails the list when the tokens can’t be read', async () => {
+    const recording = new RecordingFetch((url) =>
+      url.includes('agent-profiles')
+        ? Response.json({ profiles: [] })
+        : Response.json({ code: 'CLAUDE_TOKENS_UNAVAILABLE' }, { status: 503 }),
+    );
+
+    await expect(recording.client().list()).rejects.toMatchObject({
+      name: 'MissionControlError',
+      code: 'CLAUDE_TOKENS_UNAVAILABLE',
+    });
+  });
 });
 
 describe('HttpClaudeTokens changes', () => {

@@ -23,7 +23,10 @@ export type HttpClaudeTokensProps = z.input<typeof httpClaudeTokensPropsSchema>;
  * `CLAUDE_TOKENS_UNAVAILABLE` (503) when the server can't keep tokens.
  */
 export interface ClaudeTokens {
-  /** Oldest first, each with the names of the agents it is lent to, archived agents included. */
+  /**
+   * Oldest first, each with the names of the agents it is lent to, archived agents included. The
+   * names are left empty when Mission Control can't list the agents.
+   */
   list(): Promise<ListedClaudeToken[]>;
   add(props: { label: string; token: string }): Promise<ClaudeToken>;
   rename(props: { id: string; label: string }): Promise<ClaudeToken>;
@@ -46,17 +49,13 @@ export class HttpClaudeTokens implements ClaudeTokens {
   }
 
   async list(): Promise<ListedClaudeToken[]> {
-    const [{ tokens }, { profiles }] = await Promise.all([
+    const [{ tokens }, names] = await Promise.all([
       this.read({
         path: 'api/claude-tokens',
         schema: claudeTokenListSchema,
       }),
-      this.read({
-        path: 'api/agent-profiles?archived=true',
-        schema: agentNameListSchema,
-      }),
+      this.agentNames(),
     ]);
-    const names = new Map(profiles.map(({ id, name }) => [id, name]));
     return tokens.map((token) => ({
       ...token,
       agentNames: token.lentTo.flatMap(
@@ -96,6 +95,19 @@ export class HttpClaudeTokens implements ClaudeTokens {
     const path = HttpClaudeTokens.tokenPath(props.id);
     const response = await this.send({ method: 'DELETE', path });
     await this.endpoint.readNoContent({ path, response });
+  }
+
+  private async agentNames(): Promise<Map<string, string>> {
+    try {
+      const { profiles } = await this.read({
+        path: 'api/agent-profiles?archived=true',
+        schema: agentNameListSchema,
+      });
+      return new Map(profiles.map(({ id, name }) => [id, name]));
+    } catch (error) {
+      console.warn(`Mission Control did not list agents: ${String(error)}`);
+      return new Map();
+    }
   }
 
   private async read<T>(props: {
