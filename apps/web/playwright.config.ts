@@ -108,6 +108,7 @@ export default defineConfig({
         '**/since-yesterday.e2e.test.ts',
         '**/watched-checks.e2e.test.ts',
         '**/bench-settings.e2e.test.ts',
+        '**/claude-token-settings.e2e.test.ts',
         '**/github-ci.e2e.test.ts',
         '**/github-ci-failures.e2e.test.ts',
         '**/notifications.e2e.test.ts',

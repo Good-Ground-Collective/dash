@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ClaudeTokensStub } from '#support/agent-profiles/claude-tokens-stub.ts';
 import { ArtifactFrameStub } from '#support/artifacts/artifact-frame-stub.ts';
 import { BenchReportsStub } from '#support/benches/bench-reports-stub.ts';
 import { BenchesStub } from '#support/benches/benches-stub.ts';
@@ -12,9 +13,10 @@ const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
 const servedPaths = /^\/api\/(push\/|benches(\/|$))/u;
 
-/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, and `/api/tasks` is `StubTaskChat` for its one chat and `TasksStub` for the rest. */
+/** The artifact origin's frame pages at `/v/...`, which `ArtifactFrameStub` answers, and the `/api` routes that answer with a status and a JSON body: `/api/push` is `PushStub`, `/api/benches` is `BenchReportsStub` for what benches report and `BenchesStub` for what they watch and update (its `__stub/complete-update` finishes pending updates and has `BenchReportsStub` report the new versions, and its `__stub/fail-update` fails them) and a connection's GitHub Projects are `GithubProjectFollowsStub`, `/api/claude-tokens` and the `/api/agent-profiles` names beside them are `ClaudeTokensStub`, and `/api/tasks` is `StubTaskChat` for its one chat and `TasksStub` for the rest. */
 export class ApiStubs {
   private readonly push = new PushStub();
+  private readonly claudeTokens = new ClaudeTokensStub();
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
@@ -38,6 +40,7 @@ export class ApiStubs {
 
   reset(): void {
     this.push.reset();
+    this.claudeTokens.reset();
     this.benches.reset();
     this.benchReports.reset();
     this.githubFollows.reset();
@@ -61,16 +64,11 @@ export class ApiStubs {
       return true;
     }
     if (GithubProjectFollowsStub.handles(pathname)) {
-      StubRequest.respond({
-        response: props.response,
-        answer: this.githubFollows.serve({
-          method: props.request.method ?? 'GET',
-          pathname,
-          query: props.url.searchParams,
-          body: await StubRequest.body(props.request),
-          signedIn: props.signedIn,
-        }),
-      });
+      await this.respondFrom(this.githubFollows, props);
+      return true;
+    }
+    if (ClaudeTokensStub.handles(pathname)) {
+      await this.respondFrom(this.claudeTokens, props);
       return true;
     }
     if (TasksStub.handles(pathname)) {
@@ -106,6 +104,27 @@ export class ApiStubs {
       });
     StubRequest.respond({ response: props.response, answer });
     return true;
+  }
+
+  private async respondFrom(
+    stub: GithubProjectFollowsStub | ClaudeTokensStub,
+    props: {
+      request: IncomingMessage;
+      response: ServerResponse;
+      url: URL;
+      signedIn: boolean;
+    },
+  ): Promise<void> {
+    StubRequest.respond({
+      response: props.response,
+      answer: stub.serve({
+        method: props.request.method ?? 'GET',
+        pathname: props.url.pathname,
+        query: props.url.searchParams,
+        body: await StubRequest.body(props.request),
+        signedIn: props.signedIn,
+      }),
+    });
   }
 
   private async serveTasks(props: {

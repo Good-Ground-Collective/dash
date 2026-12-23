@@ -20,7 +20,16 @@ describe('settingsGroups', () => {
       ],
       ['Jira', ['Sites']],
       ['Objectives', ['Status mapping']],
-      ['Agents', ['Service accounts', 'Benches', 'Tasks', 'Session summaries']],
+      [
+        'Agents',
+        [
+          'Service accounts',
+          'Benches',
+          'Tasks',
+          'Session summaries',
+          'Claude tokens',
+        ],
+      ],
       ['Mentions', ['Filtered mentions']],
       ['Diagnostics', ['Needs you diagnostics']],
       ['Briefings', ['Spend']],

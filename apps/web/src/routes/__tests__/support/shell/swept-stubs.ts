@@ -25,6 +25,7 @@ export class SweptStubs {
       '/api/needs-you/__stub/scenario?name=asks',
       '/api/agents/__stub/scenario?name=several',
       '/api/benches/__stub/report?name=busy',
+      '/api/claude-tokens/__stub/scenario?name=lent',
     ]) {
       await post(path);
     }

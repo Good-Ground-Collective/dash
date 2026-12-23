@@ -28,6 +28,7 @@ const screens = [
   { name: 'settings-github', path: '/settings/github' },
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },
+  { name: 'settings-claude-tokens', path: '/settings/claude-tokens' },
   { name: 'service-accounts', path: '/settings/service-accounts' },
 ] as const;
 
@@ -53,7 +54,7 @@ class Screens {
     }
   }
 
-  /** The Profile and Security pages at phone width, scrolled to the top, then back to the desktop viewport. */
+  /** The Profile, Security and Claude tokens pages at phone width, scrolled to the top, then back to the desktop viewport. */
   static async captureAccountPhone(props: {
     page: Page;
     suffix: string;
@@ -62,7 +63,7 @@ class Screens {
     const { page, suffix, testInfo } = props;
 
     await page.setViewportSize(phone);
-    for (const name of ['profile', 'security']) {
+    for (const name of ['profile', 'security', 'claude-tokens']) {
       await page.goto(`/settings/${name}`);
       await page.evaluate(() => window.scrollTo(0, 0));
       await ScreenShot.attach({
@@ -112,7 +113,7 @@ class Screens {
     await page.setViewportSize(desktop);
   }
 
-  /** The watched checks pass, then the Profile and Security pages at phone width. */
+  /** The watched checks pass, then the Profile, Security and Claude tokens pages at phone width. */
   static async capturePhonePasses(props: {
     page: Page;
     suffix: string;
@@ -194,17 +195,15 @@ for (const theme of themes) {
           },
         );
       }
-      for (const stub of ['scenario?name=linked', 'feed?name=populated']) {
-        await page.request.post(
-          `${missionControl}/integrations/github/__stub/${stub}`,
-        );
+      for (const stub of [
+        '/integrations/github/__stub/scenario?name=linked',
+        '/integrations/github/__stub/feed?name=populated',
+        '/objectives/__stub/scenario?name=populated',
+        '/briefing/__stub/scenario?name=ready',
+        '/api/claude-tokens/__stub/scenario?name=lent',
+      ]) {
+        await page.request.post(`${missionControl}${stub}`);
       }
-      await page.request.post(
-        `${missionControl}/objectives/__stub/scenario?name=populated`,
-      );
-      await page.request.post(
-        `${missionControl}/briefing/__stub/scenario?name=ready`,
-      );
       await page.request.post(`${missionControl}/api/auth/appearance/update`, {
         data: { theme, mode },
       });
