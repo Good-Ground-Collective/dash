@@ -10,7 +10,9 @@ struct ArtifactViewerCoordinatorTests {
     private let webView: WKWebView
 
     init() throws {
-        origin = try #require(ArtifactOrigin("https://artifacts.invalid"))
+        origin = try #require(
+            ArtifactOrigin(infoDictionary: [ArtifactOrigin.infoKey: "https://artifacts.invalid"])
+        )
         webView = ArtifactViewer.webView(delegate: coordinator)
     }
 

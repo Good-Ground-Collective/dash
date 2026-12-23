@@ -374,7 +374,6 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Dash.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DASH_ARTIFACT_ORIGIN = "https://artifacts.doublel.studio";
 				DEVELOPMENT_TEAM = H3AZ4H57FZ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -405,7 +404,6 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Dash.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DASH_ARTIFACT_ORIGIN = "https://artifacts.doublel.studio";
 				DEVELOPMENT_TEAM = H3AZ4H57FZ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
