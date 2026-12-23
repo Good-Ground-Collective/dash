@@ -3,7 +3,7 @@ import { bigint, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 
 /**
- * The GitHub App an agent profile acts as on GitHub, at most one each. The private key is stored only sealed. `broken_at` says when GitHub refused the App, and connecting it again clears it. Removing the profile removes the row.
+ * The GitHub App an agent profile acts as on GitHub, at most one each. The private key is stored only sealed. `broken_at` says when the App first stopped working, because GitHub refused it or its sealed key no longer opened, and only connecting it again clears it. Removing the profile removes the row.
  */
 export const agentGithubAppTable = pgTable('agent_github_app', {
   agentProfileId: uuid('agent_profile_id')

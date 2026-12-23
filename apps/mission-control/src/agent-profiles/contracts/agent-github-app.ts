@@ -53,7 +53,7 @@ export const agentGithubAppViewSchema = z.object({
     .object({ at: z.iso.datetime({ offset: true }), reason: z.string() })
     .nullable()
     .describe(
-      'Set when GitHub has since refused the App, until it is connected again.',
+      'Set when GitHub has since refused the App, or its stored key no longer opens, until it is connected again.',
     ),
 });
 

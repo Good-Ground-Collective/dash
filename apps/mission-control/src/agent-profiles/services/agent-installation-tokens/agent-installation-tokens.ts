@@ -28,6 +28,9 @@ const refusalSchema = z
       : 'GitHub answered 404: the installation is gone.',
   );
 
+const unopenableKeyReason =
+  'Mission Control can no longer open the App’s private key. Connect the App again.';
+
 export interface AgentInstallationToken {
   token: string;
   expiresAt: string;
@@ -39,7 +42,7 @@ export interface AgentInstallationToken {
 export interface AgentInstallationTokens {
   /**
    * Throws `AgentIdentityUnavailableError` while agent identities are turned off, `AgentGithubAppNotConnectedError` without a usable App,
-   * and `AgentGithubAppRefusedError` when GitHub refuses it, which also marks the identity broken.
+   * and `AgentGithubAppRefusedError` when GitHub refuses it. A refusal, or a key that no longer opens, also marks the identity broken.
    */
   mint(props: { agentProfileId: string }): Promise<AgentInstallationToken>;
 }
@@ -110,6 +113,11 @@ export class CachedAgentInstallationTokens implements AgentInstallationTokens {
     const privateKey = await props.vault.open({ agentProfileId });
     if (privateKey === null) {
       this.minters.delete(agentProfileId);
+      await this.apps.markBroken({
+        agentProfileId,
+        updatedAt: app.updatedAt,
+        reason: unopenableKeyReason,
+      });
       throw new AgentGithubAppNotConnectedError({ agentProfileId });
     }
     const minter = this.minting.minterFor({

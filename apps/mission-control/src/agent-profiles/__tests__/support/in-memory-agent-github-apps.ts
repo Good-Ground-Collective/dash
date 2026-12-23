@@ -47,7 +47,7 @@ export class InMemoryAgentGithubApps implements AgentGithubAppRepository {
     if (row?.updatedAt.getTime() !== props.updatedAt.getTime()) {
       return;
     }
-    row.brokenAt = new Date();
+    row.brokenAt ??= new Date();
     row.brokenReason = props.reason;
   }
 

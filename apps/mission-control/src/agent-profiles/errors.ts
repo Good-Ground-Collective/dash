@@ -68,16 +68,22 @@ export class GithubAppRejectedError extends Error {
     reason: GithubAppRejection;
     missing: readonly GithubAppPermissionNeed[];
   }) {
-    super(
-      {
-        key_mismatch: 'The private key does not belong to this App and slug.',
-        installation_not_found: 'The App has no installation with this id.',
-        suspended: 'The installation is suspended.',
-        missing_permissions: 'The installation lacks permissions agents need.',
-      }[props.reason],
-    );
+    super(GithubAppRejectedError.explain(props.reason));
     this.reason = props.reason;
     this.missing = props.missing;
+  }
+
+  private static explain(reason: GithubAppRejection): string {
+    switch (reason) {
+      case 'key_mismatch':
+        return 'The private key does not belong to this App and slug.';
+      case 'installation_not_found':
+        return 'The App has no installation with this id.';
+      case 'suspended':
+        return 'The installation is suspended.';
+      case 'missing_permissions':
+        return 'The installation lacks permissions agents need.';
+    }
   }
 }
 

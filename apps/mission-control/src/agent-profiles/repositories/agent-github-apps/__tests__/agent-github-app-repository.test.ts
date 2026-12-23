@@ -1,3 +1,5 @@
+import { setTimeout } from 'node:timers/promises';
+
 import {
   afterAll,
   beforeAll,
@@ -22,36 +24,34 @@ const app = {
 };
 
 const databaseUrl = inject('databaseUrl');
+let store: AgentProfilesDatabase | undefined;
+let apps: DrizzleAgentGithubAppRepository;
+let agentProfileId: string;
+
+beforeAll(async () => {
+  if (databaseUrl !== null) {
+    store = await AgentProfilesDatabase.open({
+      serverUrl: databaseUrl,
+      name: 'dash_agent_github_apps_test',
+    });
+    apps = new DrizzleAgentGithubAppRepository({ database: store.database });
+  }
+});
+beforeEach(async () => {
+  if (store === undefined) {
+    throw new TypeError('Set DASH_TEST_DATABASE_URL to run these tests');
+  }
+  await store.reset();
+  const profile = await store.profiles.create(
+    AgentProfileFixtures.adas('Reviewer'),
+  );
+  agentProfileId = profile.id;
+  await apps.save({ ...app, agentProfileId });
+});
+afterAll(async () => store?.close());
+
 describe.skipIf(databaseUrl === null)('agent GitHub Apps in Postgres', () => {
-  let store: AgentProfilesDatabase | undefined;
-  let apps: DrizzleAgentGithubAppRepository;
-  let agentProfileId: string;
-
-  beforeAll(async () => {
-    if (databaseUrl !== null) {
-      store = await AgentProfilesDatabase.open({
-        serverUrl: databaseUrl,
-        name: 'dash_agent_github_apps_test',
-      });
-      apps = new DrizzleAgentGithubAppRepository({ database: store.database });
-    }
-  });
-  beforeEach(async () => {
-    if (store === undefined) {
-      throw new TypeError('Set DASH_TEST_DATABASE_URL to run these tests');
-    }
-    await store.reset();
-    const profile = await store.profiles.create(
-      AgentProfileFixtures.adas('Reviewer'),
-    );
-    agentProfileId = profile.id;
-    await apps.save({ ...app, agentProfileId });
-  });
-  afterAll(async () => store?.close());
-
   const found = () => apps.find({ agentProfileId });
-  const broken = (updatedAt = new Date(0)) =>
-    apps.markBroken({ agentProfileId, updatedAt, reason: 'refused' });
 
   it('keeps one App per profile, replacing it whole', async () => {
     const first = await found();
@@ -65,6 +65,17 @@ describe.skipIf(databaseUrl === null)('agent GitHub Apps in Postgres', () => {
       createdAt: first?.createdAt,
     });
   });
+
+  it('removes the App once', async () => {
+    await expect(apps.remove({ agentProfileId })).resolves.toBe(true);
+    await expect(apps.remove({ agentProfileId })).resolves.toBe(false);
+  });
+});
+
+describe.skipIf(databaseUrl === null)('broken agent GitHub Apps', () => {
+  const found = () => apps.find({ agentProfileId });
+  const broken = (updatedAt = new Date(0), reason = 'refused') =>
+    apps.markBroken({ agentProfileId, updatedAt, reason });
 
   it('marks the saved App broken, and saving again clears it', async () => {
     await broken((await found())?.updatedAt);
@@ -81,14 +92,23 @@ describe.skipIf(databaseUrl === null)('agent GitHub Apps in Postgres', () => {
     });
   });
 
+  it('keeps when the App first broke when it is marked again', async () => {
+    const updatedAt = (await found())?.updatedAt;
+    await broken(updatedAt);
+    const first = await found();
+    await setTimeout(5);
+
+    await broken(updatedAt, 'refused again');
+
+    await expect(found()).resolves.toMatchObject({
+      brokenAt: first?.brokenAt,
+      brokenReason: 'refused again',
+    });
+  });
+
   it('does not mark a replacement broken for its predecessor', async () => {
     await broken();
 
     await expect(found()).resolves.toMatchObject({ brokenAt: null });
-  });
-
-  it('removes the App once', async () => {
-    await expect(apps.remove({ agentProfileId })).resolves.toBe(true);
-    await expect(apps.remove({ agentProfileId })).resolves.toBe(false);
   });
 });

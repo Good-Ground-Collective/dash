@@ -28,7 +28,10 @@ export interface AgentGithubAppRepository {
   listFor(props: {
     agentProfileIds: readonly string[];
   }): Promise<AgentGithubApp[]>;
-  /** Does nothing when the App was saved again since `updatedAt`, so a refusal of an old key never marks its replacement. */
+  /**
+   * Does nothing when the App was saved again since `updatedAt`, so a failure of an old key never marks its replacement.
+   * Marking a broken App again keeps when it first broke and takes the latest reason.
+   */
   markBroken(props: {
     agentProfileId: string;
     updatedAt: Date;
@@ -92,7 +95,10 @@ export class DrizzleAgentGithubAppRepository implements AgentGithubAppRepository
   }): Promise<void> {
     await this.database.orm
       .update(agentGithubAppTable)
-      .set({ brokenAt: sql`now()`, brokenReason: props.reason })
+      .set({
+        brokenAt: sql`coalesce(${agentGithubAppTable.brokenAt}, now())`,
+        brokenReason: props.reason,
+      })
       .where(
         and(
           eq(agentGithubAppTable.agentProfileId, props.agentProfileId),

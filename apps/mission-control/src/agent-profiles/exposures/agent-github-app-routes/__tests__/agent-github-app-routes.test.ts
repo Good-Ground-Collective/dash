@@ -218,4 +218,14 @@ describe('agent GitHub App routes without the app key secret', () => {
     await expect(client.githubApp()).resolves.toBeNull();
     expect(client.harness.github.verified).toEqual([]);
   });
+
+  it('answers 503 to a disconnect', async () => {
+    const answer = await client.harness.request({
+      method: 'DELETE',
+      url: client.url,
+    });
+
+    expect(answer.statusCode).toBe(503);
+    expect(answer.body).toMatchObject({ code: 'AGENT_IDENTITY_UNAVAILABLE' });
+  });
 });

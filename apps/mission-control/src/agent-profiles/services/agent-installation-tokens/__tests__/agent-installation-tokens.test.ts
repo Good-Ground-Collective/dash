@@ -15,6 +15,8 @@ import type { SealedAgentAppKeyVault } from '#src/agent-profiles/services/agent-
 import { CachedAgentInstallationTokens } from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
 
 const profile = { agentProfileId: heldAgentApp.agentProfileId };
+const unopenable =
+  'Mission Control can no longer open the App’s private key. Connect the App again.';
 
 describe('CachedAgentInstallationTokens', () => {
   let apps: InMemoryAgentGithubApps;
@@ -82,6 +84,7 @@ describe('CachedAgentInstallationTokens', () => {
       AgentGithubAppNotConnectedError,
     );
     expect(github.built).toEqual([]);
+    expect((await vault.describe(profile))?.broken?.reason).toBe(unopenable);
   });
 });
 
