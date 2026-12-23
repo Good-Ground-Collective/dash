@@ -3,7 +3,7 @@ import Testing
 
 @testable import Dash
 
-struct DashWebPagesTests {
+struct DashWebPagesNeedsYouTests {
     private static let session =
         "https://dash.doublel.studio/agents?reportedBy=2f0f6d1e-0000-4c1a-9a51-2f1f6a3c0099&session="
 
@@ -42,9 +42,5 @@ struct DashWebPagesTests {
         let id = try #require(item.openAsks.first).questionId.uuidString.lowercased()
 
         #expect(DashWebPages.screen(for: item).absoluteString == "https://dash.doublel.studio/questions/\(id)")
-    }
-
-    @Test func linksHomeToTheNeedsYouPanel() {
-        #expect(DashWebPages.home.absoluteString == "https://dash.doublel.studio/?needsYou=open")
     }
 }

@@ -1,10 +1,7 @@
 import Foundation
 
-/// Where "Open in Dash" goes: the same page the web's Needs you links to.
-nonisolated enum DashWebPages {
-    /// The Needs you panel on the web's home page.
-    static var home: URL { page("/?needsYou=open") }
-
+/// Where "Open in Dash" goes from a Needs you item: the same page the web's Needs you links to.
+nonisolated extension DashWebPages {
     static func url(for item: NeedsYouItem) -> URL {
         switch item {
         case .needsInput(let agent), .stoppedResponding(let agent):
@@ -28,14 +25,6 @@ nonisolated enum DashWebPages {
         return url(for: item)
     }
 
-    static func question(_ id: UUID) -> URL {
-        page("/questions/\(id.uuidString.lowercased())")
-    }
-
-    static func artifact(_ id: UUID) -> URL {
-        page("/artifacts/\(id.uuidString.lowercased())")
-    }
-
     private static func session(of agent: AgentNeedsYouItem) -> URL {
         let reportedBy = queryValue(agent.reportedBy.uuidString.lowercased())
         return page("/agents?reportedBy=\(reportedBy)&session=\(queryValue(agent.sessionId))")
@@ -50,13 +39,6 @@ nonisolated enum DashWebPages {
             preconditionFailure("A query value cannot be percent-encoded: \(value)")
         }
         return escaped
-    }
-
-    private static func page(_ path: String) -> URL {
-        guard let url = URL(string: DashTransport.webOrigin + path) else {
-            preconditionFailure("Dash web path is not part of a URL: \(path)")
-        }
-        return url
     }
 
     /// Safari's in-app view takes web pages only, so any other link goes to Dash instead.
