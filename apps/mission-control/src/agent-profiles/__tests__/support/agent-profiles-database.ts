@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { DrizzleAgentProfileBenchRepository } from '#src/agent-profiles/repositories/agent-profile-benches/agent-profile-bench-repository.ts';
 import { DrizzleAgentProfileRepository } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
+import { DrizzleClaudeTokenLoanRepository } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loan-repository.ts';
+import { DrizzleClaudeTokenRepository } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -12,12 +14,14 @@ import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 
 const agentProfilesDatabasePropsSchema = z.object({ url: z.url() });
 
-/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace, and no agent profiles. */
+/** A migrated database of its own on the test Postgres. After each reset it holds Ada and Grace, and no agent profiles or Claude tokens. */
 export class AgentProfilesDatabase {
   readonly database: PostgresDatabase;
   readonly profiles: DrizzleAgentProfileRepository;
   readonly assignments: DrizzleAgentProfileBenchRepository;
   readonly principals: DrizzleServicePrincipalRepository;
+  readonly tokens: DrizzleClaudeTokenRepository;
+  readonly loans: DrizzleClaudeTokenLoanRepository;
 
   private constructor(props: z.input<typeof agentProfilesDatabasePropsSchema>) {
     this.database = new PostgresDatabase({
@@ -31,6 +35,10 @@ export class AgentProfilesDatabase {
       database: this.database,
     });
     this.principals = new DrizzleServicePrincipalRepository({
+      database: this.database,
+    });
+    this.tokens = new DrizzleClaudeTokenRepository({ database: this.database });
+    this.loans = new DrizzleClaudeTokenLoanRepository({
       database: this.database,
     });
   }

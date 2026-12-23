@@ -7,6 +7,7 @@ import type { BenchesModule } from '#src/benches/module.ts';
 import type { BriefingModule } from '#src/briefing/module.ts';
 import type { ConnectionsModule } from '#src/connections/module.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import { AgentSecretCiphers } from '#src/connections/services/agent-secret-ciphers/agent-secret-ciphers.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
@@ -126,6 +127,7 @@ export class MissionControlModules {
         auth,
         liveEvents,
         servicePrincipals: props.servicePrincipals,
+        ciphers: new AgentSecretCiphers({ secrets: config }),
       }),
       props.tasks,
     ];

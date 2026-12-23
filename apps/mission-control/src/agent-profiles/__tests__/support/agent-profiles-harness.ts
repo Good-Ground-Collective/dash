@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
+import { InMemoryClaudeTokenLoans } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-token-loans.ts';
+import { InMemoryClaudeTokens } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-tokens.ts';
 import { InMemoryAgentProfileBenches } from '#src/agent-profiles/__tests__/support/in-memory-agent-profile-benches.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
 import { agentProfileViewSchema } from '#src/agent-profiles/contracts/agent-profiles.ts';
@@ -20,6 +23,7 @@ const agentProfilesHarnessPropsSchema = z.object({
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   cookie: z.string().min(1),
   otherCookie: z.string().min(1),
+  tokens: z.instanceof(InMemoryClaudeTokens),
 });
 
 /** Mission Control with auth and the agent profiles module over in-memory records, a signed-in owner (Ada), a second person (Grace), and the live events published. */
@@ -27,6 +31,7 @@ export class AgentProfilesHarness {
   readonly accounts: ServiceAccountHarness;
   readonly published: LiveEvent[];
   readonly otherCookie: string;
+  readonly tokens: InMemoryClaudeTokens;
   private readonly app: ZodFastifyInstance;
   private readonly cookie: string;
 
@@ -37,6 +42,7 @@ export class AgentProfilesHarness {
     this.published = parsed.published;
     this.cookie = parsed.cookie;
     this.otherCookie = parsed.otherCookie;
+    this.tokens = parsed.tokens;
   }
 
   ownerId(): string {
@@ -45,7 +51,7 @@ export class AgentProfilesHarness {
 
   /** Asks as the owner unless `cookie` says otherwise; a `null` cookie asks with no session. The body is `null` when there was none. */
   async request(props: {
-    method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     url: string;
     payload?: object | undefined;
     cookie?: string | null | undefined;
@@ -118,13 +124,17 @@ export class AgentProfilesHarness {
     ] as const;
   }
 
-  static async start(): Promise<AgentProfilesHarness> {
+  /** `claudeTokenSecret: false` starts it with no secret to seal Claude tokens with. */
+  static async start(
+    props: { claudeTokenSecret?: boolean } = {},
+  ): Promise<AgentProfilesHarness> {
     const accounts = new ServiceAccountHarness();
     const published: LiveEvent[] = [];
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
 
     const profiles = new InMemoryAgentProfiles();
+    const tokens = new InMemoryClaudeTokens();
     const app = await new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
@@ -142,6 +152,12 @@ export class AgentProfilesHarness {
           principals: accounts.repository,
           identity: accounts.auth.identity,
           liveEvents,
+          tokens,
+          loans: new InMemoryClaudeTokenLoans({ profiles, tokens }),
+          claudeTokenCipher:
+            props.claudeTokenSecret === false
+              ? null
+              : ClaudeTokenFixtures.cipher(),
         }),
       ],
     }).build();
@@ -149,6 +165,7 @@ export class AgentProfilesHarness {
       accounts,
       app,
       published,
+      tokens,
       cookie: await accounts.signIn(),
       otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
     });

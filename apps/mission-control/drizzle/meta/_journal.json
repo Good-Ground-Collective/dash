@@ -708,6 +708,13 @@
       "when": 1797978324992,
       "tag": "0101_agent_profile_bench",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797990443736,
+      "tag": "0102_claude_token",
+      "breakpoints": true
     }
   ]
 }

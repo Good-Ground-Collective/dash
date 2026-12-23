@@ -50,3 +50,34 @@ export class AgentProfileStoreWriteError extends Error {
     super('Storing the agent profile returned no row.');
   }
 }
+
+/** The Claude token is unknown, or the person doesn't own it. Fastify answers with `statusCode` and `code`. */
+export class ClaudeTokenNotFoundError extends Error {
+  override name = 'ClaudeTokenNotFoundError';
+  readonly statusCode = 404;
+  readonly code = 'CLAUDE_TOKEN_NOT_FOUND';
+
+  constructor(props: { claudeTokenId: string }) {
+    super(`No Claude token is called “${props.claudeTokenId}”.`);
+  }
+}
+
+/** No secret is set to seal Claude tokens with, so they can't be changed. Fastify answers with `statusCode` and `code`. */
+export class ClaudeTokensUnavailableError extends Error {
+  override name = 'ClaudeTokensUnavailableError';
+  readonly statusCode = 503;
+  readonly code = 'CLAUDE_TOKENS_UNAVAILABLE';
+
+  constructor() {
+    super('Claude tokens are not set up on this server.');
+  }
+}
+
+/** The database accepted a Claude token write and returned no row to read back. */
+export class ClaudeTokenStoreWriteError extends Error {
+  override name = 'ClaudeTokenStoreWriteError';
+
+  constructor() {
+    super('Storing the Claude token returned no row.');
+  }
+}

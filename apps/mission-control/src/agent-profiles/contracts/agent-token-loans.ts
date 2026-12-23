@@ -1,0 +1,28 @@
+import { z } from 'zod';
+
+const agentTokenLoanSchema = z.object({
+  claudeTokenId: z.uuid(),
+  pinned: z
+    .boolean()
+    .describe('Whether runs of the agent use this token and no other.'),
+});
+
+export type AgentTokenLoan = z.infer<typeof agentTokenLoanSchema>;
+
+export const agentTokenLoansSchema = z.object({
+  tokens: z
+    .array(agentTokenLoanSchema)
+    .refine(
+      (loans) =>
+        new Set(loans.map(({ claudeTokenId }) => claudeTokenId)).size ===
+        loans.length,
+      'each token is listed once',
+    )
+    .refine(
+      (loans) => loans.filter(({ pinned }) => pinned).length <= 1,
+      'at most one token is pinned',
+    )
+    .describe(
+      "Every Claude token lent to the agent, each the owner's and listed once. It replaces the tokens lent before; an empty list takes them all back.",
+    ),
+});
