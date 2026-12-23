@@ -4,7 +4,6 @@ struct ObjectiveDetailList: View {
     let detail: ObjectiveDetail
     /// Whether the newest read of the objective failed, leaving an older one on screen.
     let isStale: Bool
-    let client: DashClient
 
     var body: some View {
         List {
@@ -27,7 +26,7 @@ struct ObjectiveDetailList: View {
                 }
             }
             if !detail.epics.isEmpty {
-                ObjectiveEpicsSection(epics: detail.epics, client: client)
+                ObjectiveEpicsSection(epics: detail.epics)
             }
         }
     }
@@ -35,20 +34,13 @@ struct ObjectiveDetailList: View {
 
 #Preview("Initiative") {
     NavigationStack {
-        ObjectiveDetailList(
-            detail: ObjectiveDetailSample.initiative,
-            isStale: false,
-            client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {})
-        )
+        ObjectiveDetailList(detail: ObjectiveDetailSample.initiative, isStale: false)
+            .objectiveDestination(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
     }
 }
 
 #Preview("Epic with a mission") {
     NavigationStack {
-        ObjectiveDetailList(
-            detail: ObjectiveDetailSample.epic,
-            isStale: false,
-            client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {})
-        )
+        ObjectiveDetailList(detail: ObjectiveDetailSample.epic, isStale: false)
     }
 }

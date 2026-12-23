@@ -1,16 +1,13 @@
 import SwiftUI
 
-/// An initiative's epics, each opening its own screen on whichever stack this one sits on.
+/// An initiative's epics, each opening its own screen on a stack that has `objectiveDestination(client:)`.
 struct ObjectiveEpicsSection: View {
     let epics: [EpicObjective]
-    let client: DashClient
 
     var body: some View {
         Section("Epics") {
             ForEach(epics, id: \.summary.id) { epic in
-                NavigationLink {
-                    ObjectiveDetailScreen(objectiveId: epic.summary.id, client: client)
-                } label: {
+                NavigationLink(value: ObjectiveRoute(objectiveId: epic.summary.id)) {
                     ObjectiveEpicRow(epic: epic)
                 }
             }
@@ -37,10 +34,8 @@ private struct ObjectiveEpicRow: View {
 #Preview {
     NavigationStack {
         List {
-            ObjectiveEpicsSection(
-                epics: ObjectiveDetailSample.initiative.epics,
-                client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {})
-            )
+            ObjectiveEpicsSection(epics: ObjectiveDetailSample.initiative.epics)
         }
+        .objectiveDestination(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
     }
 }

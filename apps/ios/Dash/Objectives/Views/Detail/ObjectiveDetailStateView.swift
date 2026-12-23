@@ -3,7 +3,6 @@ import SwiftUI
 struct ObjectiveDetailStateView: View {
     let state: ObjectiveDetailState
     let route: ObjectiveRoute
-    let client: DashClient
     let retry: () async -> Void
 
     var body: some View {
@@ -11,11 +10,11 @@ struct ObjectiveDetailStateView: View {
         case .loading:
             ProgressView()
         case .loaded(let detail, let isStale):
-            ObjectiveDetailList(detail: detail, isStale: isStale, client: client)
+            ObjectiveDetailList(detail: detail, isStale: isStale)
         case .notFound:
             ContentUnavailableView("That objective isn't in your trackers.", systemImage: "questionmark.folder.fill")
         case .failed:
-            ObjectiveLoadFailure(url: DashWebPages.objective(route), retry: retry)
+            ObjectiveLoadFailure(url: DashWebPages.objective(id: route.objectiveId), retry: retry)
         }
     }
 }
@@ -42,7 +41,6 @@ private struct ObjectiveLoadFailure: View {
     ObjectiveDetailStateView(
         state: .failed,
         route: ObjectiveRoute(objectiveId: "PVT_launch"),
-        client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}),
         retry: {}
     )
 }
@@ -51,7 +49,6 @@ private struct ObjectiveLoadFailure: View {
     ObjectiveDetailStateView(
         state: .notFound,
         route: ObjectiveRoute(objectiveId: "PVT_gone"),
-        client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}),
         retry: {}
     )
 }

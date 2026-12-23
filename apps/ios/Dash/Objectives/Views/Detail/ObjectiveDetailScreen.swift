@@ -3,7 +3,6 @@ import SwiftUI
 /// One initiative or epic and its mission. It is read on opening, on pull and on coming back to the foreground.
 struct ObjectiveDetailScreen: View {
     private let route: ObjectiveRoute
-    private let client: DashClient
 
     @State private var store: ObjectiveDetailStore
     @Environment(\.scenePhase) private var scenePhase
@@ -11,12 +10,11 @@ struct ObjectiveDetailScreen: View {
     init(objectiveId: String, client: DashClient) {
         let route = ObjectiveRoute(objectiveId: objectiveId)
         self.route = route
-        self.client = client
         _store = State(initialValue: ObjectiveDetailStore(route: route, client: client))
     }
 
     var body: some View {
-        ObjectiveDetailStateView(state: store.state, route: route, client: client, retry: store.retry)
+        ObjectiveDetailStateView(state: store.state, route: route, retry: store.retry)
             .refreshable {
                 await store.load()
             }
@@ -27,7 +25,7 @@ struct ObjectiveDetailScreen: View {
             }
             .navigationTitle("Objective")
             .navigationBarTitleDisplayMode(.inline)
-            .openInDash(DashWebPages.objective(route))
+            .openInDash(DashWebPages.objective(id: route.objectiveId))
     }
 }
 
@@ -37,5 +35,6 @@ struct ObjectiveDetailScreen: View {
             objectiveId: "PVT_launch",
             client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {})
         )
+        .objectiveDestination(client: DashClient(loadToken: { nil }, deleteToken: {}, didSignOut: {}))
     }
 }
