@@ -9,7 +9,6 @@ nonisolated enum MissionStopState: Sendable, Equatable {
     /// Given up on after waiting too long for delivery.
     case expired
 
-    /// Nil when no stop was asked for.
     var statusLine: String? {
         switch self {
         case .notAsked: nil

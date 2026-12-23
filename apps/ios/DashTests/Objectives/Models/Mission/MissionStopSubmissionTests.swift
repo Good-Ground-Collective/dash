@@ -56,7 +56,7 @@ struct MissionStopSubmissionTests {
         gate.open()
         await first.value
 
-        #expect(sends.increment() == 2)
+        #expect(sends.count == 1)
         #expect(submission.sending == nil)
     }
 
@@ -80,6 +80,6 @@ struct MissionStopSubmissionTests {
         gate.open()
         await sending.value
 
-        #expect(delivered.increment() == 2)
+        #expect(delivered.count == 1)
     }
 }

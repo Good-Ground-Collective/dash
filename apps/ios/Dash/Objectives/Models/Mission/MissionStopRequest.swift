@@ -7,24 +7,25 @@ nonisolated struct MissionStopRequest: Sendable, Equatable {
     /// `apps/web/src/lib/objectives/mission/mission-stop.ts` and here.
     private static let expiry: TimeInterval = 6 * 60 * 60
 
-    /// The latest stop asked for, or nil when none was.
+    /// The latest stop asked for.
     let stop: MissionStop?
     let isMissionComplete: Bool
 
     /// When a pending stop expires on its own; nil once it was delivered or expired, or when none was asked for.
     var expiresAt: Date? {
         guard let stop, stop.delivery == .pending else { return nil }
-        return Self.deadline(for: stop)
+        return stop.requestedAt.addingTimeInterval(Self.expiry)
     }
 
     /// A pending stop past its expiry reads as expired before any new read of the mission says so.
     func state(at now: Date) -> MissionStopState {
         guard let stop else { return .notAsked }
+        if let expiresAt, now >= expiresAt { return .expired }
 
         switch stop.delivery {
         case .delivered: return .delivered
         case .expired: return .expired
-        case .pending: return now < Self.deadline(for: stop) ? .requested : .expired
+        case .pending: return .requested
         }
     }
 
@@ -32,9 +33,5 @@ nonisolated struct MissionStopRequest: Sendable, Equatable {
     func canAsk(at now: Date) -> Bool {
         let state = state(at: now)
         return !isMissionComplete && (state == .notAsked || state == .expired)
-    }
-
-    private static func deadline(for stop: MissionStop) -> Date {
-        stop.requestedAt.addingTimeInterval(expiry)
     }
 }
