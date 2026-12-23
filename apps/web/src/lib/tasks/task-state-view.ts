@@ -30,7 +30,7 @@ export interface TaskStateSummary {
   canInterrupt: boolean;
 }
 
-/** Reads a task and whether its bench is online as the state the owner sees. */
+/** Reads a task and whether its bench is online as the state the owner sees. A queued task waits for its bench when the bench is offline or cannot run it. */
 export class TaskStateView {
   static of(props: {
     task: ResearchTask;
@@ -52,7 +52,7 @@ export class TaskStateView {
     task: ResearchTask;
     benchOnline: boolean;
   }): TaskStateSummary {
-    const waiting = !props.benchOnline;
+    const waiting = !props.benchOnline || props.task.waitingForBench;
     return {
       kind: waiting ? 'waiting-for-bench' : 'queued',
       label: waiting

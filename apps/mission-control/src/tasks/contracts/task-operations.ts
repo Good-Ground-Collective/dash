@@ -5,12 +5,13 @@ import type {
   TaskState,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
-/** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats. */
+/** What a bench asks for when it claims a task. A chat is refused when `chat` is `false`, as for a bench that does not run chats, and an agent task when `agents` is `false`. */
 export interface TaskClaimProps {
   benchId: string;
   taskId: string;
   now: Date;
   chat?: boolean;
+  agents?: boolean;
 }
 
 /** What a bench's claim on a task came to. */

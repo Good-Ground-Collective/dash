@@ -17,12 +17,14 @@ import {
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
+import type { TaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
 
 const taskChatRoutesPropsSchema = z.object({
   chats: z.custom<OwnedTaskChats>(),
   images: z.custom<Pick<OwnedTaskImages, 'available'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  factsLookup: z.custom<TaskViewFactsLookup>(),
 });
 
 /**
@@ -32,12 +34,14 @@ export class TaskChatRoutes {
   private readonly chats: OwnedTaskChats;
   private readonly images: Pick<OwnedTaskImages, 'available'>;
   private readonly owner: TaskOwner;
+  private readonly factsLookup: TaskViewFactsLookup;
 
   constructor(props: z.input<typeof taskChatRoutesPropsSchema>) {
     const parsed = taskChatRoutesPropsSchema.parse(props);
     this.chats = parsed.chats;
     this.images = parsed.images;
     this.owner = new TaskOwner({ identity: parsed.identity });
+    this.factsLookup = parsed.factsLookup;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -54,14 +58,21 @@ export class TaskChatRoutes {
           response: { 200: chatTaskViewSchema },
         },
       },
-      async (request) =>
-        TaskPresenter.chatTask({
-          ...(await this.chats.view({
-            ownerUserId: await this.owner.of(request),
-            taskId: request.params.taskId,
-          })),
+      async (request) => {
+        const ownerUserId = await this.owner.of(request);
+        const chat = await this.chats.view({
+          ownerUserId,
+          taskId: request.params.taskId,
+        });
+        return TaskPresenter.chatTask({
+          ...chat,
           imagesAvailable: this.images.available,
-        }),
+          facts: await this.factsLookup.of({
+            ownerUserId,
+            tasks: [chat.task],
+          }),
+        });
+      },
     );
 
     app.get(
@@ -120,13 +131,17 @@ export class TaskChatRoutes {
           response: { 200: taskViewSchema },
         },
       },
-      async (request) =>
-        TaskPresenter.task(
-          await this.chats.interrupt({
-            ownerUserId: await this.owner.of(request),
-            taskId: request.params.taskId,
-          }),
-        ),
+      async (request) => {
+        const ownerUserId = await this.owner.of(request);
+        const task = await this.chats.interrupt({
+          ownerUserId,
+          taskId: request.params.taskId,
+        });
+        return TaskPresenter.task(
+          task,
+          await this.factsLookup.of({ ownerUserId, tasks: [task] }),
+        );
+      },
     );
   }
 }

@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, ne } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
@@ -13,6 +13,7 @@ import type {
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -24,7 +25,7 @@ const drizzleTaskClaimRepositoryPropsSchema = z.object({
  * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
  */
 export interface TaskClaimRepository {
-  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. A chat is also `unavailable` when `chat` is `false`. A `resumable` chat holds no slot. */
+  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when `agents` is `false`. A `resumable` chat holds no slot. */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
   renew(props: {
@@ -67,7 +68,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
             eq(taskTable.id, props.taskId),
             eq(taskTable.state, 'queued'),
             eq(taskTable.serviceProfileId, props.benchId),
-            props.chat === false ? ne(taskTable.kind, 'chat') : undefined,
+            ...UnrunnableTaskExclusions.of(props),
           ),
         )
         .for('update', { skipLocked: true });

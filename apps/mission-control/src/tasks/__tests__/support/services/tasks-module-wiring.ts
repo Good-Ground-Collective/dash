@@ -1,3 +1,4 @@
+import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InMemoryBenchConfigs } from '#src/benches/__tests__/support/in-memory-bench-configs.ts';
 import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
@@ -16,7 +17,7 @@ import { RepositoryOwnedTaskThreads } from '#src/tasks/services/owned-task-threa
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { OwnerTaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-import type { BenchChatSupport } from '#src/tasks/chat/services/bench-chat-support/bench-chat-support.ts';
+import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { OwnedTaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 import { EndingTaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
 
@@ -29,6 +30,7 @@ export class TasksModuleWiring {
     questions: InMemoryAgentQuestions;
     liveEvents: InProcessLiveEvents;
     images: InMemoryTaskImageServices;
+    agents: AgentProfileLookup;
   }): TasksModule {
     const { accounts, world, records, liveEvents } = props;
     const { threads, tasks, chatTasks } = world;
@@ -46,11 +48,13 @@ export class TasksModuleWiring {
 
     return new TasksModule({
       authentication: accounts.auth.agentAuthentication,
+      agents: props.agents,
+      capabilities: chat.capabilities,
       settings: TasksModuleWiring.settingsOf(props),
       queue: TasksModuleWiring.queueOf({
         ...props,
         announcements,
-        chatSupport: chat.support,
+        capabilities: chat.capabilities,
       }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
@@ -58,17 +62,12 @@ export class TasksModuleWiring {
         announcements,
         messages: world.chatMessages,
         chatTasks,
-        chatSupport: chat.support,
+        capabilities: chat.capabilities,
       }),
       chats: chat.chats,
       benchChat: chat.benchChat,
       questionWatch: chat.questionWatch,
-      sweep: new EndingTaskSweep({
-        tasks,
-        chatTasks,
-        principals: accounts.repository,
-        announcements,
-      }),
+      sweep: TasksModuleWiring.sweepOf({ ...props, announcements }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
       benchPicker: new OwnerTaskBenchPicker({
@@ -81,6 +80,20 @@ export class TasksModuleWiring {
       images: props.images.owned,
       benchImages: props.images.bench,
       imageRemoval: props.images.removal,
+    });
+  }
+
+  private static sweepOf(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+    announcements: ThreadedTaskAnnouncements;
+  }): EndingTaskSweep {
+    const { tasks, chatTasks } = props.world;
+    return new EndingTaskSweep({
+      tasks,
+      chatTasks,
+      principals: props.accounts.repository,
+      announcements: props.announcements,
     });
   }
 
@@ -103,7 +116,8 @@ export class TasksModuleWiring {
     accounts: ServiceAccountHarness;
     world: InMemoryTaskWorld;
     announcements: ThreadedTaskAnnouncements;
-    chatSupport: BenchChatSupport;
+    capabilities: BenchCapabilities;
+    agents: AgentProfileLookup;
   }): OwnedTaskQueue {
     const { accounts, world } = props;
     const { threads, tasks, settings } = world;
@@ -120,7 +134,8 @@ export class TasksModuleWiring {
           visibleTo: () => accounts.personIdOf({ email: 'ada@example.com' }),
         }),
       }),
-      chatSupport: props.chatSupport,
+      capabilities: props.capabilities,
+      agents: props.agents,
     });
   }
 }

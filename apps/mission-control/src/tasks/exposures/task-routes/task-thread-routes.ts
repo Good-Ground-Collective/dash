@@ -3,12 +3,14 @@ import { z } from 'zod';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { Task } from '#src/tasks/contracts/task.ts';
 import {
   createdTaskSchema,
   createTaskBodySchema,
   followUpTaskBodySchema,
   retryTaskBodySchema,
   taskParamsSchema,
+  type TaskView,
   taskViewSchema,
   threadDetailSchema,
   threadListQuerySchema,
@@ -18,6 +20,7 @@ import {
 } from '#src/tasks/contracts/task-routes.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
+import type { TaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { OwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
 
@@ -25,6 +28,7 @@ const taskThreadRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
   threads: z.custom<OwnedTaskThreads>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  factsLookup: z.custom<TaskViewFactsLookup>(),
 });
 
 /**
@@ -36,12 +40,14 @@ export class TaskThreadRoutes {
   private readonly queue: TaskQueue;
   private readonly threads: OwnedTaskThreads;
   private readonly owner: TaskOwner;
+  private readonly factsLookup: TaskViewFactsLookup;
 
   constructor(props: z.input<typeof taskThreadRoutesPropsSchema>) {
     const parsed = taskThreadRoutesPropsSchema.parse(props);
     this.queue = parsed.queue;
     this.threads = parsed.threads;
     this.owner = new TaskOwner({ identity: parsed.identity });
+    this.factsLookup = parsed.factsLookup;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -60,12 +66,19 @@ export class TaskThreadRoutes {
         },
       },
       async (request) => {
+        const ownerUserId = await this.owner.of(request);
         const listed = await this.threads.list({
-          ownerUserId: await this.owner.of(request),
+          ownerUserId,
           status: request.query.status,
         });
+        const facts = await this.factsLookup.of({
+          ownerUserId,
+          tasks: listed.map((item) => item.latestTask),
+        });
         return {
-          threads: listed.map((item) => TaskPresenter.threadSummary(item)),
+          threads: listed.map((item) =>
+            TaskPresenter.threadSummary({ ...item, facts }),
+          ),
         };
       },
     );
@@ -79,13 +92,15 @@ export class TaskThreadRoutes {
         },
       },
       async (request) => {
+        const ownerUserId = await this.owner.of(request);
         const { thread, tasks } = await this.threads.detail({
-          ownerUserId: await this.owner.of(request),
+          ownerUserId,
           threadId: request.params.threadId,
         });
+        const facts = await this.factsLookup.of({ ownerUserId, tasks });
         return {
           thread: TaskPresenter.thread(thread),
-          tasks: tasks.map((task) => TaskPresenter.task(task)),
+          tasks: tasks.map((task) => TaskPresenter.task(task, facts)),
         };
       },
     );
@@ -108,7 +123,7 @@ export class TaskThreadRoutes {
         });
         return reply.code(201).send({
           thread: TaskPresenter.thread(created.thread),
-          task: TaskPresenter.task(created.task),
+          task: await this.view(created.task),
         });
       },
     );
@@ -129,7 +144,7 @@ export class TaskThreadRoutes {
           threadId: request.params.threadId,
           ...request.body,
         });
-        return reply.code(201).send(TaskPresenter.task(task));
+        return reply.code(201).send(await this.view(task));
       },
     );
 
@@ -163,7 +178,7 @@ export class TaskThreadRoutes {
         },
       },
       async (request) =>
-        TaskPresenter.task(
+        this.view(
           await this.queue.cancel({
             ownerUserId: await this.owner.of(request),
             taskId: request.params.taskId,
@@ -186,9 +201,18 @@ export class TaskThreadRoutes {
           ownerUserId: await this.owner.of(request),
           taskId: request.params.taskId,
           benchId: request.body?.benchId,
+          agentId: request.body?.agentId,
         });
-        return reply.code(201).send(TaskPresenter.task(task));
+        return reply.code(201).send(await this.view(task));
       },
     );
+  }
+
+  private async view(task: Task): Promise<TaskView> {
+    const facts = await this.factsLookup.of({
+      ownerUserId: task.ownerUserId,
+      tasks: [task],
+    });
+    return TaskPresenter.task(task, facts);
   }
 }

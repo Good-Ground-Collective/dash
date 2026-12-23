@@ -16,6 +16,7 @@ export class AgentProfileCases {
     AgentProfileCases.keepsNamesUniquePerOwner(profiles);
     AgentProfileCases.archives(profiles);
     AgentProfileCases.hidesAnotherPersonsProfile(profiles);
+    AgentProfileCases.namesTheOwnersProfiles(profiles);
   }
 
   private static storesAndEdits(profiles: () => AgentProfileRepository): void {
@@ -139,6 +140,28 @@ export class AgentProfileCases {
         name: 'Scout',
         archivedAt: null,
       });
+    });
+  }
+
+  private static namesTheOwnersProfiles(
+    profiles: () => AgentProfileRepository,
+  ): void {
+    it("names the owner's asked-for profiles, archived ones included, and nobody else's", async () => {
+      const mine = await profiles().create(AgentProfileFixtures.adas('Scout'));
+      await profiles().create(AgentProfileFixtures.adas('Unasked'));
+      const theirs = await profiles().create({
+        ...AgentProfileFixtures.adas('Fixer'),
+        ownerUserId: grace,
+      });
+      await profiles().setArchived({
+        ownerUserId: ada,
+        id: mine.id,
+        archived: true,
+      });
+
+      await expect(
+        profiles().listNames({ ownerUserId: ada, ids: [mine.id, theirs.id] }),
+      ).resolves.toEqual([{ id: mine.id, name: 'Scout' }]);
     });
   }
 }

@@ -14,6 +14,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
+import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
 import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { taskImageStoredSchema } from '#src/tasks/images/contracts/task-image-routes.ts';
@@ -31,6 +32,7 @@ export interface TasksHttpAnswer {
 const tasksHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
   world: z.instanceof(InMemoryTaskWorld),
+  agents: z.instanceof(InMemoryTaskAgents),
   images: z.instanceof(InMemoryTaskImageServices),
   records: z.instanceof(InMemoryBenchRecords),
   questions: z.instanceof(InMemoryAgentQuestions),
@@ -46,6 +48,7 @@ const tasksHarnessPropsSchema = z.object({
 export class TasksHarness {
   readonly accounts: ServiceAccountHarness;
   readonly world: InMemoryTaskWorld;
+  readonly agents: InMemoryTaskAgents;
   /** The image services, and the object store that keeps the bytes; the store is absent when artifact storage is not configured. */
   readonly images: InMemoryTaskImageServices;
   readonly records: InMemoryBenchRecords;
@@ -62,6 +65,7 @@ export class TasksHarness {
     const parsed = tasksHarnessPropsSchema.parse(props);
     this.accounts = parsed.accounts;
     this.world = parsed.world;
+    this.agents = parsed.agents;
     this.images = parsed.images;
     this.records = parsed.records;
     this.questions = parsed.questions;
@@ -280,6 +284,7 @@ export class TasksHarness {
     const world = new InMemoryTaskWorld({ benchOwners });
     const records = new InMemoryBenchRecords();
     const questions = new InMemoryAgentQuestions();
+    const agents = new InMemoryTaskAgents();
     const published: LiveEvent[] = [];
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
@@ -295,6 +300,7 @@ export class TasksHarness {
       records,
       questions,
       liveEvents,
+      agents,
     });
 
     const app = await new HttpServer({
@@ -308,6 +314,7 @@ export class TasksHarness {
     return new TasksHarness({
       accounts,
       world,
+      agents,
       images,
       records,
       questions,

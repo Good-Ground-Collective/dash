@@ -1,0 +1,7 @@
+/** What a person is told about their tasks beyond what each task stores. */
+export interface TaskViewFacts {
+  /** The names of the agents the tasks run as, by agent id. */
+  agentNames: ReadonlyMap<string, string>;
+  /** The ids of the queued agent tasks whose bench's daemon does not report that it runs agents. */
+  waitingForBench: ReadonlySet<string>;
+}

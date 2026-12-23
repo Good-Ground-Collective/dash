@@ -23,6 +23,20 @@ describe('TaskStateView.of', () => {
     });
   });
 
+  it('reads a queued research or chat task its online bench cannot run as Waiting for that bench', () => {
+    for (const kind of ['research', 'chat']) {
+      expect(
+        TaskStateView.of({
+          task: SampleTasks.task({ kind, waitingForBench: true }),
+          benchOnline: true,
+        }),
+      ).toMatchObject({
+        kind: 'waiting-for-bench',
+        label: 'Waiting for Studio Mac',
+      });
+    }
+  });
+
   it('does not call a running task waiting, whatever the bench says', () => {
     expect(
       TaskStateView.of({
