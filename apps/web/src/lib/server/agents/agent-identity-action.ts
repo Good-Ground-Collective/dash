@@ -10,10 +10,10 @@ import {
 } from '#lib/api/agent-profiles/agent-profiles.ts';
 import { GithubAppRejectedError } from '#lib/api/agent-profiles/github-app-rejected-error.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { AgentProfileForms } from '#lib/agent-profiles/agent-profile-forms.ts';
 import { IdentityWording } from '#lib/agent-profiles/identity-wording.ts';
 import type { AgentProfileActionEvent } from '#lib/server/agents/agent-profiles-action.ts';
+import { MissionControlRefusal } from '#lib/server/agents/mission-control-refusal.ts';
 
 export const agentIdentityActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -38,15 +38,13 @@ export interface AgentIdentityResult {
 type Reply = AgentIdentityResult | ActionFailure<AgentIdentityResult>;
 
 const refusals = new Map<string, string>([
-  ['SIGN_IN_REQUIRED', 'Sign in again to change this.'],
-  ['AGENT_PROFILE_NOT_FOUND', 'That agent is gone, or isn’t yours.'],
   ['AGENT_IDENTITY_UNAVAILABLE', 'Agent identities are off on this server.'],
   ['GITHUB_UNREACHABLE', 'GitHub couldn’t check the App. Try again.'],
   ['FST_ERR_VALIDATION', 'Check the App id, slug, installation id and key.'],
+  ['GITHUB_APP_REJECTED', IdentityWording.refusal('unrecognised')],
 ]);
 
 const incomplete = 'Fill in every field.';
-const unsaved = 'Mission Control didn’t save that. Try again.';
 
 /** The form actions of an agent page’s Identity section. */
 export interface AgentIdentityAction {
@@ -131,19 +129,13 @@ export class MissionControlAgentIdentityAction implements AgentIdentityAction {
       });
     }
 
-    const refused = error instanceof MissionControlError ? error : null;
-    const known = refusals.get(refused?.code ?? '');
-    if (known === undefined) {
-      console.warn(
-        `Mission Control did not ${intent} the GitHub App: ${String(error)}`,
-      );
-    }
-
-    const status = refused?.status ?? 502;
     return this.refused({
-      status: status >= 400 && status < 600 ? status : 502,
+      ...MissionControlRefusal.of({
+        error,
+        refusals,
+        failure: `did not ${intent} the GitHub App`,
+      }),
       intent,
-      message: known ?? unsaved,
     });
   }
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { jsonTextSchema } from '#lib/api/mission-control-endpoint.ts';
 import { MissionControlAgentIdentityAction } from '#lib/server/agents/agent-identity-action.ts';
 import type { AgentProfileActionEvent } from '#lib/server/agents/agent-profiles-action.ts';
@@ -23,20 +24,24 @@ const fields = {
   privateKey: '-----BEGIN FAKE KEY-----\r\nsynthetic\r\n-----END FAKE KEY-----',
 };
 
+const postPropsSchema = z.object({
+  fields: z.record(z.string(), z.string()).default({}),
+  answer: z.instanceof(Response).optional(),
+});
+
 /** One form post, with Mission Control answering it with `answer`. */
 class Post {
   readonly sent: { method: string; url: string; body: unknown }[] = [];
 
-  constructor(
-    private readonly props: {
-      fields?: Record<string, string>;
-      answer?: Response;
-    } = {},
-  ) {}
+  private readonly props: z.output<typeof postPropsSchema>;
+
+  constructor(props: z.input<typeof postPropsSchema> = {}) {
+    this.props = postPropsSchema.parse(props);
+  }
 
   get event(): AgentProfileActionEvent {
     const form = new FormData();
-    for (const [name, value] of Object.entries(this.props.fields ?? {})) {
+    for (const [name, value] of Object.entries(this.props.fields)) {
       form.set(name, value);
     }
     return {
@@ -116,6 +121,71 @@ describe('connecting a GitHub App', () => {
       },
     });
     expect(JSON.stringify(reply)).not.toContain('synthetic');
+  });
+});
+
+describe('a GitHub App GitHub refuses', () => {
+  it.each([
+    ['key_mismatch', 'Key doesn’t match this App'],
+    ['installation_not_found', 'Installation not found'],
+    ['suspended', 'Installation suspended'],
+  ])('words a %s refusal', async (reason, message) => {
+    const post = new Post({
+      fields,
+      answer: Response.json(
+        { code: 'GITHUB_APP_REJECTED', reason, missing: [] },
+        { status: 422 },
+      ),
+    });
+
+    const reply = await action.connectGithubApp(post.event);
+
+    expect(reply).toMatchObject({
+      status: 422,
+      data: { identity: { message } },
+    });
+  });
+
+  it('still reads as a refusal for a reason Dash doesn’t know', async () => {
+    const missing = [{ permission: 'issues', access: 'write' }];
+    const post = new Post({
+      fields,
+      answer: Response.json(
+        { code: 'GITHUB_APP_REJECTED', reason: 'something_new', missing },
+        { status: 422 },
+      ),
+    });
+
+    const reply = await action.connectGithubApp(post.event);
+
+    expect(reply).toMatchObject({
+      status: 422,
+      data: {
+        identity: {
+          message: 'GitHub refused this App',
+          missingPermissions: missing,
+        },
+      },
+    });
+  });
+
+  it('still reads as a refusal when the rest of the answer is unreadable', async () => {
+    const post = new Post({
+      fields,
+      answer: Response.json({ code: 'GITHUB_APP_REJECTED' }, { status: 422 }),
+    });
+
+    const reply = await action.connectGithubApp(post.event);
+
+    expect(reply).toMatchObject({
+      status: 422,
+      data: {
+        identity: {
+          message: 'GitHub refused this App',
+          missingPermissions: [],
+        },
+      },
+    });
   });
 });
 

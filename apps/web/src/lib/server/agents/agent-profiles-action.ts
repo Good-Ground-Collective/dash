@@ -21,12 +21,12 @@ import {
   HttpClaudeTokens,
 } from '#lib/api/claude-tokens/claude-tokens.ts';
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
-import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import { AgentProfileBenchEdits } from '#lib/agent-profiles/agent-profile-bench-edits.ts';
 import { AgentProfileForms } from '#lib/agent-profiles/agent-profile-forms.ts';
 import { AgentProfileView } from '#lib/agent-profiles/agent-profile-view.ts';
 import { AgentTokenLoanEdits } from '#lib/agent-profiles/agent-token-loan-edits.ts';
 import { BrokenTokenPinError } from '#lib/agent-profiles/broken-token-pin-error.ts';
+import { MissionControlRefusal } from '#lib/server/agents/mission-control-refusal.ts';
 
 export const agentProfilesActionPropsSchema = z.object({
   apiBaseUrl: missionControlBaseUrlSchema,
@@ -60,8 +60,6 @@ export interface AgentProfileResult {
 type Reply = AgentProfileResult | ActionFailure<AgentProfileResult>;
 
 const refusals = new Map<string, string>([
-  ['SIGN_IN_REQUIRED', 'Sign in again to change this.'],
-  ['AGENT_PROFILE_NOT_FOUND', 'That agent is gone, or isn’t yours.'],
   ['AGENT_PROFILE_NAME_TAKEN', 'You already have an agent with that name.'],
   ['BENCH_NOT_FOUND', 'That bench is gone, or isn’t yours.'],
   ['DEFAULT_BENCH_REQUIRED', 'An agent’s benches need a default among them.'],
@@ -319,25 +317,14 @@ export class MissionControlAgentProfilesAction implements AgentProfilesAction {
         },
       });
     }
-    const refused =
-      props.error instanceof MissionControlError ? props.error : null;
-
-    const known =
-      refused?.code === 'FST_ERR_VALIDATION'
-        ? invalidChanges[props.section]
-        : refusals.get(refused?.code ?? '');
-    if (known === undefined) {
-      console.warn(
-        `Mission Control did not save the agent profile: ${String(props.error)}`,
-      );
-    }
-
-    const status = refused?.status ?? 502;
-    return fail(status >= 400 && status < 600 ? status : 502, {
-      agent: {
-        section: props.section,
-        message: known ?? 'Mission Control didn’t save that. Try again.',
-      },
+    const { status, message } = MissionControlRefusal.of({
+      error: props.error,
+      refusals: new Map([
+        ...refusals,
+        ['FST_ERR_VALIDATION', invalidChanges[props.section]],
+      ]),
+      failure: 'did not save the agent profile',
     });
+    return fail(status, { agent: { section: props.section, message } });
   }
 }

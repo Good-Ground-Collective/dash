@@ -4,10 +4,11 @@ import type {
 } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 
 const refusals = {
-  key_mismatch: 'Key doesn’t match this App',
-  installation_not_found: 'Installation not found',
+  keyMismatch: 'Key doesn’t match this App',
+  installationNotFound: 'Installation not found',
   suspended: 'Installation suspended',
-  missing_permissions: 'Missing permissions',
+  missingPermissions: 'Missing permissions',
+  unrecognised: 'GitHub refused this App',
 } satisfies Record<GithubAppRejection['reason'], string>;
 
 /** What the Identity section of an agent page says. */

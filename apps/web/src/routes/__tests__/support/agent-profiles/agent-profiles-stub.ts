@@ -50,6 +50,11 @@ const connectionSchema = z.object({
   installationId: z.string().regex(/^\d+$/u),
   privateKey: z.string().regex(/^-----BEGIN [^\r]+\n[^\r]+$/u),
 });
+const propsSchema = z.object({
+  benchName: z.custom<(benchId: string) => string | null>(
+    (value) => value instanceof Function,
+  ),
+});
 const assignmentSchema = z.object({
   benches: z.array(z.object({ benchId: z.string() })),
   defaultBenchId: z.string().nullish(),
@@ -67,8 +72,8 @@ export class AgentProfilesStub {
   private created = 0;
   private readonly benchName: (benchId: string) => string | null;
 
-  constructor(props: { benchName: (benchId: string) => string | null }) {
-    this.benchName = props.benchName;
+  constructor(props: z.input<typeof propsSchema>) {
+    this.benchName = propsSchema.parse(props).benchName;
   }
 
   reset(): void {

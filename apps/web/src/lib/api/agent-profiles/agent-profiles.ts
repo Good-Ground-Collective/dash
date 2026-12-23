@@ -6,6 +6,7 @@ import {
   type AgentProfileChanges,
   agentProfileListSchema,
   agentProfileSchema,
+  type GithubAppRejection,
   githubAppRejectionSchema,
 } from '#lib/api/agent-profiles/agent-profile-contracts.ts';
 import { GithubAppRejectedError } from '#lib/api/agent-profiles/github-app-rejected-error.ts';
@@ -155,7 +156,10 @@ export class HttpAgentProfiles implements AgentProfilesClient {
       body: props.app,
       timeoutMs: this.verificationTimeoutMs,
     });
-    await this.throwIfRejected({ path: appPath, response });
+    const rejection = await this.readRejection(response);
+    if (rejection !== null) {
+      throw new GithubAppRejectedError({ path: appPath, rejection });
+    }
 
     return this.endpoint.read({
       path: appPath,
@@ -216,20 +220,15 @@ export class HttpAgentProfiles implements AgentProfilesClient {
     return this.fetcher(this.endpoint.url(props.path), init);
   }
 
-  private async throwIfRejected(props: {
-    path: string;
-    response: Response;
-  }): Promise<void> {
-    if (props.response.status !== 422) return;
+  /** Why a 422 refused the App, read from a copy so the response's body can still be read. */
+  private async readRejection(
+    response: Response,
+  ): Promise<GithubAppRejection | null> {
+    if (response.status !== 422) return null;
 
     const rejection = jsonTextSchema
       .pipe(githubAppRejectionSchema)
-      .safeParse(await props.response.clone().text());
-    if (rejection.success) {
-      throw new GithubAppRejectedError({
-        path: props.path,
-        rejection: rejection.data,
-      });
-    }
+      .safeParse(await response.clone().text());
+    return rejection.success ? rejection.data : null;
   }
 }

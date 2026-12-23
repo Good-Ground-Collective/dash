@@ -7,7 +7,10 @@ const accountsSchema = z.object({
   ),
 });
 
-/** Gives the agent pages something to show: one agent with a persona, plugins, a default bench and a connected GitHub App, and one archived. */
+/**
+ * Gives the agent pages something to show: one agent with a persona, plugins, a default bench and
+ * a connected GitHub App, and one archived.
+ */
 export class AgentProfileSeed {
   /** The first agent. The stub numbers profiles from one after each reset. */
   static readonly ID = 'a0000000-0000-4000-8000-000000000001';

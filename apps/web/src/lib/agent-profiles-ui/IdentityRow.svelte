@@ -5,7 +5,10 @@
     shellIconPaths,
   } from '#lib/shell/shell-icon-paths.ts';
 
-  /** One identity an agent can hold: its name and details, then its status beside what can be done with it. */
+  /**
+   * One identity an agent can hold: its name and details, then its status beside what can be done
+   * with it.
+   */
   let {
     name,
     icon,

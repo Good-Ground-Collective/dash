@@ -105,7 +105,6 @@ test('an App is connected, and the key never comes back', async () => {
   const github = AgentIdentity.row('GitHub App');
   await github.getByRole('button', { name: 'Connect' }).click();
   await AgentIdentity.fill('5678');
-  await expect(AgentIdentity.key()).toHaveCSS('-webkit-text-security', 'disc');
 
   const answer = await AgentIdentity.submit('Connect');
 

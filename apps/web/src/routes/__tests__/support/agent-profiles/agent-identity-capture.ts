@@ -17,7 +17,10 @@ const app = {
   privateKey: '-----BEGIN FAKE KEY-----\nnot-a-key\n-----END FAKE KEY-----',
 };
 
-/** The Identity section of the seeded agent's page: connected, broken, refused and not connected, on a desktop and on a phone. */
+/**
+ * The Identity section of the seeded agent's page: connected, broken, refused and not connected,
+ * on a desktop and on a phone.
+ */
 export class AgentIdentityCapture {
   static async capture(props: IdentityShot): Promise<void> {
     await AgentIdentityCapture.captureAt({ ...props, viewport: desktop });

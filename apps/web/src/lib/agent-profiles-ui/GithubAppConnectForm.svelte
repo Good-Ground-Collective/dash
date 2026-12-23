@@ -133,7 +133,6 @@
   .key {
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
-    -webkit-text-security: disc;
   }
 
   input[type='file'] {

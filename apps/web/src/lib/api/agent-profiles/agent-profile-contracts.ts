@@ -28,20 +28,30 @@ export const githubAppPermissionSchema = z.object({
   access: z.enum(['read', 'write']),
 });
 
+/** `unrecognised` stands for a reason Mission Control gives that Dash doesn't know yet. */
+type GithubAppRejectionReason =
+  | 'keyMismatch'
+  | 'installationNotFound'
+  | 'suspended'
+  | 'missingPermissions'
+  | 'unrecognised';
+
+const rejectionReasons = new Map<string, GithubAppRejectionReason>([
+  ['key_mismatch', 'keyMismatch'],
+  ['installation_not_found', 'installationNotFound'],
+  ['suspended', 'suspended'],
+  ['missing_permissions', 'missingPermissions'],
+]);
+
 /** The 422 body of `PUT /api/agent-profiles/:id/github-app`. */
 export const githubAppRejectionSchema = z
   .object({
     code: z.literal('GITHUB_APP_REJECTED'),
-    reason: z.enum([
-      'key_mismatch',
-      'installation_not_found',
-      'suspended',
-      'missing_permissions',
-    ]),
+    reason: z.string(),
     missing: z.array(githubAppPermissionSchema),
   })
   .transform(({ reason, missing }) => ({
-    reason,
+    reason: rejectionReasons.get(reason) ?? 'unrecognised',
     missingPermissions: missing,
   }));
 

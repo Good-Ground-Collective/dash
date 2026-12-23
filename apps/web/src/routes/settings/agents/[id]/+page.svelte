@@ -37,9 +37,9 @@
       saved={form?.agent?.section === 'details' && form.agent.message === null}
     />
     <PluginToggles {plugins} message={refusal('plugins')} />
+    <IdentitySection app={profile.githubApp} result={form?.identity ?? null} />
     <AgentClaudeTokensSection {tokens} {timeZone} message={refusal('tokens')} />
     <BenchAssignments {benches} message={refusal('benches')} />
-    <IdentitySection app={profile.githubApp} result={form?.identity ?? null} />
     <ArchiveAgent {profile} message={refusal('archive')} />
   {/key}
 {/if}
