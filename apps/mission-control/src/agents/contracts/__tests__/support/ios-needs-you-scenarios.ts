@@ -33,6 +33,14 @@ export class IosNeedsYouScenarios {
         item: IosAgentItemScenarios.multiSelectWithArtifacts(),
       },
       {
+        name: 'needs-input-several-artifacts',
+        item: IosAgentItemScenarios.severalArtifacts(),
+      },
+      {
+        name: 'needs-input-wide-only-artifact',
+        item: IosAgentItemScenarios.wideOnlyArtifact(),
+      },
+      {
         name: 'needs-input-without-where-summary-asks',
         item: IosAgentItemScenarios.withoutWhereSummaryAsks(),
       },

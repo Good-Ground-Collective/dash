@@ -19,7 +19,7 @@ struct InboxModelReconcilingTests {
 
         #expect(center.removed == [[closedPushId]])
         #expect(center.badgeCounts == [model.waitingCount])
-        #expect(model.waitingCount == 6)
+        #expect(model.waitingCount == 8)
     }
 
     @Test func aFailedRefreshRemovesNothing() async {
