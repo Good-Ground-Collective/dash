@@ -24,10 +24,16 @@ var ErrKeyRejected = errors.New("Dash rejected the bench key")
 type StatusError struct {
 	Path   string
 	Status int
+
+	// Code is the refusal code Dash named, when it named one.
+	Code string
 }
 
 // Error names the path and status Dash answered with.
 func (e *StatusError) Error() string {
+	if e.Code != "" {
+		return fmt.Sprintf("Dash answered %s with status %d (%s)", e.Path, e.Status, e.Code)
+	}
 	return fmt.Sprintf("Dash answered %s with status %d", e.Path, e.Status)
 }
 

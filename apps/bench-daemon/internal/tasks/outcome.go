@@ -31,11 +31,11 @@ func (t *taskRun) outcome(runner *child) standards.TaskResultV1Payload {
 	case reported != nil:
 		return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 			Code:    cmp.Or(reported.FailureCode, codeRunnerError),
-			Message: redacted(cmp.Or(strings.Join(reported.Errors, "; "), "the runner reported that the task failed")),
+			Message: t.redacted(cmp.Or(strings.Join(reported.Errors, "; "), "the runner reported that the task failed")),
 		})
 	}
 
-	message := cmp.Or(redacted(runner.stderr.String()), fmt.Sprintf("the runner exited without a result: %v", runner.waitErr))
+	message := cmp.Or(t.redacted(runner.stderr.String()), fmt.Sprintf("the runner exited without a result: %v", runner.waitErr))
 	return t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 		Code:    codeRunnerError,
 		Message: message,
@@ -82,7 +82,8 @@ func (t *taskRun) resultPayload(outcome standards.TaskResultV1PayloadOutcome, fa
 	return payload
 }
 
-// redacted masks secrets in text and keeps the end of it that Dash accepts.
-func redacted(text string) string {
-	return harnessupdate.TailUnits(text, maxFailureUnits)
+// redacted masks the run's credentials and anything shaped like a secret in
+// text, and keeps the end of it that Dash accepts.
+func (t *taskRun) redacted(text string) string {
+	return harnessupdate.TailUnits(t.secrets.Redact(text), maxFailureUnits)
 }

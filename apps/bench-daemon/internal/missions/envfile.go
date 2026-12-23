@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/heartbeats"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 )
 
 const (
 	envFileName     = "bench-daemon.env"
 	maxEnvFileBytes = 64 << 10
-	minRedactedLen  = 6
-	redactedMarker  = "[redacted]"
 )
 
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -195,7 +195,7 @@ func unquote(value string) string {
 type statusEnvironment struct {
 	Env        []string
 	SearchPath string
-	Redactor   redactor
+	Redactor   redact.Values
 }
 
 // newStatusEnvironment never touches the daemon's own process environment. The
@@ -228,6 +228,6 @@ func newStatusEnvironment(base []string, vars []envVar) statusEnvironment {
 		env = append(env, v.Name+"="+value)
 	}
 	result.Env = env
-	result.Redactor = newRedactor(secrets)
+	result.Redactor = redact.New(secrets)
 	return result
 }

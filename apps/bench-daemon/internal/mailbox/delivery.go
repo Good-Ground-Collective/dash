@@ -38,7 +38,7 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 
 	var batch []envelopeFile
 	for _, path := range paths {
-		raw, err := os.ReadFile(path)
+		raw, err := f.Masker.read(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

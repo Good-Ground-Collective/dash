@@ -96,6 +96,14 @@ func (l benchLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (
 	return l.client.RenewTaskLease(ctx, l.benchID, key, taskID, claimID)
 }
 
+func (l benchLink) RunCredentials(ctx context.Context, taskID, claimID string) (dash.RunCredentials, error) {
+	key, err := l.key(ctx)
+	if err != nil {
+		return dash.RunCredentials{}, err
+	}
+	return l.client.RunCredentials(ctx, l.benchID, key, taskID, claimID)
+}
+
 func (l benchLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
 	key, err := l.key(ctx)
 	if err != nil {

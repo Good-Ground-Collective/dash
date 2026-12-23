@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 )
 
 const straddlingValue = "Q7!kz-L9#R4%W2$P8vN"
@@ -50,7 +52,7 @@ func TestRunStatusKeepsNoFragmentOfAValueAcrossTheStderrTailBoundary(t *testing.
 
 func TestTailBufferKeepsNoFragmentOfAValueWrittenOneByteAtATime(t *testing.T) {
 	for _, after := range []int{0, 5, 11, 17, keptStderrBytes, keptStderrBytes + 30} {
-		buffer := tailBuffer{redactor: newRedactor([]string{straddlingValue})}
+		buffer := tailBuffer{redactor: redact.New([]string{straddlingValue})}
 		input := strings.Repeat("a", keptStderrBytes) + straddlingValue + strings.Repeat("b", after)
 		for i := range len(input) {
 			_, _ = buffer.Write([]byte{input[i]})

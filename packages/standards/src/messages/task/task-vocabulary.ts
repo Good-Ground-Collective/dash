@@ -23,6 +23,7 @@ export const knownTaskFailureCodes = [
   'daemon_restarted',
   'unknown_kind',
   'claude_auth_failed',
+  'credentials_unavailable',
 ] as const;
 
 /** What Claude says about a token's rate limit today. The wire accepts any other status. */

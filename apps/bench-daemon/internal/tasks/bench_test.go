@@ -47,6 +47,10 @@ func (l dashLink) RenewTaskLease(ctx context.Context, taskID, claimID string) (d
 	return l.client.RenewTaskLease(ctx, testBenchID, testKey, taskID, claimID)
 }
 
+func (l dashLink) RunCredentials(ctx context.Context, taskID, claimID string) (dash.RunCredentials, error) {
+	return l.client.RunCredentials(ctx, testBenchID, testKey, taskID, claimID)
+}
+
 func (l dashLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
 	return l.client.ReportTaskUpdate(ctx, testBenchID, testKey, message)
 }
@@ -96,6 +100,8 @@ type spyLink struct {
 	resultFailures        int
 	renewals              int
 	beforeResult          func()
+
+	readingUpdateFailures int
 }
 
 func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error) {
@@ -103,6 +109,10 @@ func (l *spyLink) ReportTaskUpdate(ctx context.Context, message standards.TaskUp
 	fail := l.waitingUpdateFailures > 0 && message.Payload.State == "waiting-on-you"
 	if fail {
 		l.waitingUpdateFailures--
+	}
+	if l.readingUpdateFailures > 0 && message.Payload.RateLimit != nil {
+		l.readingUpdateFailures--
+		fail = true
 	}
 	l.mu.Unlock()
 
@@ -240,6 +250,15 @@ func (e failingEnv) Environment(context.Context) (tasks.Environment, error) {
 	return tasks.Environment{}, e.err
 }
 
+type staticPlugins struct {
+	enabled []string
+	err     error
+}
+
+func (p staticPlugins) Enabled(context.Context, string, string, []string) ([]string, error) {
+	return slices.Clone(p.enabled), p.err
+}
+
 type failingWorkspaces struct{ err error }
 
 func (w failingWorkspaces) Prepare(context.Context, standards.TaskAssignedV1) (string, error) {
@@ -350,6 +369,9 @@ func newBench(t *testing.T, behaviour string) *bench {
 		Runner:     b.runner,
 		Workspaces: b.workspaces,
 		Out:        b.output,
+		Plugins: staticPlugins{enabled: []string{
+			"dash-heartbeats@dash", "flight-rules@flight-rules", "superpowers@claude-plugins-official",
+		}},
 		Env: staticEnv{tasks.Environment{
 			ClaudePath:      "/tools/claude",
 			ToolDirs:        []string{"/tools/node", "/tools/git"},

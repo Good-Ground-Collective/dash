@@ -51,6 +51,10 @@ type Forwarder struct {
 
 	Send SendFunc
 
+	// Masker masks the credentials of agent runs in each envelope and the
+	// content it names, on disk, before either is sent. Nil masks nothing.
+	Masker *Masker
+
 	// HasContent and UploadContent, when both are set, make the Forwarder
 	// upload the content each agent.artifact names, from the session's
 	// artifacts/ folder, before it sends the envelope. Content Dash is known to

@@ -277,6 +277,7 @@ func (d *Daemon) forwardMailbox(ctx context.Context, bench pairedBench, out io.W
 		Claim:         relaylock.Lock{PIDPath: d.HooksState.RelayPID()},
 		Out:           out,
 		RelayLog:      d.HooksState.WriteRelayLog,
+		Masker:        d.masker(),
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.MailboxResult, error) {
 			current, err := d.loadPairedBench(ctx)
 			if err != nil {
@@ -313,6 +314,10 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		Dir: d.HooksState,
 		Out: out,
 		Send: func(ctx context.Context, batch []json.RawMessage) ([]dash.HeartbeatResult, error) {
+			batch, err := d.masker().Envelopes(batch)
+			if err != nil {
+				return nil, err
+			}
 			tracker.Observe(batch)
 			current, err := d.loadPairedBench(ctx)
 			if err != nil {
@@ -322,6 +327,15 @@ func (d *Daemon) forwardHeartbeats(ctx context.Context, bench pairedBench, out i
 		},
 	}
 	return forwarder.Run(ctx)
+}
+
+// masker keeps the credentials of agent runs out of what the bench forwards. It
+// is nil for a daemon that runs no tasks.
+func (d *Daemon) masker() *mailbox.Masker {
+	if d.Tasks == nil {
+		return nil
+	}
+	return d.Tasks.Masker
 }
 
 func startedWith(reached bool) string {

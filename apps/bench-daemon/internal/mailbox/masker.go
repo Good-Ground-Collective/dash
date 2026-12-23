@@ -1,0 +1,244 @@
+package mailbox
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"slices"
+	"sync"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/atomicfile"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
+	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
+)
+
+const maskedMode = 0o600
+
+// Masker keeps the credentials agent runs were given out of what the bench
+// forwards. It rewrites the mailbox files themselves, so whoever sends them
+// later, this daemon after a restart or the hooks' relay, sends them masked. It
+// remembers every value for as long as it lives, since a file may wait long
+// after its run has ended. The zero value and nil mask nothing.
+type Masker struct {
+	mu      sync.Mutex
+	secrets []string
+	values  redact.Values
+}
+
+// Protect adds secrets to the values that are masked from now on.
+func (m *Masker) Protect(secrets []string) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for _, secret := range secrets {
+		if !slices.Contains(m.secrets, secret) {
+			m.secrets = append(m.secrets, secret)
+		}
+	}
+	m.values = redact.New(m.secrets)
+}
+
+// Envelopes answers the envelopes with the protected values masked.
+func (m *Masker) Envelopes(envelopes []json.RawMessage) ([]json.RawMessage, error) {
+	if m == nil {
+		return envelopes, nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	masked := make([]json.RawMessage, len(envelopes))
+	for i, envelope := range envelopes {
+		redacted, _, err := m.values.RedactJSON(envelope)
+		if err != nil {
+			return nil, err
+		}
+		masked[i] = redacted
+	}
+	return masked, nil
+}
+
+// MaskWaiting masks every envelope waiting in the outboxes under root, and the
+// content they name.
+func (m *Masker) MaskWaiting(root string) error {
+	if m == nil {
+		return nil
+	}
+	paths, err := (&Forwarder{Root: root}).outboxFiles(nil)
+	if err != nil {
+		return err
+	}
+
+	var failed []error
+	for _, path := range paths {
+		if _, err := m.read(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// read answers the outbox file's content, first masking the file and the
+// artifact content it names. A file that is not JSON is answered as it is, for
+// the Forwarder to set aside.
+func (m *Masker) read(path string) ([]byte, error) {
+	if m == nil {
+		return os.ReadFile(path)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	raw, err := os.ReadFile(path)
+	if err != nil || !json.Valid(raw) {
+		return raw, err
+	}
+	masked, changed, err := m.values.RedactJSON(raw)
+	if err != nil {
+		return nil, err
+	}
+	masked, replaced, err := m.maskContent(sessionOf(path), masked)
+	if err != nil {
+		return nil, err
+	}
+	if !changed && len(replaced) == 0 {
+		return raw, nil
+	}
+
+	if err := atomicfile.Write(path, masked, maskedMode); err != nil {
+		return nil, fmt.Errorf("mask %s: %w", path, err)
+	}
+	return masked, removeUnnamed(sessionOf(path), replaced)
+}
+
+// maskContent masks the content an agent.artifact names. Content is named by
+// its hash, so masked content is a new file, and the envelope is answered
+// naming it. replaced lists the hashes it no longer names.
+func (m *Masker) maskContent(session string, envelope []byte) (masked []byte, replaced []string, err error) {
+	artifact, isArtifact := readArtifact(envelope)
+	if !isArtifact {
+		return envelope, nil, nil
+	}
+
+	renamed := map[string]maskedContent{}
+	for _, ref := range artifact.contents {
+		content, found, err := m.maskContentFile(session, ref.sha256)
+		if err != nil {
+			return nil, nil, err
+		}
+		if found {
+			renamed[ref.sha256] = content
+			replaced = append(replaced, ref.sha256)
+		}
+	}
+	if len(renamed) == 0 {
+		return envelope, nil, nil
+	}
+
+	masked, err = renameContent(envelope, renamed)
+	return masked, replaced, err
+}
+
+// maskedContent names a content file written in place of one that held a
+// protected value.
+type maskedContent struct {
+	sha256 string
+	bytes  int
+}
+
+// maskContentFile writes a masked copy of the content with this hash, and is
+// false when there is nothing to mask. Content that is missing or too large is
+// never sent, so it is left for the Forwarder to refuse.
+func (m *Masker) maskContentFile(session, hash string) (maskedContent, bool, error) {
+	file, err := standards.ArtifactContentFile(session, hash)
+	if err != nil {
+		return maskedContent{}, false, nil
+	}
+	info, err := os.Stat(file)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && info.Size() > maxContentBytes) {
+		return maskedContent{}, false, nil
+	}
+	if err != nil {
+		return maskedContent{}, false, fmt.Errorf("check the content file %s: %w", file, err)
+	}
+
+	content, err := os.ReadFile(file)
+	if err != nil {
+		return maskedContent{}, false, fmt.Errorf("read the content file %s: %w", file, err)
+	}
+	redacted := []byte(m.values.Redact(string(content)))
+	if bytes.Equal(redacted, content) {
+		return maskedContent{}, false, nil
+	}
+
+	digest := sha256.Sum256(redacted)
+	written := maskedContent{sha256: hex.EncodeToString(digest[:]), bytes: len(redacted)}
+	target, err := standards.ArtifactContentFile(session, written.sha256)
+	if err != nil {
+		return maskedContent{}, false, fmt.Errorf("name the masked content: %w", err)
+	}
+	if err := atomicfile.Write(target, redacted, maskedMode); err != nil {
+		return maskedContent{}, false, fmt.Errorf("mask the content file %s: %w", file, err)
+	}
+	return written, true, nil
+}
+
+// renameContent answers the agent.artifact envelope with each renamed content's
+// hash and size in place of the old ones.
+func renameContent(envelope []byte, renamed map[string]maskedContent) ([]byte, error) {
+	decoder := json.NewDecoder(bytes.NewReader(envelope))
+	decoder.UseNumber()
+	var document map[string]any
+	if err := decoder.Decode(&document); err != nil {
+		return nil, fmt.Errorf("read the artifact to mask: %w", err)
+	}
+
+	payload, _ := document["payload"].(map[string]any)
+	variants, _ := payload["variants"].([]any)
+	for _, variant := range variants {
+		fields, _ := variant.(map[string]any)
+		content, _ := fields["content"].(map[string]any)
+		hash, _ := content["sha256"].(string)
+		if written, ok := renamed[hash]; ok {
+			content["sha256"], content["bytes"] = written.sha256, written.bytes
+		}
+	}
+
+	encoded, err := json.Marshal(document)
+	if err != nil {
+		return nil, fmt.Errorf("write the masked artifact: %w", err)
+	}
+	return encoded, nil
+}
+
+// removeUnnamed deletes the content files no envelope in the session's outbox
+// names any more.
+func removeUnnamed(session string, hashes []string) error {
+	if len(hashes) == 0 {
+		return nil
+	}
+	named, err := namedContent(session)
+	if err != nil {
+		return fmt.Errorf("find the content still named: %w", err)
+	}
+
+	for _, hash := range hashes {
+		if _, needed := named[hash]; needed {
+			continue
+		}
+		file, err := standards.ArtifactContentFile(session, hash)
+		if err != nil {
+			continue
+		}
+		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("delete the unmasked content %s: %w", file, err)
+		}
+	}
+	return nil
+}

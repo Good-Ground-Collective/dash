@@ -166,3 +166,25 @@ func TestPluginReaderKeepsThePluginsItLastReadWhenClaudeThenFails(t *testing.T) 
 		t.Errorf("Read() plugins after a failure (-want +got):\n%s", diff)
 	}
 }
+
+func TestPluginListerAnswersTheEnabledPluginsOfAFolder(t *testing.T) {
+	work := t.TempDir()
+	if err := os.WriteFile(filepath.Join(work, "listing.json"), []byte(`[
+	  {"id":"b@market","enabled":true},
+	  {"id":"off@market","enabled":false},
+	  {"id":"a@market","enabled":true},
+	  {"id":"b@market","enabled":true,"scope":"project"}
+	]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	writeProgram(t, dir, "claude", "[ \"$1 $2 $3\" = \"plugin list --json\" ] && /bin/cat listing.json")
+
+	got, err := harness.PluginLister{}.Enabled(t.Context(), filepath.Join(dir, "claude"), work, nil)
+	if err != nil {
+		t.Fatalf("Enabled() failed: %v", err)
+	}
+	if diff := cmp.Diff([]string{"a@market", "b@market"}, got); diff != "" {
+		t.Errorf("Enabled() (-want +got):\n%s", diff)
+	}
+}

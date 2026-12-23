@@ -50,6 +50,7 @@ export const benchTaskRunCredentialsSchema = z.object({
   claude: z
     .object({ tokenId: z.uuid(), token: z.string() })
     .describe('The Claude token chosen when the task was claimed.'),
+  name: z.string().describe("The agent's name."),
   persona: z
     .string()
     .nullable()

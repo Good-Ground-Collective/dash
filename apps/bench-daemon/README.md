@@ -725,6 +725,30 @@ release.
 - **What `status` shows.** The version and the last check, kept in
   `update-check.json` beside the metrics backlog.
 
+## Running an agent's task
+
+A task Dash assigns to an agent runs as that agent and not as the bench's owner.
+Before each runner starts, a resumed chat's included, the daemon fetches the
+agent's Claude token and, when the agent has a GitHub identity, a token of its
+GitHub App. They reach the runner only through its environment: they are not
+written to the ledger or the start line, and the daemon masks them in everything
+it relays from the runner: the chat's text, deltas and tool lines, the answer and
+the errors. A task whose credentials cannot be fetched fails with
+`credentials_unavailable`.
+
+A run also writes to the mailbox and the heartbeat outbox: its answer document,
+permission prompts, questions, artifacts and notes. The daemon masks the same
+values there. It rewrites each mailbox file and the artifact content it names,
+before sending it and again when the run ends, and masks each heartbeat as it
+sends it. The daemon remembers the values only while it is running.
+
+The run turns on the agent's plugins and turns off every other plugin the bench
+has on, keeping `dash-heartbeats@dash` so Dash can follow it.
+
+No task, with an agent or without, inherits the daemon's Claude, Anthropic or
+GitHub credential variables. An inherited Anthropic key would outrank the
+agent's Claude token.
+
 ## Updating harnesses
 
 Dash can ask the daemon to update an agent harness, such as Claude Code, from
