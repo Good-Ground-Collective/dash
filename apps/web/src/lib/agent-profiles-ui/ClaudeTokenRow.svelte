@@ -2,6 +2,7 @@
   import '#lib/auth-ui/auth-form.css';
   import { tick } from 'svelte';
   import type { ClaudeTokenOutcome } from '#lib/agent-profiles/claude-token-change.ts';
+  import { LentAgentCount } from '#lib/agent-profiles-ui/lent-agent-count.ts';
   import type { ListedClaudeToken } from '#lib/api/claude-tokens/claude-token-contracts.ts';
   import ConfirmDialog from '#lib/dialogs-ui/ConfirmDialog.svelte';
   import Chip from '#lib/objectives-ui/Chip.svelte';
@@ -22,15 +23,15 @@
 
   let editing = $state<'label' | 'value' | null>(null);
   let entered = $state('');
-  let problem = $state<string | null>(null);
+  let problem = $state<Extract<ClaudeTokenOutcome, { kind: 'problem' }> | null>(
+    null,
+  );
   let input = $state<HTMLInputElement | null>(null);
   let renameButton = $state<HTMLButtonElement | null>(null);
   let replaceButton = $state<HTMLButtonElement | null>(null);
 
   let fieldId = $derived(`claude-token-${token.id}`);
-  let lentCount = $derived(
-    token.lentTo.length === 1 ? '1 agent' : `${token.lentTo.length} agents`,
-  );
+  let lentCount = $derived(LentAgentCount.phrase(token.lentTo.length));
 
   const edit = async (field: 'label' | 'value'): Promise<void> => {
     editing = field;
@@ -50,7 +51,7 @@
   };
 
   const showProblem = (outcome: ClaudeTokenOutcome): void => {
-    problem = outcome.kind === 'problem' ? outcome.message : null;
+    problem = outcome.kind === 'problem' ? outcome : null;
   };
 
   const save = async (event: SubmitEvent): Promise<void> => {
@@ -133,7 +134,8 @@
           spellcheck="false"
           maxlength={editing === 'label' ? 100 : undefined}
           required
-          aria-invalid={problem !== null}
+          aria-invalid={problem?.field ===
+            (editing === 'label' ? 'label' : 'token')}
           bind:this={input}
           bind:value={() => entered, (value: string) => (entered = value)}
         />
@@ -155,7 +157,7 @@
   {/if}
 
   {#if problem !== null}
-    <p class="auth-error" role="alert">{problem}</p>
+    <p class="auth-error" role="alert">{problem.message}</p>
   {/if}
 </li>
 

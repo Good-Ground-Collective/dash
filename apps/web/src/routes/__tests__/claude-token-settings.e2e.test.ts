@@ -45,6 +45,12 @@ class Section {
     await form.getByRole('button', { name: 'Add' }).click();
   }
 
+  static async refuseReplace(status: number): Promise<void> {
+    await page.route('**/api/claude-tokens/*/value', (route) =>
+      route.fulfill({ status, json: { code: 'REFUSED', message: 'REFUSED' } }),
+    );
+  }
+
   static async overflow(): Promise<number> {
     return page.evaluate(
       () =>
@@ -127,6 +133,46 @@ test('marks a broken token until its value is replaced', async () => {
   await expect(Section.row('Laptop')).toContainText('…c3d4');
   await expect(Section.row('Laptop').getByText('Broken')).toBeHidden();
   expect(await page.content()).not.toContain(secondValue);
+});
+
+test('marks the replacement input invalid only when the refusal names it', async () => {
+  await Section.open();
+  await Section.add({ label: 'Laptop', value: firstValue });
+  await page.getByRole('button', { name: 'Replace Laptop' }).click();
+  const row = Section.row('Laptop');
+  const field = row.getByLabel('New token');
+  const save = row.getByRole('button', { name: 'Save' });
+  await field.fill(secondValue);
+
+  await Section.refuseReplace(500);
+  await save.click();
+
+  await expect(row.getByRole('alert')).toHaveText(
+    'Dash couldn’t save that. Try again.',
+  );
+  await expect(field).toHaveAttribute('aria-invalid', 'false');
+
+  await page.unrouteAll();
+  await Section.refuseReplace(400);
+  await save.click();
+
+  await expect(row.getByRole('alert')).toHaveText('That isn’t a Claude token.');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await page.unrouteAll();
+});
+
+test('marks the label input invalid when a rename leaves it blank', async () => {
+  await Section.open();
+  await Section.add({ label: 'Laptop', value: firstValue });
+  await page.getByRole('button', { name: 'Rename Laptop' }).click();
+  const row = Section.row('Laptop');
+  const field = row.getByLabel('Label');
+
+  await field.fill('   ');
+  await row.getByRole('button', { name: 'Save' }).click();
+
+  await expect(row.getByRole('alert')).toHaveText('Enter a label.');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('asks before removing a token', async () => {
