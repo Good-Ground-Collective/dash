@@ -194,6 +194,18 @@ export const objectivesQuerySchema = z.object({
     .describe('Comma-separated statuses to include, `active` by default.'),
 });
 
+export const objectiveParamsSchema = z.object({ id: nodeIdSchema });
+
+/**
+ * `GET /objectives/:id`: `objective` is shaped as an initiative or an epic of
+ * `GET /objectives`, and `connection` is the entry of its `connections` that
+ * `objective.connectionId` names. Native clients decode this, so change it only by adding.
+ */
+export const objectiveResponseSchema = z.object({
+  objective: z.union([initiativeObjectiveSchema, epicObjectiveSchema]),
+  connection: objectivesConnectionSchema.nullable(),
+});
+
 export const overlayParamsSchema = z.object({ id: nodeIdSchema });
 
 /** What Dash keeps beside the tracker. Null clears a value. Priority, due date and manual progress are refused while the tracker has its own. */
@@ -227,5 +239,6 @@ export type NextTicket = z.infer<typeof nextTicketSchema>;
 export type EpicObjective = z.infer<typeof epicObjectiveSchema>;
 export type InitiativeObjective = z.infer<typeof initiativeObjectiveSchema>;
 export type Objectives = z.infer<typeof objectivesSchema>;
+export type ObjectiveResponse = z.infer<typeof objectiveResponseSchema>;
 export type OverlayChanges = z.infer<typeof overlayChangesSchema>;
 export type Overlay = z.infer<typeof overlaySchema>;

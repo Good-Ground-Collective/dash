@@ -5,7 +5,13 @@ import {
   fixedNow,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
-import type { Overlay } from '#src/objectives/contracts/objectives.ts';
+import {
+  type ObjectiveResponse,
+  objectiveResponseSchema,
+  type Objectives,
+  objectivesSchema,
+  type Overlay,
+} from '#src/objectives/contracts/objectives.ts';
 import { orphanedObjectivesSchema } from '#src/objectives/contracts/orphan-resolution.ts';
 
 /** A request body as a client might send it, valid or not. */
@@ -20,6 +26,52 @@ export class Served {
     const harness = await new ObjectivesHarness().sync();
     running.push(harness);
     return harness;
+  }
+
+  static async objectives(
+    harness: ObjectivesHarness,
+    query = '',
+    userId = adaId,
+  ): Promise<Objectives> {
+    const response = await (
+      await harness.start()
+    ).inject({
+      url: `/objectives${query}`,
+      headers: ObjectivesHarness.cookie(userId),
+    });
+    expect(response.statusCode).toBe(200);
+    return objectivesSchema.parse(response.json());
+  }
+
+  static async objective(
+    harness: ObjectivesHarness,
+    id: string,
+    userId = adaId,
+  ) {
+    return (await harness.start()).inject({
+      url: `/objectives/${id}`,
+      headers: ObjectivesHarness.cookie(userId),
+    });
+  }
+
+  static async found(
+    harness: ObjectivesHarness,
+    id: string,
+  ): Promise<ObjectiveResponse> {
+    const response = await Served.objective(harness, id);
+    expect(response.statusCode).toBe(200);
+    return objectiveResponseSchema.parse(response.json());
+  }
+
+  static async detail(harness: ObjectivesHarness, id: string, userId = adaId) {
+    return (await harness.start()).inject({
+      url: `/objectives/${id}/detail`,
+      headers: ObjectivesHarness.cookie(userId),
+    });
+  }
+
+  static titles(objectives: Objectives): string[] {
+    return objectives.initiatives.map(({ title }) => title);
   }
 
   static async patch(
