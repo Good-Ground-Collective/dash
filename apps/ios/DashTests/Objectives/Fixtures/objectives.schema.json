@@ -1,0 +1,690 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "connections": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "accountLogin": { "minLength": 1, "type": "string" },
+          "droppedKeys": {
+            "description": "Followed keys the last good read could not find, which the tracker deleted or hid from the person. Always empty for a tracker that follows no keys.",
+            "items": { "minLength": 1, "type": "string" },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "lastError": { "type": ["string", "null"] },
+          "lastSyncedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "type": "string"
+              },
+              { "type": "null" }
+            ]
+          },
+          "provider": {
+            "description": "The provider that owns the record, such as `github` or `jira`.",
+            "pattern": "^[a-z][a-z\\d-]*$",
+            "type": "string"
+          },
+          "site": {
+            "anyOf": [{ "minLength": 1, "type": "string" }, { "type": "null" }],
+            "description": "The Jira site the connection reads, such as acme.atlassian.net. Null for a tracker with no site."
+          },
+          "truncated": {
+            "description": "True when the last good read hit a cap, so lists are partial.",
+            "type": ["boolean", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "accountLogin",
+          "site",
+          "lastSyncedAt",
+          "lastError",
+          "truncated",
+          "droppedKeys"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "initiatives": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "connectionId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "dueDate": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "description": "`dash` when the tracker has no value and Dash’s own is shown.",
+                    "enum": ["tracker", "dash"],
+                    "type": "string"
+                  },
+                  "value": {
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "type": "string"
+                  }
+                },
+                "required": ["value", "source"],
+                "type": "object"
+              },
+              { "type": "null" }
+            ]
+          },
+          "epics": {
+            "description": "Ordered like initiatives, filtered by the same statuses.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "connectionId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "dueAfterInitiative": {
+                  "description": "True when the epic is due after its initiative. Dash flags it and changes nothing.",
+                  "type": "boolean"
+                },
+                "dueDate": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "source": {
+                          "description": "`dash` when the tracker has no value and Dash’s own is shown.",
+                          "enum": ["tracker", "dash"],
+                          "type": "string"
+                        },
+                        "value": {
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["value", "source"],
+                      "type": "object"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "hints": {
+                  "items": {
+                    "description": "`all_tickets_closed` and `all_epics_closed` ask whether to mark it done. `no_recent_activity`: nothing in 14 days.",
+                    "enum": [
+                      "all_tickets_closed",
+                      "all_epics_closed",
+                      "no_recent_activity"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The tracker’s id. Overlays are keyed on it.",
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "lastActivityAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "latestUpdate": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "actor": {
+                          "anyOf": [
+                            { "minLength": 1, "type": "string" },
+                            { "type": "null" }
+                          ]
+                        },
+                        "kind": {
+                          "enum": [
+                            "ticket_closed",
+                            "pull_request_merged",
+                            "commented"
+                          ],
+                          "type": "string"
+                        },
+                        "occurredAt": {
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "type": "string"
+                        },
+                        "ticket": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "title": { "minLength": 1, "type": "string" }
+                          },
+                          "required": ["id", "title"],
+                          "type": "object"
+                        },
+                        "url": { "format": "uri", "type": "string" }
+                      },
+                      "required": [
+                        "kind",
+                        "occurredAt",
+                        "actor",
+                        "url",
+                        "ticket"
+                      ],
+                      "type": "object"
+                    },
+                    { "type": "null" }
+                  ],
+                  "description": "The newest closing, merged pull request or comment."
+                },
+                "nextTicket": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "The ticket in To do or Doing with the highest priority, then the lowest sub-issue order. Review work is already out of the person’s hands, so it is skipped.",
+                      "properties": {
+                        "id": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "priority": {
+                          "anyOf": [
+                            { "enum": ["P1", "P2", "P3"], "type": "string" },
+                            { "type": "null" }
+                          ]
+                        },
+                        "title": { "minLength": 1, "type": "string" },
+                        "url": { "format": "uri", "type": "string" }
+                      },
+                      "required": ["id", "title", "url", "priority"],
+                      "type": "object"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "priority": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "source": {
+                          "description": "`dash` when the tracker has no value and Dash’s own is shown.",
+                          "enum": ["tracker", "dash"],
+                          "type": "string"
+                        },
+                        "value": {
+                          "enum": ["P1", "P2", "P3"],
+                          "type": "string"
+                        }
+                      },
+                      "required": ["value", "source"],
+                      "type": "object"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "progress": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "Done tickets of an epic, or done epics of an initiative, with how many are in Review and Doing. The rest of `total` is To do.",
+                      "properties": {
+                        "doing": {
+                          "default": 0,
+                          "description": "How many of `total` are in Doing.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "done": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "review": {
+                          "default": 0,
+                          "description": "How many of `total` are in Review, not yet done.",
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "source": { "const": "tracker", "type": "string" },
+                        "total": {
+                          "description": "Every ticket or epic but the ones in Won’t do, which leave the count.",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "done",
+                        "review",
+                        "doing",
+                        "total"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "Set in Dash, because nothing is linked.",
+                      "properties": {
+                        "percent": {
+                          "maximum": 100,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "source": { "const": "manual", "type": "string" }
+                      },
+                      "required": ["source", "percent"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "source": { "const": "none", "type": "string" }
+                      },
+                      "required": ["source"],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "provider": {
+                  "description": "The provider that owns the record, such as `github` or `jira`.",
+                  "pattern": "^[a-z][a-z\\d-]*$",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "`done` follows the tracker (closed). `parked` is set in Dash, because trackers have no such state.",
+                  "enum": ["active", "parked", "done"],
+                  "type": "string"
+                },
+                "tasks": {
+                  "additionalProperties": false,
+                  "description": "The epic’s tasks, so a person sees who has what.",
+                  "properties": {
+                    "items": {
+                      "description": "Tasks still to do or in progress first, then the finished ones, each in the epic’s order, at most 25. The epic’s URL lists the rest.",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assignees": {
+                            "description": "Handles of the people it is assigned to, none when unassigned.",
+                            "items": { "minLength": 1, "type": "string" },
+                            "type": "array"
+                          },
+                          "id": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "stage": {
+                            "description": "Where the work stands in Dash’s five stages. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.",
+                            "enum": [
+                              "todo",
+                              "doing",
+                              "review",
+                              "done",
+                              "wont_do"
+                            ],
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": ["open", "closed"],
+                            "type": "string"
+                          },
+                          "statusName": {
+                            "description": "The tracker’s own name for the status, such as “In Review”.",
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "title": { "minLength": 1, "type": "string" },
+                          "url": { "format": "uri", "type": "string" }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "url",
+                          "state",
+                          "statusName",
+                          "stage",
+                          "assignees"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "description": "How many tasks the epic has.",
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "urls": {
+                      "description": "The URL of every task, open or closed, with no cap, so a merge that closes any task can be placed under its epic.",
+                      "items": { "format": "uri", "type": "string" },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items", "total", "urls"],
+                  "type": "object"
+                },
+                "title": { "minLength": 1, "type": "string" },
+                "url": { "format": "uri", "type": "string" }
+              },
+              "required": [
+                "id",
+                "connectionId",
+                "provider",
+                "title",
+                "url",
+                "status",
+                "priority",
+                "dueDate",
+                "progress",
+                "lastActivityAt",
+                "latestUpdate",
+                "nextTicket",
+                "hints",
+                "tasks",
+                "dueAfterInitiative"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "hints": {
+            "items": {
+              "description": "`all_tickets_closed` and `all_epics_closed` ask whether to mark it done. `no_recent_activity`: nothing in 14 days.",
+              "enum": [
+                "all_tickets_closed",
+                "all_epics_closed",
+                "no_recent_activity"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The tracker’s id. Overlays are keyed on it.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lastActivityAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "latestUpdate": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "actor": {
+                    "anyOf": [
+                      { "minLength": 1, "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ticket_closed",
+                      "pull_request_merged",
+                      "commented"
+                    ],
+                    "type": "string"
+                  },
+                  "occurredAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "ticket": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "title": { "minLength": 1, "type": "string" }
+                    },
+                    "required": ["id", "title"],
+                    "type": "object"
+                  },
+                  "url": { "format": "uri", "type": "string" }
+                },
+                "required": ["kind", "occurredAt", "actor", "url", "ticket"],
+                "type": "object"
+              },
+              { "type": "null" }
+            ],
+            "description": "The newest closing, merged pull request or comment."
+          },
+          "nextTicket": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "The ticket in To do or Doing with the highest priority, then the lowest sub-issue order. Review work is already out of the person’s hands, so it is skipped.",
+                "properties": {
+                  "id": { "maxLength": 200, "minLength": 1, "type": "string" },
+                  "priority": {
+                    "anyOf": [
+                      { "enum": ["P1", "P2", "P3"], "type": "string" },
+                      { "type": "null" }
+                    ]
+                  },
+                  "title": { "minLength": 1, "type": "string" },
+                  "url": { "format": "uri", "type": "string" }
+                },
+                "required": ["id", "title", "url", "priority"],
+                "type": "object"
+              },
+              { "type": "null" }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "description": "`dash` when the tracker has no value and Dash’s own is shown.",
+                    "enum": ["tracker", "dash"],
+                    "type": "string"
+                  },
+                  "value": { "enum": ["P1", "P2", "P3"], "type": "string" }
+                },
+                "required": ["value", "source"],
+                "type": "object"
+              },
+              { "type": "null" }
+            ]
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "description": "Done tickets of an epic, or done epics of an initiative, with how many are in Review and Doing. The rest of `total` is To do.",
+                "properties": {
+                  "doing": {
+                    "default": 0,
+                    "description": "How many of `total` are in Doing.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "done": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "review": {
+                    "default": 0,
+                    "description": "How many of `total` are in Review, not yet done.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "source": { "const": "tracker", "type": "string" },
+                  "total": {
+                    "description": "Every ticket or epic but the ones in Won’t do, which leave the count.",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": ["source", "done", "review", "doing", "total"],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "description": "Set in Dash, because nothing is linked.",
+                "properties": {
+                  "percent": {
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "source": { "const": "manual", "type": "string" }
+                },
+                "required": ["source", "percent"],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "source": { "const": "none", "type": "string" }
+                },
+                "required": ["source"],
+                "type": "object"
+              }
+            ]
+          },
+          "provider": {
+            "description": "The provider that owns the record, such as `github` or `jira`.",
+            "pattern": "^[a-z][a-z\\d-]*$",
+            "type": "string"
+          },
+          "standalone": {
+            "description": "True for an epic listed as an initiative because it sits in no initiative.",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "`done` follows the tracker (closed). `parked` is set in Dash, because trackers have no such state.",
+            "enum": ["active", "parked", "done"],
+            "type": "string"
+          },
+          "tasks": {
+            "additionalProperties": false,
+            "description": "The tasks of an epic that stands alone because it sits in no initiative, which is then listed as one. Empty for an initiative.",
+            "properties": {
+              "items": {
+                "description": "Tasks still to do or in progress first, then the finished ones, each in the epic’s order, at most 25. The epic’s URL lists the rest.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "assignees": {
+                      "description": "Handles of the people it is assigned to, none when unassigned.",
+                      "items": { "minLength": 1, "type": "string" },
+                      "type": "array"
+                    },
+                    "id": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "stage": {
+                      "description": "Where the work stands in Dash’s five stages. `wont_do` is work the tracker closed without doing it, so it counts toward no progress.",
+                      "enum": ["todo", "doing", "review", "done", "wont_do"],
+                      "type": "string"
+                    },
+                    "state": { "enum": ["open", "closed"], "type": "string" },
+                    "statusName": {
+                      "description": "The tracker’s own name for the status, such as “In Review”.",
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "title": { "minLength": 1, "type": "string" },
+                    "url": { "format": "uri", "type": "string" }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "url",
+                    "state",
+                    "statusName",
+                    "stage",
+                    "assignees"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "total": {
+                "description": "How many tasks the epic has.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "urls": {
+                "description": "The URL of every task, open or closed, with no cap, so a merge that closes any task can be placed under its epic.",
+                "items": { "format": "uri", "type": "string" },
+                "type": "array"
+              }
+            },
+            "required": ["items", "total", "urls"],
+            "type": "object"
+          },
+          "title": { "minLength": 1, "type": "string" },
+          "url": { "format": "uri", "type": "string" }
+        },
+        "required": [
+          "id",
+          "connectionId",
+          "provider",
+          "title",
+          "url",
+          "status",
+          "priority",
+          "dueDate",
+          "progress",
+          "lastActivityAt",
+          "latestUpdate",
+          "nextTicket",
+          "hints",
+          "epics",
+          "tasks",
+          "standalone"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": ["connections", "initiatives"],
+  "type": "object"
+}

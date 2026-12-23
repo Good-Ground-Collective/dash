@@ -109,11 +109,19 @@ jobs:
       - name: Check iOS fixtures
         run: |
           pnpm turbo run build --filter=@good-ground-collective/agentic-communication-standards
-          DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts
-          if [[ -n $(git status --porcelain -- apps/ios/DashTests/NeedsYou/Fixtures) ]]; then
-            git status --short -- apps/ios/DashTests/NeedsYou/Fixtures
-            git diff -- apps/ios/DashTests/NeedsYou/Fixtures
-            echo "::error title=iOS fixtures are stale::apps/ios/DashTests/NeedsYou/Fixtures does not match the Needs you contracts. Run 'DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts' and commit the result."
+          generators=(
+            src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts
+            src/objectives/__tests__/ios-objectives-fixtures.test.ts
+          )
+          fixtures=(
+            apps/ios/DashTests/NeedsYou/Fixtures
+            apps/ios/DashTests/Objectives/Fixtures
+          )
+          DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run "${generators[@]}"
+          if [[ -n $(git status --porcelain -- "${fixtures[@]}") ]]; then
+            git status --short -- "${fixtures[@]}"
+            git diff -- "${fixtures[@]}"
+            echo "::error title=iOS fixtures are stale::The iOS golden fixtures do not match the Mission Control contracts. Run 'DASH_WRITE_IOS_FIXTURES=1 pnpm --filter @dash/mission-control exec vitest run ${generators[*]}' and commit the result."
             exit 1
           fi
 

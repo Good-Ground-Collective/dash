@@ -25,6 +25,7 @@ export class SweptStubs {
       '/api/needs-you/__stub/scenario?name=asks',
       '/api/agents/__stub/scenario?name=several',
       '/api/benches/__stub/report?name=busy',
+      '/api/claude-tokens/__stub/scenario?name=lent',
     ]) {
       await post(path);
     }
@@ -38,6 +39,12 @@ export class SweptStubs {
         },
       });
     }
+    await post('/api/agent-profiles', {
+      data: {
+        name: 'Night shift reviewer for the synthetic engineering platform',
+        plugins: ['flight-rules@flight-rules'],
+      },
+    });
     await post('/api/auth/__stub/device-tokens', {
       data: {
         devices: [

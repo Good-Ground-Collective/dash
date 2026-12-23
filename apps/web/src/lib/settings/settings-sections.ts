@@ -59,10 +59,12 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
   {
     label: 'Agents',
     sections: [
+      { label: 'Agents', href: '/settings/agents' },
       serviceAccountsSection,
       { label: 'Benches', href: '/settings/benches' },
       { label: 'Tasks', href: '/settings/tasks' },
       { label: 'Session summaries', href: '/settings/summaries' },
+      { label: 'Claude tokens', href: '/settings/claude-tokens' },
     ],
   },
   {

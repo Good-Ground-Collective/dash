@@ -1,5 +1,14 @@
 import config from '@dash/config/eslint';
 
+/**
+ * The golden-fixture generators for the iOS app. Each records what the API routes send, across several source
+ * files, so none is named after a source file.
+ */
+const iosFixtureGenerators = [
+  'src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts',
+  'src/objectives/__tests__/ios-objectives-fixtures.test.ts',
+];
+
 export default [
   ...config,
   {
@@ -16,7 +25,7 @@ export default [
     },
   },
   {
-    files: ['src/agents/contracts/__tests__/ios-needs-you-fixtures.test.ts'],
+    files: iosFixtureGenerators,
     rules: {
       'preflight/test-file-naming': ['error', { matchSource: 'off' }],
     },

@@ -101,6 +101,14 @@ export class ServiceAccountsStub {
     this.benchPairing.reset();
   }
 
+  /** The name of the bench account with this id, or `null` when there is none. */
+  benchName(serviceAccountId: string): string | null {
+    const account = this.accounts.find(
+      (candidate) => candidate.id === serviceAccountId,
+    );
+    return account?.benchId == null ? null : account.name;
+  }
+
   route(props: {
     path: string;
     body: string;

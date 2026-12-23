@@ -30,6 +30,10 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
     (section) => section.getByRole('combobox').first(),
   ],
   [
+    '/settings/agents',
+    (section) => section.getByRole('link', { name: /Night shift reviewer/u }),
+  ],
+  [
     '/settings/service-accounts',
     (section) => section.getByText('on the desk').first(),
   ],
@@ -38,6 +42,10 @@ const settingsContent = new Map<string, (section: Locator) => Locator>([
   [
     '/settings/summaries',
     (section) => section.getByText('One-line summaries are on.'),
+  ],
+  [
+    '/settings/claude-tokens',
+    (section) => section.getByText('Night shift laptop'),
   ],
   [
     '/settings/filtered-mentions',

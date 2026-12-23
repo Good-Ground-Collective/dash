@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { PhoneLayout } from './support/shell/phone-layout.ts';
 import { ShellParts } from './support/shell/shell-parts.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -86,10 +87,12 @@ const settingsSections = [
   { href: '/settings/ticket-links', label: 'Ticket links' },
   { href: '/settings/jira', label: 'Sites' },
   { href: '/settings/status-mapping', label: 'Status mapping' },
+  { href: '/settings/agents', label: 'Agents' },
   { href: '/settings/service-accounts', label: 'Service accounts' },
   { href: '/settings/benches', label: 'Benches' },
   { href: '/settings/tasks', label: 'Tasks' },
   { href: '/settings/summaries', label: 'Session summaries' },
+  { href: '/settings/claude-tokens', label: 'Claude tokens' },
   { href: '/settings/filtered-mentions', label: 'Filtered mentions' },
   {
     href: '/settings/needs-you-diagnostics',
@@ -112,7 +115,10 @@ test('the settings sidebar groups the sections and marks the current one', async
     'Diagnostics',
     'Briefings',
   ]) {
-    await expect(sidebar.getByText(group, { exact: true })).toBeVisible();
+    const heading = sidebar
+      .getByRole('group', { name: group, exact: true })
+      .locator('.group-label');
+    await expect(heading).toBeVisible();
   }
 
   for (const section of settingsSections) {
@@ -175,33 +181,6 @@ test('the account menu marks its most specific entry current on every settings p
 
 const phone = { width: 390, height: 844 } as const;
 const desktop = { width: 1280, height: 720 } as const;
-
-/** Layout checks for the phone-width viewport. */
-class PhoneLayout {
-  /**
-   * Whether something else paints over the middle of the element, or it sits
-   * outside the viewport. An open menu turns off pointer events on the body,
-   * which hit testing honours, so they are switched back on for the probe.
-   */
-  static async isCovered(locator: Locator): Promise<boolean> {
-    return locator.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const inView =
-        box.top >= 0 &&
-        box.left >= 0 &&
-        box.right <= window.innerWidth &&
-        box.bottom <= window.innerHeight;
-      const bodyPointerEvents = document.body.style.pointerEvents;
-      document.body.style.pointerEvents = 'auto';
-      const topmost = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
-      );
-      document.body.style.pointerEvents = bodyPointerEvents;
-      return !inView || topmost === null || !element.contains(topmost);
-    });
-  }
-}
 
 test('main pages fit a phone without scrolling sideways', async () => {
   await page.setViewportSize(phone);

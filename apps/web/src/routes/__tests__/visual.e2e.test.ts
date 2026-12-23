@@ -1,6 +1,7 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import { desktop, phone } from './support/layout/tap-targets.ts';
+import { AgentProfileSeed } from './support/visual/agent-profile-seed.ts';
 import { CiTabCapture } from './support/visual/ci-tab-capture.ts';
 import { ObjectiveDetailCapture } from './support/visual/objective-detail-capture.ts';
 import { ObjectiveMissionCapture } from './support/visual/objective-mission-capture.ts';
@@ -9,6 +10,7 @@ import { QuestionStudioCapture } from './support/visual/question-studio-capture.
 import { sampleAccounts } from './support/visual/sample-accounts.ts';
 import { ReviewQueueCapture } from './support/visual/review-queue-capture.ts';
 import { ScreenShot } from './support/visual/screen-shot.ts';
+import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
@@ -28,7 +30,10 @@ const screens = [
   { name: 'settings-github', path: '/settings/github' },
   { name: 'settings-watched-checks', path: '/settings/watched-checks' },
   { name: 'settings-briefings', path: '/settings/briefings' },
+  { name: 'settings-claude-tokens', path: '/settings/claude-tokens' },
   { name: 'service-accounts', path: '/settings/service-accounts' },
+  { name: 'settings-agents', path: '/settings/agents' },
+  { name: 'settings-agent', path: AgentProfileSeed.PATH },
 ] as const;
 
 test.describe.configure({ mode: 'serial' });
@@ -53,25 +58,21 @@ class Screens {
     }
   }
 
-  /** The Profile and Security pages at phone width, scrolled to the top, then back to the desktop viewport. */
-  static async captureAccountPhone(props: {
-    page: Page;
-    suffix: string;
-    testInfo: TestInfo;
-  }): Promise<void> {
-    const { page, suffix, testInfo } = props;
-
-    await page.setViewportSize(phone);
-    for (const name of ['profile', 'security']) {
-      await page.goto(`/settings/${name}`);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await ScreenShot.attach({
-        page,
-        name: `settings-${name}-390-${suffix}.png`,
-        testInfo,
-      });
+  /** The sample service accounts, then agents that run on the benches among them. */
+  static async seedAccounts(page: Page): Promise<void> {
+    for (const account of sampleAccounts) {
+      await page.request.post(
+        `${missionControl}/api/auth/service-accounts/create`,
+        {
+          data: {
+            ...account,
+            description: `${account.name} on the desk`,
+            scopes: ['heartbeat:write'],
+          },
+        },
+      );
     }
-    await page.setViewportSize(desktop);
+    await AgentProfileSeed.add({ page, missionControl });
   }
 
   /** The watched checks section's edit modal on a desktop, then the section and its modal at phone width. */
@@ -112,14 +113,14 @@ class Screens {
     await page.setViewportSize(desktop);
   }
 
-  /** The watched checks pass, then the Profile and Security pages at phone width. */
+  /** The watched checks pass, then the Profile, Security, Claude tokens and agent pages at phone width. */
   static async capturePhonePasses(props: {
     page: Page;
     suffix: string;
     testInfo: TestInfo;
   }): Promise<void> {
     await Screens.captureWatchedChecks(props);
-    await Screens.captureAccountPhone(props);
+    await SettingsPhoneCapture.capture(props);
   }
 }
 
@@ -182,29 +183,17 @@ for (const theme of themes) {
     test(`${theme} ${mode}: signed-in screens`, async ({ page }, testInfo) => {
       await page.request.post(`${missionControl}/api/auth/__stub/reset`);
       await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
-      for (const account of sampleAccounts) {
-        await page.request.post(
-          `${missionControl}/api/auth/service-accounts/create`,
-          {
-            data: {
-              ...account,
-              description: `${account.name} on the desk`,
-              scopes: ['heartbeat:write'],
-            },
-          },
-        );
+      await Screens.seedAccounts(page);
+      for (const stub of [
+        '/integrations/github/__stub/scenario?name=linked',
+        '/integrations/github/__stub/feed?name=populated',
+        '/objectives/__stub/scenario?name=populated',
+        '/briefing/__stub/scenario?name=ready',
+        '/api/claude-tokens/__stub/scenario?name=lent',
+        `/api/claude-tokens/__stub/scenario?name=readings&agentProfileId=${AgentProfileSeed.ID}&pinned=bb80`,
+      ]) {
+        await page.request.post(`${missionControl}${stub}`);
       }
-      for (const stub of ['scenario?name=linked', 'feed?name=populated']) {
-        await page.request.post(
-          `${missionControl}/integrations/github/__stub/${stub}`,
-        );
-      }
-      await page.request.post(
-        `${missionControl}/objectives/__stub/scenario?name=populated`,
-      );
-      await page.request.post(
-        `${missionControl}/briefing/__stub/scenario?name=ready`,
-      );
       await page.request.post(`${missionControl}/api/auth/appearance/update`, {
         data: { theme, mode },
       });
