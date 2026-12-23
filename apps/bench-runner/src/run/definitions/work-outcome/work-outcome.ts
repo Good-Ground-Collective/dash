@@ -2,6 +2,13 @@ import type { ArtifactLine } from '#src/protocol/contracts/artifact-line.schema.
 import type { AbortReason } from '#src/run/definitions/abort-reason/abort-reason.ts';
 import type { SdkResultSummary } from '#src/run/definitions/sdk-result-summary/sdk-result-summary.ts';
 
+/** A run that ended on an error the runner saw, with the code the `result` line reports. */
+export interface FailedWork {
+  kind: 'failed';
+  errors: string[];
+  failureCode: string;
+}
+
 /** How the version check, the query and the publishing of the answer ended, before it is turned into a `result` line. */
 export type WorkOutcome =
   | {
@@ -9,7 +16,7 @@ export type WorkOutcome =
       summary: SdkResultSummary | null;
       artifact: ArtifactLine | null;
     }
-  | { kind: 'failed'; errors: string[]; failureCode: string }
+  | FailedWork
   | { kind: 'aborted'; reason: AbortReason };
 
 /**

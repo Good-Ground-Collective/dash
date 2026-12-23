@@ -65,6 +65,11 @@
 			path = Cancellation;
 			sourceTree = "<group>";
 		};
+		A1000000000000000000001D /* ArtifactOrigins */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ArtifactOrigins;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000013 /* Dash */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Dash;
@@ -123,6 +128,7 @@
 		A10000000000000000000050 = {
 			isa = PBXGroup;
 			children = (
+				A1000000000000000000001D /* ArtifactOrigins */,
 				A1000000000000000000001C /* Cancellation */,
 				A10000000000000000000013 /* Dash */,
 				A10000000000000000000014 /* DashTests */,
@@ -172,6 +178,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000013 /* Dash */,
+				A1000000000000000000001D /* ArtifactOrigins */,
 				A1000000000000000000001C /* Cancellation */,
 				A1000000000000000000001D /* QuestionOptions */,
 				A10000000000000000000019 /* Thumbnails */,
@@ -216,6 +223,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000018 /* NotificationService */,
+				A1000000000000000000001D /* ArtifactOrigins */,
 				A1000000000000000000001C /* Cancellation */,
 				A1000000000000000000001D /* QuestionOptions */,
 				A10000000000000000000019 /* Thumbnails */,
