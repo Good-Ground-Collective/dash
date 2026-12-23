@@ -1,0 +1,57 @@
+import { generateKeyPairSync } from 'node:crypto';
+
+import type {
+  AgentGithubAppCredentials,
+  GithubAppCheck,
+  GithubAppMinter,
+  GithubAppMinting,
+} from '#src/agent-profiles/contracts/github-app-minting.ts';
+
+/** GitHub as agents' Apps see it. It vouches for every App and mints numbered tokens unless told otherwise. */
+export class StubGithubAppMinting implements GithubAppMinting {
+  readonly verified: AgentGithubAppCredentials[] = [];
+  readonly built: AgentGithubAppCredentials[] = [];
+  /** What the next checks answer. Null vouches for the App. */
+  check: GithubAppCheck | null = null;
+  /** Rejects every check and mint with this while set. */
+  failure: Error | null = null;
+  private minted = 0;
+
+  async verify(app: AgentGithubAppCredentials): Promise<GithubAppCheck> {
+    this.verified.push(app);
+    if (this.failure !== null) {
+      throw this.failure;
+    }
+    return this.check ?? { ok: true, botLogin: `${app.slug}[bot]` };
+  }
+
+  minterFor(app: AgentGithubAppCredentials): GithubAppMinter {
+    this.built.push(app);
+    return {
+      mint: async () => {
+        if (this.failure !== null) {
+          throw this.failure;
+        }
+        this.minted += 1;
+        return {
+          token: `ghs_${this.minted}`,
+          expiresAt: '2030-01-01T01:00:00Z',
+        };
+      },
+    };
+  }
+
+  /** A throwaway PKCS#1 RSA key. */
+  static privateKey(): string {
+    return generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    }).privateKey;
+  }
+
+  /** An error carrying GitHub's HTTP status, as `@octokit/request` rejects. */
+  static answering(status: number): Error {
+    return Object.assign(new Error(`GitHub answered ${status}`), { status });
+  }
+}

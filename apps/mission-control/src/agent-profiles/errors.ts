@@ -1,3 +1,8 @@
+import type {
+  GithubAppPermissionNeed,
+  GithubAppRejection,
+} from '#src/agent-profiles/contracts/github-app-minting.ts';
+
 /** The profile is unknown, or the signed-in person doesn't own it. Fastify answers with `statusCode` and `code`. */
 export class AgentProfileNotFoundError extends Error {
   override name = 'AgentProfileNotFoundError';
@@ -48,5 +53,80 @@ export class AgentProfileStoreWriteError extends Error {
 
   constructor() {
     super('Storing the agent profile returned no row.');
+  }
+}
+
+/** GitHub's answers show the App is unfit, so nothing was stored. Fastify answers with `statusCode` and `code`. */
+export class GithubAppRejectedError extends Error {
+  override name = 'GithubAppRejectedError';
+  readonly statusCode = 422;
+  readonly code = 'GITHUB_APP_REJECTED';
+  readonly reason: GithubAppRejection;
+  readonly missing: readonly GithubAppPermissionNeed[];
+
+  constructor(props: {
+    reason: GithubAppRejection;
+    missing: readonly GithubAppPermissionNeed[];
+  }) {
+    super(
+      {
+        key_mismatch: 'The private key does not belong to this App and slug.',
+        installation_not_found: 'The App has no installation with this id.',
+        suspended: 'The installation is suspended.',
+        missing_permissions: 'The installation lacks permissions agents need.',
+      }[props.reason],
+    );
+    this.reason = props.reason;
+    this.missing = props.missing;
+  }
+}
+
+/** GitHub could not be asked about an App. Fastify answers with `statusCode` and `code`. */
+export class GithubUnreachableError extends Error {
+  override name = 'GithubUnreachableError';
+  readonly statusCode = 502;
+  readonly code = 'GITHUB_UNREACHABLE';
+
+  constructor(props: { cause: unknown }) {
+    super('GitHub could not check the App. Try again.', {
+      cause: props.cause,
+    });
+  }
+}
+
+/** Agent identities are off because the secret that seals App keys is unset. Fastify answers with `statusCode` and `code`. */
+export class AgentIdentityUnavailableError extends Error {
+  override name = 'AgentIdentityUnavailableError';
+  readonly statusCode = 503;
+  readonly code = 'AGENT_IDENTITY_UNAVAILABLE';
+
+  constructor() {
+    super('Agent identities are turned off on this server.');
+  }
+}
+
+/** The agent has no GitHub App whose key still opens, so its owner connects one. Fastify answers with `statusCode` and `code`. */
+export class AgentGithubAppNotConnectedError extends Error {
+  override name = 'AgentGithubAppNotConnectedError';
+  readonly statusCode = 404;
+  readonly code = 'AGENT_GITHUB_APP_NOT_CONNECTED';
+
+  constructor(props: { agentProfileId: string }) {
+    super(
+      `Agent profile “${props.agentProfileId}” has no usable GitHub App connected.`,
+    );
+  }
+}
+
+/** GitHub refused to mint a token for the agent's App. Fastify answers with `statusCode` and `code`. */
+export class AgentGithubAppRefusedError extends Error {
+  override name = 'AgentGithubAppRefusedError';
+  readonly statusCode = 409;
+  readonly code = 'AGENT_GITHUB_APP_REFUSED';
+
+  constructor(props: { agentProfileId: string; reason: string }) {
+    super(
+      `The GitHub App of agent profile “${props.agentProfileId}” is broken. ${props.reason}`,
+    );
   }
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import type { AgentsModule } from '#src/agents/module.ts';
 import type { AuthModule } from '#src/auth/module.ts';
@@ -7,6 +8,7 @@ import type { BenchesModule } from '#src/benches/module.ts';
 import type { BriefingModule } from '#src/briefing/module.ts';
 import type { ConnectionsModule } from '#src/connections/module.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import { AgentSecretCiphers } from '#src/connections/services/agent-secret-ciphers/agent-secret-ciphers.ts';
 import type { GithubFeedModule } from '#src/github-feed/module.ts';
 import { HealthModule } from '#src/health/module.ts';
 import { JiraDueRetirement } from '#src/jira-due/services/jira-due-retirement/jira-due-retirement.ts';
@@ -45,6 +47,7 @@ const missionControlModulesPropsSchema = z.object({
   liveEvents: z.custom<LiveEvents>(),
   servicePrincipals: z.custom<ServicePrincipalRepository>(),
   connectionRepository: z.custom<ConnectionRepository>(),
+  githubAppMinting: z.custom<GithubAppMinting>(),
   auth: z.custom<AuthModule>(),
   agents: z.custom<AgentsModule>(),
   benches: z.custom<BenchesModule>(),
@@ -126,6 +129,8 @@ export class MissionControlModules {
         auth,
         liveEvents,
         servicePrincipals: props.servicePrincipals,
+        appKeys: new AgentSecretCiphers({ secrets: config }).appKeys,
+        minting: props.githubAppMinting,
       }),
       props.tasks,
     ];

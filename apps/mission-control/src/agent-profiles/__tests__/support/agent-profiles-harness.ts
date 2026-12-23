@@ -1,14 +1,18 @@
 import { z } from 'zod';
 
 import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { InMemoryAgentGithubApps } from '#src/agent-profiles/__tests__/support/in-memory-agent-github-apps.ts';
 import { InMemoryAgentProfileBenches } from '#src/agent-profiles/__tests__/support/in-memory-agent-profile-benches.ts';
 import { InMemoryAgentProfiles } from '#src/agent-profiles/__tests__/support/in-memory-agent-profiles.ts';
+import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub-github-app-minting.ts';
 import { agentProfileViewSchema } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import { AgentProfilesModule } from '#src/agent-profiles/module.ts';
+import type { AgentInstallationTokens } from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
 import {
   harnessWebOrigin,
   ServiceAccountHarness,
 } from '#src/auth/__tests__/support/service-account-harness.ts';
+import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -20,6 +24,8 @@ const agentProfilesHarnessPropsSchema = z.object({
   published: z.custom<LiveEvent[]>((value) => Array.isArray(value)),
   cookie: z.string().min(1),
   otherCookie: z.string().min(1),
+  github: z.instanceof(StubGithubAppMinting),
+  installationTokens: z.custom<AgentInstallationTokens>(),
 });
 
 /** Mission Control with auth and the agent profiles module over in-memory records, a signed-in owner (Ada), a second person (Grace), and the live events published. */
@@ -27,6 +33,8 @@ export class AgentProfilesHarness {
   readonly accounts: ServiceAccountHarness;
   readonly published: LiveEvent[];
   readonly otherCookie: string;
+  readonly github: StubGithubAppMinting;
+  readonly installationTokens: AgentInstallationTokens;
   private readonly app: ZodFastifyInstance;
   private readonly cookie: string;
 
@@ -37,6 +45,8 @@ export class AgentProfilesHarness {
     this.published = parsed.published;
     this.cookie = parsed.cookie;
     this.otherCookie = parsed.otherCookie;
+    this.github = parsed.github;
+    this.installationTokens = parsed.installationTokens;
   }
 
   ownerId(): string {
@@ -45,7 +55,7 @@ export class AgentProfilesHarness {
 
   /** Asks as the owner unless `cookie` says otherwise; a `null` cookie asks with no session. The body is `null` when there was none. */
   async request(props: {
-    method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     url: string;
     payload?: object | undefined;
     cookie?: string | null | undefined;
@@ -118,32 +128,42 @@ export class AgentProfilesHarness {
     ] as const;
   }
 
-  static async start(): Promise<AgentProfilesHarness> {
+  /** Agent identities are turned off with `identities: false`, as when the app key secret is unset. */
+  static async start(
+    props: { identities?: boolean } = {},
+  ): Promise<AgentProfilesHarness> {
     const accounts = new ServiceAccountHarness();
     const published: LiveEvent[] = [];
     const liveEvents = new InProcessLiveEvents();
     liveEvents.subscribe((event) => published.push(event));
 
     const profiles = new InMemoryAgentProfiles();
+    const github = new StubGithubAppMinting();
+    const module = new AgentProfilesModule({
+      profiles,
+      assignments: new InMemoryAgentProfileBenches({
+        profiles,
+        principals: accounts.repository,
+      }),
+      principals: accounts.repository,
+      identity: accounts.auth.identity,
+      liveEvents,
+      githubApps: new InMemoryAgentGithubApps(),
+      appKeys:
+        props.identities === false
+          ? null
+          : new AesGcmTokenCipher({
+              secret: 'test-app-key-secret-of-32-characters',
+            }),
+      minting: github,
+    });
     const app = await new HttpServer({
       config: {
         corsOrigins: [harnessWebOrigin],
         environment: 'test',
         logLevel: 'silent',
       },
-      modules: [
-        accounts.auth,
-        new AgentProfilesModule({
-          profiles,
-          assignments: new InMemoryAgentProfileBenches({
-            profiles,
-            principals: accounts.repository,
-          }),
-          principals: accounts.repository,
-          identity: accounts.auth.identity,
-          liveEvents,
-        }),
-      ],
+      modules: [accounts.auth, module],
     }).build();
     return new AgentProfilesHarness({
       accounts,
@@ -151,6 +171,8 @@ export class AgentProfilesHarness {
       published,
       cookie: await accounts.signIn(),
       otherCookie: await accounts.signIn({ email: 'grace@example.com' }),
+      github,
+      installationTokens: module.installationTokens,
     });
   }
 }
