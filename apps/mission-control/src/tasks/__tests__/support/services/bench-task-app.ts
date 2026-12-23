@@ -1,4 +1,4 @@
-import type { AgentRunCredentialsWorld } from '#src/agent-profiles/__tests__/support/run-credentials/agent-run-credentials-world.ts';
+import type { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import {
   harnessWebOrigin,
@@ -26,7 +26,7 @@ export interface BenchTaskAppParts {
   accounts: ServiceAccountHarness;
   world: InMemoryTaskWorld;
   images: InMemoryTaskImageServices;
-  agentRuns: AgentRunCredentialsWorld;
+  agentRuns: AgentRunCredentialIssuerWorld;
   records: InMemoryBenchRecords;
   published: LiveEvent[];
   questions: RecordedSessionQuestions;

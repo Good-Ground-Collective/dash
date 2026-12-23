@@ -118,14 +118,17 @@ export class GithubAppRejectedError extends Error {
   }
 }
 
-/** GitHub could not be asked about an App. Fastify answers with `statusCode` and `code`. */
+/**
+ * GitHub failed to answer while an App was being verified or its installation token minted.
+ * Fastify answers with `statusCode` and `code`.
+ */
 export class GithubUnreachableError extends Error {
   override name = 'GithubUnreachableError';
   readonly statusCode = 502;
   readonly code = 'GITHUB_UNREACHABLE';
 
   constructor(props: { cause: unknown }) {
-    super('GitHub could not check the App. Try again.', {
+    super('GitHub could not be reached. Try again.', {
       cause: props.cause,
     });
   }

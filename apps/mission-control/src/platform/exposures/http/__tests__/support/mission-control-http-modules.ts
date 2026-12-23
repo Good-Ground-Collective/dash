@@ -247,7 +247,7 @@ export class MissionControlHttpModules {
         agents: this.agentProfiles.lookup,
         tokenSelection: this.agentProfiles.tokenSelection,
         tokenRunReports: this.agentProfiles.tokenRunReports,
-        runCredentials: this.agentProfiles.runCredentials,
+        runCredentialIssuer: this.agentProfiles.runCredentialIssuer,
       }),
     });
   }

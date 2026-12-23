@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { AgentRunCredentialsWorld } from '#src/agent-profiles/__tests__/support/run-credentials/agent-run-credentials-world.ts';
+import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
@@ -12,7 +12,7 @@ import { BenchTaskChatRoutes } from '#src/tasks/exposures/bench-task-routes/benc
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { BenchTaskImageRoutes } from '#src/tasks/images/exposures/bench-task-image-routes/bench-task-image-routes.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
-import { FencedRunCredentials } from '#src/tasks/services/run-credentials/run-credentials.ts';
+import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const benchTaskRoutesWiringPropsSchema = z.object({
@@ -30,7 +30,7 @@ export class BenchTaskRoutesWiring {
   readonly imageRoutes: BenchTaskImageRoutes;
   readonly credentialRoutes: BenchTaskCredentialRoutes;
   /** The agents whose runs the credential route serves. */
-  readonly agentRuns: AgentRunCredentialsWorld;
+  readonly agentRuns: AgentRunCredentialIssuerWorld;
   /** The image services the routes read from, and the store that keeps the bytes. */
   readonly images: InMemoryTaskImageServices;
 
@@ -68,14 +68,14 @@ export class BenchTaskRoutesWiring {
       authentication,
       images: this.images.bench,
     });
-    this.agentRuns = new AgentRunCredentialsWorld({
+    this.agentRuns = new AgentRunCredentialIssuerWorld({
       claudeTokens: world.claudeTokens,
     });
     this.credentialRoutes = new BenchTaskCredentialRoutes({
       authentication,
-      credentials: new FencedRunCredentials({
+      release: new FencedRunCredentialRelease({
         tasks: world.tasks,
-        agents: this.agentRuns.credentials,
+        issuer: this.agentRuns.issuer,
       }),
     });
   }

@@ -9,11 +9,11 @@ import {
   benchTaskRunCredentialsSchema,
 } from '#src/tasks/contracts/bench-task-routes.ts';
 import { AuthorizedBench } from '#src/tasks/exposures/bench-task-routes/authorized-bench.ts';
-import type { RunCredentials } from '#src/tasks/services/run-credentials/run-credentials.ts';
+import type { RunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 
 const benchTaskCredentialRoutesPropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
-  credentials: z.custom<RunCredentials>(),
+  release: z.custom<RunCredentialRelease>(),
 });
 
 /**
@@ -24,12 +24,12 @@ const benchTaskCredentialRoutesPropsSchema = z.object({
  */
 export class BenchTaskCredentialRoutes {
   private readonly authentication: AgentAuthentication;
-  private readonly credentials: RunCredentials;
+  private readonly release: RunCredentialRelease;
 
   constructor(props: z.input<typeof benchTaskCredentialRoutesPropsSchema>) {
     const parsed = benchTaskCredentialRoutesPropsSchema.parse(props);
     this.authentication = parsed.authentication;
-    this.credentials = parsed.credentials;
+    this.release = parsed.release;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -47,7 +47,7 @@ export class BenchTaskCredentialRoutes {
         },
       },
       async (request, reply) => {
-        const credential = await this.credentials.issue({
+        const credential = await this.release.issue({
           benchId: AuthorizedBench.idOf({
             authentication: this.authentication,
             request,

@@ -18,7 +18,7 @@ import type {
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 
-const storedAgentRunCredentialsPropsSchema = z.object({
+const storedAgentRunCredentialIssuerPropsSchema = z.object({
   profiles: z.custom<Pick<AgentProfileRepository, 'get'>>(),
   githubApps: z.custom<Pick<AgentGithubAppRepository, 'find'>>(),
   installationTokens: z.custom<AgentInstallationTokens>(),
@@ -43,12 +43,15 @@ export interface AgentRunCredential {
   plugins: string[];
 }
 
-export interface AgentRunCredentials {
+export interface AgentRunCredentialIssuer {
   /**
    * The credentials of a run claimed at `claimedAt` that draws on `claudeTokenId`. Throws
+   * `AgentProfileNotFoundError` when the agent profile is gone. Throws
    * `RunClaudeTokenUnavailableError` when that token is gone, broken or no longer opens, marking it
    * broken in the last case. Throws `AgentIdentityBrokenError` when the agent's GitHub identity is
    * broken or GitHub refuses it, and `GithubUnreachableError` when GitHub fails any other way.
+   * Lets `AgentIdentityUnavailableError` through for an agent with an unbroken App while agent
+   * identities are turned off.
    */
   issue(props: {
     ownerUserId: string;
@@ -59,7 +62,7 @@ export interface AgentRunCredentials {
 }
 
 /** Gathers a run's credentials from the agent's stored profile, GitHub App and Claude token. */
-export class StoredAgentRunCredentials implements AgentRunCredentials {
+export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer {
   private readonly profiles: Pick<AgentProfileRepository, 'get'>;
   private readonly githubApps: Pick<AgentGithubAppRepository, 'find'>;
   private readonly installationTokens: AgentInstallationTokens;
@@ -67,8 +70,10 @@ export class StoredAgentRunCredentials implements AgentRunCredentials {
   private readonly claudeTokens: Pick<ClaudeTokenVault, 'open'>;
   private readonly tokenRunReports: Pick<ClaudeTokenRunReports, 'markBroken'>;
 
-  constructor(props: z.input<typeof storedAgentRunCredentialsPropsSchema>) {
-    const parsed = storedAgentRunCredentialsPropsSchema.parse(props);
+  constructor(
+    props: z.input<typeof storedAgentRunCredentialIssuerPropsSchema>,
+  ) {
+    const parsed = storedAgentRunCredentialIssuerPropsSchema.parse(props);
     this.profiles = parsed.profiles;
     this.githubApps = parsed.githubApps;
     this.installationTokens = parsed.installationTokens;

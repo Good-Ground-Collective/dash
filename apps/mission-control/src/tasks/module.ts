@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ClaudeTokenRunReports } from '#src/agent-profiles/services/claude-token-run-reports/claude-token-run-reports.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
-import type { AgentRunCredentials } from '#src/agent-profiles/services/agent-run-credentials/agent-run-credentials.ts';
+import type { AgentRunCredentialIssuer } from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import type { ObjectStore } from '#src/artifacts/services/object-store/object-store.ts';
 import type { SessionQuestions } from '#src/agents/services/session-questions/session-questions.ts';
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
@@ -38,9 +38,9 @@ import {
   SelectionClaudeTokenWaits,
 } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import {
-  FencedRunCredentials,
-  type RunCredentials,
-} from '#src/tasks/services/run-credentials/run-credentials.ts';
+  FencedRunCredentialRelease,
+  type RunCredentialRelease,
+} from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { OwnedTaskChats } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
@@ -87,7 +87,7 @@ const tasksModulePropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
   settings: z.custom<OwnedTaskSettings>(),
   benchQueue: z.custom<BenchTaskQueue>(),
-  benchCredentials: z.custom<RunCredentials>(),
+  runCredentialRelease: z.custom<RunCredentialRelease>(),
   sweep: z.custom<TaskSweep>(),
   changes: z.custom<TaskChanges>(),
   threads: z.custom<OwnedTaskThreads>(),
@@ -150,8 +150,8 @@ export class TasksModule implements HttpModule, WorkflowModule {
    * benches are read from their service accounts and call with keys `auth` checks, owners are known
    * by `auth`'s identity, `liveEvents` carries task changes to the web client, `agents` reads the
    * agent a task runs as, `tokenSelection` picks the Claude token its run draws on,
-   * `runCredentials` hands the bench holding a run what it works with, `tokenRunReports` takes what
-   * the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and
+   * `runCredentialIssuer` hands the bench holding a run what it works with, `tokenRunReports` takes
+   * what the run reports about it, `sessionQuestions` closes the prompts of a task that ended, and
    * images are kept in `store`, which is null while artifact storage is not configured.
    */
   static on(props: {
@@ -163,7 +163,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     agents: AgentProfileLookup;
     tokenSelection: ClaudeTokenSelection;
     tokenRunReports: ClaudeTokenRunReports;
-    runCredentials: AgentRunCredentials;
+    runCredentialIssuer: AgentRunCredentialIssuer;
   }): TasksModule {
     const { database, sessionQuestions, agents } = props;
     const { threads, tasks, settings, benchSettings } =
@@ -255,7 +255,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
     principals: DrizzleServicePrincipalRepository;
     tokenSelection: ClaudeTokenSelection;
     tokenRunReports: ClaudeTokenRunReports;
-    runCredentials: AgentRunCredentials;
+    runCredentialIssuer: AgentRunCredentialIssuer;
   }) {
     const { tasks, announcements, chat } = props;
     const tokenWaits = new SelectionClaudeTokenWaits({
@@ -265,9 +265,9 @@ export class TasksModule implements HttpModule, WorkflowModule {
       tokenWaits,
       capabilities: chat.capabilities,
       benchChat: chat.benchChat,
-      benchCredentials: new FencedRunCredentials({
+      runCredentialRelease: new FencedRunCredentialRelease({
         tasks,
-        agents: props.runCredentials,
+        issuer: props.runCredentialIssuer,
       }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,

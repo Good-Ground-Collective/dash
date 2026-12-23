@@ -13,7 +13,7 @@ import {
 import { RecordedSessionQuestions } from '#src/agents/services/session-questions/__tests__/support/recorded-session-questions.ts';
 import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { AgentRunCredentialsWorld } from '#src/agent-profiles/__tests__/support/run-credentials/agent-run-credentials-world.ts';
+import { AgentRunCredentialIssuerWorld } from '#src/agent-profiles/__tests__/support/run-credential-issuer/agent-run-credential-issuer-world.ts';
 import { ClaimedAgentRun } from '#src/tasks/__tests__/support/claude-tokens/claimed-agent-run.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
@@ -63,7 +63,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
       agents: { forOwner: async () => null, namesFor: async () => new Map() },
       tokenSelection: store.claudeTokens.selection,
       tokenRunReports: store.claudeTokens.runReports,
-      runCredentials: new AgentRunCredentialsWorld().credentials,
+      runCredentialIssuer: new AgentRunCredentialIssuerWorld().issuer,
     });
     const claimed = await TaskQueueing.claimed(store, { now: new Date() });
     const ended = { ...claimed, sessionId: 'session-1' };

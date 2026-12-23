@@ -8,9 +8,9 @@ import { AgentProfileRoutes } from '#src/agent-profiles/exposures/agent-profile-
 import { AgentTokenLoanRoutes } from '#src/agent-profiles/exposures/agent-token-loan-routes/agent-token-loan-routes.ts';
 import { ClaudeTokenRoutes } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-routes.ts';
 import {
-  type AgentRunCredentials,
-  StoredAgentRunCredentials,
-} from '#src/agent-profiles/services/agent-run-credentials/agent-run-credentials.ts';
+  type AgentRunCredentialIssuer,
+  StoredAgentRunCredentialIssuer,
+} from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import {
   type ClaudeTokenRunReports,
   StoredClaudeTokenRunReports,
@@ -109,7 +109,7 @@ export class AgentProfilesModule implements HttpModule {
    * Not served over HTTP here: a run's secrets, persona and plugins, which tasks release to the
    * bench that holds it.
    */
-  readonly runCredentials: AgentRunCredentials;
+  readonly runCredentialIssuer: AgentRunCredentialIssuer;
 
   constructor(input: z.input<typeof agentProfilesModulePropsSchema>) {
     const props = agentProfilesModulePropsSchema.parse(input);
@@ -144,7 +144,7 @@ export class AgentProfilesModule implements HttpModule {
       tokens: props.tokens,
       updates: claudeTokenUpdates,
     });
-    this.runCredentials = new StoredAgentRunCredentials({
+    this.runCredentialIssuer = new StoredAgentRunCredentialIssuer({
       profiles: props.profiles,
       githubApps: props.githubApps,
       installationTokens: this.installationTokens,

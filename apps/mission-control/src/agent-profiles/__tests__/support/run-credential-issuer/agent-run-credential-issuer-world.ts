@@ -11,12 +11,12 @@ import { StubGithubAppMinting } from '#src/agent-profiles/__tests__/support/stub
 import type { SealedAgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
 import { CachedAgentInstallationTokens } from '#src/agent-profiles/services/agent-installation-tokens/agent-installation-tokens.ts';
 import {
-  type AgentRunCredentials,
-  StoredAgentRunCredentials,
-} from '#src/agent-profiles/services/agent-run-credentials/agent-run-credentials.ts';
+  type AgentRunCredentialIssuer,
+  StoredAgentRunCredentialIssuer,
+} from '#src/agent-profiles/services/agent-run-credential-issuer/agent-run-credential-issuer.ts';
 import { SealedClaudeTokenVault } from '#src/agent-profiles/services/claude-token-vault/claude-token-vault.ts';
 
-const agentRunCredentialsWorldPropsSchema = z.object({
+const agentRunCredentialIssuerWorldPropsSchema = z.object({
   claudeTokens: z
     .custom<LentClaudeTokenWorld>()
     .default(
@@ -29,30 +29,40 @@ const agentRunCredentialsWorldPropsSchema = z.object({
  * Run credentials over in-memory agents, their sealed App keys and lent Claude tokens, and a
  * stubbed GitHub.
  */
-export class AgentRunCredentialsWorld {
+export class AgentRunCredentialIssuerWorld {
   readonly claudeTokens: LentClaudeTokenWorld;
   readonly profiles = new InMemoryAgentProfiles();
   readonly apps = new InMemoryAgentGithubApps();
   readonly appKeys: SealedAgentAppKeyVault = SealedAgentApps.vault(this.apps);
   readonly github = new StubGithubAppMinting();
   readonly privateKey = StubGithubAppMinting.privateKey();
-  readonly credentials: AgentRunCredentials;
+  readonly issuer: AgentRunCredentialIssuer;
 
-  constructor(props: z.input<typeof agentRunCredentialsWorldPropsSchema> = {}) {
+  constructor(
+    props: z.input<typeof agentRunCredentialIssuerWorldPropsSchema> = {},
+  ) {
     this.claudeTokens =
-      agentRunCredentialsWorldPropsSchema.parse(props).claudeTokens;
-    this.credentials = this.credentialsWith(ClaudeTokenFixtures.cipher());
+      agentRunCredentialIssuerWorldPropsSchema.parse(props).claudeTokens;
+    this.issuer = this.issuerWith();
   }
 
-  /** The same records as read by a server with `cipher` for Claude tokens. */
-  credentialsWith(
-    cipher: ReturnType<typeof ClaudeTokenFixtures.cipher> | null,
-  ): AgentRunCredentials {
-    return new StoredAgentRunCredentials({
+  /**
+   * The same records as read by a server with `cipher` for Claude tokens and `appKeys` for App
+   * keys, each null when its secret is unset.
+   */
+  issuerWith(
+    props: {
+      cipher?: ReturnType<typeof ClaudeTokenFixtures.cipher> | null;
+      appKeys?: SealedAgentAppKeyVault | null;
+    } = {},
+  ): AgentRunCredentialIssuer {
+    const { cipher = ClaudeTokenFixtures.cipher(), appKeys = this.appKeys } =
+      props;
+    return new StoredAgentRunCredentialIssuer({
       profiles: this.profiles,
       githubApps: this.apps,
       installationTokens: new CachedAgentInstallationTokens({
-        vault: this.appKeys,
+        vault: appKeys,
         apps: this.apps,
         minting: this.github,
       }),
@@ -66,7 +76,9 @@ export class AgentRunCredentialsWorld {
   }
 
   /** A run of a new agent's, claimed now, on a token lent to it. */
-  async claimedRun(changes: Parameters<AgentRunCredentialsWorld['agent']>[0]) {
+  async claimedRun(
+    changes: Parameters<AgentRunCredentialIssuerWorld['agent']>[0],
+  ) {
     const agentProfileId = await this.agent(changes);
     const claudeTokenId = await this.claudeTokens.lend({
       agentId: agentProfileId,

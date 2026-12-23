@@ -5,7 +5,7 @@ import {
   BenchTasksHarness,
   type PairedBench,
 } from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
-import { CredentialRuns } from '#src/tasks/__tests__/support/run-credentials/credential-runs.ts';
+import { CredentialRuns } from '#src/tasks/__tests__/support/run-credential-release/credential-runs.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 
 let harness: BenchTasksHarness;
@@ -160,7 +160,10 @@ describe('POST …/run-credentials refusals', () => {
     const retried = await runs.fetch(run);
 
     expect(limited.statusCode).toBe(502);
-    expect(limited.body).toMatchObject({ code: 'GITHUB_UNREACHABLE' });
+    expect(limited.body).toMatchObject({
+      code: 'GITHUB_UNREACHABLE',
+      message: 'GitHub could not be reached. Try again.',
+    });
     expect(retried.statusCode).toBe(200);
   });
 
