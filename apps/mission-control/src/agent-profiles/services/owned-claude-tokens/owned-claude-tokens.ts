@@ -6,10 +6,7 @@ import type {
   ClaudeTokenLoanRepository,
   LentProfile,
 } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loan-repository.ts';
-import type {
-  ClaudeTokenKey,
-  ClaudeTokenRepository,
-} from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
+import type { ClaudeTokenKey } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import type { ClaudeTokenUpdates } from '#src/agent-profiles/services/claude-token-updates/claude-token-updates.ts';
 import type {
   ClaudeTokenVault,
@@ -18,7 +15,6 @@ import type {
 
 const storedOwnedClaudeTokensPropsSchema = z.object({
   vault: z.custom<ClaudeTokenVault>(),
-  tokens: z.custom<Pick<ClaudeTokenRepository, 'rename'>>(),
   loans: z.custom<Pick<ClaudeTokenLoanRepository, 'listFor'>>(),
   updates: z.custom<ClaudeTokenUpdates>(),
 });
@@ -36,7 +32,7 @@ export interface OwnedClaudeTokens {
     props: NewClaudeToken & { ownerUserId: string },
   ): Promise<OwnedClaudeToken>;
   rename(props: ClaudeTokenKey & { label: string }): Promise<OwnedClaudeToken>;
-  addAgain(
+  replaceValue(
     props: ClaudeTokenKey & { token: string },
   ): Promise<OwnedClaudeToken>;
   remove(key: ClaudeTokenKey): Promise<void>;
@@ -44,14 +40,12 @@ export interface OwnedClaudeTokens {
 
 export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
   private readonly vault: ClaudeTokenVault;
-  private readonly tokens: Pick<ClaudeTokenRepository, 'rename'>;
   private readonly loans: Pick<ClaudeTokenLoanRepository, 'listFor'>;
   private readonly updates: ClaudeTokenUpdates;
 
   constructor(props: z.input<typeof storedOwnedClaudeTokensPropsSchema>) {
     const parsed = storedOwnedClaudeTokensPropsSchema.parse(props);
     this.vault = parsed.vault;
-    this.tokens = parsed.tokens;
     this.loans = parsed.loans;
     this.updates = parsed.updates;
   }
@@ -78,17 +72,16 @@ export class StoredOwnedClaudeTokens implements OwnedClaudeTokens {
     props: ClaudeTokenKey & { label: string },
   ): Promise<OwnedClaudeToken> {
     this.vault.requireSecret();
-    await this.tokens.rename(props);
     return this.announced(
-      await this.withLoans(props, await this.vault.describe(props)),
+      await this.withLoans(props, await this.vault.rename(props)),
     );
   }
 
-  async addAgain(
+  async replaceValue(
     props: ClaudeTokenKey & { token: string },
   ): Promise<OwnedClaudeToken> {
     return this.announced(
-      await this.withLoans(props, await this.vault.holdAgain(props)),
+      await this.withLoans(props, await this.vault.replaceValue(props)),
     );
   }
 

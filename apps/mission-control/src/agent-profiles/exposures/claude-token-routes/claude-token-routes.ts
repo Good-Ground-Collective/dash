@@ -105,7 +105,7 @@ export class ClaudeTokenRoutes {
       },
       async (request) =>
         ClaudeTokenViews.of(
-          await this.tokens.addAgain({
+          await this.tokens.replaceValue({
             ownerUserId: await this.owner.of(request),
             id: request.params.id,
             token: request.body.token,

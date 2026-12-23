@@ -58,17 +58,49 @@ describe('adding a Claude token', () => {
     expect(bodies).not.toContain(fakeClaudeTokens.second);
     expect(bodies).not.toContain('sealed');
   });
+});
 
-  it.each(['', '  ', 'sk-ant-oat01 test', 'sk-ant-oat01-test\n'])(
-    'refuses the value %j without repeating it',
-    async (token) => {
-      const refused = await requests.add({ token });
+describe('refusing a Claude token value', () => {
+  let harness: AgentProfilesHarness;
+  let requests: ClaudeTokenRequests;
+  beforeEach(async () => {
+    harness = await AgentProfilesHarness.start();
+    requests = new ClaudeTokenRequests({ harness });
+  });
+  afterEach(async () => {
+    await harness.stop();
+  });
 
-      expect(refused.statusCode).toBe(400);
-      expect(JSON.stringify(refused.body)).not.toContain('sk-ant');
-      expect(await requests.listed()).toEqual([]);
-    },
-  );
+  it.each([
+    '',
+    ' '.repeat(24),
+    'sk-ant-abcd',
+    'sk-ant-oat01 test-value-with-a-space',
+    'sk-ant-oat01-test-value-with-a-newline\n',
+  ])('refuses the value %j without repeating it', async (token) => {
+    const refused = await requests.add({ token });
+
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.stringify(refused.body)).not.toContain('sk-ant');
+    expect(await requests.listed()).toEqual([]);
+  });
+
+  it('refuses a too short replacement value and changes nothing', async () => {
+    const id = await requests.addedId();
+    const before = await requests.listed();
+    harness.published.length = 0;
+
+    const refused = await harness.request({
+      method: 'PUT',
+      url: `${url}/${id}/value`,
+      payload: { token: 'sk-ant-abcd' },
+    });
+
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.stringify(refused.body)).not.toContain('sk-ant');
+    expect(await requests.listed()).toEqual(before);
+    expect(harness.published).toEqual([]);
+  });
 });
 
 describe('a broken Claude token', () => {

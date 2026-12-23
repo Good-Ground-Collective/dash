@@ -15,7 +15,7 @@ const drizzleClaudeTokenLoanRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
-/** An agent profile a token is lent to. */
+/** When `pinned`, runs of the agent use this token and no other. */
 export interface LentProfile {
   agentProfileId: string;
   pinned: boolean;

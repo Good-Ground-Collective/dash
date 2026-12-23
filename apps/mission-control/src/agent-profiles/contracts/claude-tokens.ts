@@ -13,6 +13,7 @@ const labelSchema = z
 
 const tokenSchema = z
   .string()
+  .min(20, 'is too short to be a Claude token')
   .max(4096)
   .regex(/^\S+$/u, 'must not be empty or contain whitespace')
   .describe(

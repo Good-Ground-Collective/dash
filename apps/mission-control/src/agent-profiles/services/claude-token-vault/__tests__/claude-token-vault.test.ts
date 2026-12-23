@@ -40,7 +40,7 @@ describe('SealedClaudeTokenVault', () => {
 
   it('opens the latest value', async () => {
     const { id } = await ClaudeTokenFixtures.heldIn(vault);
-    await vault.holdAgain({
+    await vault.replaceValue({
       ownerUserId: ada,
       id,
       token: fakeClaudeTokens.second,

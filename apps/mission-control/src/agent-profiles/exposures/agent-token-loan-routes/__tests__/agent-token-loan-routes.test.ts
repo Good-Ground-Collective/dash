@@ -45,6 +45,36 @@ describe('agent token loan routes', () => {
       })),
     );
   });
+});
+
+describe('which loans a profile may hold', () => {
+  let harness: AgentProfilesHarness;
+  let requests: ClaudeTokenRequests;
+  beforeEach(async () => {
+    harness = await AgentProfilesHarness.start();
+    requests = new ClaudeTokenRequests({ harness });
+  });
+  afterEach(async () => {
+    await harness.stop();
+  });
+
+  it('refuses a token listed twice', async () => {
+    const agentProfileId = await harness.createdId('Scout');
+    const first = await requests.addedId();
+
+    const refused = await requests.lend({
+      agentProfileId,
+      tokens: [
+        { claudeTokenId: first, pinned: false },
+        { claudeTokenId: first, pinned: true },
+      ],
+    });
+
+    expect(refused.statusCode).toBe(400);
+    expect((await requests.listed()).map((token) => token.lentTo)).toEqual([
+      [],
+    ]);
+  });
 
   it('refuses a second pin', async () => {
     const agentProfileId = await harness.createdId('Scout');

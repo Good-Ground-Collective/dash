@@ -28,8 +28,12 @@ export interface ClaudeTokenVault {
     label: string;
     token: string;
   }): Promise<HeldClaudeToken>;
+  /** Null for no such token. */
+  rename(
+    props: ClaudeTokenKey & { label: string },
+  ): Promise<HeldClaudeToken | null>;
   /** Seals a new value for a token the owner has, which is then no longer broken. Null for no such token. Throws `ClaudeTokensUnavailableError` without a secret. */
-  holdAgain(
+  replaceValue(
     props: ClaudeTokenKey & { token: string },
   ): Promise<HeldClaudeToken | null>;
   describe(key: ClaudeTokenKey): Promise<HeldClaudeToken | null>;
@@ -70,7 +74,14 @@ export class SealedClaudeTokenVault implements ClaudeTokenVault {
     return SealedClaudeTokenVault.held(stored);
   }
 
-  async holdAgain(
+  async rename(
+    props: ClaudeTokenKey & { label: string },
+  ): Promise<HeldClaudeToken | null> {
+    const stored = await this.tokens.rename(props);
+    return stored === null ? null : SealedClaudeTokenVault.held(stored);
+  }
+
+  async replaceValue(
     props: ClaudeTokenKey & { token: string },
   ): Promise<HeldClaudeToken | null> {
     const stored = await this.tokens.replaceValue({

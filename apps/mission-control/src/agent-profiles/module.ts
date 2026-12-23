@@ -158,7 +158,6 @@ export class AgentProfilesModule implements HttpModule {
     });
     const tokens = new StoredOwnedClaudeTokens({
       vault,
-      tokens: props.tokens,
       loans: props.loans,
       updates,
     });
