@@ -17,6 +17,13 @@ struct PushPayloadTests {
         #expect(payload.url?.host() == "dash.doublel.studio")
     }
 
+    @Test func readsTheOptions() throws {
+        let payload = try PushPayload(userInfo: PushSamples.userInfo(named: "question"))
+
+        #expect(payload.answer?.questionId == payload.questionId)
+        #expect(payload.answer?.labels == ["Table", "Cards"])
+    }
+
     @Test func readsAPushWithNoQuestion() throws {
         let payload = try PushPayload(userInfo: PushSamples.userInfo(named: "needs-you"))
 
@@ -41,7 +48,7 @@ struct PushPayloadTests {
 
         let payload = try PushPayload(userInfo: userInfo)
 
-        #expect(payload == PushPayload(itemId: itemId, questionId: questionId, kind: kind, url: url))
+        #expect(payload == PushPayload(itemId: itemId, questionId: questionId, kind: kind, url: url, answer: nil))
     }
 
     @Test(arguments: [

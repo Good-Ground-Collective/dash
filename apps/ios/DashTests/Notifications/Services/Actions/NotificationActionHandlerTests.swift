@@ -106,6 +106,15 @@ struct NotificationActionHandlerTests {
         #expect(effects.released == 1)
     }
 
+    @Test func queuesTheQuestionAndPostsTheNoticeForAnUnmatchedOption() async {
+        await makeHandler { _, _ in }.run(.unmatchedOption(itemId: itemId))
+
+        #expect(effects.opened == [itemId])
+        #expect(effects.notices == [itemId])
+        #expect(effects.answered == 0)
+        #expect(effects.released == 1)
+    }
+
     @Test func opensTheItemWithoutBackgroundTime() async {
         await makeHandler { _, _ in }.run(.open(itemId: itemId))
 

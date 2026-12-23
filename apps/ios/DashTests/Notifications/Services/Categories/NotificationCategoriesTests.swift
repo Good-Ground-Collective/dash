@@ -20,6 +20,20 @@ struct NotificationCategoriesTests {
         #expect(actions.map(\.title) == titles)
     }
 
+    @Test func registeringReplacesTheFixedCategoriesAndKeepsTheQuestionsOnes() async throws {
+        let store = CategoryStore(holding: ["QSS.1", "QSS.2", "NEEDS_YOU", "PERMISSION_ASK"])
+
+        await NotificationCategories.register(reading: { store.categories }, writing: { store.set($0) })
+
+        #expect(
+            store.identifiers == ["QSS.1", "QSS.2", "PERMISSION_ASK", "QUESTION_SINGLE_SELECT", "NEEDS_YOU"]
+        )
+        #expect(store.categories.count == 5)
+        #expect(store.writeCount == 1)
+        let needsYou = try #require(store.categories.first { $0.identifier == "NEEDS_YOU" })
+        #expect(needsYou.actions.map(\.identifier) == ["OPEN"])
+    }
+
     @Test func answeringRequiresUnlockingAndOpenBringsTheAppForward() throws {
         let permission = try actions(of: "PERMISSION_ASK")
         let question = try actions(of: "QUESTION_SINGLE_SELECT")

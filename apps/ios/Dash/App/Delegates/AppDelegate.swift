@@ -82,7 +82,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         let center = UNUserNotificationCenter.current()
         center.delegate = notificationDelegate
-        center.setNotificationCategories(NotificationCategories.all)
+        Task {
+            await NotificationCategories.register(
+                reading: { await center.notificationCategories() },
+                writing: { center.setNotificationCategories($0) }
+            )
+        }
         return true
     }
 

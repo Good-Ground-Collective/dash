@@ -13,11 +13,16 @@ struct NotificationActionHandler {
     let didAnswer: () -> Void
     let openItem: (UUID?) -> Void
 
+    /// An option's button does not bring the app forward, and iOS lets nothing do so from the background.
+    /// For one that does not match, the question is therefore queued to show and a notice leads there.
     func run(_ command: NotificationCommand) async {
         switch command {
         case .answer(let itemId, let request):
             await inBackground { await send(request, itemId: itemId) }
         case .unsendable(let itemId):
+            await inBackground { await postFallbackNotice(itemId) }
+        case .unmatchedOption(let itemId):
+            openItem(itemId)
             await inBackground { await postFallbackNotice(itemId) }
         case .open(let itemId):
             openItem(itemId)
