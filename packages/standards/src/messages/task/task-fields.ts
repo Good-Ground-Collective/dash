@@ -74,17 +74,16 @@ const failure = z.object({
 });
 
 const rateLimit = z.object({
-  status: z
-    .enum(knownTaskRateLimitStatuses)
-    .describe(
-      'Whether Claude is still taking requests on the token. `rejected` leaves no headroom until `resetsAt`. Without `resetsAt`, a reader treats the token as rejected until a later reading says otherwise, and may still try the token to get one.',
-    ),
+  status: openStringSchema(knownTaskRateLimitStatuses).describe(
+    'Whether Claude is still taking requests on the token. Open: a known value `allowed`, `allowed_warning` or `rejected`, or a newer one. `rejected` leaves no headroom until `resetsAt`. A `rejected` reading without `resetsAt` holds until a later reading says otherwise; a reader may still try the token to get one.',
+  ),
   utilization: z
     .number()
     .min(0)
-    .max(1)
     .optional()
-    .describe('The share of the limit already used, from 0 to 1.'),
+    .describe(
+      'The share of the limit already used, as a fraction: 1 is the whole limit, and values above 1 occur.',
+    ),
   rateLimitType: openStringSchema(knownTaskRateLimitTypes)
     .optional()
     .describe(

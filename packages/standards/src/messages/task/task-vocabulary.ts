@@ -25,7 +25,7 @@ export const knownTaskFailureCodes = [
   'claude_auth_failed',
 ] as const;
 
-/** What Claude says about a token's rate limit. */
+/** What Claude says about a token's rate limit today. The wire accepts any other status. */
 export const knownTaskRateLimitStatuses = [
   'allowed',
   'allowed_warning',
@@ -60,5 +60,5 @@ export const taskSummaryMax = 500;
 /** The longest failure message, in characters. */
 export const taskFailureMessageMax = 2000;
 
-/** The longest open string for a kind, state, failure code or rate-limit type, in characters. */
+/** The longest open string for a kind, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;

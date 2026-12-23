@@ -58,13 +58,14 @@
               "type": "string"
             },
             "status": {
-              "description": "Whether Claude is still taking requests on the token. `rejected` leaves no headroom until `resetsAt`. Without `resetsAt`, a reader treats the token as rejected until a later reading says otherwise, and may still try the token to get one.",
-              "enum": ["allowed", "allowed_warning", "rejected"],
+              "description": "Whether Claude is still taking requests on the token. Open: a known value `allowed`, `allowed_warning` or `rejected`, or a newer one. `rejected` leaves no headroom until `resetsAt`. A `rejected` reading without `resetsAt` holds until a later reading says otherwise; a reader may still try the token to get one.",
+              "examples": ["allowed", "allowed_warning", "rejected"],
+              "maxLength": 64,
+              "minLength": 1,
               "type": "string"
             },
             "utilization": {
-              "description": "The share of the limit already used, from 0 to 1.",
-              "maximum": 1,
+              "description": "The share of the limit already used, as a fraction: 1 is the whole limit, and values above 1 occur.",
               "minimum": 0,
               "type": "number"
             }
