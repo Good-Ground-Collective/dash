@@ -124,6 +124,30 @@
           },
           "type": "object"
         },
+        "mission": {
+          "description": "The mission the task runs. Absent: the task is not a mission.",
+          "properties": {
+            "id": {
+              "description": "The epic or initiative, by the id `flight-rules mission` takes.",
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "scope": {
+              "description": "What the mission runs over.",
+              "enum": ["epic", "initiative"],
+              "type": "string"
+            },
+            "ticketsInFlight": {
+              "description": "The most tickets the mission works on at once.",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": ["scope", "id", "ticketsInFlight"],
+          "type": "object"
+        },
         "ownerId": {
           "description": "The bench owner who queued the task.",
           "maxLength": 256,
@@ -161,6 +185,12 @@
           "minLength": 1,
           "type": "string"
         },
+        "slots": {
+          "description": "How many of the bench slots the task takes. Absent: 1.",
+          "maximum": 21,
+          "minimum": 1,
+          "type": "integer"
+        },
         "taskId": {
           "description": "The task.",
           "maxLength": 256,
@@ -191,7 +221,7 @@
     },
     "schemaVersion": {
       "description": "The `<major>.<minor>` version of this message kind. Readers accept any `1.x`.",
-      "examples": ["1.2"],
+      "examples": ["1.3"],
       "pattern": "^1\\.(0|[1-9]\\d*)$",
       "type": "string"
     }

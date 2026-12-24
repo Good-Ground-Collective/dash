@@ -104,6 +104,7 @@ export {
   type MissionAction,
   type MissionCrossEpicEdge,
   type MissionGoAhead,
+  type MissionHeld,
   type MissionItem,
   type MissionReasonCode,
   type MissionRepository,
@@ -116,6 +117,7 @@ export {
   missionCrossEpicEdgeSchema,
   missionDetailSchema,
   missionGoAheadSchema,
+  missionHeldSchema,
   missionIdSchema,
   missionItemSchema,
   missionPullSchema,
@@ -181,6 +183,10 @@ export {
   taskUpdate,
 } from '#src/messages/task/task-messages.js';
 export {
+  taskMissionSchema,
+  taskSlotsSchema,
+} from '#src/messages/task/task-fields.js';
+export {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskOutcomes,
@@ -190,9 +196,11 @@ export {
   taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
+  taskMissionTicketsInFlightMax,
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
+  taskSlotsMax,
   taskSummaryMax,
 } from '#src/messages/task/task-vocabulary.js';
 export { messageRegistry, type RegisteredMessage } from '#src/registry.js';

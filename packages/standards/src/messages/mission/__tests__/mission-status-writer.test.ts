@@ -40,7 +40,7 @@ const buckets = [
 
 /** What flight-rules printed, read from the fixtures that hold its real output. */
 class Printed {
-  /** An older fixture as a flight-rules that prints per-repository status would print it: null repository fields on every item, and no repositories. */
+  /** An older fixture as a current flight-rules would print it: null repository fields on every item, no repositories, and a run that is not held. */
   static withRepositories(name: string) {
     const status = StatusMessages.rawStatus(name);
     const itemsOf = (bucket: string) =>
@@ -51,6 +51,11 @@ class Printed {
     return {
       ...status,
       repositories: [],
+      run: z
+        .record(z.string(), z.unknown())
+        .nullable()
+        .transform((run) => run && { ...run, held: null })
+        .parse(status.run ?? null),
       ...Object.fromEntries(
         buckets.map((bucket) => [
           bucket,

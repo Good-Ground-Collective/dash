@@ -157,8 +157,9 @@ type MissionStatusV1PayloadStatus struct {
 	// is dropped: it is a local path.
 	Repositories []MissionStatusV1PayloadStatusRepositoriesElem `json:"repositories,omitempty,omitzero"`
 
-	// The stored go-ahead, including the trusted review logins, and the settled items
-	// with their free-text reasons. Absent from a flight-rules that predates it.
+	// The stored go-ahead, including the trusted review logins, the hold, and the
+	// settled items with their free-text reasons. Absent from a flight-rules that
+	// predates it.
 	Run *MissionStatusV1PayloadStatusRun `json:"run,omitempty,omitzero"`
 
 	// Scope corresponds to the JSON schema field "scope".
@@ -2193,11 +2194,15 @@ func (j *MissionStatusV1PayloadStatusRepositoriesElem) UnmarshalJSON(value []byt
 	return nil
 }
 
-// The stored go-ahead, including the trusted review logins, and the settled items
-// with their free-text reasons. Absent from a flight-rules that predates it.
+// The stored go-ahead, including the trusted review logins, the hold, and the
+// settled items with their free-text reasons. Absent from a flight-rules that
+// predates it.
 type MissionStatusV1PayloadStatusRun struct {
 	// GoAhead corresponds to the JSON schema field "goAhead".
 	GoAhead MissionStatusV1PayloadStatusRun_0GoAhead `json:"goAhead"`
+
+	// Null when the run is not held. Absent from a flight-rules that predates it.
+	Held *MissionStatusV1PayloadStatusRun_0Held `json:"held,omitempty,omitzero"`
 
 	// Settled corresponds to the JSON schema field "settled".
 	Settled []MissionStatusV1PayloadStatusRun_0SettledElem `json:"settled"`
@@ -2206,6 +2211,9 @@ type MissionStatusV1PayloadStatusRun struct {
 type MissionStatusV1PayloadStatusRun_0 struct {
 	// GoAhead corresponds to the JSON schema field "goAhead".
 	GoAhead MissionStatusV1PayloadStatusRun_0GoAhead `json:"goAhead"`
+
+	// Null when the run is not held. Absent from a flight-rules that predates it.
+	Held *MissionStatusV1PayloadStatusRun_0Held `json:"held,omitempty,omitzero"`
 
 	// Settled corresponds to the JSON schema field "settled".
 	Settled []MissionStatusV1PayloadStatusRun_0SettledElem `json:"settled"`
@@ -2281,6 +2289,42 @@ func (j *MissionStatusV1PayloadStatusRun_0GoAhead) UnmarshalJSON(value []byte) e
 		return fmt.Errorf("field %s length: must be <= %d", "trustedLogins", 50)
 	}
 	*j = MissionStatusV1PayloadStatusRun_0GoAhead(plain)
+	return nil
+}
+
+// Null when the run is not held. Absent from a flight-rules that predates it.
+type MissionStatusV1PayloadStatusRun_0Held struct {
+	// When the run was held.
+	At time.Time `json:"at"`
+
+	// The login that held the run; null when not known.
+	By MissionStatusV1PayloadStatusRun_0HeldBy `json:"by"`
+}
+
+// The login that held the run; null when not known.
+type MissionStatusV1PayloadStatusRun_0HeldBy *string
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *MissionStatusV1PayloadStatusRun_0Held) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictMissionStatusV1PayloadStatusRun_0Held, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["at"]; raw != nil && !ok {
+		return fmt.Errorf("field at in MissionStatusV1PayloadStatusRun_0Held: required")
+	}
+	if _, ok := raw["by"]; raw != nil && !ok {
+		return fmt.Errorf("field by in MissionStatusV1PayloadStatusRun_0Held: required")
+	}
+	type Plain MissionStatusV1PayloadStatusRun_0Held
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	*j = MissionStatusV1PayloadStatusRun_0Held(plain)
 	return nil
 }
 

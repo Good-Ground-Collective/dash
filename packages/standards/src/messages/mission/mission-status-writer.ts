@@ -203,9 +203,21 @@ export const missionSettledViewSchema = missionSettledItemSchema.extend({
     ),
 });
 
-/** The stored go-ahead and settled items of a started mission. */
+/** When a mission run was held, and who held it. */
+export const missionHeldSchema = z.object({
+  at: z.iso.datetime().describe('When the run was held.'),
+  by: z
+    .string()
+    .min(1)
+    .max(missionTrustedLoginLength)
+    .nullable()
+    .describe('The login that held the run; null when not known.'),
+});
+
+/** The stored go-ahead, hold and settled items of a started mission. */
 export const missionRunViewSchema = z.object({
   goAhead: missionGoAheadSchema,
+  held: missionHeldSchema.nullable().describe('Null when the run is not held.'),
   settled: z.array(missionSettledViewSchema).max(missionSettledLimit),
 });
 
@@ -269,7 +281,7 @@ export const missionSnapshotSchema = z.object({
   run: missionRunViewSchema
     .nullable()
     .describe(
-      'The stored go-ahead and settled items of a started mission in this checkout; null when none is stored.',
+      'The stored go-ahead, hold and settled items of a started mission in this checkout; null when none is stored.',
     ),
 });
 
@@ -278,6 +290,7 @@ export type MissionReasonCode = z.infer<typeof missionReasonCodeSchema>;
 export type MissionItem = z.infer<typeof missionItemSchema>;
 export type MissionCrossEpicEdge = z.infer<typeof missionCrossEpicEdgeSchema>;
 export type MissionGoAhead = z.infer<typeof missionGoAheadSchema>;
+export type MissionHeld = z.infer<typeof missionHeldSchema>;
 export type MissionSettledItem = z.infer<typeof missionSettledItemSchema>;
 export type MissionSettledView = z.infer<typeof missionSettledViewSchema>;
 export type MissionRunView = z.infer<typeof missionRunViewSchema>;

@@ -100,6 +100,7 @@
         "could not read .github/agent-merge-policy.json at refs/remotes/origin/main: Command failed: git ls-tree -z refs/remotes/origin/main -- .github/agent-merge-policy.json\nfatal: not a git repository (or any of the parent directories): .git\n; merging is disabled"
       ],
       "run": {
+        "held": null,
         "goAhead": {
           "givenAt": "2026-12-11T20:59:47Z",
           "trustedLogins": ["ggc-flight-rules-review"],
