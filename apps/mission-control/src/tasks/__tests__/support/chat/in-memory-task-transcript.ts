@@ -3,27 +3,36 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import type {
+  ChatMessage,
   NewTranscriptEntry,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 
 /** A transcript line with the number its bench gave it, which owner lines do not have. */
-export type HeldTranscriptLine = TranscriptEntry & {
+export type HeldTranscriptLine = Omit<
+  TranscriptEntry,
+  'sendNow' | 'servedAt' | 'ackedAt'
+> & {
   claimId: string | null;
   benchSeq: number | null;
 };
 
 const inMemoryTaskTranscriptPropsSchema = z.object({
   stored: z.custom<HeldTranscriptLine[]>((value) => Array.isArray(value)),
+  messages: z.custom<ChatMessage[]>((value) => Array.isArray(value)),
 });
 
 /** Transcript lines held in memory, numbered and de-duplicated as the Postgres repository does. The owner's lines are written through the message twin, which asks this one to number them. */
 export class InMemoryTaskTranscript implements TaskTranscriptRepository {
   private readonly stored: HeldTranscriptLine[];
 
+  private readonly messages: ChatMessage[];
+
   constructor(props: z.input<typeof inMemoryTaskTranscriptPropsSchema>) {
-    this.stored = inMemoryTaskTranscriptPropsSchema.parse(props).stored;
+    const parsed = inMemoryTaskTranscriptPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.messages = parsed.messages;
   }
 
   /** Adds the owner's line after the task's last, as recording an owner message does. */
@@ -43,7 +52,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       imageIds: [...props.imageIds],
       now: props.now,
     });
-    return InMemoryTaskTranscript.entryOf(line);
+    return this.entryOf(line);
   }
 
   async store(props: {
@@ -67,7 +76,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       .toSorted((left, right) => left.seq - right.seq);
 
     return fresh.map((entry) =>
-      InMemoryTaskTranscript.entryOf(
+      this.entryOf(
         this.append({
           taskId: props.taskId,
           claimId: props.claimId,
@@ -93,7 +102,7 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       )
       .toSorted((left, right) => left.seq - right.seq)
       .slice(0, props.limit)
-      .map((entry) => InMemoryTaskTranscript.entryOf(entry));
+      .map((entry) => this.entryOf(entry));
   }
 
   private append(props: {
@@ -128,7 +137,10 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
     return line;
   }
 
-  private static entryOf(line: HeldTranscriptLine): TranscriptEntry {
+  private entryOf(line: HeldTranscriptLine): TranscriptEntry {
+    const message = this.messages.find(
+      (held) => held.taskId === line.taskId && held.seq === line.seq,
+    );
     return structuredClone({
       id: line.id,
       taskId: line.taskId,
@@ -138,6 +150,9 @@ export class InMemoryTaskTranscript implements TaskTranscriptRepository {
       toolName: line.toolName,
       imageIds: line.imageIds,
       createdAt: line.createdAt,
+      sendNow: message?.sendNow ?? null,
+      servedAt: message?.servedAt ?? null,
+      ackedAt: message?.ackedAt ?? null,
     });
   }
 }

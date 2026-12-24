@@ -25,6 +25,24 @@ export const transcriptEntrySchema = z.object({
     .describe('The tool a `tool` line is about, or `null` for any other role.'),
   imageIds: z.array(z.string()),
   createdAt: z.date(),
+  sendNow: z
+    .boolean()
+    .nullable()
+    .describe(
+      'Whether the owner sent the message to be read at once, or `null` for a line that is not an owner message.',
+    ),
+  servedAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When a bench first fetched the owner message, or `null` if none has yet, and for any line that is not an owner message.',
+    ),
+  ackedAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When the bench handed the owner message to the agent, or `null` while it is pending, and for any line that is not an owner message.',
+    ),
 });
 
 export type TranscriptEntry = z.infer<typeof transcriptEntrySchema>;
@@ -64,7 +82,14 @@ export const chatMessageSchema = z.object({
   text: z.string(),
   imageIds: z.array(z.string()),
   createdAt: z.date(),
+  sendNow: z.boolean(),
+  servedAt: z.date().nullable(),
   ackedAt: z.date().nullable(),
 });
 
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+/** Which waiting messages a bench asks for: only the ones to be read at once, or every one. */
+export const chatMessageTakeSchema = z.enum(['urgent', 'all']);
+
+export type ChatMessageTake = z.infer<typeof chatMessageTakeSchema>;

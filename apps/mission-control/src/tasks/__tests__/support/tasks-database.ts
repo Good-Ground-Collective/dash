@@ -82,6 +82,13 @@ export class TasksDatabase implements TaskWorld {
     this.images = new DrizzleTaskImageRepository({ database: this.database });
   }
 
+  async markSendNow(messageId: string): Promise<void> {
+    await this.database.orm
+      .update(taskChatMessageTable)
+      .set({ sendNow: true })
+      .where(eq(taskChatMessageTable.id, messageId));
+  }
+
   async removeBench(benchId: string): Promise<void> {
     await this.database.orm
       .delete(serviceProfileTable)

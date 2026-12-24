@@ -44,12 +44,14 @@ export class TranscriptCases {
         taskId: chat.id,
         text: 'And the tests?',
         imageIds: ['image-1'],
+        sendNow: false,
         now: TaskFixtures.after(2),
       });
       const alone = await world().chatMessages.recordOwnerMessage({
         taskId: other.id,
         text: 'Hello',
         imageIds: [],
+        sendNow: false,
         now: TaskFixtures.after(2),
       });
 
@@ -73,6 +75,7 @@ export class TranscriptCases {
         taskId: chat.id,
         text: 'Question',
         imageIds: [],
+        sendNow: false,
         now: TaskFixtures.after(1),
       });
       const line = { seq: 1, role: 'agent' as const, text: 'Answer' };
@@ -233,6 +236,7 @@ export class TranscriptCases {
         taskId: chat.id,
         text: 'Hello',
         imageIds: [],
+        sendNow: false,
         now: TaskFixtures.after(1),
       });
 

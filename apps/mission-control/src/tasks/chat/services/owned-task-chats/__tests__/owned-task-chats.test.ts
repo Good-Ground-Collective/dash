@@ -70,6 +70,7 @@ describe('StoredOwnedTaskChats messages', () => {
         taskId: task.id,
         text: 'Hi',
         imageIds: [],
+        sendNow: false,
       }),
     ).rejects.toThrow(TaskNotFoundError);
     await expect(services.said(research.id, 'Hi')).rejects.toThrow(
@@ -133,10 +134,11 @@ describe('StoredOwnedTaskChats interrupts', () => {
 
     expect(interrupted.interruptRequestedAt).toEqual(services.clock.now());
     expect(
-      await services.benchChat.pending({
+      await services.benchChat.serve({
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,
+        take: 'all',
       }),
     ).toMatchObject({ interrupt: true });
   });

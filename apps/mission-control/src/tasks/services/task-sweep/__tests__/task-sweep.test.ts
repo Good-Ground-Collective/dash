@@ -265,6 +265,7 @@ describe('EndingTaskSweep resumable chats', () => {
       taskId: woken.id,
       text: 'Still there?',
       imageIds: [],
+      sendNow: false,
     });
     services.clock.advance(120_000);
 
