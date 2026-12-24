@@ -15,7 +15,6 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MemoryModule } from '#src/memory/module.ts';
 import type { MentionsModule } from '#src/mentions/module.ts';
 import { MissionsModule } from '#src/missions/module.ts';
-import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import type { ObjectivesModule } from '#src/objectives/module.ts';
 import { OnboardingModule } from '#src/onboarding/module.ts';
@@ -36,6 +35,7 @@ import type { ReviewPicksModule } from '#src/review-picks/module.ts';
 import type { SummariesModule } from '#src/summaries/module.ts';
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import type { TasksModule } from '#src/tasks/module.ts';
 
 const missionControlModulesPropsSchema = z.object({

@@ -100,21 +100,7 @@ export class DrizzleTaskRepository implements TaskRepository {
     await TaskOwnership.require({ database: this.database, task });
     const [row] = await this.database.orm
       .insert(taskTable)
-      .values({
-        threadId: task.threadId,
-        parentTaskId: task.parentTaskId,
-        origin: task.origin,
-        ownerUserId: task.ownerUserId,
-        serviceProfileId: task.benchId,
-        benchName: task.benchName,
-        agentProfileId: task.agentId,
-        kind: task.kind,
-        question: task.question,
-        repository: task.repository,
-        links: task.links,
-        queuedAt: task.queuedAt,
-        slotWeight: task.slotWeight,
-      })
+      .values(TaskRows.values(task))
       .returning();
     if (row === undefined) {
       throw new TaskStoreWriteError({ record: 'task' });

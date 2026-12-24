@@ -76,6 +76,7 @@ export class TaskPresenter {
       answer: task.answer,
       costUsd: task.costUsd,
       numTurns: task.numTurns,
+      missionObjectiveId: task.mission?.objectiveId ?? null,
     };
   }
 

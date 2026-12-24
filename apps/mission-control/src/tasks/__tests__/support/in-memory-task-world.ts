@@ -62,7 +62,10 @@ export class InMemoryTaskWorld implements TaskWorld {
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
     this.benchOwners = inMemoryTaskWorldPropsSchema.parse(props).benchOwners;
-    this.threads = new InMemoryResearchThreads({ stored: this.threadRows });
+    this.threads = new InMemoryResearchThreads({
+      stored: this.threadRows,
+      tasks: this.taskRows,
+    });
     this.benchSettings = new InMemoryTaskBenchSettings({
       stored: this.benchSettingRows,
       benchOwners: this.benchOwners,

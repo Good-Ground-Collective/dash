@@ -128,6 +128,28 @@ export class TaskNotRetryableError extends Error {
   }
 }
 
+/** A retry was asked of a mission, whose copy would not be one. Fastify answers with `statusCode` and `code`. */
+export class TaskIsMissionError extends Error {
+  override name = 'TaskIsMissionError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_IS_MISSION';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” is a mission and can't be retried.`);
+  }
+}
+
+/** A follow-up was asked in a mission's thread. Fastify answers with `statusCode` and `code`. */
+export class ThreadIsMissionError extends Error {
+  override name = 'ThreadIsMissionError';
+  readonly statusCode = 409;
+  readonly code = 'THREAD_IS_MISSION';
+
+  constructor(props: { threadId: string }) {
+    super(`Thread “${props.threadId}” is a mission and takes no follow-up.`);
+  }
+}
+
 /** A cancel was asked of a task that has already ended. Fastify answers with `statusCode` and `code`. */
 export class TaskAlreadyEndedError extends Error {
   override name = 'TaskAlreadyEndedError';

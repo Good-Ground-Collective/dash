@@ -38,7 +38,11 @@ export class TaskClaudeTokens extends LentClaudeTokenWorld {
   }
 
   /** Chooses as a claim does, for the tasks held in memory, which have no transaction. */
-  choose(props: { agentProfileId: string; now: Date }): Promise<string | null> {
+  choose(props: {
+    agentProfileId: string;
+    preferredTokenId?: string | null;
+    now: Date;
+  }): Promise<string | null> {
     // SAFETY: the in-memory loans never read the transaction they are handed.
     return this.selection.choose({
       ...props,

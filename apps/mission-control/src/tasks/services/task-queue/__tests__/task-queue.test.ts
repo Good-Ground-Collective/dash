@@ -3,13 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import {
   TaskBenchCannotChatError,
+  TaskIsMissionError,
   TaskNoBenchError,
   TaskNotFoundError,
   TaskNotRetryableError,
+  ThreadIsMissionError,
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
 
@@ -172,6 +176,28 @@ describe('OwnedTaskQueue retries', () => {
     });
 
     expect(retried.origin).toBe('retry');
+  });
+});
+
+describe('OwnedTaskQueue missions', () => {
+  it('neither retries an ended mission nor follows up its thread', async () => {
+    const mission = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      mission: MissionFixtures.ASKED,
+    });
+    const { id: taskId, threadId } = mission;
+    await services.queue.cancel({ ownerUserId: ada, taskId });
+    const held = async () =>
+      (await services.world.tasks.listForThread(threadId)).map(({ id }) => id);
+
+    await expect(
+      services.queue.retry({ ownerUserId: ada, taskId }),
+    ).rejects.toThrow(TaskIsMissionError);
+    expect(await held()).toEqual([taskId]);
+    await expect(
+      services.queue.followUp({ ownerUserId: ada, threadId, question }),
+    ).rejects.toThrow(ThreadIsMissionError);
+    expect(await held()).toEqual([taskId]);
   });
 });
 

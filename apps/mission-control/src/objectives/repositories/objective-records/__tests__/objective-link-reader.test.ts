@@ -47,17 +47,19 @@ describe.skipIf(databaseUrl === null)('DrizzleObjectiveLinkReader', () => {
     return new DrizzleObjectiveLinkReader({ database: database.database });
   }
 
-  it('reads the level and URL of an initiative and an epic by node id', async () => {
+  it('reads the level, URL and provider of an initiative and an epic by node id', async () => {
     const reader = await readerOverStoredRecords();
 
     expect(
       await reader.linkFor({ connectedBy: adaId, nodeId: 'PVT_launch' }),
     ).toEqual({
       level: 'initiative',
+      provider: 'github',
       url: 'https://github.com/orgs/acme/projects/PVT_launch',
     });
     expect(await reader.linkFor({ connectedBy: adaId, nodeId: 'E1' })).toEqual({
       level: 'epic',
+      provider: 'github',
       url: 'https://github.com/acme/app/issues/E1',
     });
   });

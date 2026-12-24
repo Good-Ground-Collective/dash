@@ -1,0 +1,63 @@
+import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { InMemoryBenchRecords } from '#src/benches/__tests__/support/in-memory-bench-records.ts';
+import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { InMemoryMissionTasks } from '#src/tasks/__tests__/support/missions/in-memory-mission-tasks.ts';
+import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
+import { StoredMissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
+import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
+import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import type { TaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
+import { AgentTaskRouting } from '#src/tasks/services/task-routing/task-routing.ts';
+import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+
+/**
+ * The mission start routes over the in-memory task world, seeing the same owner, benches and agents
+ * as the tasks module. The readiness routes have their own harness.
+ */
+export class MissionModuleWiring {
+  static over(props: {
+    accounts: ServiceAccountHarness;
+    world: InMemoryTaskWorld;
+    records: InMemoryBenchRecords;
+    agents: AgentProfileLookup;
+    changes: TaskChanges;
+  }): HttpModule {
+    const { accounts, world, agents } = props;
+    const benches = new PrincipalOwnedTaskBenches({
+      principals: accounts.repository,
+      settings: world.settings,
+    });
+    const routes = new MissionStartRoutes({
+      identity: accounts.auth.identity,
+      missions: new StoredMissionStart({
+        objectives: new StoredObjectiveLinks({
+          objectives: new InMemoryObjectiveLinks({
+            visibleTo: () => accounts.personIdOf({ email: 'ada@example.com' }),
+          }),
+        }),
+        routing: new AgentTaskRouting({ benches, agents }),
+        capabilities: new ReportedBenchCapabilities({
+          principals: accounts.repository,
+          states: props.records,
+        }),
+        tokenLoans: world.claudeTokens.selection,
+        slots: new StoredBenchSlots({ repository: world.benchSlots }),
+        missions: new InMemoryMissionTasks({ world }),
+        announcements: new ThreadedTaskAnnouncements({
+          threads: world.threads,
+          changes: props.changes,
+        }),
+      }),
+    });
+    return {
+      plugin: async (app) => {
+        routes.register(app);
+      },
+    };
+  }
+}

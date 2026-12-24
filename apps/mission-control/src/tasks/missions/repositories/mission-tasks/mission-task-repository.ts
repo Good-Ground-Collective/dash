@@ -1,0 +1,125 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+
+import type { Database } from '#src/platform/services/database/database.ts';
+import type {
+  NewResearchThread,
+  NewTask,
+  ResearchThread,
+  Task,
+} from '#src/tasks/contracts/task.ts';
+import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
+import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
+import { BenchOwnership } from '#src/tasks/repositories/benches/bench-ownership.ts';
+import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
+
+/** Postgres's unique_violation on the one-open-mission index, as node-postgres reports it under Drizzle's query error. */
+const openMissionViolationSchema = z.object({
+  cause: z.object({
+    code: z.literal('23505'),
+    constraint: z.literal('task_open_mission_idx'),
+  }),
+});
+
+/** A mission about to start: its thread, and its task before the thread has an id. */
+export interface NewMission {
+  thread: NewResearchThread;
+  task: Omit<NewTask, 'threadId' | 'mission'> & { mission: TaskMission };
+  now: Date;
+}
+
+export type MissionTaskStart =
+  | { kind: 'started'; thread: ResearchThread; task: Task }
+  | { kind: 'already_running'; threadId: string; taskId: string };
+
+export interface MissionTaskRepository {
+  /**
+   * Stores the mission's thread and queued task together, or neither. `already_running` names the
+   * owner's unended mission on the objective when there is one. Throws `TaskOwnershipError` for a
+   * bench that is not the owner's.
+   */
+  start(mission: NewMission): Promise<MissionTaskStart>;
+}
+
+const drizzleMissionTaskRepositoryPropsSchema = z.object({
+  database: z.custom<Database>(),
+});
+
+export class DrizzleMissionTaskRepository implements MissionTaskRepository {
+  private readonly database: Database;
+
+  constructor(props: z.input<typeof drizzleMissionTaskRepositoryPropsSchema>) {
+    this.database =
+      drizzleMissionTaskRepositoryPropsSchema.parse(props).database;
+  }
+
+  async start(mission: NewMission): Promise<MissionTaskStart> {
+    await this.requireOwnBench(mission.task);
+    try {
+      return await this.insert(mission);
+    } catch (error) {
+      if (!openMissionViolationSchema.safeParse(error).success) {
+        throw error;
+      }
+      const open = await this.open(mission.task);
+      return open ?? this.start(mission);
+    }
+  }
+
+  private async requireOwnBench(task: NewMission['task']): Promise<void> {
+    const { ownerUserId, benchId } = task;
+    if (
+      benchId !== null &&
+      !(await BenchOwnership.owns({
+        database: this.database,
+        ownerUserId,
+        benchId,
+      }))
+    ) {
+      throw new TaskOwnershipError({ subject: 'bench' });
+    }
+  }
+
+  private async insert(mission: NewMission): Promise<MissionTaskStart> {
+    const { now } = mission;
+    return this.database.orm.transaction(async (transaction) => {
+      const [thread] = await transaction
+        .insert(researchThreadTable)
+        .values({ ...mission.thread, createdAt: now, updatedAt: now })
+        .returning();
+      if (thread === undefined) {
+        throw new TaskStoreWriteError({ record: 'research thread' });
+      }
+
+      const [task] = await transaction
+        .insert(taskTable)
+        .values(TaskRows.values({ ...mission.task, threadId: thread.id }))
+        .returning();
+      if (task === undefined) {
+        throw new TaskStoreWriteError({ record: 'task' });
+      }
+
+      return { kind: 'started', thread, task: TaskRows.task(task) };
+    });
+  }
+
+  /** `null` when the mission that blocked the insert has ended since. */
+  private async open(
+    task: NewMission['task'],
+  ): Promise<MissionTaskStart | null> {
+    const [row] = await this.database.orm
+      .select({ threadId: taskTable.threadId, taskId: taskTable.id })
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.ownerUserId, task.ownerUserId),
+          eq(taskTable.missionObjectiveId, task.mission.objectiveId),
+          inArray(taskTable.state, openTaskStates),
+        ),
+      );
+    return row === undefined ? null : { kind: 'already_running', ...row };
+  }
+}

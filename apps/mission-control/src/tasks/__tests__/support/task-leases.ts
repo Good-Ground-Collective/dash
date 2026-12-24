@@ -43,6 +43,33 @@ export class TaskLeases {
     );
   }
 
+  /** What a task holds before any bench has claimed it. */
+  static unclaimed() {
+    return {
+      state: 'queued',
+      claudeTokenId: null,
+      failureReason: null,
+      failureMessage: null,
+      claimId: null,
+      leaseExpiresAt: null,
+      claimedAt: null,
+      startedAt: null,
+      endedAt: null,
+      cancelRequestedAt: null,
+      interruptRequestedAt: null,
+      resumableAt: null,
+      sessionId: null,
+      questionId: null,
+      resultArtifactId: null,
+      resultArtifactVersion: null,
+      answer: null,
+      costUsd: null,
+      numTurns: null,
+      lastProgressAt: null,
+      lastSeq: null,
+    } satisfies Partial<Task>;
+  }
+
   static leaseEnd(now: Date): Date {
     return new Date(now.getTime() + taskLimits.leaseTtlMs);
   }

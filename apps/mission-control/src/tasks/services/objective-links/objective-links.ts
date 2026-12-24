@@ -12,16 +12,23 @@ const storedObjectiveLinksPropsSchema = z.object({
 const githubIssueUrl =
   /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/issues\/\d+(?:[/?#].*)?$/u;
 
-/** What a linked task takes from its objective: the thread's scope, the task's links, and the repository the task runs in, if any. */
+/**
+ * What a linked task takes from its objective: the thread's scope, the task's links, and the
+ * repository the task runs in, if any. `provider` is the tracker that holds the objective.
+ */
 export interface ObjectiveScope {
   scopeKind: ThreadScopeKind;
   scopeId: string;
   links: TaskLinks;
   repository: string | null;
+  provider: string;
 }
 
 export interface ObjectiveLinks {
-  /** The scope, links and repository for research about the person's initiative or epic `objectiveId`. Rejects with `ObjectiveNotFoundError` when it is not one the person can see. */
+  /**
+   * The scope, links, repository and provider for research about the person's initiative or epic
+   * `objectiveId`. Rejects with `ObjectiveNotFoundError` when it is not one the person can see.
+   */
   resolve(props: {
     ownerUserId: string;
     objectiveId: string;
@@ -58,6 +65,7 @@ export class StoredObjectiveLinks implements ObjectiveLinks {
           ? { epic: found.url }
           : { initiative: found.url },
       repository: match === null ? null : `${match[1]}/${match[2]}`,
+      provider: found.provider,
     };
   }
 }

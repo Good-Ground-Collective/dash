@@ -1,0 +1,182 @@
+import { z } from 'zod';
+
+import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
+import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
+import type {
+  MissionStartBody,
+  StartedMission,
+} from '#src/tasks/missions/contracts/mission-start-routes.ts';
+import {
+  MissionAlreadyRunningError,
+  MissionBenchCannotChatError,
+  MissionClaudeTokenNotLentError,
+  MissionScopeUnknownError,
+  MissionTooLargeError,
+} from '#src/tasks/missions/errors.ts';
+import type {
+  MissionTaskRepository,
+  NewMission,
+} from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
+import { MissionPrompt } from '#src/tasks/missions/services/mission-prompt/mission-prompt.ts';
+import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
+import type {
+  ObjectiveLinks,
+  ObjectiveScope,
+} from '#src/tasks/services/objective-links/objective-links.ts';
+import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import type { TaskRoute } from '#src/tasks/services/task-routing/task-route.ts';
+import type { TaskRouting } from '#src/tasks/services/task-routing/task-routing.ts';
+import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+
+const storedMissionStartPropsSchema = z.object({
+  objectives: z.custom<ObjectiveLinks>(),
+  routing: z.custom<TaskRouting>(),
+  capabilities: z.custom<BenchCapabilities>(),
+  tokenLoans: z.custom<Pick<ClaudeTokenSelection, 'isLent'>>(),
+  slots: z.custom<BenchSlots>(),
+  missions: z.custom<MissionTaskRepository>(),
+  announcements: z.custom<TaskAnnouncements>(),
+});
+
+/** What the person asked to run, and on what. */
+export type MissionStartRequest = MissionStartBody & {
+  ownerUserId: string;
+  objectiveId: string;
+};
+
+export interface MissionStart {
+  /**
+   * Starts a mission on the objective: a chat as the agent, on one of its benches, whose first
+   * message tells it to run the objective. Rejects with `ObjectiveNotFoundError`,
+   * `AgentProfileNotFoundError`, `TaskBenchNotAssignedError`, `MissionBenchCannotChatError`,
+   * `MissionClaudeTokenNotLentError`, `MissionTooLargeError`, `MissionScopeUnknownError`, as
+   * `TaskRouting.route` does for the bench, and with `MissionAlreadyRunningError` while the person
+   * has an unended mission on the objective.
+   */
+  start(request: MissionStartRequest): Promise<StartedMission>;
+}
+
+export class StoredMissionStart implements MissionStart {
+  private readonly props: z.output<typeof storedMissionStartPropsSchema>;
+
+  constructor(props: z.input<typeof storedMissionStartPropsSchema>) {
+    this.props = storedMissionStartPropsSchema.parse(props);
+  }
+
+  async start(request: MissionStartRequest): Promise<StartedMission> {
+    const objective = await this.props.objectives.resolve(request);
+    const mission = StoredMissionStart.missionOn({ request, objective });
+    const route = await this.props.routing.route(request);
+    await this.requireRunnable({ request, benchId: route.bench.id });
+
+    const now = new Date();
+    const started = await this.props.missions.start(
+      StoredMissionStart.newMission({
+        request,
+        objective,
+        mission,
+        route,
+        now,
+      }),
+    );
+    if (started.kind === 'already_running') {
+      throw new MissionAlreadyRunningError(started);
+    }
+    await this.props.announcements.announce({ task: started.task, now });
+    return { threadId: started.thread.id, taskId: started.task.id };
+  }
+
+  private async requireRunnable(props: {
+    request: MissionStartRequest;
+    benchId: string;
+  }): Promise<void> {
+    const { benchId, request } = props;
+    if (!(await this.props.capabilities.of({ benchId })).chat) {
+      throw new MissionBenchCannotChatError({ benchId });
+    }
+
+    const { claudeTokenId, agentId } = request;
+    if (
+      claudeTokenId !== undefined &&
+      !(await this.props.tokenLoans.isLent({
+        agentProfileId: agentId,
+        claudeTokenId,
+      }))
+    ) {
+      throw new MissionClaudeTokenNotLentError({ claudeTokenId });
+    }
+
+    const weight = StoredMissionStart.weightOf(request);
+    const { capacity } = await this.props.slots.of(benchId);
+    if (weight > capacity) {
+      throw new MissionTooLargeError({ weight, capacity });
+    }
+  }
+
+  /** The mission itself, and one slot for each ticket it works on at once. */
+  private static weightOf(request: MissionStartRequest): number {
+    return 1 + request.ticketsInFlight;
+  }
+
+  private static missionOn(props: {
+    request: MissionStartRequest;
+    objective: ObjectiveScope;
+  }): TaskMission {
+    const { request, objective } = props;
+    const { objectiveId, trustedLogins, baseBranch, ticketsInFlight } = request;
+    const url = objective.links.epic ?? objective.links.initiative ?? '';
+    const scope = ObjectiveMissionScope.of({
+      provider: objective.provider,
+      level: objective.scopeKind,
+      url,
+    });
+    if (scope === null) {
+      throw new MissionScopeUnknownError({ objectiveId });
+    }
+    return {
+      objectiveId,
+      scopeKind: scope.scopeKind,
+      scopeId: scope.scopeId,
+      settings: { trustedLogins, baseBranch, ticketsInFlight },
+    };
+  }
+
+  private static newMission(props: {
+    request: MissionStartRequest;
+    objective: ObjectiveScope;
+    mission: TaskMission;
+    route: TaskRoute;
+    now: Date;
+  }): NewMission {
+    const { request, objective, mission, route, now } = props;
+    const { ownerUserId, claudeTokenId } = request;
+    return {
+      thread: {
+        ownerUserId,
+        title: MissionPrompt.title(mission),
+        scopeKind: objective.scopeKind,
+        scopeId: objective.scopeId,
+        ticketRef: null,
+        repository: objective.repository,
+      },
+      task: {
+        parentTaskId: null,
+        origin: 'new',
+        ownerUserId,
+        benchId: route.bench.id,
+        benchName: route.bench.name,
+        agentId: route.agentId,
+        kind: 'chat',
+        question: MissionPrompt.of(mission),
+        repository: objective.repository,
+        links: objective.links,
+        queuedAt: now,
+        slotWeight: StoredMissionStart.weightOf(request),
+        mission,
+        claudeTokenPinId: claudeTokenId,
+      },
+      now,
+    };
+  }
+}

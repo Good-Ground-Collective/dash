@@ -1,9 +1,13 @@
-import type { Task } from '#src/tasks/contracts/task.ts';
+import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
+import {
+  missionSettingsSchema,
+  type TaskMission,
+} from '#src/tasks/contracts/task-mission.ts';
 import type { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 type TaskRow = typeof taskTable.$inferSelect;
 
-/** A task as the table holds it. */
+/** A task as the table holds it, read and written. */
 export class TaskRows {
   static task(row: TaskRow): Task {
     return {
@@ -42,6 +46,51 @@ export class TaskRows {
       lastSeq: row.lastSeq,
       queuedAt: row.queuedAt,
       slotWeight: row.slotWeight,
+      mission: TaskRows.mission(row),
+      claudeTokenPinId: row.claudeTokenPinId,
     };
+  }
+
+  static values(task: NewTask): typeof taskTable.$inferInsert {
+    return {
+      threadId: task.threadId,
+      parentTaskId: task.parentTaskId,
+      origin: task.origin,
+      ownerUserId: task.ownerUserId,
+      serviceProfileId: task.benchId,
+      benchName: task.benchName,
+      agentProfileId: task.agentId,
+      kind: task.kind,
+      question: task.question,
+      repository: task.repository,
+      links: task.links,
+      queuedAt: task.queuedAt,
+      slotWeight: task.slotWeight,
+      missionObjectiveId: task.mission?.objectiveId,
+      missionScopeKind: task.mission?.scopeKind,
+      missionScopeId: task.mission?.scopeId,
+      missionSettings: task.mission?.settings,
+      claudeTokenPinId: task.claudeTokenPinId,
+    };
+  }
+
+  private static mission(row: TaskRow): TaskMission | null {
+    const {
+      missionObjectiveId: objectiveId,
+      missionScopeKind: scopeKind,
+      missionScopeId: scopeId,
+      missionSettings: settings,
+    } = row;
+    return objectiveId === null ||
+      scopeKind === null ||
+      scopeId === null ||
+      settings === null
+      ? null
+      : {
+          objectiveId,
+          scopeKind,
+          scopeId,
+          settings: missionSettingsSchema.parse(settings),
+        };
   }
 }

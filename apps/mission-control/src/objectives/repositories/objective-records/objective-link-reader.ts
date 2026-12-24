@@ -17,10 +17,15 @@ const drizzleObjectiveLinkReaderPropsSchema = z.object({
 export interface ObjectiveLink {
   level: 'initiative' | 'epic';
   url: string;
+  /** The tracker of the connection that holds it. */
+  provider: string;
 }
 
 export interface ObjectiveLinkReader {
-  /** The level and tracker URL of the initiative or epic `nodeId`, if a readable connection `connectedBy` made has it. Null otherwise. */
+  /**
+   * The level, tracker URL and provider of the initiative or epic `nodeId`, if a readable
+   * connection `connectedBy` made has it. Null otherwise.
+   */
   linkFor(props: {
     connectedBy: string;
     nodeId: string;
@@ -38,22 +43,20 @@ export class DrizzleObjectiveLinkReader implements ObjectiveLinkReader {
     connectedBy: string;
     nodeId: string;
   }): Promise<ObjectiveLink | null> {
-    const epic = await this.urlIn(objectiveEpicTable, props);
+    const epic = await this.storedIn(objectiveEpicTable, props);
     if (epic !== null) {
-      return { level: 'epic', url: epic };
+      return { level: 'epic', ...epic };
     }
-    const initiative = await this.urlIn(objectiveInitiativeTable, props);
-    return initiative === null
-      ? null
-      : { level: 'initiative', url: initiative };
+    const initiative = await this.storedIn(objectiveInitiativeTable, props);
+    return initiative === null ? null : { level: 'initiative', ...initiative };
   }
 
-  private async urlIn(
+  private async storedIn(
     table: typeof objectiveEpicTable | typeof objectiveInitiativeTable,
     props: { connectedBy: string; nodeId: string },
-  ): Promise<string | null> {
+  ): Promise<Pick<ObjectiveLink, 'url' | 'provider'> | null> {
     const [row] = await this.database.orm
-      .select({ url: table.url })
+      .select({ url: table.url, provider: connectionTable.provider })
       .from(table)
       .innerJoin(connectionTable, eq(connectionTable.id, table.connectionId))
       .where(
@@ -65,6 +68,6 @@ export class DrizzleObjectiveLinkReader implements ObjectiveLinkReader {
       )
       .orderBy(asc(connectionTable.accountLogin))
       .limit(1);
-    return row?.url ?? null;
+    return row ?? null;
   }
 }

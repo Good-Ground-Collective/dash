@@ -124,6 +124,10 @@ export const taskViewSchema = z.object({
   answer: z.string().nullable(),
   costUsd: z.number().nullable(),
   numTurns: z.int().nullable(),
+  missionObjectiveId: z
+    .string()
+    .nullable()
+    .describe('The objective the chat runs a mission on, or `null`.'),
 });
 
 export type TaskView = z.infer<typeof taskViewSchema>;

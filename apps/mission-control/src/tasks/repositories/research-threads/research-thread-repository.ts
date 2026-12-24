@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, notExists } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -9,6 +9,7 @@ import type {
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
+import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 const drizzleResearchThreadRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
@@ -24,7 +25,7 @@ export interface ResearchThreadRepository {
   find(ownerUserId: string, threadId: string): Promise<ResearchThread | null>;
   /** The owner's threads, most recently updated first, limited to `status` when given. */
   list(ownerUserId: string, status?: ThreadStatus): Promise<ResearchThread[]>;
-  /** The owner's threads linked to the objective `scopeId`, newest first. */
+  /** The owner's threads linked to the objective `scopeId`, newest first, leaving out threads that hold a mission. */
   listForObjective(
     ownerUserId: string,
     scopeId: string,
@@ -113,6 +114,7 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
         and(
           eq(researchThreadTable.ownerUserId, ownerUserId),
           eq(researchThreadTable.scopeId, scopeId),
+          notExists(this.missionTasksOfThread()),
         ),
       )
       .orderBy(
@@ -149,5 +151,17 @@ export class DrizzleResearchThreadRepository implements ResearchThreadRepository
       .update(researchThreadTable)
       .set({ updatedAt: props.now })
       .where(eq(researchThreadTable.id, props.threadId));
+  }
+
+  private missionTasksOfThread() {
+    return this.database.orm
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.threadId, researchThreadTable.id),
+          isNotNull(taskTable.missionObjectiveId),
+        ),
+      );
   }
 }

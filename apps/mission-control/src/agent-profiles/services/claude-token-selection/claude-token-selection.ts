@@ -16,12 +16,18 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
 
 /** The Claude token an agent's run draws on. A token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
-  /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. */
+  /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. `preferredTokenId` wins while it is usable; a rejected one is not. */
   choose(props: {
     transaction: Transaction;
     agentProfileId: string;
+    preferredTokenId?: string | null;
     now: Date;
   }): Promise<string | null>;
+  /** Whether the token is on loan to the agent, usable or not. */
+  isLent(props: {
+    agentProfileId: string;
+    claudeTokenId: string;
+  }): Promise<boolean>;
   agentsWithUsableToken(props: {
     agentProfileIds: readonly string[];
     now: Date;
@@ -52,9 +58,15 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
   async choose(props: {
     transaction: Transaction;
     agentProfileId: string;
+    preferredTokenId?: string | null;
     now: Date;
   }): Promise<string | null> {
-    const picked = this.pick(await this.lent.holdLentTo(props), props.now);
+    const lent = await this.lent.holdLentTo(props);
+    const preferred = lent
+      .filter((token) => token.id === props.preferredTokenId)
+      .map((token) => ({ ...token, pinned: true }));
+    const picked =
+      this.pick(preferred, props.now) ?? this.pick(lent, props.now);
     if (picked === null) {
       return null;
     }
@@ -64,6 +76,16 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
       at: props.now,
     });
     return picked.id;
+  }
+
+  async isLent(props: {
+    agentProfileId: string;
+    claudeTokenId: string;
+  }): Promise<boolean> {
+    const lent = await this.lent.listLentTo({
+      agentProfileIds: [props.agentProfileId],
+    });
+    return lent.some((token) => token.id === props.claudeTokenId);
   }
 
   async agentsWithUsableToken(props: {

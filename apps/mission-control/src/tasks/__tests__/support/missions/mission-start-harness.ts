@@ -1,0 +1,76 @@
+import { expect } from 'vitest';
+import { z } from 'zod';
+
+import { taskObjectives } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
+import {
+  type TasksHttpAnswer,
+  TasksHarness,
+} from '#src/tasks/__tests__/support/tasks-harness.ts';
+import type { MissionStartBody } from '#src/tasks/missions/contracts/mission-start-routes.ts';
+
+const missionStartHarnessPropsSchema = z.object({
+  harness: z.custom<TasksHarness>(),
+  deskId: z.uuid(),
+  agentId: z.uuid(),
+});
+
+/** The tasks harness with Ada's desk bench reporting chat, and an agent of hers assigned to it. */
+export class MissionStartHarness {
+  readonly harness: TasksHarness;
+  readonly deskId: string;
+  readonly agentId: string;
+
+  private constructor(props: z.input<typeof missionStartHarnessPropsSchema>) {
+    const parsed = missionStartHarnessPropsSchema.parse(props);
+    this.harness = parsed.harness;
+    this.deskId = parsed.deskId;
+    this.agentId = parsed.agentId;
+  }
+
+  /** Asks as `cookie`, the owner unless said otherwise, to start a mission with one ticket in flight. */
+  begin(
+    changes: Partial<MissionStartBody> = {},
+    objectiveId: string = taskObjectives.githubEpic,
+    cookie?: string | null,
+  ): Promise<TasksHttpAnswer> {
+    return this.harness.request({
+      method: 'POST',
+      url: `/objectives/${objectiveId}/mission/start`,
+      payload: {
+        agentId: this.agentId,
+        trustedLogins: ['octocat'],
+        baseBranch: 'main',
+        ticketsInFlight: 1,
+        ...changes,
+      },
+      cookie,
+    });
+  }
+
+  async threadCount(): Promise<number> {
+    const { world } = this.harness;
+    return (await world.threads.list(this.harness.ownerId())).length;
+  }
+
+  /** Expects the start to have been refused as `expected`, with nothing stored. */
+  async expectRefusal(
+    answer: TasksHttpAnswer,
+    expected: { statusCode: number; code: string },
+  ): Promise<void> {
+    expect(answer.body).toMatchObject({ code: expected.code });
+    expect(answer.statusCode).toBe(expected.statusCode);
+    await expect(this.threadCount()).resolves.toBe(0);
+  }
+
+  static async start(): Promise<MissionStartHarness> {
+    const harness = await TasksHarness.start();
+    const deskId = await harness.pairBench({ benchId: 'desk' });
+    await harness.reportChat(deskId);
+    const agentId = harness.agents.add({
+      ownerUserId: harness.ownerId(),
+      benchIds: [deskId],
+      defaultBenchId: deskId,
+    });
+    return new MissionStartHarness({ harness, deskId, agentId });
+  }
+}

@@ -41,7 +41,7 @@ export interface TaskClaimRepository {
    * claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when
    * `agents` is `false`. A `resumable` chat holds no slot. An agent task also gets the Claude token
    * for this run, chosen again on every claim, and is refused with `no_claude_token`, still queued,
-   * when its agent has none usable.
+   * when its agent has none usable. A token pinned on the task is the one chosen while it is usable.
    */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
@@ -88,6 +88,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         .select({
           agentId: taskTable.agentProfileId,
           slotWeight: taskTable.slotWeight,
+          claudeTokenPinId: taskTable.claudeTokenPinId,
         })
         .from(taskTable)
         .where(
@@ -114,6 +115,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       return this.startRun(transaction, {
         ...props,
         agentId: candidate.agentId,
+        claudeTokenPinId: candidate.claudeTokenPinId,
       });
     });
   }
@@ -227,7 +229,12 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
   /** Puts the locked task under a new claim, with a token chosen for it when it runs as an agent. */
   private async startRun(
     transaction: Transaction,
-    props: { taskId: string; agentId: string | null; now: Date },
+    props: {
+      taskId: string;
+      agentId: string | null;
+      claudeTokenPinId: string | null;
+      now: Date;
+    },
   ): Promise<TaskClaimResult> {
     const claudeTokenId =
       props.agentId === null
@@ -235,6 +242,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         : await this.claudeTokens.choose({
             transaction,
             agentProfileId: props.agentId,
+            preferredTokenId: props.claudeTokenPinId,
             now: props.now,
           });
     if (props.agentId !== null && claudeTokenId === null) {

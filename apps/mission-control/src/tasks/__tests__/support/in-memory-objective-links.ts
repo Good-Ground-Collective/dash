@@ -11,20 +11,41 @@ export const taskObjectives = {
   jiraEpic: 'epic-jira',
   initiative: 'PVT_launch',
   unseen: 'epic-unseen',
+  pullRequest: 'epic-pull-request',
 } as const;
 
 const sampleObjectives: ReadonlyMap<string, ObjectiveLink> = new Map([
   [
     taskObjectives.githubEpic,
-    { level: 'epic', url: 'https://github.com/acme/app/issues/12' },
+    {
+      level: 'epic',
+      provider: 'github',
+      url: 'https://github.com/acme/app/issues/12',
+    },
   ],
   [
     taskObjectives.jiraEpic,
-    { level: 'epic', url: 'https://acme.atlassian.net/browse/APP-7' },
+    {
+      level: 'epic',
+      provider: 'jira',
+      url: 'https://acme.atlassian.net/browse/APP-7',
+    },
+  ],
+  [
+    taskObjectives.pullRequest,
+    {
+      level: 'epic',
+      provider: 'github',
+      url: 'https://github.com/acme/app/pull/3',
+    },
   ],
   [
     taskObjectives.initiative,
-    { level: 'initiative', url: 'https://github.com/orgs/acme/projects/2' },
+    {
+      level: 'initiative',
+      provider: 'github',
+      url: 'https://github.com/orgs/acme/projects/2',
+    },
   ],
 ]);
 
@@ -32,7 +53,7 @@ const inMemoryObjectiveLinksPropsSchema = z.object({
   visibleTo: z.custom<() => string>(),
 });
 
-/** An initiative and two epics held in memory. Only the person `visibleTo` names can see them, and `unseen` is no one's. */
+/** An initiative and three epics, one with no mission scope, held in memory. Only the person `visibleTo` names can see them, and `unseen` is no one's. */
 export class InMemoryObjectiveLinks implements ObjectiveLinkReader {
   private readonly visibleTo: () => string;
 

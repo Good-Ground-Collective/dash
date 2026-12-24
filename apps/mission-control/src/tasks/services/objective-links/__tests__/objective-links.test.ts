@@ -31,14 +31,17 @@ describe('StoredObjectiveLinks', () => {
       stored: {
         github: {
           level: 'epic',
+          provider: 'github',
           url: 'https://github.com/acme/app/issues/12',
         },
         jira: {
           level: 'epic',
+          provider: 'jira',
           url: 'https://acme.atlassian.net/browse/APP-7',
         },
         project: {
           level: 'initiative',
+          provider: 'github',
           url: 'https://github.com/orgs/acme/projects/2',
         },
       },
@@ -53,6 +56,7 @@ describe('StoredObjectiveLinks', () => {
       scopeId: 'github',
       links: { epic: 'https://github.com/acme/app/issues/12' },
       repository: 'acme/app',
+      provider: 'github',
     });
   });
 
@@ -62,6 +66,7 @@ describe('StoredObjectiveLinks', () => {
     ).toMatchObject({
       links: { epic: 'https://acme.atlassian.net/browse/APP-7' },
       repository: null,
+      provider: 'jira',
     });
     expect(
       await links.resolve({ ownerUserId: ada, objectiveId: 'project' }),

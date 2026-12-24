@@ -75,28 +75,10 @@ export class InMemoryTasks implements TaskRepository {
     const created: Task = {
       ...structuredClone(task),
       slotWeight: task.slotWeight ?? 1,
+      mission: task.mission ?? null,
+      claudeTokenPinId: task.claudeTokenPinId ?? null,
       id: randomUUID(),
-      state: 'queued',
-      claudeTokenId: null,
-      failureReason: null,
-      failureMessage: null,
-      claimId: null,
-      leaseExpiresAt: null,
-      claimedAt: null,
-      startedAt: null,
-      endedAt: null,
-      cancelRequestedAt: null,
-      interruptRequestedAt: null,
-      resumableAt: null,
-      sessionId: null,
-      questionId: null,
-      resultArtifactId: null,
-      resultArtifactVersion: null,
-      answer: null,
-      costUsd: null,
-      numTurns: null,
-      lastProgressAt: null,
-      lastSeq: null,
+      ...TaskLeases.unclaimed(),
     };
     this.stored.set(created.id, created);
     return structuredClone(created);
@@ -170,6 +152,7 @@ export class InMemoryTasks implements TaskRepository {
         ? null
         : await this.claudeTokens.choose({
             agentProfileId: found.agentId,
+            preferredTokenId: found.claudeTokenPinId,
             now: props.now,
           });
     if (found.agentId !== null && claudeTokenId === null) {
