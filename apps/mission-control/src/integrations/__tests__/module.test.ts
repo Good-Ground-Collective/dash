@@ -10,6 +10,7 @@ import {
 import { ESLint } from 'eslint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { GithubGrantStub } from '#src/integrations/__tests__/support/github-grant-stub.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 
 const packageRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -125,79 +126,12 @@ describe('IntegrationsModule agent GitHub Apps', () => {
   });
 });
 
-const installation = {
-  id: 42,
-  account: {
-    id: 9919,
-    login: 'acme',
-    type: 'Organization',
-    html_url: 'https://github.com/acme',
-    avatar_url: 'https://avatars.githubusercontent.com/u/9919?v=4',
-  },
-  repository_selection: 'selected',
-  html_url: 'https://github.com/organizations/acme/settings/installations/42',
-  suspended_at: null,
-  permissions: { contents: 'admin', pull_requests: 'write' },
-};
-const repositories = ['app', 'site'].map((name, index) => ({
-  id: index + 1,
-  full_name: `acme/${name}`,
-  html_url: `https://github.com/acme/${name}`,
-  default_branch: 'main',
-  archived: false,
-  pushed_at: '2026-11-20T00:00:00Z',
-}));
-
-/** A GitHub App and a stand-in for GitHub's answers about its installation. */
-class GithubGrantStub {
-  static readonly APP = {
-    appId: '1234',
-    slug: 'acme-agent',
-    installationId: '42',
-    privateKey: GithubGrantStub.privateKey(),
-  };
-  static readonly REQUESTED: string[] = [];
-
-  static privateKey(): string {
-    return generateKeyPairSync('rsa', {
-      modulusLength: 2048,
-      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
-      publicKeyEncoding: { type: 'spki', format: 'pem' },
-    }).privateKey;
-  }
-
-  /**
-   * Answers the installation read with `read`, and the token and repository list as GitHub would.
-   */
-  static answering(read: { status?: number; body: object }): void {
-    vi.stubGlobal('fetch', async (url: string) => {
-      const { pathname } = new URL(url);
-      GithubGrantStub.REQUESTED.push(pathname);
-      if (/^\/app\/installations\/\d+$/.test(pathname)) {
-        return Response.json(read.body, { status: read.status ?? 200 });
-      }
-      return Response.json(
-        pathname === '/installation/repositories'
-          ? { total_count: repositories.length, repositories }
-          : { token: 'ghs_minted', expires_at: '2030-01-01T01:00:00Z' },
-      );
-    });
-  }
-
-  static tokensMinted(): string[] {
-    return GithubGrantStub.REQUESTED.filter((path) =>
-      path.endsWith('/access_tokens'),
-    );
-  }
-
-  static reset(): void {
-    GithubGrantStub.REQUESTED.length = 0;
-    vi.unstubAllGlobals();
-  }
-}
-
 describe('IntegrationsModule agent GitHub App grants', () => {
-  const { APP: app, REQUESTED: requested } = GithubGrantStub;
+  const {
+    APP: app,
+    INSTALLATION: installation,
+    REQUESTED: requested,
+  } = GithubGrantStub;
   const grantOf = () =>
     new IntegrationsModule({ githubApp: null }).githubAppMinting.grantOf(app);
 
@@ -246,7 +180,11 @@ describe('IntegrationsModule agent GitHub App grants', () => {
 });
 
 describe('IntegrationsModule agent GitHub App installation tokens', () => {
-  const { APP: app, REQUESTED: requested } = GithubGrantStub;
+  const {
+    APP: app,
+    INSTALLATION: installation,
+    REQUESTED: requested,
+  } = GithubGrantStub;
 
   afterEach(() => {
     GithubGrantStub.reset();
@@ -263,6 +201,22 @@ describe('IntegrationsModule agent GitHub App installation tokens', () => {
     expect(
       requested.filter((path) => path === '/app/installations/42'),
     ).toHaveLength(2);
+  });
+
+  it('mints again after a grant could not be read', async () => {
+    GithubGrantStub.answering(
+      { body: installation },
+      { status: 500, body: { message: 'Server Error' } },
+    );
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await expect(githubAppMinting.grantOf(app)).rejects.toMatchObject({
+      status: 500,
+    });
+    GithubGrantStub.answering({ body: installation });
+    await githubAppMinting.grantOf(app);
+
+    expect(GithubGrantStub.tokensMinted()).toHaveLength(2);
   });
 
   it.each([
