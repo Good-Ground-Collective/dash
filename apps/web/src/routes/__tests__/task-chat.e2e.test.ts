@@ -7,7 +7,7 @@ import { chatThreadId } from './support/tasks/stub-task-chat.ts';
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const receivedSchema = z.object({
   sent: z.array(z.string()),
-  interrupts: z.number(),
+  posted: z.array(z.object({ text: z.string(), sendNow: z.boolean() })),
 });
 const touchTarget = 44;
 
@@ -151,27 +151,34 @@ test('a refused message shows the reason and comes back into the box', async () 
   await expect(Chat.transcript()).not.toContainText('Hello again');
 });
 
-test('Interrupt sits next to Cancel while the agent works, and calls the interrupt route', async () => {
+test('Ctrl+Enter or Cmd+Enter sends to be read now, the button does not, and Enter makes a line', async () => {
+  await Chat.open();
+
+  await Chat.composer().fill('First line');
+  await Chat.composer().press('Enter');
+  await expect(Chat.composer()).toHaveValue('First line\n');
+
+  await Chat.composer().press('Control+Enter');
+  await expect(Chat.composer()).toHaveValue('');
+  await Chat.composer().fill('  Stop and read this  ');
+  await Chat.composer().press('Meta+Enter');
+  await expect(Chat.composer()).toHaveValue('');
+  await Chat.composer().fill('When you are done');
+  await Chat.send().click();
+
+  await expect
+    .poll(async () => (await Chat.received()).posted)
+    .toEqual([
+      { text: 'First line', sendNow: true },
+      { text: 'Stop and read this', sendNow: true },
+      { text: 'When you are done', sendNow: false },
+    ]);
+});
+
+test('a running chat offers Cancel and no Interrupt', async () => {
   await Chat.open();
 
   await expect(Chat.cancel()).toBeVisible();
-  await expect(Chat.interrupt()).toBeVisible();
-  await Chat.interrupt().click();
-
-  await expect.poll(async () => (await Chat.received()).interrupts).toBe(1);
-  await expect(Chat.cancel()).toBeVisible();
-});
-
-test('Interrupt is not offered while the chat waits on the person or is paused', async () => {
-  await Chat.open('resumable');
-
-  await expect(Chat.cancel()).toBeVisible();
-  await expect(Chat.interrupt()).toHaveCount(0);
-
-  await Chat.control('state?state=waiting_on_you');
-  await expect(page.locator('[data-part="task-state"]')).toContainText(
-    'Waiting on you',
-  );
   await expect(Chat.interrupt()).toHaveCount(0);
 });
 
@@ -266,7 +273,7 @@ test('on a phone the chat fits without scrolling sideways and its buttons are to
   await expect(Chat.transcript().getByRole('listitem')).toHaveCount(4);
 
   expect(await Chat.overflow()).toBeLessThanOrEqual(0);
-  for (const button of [Chat.send(), Chat.interrupt(), Chat.cancel()]) {
+  for (const button of [Chat.send(), Chat.cancel()]) {
     const box = await button.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(touchTarget);
   }

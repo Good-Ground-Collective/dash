@@ -26,8 +26,6 @@ export interface TaskStateSummary {
   note: string | null;
   canCancel: boolean;
   canRetry: boolean;
-  /** Whether the agent of a chat is working, so its turn can be halted while the chat stays open. */
-  canInterrupt: boolean;
 }
 
 /** Reads a task and whether its bench is online as the state the owner sees. A queued task waits for its bench when the bench is offline or cannot run it. */
@@ -62,7 +60,6 @@ export class TaskStateView {
       note: null,
       canCancel: true,
       canRetry: false,
-      canInterrupt: false,
     };
   }
 
@@ -95,7 +92,6 @@ export class TaskStateView {
       note: cancelling ? 'Cancelling' : null,
       canCancel: !cancelling,
       canRetry: false,
-      canInterrupt: false,
     };
   }
 
@@ -114,7 +110,6 @@ export class TaskStateView {
       note: artifactId === null ? 'Answer being prepared' : null,
       canCancel: false,
       canRetry: false,
-      canInterrupt: false,
     };
   }
 
@@ -136,7 +131,6 @@ export class TaskStateView {
       note: null,
       canCancel: false,
       canRetry: true,
-      canInterrupt: false,
     };
   }
 
@@ -149,14 +143,14 @@ export class TaskStateView {
     if (task.state === 'queued') return TaskStateView.queued(props);
     if (task.state === 'resumable') return TaskStateView.paused();
     if (task.state === 'running') {
-      return TaskStateView.chatActive({
+      return TaskStateView.active({
         kind: 'running',
         label: 'Working',
         task,
       });
     }
     if (task.state === 'waiting_on_you') {
-      return TaskStateView.chatActive({
+      return TaskStateView.active({
         kind: 'waiting-on-you',
         label: 'Waiting on you',
         task,
@@ -174,18 +168,6 @@ export class TaskStateView {
     };
   }
 
-  private static chatActive(props: {
-    kind: TaskStateKind;
-    label: string;
-    task: ResearchTask;
-  }): TaskStateSummary {
-    const view = TaskStateView.active(props);
-    return {
-      ...view,
-      canInterrupt: props.kind === 'running' && view.canCancel,
-    };
-  }
-
   private static paused(): TaskStateSummary {
     return {
       kind: 'resumable',
@@ -194,7 +176,6 @@ export class TaskStateView {
       note: 'Send a message to pick up',
       canCancel: true,
       canRetry: false,
-      canInterrupt: false,
     };
   }
 }

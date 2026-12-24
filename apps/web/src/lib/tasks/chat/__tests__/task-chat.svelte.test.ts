@@ -140,6 +140,16 @@ describe('TaskChatSvelte.send', () => {
     ]);
   });
 
+  it('sends a message to be read now only when asked to', async () => {
+    const backend = new FakeChatBackend();
+    const chat = Chats.of({ backend });
+
+    await chat.send('After this step');
+    await chat.send('Read this now', [], { sendNow: true });
+
+    expect(backend.sentNow).toEqual([false, true]);
+  });
+
   it('does not skip a line the agent wrote before the owner’s message was stored', async () => {
     const backend = new FakeChatBackend();
     backend.stored = [entry(1, 'owner')];
