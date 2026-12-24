@@ -91,6 +91,7 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     found.leaseExpiresAt = null;
     found.questionId = null;
     found.interruptRequestedAt = null;
+    TaskLeases.settlePauseOnRelease(found, props.now);
     return structuredClone(found);
   }
 

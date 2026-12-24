@@ -65,30 +65,6 @@ describe('a mission its bench reports resumable', () => {
     });
   });
 
-  it('stays resumable while paused, and is queued when resumed', async () => {
-    const { task, claimId, request } = await HeldMissions.paused();
-
-    expect(
-      await HeldMissions.released({ taskId: task.id, claimId }),
-    ).toMatchObject({
-      state: 'resumable',
-    });
-
-    await HeldMissions.controls().resume(request);
-    expect(await services.stored(task.id)).toMatchObject({ state: 'queued' });
-  });
-
-  it('is queued when a resume its bench never heard waits', async () => {
-    const { task, claimId, request } = await HeldMissions.paused();
-    await HeldMissions.controls().resume(request);
-
-    expect(
-      await HeldMissions.released({ taskId: task.id, claimId }),
-    ).toMatchObject({
-      state: 'queued',
-    });
-  });
-
   it('is cancelled, not queued, when asked to stop', async () => {
     const { task, claimId } = await services.missionClaimed();
     await HeldMissions.controls().stop({
@@ -117,6 +93,52 @@ describe('a mission its bench reports resumable', () => {
       state: 'cancelled',
       endedAt: services.clock.now(),
       resumableAt: null,
+    });
+  });
+});
+
+describe('a paused mission its bench reports resumable', () => {
+  it('stays resumable while paused, and is queued when resumed', async () => {
+    const { task, claimId, request } = await HeldMissions.paused();
+
+    expect(
+      await HeldMissions.released({ taskId: task.id, claimId }),
+    ).toMatchObject({
+      state: 'resumable',
+    });
+
+    await HeldMissions.controls().resume(request);
+    expect(await services.stored(task.id)).toMatchObject({ state: 'queued' });
+  });
+
+  it('stays resumable on a pause its bench never took, until resumed', async () => {
+    const { task, claimId } = await services.missionClaimed();
+    const request = { ownerUserId: taskIds.ada, taskId: task.id };
+    await HeldMissions.controls().pause(request);
+
+    expect(
+      await HeldMissions.released({ taskId: task.id, claimId }),
+    ).toMatchObject({
+      state: 'resumable',
+      pauseRequestedAt: null,
+      pausedAt: services.clock.now(),
+    });
+
+    await HeldMissions.controls().resume(request);
+    expect(await services.stored(task.id)).toMatchObject({
+      state: 'queued',
+      pausedAt: null,
+    });
+  });
+
+  it('is queued when a resume its bench never heard waits', async () => {
+    const { task, claimId, request } = await HeldMissions.paused();
+    await HeldMissions.controls().resume(request);
+
+    expect(
+      await HeldMissions.released({ taskId: task.id, claimId }),
+    ).toMatchObject({
+      state: 'queued',
     });
   });
 });

@@ -33,7 +33,7 @@ export class WaitingResumableRequeue implements ResumableRequeue {
       return null;
     }
     const due =
-      WaitingResumableRequeue.isRunningMission(task) ||
+      WaitingResumableRequeue.shouldRunAgain(task) ||
       (await this.messages.pending(task.id)).length > 0;
     return due
       ? this.chatTasks.resume({
@@ -43,8 +43,11 @@ export class WaitingResumableRequeue implements ResumableRequeue {
       : null;
   }
 
-  /** A pause with a resume the bench has not heard yet no longer holds the mission back. */
-  private static isRunningMission(task: Task): boolean {
+  /**
+   * A mission runs again unless its owner asked it to stop, or paused it with no resume since. A
+   * pause the bench had not heard counts, since releasing the mission records it as `pausedAt`.
+   */
+  private static shouldRunAgain(task: Task): boolean {
     const paused = task.pausedAt !== null && task.resumeRequestedAt === null;
     return task.mission !== null && task.stopRequestedAt === null && !paused;
   }

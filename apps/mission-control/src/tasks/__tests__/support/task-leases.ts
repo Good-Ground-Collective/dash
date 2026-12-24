@@ -123,6 +123,17 @@ export class TaskLeases {
     task.lastSeq = update.seq ?? task.lastSeq;
     task.lastProgressAt = update.now;
     task.leaseExpiresAt = TaskLeases.leaseEnd(update.now);
+    if (released) {
+      TaskLeases.settlePauseOnRelease(task, update.now);
+    }
+  }
+
+  /** A pause the releasing bench never heard takes effect as the mission leaves it. */
+  static settlePauseOnRelease(task: Task, now: Date): void {
+    if (task.pauseRequestedAt !== null) {
+      task.pausedAt ??= now;
+      task.pauseRequestedAt = null;
+    }
   }
 
   static end(task: Task, finish: TaskFinishProps): void {

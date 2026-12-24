@@ -31,6 +31,7 @@ class LapsedMissions {
 export class MissionLapseCases {
   static run(world: () => TaskWorld): void {
     MissionLapseCases.releases(world);
+    MissionLapseCases.pauses(world);
     MissionLapseCases.spares(world);
     MissionLapseCases.exempts(world);
   }
@@ -89,6 +90,24 @@ export class MissionLapseCases {
           });
         },
       );
+    });
+  }
+
+  private static pauses(world: () => TaskWorld): void {
+    describe('release of a lapsed mission whose pause was not taken', () => {
+      it('pauses it when a pause its bench never took waits', async () => {
+        const { task } = await LapsedMissions.lapsing(world());
+        await world().missionRunControls.pause({
+          taskId: task.id,
+          now: LapsedMissions.at(3),
+        });
+
+        expect(await LapsedMissions.release(world(), task.id)).toMatchObject({
+          state: 'resumable',
+          pausedAt: LapsedMissions.at(200),
+          pauseRequestedAt: null,
+        });
+      });
     });
   }
 

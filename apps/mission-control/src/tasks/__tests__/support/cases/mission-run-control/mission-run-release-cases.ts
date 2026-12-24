@@ -9,7 +9,36 @@ export class MissionRunReleaseCases {
   static run(world: () => TaskWorld): void {
     MissionRunReleaseCases.stopping(world);
     MissionRunReleaseCases.cancelling(world);
+    MissionRunReleaseCases.pausing(world);
     MissionRunReleaseCases.undisturbed(world);
+  }
+
+  private static pausing(world: () => TaskWorld): void {
+    describe('release of a mission whose pause was not taken', () => {
+      it('leaves it resumable and paused', async () => {
+        const task = await MissionRunFixtures.queued(world());
+        const claimId = await MissionRunFixtures.claim(world(), task);
+        await world().missionRunControls.pause({
+          taskId: task.id,
+          now: MissionRunFixtures.at(2),
+        });
+
+        await expect(
+          world().tasks.applyUpdate({
+            taskId: task.id,
+            claimId,
+            state: 'resumable',
+            now: MissionRunFixtures.at(4),
+          }),
+        ).resolves.toMatchObject({
+          task: {
+            state: 'resumable',
+            pausedAt: MissionRunFixtures.at(4),
+            pauseRequestedAt: null,
+          },
+        });
+      });
+    });
   }
 
   private static stopping(world: () => TaskWorld): void {

@@ -8,6 +8,7 @@ import {
   heldTaskStates,
   openTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
+import { MissionPauses } from '#src/tasks/repositories/tasks/mission-pauses.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -27,15 +28,16 @@ export interface ChatTaskRepository {
   resume(props: { ownerUserId: string; taskId: string }): Promise<Task | null>;
   /**
    * Takes a held mission off the bench whose lease ended before `leaseExpiredBefore`, keeping its
-   * session: it becomes `resumable`, or `cancelled` when a stop or cancel waits. Returns `null` and
-   * changes nothing for a task that is not such a mission.
+   * session: it becomes `resumable`, or `cancelled` when a stop or cancel waits. A pause the bench
+   * had not heard takes effect. Returns `null` and changes nothing for a task that is not such a
+   * mission.
    */
   releaseLapsedMission(props: {
     taskId: string;
     leaseExpiredBefore: Date;
     now: Date;
   }): Promise<Task | null>;
-  /** The `resumable` missions, the longest so first. */
+  /** The `resumable` missions, longest resumable (oldest `resumableAt`) first. */
   resumableMissions(): Promise<Task[]>;
   /** The `resumable` chats other than missions that became so before `cutoff`, oldest first. */
   resumableBefore(cutoff: Date): Promise<Task[]>;
@@ -142,6 +144,7 @@ export class DrizzleChatTaskRepository implements ChatTaskRepository {
         leaseExpiresAt: null,
         questionId: null,
         interruptRequestedAt: null,
+        ...MissionPauses.settledOnRelease(props.now),
       })
       .where(
         and(

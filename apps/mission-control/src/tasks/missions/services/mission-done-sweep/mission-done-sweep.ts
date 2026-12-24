@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
+import { ObjectiveHolding } from '#src/objectives/definitions/objective-holding/objective-holding.ts';
 import type {
   ConnectionPlacements,
   ObjectiveRecordReader,
@@ -13,8 +14,6 @@ const storedMissionDoneSweepPropsSchema = z.object({
   objectives: z.custom<Pick<ObjectiveRecordReader, 'placementsFor'>>(),
   stops: z.custom<MissionTaskStops>(),
 });
-
-type PlacementRecords = ConnectionPlacements['records'];
 
 export interface MissionDoneSweep {
   /**
@@ -56,13 +55,12 @@ export class StoredMissionDoneSweep implements MissionDoneSweep {
     const connections = await this.objectives.placementsFor({
       connectedBy: ownerUserId,
     });
-    const records = connections.map((connection) => connection.records);
 
     let stopped = 0;
     for (const { mission, stopRequestedAt } of missions) {
       if (
         mission === null ||
-        !StoredMissionDoneSweep.isFinished(records, mission.objectiveId)
+        !StoredMissionDoneSweep.isFinished(connections, mission.objectiveId)
       ) {
         continue;
       }
@@ -75,18 +73,11 @@ export class StoredMissionDoneSweep implements MissionDoneSweep {
     return stopped;
   }
 
-  /**
-   * Reads the record `ObjectiveHolding` would take: an initiative before an epic, from the first
-   * connection that holds it.
-   */
   private static isFinished(
-    connections: readonly Pick<PlacementRecords, 'initiatives' | 'epics'>[],
+    connections: readonly ConnectionPlacements[],
     objectiveId: string,
   ): boolean {
-    const record = [
-      ...connections.flatMap(({ initiatives }) => initiatives),
-      ...connections.flatMap(({ epics }) => epics),
-    ].find(({ nodeId }) => nodeId === objectiveId);
+    const record = ObjectiveHolding.recordOf(connections, objectiveId)?.record;
     return (
       record !== undefined &&
       (record.state === 'closed' ||

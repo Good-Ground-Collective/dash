@@ -1,5 +1,8 @@
 import type { HeldObjective } from '#src/objectives/contracts/held-objective.ts';
-import type { ConnectionObjectives } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type {
+  ConnectionObjectives,
+  ConnectionPlacements,
+} from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 
 /**
  * Which connection an objective is taken from when a person has several. An initiative wins over
@@ -12,60 +15,55 @@ export class ObjectiveHolding {
     connections: readonly ConnectionObjectives[],
     id: string,
   ): HeldObjective | null {
+    const chosen = ObjectiveHolding.recordOf(connections, id);
+    if (chosen === null) {
+      return null;
+    }
+
+    const { connection, level, record } = chosen;
+    const { placements, tickets } = connection.records;
+    const epicIds = new Set(
+      level === 'epic'
+        ? [id]
+        : placements
+            .filter(({ initiativeNodeId }) => initiativeNodeId === id)
+            .map(({ epicNodeId }) => epicNodeId),
+    );
+    return {
+      id,
+      connectionId: connection.connectionId,
+      provider: connection.provider,
+      level,
+      url: record.url,
+      tickets: tickets.filter(({ epicNodeId }) => epicIds.has(epicNodeId)),
+      connectionTickets: tickets,
+    };
+  }
+
+  /** The record the objective is read from, with its level and the connection that holds it. */
+  static recordOf<Connection extends Pick<ConnectionPlacements, 'records'>>(
+    connections: readonly Connection[],
+    id: string,
+  ) {
     return (
-      ObjectiveHolding.initiative(connections, id) ??
-      ObjectiveHolding.epic(connections, id)
+      ObjectiveHolding.atLevel(connections, id, 'initiative') ??
+      ObjectiveHolding.atLevel(connections, id, 'epic')
     );
   }
 
-  private static initiative(
-    connections: readonly ConnectionObjectives[],
+  private static atLevel<
+    Connection extends Pick<ConnectionPlacements, 'records'>,
+  >(
+    connections: readonly Connection[],
     id: string,
-  ): HeldObjective | null {
-    for (const { connectionId, provider, records } of connections) {
-      const initiative = records.initiatives.find(
+    level: 'initiative' | 'epic',
+  ) {
+    for (const connection of connections) {
+      const record = connection.records[`${level}s`].find(
         ({ nodeId }) => nodeId === id,
       );
-      if (initiative !== undefined) {
-        const epicIds = new Set(
-          records.placements
-            .filter(({ initiativeNodeId }) => initiativeNodeId === id)
-            .map(({ epicNodeId }) => epicNodeId),
-        );
-        return {
-          id,
-          connectionId,
-          provider,
-          level: 'initiative',
-          url: initiative.url,
-          tickets: records.tickets.filter(({ epicNodeId }) =>
-            epicIds.has(epicNodeId),
-          ),
-          connectionTickets: records.tickets,
-        };
-      }
-    }
-    return null;
-  }
-
-  private static epic(
-    connections: readonly ConnectionObjectives[],
-    id: string,
-  ): HeldObjective | null {
-    for (const { connectionId, provider, records } of connections) {
-      const epic = records.epics.find(({ nodeId }) => nodeId === id);
-      if (epic !== undefined) {
-        return {
-          id,
-          connectionId,
-          provider,
-          level: 'epic',
-          url: epic.url,
-          tickets: records.tickets.filter(
-            ({ epicNodeId }) => epicNodeId === id,
-          ),
-          connectionTickets: records.tickets,
-        };
+      if (record !== undefined) {
+        return { connection, level, record };
       }
     }
     return null;

@@ -8,7 +8,6 @@ const lapse = taskLimits.leaseTtlMs + 1000;
 
 /** A mission on Ada's desk bench, which reports its session and then goes quiet. */
 class QuietMissions {
-  /** Ada's desk bench takes a mission, reports its session and then goes quiet. */
   static async quiet(services: TaskServicesWorld) {
     const { task, claimId } = await services.missionClaimed();
     await services.benchQueue.update({
@@ -29,12 +28,19 @@ class QuietMissions {
     services: TaskServicesWorld,
     mission: { taskId: string; claimId: string },
   ) {
-    const now = services.clock.now();
-    await services.world.missionRunControls.pause({
-      taskId: mission.taskId,
-      now,
+    await QuietMissions.askToPause(services, mission.taskId);
+    await services.world.missionRunControls.take({
+      ...mission,
+      now: services.clock.now(),
     });
-    await services.world.missionRunControls.take({ ...mission, now });
+  }
+
+  /** The owner asks for a pause, which the bench does not take. */
+  static askToPause(services: TaskServicesWorld, taskId: string) {
+    return services.world.missionRunControls.pause({
+      taskId,
+      now: services.clock.now(),
+    });
   }
 }
 
@@ -42,6 +48,7 @@ class QuietMissions {
 export class MissionSweepCases {
   static run(services: () => TaskServicesWorld): void {
     MissionSweepCases.lapses(services);
+    MissionSweepCases.pauses(services);
     MissionSweepCases.limits(services);
   }
 
@@ -65,20 +72,6 @@ export class MissionSweepCases {
             .heard.changes.slice(heardBefore)
             .map(({ state }) => state),
         ).toEqual(['resumable', 'queued']);
-      });
-
-      it('keeps a paused mission resumable', async () => {
-        const { task, claimId } = await QuietMissions.quiet(services());
-        await QuietMissions.pause(services(), { taskId: task.id, claimId });
-        services().clock.advance(lapse);
-
-        await QuietMissions.sweep(services());
-
-        expect(await services().stored(task.id)).toMatchObject({
-          state: 'resumable',
-          sessionId: 'session-1',
-          claimId: null,
-        });
       });
 
       it('cancels a mission asked to stop', async () => {
@@ -108,6 +101,40 @@ export class MissionSweepCases {
         expect(await services().stored(task.id)).toMatchObject({
           state: 'failed',
           failureReason: 'bench_lost',
+        });
+      });
+    });
+  }
+
+  private static pauses(services: () => TaskServicesWorld): void {
+    describe('EndingTaskSweep lapsed paused missions', () => {
+      it('keeps a paused mission resumable', async () => {
+        const { task, claimId } = await QuietMissions.quiet(services());
+        await QuietMissions.pause(services(), { taskId: task.id, claimId });
+        services().clock.advance(lapse);
+
+        await QuietMissions.sweep(services());
+
+        expect(await services().stored(task.id)).toMatchObject({
+          state: 'resumable',
+          sessionId: 'session-1',
+          claimId: null,
+        });
+      });
+
+      it('keeps a mission resumable whose pause its bench never took', async () => {
+        const { task } = await QuietMissions.quiet(services());
+        await QuietMissions.askToPause(services(), task.id);
+        services().clock.advance(lapse);
+        const releasedAt = services().clock.now();
+
+        await QuietMissions.sweep(services());
+        await QuietMissions.sweep(services());
+
+        expect(await services().stored(task.id)).toMatchObject({
+          state: 'resumable',
+          pausedAt: releasedAt,
+          pauseRequestedAt: null,
         });
       });
     });
