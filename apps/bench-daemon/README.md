@@ -763,7 +763,8 @@ fetches a new one and renames it over the old file, and it masks the new value
 as it does the first. It removes the file and its folder when the run ends, and
 at its next start removes any it was not running to remove. `GH_TOKEN` keeps the
 token the run started with, so a plain `gh` call outside flight-rules may lose
-access after an hour.
+access after an hour. A fix is tracked in
+[#1289](https://github.com/Good-Ground-Collective/dash/issues/1289).
 
 The `.tasks` folder cannot be listed, which keeps a run from coming across another
 run's token. This is not full isolation: every run on a bench runs under

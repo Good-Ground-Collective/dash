@@ -308,7 +308,7 @@ func TestTokenFilesOfTwoRunsOfOneTaskAreApart(t *testing.T) {
 		}
 	}
 	if first.Path() == second.Path() {
-		t.Fatalf("both runs of one task got %s", first.Path())
+		t.Fatalf("both runs of one task got %s, want two different paths", first.Path())
 	}
 	if err := first.Remove(); err != nil {
 		t.Fatal(err)
@@ -447,7 +447,7 @@ func TestTokenFilesOfRunsAtOnceDoNotDisturbEachOther(t *testing.T) {
 			for life := range 20 {
 				file, err := newTokenFile(stateDir, fmt.Sprintf("task-%d", i%2), rand.Reader)
 				if err != nil {
-					t.Error(err)
+					t.Errorf("run %d life %d: newTokenFile() = %v, want no error", i, life, err)
 					return
 				}
 				for _, token := range []string{"first-fake-token", "second-fake-token"} {
@@ -456,7 +456,7 @@ func TestTokenFilesOfRunsAtOnceDoNotDisturbEachOther(t *testing.T) {
 					}
 				}
 				if raw, err := os.ReadFile(file.Path()); err != nil || string(raw) != "second-fake-token" {
-					t.Errorf("run %d life %d: token = %q, %v", i, life, raw, err)
+					t.Errorf("run %d life %d: token = %q, %v; want %q, nil", i, life, raw, err, "second-fake-token")
 				}
 				if err := file.Remove(); err != nil {
 					t.Errorf("run %d life %d: Remove() failed: %v", i, life, err)
