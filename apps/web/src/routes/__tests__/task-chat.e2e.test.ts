@@ -175,6 +175,27 @@ test('Ctrl+Enter or Cmd+Enter sends to be read now, the button does not, and Ent
     ]);
 });
 
+test('Ctrl+Enter or Cmd+Enter while a word is still being composed sends nothing', async () => {
+  await Chat.open();
+  await Chat.composer().fill('Half a wor');
+
+  for (const modifier of ['ctrlKey', 'metaKey']) {
+    await Chat.composer().dispatchEvent('keydown', {
+      key: 'Enter',
+      [modifier]: true,
+      isComposing: true,
+    });
+  }
+  await expect(Chat.composer()).toHaveValue('Half a wor');
+
+  await Chat.composer().fill('A whole word');
+  await Chat.composer().press('Control+Enter');
+
+  await expect
+    .poll(async () => (await Chat.received()).posted)
+    .toEqual([{ text: 'A whole word', sendNow: true }]);
+});
+
 test('a running chat offers Cancel and no Interrupt', async () => {
   await Chat.open();
 

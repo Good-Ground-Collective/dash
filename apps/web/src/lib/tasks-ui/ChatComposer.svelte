@@ -50,7 +50,8 @@
   }
 
   function keydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+    if (event.isComposing || event.key !== 'Enter') return;
+    if (!(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     void send({ sendNow: true });
   }
