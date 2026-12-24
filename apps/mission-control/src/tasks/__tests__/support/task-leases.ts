@@ -4,6 +4,7 @@ import type { Task } from '#src/tasks/contracts/task.ts';
 import type {
   TaskClaimProps,
   TaskFinishProps,
+  TaskOfferOptions,
   TaskSweepFailureProps,
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
@@ -23,12 +24,18 @@ export class TaskLeases {
     return unheldTaskStates.some((state) => state === task.state);
   }
 
-  /** Whether the bench may claim the task: it is queued for that bench, and is not a chat or an agent task for a bench that does not run them. */
+  /**
+   * Decides both whether the bench may be offered the task and whether it may claim it: the task is
+   * queued for that bench, and is not a chat or an agent task for a bench that does not run them.
+   * The weight limit applies only when `maxSlotWeight` is given.
+   */
   static isClaimableBy(
     task: Task,
-    claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents'>,
+    claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents'> &
+      Pick<TaskOfferOptions, 'maxSlotWeight'>,
   ): boolean {
     return (
+      task.slotWeight <= (claim.maxSlotWeight ?? Infinity) &&
       task.state === 'queued' &&
       task.benchId === claim.benchId &&
       !(claim.chat === false && task.kind === 'chat') &&

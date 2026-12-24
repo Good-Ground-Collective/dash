@@ -7,7 +7,10 @@ import {
   transcriptRoleSchema,
   transcriptTextMax,
 } from '#src/tasks/definitions/task-transcript/task-transcript.ts';
-import { newTranscriptEntrySchema } from '#src/tasks/contracts/task-transcript.ts';
+import {
+  chatMessageTakeSchema,
+  newTranscriptEntrySchema,
+} from '#src/tasks/contracts/task-transcript.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -23,6 +26,12 @@ export const chatMessageBodySchema = z.object({
     .default([])
     .describe(
       'Images attached to the message, as `PUT /api/tasks/:taskId/images/:sha256` answered their ids. At most 4, each uploaded by the owner for this chat, or the message is refused with 422.',
+    ),
+  sendNow: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Asks the agent to read the message at once, not after its current step.',
     ),
 });
 
@@ -52,6 +61,20 @@ export const transcriptEntryViewSchema = z.object({
   toolName: z.string().nullable(),
   imageIds: z.array(z.string()),
   createdAt: timestampSchema,
+  sendNow: z
+    .boolean()
+    .nullable()
+    .describe('`null` for a line that is not an owner message.'),
+  servedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When a bench first fetched the owner message, or `null` if none has, and for any other line.',
+    ),
+  ackedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the agent was handed the owner message. An owner message is pending while this is `null`; it is always `null` for any other line.',
+    ),
 });
 
 export type TranscriptEntryView = z.infer<typeof transcriptEntryViewSchema>;
@@ -89,6 +112,11 @@ export type ChatTaskView = z.infer<typeof chatTaskViewSchema>;
 
 export const benchChatMessagesQuerySchema = z.object({
   claimId: z.uuid().describe('The claim the bench was given for the task.'),
+  take: chatMessageTakeSchema
+    .default('all')
+    .describe(
+      '`urgent` answers only the messages the owner wants read at once; `all` answers every waiting message.',
+    ),
 });
 
 export const benchChatMessagesSchema = z.object({
@@ -101,6 +129,7 @@ export const benchChatMessagesSchema = z.object({
       text: z.string(),
       imageIds: z.array(z.string()),
       createdAt: timestampSchema,
+      sendNow: z.boolean().describe('Whether to read the message at once.'),
     }),
   ),
   interrupt: z

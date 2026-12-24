@@ -15,6 +15,11 @@ export const benchTaskParamsSchema = benchTasksParamsSchema.extend({
 });
 
 export const benchTaskOffersSchema = z.object({
+  capacity: z
+    .int()
+    .describe(
+      "The bench's slots. The tasks it holds, each counted by its weight, fill them.",
+    ),
   offers: z.array(z.object({ taskId: z.uuid(), queuedAt: z.iso.datetime() })),
   held: z.array(z.object({ taskId: z.uuid(), claimId: z.uuid() })),
   chats: z

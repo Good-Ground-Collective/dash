@@ -1,4 +1,5 @@
 import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
+import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import type { TaskImageRepository } from '#src/tasks/repositories/task-images/task-image-repository.ts';
@@ -18,7 +19,10 @@ export interface TaskWorld {
   chatMessages: TaskChatMessageRepository;
   images: TaskImageRepository;
   benchSettings: TaskBenchSettingsRepository;
+  benchSlots: BenchSlotRepository;
   claudeTokens: TaskClaudeTokens;
+  /** Sets `sendNow` on a message that is already waiting, as an edit by its owner does. */
+  markSendNow(messageId: string): Promise<void>;
   /** Removes the bench's service account, as deleting a bench does. */
   removeBench(benchId: string): Promise<void>;
   /** Deletes the person, as deleting an account does. */

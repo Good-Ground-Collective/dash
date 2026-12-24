@@ -103,6 +103,9 @@ export class TaskPresenter {
       toolName: entry.toolName,
       imageIds: entry.imageIds,
       createdAt: entry.createdAt.toISOString(),
+      sendNow: entry.sendNow,
+      servedAt: entry.servedAt?.toISOString() ?? null,
+      ackedAt: entry.ackedAt?.toISOString() ?? null,
     };
   }
 }

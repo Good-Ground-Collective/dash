@@ -3,6 +3,9 @@ import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
 
 export const fixedNow = '2026-01-01T00:00:00.000Z';
 
+/** The mission a mission chat's `start` line names. */
+export const sampleMission = { scope: 'epic', id: '1197' } as const;
+
 export type StartOverrides = Partial<
   Record<
     keyof StartLine,
@@ -11,6 +14,7 @@ export type StartOverrides = Partial<
     | StartLine['earlier']
     | StartLine['links']
     | StartLine['agent']
+    | StartLine['mission']
     | undefined
   >
 >;

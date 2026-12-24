@@ -38,6 +38,7 @@ export interface OwnedTaskChats {
     taskId: string;
     text: string;
     imageIds: string[];
+    sendNow: boolean;
   }): Promise<TranscriptEntry>;
   /** Asks the chat to stop what it is doing, once its bench next reads its messages. A chat no bench holds has nothing to stop, so the task comes back as it was. Rejects as `send` does. */
   interrupt(props: { ownerUserId: string; taskId: string }): Promise<Task>;
@@ -91,6 +92,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
     taskId: string;
     text: string;
     imageIds: string[];
+    sendNow: boolean;
   }): Promise<TranscriptEntry> {
     const task = await this.openChats.find(props);
     await this.images.check({
@@ -104,6 +106,7 @@ export class StoredOwnedTaskChats implements OwnedTaskChats {
       taskId: task.id,
       text: props.text,
       imageIds: props.imageIds,
+      sendNow: props.sendNow,
       now,
     });
 

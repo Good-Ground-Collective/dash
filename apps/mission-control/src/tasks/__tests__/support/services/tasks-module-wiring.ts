@@ -9,6 +9,7 @@ import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/ima
 import { InMemoryChatServices } from '#src/tasks/__tests__/support/chat/in-memory-chat-services.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
+import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
@@ -75,6 +76,7 @@ export class TasksModuleWiring {
         principals: accounts.repository,
         states: records,
         configs: new InMemoryBenchConfigs(),
+        slots: new StoredBenchSlots({ repository: world.benchSlots }),
       }),
       identity: accounts.auth.identity,
       liveEvents,
@@ -102,6 +104,7 @@ export class TasksModuleWiring {
     const { world, announcements, capabilities } = props;
     return new LeasedBenchTaskQueue({
       tasks: world.tasks,
+      slots: new StoredBenchSlots({ repository: world.benchSlots }),
       benchSettings: world.benchSettings,
       announcements,
       messages: world.chatMessages,

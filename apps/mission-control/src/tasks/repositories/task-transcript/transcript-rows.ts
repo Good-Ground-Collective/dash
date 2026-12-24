@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { TranscriptEntry } from '#src/tasks/contracts/task-transcript.ts';
+import type { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
@@ -32,6 +33,7 @@ export class TranscriptRows {
 
   static entryOf(
     row: typeof taskTranscriptEntryTable.$inferSelect,
+    message: typeof taskChatMessageTable.$inferSelect | null = null,
   ): TranscriptEntry {
     return {
       id: row.id,
@@ -42,6 +44,9 @@ export class TranscriptRows {
       toolName: row.toolName,
       imageIds: row.imageIds,
       createdAt: row.createdAt,
+      sendNow: message?.sendNow ?? null,
+      servedAt: message?.servedAt ?? null,
+      ackedAt: message?.ackedAt ?? null,
     };
   }
 }

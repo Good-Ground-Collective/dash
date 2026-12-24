@@ -52,7 +52,7 @@ describe('githubTrackerQueries cost', () => {
     ).toBeLessThanOrEqual(25);
   });
 
-  it('prices a full batch of ticket details at 5 points', () => {
+  it('prices a full batch of ticket details, blocking issues included, at 6 points', () => {
     const ids = Array.from(
       { length: ticketDetailsBatchSize },
       (_, index) => `I_${String(index)}`,
@@ -63,7 +63,10 @@ describe('githubTrackerQueries cost', () => {
         document: githubTrackerQueries.ticketDetails,
         variables: { ids },
       }),
-    ).toBe(5);
+    ).toBe(6);
+    expect(githubTrackerQueries.ticketDetails).toMatch(
+      /blockedBy\(first:\s*20\)\s*\{\s*nodes\s*\{\s*id\s*\}\s*\}/,
+    );
   });
 
   it('asks for the rate limit with every query', () => {

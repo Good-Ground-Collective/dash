@@ -58,6 +58,7 @@ class BenchCases {
       samplingIntervalSeconds: samplingIntervalSeconds ?? null,
     };
     return new OwnerTaskBenchPicker({
+      slots: { of: async () => ({ capacity: 2, used: 0, free: 2 }) },
       principals: { listOwnedBy: async () => [principal] },
       states: { find: async () => found },
       configs: {

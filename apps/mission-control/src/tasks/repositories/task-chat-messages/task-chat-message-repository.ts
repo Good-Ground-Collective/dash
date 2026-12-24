@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
 import type {
   ChatMessage,
+  ChatMessageTake,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
 import { TaskStoreWriteError } from '#src/tasks/errors.ts';
@@ -21,10 +22,26 @@ export interface TaskChatMessageRepository {
     taskId: string;
     text: string;
     imageIds: string[];
+    sendNow: boolean;
     now: Date;
   }): Promise<{ entry: TranscriptEntry; message: ChatMessage }>;
-  /** The task's messages the bench has not acknowledged, oldest first. Reading changes nothing, so a message comes again until it is acknowledged. */
+  /**
+   * The task's messages the bench has not acknowledged, oldest first. Reading marks nothing; a
+   * bench's fetch goes through `serve`.
+   */
   pending(taskId: string): Promise<ChatMessage[]>;
+  /**
+   * Gives a bench the task's unacknowledged messages, oldest first, and marks `servedAt` on those
+   * not yet served, in one transaction. A message already served is not written again and keeps its
+   * first `servedAt`. `urgent` gives only those whose `sendNow` is set at the time of the call. A
+   * message comes again until it is acknowledged, and one that arrives while the call runs may wait
+   * for the next.
+   */
+  serve(props: {
+    taskId: string;
+    take: ChatMessageTake;
+    now: Date;
+  }): Promise<ChatMessage[]>;
   /** Marks the task's messages among `ids` as delivered, and answers how many were newly marked. Ids of another task, and ones already marked, count for nothing. */
   acknowledge(props: {
     taskId: string;
@@ -47,6 +64,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     taskId: string;
     text: string;
     imageIds: string[];
+    sendNow: boolean;
     now: Date;
   }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
     return this.database.orm.transaction(async (transaction) => {
@@ -72,6 +90,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
           seq,
           text: props.text,
           imageIds: props.imageIds,
+          sendNow: props.sendNow,
           createdAt: props.now,
         })
         .returning();
@@ -81,7 +100,7 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
       if (message === undefined) {
         throw new TaskStoreWriteError({ record: 'chat message' });
       }
-      return { entry: TranscriptRows.entryOf(entryRow), message };
+      return { entry: TranscriptRows.entryOf(entryRow, message), message };
     });
   }
 
@@ -99,6 +118,36 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
         asc(taskChatMessageTable.seq),
         asc(taskChatMessageTable.createdAt),
       );
+  }
+
+  async serve(props: {
+    taskId: string;
+    take: ChatMessageTake;
+    now: Date;
+  }): Promise<ChatMessage[]> {
+    const wanted = and(
+      eq(taskChatMessageTable.taskId, props.taskId),
+      isNull(taskChatMessageTable.ackedAt),
+      props.take === 'urgent'
+        ? eq(taskChatMessageTable.sendNow, true)
+        : undefined,
+    );
+
+    return this.database.orm.transaction(async (transaction) => {
+      await transaction
+        .update(taskChatMessageTable)
+        .set({ servedAt: props.now })
+        .where(and(wanted, isNull(taskChatMessageTable.servedAt)));
+
+      return transaction
+        .select()
+        .from(taskChatMessageTable)
+        .where(and(wanted, isNotNull(taskChatMessageTable.servedAt)))
+        .orderBy(
+          asc(taskChatMessageTable.seq),
+          asc(taskChatMessageTable.createdAt),
+        );
+    });
   }
 
   async acknowledge(props: {

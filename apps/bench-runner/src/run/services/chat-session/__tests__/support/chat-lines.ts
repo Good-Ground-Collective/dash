@@ -1,11 +1,12 @@
 import { StartLines } from '#src/protocol/__tests__/support/start-lines.ts';
+import type { StartOverrides } from '#src/protocol/__tests__/support/start-lines.ts';
 
 const starts = new StartLines();
 
 /** Builds the chat `start` line and the expected `turn.end` lines a chat test reads. */
 export class ChatLines {
   /** A chat `start` line with a 60 s idle timeout; `extra` replaces or adds fields. */
-  start(extra: Record<string, string | number> = {}): string {
+  start(extra: StartOverrides = {}): string {
     return starts.text({ kind: 'chat', idleTimeoutMs: 60_000, ...extra });
   }
 

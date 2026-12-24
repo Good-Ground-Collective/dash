@@ -150,24 +150,39 @@ export const taskSchema = z.object({
     .nullable()
     .describe('The newest update sequence number seen, or `null` before any.'),
   queuedAt: z.date(),
+  slotWeight: z
+    .int()
+    .describe("How many of its bench's slots the task takes while it is held."),
 });
 
 export type Task = z.infer<typeof taskSchema>;
 
-export const newTaskSchema = taskSchema.pick({
-  threadId: true,
-  parentTaskId: true,
-  origin: true,
-  ownerUserId: true,
-  benchId: true,
-  benchName: true,
-  agentId: true,
-  kind: true,
-  question: true,
-  repository: true,
-  links: true,
-  queuedAt: true,
-});
+/** How many slots one task may weigh: a mission is itself and up to twenty tickets in flight. */
+export const taskSlotWeightRange = { min: 1, max: 21 } as const;
+
+export const newTaskSchema = taskSchema
+  .pick({
+    threadId: true,
+    parentTaskId: true,
+    origin: true,
+    ownerUserId: true,
+    benchId: true,
+    benchName: true,
+    agentId: true,
+    kind: true,
+    question: true,
+    repository: true,
+    links: true,
+    queuedAt: true,
+  })
+  .extend({
+    slotWeight: z
+      .int()
+      .min(taskSlotWeightRange.min)
+      .max(taskSlotWeightRange.max)
+      .optional()
+      .describe('Left out, the task takes one slot.'),
+  });
 
 export type NewTask = z.infer<typeof newTaskSchema>;
 
@@ -184,11 +199,12 @@ export const taskSettingsSchema = z.object({
 
 export type TaskSettings = z.infer<typeof taskSettingsSchema>;
 
-/** How far an owner may move each bench task limit, in minutes. */
+/** How far an owner may move each bench task limit, in minutes, and its number of slots. */
 export const taskBenchLimitRanges = {
   taskTimeLimitMinutes: { min: 5, max: 480 },
   chatSilenceLimitMinutes: { min: 5, max: 480 },
   chatIdleTimeoutMinutes: { min: 1, max: 120 },
+  maxSlots: { min: 1, max: 32 },
 } as const;
 
 /** The limits one bench holds its tasks to, in minutes. */
@@ -215,3 +231,28 @@ export const taskBenchLimitsSchema = z.object({
 });
 
 export type TaskBenchLimits = z.infer<typeof taskBenchLimitsSchema>;
+
+export const taskBenchMaxSlotsSchema = z
+  .int()
+  .min(taskBenchLimitRanges.maxSlots.min)
+  .max(taskBenchLimitRanges.maxSlots.max);
+
+/** What an owner chose for one bench: its limits, and its slots, `null` while they chose none. */
+export const taskBenchSettingsSchema = taskBenchLimitsSchema.extend({
+  maxSlots: taskBenchMaxSlotsSchema
+    .nullable()
+    .describe(
+      'How many slots the bench has for the tasks it holds, or `null` for the default.',
+    ),
+});
+
+export type TaskBenchSettings = z.infer<typeof taskBenchSettingsSchema>;
+
+/** A bench's settings as saved: `maxSlots` left out keeps the slots chosen before. */
+export const taskBenchSettingsChangeSchema = taskBenchSettingsSchema.partial({
+  maxSlots: true,
+});
+
+export type TaskBenchSettingsChange = z.infer<
+  typeof taskBenchSettingsChangeSchema
+>;

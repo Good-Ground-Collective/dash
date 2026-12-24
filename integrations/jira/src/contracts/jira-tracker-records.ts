@@ -80,6 +80,7 @@ export class JiraTrackerRecords {
         issue.fields.assignee === null
           ? []
           : [issue.fields.assignee.displayName],
+      blockedByIds: [],
     };
   }
 

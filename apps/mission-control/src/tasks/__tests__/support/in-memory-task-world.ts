@@ -12,8 +12,9 @@ import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import {
   InMemoryTaskBenchSettings,
-  type StoredTaskBenchLimits,
+  type StoredTaskBenchSettings,
 } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-bench-settings.ts';
+import { InMemoryBenchSlots } from '#src/tasks/__tests__/support/bench-settings/in-memory-bench-slots.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
@@ -42,6 +43,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly chatMessages: InMemoryTaskChatMessages;
   readonly images: InMemoryTaskImages;
   readonly benchSettings: InMemoryTaskBenchSettings;
+  readonly benchSlots: InMemoryBenchSlots;
   readonly claudeTokens = new TaskClaudeTokens({
     store: new InMemoryLentClaudeTokenStore(),
   });
@@ -52,7 +54,10 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly transcriptRows: HeldTranscriptLine[] = [];
   private readonly messageRows: ChatMessage[] = [];
   private readonly imageRows: TaskImage[] = [];
-  private readonly benchSettingRows = new Map<string, StoredTaskBenchLimits>();
+  private readonly benchSettingRows = new Map<
+    string,
+    StoredTaskBenchSettings
+  >();
   private readonly benchOwners: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {
@@ -62,12 +67,18 @@ export class InMemoryTaskWorld implements TaskWorld {
       stored: this.benchSettingRows,
       benchOwners: this.benchOwners,
     });
+    this.benchSlots = new InMemoryBenchSlots({
+      stored: this.taskRows,
+      benchOwners: this.benchOwners,
+      benchSettings: this.benchSettings,
+    });
     this.tasks = new InMemoryTasks({
       stored: this.taskRows,
       threads: this.threadRows,
       benchOwners: this.benchOwners,
       benchSettings: this.benchSettings,
       claudeTokens: this.claudeTokens,
+      benchSlots: this.benchSlots,
     });
     this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.settings = new InMemoryTaskSettings({
@@ -76,6 +87,7 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.transcript = new InMemoryTaskTranscript({
       stored: this.transcriptRows,
+      messages: this.messageRows,
     });
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
@@ -87,6 +99,14 @@ export class InMemoryTaskWorld implements TaskWorld {
   /** Records a bench account the owner holds, as the database does for the account a pairing creates. */
   addBench(props: { benchId: string; ownerUserId: string }): void {
     this.benchOwners.set(props.benchId, props.ownerUserId);
+  }
+
+  async markSendNow(messageId: string): Promise<void> {
+    for (const message of this.messageRows) {
+      if (message.id === messageId) {
+        message.sendNow = true;
+      }
+    }
   }
 
   async removeBench(benchId: string): Promise<void> {

@@ -16,7 +16,10 @@ import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profil
 import { claudeTokenTable } from '#src/agent-profiles/repositories/claude-tokens/claude-tokens-table.ts';
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
-import type { TaskLinks } from '#src/tasks/contracts/task.ts';
+import {
+  type TaskLinks,
+  taskSlotWeightRange,
+} from '#src/tasks/contracts/task.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import {
   taskOrigins,
@@ -89,6 +92,7 @@ export const taskTable = pgTable(
     queuedAt: timestamp('queued_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    slotWeight: integer('slot_weight').notNull().default(1),
   },
   (table) => [
     index('task_claim_idx').on(
@@ -107,6 +111,10 @@ export const taskTable = pgTable(
     check(
       'task_origin_check',
       sql`${table.origin} in ('new', 'follow_up', 'retry')`,
+    ),
+    check(
+      'task_slot_weight_check',
+      sql`${table.slotWeight} between ${sql.raw(String(taskSlotWeightRange.min))} and ${sql.raw(String(taskSlotWeightRange.max))}`,
     ),
   ],
 );

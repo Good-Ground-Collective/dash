@@ -5,6 +5,10 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import {
   type TaskBenchLimits,
   taskBenchLimitsSchema,
+  type TaskBenchSettings,
+  type TaskBenchSettingsChange,
+  taskBenchSettingsChangeSchema,
+  taskBenchSettingsSchema,
 } from '#src/tasks/contracts/task.ts';
 import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import { TaskOwnershipError, TaskStoreWriteError } from '#src/tasks/errors.ts';
@@ -18,14 +22,17 @@ const drizzleTaskBenchSettingsRepositoryPropsSchema = z.object({
 export interface TaskBenchSettingsRepository {
   /** The limits of the owner's bench, or the defaults when the owner chose none. */
   get(ownerUserId: string, benchId: string): Promise<TaskBenchLimits>;
-  /** The limits the owner chose, by bench id. A bench they never chose for has no entry. */
-  list(ownerUserId: string): Promise<Map<string, TaskBenchLimits>>;
-  /** Stores the bench's limits, replacing the choice before. Throws `TaskOwnershipError` and stores nothing when the bench is not the owner's. */
+  /** What the owner chose, by bench id. A bench they never chose for has no entry. */
+  list(ownerUserId: string): Promise<Map<string, TaskBenchSettings>>;
+  /**
+   * Stores the bench's settings, replacing the choice before. Slots left out are kept. Throws
+   * `TaskOwnershipError` and stores nothing when the bench is not the owner's.
+   */
   put(
     ownerUserId: string,
     benchId: string,
-    limits: TaskBenchLimits,
-  ): Promise<TaskBenchLimits>;
+    settings: TaskBenchSettingsChange,
+  ): Promise<TaskBenchSettings>;
 }
 
 export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepository {
@@ -53,22 +60,22 @@ export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepo
       : taskBenchLimitsSchema.parse(row);
   }
 
-  async list(ownerUserId: string): Promise<Map<string, TaskBenchLimits>> {
+  async list(ownerUserId: string): Promise<Map<string, TaskBenchSettings>> {
     const rows = await this.database.orm
       .select()
       .from(taskBenchSettingsTable)
       .where(eq(taskBenchSettingsTable.ownerUserId, ownerUserId));
     return new Map(
-      rows.map((row) => [row.benchId, taskBenchLimitsSchema.parse(row)]),
+      rows.map((row) => [row.benchId, taskBenchSettingsSchema.parse(row)]),
     );
   }
 
   async put(
     ownerUserId: string,
     benchId: string,
-    limits: TaskBenchLimits,
-  ): Promise<TaskBenchLimits> {
-    const chosen = taskBenchLimitsSchema.parse(limits);
+    settings: TaskBenchSettingsChange,
+  ): Promise<TaskBenchSettings> {
+    const chosen = taskBenchSettingsChangeSchema.parse(settings);
     if (
       !(await BenchOwnership.owns({
         database: this.database,
@@ -93,6 +100,6 @@ export class DrizzleTaskBenchSettingsRepository implements TaskBenchSettingsRepo
     if (row === undefined) {
       throw new TaskStoreWriteError({ record: 'task bench settings' });
     }
-    return taskBenchLimitsSchema.parse(row);
+    return taskBenchSettingsSchema.parse(row);
   }
 }

@@ -16,6 +16,16 @@ class QueueDrain {
 const drainer = new QueueDrain();
 
 describe('AsyncChatInputQueue', () => {
+  it('stamps a message with the origin it is pushed with', async () => {
+    const queue = new AsyncChatInputQueue();
+    queue.push({ text: 'Go on', images: [] }, { kind: 'auto-continuation' });
+    queue.close();
+
+    const [message] = await drainer.all(queue);
+
+    expect(message?.origin).toEqual({ kind: 'auto-continuation' });
+  });
+
   it('stamps each message as human input with text then image blocks', async () => {
     const queue = new AsyncChatInputQueue();
     queue.push({
