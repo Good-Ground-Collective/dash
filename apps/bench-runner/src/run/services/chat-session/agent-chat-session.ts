@@ -100,14 +100,6 @@ export class AgentChatSession implements ChatSession {
     return true;
   }
 
-  pause(): void {
-    this.props.mission?.pause();
-  }
-
-  resume(): void {
-    this.props.mission?.resume();
-  }
-
   async interrupt(): Promise<void> {
     if (
       this.handle === null ||
@@ -132,6 +124,7 @@ export class AgentChatSession implements ChatSession {
   }): Promise<SessionEnd> {
     const { query, observe, abort } = props;
     this.handle = query;
+    this.followStop(abort);
     if (!this.turn.running && !this.props.queue.hasUnread()) {
       this.props.stepMessages.askWhileIdle();
       this.awaitNextTurn();
@@ -222,6 +215,20 @@ export class AgentChatSession implements ChatSession {
     if (mission !== null || !this.props.queue.hasUnread()) {
       this.awaitNextTurn();
     }
+  }
+
+  /**
+   * Closes a stopped mission's input. An overdue one also has its SDK process ended, since a
+   * hung turn or background task would otherwise keep the session open.
+   */
+  private followStop(abort: RunAbort): void {
+    void this.props.mission?.stopped.then((end) => {
+      this.missionOver = true;
+      this.props.queue.close();
+      if (end === 'overdue') {
+        abort.controller.abort();
+      }
+    });
   }
 
   /**

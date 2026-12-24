@@ -79,8 +79,11 @@ export class AsyncChatInputQueue implements ChatInputQueue {
       parent_tool_use_id: null,
       origin,
     };
-    return message.sendNow === true
-      ? { ...userMessage, uuid: randomUUID(), priority: 'now' }
-      : userMessage;
+    if (message.sendNow === true) {
+      return { ...userMessage, uuid: randomUUID(), priority: 'now' };
+    }
+    return message.priority === undefined
+      ? userMessage
+      : { ...userMessage, priority: message.priority };
   }
 }

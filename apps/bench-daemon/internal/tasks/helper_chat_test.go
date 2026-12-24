@@ -13,6 +13,7 @@ import (
 const (
 	receivedPrefix  = "received-"
 	interruptPrefix = "interrupt-"
+	controlPrefix   = "control-"
 	releasePrefix   = "release-"
 	floodDeltas     = 3000
 	wantedWhileIdle = `{"type":"messages.wanted","mode":"idle"}`
@@ -56,6 +57,8 @@ func conversation(stdin *bufio.Reader, out, taskID string, idleAfterAnswer bool)
 			line(wantedWhileIdle)
 		case "interrupt":
 			appendTo(out, interruptPrefix+taskID, received)
+		case "pause", "resume", "stop":
+			appendTo(out, controlPrefix+taskID, received)
 		case "cancel":
 			keep(out, "cancel-"+taskID+".json", received)
 			line(`{"type":"result","outcome":"cancelled","errors":[],"durationMs":10}`)

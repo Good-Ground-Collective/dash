@@ -174,7 +174,7 @@ describe('FlightRulesMissionKeeper non-zero exit', () => {
 });
 
 describe('FlightRulesMissionKeeper holds', () => {
-  it('sends nothing while paused, and resumes at the shortest back-off', async () => {
+  it('sends nothing while paused, and continues at once when resumed', async () => {
     const harness = new KeeperHarness({ readings: [{}] });
     await harness.turn();
     await harness.turn();
@@ -185,17 +185,32 @@ describe('FlightRulesMissionKeeper holds', () => {
     expect(await harness.continuesAfter(15)).toBe(false);
     harness.keeper.resume();
 
+    expect(await harness.read()).toMatchObject({
+      origin: { kind: 'auto-continuation' },
+    });
+  });
+
+  it('starts the back-off over after a resume', async () => {
+    const harness = new KeeperHarness({ readings: [{}] });
+    await harness.turn();
+    await harness.turn();
+    harness.keeper.pause();
+    harness.keeper.resume();
+    await harness.read();
+
+    await harness.turn();
+
     expect(await harness.continuesAfter(1)).toBe(true);
   });
 
-  it('sends nothing on resume while a turn is running', async () => {
+  it('continues at once when resumed while a turn is running', async () => {
     const harness = new KeeperHarness({ readings: [{}] });
     harness.keeper.pause();
     harness.keeper.turnStarted();
 
     harness.keeper.resume();
 
-    expect(await harness.continuesAfter(1)).toBe(false);
+    expect(await harness.read()).not.toBeNull();
   });
 
   it('adds nothing while a message waits to be read', async () => {
