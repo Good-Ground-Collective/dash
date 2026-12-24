@@ -7,7 +7,9 @@
 
   const message = $derived(form?.taskSettings.message ?? null);
   const slotRefusals = $derived(form?.taskSettings.slotRefusals ?? {});
-  const saved = $derived(form !== null && message === null);
+  const saved = $derived(
+    form !== null && message === null && Object.keys(slotRefusals).length === 0,
+  );
 </script>
 
 <SettingsPageTitle title="Tasks" />

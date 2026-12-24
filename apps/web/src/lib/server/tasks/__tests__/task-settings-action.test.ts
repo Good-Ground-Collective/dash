@@ -226,6 +226,7 @@ describe('MissionControlTaskSettingsAction.save slot refusals', () => {
       status: 400,
       data: {
         taskSettings: {
+          message: null,
           slotRefusals: { [attic]: 'Too big: expected number to be <=32' },
         },
       },
@@ -233,7 +234,7 @@ describe('MissionControlTaskSettingsAction.save slot refusals', () => {
   });
 
   it('refuses slots that are not a number against that bench, without calling Mission Control', async () => {
-    const post = new Post({ defaultBenchId: attic, slots: 'unreadable' });
+    const post = new Post({ defaultBenchId: attic, slots: '4e' });
 
     const reply = await post.run();
 
@@ -242,8 +243,28 @@ describe('MissionControlTaskSettingsAction.save slot refusals', () => {
       status: 400,
       data: {
         taskSettings: {
+          message: null,
           slotRefusals: { [attic]: 'Slots takes a number' },
         },
+      },
+    });
+  });
+
+  it('gives the generic refusal for a validation error that names no bench’s slots', async () => {
+    const post = new Post({
+      defaultBenchId: attic,
+      status: 400,
+      code: 'FST_ERR_VALIDATION',
+      message: 'body/defaultBenchId Invalid UUID',
+    });
+
+    const reply = await post.run();
+
+    expect(reply).toMatchObject({ status: 400 });
+    expect(isActionFailure(reply) && reply.data).toStrictEqual({
+      taskSettings: {
+        defaultBenchId: attic,
+        message: 'Mission Control didn’t save the task settings. Try again.',
       },
     });
   });

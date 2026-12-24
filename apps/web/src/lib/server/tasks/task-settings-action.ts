@@ -18,8 +18,9 @@ import {
 export type TaskSettingsActionEvent = Pick<RequestEvent, 'fetch' | 'request'>;
 
 /**
- * What Settings → Tasks shows after Save: the bench it was saved as (or tried with), why it was
- * refused, or `null`, and the refusal of each bench's slots, by bench id.
+ * What Settings → Tasks shows after Save: the bench it was saved as (or tried with), why the save
+ * was refused as a whole, or `null`, and the refusal of each bench's slots, by bench id. It went
+ * through when there is neither.
  */
 export interface TaskSettingsResult {
   taskSettings: {
@@ -66,7 +67,7 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
     });
 
     if (!form.success) {
-      return this.unsendable({
+      return this.refuseUnparsedPost({
         issues: form.error.issues,
         benchIds: posted.getAll('benchId'),
       });
@@ -82,12 +83,12 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
         taskSettings: { defaultBenchId: saved.defaultBenchId, message: null },
       };
     } catch (error) {
-      return this.refused({ error, form: form.data });
+      return this.refuseMissionControlError({ error, form: form.data });
     }
   };
 
   /** Refuses a post there is nothing to send for, leaving everything as stored. */
-  private unsendable(props: {
+  private refuseUnparsedPost(props: {
     issues: z.core.$ZodIssue[];
     benchIds: FormDataEntryValue[];
   }): ActionFailure<TaskSettingsResult> {
@@ -102,9 +103,8 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
 
     const slotRefusals = TaskSlotRefusals.unreadable(props);
     if (Object.keys(slotRefusals).length > 0) {
-      const message = Object.values(slotRefusals).join(' ');
       return fail(400, {
-        taskSettings: { defaultBenchId: null, message, slotRefusals },
+        taskSettings: { defaultBenchId: null, message: null, slotRefusals },
       });
     }
 
@@ -116,7 +116,7 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
     });
   }
 
-  private refused(props: {
+  private refuseMissionControlError(props: {
     error: unknown;
     form: z.output<typeof taskSettingsFormSchema>;
   }): ActionFailure<TaskSettingsResult> {
@@ -124,9 +124,8 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
     const { defaultBenchId, benches } = props.form;
     const slotRefusals = TaskSlotRefusals.of({ error, sent: benches });
     if (Object.keys(slotRefusals).length > 0) {
-      const message = Object.values(slotRefusals).join(' ');
       return fail(400, {
-        taskSettings: { defaultBenchId, message, slotRefusals },
+        taskSettings: { defaultBenchId, message: null, slotRefusals },
       });
     }
 

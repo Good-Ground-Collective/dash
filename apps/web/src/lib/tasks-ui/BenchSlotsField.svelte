@@ -35,11 +35,8 @@
     <input
       id="maxSlots-{benchId}"
       name="maxSlots"
-      type="number"
+      type="text"
       inputmode="numeric"
-      step="1"
-      min={taskBenchSlotRange.min}
-      max={taskBenchSlotRange.max}
       placeholder={String(taskBenchSlotRange.default)}
       value={chosen}
       aria-invalid={refusal !== undefined}
@@ -62,7 +59,7 @@
     gap: var(--space-3);
   }
 
-  .row input[type='number'] {
+  .row input[type='text'] {
     flex: 1;
     min-width: 0;
   }

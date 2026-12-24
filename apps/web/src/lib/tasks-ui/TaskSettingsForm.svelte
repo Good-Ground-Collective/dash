@@ -8,7 +8,6 @@
     loadedLimitFieldNames,
     taskLimitFields,
     type TaskLimitField,
-    unreadableSlots,
   } from '#lib/tasks/task-settings-forms.ts';
   import type { TaskSettingsChoices } from '#lib/tasks/task-bench-choices.ts';
 
@@ -19,7 +18,7 @@
     saved,
   }: {
     choices: TaskSettingsChoices;
-    /** Why the last save was refused, or `null`. */
+    /** Why the last save was refused as a whole, or `null`. */
     message: string | null;
     /** Why each bench's slots were refused, by bench id. */
     slotRefusals: Record<string, string>;
@@ -43,29 +42,13 @@
       hint: 'How long a chat waits for your reply after a turn before the runner exits. The chat can be resumed.',
     },
   };
-  const slotsRefused = $derived(Object.keys(slotRefusals).length > 0);
   /**
    * Whether the form was edited (the default bench, a limit or slots) since the last result,
    * which makes that result stale.
    */
   let changed = $state(false);
 
-  /** Posts each slots field that holds something other than a number as unreadable. */
-  function markUnreadableSlots(form: HTMLFormElement, posted: FormData) {
-    const inputs = form.querySelectorAll<HTMLInputElement>(
-      'input[name="maxSlots"]',
-    );
-    posted.delete('maxSlots');
-    for (const input of inputs) {
-      posted.append(
-        'maxSlots',
-        input.validity.badInput ? unreadableSlots : input.value,
-      );
-    }
-  }
-
-  const submitted: SubmitFunction = ({ formElement, formData }) => {
-    markUnreadableSlots(formElement, formData);
+  const submitted: SubmitFunction = () => {
     return async ({ update }) => {
       await update({ reset: false });
       changed = false;
@@ -154,7 +137,7 @@
     </fieldset>
   {/each}
 
-  {#if !changed && message !== null && !slotsRefused}
+  {#if !changed && message !== null}
     <p class="auth-error" role="alert">{message}</p>
   {:else if !changed && saved}
     <p class="saved" role="status">Saved</p>

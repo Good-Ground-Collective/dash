@@ -21,12 +21,9 @@ export const loadedLimitFieldNames = {
 export const loadedSlotsFieldName = 'loaded:maxSlots';
 
 /**
- * Posted as a bench's slots when the field holds text that is not a number. A number field
- * gives that text up as empty, which would otherwise read as the default.
+ * A posted slot count, `null` when empty. Text that is not a number is refused rather than read as
+ * the default, and the range is left to Mission Control to refuse.
  */
-export const unreadableSlots = 'unreadable';
-
-/** A posted slot count, `null` when empty. Its range is left to Mission Control to refuse. */
 const postedSlots = z.union([
   z.literal('').transform(() => null),
   z.coerce.number(),
