@@ -1,1 +1,0 @@
-ALTER TABLE "task" ADD CONSTRAINT "task_mission_columns_check" CHECK (num_nonnulls("task"."mission_objective_id", "task"."mission_scope_kind", "task"."mission_scope_id", "task"."mission_settings") in (0, 4));

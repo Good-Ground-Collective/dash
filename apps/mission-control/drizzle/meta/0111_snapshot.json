@@ -1,5 +1,5 @@
 {
-  "id": "86787b88-2e71-494d-ade7-d8cd758c825c",
+  "id": "517a3a70-198c-474c-b3f1-c9b15db45328",
   "prevId": "2259a3ce-d02d-4f87-b5a4-cdace51eb615",
   "version": "7",
   "dialect": "postgresql",
@@ -11447,6 +11447,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "task_mission_columns_check": {
+          "name": "task_mission_columns_check",
+          "value": "num_nonnulls(\"task\".\"mission_objective_id\", \"task\".\"mission_scope_kind\", \"task\".\"mission_scope_id\", \"task\".\"mission_settings\") in (0, 4)"
+        },
         "task_mission_scope_kind_check": {
           "name": "task_mission_scope_kind_check",
           "value": "\"task\".\"mission_scope_kind\" is null or \"task\".\"mission_scope_kind\" in ('epic', 'initiative')"
