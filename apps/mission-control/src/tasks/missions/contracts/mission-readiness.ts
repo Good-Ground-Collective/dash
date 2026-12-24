@@ -20,7 +20,9 @@ export const missionReadinessQuerySchema = z.object({
     .string()
     .min(1)
     .optional()
-    .describe('The bench to run on. Without it, the agent’s default bench.'),
+    .describe(
+      'The bench to run on. Without it, the agent’s default bench, else your own default bench.',
+    ),
   claudeTokenId: z
     .uuid()
     .optional()

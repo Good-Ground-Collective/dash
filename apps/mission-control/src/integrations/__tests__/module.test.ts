@@ -148,25 +148,32 @@ const repositories = ['app', 'site'].map((name, index) => ({
   pushed_at: '2026-11-20T00:00:00Z',
 }));
 
-describe('IntegrationsModule agent GitHub App grants', () => {
-  const app = {
+/** A GitHub App and a stand-in for GitHub's answers about its installation. */
+class GithubGrantStub {
+  static readonly APP = {
     appId: '1234',
     slug: 'acme-agent',
     installationId: '42',
-    privateKey: generateKeyPairSync('rsa', {
+    privateKey: GithubGrantStub.privateKey(),
+  };
+  static readonly REQUESTED: string[] = [];
+
+  static privateKey(): string {
+    return generateKeyPairSync('rsa', {
       modulusLength: 2048,
       privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
       publicKeyEncoding: { type: 'spki', format: 'pem' },
-    }).privateKey,
-  };
-  const requested: string[] = [];
+    }).privateKey;
+  }
 
-  /** Answers the installation read with `read`, and the token and repository list as GitHub would. */
-  const stubGithub = (read: { status?: number; body: object }) =>
+  /**
+   * Answers the installation read with `read`, and the token and repository list as GitHub would.
+   */
+  static answering(read: { status?: number; body: object }): void {
     vi.stubGlobal('fetch', async (url: string) => {
       const { pathname } = new URL(url);
-      requested.push(pathname);
-      if (pathname === '/app/installations/42') {
+      GithubGrantStub.REQUESTED.push(pathname);
+      if (/^\/app\/installations\/\d+$/.test(pathname)) {
         return Response.json(read.body, { status: read.status ?? 200 });
       }
       return Response.json(
@@ -175,16 +182,31 @@ describe('IntegrationsModule agent GitHub App grants', () => {
           : { token: 'ghs_minted', expires_at: '2030-01-01T01:00:00Z' },
       );
     });
+  }
+
+  static tokensMinted(): string[] {
+    return GithubGrantStub.REQUESTED.filter((path) =>
+      path.endsWith('/access_tokens'),
+    );
+  }
+
+  static reset(): void {
+    GithubGrantStub.REQUESTED.length = 0;
+    vi.unstubAllGlobals();
+  }
+}
+
+describe('IntegrationsModule agent GitHub App grants', () => {
+  const { APP: app, REQUESTED: requested } = GithubGrantStub;
   const grantOf = () =>
     new IntegrationsModule({ githubApp: null }).githubAppMinting.grantOf(app);
 
   afterEach(() => {
-    requested.length = 0;
-    vi.unstubAllGlobals();
+    GithubGrantStub.reset();
   });
 
   it('counts admin as write and lists the installation’s repositories', async () => {
-    stubGithub({ body: installation });
+    GithubGrantStub.answering({ body: installation });
 
     await expect(grantOf()).resolves.toEqual({
       suspended: false,
@@ -193,8 +215,18 @@ describe('IntegrationsModule agent GitHub App grants', () => {
     });
   });
 
+  it('gives null for a permission the installation does not have', async () => {
+    GithubGrantStub.answering({
+      body: { ...installation, permissions: { contents: 'write' } },
+    });
+
+    await expect(grantOf()).resolves.toMatchObject({
+      permissions: { contents: 'write', pullRequests: null },
+    });
+  });
+
   it('lists no repositories for a suspended installation', async () => {
-    stubGithub({
+    GithubGrantStub.answering({
       body: { ...installation, suspended_at: '2026-11-20T00:00:00Z' },
     });
 
@@ -206,10 +238,47 @@ describe('IntegrationsModule agent GitHub App grants', () => {
   });
 
   it('finds no grant when the installation is gone', async () => {
-    stubGithub({ status: 404, body: { message: 'Not Found' } });
+    GithubGrantStub.answering({ status: 404, body: { message: 'Not Found' } });
 
     await expect(grantOf()).resolves.toBeNull();
     expect(requested).toEqual(['/app/installations/42']);
+  });
+});
+
+describe('IntegrationsModule agent GitHub App installation tokens', () => {
+  const { APP: app, REQUESTED: requested } = GithubGrantStub;
+
+  afterEach(() => {
+    GithubGrantStub.reset();
+  });
+
+  it('reuses the installation token while the credentials stay the same', async () => {
+    GithubGrantStub.answering({ body: installation });
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await githubAppMinting.grantOf(app);
+    await githubAppMinting.grantOf(app);
+
+    expect(GithubGrantStub.tokensMinted()).toHaveLength(1);
+    expect(
+      requested.filter((path) => path === '/app/installations/42'),
+    ).toHaveLength(2);
+  });
+
+  it.each([
+    { appId: '5678' },
+    { installationId: '43' },
+    {
+      privateKey: GithubGrantStub.privateKey(),
+    },
+  ])('mints again when the %o changes', async (change) => {
+    GithubGrantStub.answering({ body: installation });
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await githubAppMinting.grantOf(app);
+    await githubAppMinting.grantOf({ ...app, ...change });
+
+    expect(GithubGrantStub.tokensMinted()).toHaveLength(2);
   });
 });
 

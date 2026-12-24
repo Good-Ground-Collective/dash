@@ -64,6 +64,7 @@ export class ReadyBench {
       bench?: Partial<TaskBenchView>;
       free?: number;
       state?: BenchState;
+      defaultBenchId?: string;
     } = {},
   ) {
     const free = changes.free ?? 4;
@@ -72,6 +73,16 @@ export class ReadyBench {
       slots: { of: async () => ({ capacity: 4, used: 4 - free, free }) },
       principals: { find: async () => ReadyBench.principal() },
       states: { find: async () => changes.state ?? ReadyBench.state() },
+      settings: {
+        get: async () =>
+          changes.defaultBenchId === undefined
+            ? null
+            : {
+                ownerUserId: missionFixtureIds.ada,
+                defaultBenchId: changes.defaultBenchId,
+                updatedAt: new Date('2026-12-01T00:00:00Z'),
+              },
+      },
     };
   }
 }

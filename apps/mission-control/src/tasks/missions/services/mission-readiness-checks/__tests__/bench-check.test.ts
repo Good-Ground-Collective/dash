@@ -18,6 +18,7 @@ class BenchRun {
       bench?: Partial<TaskBenchView>;
       free?: number;
       state?: BenchState;
+      defaultBenchId?: string;
       proposed?: ReturnType<typeof mission>;
     } = {},
   ) {
@@ -77,12 +78,39 @@ describe('AgentBenchCheck choosing the bench', () => {
     });
   });
 
-  it('fails when none is chosen and the agent has no default', async () => {
-    const proposed = mission({ agent: { ...mission().agent, benches: [] } });
+  const unassigned = () =>
+    mission({ agent: { ...mission().agent, benches: [] } });
 
-    await expect(BenchRun.of({ proposed })).resolves.toEqual({
+  it('falls back to the person’s default bench, as task routing does', async () => {
+    await expect(
+      BenchRun.of({
+        proposed: unassigned(),
+        defaultBenchId: missionFixtureIds.desk,
+      }),
+    ).resolves.toEqual({ status: 'pass', detail: null });
+  });
+
+  it('fails when neither the agent nor the person has a default bench', async () => {
+    await expect(BenchRun.of({ proposed: unassigned() })).resolves.toEqual({
       status: 'fail',
-      detail: 'No bench is chosen and the agent has no default bench.',
+      detail:
+        'No bench is chosen and neither the agent nor you have a default bench.',
+    });
+  });
+
+  it('fails the person’s default when the agent is assigned other benches', async () => {
+    const proposed = mission({
+      agent: {
+        ...mission().agent,
+        benches: [{ benchId: missionFixtureIds.laptop, isDefault: false }],
+      },
+    });
+
+    await expect(
+      BenchRun.of({ proposed, defaultBenchId: missionFixtureIds.desk }),
+    ).resolves.toEqual({
+      status: 'fail',
+      detail: '“Desk” is not assigned to this agent.',
     });
   });
 

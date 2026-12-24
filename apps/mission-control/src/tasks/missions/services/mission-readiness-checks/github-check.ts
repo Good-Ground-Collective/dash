@@ -3,11 +3,9 @@ import { z } from 'zod';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
-import type {
-  MissionReadinessCheck,
-  ProposedMission,
-} from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
+import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import { GithubIssueReference } from '#src/tasks/missions/definitions/github-issue-reference/github-issue-reference.ts';
 
 const agentGithubCheckPropsSchema = z.object({
@@ -62,7 +60,11 @@ export class AgentGithubCheck implements MissionReadinessCheck {
         };
   }
 
-  /** An epic's repository, or those of an initiative's tickets. A Jira objective names none. */
+  /**
+   * An epic is checked against its own repository only, the one its mission scope
+   * (`ObjectiveMissionScope`) names, even when a ticket of it lives in another repository. An
+   * initiative is checked against its tickets' repositories. A Jira objective names none.
+   */
   private static targets(objective: MissionObjective): string[] {
     if (objective.level === 'epic') {
       const repository = ObjectiveMissionScope.of(objective)?.repository;

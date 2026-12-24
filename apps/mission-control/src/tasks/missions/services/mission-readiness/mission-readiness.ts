@@ -2,37 +2,26 @@ import { z } from 'zod';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type {
-  MissionReadinessCheck,
-  ProposedMission,
-} from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+  CheckFailureLog,
+  MissionReadinessRequest,
+} from '#src/tasks/missions/contracts/mission-readiness-request.ts';
 import type {
   MissionReadinessReport,
   MissionReadinessResult,
 } from '#src/tasks/missions/contracts/mission-readiness.ts';
+import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 import type { MissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 
 const checkedMissionReadinessPropsSchema = z.object({
   objectives: z.custom<MissionObjectives>(),
   agents: z.custom<Pick<AgentProfileLookup, 'forOwner'>>(),
   checks: z.custom<readonly MissionReadinessCheck[]>(),
-  timeoutMilliseconds: z.number().int().positive().default(5000),
 });
 
-/** Where a check's error is written, since the answer says only that it failed. */
-export interface CheckFailureLog {
-  error(details: { err: unknown; check: string }, message: string): void;
-}
-
-export interface MissionReadinessRequest {
-  ownerUserId: string;
-  objectiveId: string;
-  agentId: string;
-  benchId?: string | undefined;
-  claudeTokenId?: string | undefined;
-  ticketsInFlight: number;
-  log: CheckFailureLog;
-}
+/** How long a check has to answer before it counts as failed. */
+const checkTimeoutMilliseconds = 5000;
 
 export interface MissionReadiness {
   /**
@@ -48,14 +37,12 @@ export class CheckedMissionReadiness implements MissionReadiness {
   private readonly objectives: MissionObjectives;
   private readonly agents: Pick<AgentProfileLookup, 'forOwner'>;
   private readonly checks: readonly MissionReadinessCheck[];
-  private readonly timeoutMilliseconds: number;
 
   constructor(props: z.input<typeof checkedMissionReadinessPropsSchema>) {
     const parsed = checkedMissionReadinessPropsSchema.parse(props);
     this.objectives = parsed.objectives;
     this.agents = parsed.agents;
     this.checks = parsed.checks;
-    this.timeoutMilliseconds = parsed.timeoutMilliseconds;
   }
 
   async of(request: MissionReadinessRequest): Promise<MissionReadinessReport> {
@@ -104,9 +91,9 @@ export class CheckedMissionReadiness implements MissionReadiness {
       timer = setTimeout(() => {
         resolve({
           status: 'fail',
-          detail: `This check did not answer within ${this.timeoutMilliseconds / 1000} seconds.`,
+          detail: `This check did not answer within ${checkTimeoutMilliseconds / 1000} seconds.`,
         });
-      }, this.timeoutMilliseconds);
+      }, checkTimeoutMilliseconds);
     });
     try {
       return await Promise.race([props.check.run(props.mission), timedOut]);

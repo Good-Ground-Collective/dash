@@ -1,14 +1,10 @@
 import { z } from 'zod';
 
-import type {
-  ClaudeTokenSelection,
-  ClaudeTokenStanding,
-} from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
-import type {
-  MissionReadinessCheck,
-  ProposedMission,
-} from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
+import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
+import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 
 const lentClaudeCheckPropsSchema = z.object({
   tokens: z.custom<Pick<ClaudeTokenSelection, 'standingFor'>>(),

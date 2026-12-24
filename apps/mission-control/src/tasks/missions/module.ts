@@ -32,6 +32,10 @@ import { LentClaudeCheck } from '#src/tasks/missions/services/mission-readiness-
 import { AgentGithubCheck } from '#src/tasks/missions/services/mission-readiness-checks/github-check.ts';
 import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
 import {
+  DrizzleTaskSettingsRepository,
+  type TaskSettingsRepository,
+} from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
+import {
   OwnerTaskBenchPicker,
   type TaskBenchPicker,
 } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
@@ -41,7 +45,7 @@ import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slo
 const taskMissionsModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
-  cycles: z.custom<ObjectiveDependencyCycles>(),
+  cycles: z.custom<Pick<ObjectiveDependencyCycles, 'findIn'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'forOwner'>>(),
   grants: z.custom<AgentGithubGrants>(),
   tokens: z.custom<Pick<ClaudeTokenSelection, 'standingFor'>>(),
@@ -49,12 +53,17 @@ const taskMissionsModulePropsSchema = z.object({
   slots: z.custom<BenchSlots>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
+  settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
 });
 
 /**
  * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
  * whether one can start: the objective is broken down, the agent can push to its repositories, a
  * bench has room and a Claude token has headroom.
+ *
+ * It sits under tasks because a mission a person starts is a chat task. `MissionsModule` in
+ * `src/missions` is the other side of a mission's life: the reported status and the stop of a
+ * running one, under `/objectives/:id/mission`.
  */
 export class TaskMissionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -112,6 +121,7 @@ export class TaskMissionsModule implements HttpModule {
       slots,
       principals,
       states,
+      settings: new DrizzleTaskSettingsRepository({ database }),
     });
   }
 }

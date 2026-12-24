@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
+import type { HeldObjective } from '#src/objectives/contracts/held-objective.ts';
+import { ObjectiveHolding } from '#src/objectives/definitions/objective-holding/objective-holding.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import type { ObjectiveDependencyReader } from '#src/objectives/repositories/objective-dependencies/objective-dependency-reader.ts';
-import type {
-  ConnectionObjectives,
-  ObjectiveRecordReader,
-} from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { TarjanDependencyGraphCycles } from '#src/objectives/services/objective-dependency-cycles/dependency-graph-cycles.ts';
 
 export interface ObjectiveDependencyCycles {
@@ -17,6 +16,9 @@ export interface ObjectiveDependencyCycles {
    * `ObjectiveNotFoundError` when `id` is no initiative or epic of the person's.
    */
   find(props: { userId: string; id: string }): Promise<string[][]>;
+
+  /** The same groups for an objective already read, without reading the records again. */
+  findIn(objective: HeldObjective): Promise<string[][]>;
 }
 
 const storedObjectiveDependencyCyclesPropsSchema = z.object({
@@ -26,8 +28,7 @@ const storedObjectiveDependencyCyclesPropsSchema = z.object({
 
 /**
  * Cycles through an objective's stored tickets, found among all of its connection's open tickets.
- * An initiative wins over an epic, and an objective several connections hold is taken from the
- * first by account.
+ * The connection is the one `ObjectiveHolding` takes the objective from.
  */
 export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycles {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;
@@ -46,47 +47,26 @@ export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycle
     const connections = await this.reader.recordsFor({
       connectedBy: props.userId,
     });
-    const { connectionId, records, epicIds } =
-      StoredObjectiveDependencyCycles.objective({ connections, id: props.id });
-
-    const open = records.tickets.filter(({ state }) => state === 'open');
-    const own = new Set(
-      open
-        .filter(({ epicNodeId }) => epicIds.has(epicNodeId))
-        .map(({ nodeId }) => nodeId),
-    );
-    const edges = await this.dependencies.edgesFor({ connectionId });
-    return TarjanDependencyGraphCycles.of({
-      nodeIds: open.map(({ nodeId }) => nodeId),
-      edges,
-    }).filter((cycle) => cycle.some((nodeId) => own.has(nodeId)));
+    const objective = ObjectiveHolding.of(connections, props.id);
+    if (objective === null) {
+      throw new ObjectiveNotFoundError({ id: props.id });
+    }
+    return this.findIn(objective);
   }
 
-  /** The connection that holds the objective, and the epics whose tickets are the objective's. */
-  private static objective(props: {
-    connections: readonly ConnectionObjectives[];
-    id: string;
-  }): ConnectionObjectives & { epicIds: ReadonlySet<string> } {
-    const { connections, id } = props;
-    const initiative = connections.find(({ records }) =>
-      records.initiatives.some(({ nodeId }) => nodeId === id),
-    );
-    if (initiative !== undefined) {
-      const placed = initiative.records.placements.filter(
-        ({ initiativeNodeId }) => initiativeNodeId === id,
-      );
-      return {
-        ...initiative,
-        epicIds: new Set(placed.map(({ epicNodeId }) => epicNodeId)),
-      };
-    }
+  async findIn(objective: HeldObjective): Promise<string[][]> {
+    const open = (tickets: HeldObjective['tickets']) =>
+      tickets
+        .filter(({ state }) => state === 'open')
+        .map(({ nodeId }) => nodeId);
+    const own = new Set(open(objective.tickets));
+    const edges = await this.dependencies.edgesFor({
+      connectionId: objective.connectionId,
+    });
 
-    const epic = connections.find(({ records }) =>
-      records.epics.some(({ nodeId }) => nodeId === id),
-    );
-    if (epic === undefined) {
-      throw new ObjectiveNotFoundError({ id });
-    }
-    return { ...epic, epicIds: new Set([id]) };
+    return TarjanDependencyGraphCycles.of({
+      nodeIds: open(objective.connectionTickets),
+      edges,
+    }).filter((cycle) => cycle.some((nodeId) => own.has(nodeId)));
   }
 }

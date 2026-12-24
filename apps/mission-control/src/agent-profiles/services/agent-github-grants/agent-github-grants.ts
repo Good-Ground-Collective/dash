@@ -1,27 +1,13 @@
 import { z } from 'zod';
 
-import type {
-  GithubAppInstallationGrant,
-  GithubAppMinting,
-} from '#src/agent-profiles/contracts/github-app-minting.ts';
+import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
+import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import type { AgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
 
 const vaultedAgentGithubGrantsPropsSchema = z.object({
   vault: z.custom<AgentAppKeyVault>().nullable(),
   minting: z.custom<GithubAppMinting>(),
 });
-
-/**
- * What an agent's GitHub identity can do now. A broken one can do nothing until it is connected
- * again.
- */
-export type AgentGithubGrant =
-  | { state: 'not_connected' }
-  | { state: 'broken'; reason: string }
-  | ({ state: 'connected' } & Pick<
-      GithubAppInstallationGrant,
-      'permissions' | 'repositories'
-    >);
 
 export interface AgentGithubGrants {
   /** Asks GitHub and changes nothing. Rejects when GitHub could not be asked or refuses the App. */

@@ -3,11 +3,10 @@ import { z } from 'zod';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
-import type {
-  MissionReadinessCheck,
-  ProposedMission,
-} from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import type { MissionReadinessResult } from '#src/tasks/missions/contracts/mission-readiness.ts';
+import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
+import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
@@ -16,6 +15,7 @@ const agentBenchCheckPropsSchema = z.object({
   slots: z.custom<BenchSlots>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
+  settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
 });
 
 const flightRulesPlugin = 'flight-rules@flight-rules';
@@ -27,6 +27,7 @@ export class AgentBenchCheck implements MissionReadinessCheck {
   private readonly slots: BenchSlots;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;
+  private readonly settings: Pick<TaskSettingsRepository, 'get'>;
 
   constructor(props: z.input<typeof agentBenchCheckPropsSchema>) {
     const parsed = agentBenchCheckPropsSchema.parse(props);
@@ -34,16 +35,16 @@ export class AgentBenchCheck implements MissionReadinessCheck {
     this.slots = parsed.slots;
     this.principals = parsed.principals;
     this.states = parsed.states;
+    this.settings = parsed.settings;
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
-    const benchId =
-      mission.benchId ??
-      mission.agent.benches.find((bench) => bench.isDefault)?.benchId;
-    if (benchId === undefined) {
+    const benchId = await this.routedBenchId(mission);
+    if (benchId === null) {
       return {
         status: 'fail',
-        detail: 'No bench is chosen and the agent has no default bench.',
+        detail:
+          'No bench is chosen and neither the agent nor you have a default bench.',
       };
     }
     const owned = await this.benches.list({
@@ -66,6 +67,21 @@ export class AgentBenchCheck implements MissionReadinessCheck {
           status: 'warn',
           detail: `“${bench.name}” does not list the ${flightRulesPlugin} plugin.`,
         };
+  }
+
+  /**
+   * The bench task routing would queue to: the chosen one, else the agent's default, else the
+   * person's default.
+   */
+  private async routedBenchId(
+    mission: ProposedMission,
+  ): Promise<string | null> {
+    return (
+      mission.benchId ??
+      mission.agent.benches.find((bench) => bench.isDefault)?.benchId ??
+      (await this.settings.get(mission.ownerUserId))?.defaultBenchId ??
+      null
+    );
   }
 
   private async crowded(

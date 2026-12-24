@@ -1,6 +1,6 @@
 import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
 import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
-import type { ProposedMission } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import type { ProposedMission } from '#src/tasks/missions/contracts/proposed-mission.ts';
 
 export const missionFixtureIds = {
   ada: '00000000-0000-4000-8000-00000000000a',
@@ -35,6 +35,7 @@ export class ProposedMissionFixtures {
     const tickets = changes.tickets ?? [ProposedMissionFixtures.ticket()];
     return {
       id: 'E1',
+      connectionId: 'connection',
       provider: 'github',
       level: 'epic',
       url: 'https://github.com/acme/app/issues/100',

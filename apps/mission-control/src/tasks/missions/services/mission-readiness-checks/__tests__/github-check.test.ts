@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AgentGithubGrant } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
+import type { AgentGithubGrant } from '#src/agent-profiles/contracts/agent-github-grant.ts';
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { AgentGithubCheck } from '#src/tasks/missions/services/mission-readiness-checks/github-check.ts';
 

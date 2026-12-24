@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
 import { ClaudeTokenRanking } from '#src/agent-profiles/definitions/claude-token-ranking/claude-token-ranking.ts';
 import type {
   LentClaudeToken,
@@ -12,11 +13,6 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
   lent: z.custom<LentClaudeTokenRepository>(),
   vault: z.custom<Pick<ClaudeTokenVault, 'canOpen'>>(),
 });
-
-/** How a token a run would draw on stands, named as its owner labelled it. */
-export type ClaudeTokenStanding = { label: string } & ReturnType<
-  typeof ClaudeTokenRanking.standing
->;
 
 /** The Claude token an agent's run draws on. A token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
@@ -94,13 +90,16 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
     const lent = await this.lent.listLentTo({
       agentProfileIds: [props.agentProfileId],
     });
+
     const usable = lent.filter(
       (token) => token.brokenAt === null && this.vault.canOpen(token),
     );
+
     const token =
       props.claudeTokenId === undefined
         ? (ClaudeTokenRanking.pick(usable, props.now) ?? usable[0])
         : usable.find(({ id }) => id === props.claudeTokenId);
+
     return token === undefined
       ? null
       : {

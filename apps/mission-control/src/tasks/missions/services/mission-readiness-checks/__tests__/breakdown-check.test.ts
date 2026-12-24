@@ -7,7 +7,7 @@ const { mission, objective, ticket } = ProposedMissionFixtures;
 
 describe('TicketBreakdownCheck', () => {
   const check = (cycles: string[][] = []) =>
-    new TicketBreakdownCheck({ cycles: { find: async () => cycles } });
+    new TicketBreakdownCheck({ cycles: { findIn: async () => cycles } });
 
   it('passes tickets that block each other in no cycle', async () => {
     await expect(check().run(mission())).resolves.toEqual({
@@ -40,6 +40,25 @@ describe('TicketBreakdownCheck', () => {
     ).resolves.toEqual({
       status: 'fail',
       detail: 'Tickets block each other in a cycle: acme/app#1, acme/api#9.',
+    });
+  });
+
+  it('names the tickets of every cycle when there are several', async () => {
+    const tickets = ['1', '2', '3'].map((number) =>
+      ticket({
+        nodeId: `T${number}`,
+        url: `https://github.com/acme/app/issues/${number}`,
+      }),
+    );
+
+    await expect(
+      check([['T1', 'T2'], ['T3']]).run(
+        mission({ objective: objective({ tickets }) }),
+      ),
+    ).resolves.toEqual({
+      status: 'fail',
+      detail:
+        'Tickets block each other in cycles: acme/app#1, acme/app#2; acme/app#3.',
     });
   });
 

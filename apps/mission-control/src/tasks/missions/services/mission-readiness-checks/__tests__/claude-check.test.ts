@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ClaudeTokenStanding } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { LentClaudeCheck } from '#src/tasks/missions/services/mission-readiness-checks/claude-check.ts';
 
