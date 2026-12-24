@@ -127,7 +127,7 @@ export class StoredMissionStart implements MissionStart {
     const { objectiveId, trustedLogins, baseBranch, ticketsInFlight } = request;
     const url = objective.links.epic ?? objective.links.initiative ?? '';
     const scope = ObjectiveMissionScope.of({
-      provider: URL.parse(url)?.hostname === 'github.com' ? 'github' : 'jira',
+      provider: objective.provider,
       level: objective.scopeKind,
       url,
     });

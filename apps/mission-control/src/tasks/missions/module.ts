@@ -122,6 +122,7 @@ export class TaskMissionsModule implements HttpModule {
     const principals = new DrizzleServicePrincipalRepository({ database });
     const states = new DrizzleBenchStateRepository({ database });
     const { slots } = DrizzleBenchSlotsModule.on({ database });
+    const settings = new DrizzleTaskSettingsRepository({ database });
     return new TaskMissionsModule({
       identity: props.auth.identity,
       objectives: new DrizzleObjectiveRecordReader({ database }),
@@ -138,31 +139,40 @@ export class TaskMissionsModule implements HttpModule {
       slots,
       principals,
       states,
-      settings: new DrizzleTaskSettingsRepository({ database }),
-      missions: TaskMissionsModule.missionStart(props, principals, states),
+      settings,
+      missions: TaskMissionsModule.missionStart({
+        ...props,
+        principals,
+        states,
+        slots,
+        settings,
+      }),
     });
   }
 
   private static missionStart(
-    props: Parameters<typeof TaskMissionsModule.on>[0],
-    principals: DrizzleServicePrincipalRepository,
-    states: DrizzleBenchStateRepository,
+    props: Parameters<typeof TaskMissionsModule.on>[0] &
+      Pick<
+        z.output<typeof taskMissionsModulePropsSchema>,
+        'slots' | 'settings'
+      > & {
+        principals: ServicePrincipalRepository;
+        states: BenchStateRepository;
+      },
   ): MissionStart {
-    const { database, agentProfiles } = props;
+    const { database, agentProfiles, principals, states, slots, settings } =
+      props;
     return new StoredMissionStart({
       objectives: new StoredObjectiveLinks({
         objectives: new DrizzleObjectiveLinkReader({ database }),
       }),
       routing: new AgentTaskRouting({
-        benches: new PrincipalOwnedTaskBenches({
-          principals,
-          settings: new DrizzleTaskSettingsRepository({ database }),
-        }),
+        benches: new PrincipalOwnedTaskBenches({ principals, settings }),
         agents: agentProfiles.lookup,
       }),
       capabilities: new ReportedBenchCapabilities({ principals, states }),
       tokenLoans: agentProfiles.tokenSelection,
-      slots: DrizzleBenchSlotsModule.on({ database }).slots,
+      slots,
       missions: new DrizzleMissionTaskRepository({ database }),
       announcements: new ThreadedTaskAnnouncements({
         threads: new DrizzleResearchThreadRepository({ database }),

@@ -17,19 +17,35 @@ export const taskObjectives = {
 const sampleObjectives: ReadonlyMap<string, ObjectiveLink> = new Map([
   [
     taskObjectives.githubEpic,
-    { level: 'epic', url: 'https://github.com/acme/app/issues/12' },
+    {
+      level: 'epic',
+      provider: 'github',
+      url: 'https://github.com/acme/app/issues/12',
+    },
   ],
   [
     taskObjectives.jiraEpic,
-    { level: 'epic', url: 'https://acme.atlassian.net/browse/APP-7' },
+    {
+      level: 'epic',
+      provider: 'jira',
+      url: 'https://acme.atlassian.net/browse/APP-7',
+    },
   ],
   [
     taskObjectives.pullRequest,
-    { level: 'epic', url: 'https://github.com/acme/app/pull/3' },
+    {
+      level: 'epic',
+      provider: 'github',
+      url: 'https://github.com/acme/app/pull/3',
+    },
   ],
   [
     taskObjectives.initiative,
-    { level: 'initiative', url: 'https://github.com/orgs/acme/projects/2' },
+    {
+      level: 'initiative',
+      provider: 'github',
+      url: 'https://github.com/orgs/acme/projects/2',
+    },
   ],
 ]);
 

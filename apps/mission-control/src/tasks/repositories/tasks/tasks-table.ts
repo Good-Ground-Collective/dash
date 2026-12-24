@@ -30,15 +30,28 @@ import {
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
 /**
- * One row per run of a question on a bench. A bench claims a `queued` task under a claim id and holds it with a lease it must keep renewing; the claim id fences every later call. The row outlives its bench: removing the bench's service account nulls `service_profile_id` and `bench_name` keeps the name. It is deleted with its thread or its owner.
+ * One row per run of a question on a bench. A bench claims a `queued` task under a claim id and
+ * holds it with a lease it must keep renewing; the claim id fences every later call. The row
+ * outlives its bench: removing the bench's service account nulls `service_profile_id` and
+ * `bench_name` keeps the name. It is deleted with its thread or its owner.
  *
- * A `chat` task is held only while its runner is alive. When the runner exits it becomes `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot. The owner's next message queues it again, and a chat resumable for seven days closes as done. `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the bench.
+ * A `chat` task is held only while its runner is alive. When the runner exits it becomes
+ * `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot.
+ * The owner's next message queues it again, and a chat resumable for seven days closes as done.
+ * `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the
+ * bench.
  *
- * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner. `claude_token_id` is the Claude token the run draws on, and null when it uses its bench's own sign-in.
+ * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner.
+ * `claude_token_id` is the Claude token the run draws on, and null when it uses its bench's own
+ * sign-in.
  *
- * A `chat` task with `mission_objective_id` set is a mission, and each person has at most one unended mission per objective. The objective is named by its tracker node id and is not a foreign key, because objective rows are replaced on every sync. `claude_token_pin_id` is the Claude token the owner chose for the task.
+ * A `chat` task with `mission_objective_id` set is a mission, whose scope and settings are set with
+ * it, and each person has at most one unended mission per objective. The objective is named by its
+ * tracker node id and is not a foreign key, because objective rows are replaced on every sync.
+ * `claude_token_pin_id` is the Claude token the owner chose for the task.
  *
- * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task row must outlive them.
+ * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task
+ * row must outlive them.
  */
 export const taskTable = pgTable(
   'task',
@@ -122,6 +135,10 @@ export const taskTable = pgTable(
       .where(
         sql`${table.missionObjectiveId} is not null and ${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable')`,
       ),
+    check(
+      'task_mission_columns_check',
+      sql`num_nonnulls(${table.missionObjectiveId}, ${table.missionScopeKind}, ${table.missionScopeId}, ${table.missionSettings}) in (0, 4)`,
+    ),
     check(
       'task_mission_scope_kind_check',
       sql`${table.missionScopeKind} is null or ${table.missionScopeKind} in ('epic', 'initiative')`,

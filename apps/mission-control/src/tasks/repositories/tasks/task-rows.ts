@@ -1,5 +1,8 @@
 import type { NewTask, Task } from '#src/tasks/contracts/task.ts';
-import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
+import {
+  missionSettingsSchema,
+  type TaskMission,
+} from '#src/tasks/contracts/task-mission.ts';
 import type { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 type TaskRow = typeof taskTable.$inferSelect;
@@ -83,6 +86,11 @@ export class TaskRows {
       scopeId === null ||
       settings === null
       ? null
-      : { objectiveId, scopeKind, scopeId, settings };
+      : {
+          objectiveId,
+          scopeKind,
+          scopeId,
+          settings: missionSettingsSchema.parse(settings),
+        };
   }
 }
