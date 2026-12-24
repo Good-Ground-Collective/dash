@@ -15,6 +15,7 @@ import type { Task } from '#src/tasks/contracts/task.ts';
 import type { TaskFinishProps } from '#src/tasks/contracts/task-operations.ts';
 import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
 import { InMemoryTaskAgents } from '#src/tasks/__tests__/support/agents/in-memory-task-agents.ts';
+import { MissionModuleWiring } from '#src/tasks/__tests__/support/missions/mission-module-wiring.ts';
 import { TasksModuleWiring } from '#src/tasks/__tests__/support/services/tasks-module-wiring.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { taskImageStoredSchema } from '#src/tasks/images/contracts/task-image-routes.ts';
@@ -293,7 +294,7 @@ export class TasksHarness {
       world,
       configured: props.imagesConfigured ?? true,
     });
-    const tasksModule = TasksModuleWiring.over({
+    const parts = {
       accounts,
       world,
       images,
@@ -301,7 +302,9 @@ export class TasksHarness {
       questions,
       liveEvents,
       agents,
-    });
+    };
+    const tasksModule = TasksModuleWiring.over(parts);
+    const { changes } = tasksModule;
 
     const app = await new HttpServer({
       config: {
@@ -309,7 +312,11 @@ export class TasksHarness {
         environment: 'test',
         logLevel: 'silent',
       },
-      modules: [accounts.auth, tasksModule],
+      modules: [
+        accounts.auth,
+        tasksModule,
+        MissionModuleWiring.over({ ...parts, changes }),
+      ],
     }).build();
     return new TasksHarness({
       accounts,

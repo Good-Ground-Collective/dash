@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -20,10 +21,12 @@ import {
   type TaskLinks,
   taskSlotWeightRange,
 } from '#src/tasks/contracts/task.ts';
+import type { MissionSettings } from '#src/tasks/contracts/task-mission.ts';
 import { researchThreadTable } from '#src/tasks/repositories/research-threads/research-threads-table.ts';
 import {
   taskOrigins,
   taskStates,
+  threadScopeKinds,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
 /**
@@ -32,6 +35,8 @@ import {
  * A `chat` task is held only while its runner is alive. When the runner exits it becomes `resumable` with `resumable_at` set and the claim stays as it was, so it counts against no slot. The owner's next message queues it again, and a chat resumable for seven days closes as done. `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the bench.
  *
  * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner. `claude_token_id` is the Claude token the run draws on, and null when it uses its bench's own sign-in.
+ *
+ * A `chat` task with `mission_objective_id` set is a mission, and each person has at most one unended mission per objective. The objective is named by its tracker node id and is not a foreign key, because objective rows are replaced on every sync. `claude_token_pin_id` is the Claude token the owner chose for the task.
  *
  * `result_artifact_id` is not a foreign key because artifacts cascade by their own rules and a task row must outlive them.
  */
@@ -93,6 +98,14 @@ export const taskTable = pgTable(
       .notNull()
       .defaultNow(),
     slotWeight: integer('slot_weight').notNull().default(1),
+    missionObjectiveId: text('mission_objective_id'),
+    missionScopeKind: text('mission_scope_kind', { enum: threadScopeKinds }),
+    missionScopeId: text('mission_scope_id'),
+    claudeTokenPinId: uuid('claude_token_pin_id').references(
+      () => claudeTokenTable.id,
+      { onDelete: 'set null' },
+    ),
+    missionSettings: jsonb('mission_settings').$type<MissionSettings>(),
   },
   (table) => [
     index('task_claim_idx').on(
@@ -104,6 +117,15 @@ export const taskTable = pgTable(
     index('task_thread_idx').on(table.threadId),
     index('task_owner_idx').on(table.ownerUserId),
     index('task_parent_idx').on(table.parentTaskId),
+    uniqueIndex('task_open_mission_idx')
+      .on(table.ownerUserId, table.missionObjectiveId)
+      .where(
+        sql`${table.missionObjectiveId} is not null and ${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable')`,
+      ),
+    check(
+      'task_mission_scope_kind_check',
+      sql`${table.missionScopeKind} is null or ${table.missionScopeKind} in ('epic', 'initiative')`,
+    ),
     check(
       'task_state_check',
       sql`${table.state} in ('queued', 'running', 'waiting_on_you', 'resumable', 'done', 'failed', 'cancelled')`,

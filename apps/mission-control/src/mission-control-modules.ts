@@ -35,6 +35,7 @@ import type { ReviewPicksModule } from '#src/review-picks/module.ts';
 import type { SummariesModule } from '#src/summaries/module.ts';
 import type { ArtifactsModule } from '#src/artifacts/module.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import type { TasksModule } from '#src/tasks/module.ts';
 
 const missionControlModulesPropsSchema = z.object({
@@ -124,6 +125,13 @@ export class MissionControlModules {
       MissionsModule.on({ database, auth, liveEvents, memory }),
       props.agentProfiles,
       props.tasks,
+      TaskMissionsModule.on({
+        database,
+        auth,
+        agents: props.agentProfiles.lookup,
+        tokenLoans: props.agentProfiles.tokenSelection,
+        changes: props.tasks.changes,
+      }),
     ];
   }
 

@@ -60,7 +60,23 @@ export class TaskAssignment {
         resumeSessionId:
           task.kind === 'chat' ? (task.sessionId ?? undefined) : undefined,
         agentId: task.agentId ?? undefined,
+        ...TaskAssignment.missionFields(task),
       },
     });
+  }
+
+  private static missionFields(task: Task) {
+    const { mission } = task;
+    if (mission === null) {
+      return {};
+    }
+    return {
+      mission: {
+        scope: mission.scopeKind,
+        id: mission.scopeId,
+        ticketsInFlight: mission.settings.ticketsInFlight,
+      },
+      slots: task.slotWeight,
+    } satisfies Pick<TaskAssignedMessage['payload'], 'mission' | 'slots'>;
   }
 }

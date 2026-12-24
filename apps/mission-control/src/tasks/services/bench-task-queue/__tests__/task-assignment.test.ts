@@ -75,3 +75,49 @@ describe('TaskAssignment agent', () => {
     expect(ownMessage.payload.agentId).toBeUndefined();
   });
 });
+
+describe('TaskAssignment mission', () => {
+  it('names the mission and its slots in a 1.3 message', async () => {
+    services.capableBenches.allowChat(bench);
+    const chat = await TaskQueueing.queue(services.world, {
+      kind: 'chat',
+      slotWeight: 2,
+      mission: {
+        objectiveId: 'I_epic',
+        scopeKind: 'epic',
+        scopeId: '1197',
+        settings: {
+          trustedLogins: ['octocat'],
+          baseBranch: 'main',
+          ticketsInFlight: 1,
+        },
+      },
+    });
+    const plain = await services.asked();
+
+    const message = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: chat.id,
+    });
+    await services.benchQueue.finish({
+      benchId: bench,
+      taskId: chat.id,
+      claimId: message.payload.claimId,
+      outcome: 'done',
+    });
+    const other = await services.benchQueue.claim({
+      benchId: bench,
+      taskId: plain.id,
+    });
+
+    expect(message.schemaVersion).toBe('1.3');
+    expect(message.payload.mission).toEqual({
+      scope: 'epic',
+      id: '1197',
+      ticketsInFlight: 1,
+    });
+    expect(message.payload.slots).toBe(2);
+    expect(other.payload.mission).toBeUndefined();
+    expect(other.payload.slots).toBeUndefined();
+  });
+});

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type {
   NewResearchThread,
   ResearchThread,
+  Task,
 } from '#src/tasks/contracts/task.ts';
 import type { ThreadStatus } from '#src/tasks/definitions/task-states/task-states.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
@@ -13,14 +14,18 @@ const inMemoryResearchThreadsPropsSchema = z.object({
   stored: z.custom<Map<string, ResearchThread>>(
     (value) => value instanceof Map,
   ),
+  tasks: z.custom<Map<string, Task>>((value) => value instanceof Map),
 });
 
 /** Research threads held in memory, with the same rules as the Postgres repository. */
 export class InMemoryResearchThreads implements ResearchThreadRepository {
   private readonly stored: Map<string, ResearchThread>;
+  private readonly tasks: Map<string, Task>;
 
   constructor(props: z.input<typeof inMemoryResearchThreadsPropsSchema>) {
-    this.stored = inMemoryResearchThreadsPropsSchema.parse(props).stored;
+    const parsed = inMemoryResearchThreadsPropsSchema.parse(props);
+    this.stored = parsed.stored;
+    this.tasks = parsed.tasks;
   }
 
   async insert(props: {
@@ -70,7 +75,9 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
     return [...this.stored.values()]
       .filter(
         (thread) =>
-          thread.ownerUserId === ownerUserId && thread.scopeId === scopeId,
+          thread.ownerUserId === ownerUserId &&
+          thread.scopeId === scopeId &&
+          !this.holdsMission(thread.id),
       )
       .sort(
         (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
@@ -99,5 +106,11 @@ export class InMemoryResearchThreads implements ResearchThreadRepository {
     if (found !== undefined) {
       found.updatedAt = props.now;
     }
+  }
+
+  private holdsMission(threadId: string): boolean {
+    return [...this.tasks.values()].some(
+      (task) => task.threadId === threadId && task.mission !== null,
+    );
   }
 }

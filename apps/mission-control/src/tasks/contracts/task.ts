@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { taskMissionSchema } from '#src/tasks/contracts/task-mission.ts';
 import {
   taskOriginSchema,
   taskStateSchema,
@@ -22,7 +23,9 @@ export const researchThreadSchema = z.object({
   title: z
     .string()
     .max(200)
-    .describe('The first question, trimmed to 200 characters.'),
+    .describe(
+      'The first question, trimmed to 200 characters. A mission is named for what it runs.',
+    ),
   status: threadStatusSchema,
   scopeKind: threadScopeKindSchema
     .nullable()
@@ -153,6 +156,15 @@ export const taskSchema = z.object({
   slotWeight: z
     .int()
     .describe("How many of its bench's slots the task takes while it is held."),
+  mission: taskMissionSchema
+    .nullable()
+    .describe('The mission the chat runs, or `null` for any other task.'),
+  claudeTokenPinId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The Claude token the owner chose for the task, which wins at claim while it is usable, or `null` for none.',
+    ),
 });
 
 export type Task = z.infer<typeof taskSchema>;
@@ -182,6 +194,13 @@ export const newTaskSchema = taskSchema
       .max(taskSlotWeightRange.max)
       .optional()
       .describe('Left out, the task takes one slot.'),
+    mission: taskMissionSchema
+      .optional()
+      .describe('Left out, the task is not a mission.'),
+    claudeTokenPinId: z
+      .uuid()
+      .optional()
+      .describe('Left out, no token is pinned.'),
   });
 
 export type NewTask = z.infer<typeof newTaskSchema>;
