@@ -49,7 +49,7 @@ describe('TaskAssignment limits', () => {
 });
 
 describe('TaskAssignment agent', () => {
-  it('names the agent in a 1.2 message, and no agent for its owner’s own task', async () => {
+  it('names the agent in a 1.3 message, and no agent for its owner’s own task', async () => {
     const agentId = services.agents.add({ ownerUserId: taskIds.ada });
     services.capableBenches.allowAgents(bench);
     await services.world.claudeTokens.lend({ agentId });
@@ -70,7 +70,7 @@ describe('TaskAssignment agent', () => {
       taskId: task.id,
     });
 
-    expect(agentMessage.schemaVersion).toBe('1.2');
+    expect(agentMessage.schemaVersion).toBe('1.3');
     expect(agentMessage.payload.agentId).toBe(agentId);
     expect(ownMessage.payload.agentId).toBeUndefined();
   });

@@ -9,6 +9,7 @@ import {
   missionBasesSchema,
   missionDetailSchema,
   missionGoAheadSchema,
+  missionHeldSchema,
   missionIdSchema,
   missionItemSchema,
   missionPullSchema,
@@ -130,6 +131,12 @@ const count = z.number().int().min(0).max(100000);
 const wireRun = missionRunViewSchema
   .extend({
     goAhead: wireGoAhead,
+    held: missionHeldSchema
+      .nullable()
+      .optional()
+      .describe(
+        'Null when the run is not held. Absent from a flight-rules that predates it.',
+      ),
     settled: z
       .array(missionSettledViewSchema.extend({ action: missionAction }))
       .max(missionSettledLimit),
@@ -137,7 +144,7 @@ const wireRun = missionRunViewSchema
   .nullable()
   .optional()
   .describe(
-    'The stored go-ahead, including the trusted review logins, and the settled items with their free-text reasons. Absent from a flight-rules that predates it.',
+    'The stored go-ahead, including the trusted review logins, the hold, and the settled items with their free-text reasons. Absent from a flight-rules that predates it.',
   );
 
 const wireStatus = missionSnapshotSchema
@@ -176,7 +183,7 @@ const wireStatus = missionSnapshotSchema
 /** One snapshot of a mission, as `flight-rules mission status` printed it, plus the session it was taken for. */
 export const missionStatus = new MessageDefinition({
   kind: 'mission.status',
-  version: '1.3',
+  version: '1.4',
   payload: z.object({
     sessionId: identifier.describe(
       'The harness session that ran `flight-rules mission status`. The v1 JSON carries no session id.',

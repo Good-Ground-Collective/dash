@@ -71,6 +71,8 @@ def goName:
 # none unless it is an object. A nullable object gets a second struct for the object branch
 # of its anyOf, suffixed with that branch's index, which the first decodes through. The
 # properties of that object are named after the second struct.
+# An optional nullable object inside a nullable object has one struct only, because
+# generate-go.sh hands go-jsonschema its object branch alone.
 def struct($name; $path):
   if (unwrapped | .type == "object" and (.properties | type) == "object") then
     {name: $name, path: $path},
@@ -85,11 +87,17 @@ def structs($name; $path):
   (if has("anyOf") and (unwrapped | .type == "object")
    then "\($name)_\(.anyOf | map(.type != "null") | index(true))"
    else $name end) as $parent
+  | has("anyOf") as $nullable
   | unwrapped
+  | (.required // []) as $required
   | ((.properties // {}) | to_entries[]
-      | ($parent + (.key | goName)) as $child
-      | ($path + [.key]) as $steps
-      | (.value | struct($child; $steps), structs($child; $steps))),
+      | .key as $key
+      | ($parent + ($key | goName)) as $child
+      | ($path + [$key]) as $steps
+      | (.value
+          | if $nullable and ($required | index($key) | not) and (unwrapped | .type == "object")
+            then unwrapped else . end
+          | struct($child; $steps), structs($child; $steps))),
     (if (.items | type) == "object" then
        ($name + "Elem") as $child
        | ($path + ["[]"]) as $steps

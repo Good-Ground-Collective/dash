@@ -4,6 +4,7 @@ package standards
 
 import "encoding/json"
 import "fmt"
+import "reflect"
 import "regexp"
 import "time"
 import "unicode/utf8"
@@ -50,6 +51,9 @@ type TaskAssignedV1Payload struct {
 	// Where the task comes from: the initiative, epic and ticket it is about.
 	Links TaskAssignedV1PayloadLinks `json:"links"`
 
+	// The mission the task runs. Absent: the task is not a mission.
+	Mission *TaskAssignedV1PayloadMission `json:"mission,omitempty,omitzero"`
+
 	// The bench owner who queued the task.
 	OwnerID string `json:"ownerId"`
 
@@ -69,6 +73,9 @@ type TaskAssignedV1Payload struct {
 	// The harness session a chat resumes, when an earlier runner for the thread has
 	// exited.
 	ResumeSessionID *string `json:"resumeSessionId,omitempty,omitzero"`
+
+	// How many of the bench slots the task takes. Absent: 1.
+	Slots *int `json:"slots,omitempty,omitzero"`
 
 	// The task.
 	TaskID string `json:"taskId"`
@@ -239,6 +246,87 @@ func (j *TaskAssignedV1PayloadLinks) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
+// The mission the task runs. Absent: the task is not a mission.
+type TaskAssignedV1PayloadMission struct {
+	// The epic or initiative, by the id `flight-rules mission` takes.
+	ID string `json:"id"`
+
+	// What the mission runs over.
+	Scope TaskAssignedV1PayloadMissionScope `json:"scope"`
+
+	// The most tickets the mission works on at once.
+	TicketsInFlight int `json:"ticketsInFlight"`
+}
+
+type TaskAssignedV1PayloadMissionScope string
+
+const TaskAssignedV1PayloadMissionScopeEpic TaskAssignedV1PayloadMissionScope = "epic"
+const TaskAssignedV1PayloadMissionScopeInitiative TaskAssignedV1PayloadMissionScope = "initiative"
+
+var enumValues_TaskAssignedV1PayloadMissionScope = []interface{}{
+	"epic",
+	"initiative",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *TaskAssignedV1PayloadMissionScope) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_TaskAssignedV1PayloadMissionScope {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_TaskAssignedV1PayloadMissionScope, v)
+	}
+	*j = TaskAssignedV1PayloadMissionScope(v)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *TaskAssignedV1PayloadMission) UnmarshalJSON(value []byte) error {
+	if err := checkStrict(strictTaskAssignedV1PayloadMission, value); err != nil {
+		return err
+	}
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["id"]; raw != nil && !ok {
+		return fmt.Errorf("field id in TaskAssignedV1PayloadMission: required")
+	}
+	if _, ok := raw["scope"]; raw != nil && !ok {
+		return fmt.Errorf("field scope in TaskAssignedV1PayloadMission: required")
+	}
+	if _, ok := raw["ticketsInFlight"]; raw != nil && !ok {
+		return fmt.Errorf("field ticketsInFlight in TaskAssignedV1PayloadMission: required")
+	}
+	type Plain TaskAssignedV1PayloadMission
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.ID)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "id", 1)
+	}
+	if utf8.RuneCountInString(string(plain.ID)) > 200 {
+		return fmt.Errorf("field %s length: must be <= %d", "id", 200)
+	}
+	if 20 < plain.TicketsInFlight {
+		return fmt.Errorf("field %s: must be <= %v", "ticketsInFlight", 20)
+	}
+	if 1 > plain.TicketsInFlight {
+		return fmt.Errorf("field %s: must be >= %v", "ticketsInFlight", 1)
+	}
+	*j = TaskAssignedV1PayloadMission(plain)
+	return nil
+}
+
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	if err := checkStrict(strictTaskAssignedV1Payload, value); err != nil {
@@ -340,6 +428,12 @@ func (j *TaskAssignedV1Payload) UnmarshalJSON(value []byte) error {
 	}
 	if plain.ResumeSessionID != nil && utf8.RuneCountInString(string(*plain.ResumeSessionID)) > 256 {
 		return fmt.Errorf("field %s length: must be <= %d", "resumeSessionId", 256)
+	}
+	if plain.Slots != nil && 21 < *plain.Slots {
+		return fmt.Errorf("field %s: must be <= %v", "slots", 21)
+	}
+	if plain.Slots != nil && 1 > *plain.Slots {
+		return fmt.Errorf("field %s: must be >= %v", "slots", 1)
 	}
 	if utf8.RuneCountInString(string(plain.TaskID)) < 1 {
 		return fmt.Errorf("field %s length: must be >= %d", "taskId", 1)

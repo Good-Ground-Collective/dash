@@ -63,3 +63,9 @@ export const taskFailureMessageMax = 2000;
 
 /** The longest open string for a kind, state, failure code, rate-limit status or rate-limit type, in characters. */
 export const taskOpenStringMax = 64;
+
+/** The most tickets a mission has in flight at once. */
+export const taskMissionTicketsInFlightMax = 20;
+
+/** The most slots one task takes: a mission takes one for itself and one per ticket in flight. */
+export const taskSlotsMax = taskMissionTicketsInFlightMax + 1;

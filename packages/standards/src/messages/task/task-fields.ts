@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { identifier } from '#src/messages/agent/agent-identifiers.js';
 import { agentLinks } from '#src/messages/agent/agent-question.js';
 import {
+  missionIdSchema,
+  missionScopeKindSchema,
+} from '#src/messages/mission/mission-status-writer.js';
+import {
   knownTaskFailureCodes,
   knownTaskKinds,
   knownTaskOutcomes,
@@ -12,9 +16,11 @@ import {
   taskAnswerMax,
   taskEarlierMax,
   taskFailureMessageMax,
+  taskMissionTicketsInFlightMax,
   taskOpenStringMax,
   taskPermissionWaitMaxSeconds,
   taskQuestionMax,
+  taskSlotsMax,
   taskSummaryMax,
 } from '#src/messages/task/task-vocabulary.js';
 
@@ -93,6 +99,22 @@ const rateLimit = z.object({
   observedAt: time.describe('When the run saw this reading.'),
 });
 
+/** The mission a chat task runs: what it runs over and how many tickets it has in flight. */
+export const taskMissionSchema = z.object({
+  scope: missionScopeKindSchema.describe('What the mission runs over.'),
+  id: missionIdSchema.describe(
+    'The epic or initiative, by the id `flight-rules mission` takes.',
+  ),
+  ticketsInFlight: z
+    .int()
+    .min(1)
+    .max(taskMissionTicketsInFlightMax)
+    .describe('The most tickets the mission works on at once.'),
+});
+
+/** How many of a bench's slots one task takes. */
+export const taskSlotsSchema = z.int().min(1).max(taskSlotsMax);
+
 /** The fields the task messages are built from, each described once. */
 export const taskFields = {
   taskId: identifier.describe('The task.'),
@@ -169,6 +191,12 @@ export const taskFields = {
     .describe(
       "The agent the task runs as. Absent: the task runs with the bench's own credentials.",
     ),
+  mission: taskMissionSchema
+    .optional()
+    .describe('The mission the task runs. Absent: the task is not a mission.'),
+  slots: taskSlotsSchema
+    .optional()
+    .describe('How many of the bench slots the task takes. Absent: 1.'),
   rateLimit: rateLimit
     .optional()
     .describe(

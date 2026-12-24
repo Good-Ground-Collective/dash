@@ -26,15 +26,7 @@ for schema in "$root"/schemas/*.json; do
   for part in "${parts[@]}"; do
     type+="$(tr '[:lower:]' '[:upper:]' <<<"${part:0:1}")${part:1}"
   done
-  # go-jsonschema reads `anyOf: [string, null]` as an untyped interface{} and checks nothing, so
-  # each nullable string is handed to it as `type: ["string", "null"]` instead, which it reads
-  # as *string. checkStrict enforces the bounds of those strings.
-  jq 'walk(
-    if type == "object" and (.anyOf | type) == "array" and (.anyOf | length) == 2
-      and ((.anyOf | map(.type) | sort) == ["null", "string"])
-    then del(.anyOf) + (.anyOf | map(select(.type == "string")) | first) + {type: ["string", "null"]}
-    else . end
-  )' "$schema" >"$scratch/$name.json"
+  jq -f "$root/scripts/go-jsonschema-input.jq" "$schema" >"$scratch/$name.json"
   # The schemas have no $id, so the generator keys them by the empty ID.
   go run "$generator" \
     --package standards \

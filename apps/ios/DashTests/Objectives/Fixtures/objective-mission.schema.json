@@ -1025,6 +1025,36 @@
                           ],
                           "type": "object"
                         },
+                        "held": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "description": "When the run was held.",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                  "type": "string"
+                                },
+                                "by": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 100,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    { "type": "null" }
+                                  ],
+                                  "description": "The login that held the run; null when not known."
+                                }
+                              },
+                              "required": ["at", "by"],
+                              "type": "object"
+                            },
+                            { "type": "null" }
+                          ],
+                          "description": "Null when the run is not held. Absent from a flight-rules that predates it."
+                        },
                         "settled": {
                           "items": {
                             "additionalProperties": false,
@@ -1085,7 +1115,7 @@
                     },
                     { "type": "null" }
                   ],
-                  "description": "The stored go-ahead, including the trusted review logins, and the settled items with their free-text reasons. Absent from a flight-rules that predates it."
+                  "description": "The stored go-ahead, including the trusted review logins, the hold, and the settled items with their free-text reasons. Absent from a flight-rules that predates it."
                 },
                 "scope": {
                   "additionalProperties": false,
