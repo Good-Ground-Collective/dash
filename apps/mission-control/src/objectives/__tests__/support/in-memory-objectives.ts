@@ -1,4 +1,5 @@
 import type {
+  DependencyRecord,
   DetailRecord,
   ObjectiveRecords,
   ObjectiveSyncTarget,
@@ -7,6 +8,7 @@ import type {
   Overlay,
   OverlayChanges,
 } from '#src/objectives/contracts/objectives.ts';
+import type { ObjectiveDependencyReader } from '#src/objectives/repositories/objective-dependencies/objective-dependency-reader.ts';
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type {
   ConnectionObjectives,
@@ -32,7 +34,10 @@ interface StoredSync {
 
 /** The connections Dash can read, which the tests add, and their objective rows in memory, replaced whole on each read the way the tables are upserted and pruned. */
 export class InMemoryObjectiveRecords
-  implements ObjectiveRecordReader, ObjectiveRecordWriter
+  implements
+    ObjectiveRecordReader,
+    ObjectiveRecordWriter,
+    ObjectiveDependencyReader
 {
   readonly targets: ObjectiveSyncTarget[] = [];
   readonly syncs = new Map<string, StoredSync>();
@@ -91,7 +96,7 @@ export class InMemoryObjectiveRecords
               lastError: sync.lastError,
               truncated: sync.truncated,
               droppedKeys: sync.droppedKeys,
-              records: InMemoryObjectiveRecords.withoutDetails(sync.records),
+              records: InMemoryObjectiveRecords.asRead(sync.records),
             },
           ];
     });
@@ -108,6 +113,10 @@ export class InMemoryObjectiveRecords
         placements: records.placements,
       },
     }));
+  }
+
+  async edgesFor(props: { connectionId: string }): Promise<DependencyRecord[]> {
+    return this.syncs.get(props.connectionId)?.records.dependencies ?? [];
   }
 
   async detailFor(props: {
@@ -175,8 +184,13 @@ export class InMemoryObjectiveRecords
     });
   }
 
-  static withoutDetails(records: ObjectiveRecords): StoredObjectiveRecords {
-    const { details: _details, ...stored } = records;
+  /** The records as `recordsFor` hands them back. */
+  static asRead(records: ObjectiveRecords): StoredObjectiveRecords {
+    const {
+      details: _details,
+      dependencies: _dependencies,
+      ...stored
+    } = records;
     return stored;
   }
 
@@ -186,6 +200,7 @@ export class InMemoryObjectiveRecords
       epics: [],
       placements: [],
       tickets: [],
+      dependencies: [],
       activity: [],
       details: [],
     };

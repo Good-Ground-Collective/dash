@@ -99,6 +99,7 @@ export class ObjectivesHarness {
       },
       reader: this.records,
       writer: this.records,
+      dependencies: this.records,
       overlays: this.overlays,
       orphans: this.orphans,
       settings: new InMemoryObjectivesSettings(),

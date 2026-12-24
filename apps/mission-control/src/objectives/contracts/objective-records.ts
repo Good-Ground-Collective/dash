@@ -47,6 +47,12 @@ export const ticketRecordSchema = trackedRecordSchema.extend({
   assignees: z.array(z.string().min(1)),
 });
 
+/** One stored ticket blocked by another stored ticket of the same connection. */
+export const dependencyRecordSchema = z.object({
+  ticketNodeId: nodeIdSchema,
+  blockedByNodeId: nodeIdSchema,
+});
+
 export const activityRecordSchema = z.object({
   ticketNodeId: nodeIdSchema,
   kind: ticketActivityKindSchema,
@@ -73,6 +79,7 @@ export const objectiveRecordsSchema = z.object({
   epics: z.array(epicRecordSchema),
   placements: z.array(placementRecordSchema),
   tickets: z.array(ticketRecordSchema),
+  dependencies: z.array(dependencyRecordSchema),
   activity: z.array(activityRecordSchema),
   details: z.array(detailRecordSchema),
 });
@@ -94,5 +101,6 @@ export type EpicRecord = z.infer<typeof epicRecordSchema>;
 export type PlacementRecord = z.infer<typeof placementRecordSchema>;
 export type TicketRecord = z.infer<typeof ticketRecordSchema>;
 export type DetailRecord = z.infer<typeof detailRecordSchema>;
+export type DependencyRecord = z.infer<typeof dependencyRecordSchema>;
 export type ActivityRecord = z.infer<typeof activityRecordSchema>;
 export type ObjectiveRecords = z.infer<typeof objectiveRecordsSchema>;
