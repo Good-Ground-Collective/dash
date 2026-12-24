@@ -144,8 +144,18 @@ export class TaskChatSvelte {
     }
   }
 
-  /** Says `text` in the chat with `images` attached. The images upload one after another, then the message goes with their ids, and it shows at once. Resolves whether Mission Control took it, which is when it is a stored line. A refused message, or an image that would not upload, leaves its reason in `refusal`, and nothing is sent. */
-  async send(text: string, images: readonly File[] = []): Promise<boolean> {
+  /**
+   * Says `text` in the chat with `images` attached. The images upload one after another, then the
+   * message goes with their ids, and it shows at once. With `sendNow` a working agent reads it at
+   * once instead of after its current step. Resolves whether Mission Control took it, which is when
+   * it is a stored line. A refused message, or an image that would not upload, leaves its reason in
+   * `refusal`, and nothing is sent.
+   */
+  async send(
+    text: string,
+    images: readonly File[] = [],
+    options: { sendNow?: boolean } = {},
+  ): Promise<boolean> {
     const key = ++this.unsentCount;
     const imageUrls = images.map((image) => URL.createObjectURL(image));
     this.unsentMessages = [...this.unsentMessages, { key, text, imageUrls }];
@@ -157,6 +167,7 @@ export class TaskChatSvelte {
         taskId: this.taskId,
         text,
         imageIds,
+        sendNow: options.sendNow ?? false,
       });
       this.held = TaskChatSvelte.inOrder([...this.held, stored]);
       this.keepImages({ imageIds, imageUrls });

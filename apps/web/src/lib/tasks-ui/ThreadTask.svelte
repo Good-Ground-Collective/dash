@@ -15,7 +15,7 @@
   }: {
     task: ResearchTask;
     benchOnline: boolean;
-    /** Why a cancel, interrupt or retry of this task was refused. */
+    /** Why a cancel or retry of this task was refused. */
     refusal?: TaskFormOutcome | null;
   } = $props();
 
@@ -76,20 +76,8 @@
     {/if}
   </dl>
 
-  {#if view.canCancel || view.canRetry || view.canInterrupt}
+  {#if view.canCancel || view.canRetry}
     <div class="actions">
-      {#if view.canInterrupt}
-        <form
-          method="POST"
-          action="?/interrupt"
-          use:enhance={TaskThreadRefresh.submitted}
-        >
-          <input type="hidden" name="taskId" value={task.id} />
-          <button type="submit" class="auth-button quiet small">
-            Interrupt
-          </button>
-        </form>
-      {/if}
       {#if view.canCancel}
         <form
           method="POST"

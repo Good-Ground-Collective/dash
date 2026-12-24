@@ -18,6 +18,7 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
   uploadsAs: string | null = null;
   readonly uploaded: Blob[] = [];
   readonly sentWith: string[][] = [];
+  readonly sentNow: (boolean | undefined)[] = [];
   readonly readsAfter: number[] = [];
   /** When set, a read waits for it before answering. */
   holdReads: Promise<void> | null = null;
@@ -52,9 +53,11 @@ export class FakeChatBackend implements TaskChatReads, TaskChatWrites {
     taskId: string;
     text: string;
     imageIds?: readonly string[];
+    sendNow?: boolean;
   }): Promise<TranscriptEntry> {
     if (this.refused !== null) return Promise.reject(this.refused);
     this.sentWith.push([...(props.imageIds ?? [])]);
+    this.sentNow.push(props.sendNow);
     const stored = {
       ...ChatSamples.entry(this.stored.length + 1, 'owner'),
       text: props.text,

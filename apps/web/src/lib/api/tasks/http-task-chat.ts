@@ -43,11 +43,17 @@ export interface TaskChatReads {
 
 /** What the owner can do in a chat. */
 export interface TaskChatWrites {
-  /** Says something in the chat, with the images `imageIds` from `uploadImage`, and answers the stored line. Mission Control queues it for the agent at once, or picks a resumable chat back up. Rejects with a `MissionControlError` when refused, or a network error when it can't be reached. */
+  /**
+   * Says something in the chat, with the images `imageIds` from `uploadImage`, and answers the
+   * stored line. Mission Control queues it for the agent, which reads it after its current step, or
+   * at once with `sendNow`; a resumable chat is picked back up. Rejects with a
+   * `MissionControlError` when refused, or a network error when it can't be reached.
+   */
   send(props: {
     taskId: string;
     text: string;
     imageIds?: readonly string[];
+    sendNow?: boolean;
   }): Promise<TranscriptEntry>;
   /** Sends one image to Mission Control, named by the sha256 of its bytes, and answers the id a message names to attach it. Sending the same image again answers the same id. Rejects with a `MissionControlError` when refused (422 for a size or type it won't take, 503 without artifact storage), or a network error when it can't be reached. */
   uploadImage(props: { taskId: string; file: Blob }): Promise<string>;
@@ -98,11 +104,16 @@ export class HttpTaskChat implements TaskChatReads, TaskChatWrites {
     taskId: string;
     text: string;
     imageIds?: readonly string[];
+    sendNow?: boolean;
   }): Promise<TranscriptEntry> {
     return this.request({
       path: `${HttpTaskChat.pathOf(props.taskId)}/messages`,
       method: 'POST',
-      body: { text: props.text, imageIds: props.imageIds ?? [] },
+      body: {
+        text: props.text,
+        imageIds: props.imageIds ?? [],
+        sendNow: props.sendNow ?? false,
+      },
       schema: transcriptEntrySchema,
     });
   }

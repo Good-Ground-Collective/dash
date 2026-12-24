@@ -4,7 +4,16 @@
   import { ChatAttachmentsSvelte } from '#lib/tasks/chat/chat-attachments.svelte.ts';
   import type { TaskChatSvelte } from '#lib/tasks/chat/task-chat.svelte.ts';
 
-  /** The box the owner writes to the agent in. Send clears it at once and the message shows in the chat; a message that is refused comes back into the box with the reason beside it, above anything written since, so nothing typed is lost. When Mission Control can take images, up to 4 can be picked or pasted, each shown as a preview that can be taken off, and they go with the message; Send waits while images are on their way, so none goes twice. If Mission Control stops taking images, a message goes as text alone and the picked images are left where they are. */
+  /**
+   * The box the owner writes to the agent in. Send clears it at once and the message shows in the
+   * chat; a message that is refused comes back into the box with the reason beside it, above
+   * anything written since, so nothing typed is lost. A message sent with the button is read after
+   * the agent's current step; one sent with Ctrl+Enter or Cmd+Enter is read now. When Mission
+   * Control can take images, up to 4 can be picked or pasted, each shown as a preview that can be
+   * taken off, and they go with the message; Send waits while images are on their way, so none goes
+   * twice. If Mission Control stops taking images, a message goes as text alone and the picked
+   * images are left where they are.
+   */
   let {
     chat,
     placeholder,
@@ -35,8 +44,19 @@
     attachments.add(files);
   }
 
-  async function send(event: SubmitEvent): Promise<void> {
+  function submit(event: SubmitEvent): void {
     event.preventDefault();
+    void send({ sendNow: false });
+  }
+
+  function keydown(event: KeyboardEvent): void {
+    if (event.isComposing || event.key !== 'Enter') return;
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    void send({ sendNow: true });
+  }
+
+  async function send({ sendNow }: { sendNow: boolean }): Promise<void> {
     const message = text.trim();
     if (message === '' || sendingImages) return;
     text = '';
@@ -45,6 +65,7 @@
     const sent = await chat.send(
       message,
       images.map(({ file }) => file),
+      { sendNow },
     );
     sendingImages = false;
     if (sent) attachments.removeSent(images);
@@ -52,7 +73,7 @@
   }
 </script>
 
-<form class="composer auth-form" onsubmit={send}>
+<form class="composer auth-form" onsubmit={submit}>
   <div class="auth-field">
     <label for="chat-message">Message</label>
     <textarea
@@ -60,6 +81,7 @@
       rows="3"
       {placeholder}
       bind:value={text}
+      onkeydown={keydown}
       onpaste={paste}></textarea>
   </div>
   {#if imagesAvailable && attachments.picked.length > 0}

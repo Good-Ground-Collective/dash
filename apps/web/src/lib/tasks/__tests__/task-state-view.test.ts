@@ -150,27 +150,10 @@ describe('TaskStateView.of for a chat', () => {
   const chat = (changes: Parameters<typeof SampleTasks.task>[0] = {}) =>
     SampleTasks.task({ kind: 'chat', ...changes });
 
-  it('offers Interrupt beside Cancel only while the agent is working', () => {
+  it('reads a running chat as working, and takes Cancel away once a cancel was asked for', () => {
     expect(
       TaskStateView.of({ task: chat({ state: 'running' }), benchOnline: true }),
-    ).toMatchObject({
-      kind: 'running',
-      label: 'Working',
-      canCancel: true,
-      canInterrupt: true,
-    });
-    expect(
-      TaskStateView.of({
-        task: chat({ state: 'waiting_on_you' }),
-        benchOnline: true,
-      }),
-    ).toMatchObject({ canCancel: true, canInterrupt: false });
-    expect(TaskStateView.of({ task: chat(), benchOnline: true })).toMatchObject(
-      { canInterrupt: false },
-    );
-  });
-
-  it('takes Interrupt away once a cancel was asked for', () => {
+    ).toMatchObject({ kind: 'running', label: 'Working', canCancel: true });
     expect(
       TaskStateView.of({
         task: chat({
@@ -179,7 +162,7 @@ describe('TaskStateView.of for a chat', () => {
         }),
         benchOnline: true,
       }),
-    ).toMatchObject({ canCancel: false, canInterrupt: false });
+    ).toMatchObject({ note: 'Cancelling', canCancel: false });
   });
 });
 
@@ -198,7 +181,6 @@ describe('TaskStateView.of for a chat that is paused or over', () => {
       label: 'Paused',
       note: 'Send a message to pick up',
       canCancel: true,
-      canInterrupt: false,
     });
   });
 

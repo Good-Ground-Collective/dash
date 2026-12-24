@@ -27,6 +27,7 @@ interface StubEntry {
 const messageBodySchema = z.object({
   text: z.string().trim().min(1),
   imageIds: z.array(z.string()).default([]),
+  sendNow: z.boolean().optional(),
 });
 
 const controlPath = /^\/api\/tasks\/__stub\/chat\/(?<action>[\w-]+)$/u;
@@ -42,15 +43,16 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
 
 /**
  * One chat in Mission Control's task routes for the e2e tests: a thread with one chat task on
- * Studio Mac, served the way `GET /api/tasks/:taskId`, `GET .../transcript`, `POST .../messages`,
- * `POST .../interrupt` and `POST .../cancel` serve a real one. It does not exist until
+ * Studio Mac, served the way `GET /api/tasks/:taskId`, `GET .../transcript`, `POST .../messages`
+ * and `POST .../cancel` serve a real one. It does not exist until
  * `POST /api/tasks/__stub/chat/start?state=` makes it, with an owner line, an agent line and a
  * tool line stored. Controls under `/api/tasks/__stub/chat/`: `delta?text=` publishes
  * `task.text-delta`, `says?text=&silent=` stores an agent line and publishes
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
  * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
  * opens a question on the task (two, newest first, with `two=1`) and `ask?answered=1` closes them, `refuse-next` makes the next message answer 409, and
- * `received` lists what was taken: messages, their images, uploads and interrupts.
+ * `received` lists what was taken: message texts and the bodies posted with them, their images
+ * and uploads.
  */
 export class StubTaskChat {
   /** The chat's images, which the server answers for `GET` itself. */
@@ -61,7 +63,7 @@ export class StubTaskChat {
   private entries: StubEntry[] = [];
   private questionIds: string[] = [];
   private sent: string[] = [];
-  private interrupts = 0;
+  private posted: z.infer<typeof messageBodySchema>[] = [];
   private refuseNext = false;
   private clock = 0;
 
@@ -76,7 +78,7 @@ export class StubTaskChat {
     this.questionIds = [];
     this.sent = [];
     this.images.reset();
-    this.interrupts = 0;
+    this.posted = [];
     this.refuseNext = false;
     this.clock = 0;
   }
@@ -130,10 +132,6 @@ export class StubTaskChat {
       return { status: 200, body: { entries, nextAfterSeq: null } };
     }
     if (props.action === 'messages') return this.take(props.body);
-    if (props.action === 'interrupt') {
-      this.interrupts += 1;
-      return { status: 200, body: this.task() };
-    }
     if (props.action === 'cancel') {
       this.moveTo('cancelled');
       return { status: 200, body: this.task() };
@@ -152,6 +150,7 @@ export class StubTaskChat {
       return { status: 409, body: { code: 'TASK_ALREADY_ENDED' } };
     }
     this.sent.push(message.data.text);
+    this.posted.push(message.data);
     this.images.recordSentImages(message.data.imageIds);
     const entry = this.store('owner', message.data.text, {
       imageIds: message.data.imageIds,
@@ -176,7 +175,7 @@ export class StubTaskChat {
         status: 200,
         body: {
           sent: this.sent,
-          interrupts: this.interrupts,
+          posted: this.posted,
           ...this.images.received(),
         },
       };
