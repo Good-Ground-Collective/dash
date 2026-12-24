@@ -7,6 +7,8 @@ import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import { AgentChatMessageTranslator } from '#src/run/services/chat-message-translator/agent-chat-message-translator.ts';
 import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
 import type { ClaudeVersionCheck } from '#src/run/services/claude-version-check/claude-version-check.ts';
+import type { CommandRunner } from '#src/run/services/command-runner/command-runner.ts';
+import { ExecFileCommandRunner } from '#src/run/services/command-runner/exec-file-command-runner.ts';
 import type { SdkMessageTranslator } from '#src/run/services/sdk-message-translator/sdk-message-translator.ts';
 import type { AnswerPublisher } from '#src/run/services/answer-publisher/answer-publisher.ts';
 import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
@@ -40,6 +42,10 @@ export const agentTaskRunPropsSchema = z.object({
         }),
     )
     .describe('Turns SDK messages into the lines of a chat session.'),
+  commands: z
+    .custom<CommandRunner>()
+    .default(() => new ExecFileCommandRunner())
+    .describe('Runs the flight-rules commands a mission chat reads.'),
   taskPrompt: z
     .custom<TaskPrompt>()
     .describe('Writes the prompt and instructions.'),

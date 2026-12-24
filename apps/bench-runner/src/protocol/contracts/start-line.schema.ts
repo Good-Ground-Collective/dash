@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { startAgentSchema } from '#src/protocol/contracts/start-agent.schema.ts';
+import { startMissionSchema } from '#src/protocol/contracts/mission/start-mission.schema.ts';
 
 export const startLineSchema = z.object({
   type: z.literal('start'),
@@ -62,6 +63,11 @@ export const startLineSchema = z.object({
     .min(1)
     .optional()
     .describe('Chat only: the SDK session to resume in the same directory'),
+  mission: startMissionSchema
+    .optional()
+    .describe(
+      'Chat only: the mission the chat keeps going until it is over; absent means a plain chat',
+    ),
   agent: startAgentSchema
     .optional()
     .describe('The agent the run is for; absent means the bench as it is'),

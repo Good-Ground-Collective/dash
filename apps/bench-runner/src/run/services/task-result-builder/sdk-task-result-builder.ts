@@ -43,6 +43,17 @@ export class SdkTaskResultBuilder implements TaskResultBuilder {
       return { ...base, outcome: outcome.reason, errors: [] };
     }
 
+    if (outcome.kind === 'mission-ended') {
+      return {
+        ...base,
+        outcome: 'done',
+        sessionId: outcome.sessionId ?? facts.sessionId,
+        costUsd: outcome.costUsd,
+        numTurns: outcome.numTurns,
+        errors: [],
+      };
+    }
+
     if (outcome.kind === 'failed') {
       return {
         ...base,

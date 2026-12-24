@@ -16,6 +16,7 @@ import { runnerConfig } from '#src/run/definitions/config/runner-config.ts';
 import type { AnswerPublisher } from '#src/run/services/answer-publisher/answer-publisher.ts';
 import { MailboxAnswerPublisher } from '#src/run/services/answer-publisher/mailbox-answer-publisher.ts';
 import type { ClaudeVersionCheck } from '#src/run/services/claude-version-check/claude-version-check.ts';
+import type { CommandRunner } from '#src/run/services/command-runner/command-runner.ts';
 import { AgentSdkMessageTranslator } from '#src/run/services/sdk-message-translator/agent-sdk-message-translator.ts';
 import { OwnerTaskPermissions } from '#src/run/services/task-permissions/owner-task-permissions.ts';
 import type { TaskPermissions } from '#src/run/services/task-permissions/task-permissions.ts';
@@ -46,6 +47,7 @@ export class TaskHarness {
     versionCheck?: ClaudeVersionCheck;
     mailboxRoot?: string;
     answerPublisher?: AnswerPublisher;
+    commands?: CommandRunner;
   }) {
     const stdout = new PassThrough();
     const stderr = new PassThrough();
@@ -60,6 +62,9 @@ export class TaskHarness {
       reader: new ReadlineLineReader({ input: this.stdin }),
       writer,
       query: props.query.query,
+      commands: props.commands ?? {
+        run: () => Promise.reject(new Error('No command is scripted')),
+      },
       versionCheck: props.versionCheck ?? {
         assertSupported: () => Promise.resolve(),
       },

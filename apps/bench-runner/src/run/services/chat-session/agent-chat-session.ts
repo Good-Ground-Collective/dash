@@ -8,6 +8,7 @@ import type { MessageLine } from '#src/protocol/contracts/chat/message-line.sche
 import type { LineWriter } from '#src/protocol/services/line-writer/line-writer.ts';
 import type { AgentQueryHandle } from '#src/run/definitions/agent-query/agent-query.ts';
 import type {
+  ChatLife,
   FailedWork,
   SessionEnd,
 } from '#src/run/definitions/work-outcome/work-outcome.ts';
@@ -16,6 +17,7 @@ import type { ChatMessageTranslator } from '#src/run/services/chat-message-trans
 import { ChatSpend } from '#src/run/services/chat-session/chat-spend.ts';
 import { ChatTurnState } from '#src/run/services/chat-session/chat-turn-state.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
+import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { IntervalTextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/interval-text-delta-coalescer.ts';
 import type { TextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/text-delta-coalescer.ts';
@@ -37,7 +39,11 @@ const agentChatSessionPropsSchema = z.object({
     .number()
     .int()
     .positive()
-    .describe('How long a session waits for a message after a turn ends.'),
+    .describe('How long a plain chat waits for a message after a turn ends.'),
+  mission: z
+    .custom<MissionKeeper>()
+    .nullable()
+    .describe('Keeps a mission chat going, or null for a plain chat.'),
   first: z
     .custom<Pick<MessageLine, 'text' | 'images'>>()
     .nullable()
@@ -50,6 +56,8 @@ export class AgentChatSession implements ChatSession {
   private handle: AgentQueryHandle | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
   private idleFired = false;
+  private missionOver = false;
+  private sessionId: string | undefined;
   private readonly turn = new ChatTurnState();
   private readonly spend = new ChatSpend();
 
@@ -78,7 +86,16 @@ export class AgentChatSession implements ChatSession {
       return false;
     }
     this.stopIdleTimer();
+    this.props.mission?.messageReceived();
     return true;
+  }
+
+  pause(): void {
+    this.props.mission?.pause();
+  }
+
+  resume(): void {
+    this.props.mission?.resume();
   }
 
   async interrupt(): Promise<void> {
@@ -105,9 +122,8 @@ export class AgentChatSession implements ChatSession {
   }): Promise<SessionEnd> {
     const { query, observe, abort } = props;
     this.handle = query;
-    let sessionId: string | undefined;
     if (!this.turn.running && !this.props.queue.hasUnread()) {
-      this.startIdleTimer();
+      this.awaitNextTurn();
     }
 
     try {
@@ -120,40 +136,52 @@ export class AgentChatSession implements ChatSession {
           this.props.queue.close();
           return failure;
         }
-        sessionId = this.play(message) ?? sessionId;
+        this.play(message);
+      }
+      if (this.missionOver) {
+        return { kind: 'mission-ended', ...this.life() };
       }
       return this.idleFired
-        ? { kind: 'idle', sessionId, ...this.spend.fields }
+        ? { kind: 'idle', ...this.life() }
         : { kind: 'finished', summary: null, artifact: null };
     } catch (error) {
       if (abort.reason !== null) {
         return { kind: 'aborted', reason: abort.reason };
       }
+      if (this.missionOver) {
+        this.props.writer.diagnostic(
+          `Session closed after the mission ended: ${String(error)}`,
+        );
+        return { kind: 'mission-ended', ...this.life() };
+      }
       if (this.idleFired && this.turn.lastTurnInterrupted) {
         this.props.writer.diagnostic(
           `Session closed after an interrupt: ${String(error)}`,
         );
-        return { kind: 'idle', sessionId, ...this.spend.fields };
+        return { kind: 'idle', ...this.life() };
       }
       throw error;
     } finally {
       this.stopIdleTimer();
+      this.props.mission?.close();
       this.coalescer.discard();
     }
   }
 
-  private play(message: SDKMessage): string | undefined {
-    const { translator, writer } = this.props;
+  private play(message: SDKMessage): void {
+    const { translator, writer, mission } = this.props;
 
+    mission?.observe(message);
     if (this.isTurnActivity(message)) {
       this.turn.activity();
       this.stopIdleTimer();
+      mission?.turnStarted();
     }
 
     const delta = translator.delta(message);
     if (delta !== null) {
       this.coalescer.add(delta);
-      return undefined;
+      return;
     }
 
     const blocks = translator.blocks(message);
@@ -162,21 +190,51 @@ export class AgentChatSession implements ChatSession {
       for (const line of blocks) {
         writer.write(line);
       }
-      return undefined;
+      return;
     }
 
     const turnEnd = translator.turnEnd(message, this.turn.interruptRequested);
     if (turnEnd === null) {
-      return undefined;
+      return;
     }
     this.coalescer.discard();
     writer.write(turnEnd);
     this.spend.record(turnEnd);
     this.turn.turnEnded({ interrupted: turnEnd.outcome === 'interrupted' });
-    if (!this.props.queue.hasUnread()) {
-      this.startIdleTimer();
+    this.sessionId = turnEnd.sessionId;
+    if (mission !== null || !this.props.queue.hasUnread()) {
+      this.awaitNextTurn();
     }
-    return turnEnd.sessionId;
+  }
+
+  /**
+   * A plain chat waits for its owner, up to the idle timeout. A mission never idles out: it is sent
+   * back to work, or its input closes once it is over, which lets running background tasks finish.
+   */
+  private awaitNextTurn(): void {
+    const { mission } = this.props;
+    if (mission === null) {
+      this.startIdleTimer();
+      return;
+    }
+    void this.followMission(mission);
+  }
+
+  private async followMission(mission: MissionKeeper): Promise<void> {
+    try {
+      if ((await mission.turnEnded()) === 'end') {
+        this.missionOver = true;
+        this.props.queue.close();
+      }
+    } catch (error) {
+      this.props.writer.diagnostic(
+        `Mission status check failed: ${String(error)}`,
+      );
+    }
+  }
+
+  private life(): ChatLife {
+    return { sessionId: this.sessionId, ...this.spend.fields };
   }
 
   /**

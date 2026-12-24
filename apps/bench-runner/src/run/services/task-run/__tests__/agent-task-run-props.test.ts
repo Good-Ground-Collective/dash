@@ -22,6 +22,7 @@ describe('AgentTaskRun construction', () => {
         prompt: () => '',
         instructions: () => '',
         chatInstructions: () => '',
+        continueMission: () => '',
       },
       resultBuilder: {
         build: () =>
