@@ -286,7 +286,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       }),
       sweep: new EndingTaskSweep({
         tasks,
-        chatTasks: chat.chatTasks,
+        ...chat,
         principals: props.principals,
         announcements,
       }),

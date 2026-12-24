@@ -134,6 +134,7 @@ export class TaskServicesWorld {
     this.sweep = new EndingTaskSweep({
       tasks,
       chatTasks: this.world.chatTasks,
+      messages: this.world.chatMessages,
       principals,
       announcements,
     });

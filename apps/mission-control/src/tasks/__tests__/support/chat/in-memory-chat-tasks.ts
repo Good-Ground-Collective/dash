@@ -67,11 +67,50 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     return structuredClone(found);
   }
 
+  async releaseLapsedMission(props: {
+    taskId: string;
+    leaseExpiredBefore: Date;
+    now: Date;
+  }): Promise<Task | null> {
+    const found = this.stored.get(props.taskId);
+    if (
+      found === undefined ||
+      found.mission === null ||
+      !TaskLeases.isHeld(found) ||
+      found.leaseExpiresAt === null ||
+      found.leaseExpiresAt >= props.leaseExpiredBefore
+    ) {
+      return null;
+    }
+    const ending =
+      found.stopRequestedAt !== null || found.cancelRequestedAt !== null;
+    found.state = ending ? 'cancelled' : 'resumable';
+    found.endedAt = ending ? props.now : null;
+    found.resumableAt = ending ? null : props.now;
+    found.claimId = null;
+    found.leaseExpiresAt = null;
+    found.questionId = null;
+    found.interruptRequestedAt = null;
+    return structuredClone(found);
+  }
+
+  async resumableMissions(): Promise<Task[]> {
+    return [...this.stored.values()]
+      .filter((task) => task.state === 'resumable' && task.mission !== null)
+      .sort(
+        (left, right) =>
+          (left.resumableAt?.getTime() ?? 0) -
+          (right.resumableAt?.getTime() ?? 0),
+      )
+      .map((task) => structuredClone(task));
+  }
+
   async resumableBefore(cutoff: Date): Promise<Task[]> {
     return [...this.stored.values()]
       .filter(
         (task) =>
           task.state === 'resumable' &&
+          task.mission === null &&
           task.resumableAt !== null &&
           task.resumableAt < cutoff,
       )
@@ -91,6 +130,7 @@ export class InMemoryChatTasks implements ChatTaskRepository {
     const found = this.stored.get(props.taskId);
     if (
       found?.state !== 'resumable' ||
+      found.mission !== null ||
       found.resumableAt === null ||
       found.resumableAt >= props.resumableBefore
     ) {

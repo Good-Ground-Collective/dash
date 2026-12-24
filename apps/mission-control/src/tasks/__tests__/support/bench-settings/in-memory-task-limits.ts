@@ -50,6 +50,7 @@ export class InMemoryTaskLimits implements TaskLimitRepository {
       if (
         task.state === 'running' &&
         task.kind === 'chat' &&
+        task.mission === null &&
         lastHeardAt !== null &&
         lastHeardAt.getTime() + limits.chatSilenceLimitMinutes * 60_000 <
           now.getTime()

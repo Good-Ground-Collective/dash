@@ -36,6 +36,16 @@ export class InMemoryMissionRunControls implements MissionRunControlRepository {
     return found === undefined ? null : structuredClone(found);
   }
 
+  async allOpen(): Promise<Task[]> {
+    return [...this.stored.values()]
+      .filter(
+        (task) =>
+          task.mission !== null && InMemoryMissionRunControls.isOpen(task),
+      )
+      .sort((left, right) => left.queuedAt.getTime() - right.queuedAt.getTime())
+      .map((task) => structuredClone(task));
+  }
+
   async pause(props: { taskId: string; now: Date }): Promise<Task | null> {
     return this.write(props.taskId, (task) => {
       if (task.stopRequestedAt !== null) {

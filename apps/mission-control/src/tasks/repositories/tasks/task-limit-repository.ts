@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
@@ -20,7 +20,7 @@ const drizzleTaskLimitRepositoryPropsSchema = z.object({
 export interface TaskLimitRepository {
   /** The held research tasks that started more than their bench's task time limit and one lease before `now`. */
   overTime(now: Date): Promise<Task[]>;
-  /** The `running` chats whose bench last reported progress for them more than the bench's silence limit before `now`. A chat waiting on the owner is never listed. */
+  /** The `running` chats whose bench last reported progress for them more than the bench's silence limit before `now`. A chat waiting on the owner is never listed, and neither is a mission. */
   silent(now: Date): Promise<Task[]>;
 }
 
@@ -70,6 +70,7 @@ export class DrizzleTaskLimitRepository implements TaskLimitRepository {
         and(
           eq(taskTable.state, 'running'),
           eq(taskTable.kind, 'chat'),
+          isNull(taskTable.missionObjectiveId),
           sql`coalesce(${taskTable.lastProgressAt}, ${taskTable.startedAt}) + ${limit} < ${now.toISOString()}::timestamptz`,
         ),
       )

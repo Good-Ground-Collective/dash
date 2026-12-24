@@ -5,28 +5,43 @@ import type { TaskSweepFailureProps } from '#src/tasks/contracts/task-operations
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
+import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
+import {
+  type ResumableRequeue,
+  WaitingResumableRequeue,
+} from '#src/tasks/services/resumable-requeue/resumable-requeue.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const endingTaskSweepPropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
   chatTasks:
-    z.custom<Pick<ChatTaskRepository, 'resumableBefore' | 'closeIdle'>>(),
+    z.custom<
+      Pick<
+        ChatTaskRepository,
+        | 'resumableBefore'
+        | 'closeIdle'
+        | 'releaseLapsedMission'
+        | 'resumableMissions'
+        | 'resume'
+      >
+    >(),
+  messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   announcements: z.custom<TaskAnnouncements>(),
 });
 
 export interface TaskSweep {
-  /** Ends the tasks nobody is working on, as of `now`, and answers how many it ended. A task whose bench stopped renewing ends `failed` as `bench_lost`, or `cancelled` when its owner had asked it to stop. A research task past its bench's task time limit ends `failed` as `time_limit`, and a chat that its bench has not reported on for longer than the bench's silence limit ends `failed` as `silence_limit`; time a chat spends waiting on the owner never counts toward its silence. A task whose bench was removed ends `failed` as `bench_removed`, and so does a `queued` task whose bench account no longer holds `bench:tasks`, since that bench can never claim it. A chat resumable for seven days ends `done`. An ended task is never queued again: a full agent may already have changed things, so the owner decides on a retry. */
+  /** Ends the tasks nobody is working on, as of `now`, and answers how many it ended. A task whose bench stopped renewing ends `failed` as `bench_lost`, or `cancelled` when its owner had asked it to stop; a mission ends only that way, and otherwise becomes `resumable`, keeping its session. A `resumable` mission the owner has not paused or stopped is queued again. A research task past its bench's task time limit ends `failed` as `time_limit`, and a chat that its bench has not reported on for longer than the bench's silence limit ends `failed` as `silence_limit`, unless it is a mission; time a chat spends waiting on the owner never counts toward its silence. A task whose bench was removed ends `failed` as `bench_removed`, and so does a `queued` task whose bench account no longer holds `bench:tasks`, since that bench can never claim it. A chat resumable for seven days ends `done`, unless it is a mission. An ended task is never queued again: a full agent may already have changed things, so the owner decides on a retry. */
   run(props: { now: Date }): Promise<number>;
 }
 
 /** Looks for tasks that can no longer finish by themselves, so a lost bench never leaves a person waiting on an answer that is not coming. */
 export class EndingTaskSweep implements TaskSweep {
   private readonly tasks: TaskRepository;
-  private readonly chatTasks: Pick<
-    ChatTaskRepository,
-    'resumableBefore' | 'closeIdle'
-  >;
+  private readonly chatTasks: z.output<
+    typeof endingTaskSweepPropsSchema
+  >['chatTasks'];
+  private readonly requeue: ResumableRequeue;
   private readonly principals: Pick<ServicePrincipalRepository, 'find'>;
   private readonly announcements: TaskAnnouncements;
 
@@ -34,23 +49,15 @@ export class EndingTaskSweep implements TaskSweep {
     const parsed = endingTaskSweepPropsSchema.parse(props);
     this.tasks = parsed.tasks;
     this.chatTasks = parsed.chatTasks;
+    this.requeue = new WaitingResumableRequeue(parsed);
     this.principals = parsed.principals;
     this.announcements = parsed.announcements;
   }
 
   async run(props: { now: Date }): Promise<number> {
     const { now } = props;
-    let ended = 0;
+    let ended = await this.endLapsed(now);
 
-    for (const task of await this.tasks.lapsed(now)) {
-      ended += await this.end({
-        taskId: task.id,
-        reason: 'bench_lost',
-        state: task.cancelRequestedAt === null ? 'failed' : 'cancelled',
-        leaseExpiredBefore: now,
-        now,
-      });
-    }
     for (const task of await this.tasks.overTime(now)) {
       ended += await this.end({
         taskId: task.id,
@@ -90,7 +97,52 @@ export class EndingTaskSweep implements TaskSweep {
         now,
       });
     }
+    await this.requeueMissions(now);
     return ended + (await this.closeIdleChats(now));
+  }
+
+  private async endLapsed(now: Date): Promise<number> {
+    let ended = 0;
+    for (const task of await this.tasks.lapsed(now)) {
+      ended +=
+        task.mission === null
+          ? await this.end({
+              taskId: task.id,
+              reason: 'bench_lost',
+              state: task.cancelRequestedAt === null ? 'failed' : 'cancelled',
+              leaseExpiredBefore: now,
+              now,
+            })
+          : await this.releaseMission(task.id, now);
+    }
+    return ended;
+  }
+
+  /** Answers 1 when the release ended the mission, because its owner had asked for that. */
+  private async releaseMission(taskId: string, now: Date): Promise<number> {
+    const released = await this.chatTasks.releaseLapsedMission({
+      taskId,
+      leaseExpiredBefore: now,
+      now,
+    });
+    if (released === null) {
+      return 0;
+    }
+    await this.announcements.announce({ task: released, now });
+    return released.state === 'cancelled' ? 1 : 0;
+  }
+
+  /**
+   * Looks at every `resumable` mission, not only those just released, so one left behind by an
+   * interrupted run is still picked up.
+   */
+  private async requeueMissions(now: Date): Promise<void> {
+    for (const mission of await this.chatTasks.resumableMissions()) {
+      const queued = await this.requeue.requeue(mission);
+      if (queued !== null) {
+        await this.announcements.announce({ task: queued, now });
+      }
+    }
   }
 
   private async closeIdleChats(now: Date): Promise<number> {
