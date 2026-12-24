@@ -2,10 +2,10 @@ import { MissionControlError } from '#lib/api/mission-control-error.ts';
 import type { TaskBenchSettingsChange } from '#lib/api/tasks/task-contracts.ts';
 import { TaskWording } from '#lib/tasks/task-wording.ts';
 
-/** One refused value of a validation message: the bench's place in the save, and what was wrong. */
-const slotIssue = /^body\/benches\/(?<index>\d+)\/maxSlots (?<reason>.+)$/u;
+/** One refused slot value of a validation message, naming the bench's place in the save. */
+const slotIssue = /^body\/benches\/(?<index>\d+)\/maxSlots /u;
 
-/** Why the slots a save asked for were refused, by bench id. */
+/** What to say about each bench whose slots a save asked for were refused, by bench id. */
 export class TaskSlotRefusals {
   /**
    * The refusal of each bench whose posted slots are not a number, which Dash makes itself
@@ -18,16 +18,13 @@ export class TaskSlotRefusals {
     const { issues, benchIds } = props;
     const refusals = benchIds.flatMap((benchId, index) =>
       issues.some(({ path }) => path[0] === 'maxSlots' && path[1] === index)
-        ? [[String(benchId), TaskWording.slotsNotANumber()] as const]
+        ? [[String(benchId), TaskWording.slotsRefused()] as const]
         : [],
     );
     return Object.fromEntries(refusals);
   }
 
-  /**
-   * Mission Control's words for each bench whose slots it refused, by bench id, without the request
-   * path it prefixes them with. Empty for any other failure.
-   */
+  /** The refusal of each bench whose slots Mission Control refused. Empty for any other failure. */
   static of(props: {
     error: unknown;
     sent: readonly TaskBenchSettingsChange[];
@@ -41,11 +38,10 @@ export class TaskSlotRefusals {
     }
 
     const refusals = error.message.split(/, (?=body\/)/u).flatMap((issue) => {
-      const { index, reason } = slotIssue.exec(issue)?.groups ?? {};
-      const bench = sent[Number(index)];
-      return bench === undefined || reason === undefined
+      const bench = sent[Number(slotIssue.exec(issue)?.groups?.index)];
+      return bench === undefined
         ? []
-        : [[bench.benchId, reason] as const];
+        : [[bench.benchId, TaskWording.slotsRefused()] as const];
     });
     return Object.fromEntries(refusals);
   }

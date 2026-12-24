@@ -1,3 +1,5 @@
+import { taskBenchSlotRange } from '#lib/api/tasks/task-contracts.ts';
+
 const failureReasons = new Map<string, string>([
   ['bench_lost', 'The bench stopped answering'],
   ['time_limit', 'Ran past its time limit'],
@@ -30,9 +32,9 @@ export class TaskWording {
     return `${slots.used} of ${slots.capacity} in use`;
   }
 
-  /** Why slots that are not a number were not saved. */
-  static slotsNotANumber(): string {
-    return 'Slots takes a number';
+  /** “Slots must be 1 to 32”: why a bench's slots were not saved, whatever was wrong with them. */
+  static slotsRefused(): string {
+    return `Slots must be ${taskBenchSlotRange.min} to ${taskBenchSlotRange.max}`;
   }
 
   /** Why a bench cannot be picked for a task, or `null` when it can. */

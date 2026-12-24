@@ -15,7 +15,7 @@
     benchId: string;
     maxSlots: number;
     slots: TaskBench['slots'];
-    /** Why Mission Control refused the slots last asked for. */
+    /** Why the slots last asked for were refused. */
     refusal: string | undefined;
   } = $props();
 

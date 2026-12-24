@@ -12,7 +12,7 @@ const sent = ['studio', 'attic'].map((benchId) => ({
 const refusedSave = { path: 'api/tasks/settings', status: 400 };
 
 describe('TaskSlotRefusals.of', () => {
-  it('gives each refused bench its own reason, commas within a reason included', () => {
+  it('gives each refused bench Dash’s refusal, not Mission Control’s words', () => {
     const error = new MissionControlError({
       ...refusedSave,
       code: 'FST_ERR_VALIDATION',
@@ -21,8 +21,8 @@ describe('TaskSlotRefusals.of', () => {
     });
 
     expect(TaskSlotRefusals.of({ error, sent })).toEqual({
-      studio: 'Invalid input: expected int, received number',
-      attic: 'Too small: expected number to be >=1',
+      studio: 'Slots must be 1 to 32',
+      attic: 'Slots must be 1 to 32',
     });
   });
 
@@ -48,7 +48,7 @@ describe('TaskSlotRefusals.of', () => {
     expect(TaskSlotRefusals.of({ error, sent })).toEqual({});
   });
 
-  it('gives only the slot reasons of a refusal that also names another field', () => {
+  it('refuses only the benches whose slots are named beside another field', () => {
     const error = new MissionControlError({
       ...refusedSave,
       code: 'FST_ERR_VALIDATION',
@@ -57,7 +57,7 @@ describe('TaskSlotRefusals.of', () => {
     });
 
     expect(TaskSlotRefusals.of({ error, sent })).toEqual({
-      attic: 'Too big: expected number to be <=32',
+      attic: 'Slots must be 1 to 32',
     });
   });
 });

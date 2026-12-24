@@ -210,7 +210,7 @@ describe('MissionControlTaskSettingsAction.save refusals', () => {
 });
 
 describe('MissionControlTaskSettingsAction.save slot refusals', () => {
-  it('shows Mission Control’s refusal of a bench’s slots against that bench', async () => {
+  it('refuses the slots Mission Control refused against that bench', async () => {
     const post = new Post({
       defaultBenchId: attic,
       slots: '33',
@@ -227,7 +227,7 @@ describe('MissionControlTaskSettingsAction.save slot refusals', () => {
       data: {
         taskSettings: {
           message: null,
-          slotRefusals: { [attic]: 'Too big: expected number to be <=32' },
+          slotRefusals: { [attic]: 'Slots must be 1 to 32' },
         },
       },
     });
@@ -244,7 +244,7 @@ describe('MissionControlTaskSettingsAction.save slot refusals', () => {
       data: {
         taskSettings: {
           message: null,
-          slotRefusals: { [attic]: 'Slots takes a number' },
+          slotRefusals: { [attic]: 'Slots must be 1 to 32' },
         },
       },
     });

@@ -286,8 +286,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await slots.field().fill('33');
       await TaskSettings.save();
-      await expect(page.getByRole('alert')).toHaveText(
-        'Too big: expected number to be <=32',
+      await expect(page.getByRole('alert')).toHaveText('Slots must be 1 to 32');
+      await expect(slots.field()).toHaveAccessibleDescription(
+        'Slots must be 1 to 32',
       );
       await expect(page.getByRole('status')).toHaveCount(0);
       await expect(slots.field()).toHaveValue('33');
@@ -314,9 +315,9 @@ test('slots that are not a number are refused inline and nothing is saved', asyn
   await slots.field().pressSequentially('e');
   await TaskSettings.save();
 
-  await expect(page.getByRole('alert')).toHaveText('Slots takes a number');
+  await expect(page.getByRole('alert')).toHaveText('Slots must be 1 to 32');
   await expect(slots.field()).toHaveAccessibleDescription(
-    'Slots takes a number',
+    'Slots must be 1 to 32',
   );
   await expect(page.getByRole('status')).toHaveCount(0);
   expect(await slots.saved()).toBe(4);
