@@ -342,7 +342,7 @@ func TestRunCredentialsSendsTheClaimAndReadsTheAnswer(t *testing.T) {
 	}
 
 	want := dash.RunCredentials{
-		GitHub:  &dash.GitHubCredential{Token: "fake-gh", Slug: "fake-app"},
+		GitHub:  &dash.GitHubCredential{Token: "fake-gh", Slug: "fake-app", ExpiresAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)},
 		Claude:  dash.ClaudeCredential{TokenID: "token-1", Token: "fake-claude"},
 		Name:    "Reviewer",
 		Plugins: []string{"a@market"},
@@ -366,6 +366,7 @@ func TestRunCredentialsRefusals(t *testing.T) {
 		{"a broken identity", http.StatusConflict, `{"code":"AGENT_IDENTITY_BROKEN"}`, "AGENT_IDENTITY_BROKEN"},
 		{"GitHub out of reach", http.StatusBadGateway, `{"code":"GITHUB_UNREACHABLE"}`, "GITHUB_UNREACHABLE"},
 		{"no Claude token in the answer", http.StatusOK, `{"github":null,"name":"Reviewer","claude":{"tokenId":"t","token":""}}`, "there is no Claude token"},
+		{"a GitHub token with no expiry", http.StatusOK, `{"github":{"token":"fake-gh","slug":"fake-app"},"name":"Reviewer","claude":{"tokenId":"t","token":"fake-claude"}}`, "the GitHub identity is incomplete"},
 		{"no agent name in the answer", http.StatusOK, `{"github":null,"claude":{"tokenId":"t","token":"fake-claude"}}`, "there is no agent name"},
 	}
 	for _, tc := range cases {

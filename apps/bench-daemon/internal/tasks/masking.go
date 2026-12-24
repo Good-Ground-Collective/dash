@@ -4,6 +4,7 @@ package tasks
 // bench relays to Dash from it. Errors are masked where the failure they end up
 // in is written.
 func (t *taskRun) masked(line any) any {
+	t.adoptRefreshedMasking()
 	switch line := line.(type) {
 	case textDeltaLine:
 		line.Text = t.streamed.Next(line.Text)
@@ -34,5 +35,15 @@ func (t *taskRun) masked(line any) any {
 		return line
 	default:
 		return line
+	}
+}
+
+// adoptRefreshedMasking masks a token refreshed since the run last looked. A
+// token is offered before it is written for the runner, so a line that holds it
+// is read after.
+func (t *taskRun) adoptRefreshedMasking() {
+	if replacer := t.token.refreshed(); replacer != nil {
+		t.secrets = *replacer
+		t.streamed.Use(*replacer)
 	}
 }

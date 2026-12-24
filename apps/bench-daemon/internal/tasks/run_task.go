@@ -61,6 +61,8 @@ type taskRun struct {
 	// streamed does the same for the text that arrives in deltas.
 	secrets  redact.Replacer
 	streamed redact.Stream
+	// token keeps the run's GitHub token current, and masks each new one.
+	token *tokenKeeper
 
 	// relay carries a chat's messages and text while its runner lives. A
 	// research task has none.
@@ -160,11 +162,21 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 
 	environment, dir := prepared.environment, prepared.dir
-	runner, err := startChild(ctx, prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID, prepared.agent), run.secrets)
+	token, err := s.keepGitHubToken(run.assigned, environment.AgenticStateDir, prepared.agent)
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
 	}
+	run.token = token
+	defer run.token.release()
+
+	runner, err := startChild(ctx, prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID, prepared.agent), run.secrets)
+	if err != nil {
+		run.token.release()
+		run.fail(ctx, codeRunnerError, err.Error())
+		return
+	}
+	run.token.start(ctx)
 
 	if prepared.hasWorkspace {
 		run.remember(ctx, sessionRunning)
@@ -182,6 +194,9 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	if err := runner.wait(); err != nil {
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
+	run.token.release()
+	run.adoptRefreshedMasking()
+	runner.stderr.secrets = run.secrets
 	run.relay.finish(ctx)
 	if err := s.Masker.MaskWaiting(environment.AgenticStateDir); err != nil {
 		s.say("task %s: mask what the run left in the mailbox: %v", run.assigned.TaskID, err)

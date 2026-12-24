@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 )
 
 // RunCredentials is what Dash hands a bench for one run of an agent's task. Its
@@ -27,8 +28,9 @@ type RunCredentials struct {
 
 // GitHubCredential is an installation token of the agent's GitHub App.
 type GitHubCredential struct {
-	Token string `json:"token"`
-	Slug  string `json:"slug"`
+	Token     string    `json:"token"`
+	Slug      string    `json:"slug"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // ClaudeCredential is the Claude token chosen for the run.
@@ -67,7 +69,7 @@ func (c *Client) RunCredentials(ctx context.Context, benchID, key, taskID, claim
 	if credentials.Claude.TokenID == "" || credentials.Claude.Token == "" {
 		return RunCredentials{}, errors.New("read the run credentials: there is no Claude token")
 	}
-	if github := credentials.GitHub; github != nil && (github.Token == "" || github.Slug == "") {
+	if github := credentials.GitHub; github != nil && (github.Token == "" || github.Slug == "" || github.ExpiresAt.IsZero()) {
 		return RunCredentials{}, errors.New("read the run credentials: the GitHub identity is incomplete")
 	}
 	return credentials, nil

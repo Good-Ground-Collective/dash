@@ -730,9 +730,10 @@ release.
 A task Dash assigns to an agent runs as that agent and not as the bench's owner.
 Before each runner starts, including each time a chat is resumed, the daemon
 fetches the agent's Claude token and, when the agent has a GitHub identity, a
-token of its GitHub App. They reach the runner only through its environment: they are not
-written to the ledger or the start line, and the daemon masks them in everything
-it relays from the runner: the chat's text, deltas and tool lines, the answer and
+token of its GitHub App. They reach the runner through its environment, and the
+GitHub token also through the token file described below: they are not written
+to the ledger or the start line, and the daemon masks them in everything it
+relays from the runner: the chat's text, deltas and tool lines, the answer and
 the errors. It masks every token it has fetched since it started, so a resumed
 chat does not repeat one that an earlier runner held. A task whose credentials
 cannot be fetched fails with `credentials_unavailable`.
@@ -751,6 +752,17 @@ gaps, tracked in
   mailbox files not yet rewritten, are sent unmasked.
 - What the `dash-hooks` plugin sends while it holds the relay claim never passes
   through the daemon's masking.
+
+A GitHub App's token lasts an hour, and a chat or a mission can last longer. The
+daemon writes it, and nothing else, to
+`<mailbox root>/.tasks/<task id>/github-token`, readable by the bench's account
+alone, and gives the runner that path as `FLIGHT_RULES_GITHUB_APP_TOKEN_FILE`,
+which flight-rules reads each time it needs a token. When less than ten minutes
+of the token remain, the daemon fetches a new one and renames it over the old
+file, and it masks the new value as it does the first. It removes the file when
+the run ends, and at its next start removes any file it was not running to
+remove. `GH_TOKEN` keeps the token the run started with, so a plain `gh` call
+outside flight-rules may lose access after an hour.
 
 The run turns on the agent's plugins and turns off every other plugin the bench
 has on, keeping `dash-heartbeats@dash` so Dash can follow it.
