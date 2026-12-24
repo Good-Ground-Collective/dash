@@ -47,3 +47,8 @@ export const taskMissionSchema = z.object({
 });
 
 export type TaskMission = z.infer<typeof taskMissionSchema>;
+
+/** What a bench is told to do with a mission it holds. */
+export const missionControlSchema = z.enum(['pause', 'resume', 'stop']);
+
+export type MissionControl = z.infer<typeof missionControlSchema>;

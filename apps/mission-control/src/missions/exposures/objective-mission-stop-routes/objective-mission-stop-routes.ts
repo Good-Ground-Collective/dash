@@ -16,10 +16,11 @@ const objectiveMissionStopRoutesPropsSchema = z.object({
 
 /**
  * `POST /objectives/:id/mission/stop`, for a signed-in person and from a Dash web origin only:
- * queues an `agent.stop` for the session of the latest mission over one of their objectives and
- * answers 202 with it, or with the one already pending. It answers 401 without a session, 404 for
- * an objective the person cannot see or one no mission has reported over, and 409 when the
- * mission is complete.
+ * stops their open mission task for the objective when there is one. Otherwise it queues an
+ * `agent.stop` for the session of the latest mission over one of their objectives and answers 202
+ * with it, or with the one already pending. It answers 401 without a session and, when there is no
+ * mission task, 404 for an objective the person cannot see or one no mission has reported over, and
+ * 409 when the mission is complete.
  */
 export class ObjectiveMissionStopRoutes {
   private readonly person: SignedInPerson;

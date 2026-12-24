@@ -24,9 +24,15 @@ import {
 import type { ObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import { MissionControlRoutes } from '#src/tasks/missions/exposures/mission-control-routes/mission-control-routes.ts';
 import { MissionReadinessRoutes } from '#src/tasks/missions/exposures/mission-readiness-routes/mission-readiness-routes.ts';
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
 import { DrizzleMissionTaskRepository } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
+import {
+  type MissionControls,
+  type MissionTaskStops,
+  StoredMissionControls,
+} from '#src/tasks/missions/services/mission-controls/mission-controls.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
 import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
@@ -43,10 +49,16 @@ import {
   DrizzleTaskSettingsRepository,
   type TaskSettingsRepository,
 } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
+import { DrizzleMissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
+import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
-import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
+import {
+  type TaskAnnouncements,
+  ThreadedTaskAnnouncements,
+} from '#src/tasks/services/task-announcements/task-announcements.ts';
 import {
   OwnerTaskBenchPicker,
   type TaskBenchPicker,
@@ -68,12 +80,14 @@ const taskMissionsModulePropsSchema = z.object({
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
   missions: z.custom<MissionStart>(),
+  controls: z.custom<MissionControls>(),
 });
 
 /**
  * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
  * whether one can start: the objective is broken down, the agent can push to its repositories, a
- * bench has room and a Claude token has headroom. `POST /objectives/:id/mission/start` starts one.
+ * bench has room and a Claude token has headroom. `POST /objectives/:id/mission/start` starts one,
+ * and `POST /api/tasks/:taskId/pause`, `/resume` and `/stop` control it.
  *
  * It sits under tasks because a mission a person starts is a chat task. `MissionsModule` in
  * `src/missions` is the other side of a mission's life: the reported status and the stop of a
@@ -81,6 +95,8 @@ const taskMissionsModulePropsSchema = z.object({
  */
 export class TaskMissionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
+  /** Stops an objective's mission task, for the objective's own stop route. */
+  readonly stops: MissionTaskStops;
 
   constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
     const props = taskMissionsModulePropsSchema.parse(input);
@@ -98,15 +114,18 @@ export class TaskMissionsModule implements HttpModule {
       }),
     });
     const starts = new MissionStartRoutes(props);
+    const controls = new MissionControlRoutes(props);
+    this.stops = props.controls;
     this.plugin = async (app) => {
       routes.register(app);
       starts.register(app);
+      controls.register(app);
     };
   }
 
   /**
    * Wires the module from what the composition root already holds. Objectives and benches are read
-   * from `database`. `tasks.changes` hears of a started mission like any other task.
+   * from `database`. `tasks.changes` hears of a started or controlled mission like any other task.
    */
   static on(props: {
     database: Database;
@@ -123,6 +142,10 @@ export class TaskMissionsModule implements HttpModule {
     const states = new DrizzleBenchStateRepository({ database });
     const { slots } = DrizzleBenchSlotsModule.on({ database });
     const settings = new DrizzleTaskSettingsRepository({ database });
+    const announcements = new ThreadedTaskAnnouncements({
+      threads: new DrizzleResearchThreadRepository({ database }),
+      changes: props.tasks.changes,
+    });
     return new TaskMissionsModule({
       identity: props.auth.identity,
       objectives: new DrizzleObjectiveRecordReader({ database }),
@@ -146,6 +169,16 @@ export class TaskMissionsModule implements HttpModule {
         states,
         slots,
         settings,
+        announcements,
+      }),
+      controls: new StoredMissionControls({
+        tasks: new DrizzleTaskRepository({
+          database,
+          claudeTokens: agentProfiles.tokenSelection,
+        }),
+        controls: new DrizzleMissionControlRepository({ database }),
+        chatTasks: new DrizzleChatTaskRepository({ database }),
+        announcements,
       }),
     });
   }
@@ -158,6 +191,7 @@ export class TaskMissionsModule implements HttpModule {
       > & {
         principals: ServicePrincipalRepository;
         states: BenchStateRepository;
+        announcements: TaskAnnouncements;
       },
   ): MissionStart {
     const { database, agentProfiles, principals, states, slots, settings } =
@@ -174,10 +208,7 @@ export class TaskMissionsModule implements HttpModule {
       tokenLoans: agentProfiles.tokenSelection,
       slots,
       missions: new DrizzleMissionTaskRepository({ database }),
-      announcements: new ThreadedTaskAnnouncements({
-        threads: new DrizzleResearchThreadRepository({ database }),
-        changes: props.tasks.changes,
-      }),
+      announcements: props.announcements,
     });
   }
 }

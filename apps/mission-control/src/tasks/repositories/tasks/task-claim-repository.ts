@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
@@ -259,6 +259,8 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         startedAt: props.now,
         lastProgressAt: props.now,
         leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
+        stopServedAt: null,
+        pauseRequestedAt: DrizzleTaskClaimRepository.pauseToTell(),
       })
       .where(eq(taskTable.id, props.taskId))
       .returning();
@@ -266,6 +268,11 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       return { kind: 'unavailable' };
     }
     return { kind: 'claimed', task: TaskRows.task(row) };
+  }
+
+  /** A paused mission taken up again is told to pause, since its new run has not heard. */
+  private static pauseToTell() {
+    return sql`coalesce(${taskTable.pauseRequestedAt}, case when ${taskTable.resumeRequestedAt} is null then ${taskTable.pausedAt} end)`;
   }
 
   private static held(props: { taskId: string; claimId: string }) {

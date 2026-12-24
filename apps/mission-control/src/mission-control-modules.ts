@@ -82,6 +82,7 @@ export class MissionControlModules {
 
   private httpModulesOf(props: MissionControlModulesProps): HttpModule[] {
     const { config, database, liveEvents, auth, memory } = props;
+    const taskMissions = TaskMissionsModule.on(props);
     return [
       new HealthModule({
         probes: [database, props.workflows],
@@ -122,10 +123,16 @@ export class MissionControlModules {
       props.questions,
       props.renderer,
       memory,
-      MissionsModule.on({ database, auth, liveEvents, memory }),
+      MissionsModule.on({
+        database,
+        auth,
+        liveEvents,
+        memory,
+        missionTasks: taskMissions.stops,
+      }),
       props.agentProfiles,
       props.tasks,
-      TaskMissionsModule.on(props),
+      taskMissions,
     ];
   }
 

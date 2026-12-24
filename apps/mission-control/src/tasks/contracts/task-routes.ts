@@ -119,6 +119,17 @@ export const taskViewSchema = z.object({
   startedAt: timestampSchema.nullable(),
   endedAt: timestampSchema.nullable(),
   cancelRequestedAt: timestampSchema.nullable(),
+  pauseRequestedAt: timestampSchema
+    .nullable()
+    .describe(
+      'When the mission was asked to pause and its bench has not heard yet, or `null`.',
+    ),
+  pausedAt: timestampSchema
+    .nullable()
+    .describe('When the mission was paused, or `null` while it is not.'),
+  stopRequestedAt: timestampSchema
+    .nullable()
+    .describe('When the mission was asked to stop, or `null`.'),
   resultArtifactId: z.string().nullable(),
   resultArtifactVersion: z.int().nullable(),
   answer: z.string().nullable(),

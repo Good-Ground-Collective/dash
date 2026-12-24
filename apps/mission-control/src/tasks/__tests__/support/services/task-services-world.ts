@@ -15,6 +15,7 @@ import {
   taskEpoch,
   taskIds,
 } from '#src/tasks/__tests__/support/task-fixtures.ts';
+import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { TaskImageUploadResult } from '#src/tasks/images/contracts/task-image.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import {
@@ -127,6 +128,8 @@ export class TaskServicesWorld {
       messages: this.world.chatMessages,
       transcript: this.world.transcript,
       events: this.chatEvents,
+      controls: this.world.missionControls,
+      announcements,
     });
     this.sweep = new EndingTaskSweep({
       tasks,
@@ -175,6 +178,29 @@ export class TaskServicesWorld {
     props: { question?: string } = {},
   ): Promise<{ task: Task; claimId: string }> {
     const task = await this.chatAsked(props);
+    const { payload } = await this.benchQueue.claim({
+      benchId: taskIds.deskBench,
+      taskId: task.id,
+    });
+    return { task, claimId: payload.claimId };
+  }
+
+  /** Ada's desk bench claims a chat that runs a mission. */
+  async missionClaimed(): Promise<{ task: Task; claimId: string }> {
+    this.capableBenches.allowChat(taskIds.deskBench);
+    const task = await TaskQueueing.queue(this.world, {
+      kind: 'chat',
+      mission: {
+        objectiveId: 'I_epic',
+        scopeKind: 'epic',
+        scopeId: '12',
+        settings: {
+          trustedLogins: ['octocat'],
+          baseBranch: 'main',
+          ticketsInFlight: 1,
+        },
+      },
+    });
     const { payload } = await this.benchQueue.claim({
       benchId: taskIds.deskBench,
       taskId: task.id,

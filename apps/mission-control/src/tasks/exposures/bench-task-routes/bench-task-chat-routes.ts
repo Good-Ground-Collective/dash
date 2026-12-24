@@ -49,7 +49,7 @@ export class BenchTaskChatRoutes {
         },
       },
       async (request) => {
-        const { messages, interrupt } = await this.chat.serve({
+        const { messages, ...requests } = await this.chat.serve({
           benchId: AuthorizedBench.idOf({
             authentication: this.authentication,
             request,
@@ -67,7 +67,7 @@ export class BenchTaskChatRoutes {
             createdAt: message.createdAt.toISOString(),
             sendNow: message.sendNow,
           })),
-          interrupt,
+          ...requests,
         };
       },
     );

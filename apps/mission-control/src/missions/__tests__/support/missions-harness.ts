@@ -27,6 +27,7 @@ import {
 } from '#src/missions/contracts/mission-stop.ts';
 import { MarkedMissionResumes } from '#src/memory/services/mission-resumes/mission-resumes.ts';
 import { MissionsModule } from '#src/missions/module.ts';
+import type { MissionTaskStops } from '#src/tasks/missions/services/mission-controls/mission-controls.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
@@ -279,7 +280,10 @@ export class MissionsHarness {
 
   /** Starts Mission Control; with `failingLiveEvents`, every publish throws. */
   static async start(
-    props: { failingLiveEvents?: boolean } = {},
+    props: {
+      failingLiveEvents?: boolean;
+      missionTasks?: MissionTaskStops;
+    } = {},
   ): Promise<MissionsHarness> {
     const accounts = new ServiceAccountHarness();
     const statuses = new InMemoryMissionStatuses();
@@ -310,6 +314,9 @@ export class MissionsHarness {
           objectives: records,
           principals: accounts.repository,
           liveEvents,
+          missionTasks: props.missionTasks ?? {
+            stopForObjective: async () => null,
+          },
         }),
       ],
     }).build();

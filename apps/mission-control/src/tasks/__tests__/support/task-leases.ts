@@ -58,6 +58,11 @@ export class TaskLeases {
       cancelRequestedAt: null,
       interruptRequestedAt: null,
       resumableAt: null,
+      pauseRequestedAt: null,
+      pausedAt: null,
+      resumeRequestedAt: null,
+      stopRequestedAt: null,
+      stopServedAt: null,
       sessionId: null,
       questionId: null,
       resultArtifactId: null,
@@ -84,6 +89,9 @@ export class TaskLeases {
     task.claimedAt = claim.now;
     task.startedAt = claim.now;
     task.lastProgressAt = claim.now;
+    task.stopServedAt = null;
+    task.pauseRequestedAt ??=
+      task.resumeRequestedAt === null ? task.pausedAt : null;
     task.leaseExpiresAt = TaskLeases.leaseEnd(claim.now);
   }
 

@@ -124,6 +124,34 @@ export const taskSchema = z.object({
     .describe(
       'When a chat became resumable, or `null` while it is not. A chat resumable for seven days closes as done.',
     ),
+  pauseRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the owner asked a mission to pause, until the bench's next read of its messages takes the request, or `null` when none waits.",
+    ),
+  pausedAt: z
+    .date()
+    .nullable()
+    .describe('When the mission was paused, or `null` while it is not.'),
+  resumeRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the owner asked a paused mission on a bench to resume, until the bench's next read of its messages takes the request, or `null` when none waits.",
+    ),
+  stopRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When the owner asked the mission to stop, or `null` when they have not.',
+    ),
+  stopServedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the current claim's bench was told to stop the mission, or `null` while it has not been.",
+    ),
   sessionId: z.string().nullable(),
   questionId: z
     .string()
