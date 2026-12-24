@@ -108,9 +108,9 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Stops an objective's mission task, for the objective's own stop route. */
   readonly stops: MissionTaskStops;
-  private readonly workflows: DbosMissionDoneSweepWorkflows;
   /** Names an objective's mission chat, for the objective's own mission route. */
   readonly chats: MissionChats;
+  private readonly workflows: DbosMissionDoneSweepWorkflows;
 
   constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
     const props = taskMissionsModulePropsSchema.parse(input);
