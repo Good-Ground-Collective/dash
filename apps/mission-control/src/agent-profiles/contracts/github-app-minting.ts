@@ -33,9 +33,25 @@ export interface GithubAppMinter {
   mint(): Promise<{ token: string; expiresAt: string }>;
 }
 
+/** What an App's installation may do and which repositories it covers. */
+export interface GithubAppInstallationGrant {
+  suspended: boolean;
+  /** The permissions a run pushes with, each null when the installation has none. */
+  permissions: {
+    contents: 'read' | 'write' | null;
+    pullRequests: 'read' | 'write' | null;
+  };
+  /** Each as `owner/name`. Empty while the installation is suspended, when GitHub lists none. */
+  repositories: readonly string[];
+}
+
 /** What agent profiles ask of GitHub about an agent's own App. */
 export interface GithubAppMinting {
   /** Rejects when GitHub could not be asked. An unfit App is an answer, not a rejection. */
   verify(app: AgentGithubAppCredentials): Promise<GithubAppCheck>;
   minterFor(app: AgentGithubAppCredentials): GithubAppMinter;
+  /** Null when the installation is gone. Rejects when GitHub could not be asked. */
+  grantOf(
+    app: AgentGithubAppCredentials,
+  ): Promise<GithubAppInstallationGrant | null>;
 }

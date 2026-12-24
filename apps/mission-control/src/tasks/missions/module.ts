@@ -1,0 +1,117 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+
+import type { AgentProfilesModule } from '#src/agent-profiles/module.ts';
+import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
+import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
+import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
+import type { AuthModule } from '#src/auth/module.ts';
+import {
+  DrizzleServicePrincipalRepository,
+  type ServicePrincipalRepository,
+} from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import type { Identity } from '#src/auth/services/identity/identity.ts';
+import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
+import {
+  type BenchStateRepository,
+  DrizzleBenchStateRepository,
+} from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { ObjectivesModule } from '#src/objectives/module.ts';
+import {
+  DrizzleObjectiveRecordReader,
+  type ObjectiveRecordReader,
+} from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
+import type { ObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
+import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import type { Database } from '#src/platform/services/database/database.ts';
+import { MissionReadinessRoutes } from '#src/tasks/missions/exposures/mission-readiness-routes/mission-readiness-routes.ts';
+import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
+import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
+import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
+import { LentClaudeCheck } from '#src/tasks/missions/services/mission-readiness-checks/claude-check.ts';
+import { AgentGithubCheck } from '#src/tasks/missions/services/mission-readiness-checks/github-check.ts';
+import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
+import {
+  OwnerTaskBenchPicker,
+  type TaskBenchPicker,
+} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
+import { DrizzleBenchSlotsModule } from '#src/tasks/slots/module.ts';
+import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
+
+const taskMissionsModulePropsSchema = z.object({
+  identity: z.custom<Pick<Identity, 'session'>>(),
+  objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
+  cycles: z.custom<ObjectiveDependencyCycles>(),
+  agents: z.custom<Pick<AgentProfileLookup, 'forOwner'>>(),
+  grants: z.custom<AgentGithubGrants>(),
+  tokens: z.custom<Pick<ClaudeTokenSelection, 'standingFor'>>(),
+  benches: z.custom<TaskBenchPicker>(),
+  slots: z.custom<BenchSlots>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
+  states: z.custom<Pick<BenchStateRepository, 'find'>>(),
+});
+
+/**
+ * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
+ * whether one can start: the objective is broken down, the agent can push to its repositories, a
+ * bench has room and a Claude token has headroom.
+ */
+export class TaskMissionsModule implements HttpModule {
+  readonly plugin: FastifyPluginAsyncZod;
+
+  constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
+    const props = taskMissionsModulePropsSchema.parse(input);
+    const routes = new MissionReadinessRoutes({
+      identity: props.identity,
+      readiness: new CheckedMissionReadiness({
+        objectives: new StoredMissionObjectives({ reader: props.objectives }),
+        agents: props.agents,
+        checks: [
+          new TicketBreakdownCheck(props),
+          new AgentGithubCheck(props),
+          new AgentBenchCheck(props),
+          new LentClaudeCheck(props),
+        ],
+      }),
+    });
+    this.plugin = async (app) => {
+      routes.register(app);
+    };
+  }
+
+  /**
+   * Wires the module from what the composition root already holds. Objectives and benches are read
+   * from `database`.
+   */
+  static on(props: {
+    database: Database;
+    auth: Pick<AuthModule, 'identity'>;
+    agentProfiles: Pick<
+      AgentProfilesModule,
+      'lookup' | 'githubGrants' | 'tokenSelection'
+    >;
+    objectives: Pick<ObjectivesModule, 'dependencyCycles'>;
+  }): TaskMissionsModule {
+    const { database, agentProfiles } = props;
+    const principals = new DrizzleServicePrincipalRepository({ database });
+    const states = new DrizzleBenchStateRepository({ database });
+    const { slots } = DrizzleBenchSlotsModule.on({ database });
+    return new TaskMissionsModule({
+      identity: props.auth.identity,
+      objectives: new DrizzleObjectiveRecordReader({ database }),
+      cycles: props.objectives.dependencyCycles,
+      agents: agentProfiles.lookup,
+      grants: agentProfiles.githubGrants,
+      tokens: agentProfiles.tokenSelection,
+      benches: new OwnerTaskBenchPicker({
+        principals,
+        states,
+        configs: new DrizzleBenchConfigRepository({ database }),
+        slots,
+      }),
+      slots,
+      principals,
+      states,
+    });
+  }
+}

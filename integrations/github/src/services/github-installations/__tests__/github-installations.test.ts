@@ -115,3 +115,20 @@ describe('GithubConnectFlow for an installation GitHub no longer has', () => {
     await expect(read).rejects.not.toBeInstanceOf(InstallationNotFoundError);
   });
 });
+
+describe('GithubInstallations readAsApp', () => {
+  it('keeps the access the installation has to contents and pull requests', async () => {
+    const installations = new FakeGithub()
+      .withInstallationPermissions({
+        contents: 'write',
+        pull_requests: 'read',
+      })
+      .installations();
+
+    await expect(
+      installations.readAsApp({ installationId: '42' }),
+    ).resolves.toMatchObject({
+      permissions: { contents: 'write', pullRequests: 'read' },
+    });
+  });
+});

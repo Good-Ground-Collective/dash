@@ -153,14 +153,19 @@ export class FakeGithub {
 
   /** A reader of the App's installation permissions at `fixedNow`, with this fake standing in for the global `fetch`. */
   permissionsReader(): GithubInstallationPermissions {
-    this.standInForFetch();
     return new GithubInstallationPermissions({
-      installations: new GithubInstallations({
-        appId: appConfig.appId,
-        slug: appConfig.slug,
-        privateKey: appConfig.privateKey,
-        request: octokitRequest,
-      }),
+      installations: this.installations(),
+    });
+  }
+
+  /** The App's installations at `fixedNow`, with this fake standing in for the global `fetch`. */
+  installations(): GithubInstallations {
+    this.standInForFetch();
+    return new GithubInstallations({
+      appId: appConfig.appId,
+      slug: appConfig.slug,
+      privateKey: appConfig.privateKey,
+      request: octokitRequest,
     });
   }
 

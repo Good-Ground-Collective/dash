@@ -15,6 +15,7 @@ import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MemoryModule } from '#src/memory/module.ts';
 import type { MentionsModule } from '#src/mentions/module.ts';
 import { MissionsModule } from '#src/missions/module.ts';
+import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import { NeedsYouDiagnosticsModule } from '#src/needs-you-diagnostics/module.ts';
 import type { ObjectivesModule } from '#src/objectives/module.ts';
 import { OnboardingModule } from '#src/onboarding/module.ts';
@@ -124,6 +125,7 @@ export class MissionControlModules {
       MissionsModule.on({ database, auth, liveEvents, memory }),
       props.agentProfiles,
       props.tasks,
+      TaskMissionsModule.on(props),
     ];
   }
 

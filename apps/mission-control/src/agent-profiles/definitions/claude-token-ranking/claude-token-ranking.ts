@@ -41,6 +41,21 @@ export class ClaudeTokenRanking {
     return best ?? null;
   }
 
+  /** Where a token's five-hour window stands at `now`, by the same rules `pick` ranks with. */
+  static standing(token: ClaudeTokenCandidate, now: Date) {
+    return {
+      rejected: ClaudeTokenRanking.isRejected(token, now),
+      headroom: ClaudeTokenRanking.headroom(token, now),
+      resetsAt: ClaudeTokenRanking.hasReset(token, now)
+        ? null
+        : ClaudeTokenRanking.resetsAt(token),
+    } satisfies {
+      rejected: boolean;
+      headroom: number;
+      resetsAt: Date | null;
+    };
+  }
+
   /** A rejection holds until its reset has passed. */
   private static isRejected(token: ClaudeTokenCandidate, now: Date): boolean {
     return (

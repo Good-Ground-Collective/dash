@@ -1,0 +1,63 @@
+import type { TicketRecord } from '#src/objectives/contracts/objective-records.ts';
+import type { MissionObjective } from '#src/tasks/missions/contracts/mission-objective.ts';
+import type { ProposedMission } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+
+export const missionFixtureIds = {
+  ada: '00000000-0000-4000-8000-00000000000a',
+  agent: '00000000-0000-4000-8000-0000000000a1',
+  desk: '00000000-0000-4000-8000-0000000000b1',
+  laptop: '00000000-0000-4000-8000-0000000000b2',
+};
+
+/**
+ * A mission Ada proposes over an epic of `acme/app`, run by an agent whose default bench is the
+ * desk.
+ */
+export class ProposedMissionFixtures {
+  static ticket(changes: Partial<TicketRecord> = {}): TicketRecord {
+    return {
+      nodeId: 'T1',
+      title: 'Ticket 1',
+      url: 'https://github.com/acme/app/issues/1',
+      state: 'open',
+      statusName: 'Open',
+      stage: 'todo',
+      priority: null,
+      lastActivityAt: '2026-12-01T00:00:00Z',
+      epicNodeId: 'E1',
+      position: 0,
+      assignees: [],
+      ...changes,
+    };
+  }
+
+  static objective(changes: Partial<MissionObjective> = {}): MissionObjective {
+    const tickets = changes.tickets ?? [ProposedMissionFixtures.ticket()];
+    return {
+      id: 'E1',
+      provider: 'github',
+      level: 'epic',
+      url: 'https://github.com/acme/app/issues/100',
+      tickets,
+      connectionTickets: tickets,
+      ...changes,
+    };
+  }
+
+  static mission(changes: Partial<ProposedMission> = {}): ProposedMission {
+    return {
+      ownerUserId: missionFixtureIds.ada,
+      objective: ProposedMissionFixtures.objective(),
+      agent: {
+        id: missionFixtureIds.agent,
+        name: 'Builder',
+        archived: false,
+        benches: [{ benchId: missionFixtureIds.desk, isDefault: true }],
+      },
+      benchId: undefined,
+      claudeTokenId: undefined,
+      ticketsInFlight: 1,
+      ...changes,
+    };
+  }
+}

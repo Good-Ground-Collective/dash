@@ -13,6 +13,11 @@ const lentClaudeTokenSelectionPropsSchema = z.object({
   vault: z.custom<Pick<ClaudeTokenVault, 'canOpen'>>(),
 });
 
+/** How a token a run would draw on stands, named as its owner labelled it. */
+export type ClaudeTokenStanding = { label: string } & ReturnType<
+  typeof ClaudeTokenRanking.standing
+>;
+
 /** The Claude token an agent's run draws on. A token is usable while it is lent to the agent, is not broken and still opens, except that a pinned one is not while it is rejected. */
 export interface ClaudeTokenSelection {
   /** Picks the agent's token and notes it was used at `now`, both within `transaction`. Null, with nothing noted, when no token is usable. */
@@ -25,6 +30,17 @@ export interface ClaudeTokenSelection {
     agentProfileIds: readonly string[];
     now: Date;
   }): Promise<ReadonlySet<string>>;
+  /**
+   * How `claudeTokenId`, or else the token `choose` would pick, stands at `now`, noting no use.
+   * When the only usable tokens are pinned and rejected, `choose` picks none and this answers one
+   * of them, so its reset can be named. Null when the token asked for, or every token, is not
+   * lent to the agent, is broken or no longer opens.
+   */
+  standingFor(props: {
+    agentProfileId: string;
+    claudeTokenId?: string | undefined;
+    now: Date;
+  }): Promise<ClaudeTokenStanding | null>;
 }
 
 export class LentClaudeTokenSelection implements ClaudeTokenSelection {
@@ -68,6 +84,29 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
           ) !== null,
       ),
     );
+  }
+
+  async standingFor(props: {
+    agentProfileId: string;
+    claudeTokenId?: string | undefined;
+    now: Date;
+  }): Promise<ClaudeTokenStanding | null> {
+    const lent = await this.lent.listLentTo({
+      agentProfileIds: [props.agentProfileId],
+    });
+    const usable = lent.filter(
+      (token) => token.brokenAt === null && this.vault.canOpen(token),
+    );
+    const token =
+      props.claudeTokenId === undefined
+        ? (ClaudeTokenRanking.pick(usable, props.now) ?? usable[0])
+        : usable.find(({ id }) => id === props.claudeTokenId);
+    return token === undefined
+      ? null
+      : {
+          label: token.label,
+          ...ClaudeTokenRanking.standing(token, props.now),
+        };
   }
 
   private pick(

@@ -44,6 +44,10 @@ import {
   DrizzleClaudeTokenRepository,
 } from '#src/agent-profiles/repositories/claude-tokens/claude-token-repository.ts';
 import { SealedAgentAppKeyVault } from '#src/agent-profiles/services/agent-app-key-vault/agent-app-key-vault.ts';
+import {
+  type AgentGithubGrants,
+  VaultedAgentGithubGrants,
+} from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import { VerifiedAgentGithubApps } from '#src/agent-profiles/services/agent-github-apps/agent-github-apps.ts';
 import {
   type AgentInstallationTokens,
@@ -99,6 +103,8 @@ export class AgentProfilesModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Not served over HTTP here: a run reaches its agent's tokens through this. */
   readonly installationTokens: AgentInstallationTokens;
+  /** Not served over HTTP here: whether a mission's agent can push is read through this. */
+  readonly githubGrants: AgentGithubGrants;
   /** Not served over HTTP here: tasks read the agent they run as through this. */
   readonly lookup: AgentProfileLookup;
   /** Not served over HTTP here: a claim picks its agent's Claude token through this. */
@@ -123,6 +129,10 @@ export class AgentProfilesModule implements HttpModule {
     this.installationTokens = new CachedAgentInstallationTokens({
       vault,
       apps: props.githubApps,
+      minting: props.minting,
+    });
+    this.githubGrants = new VaultedAgentGithubGrants({
+      vault,
       minting: props.minting,
     });
     this.lookup = new RepositoryAgentProfileLookup({

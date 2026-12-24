@@ -1,10 +1,12 @@
 import {
   InMemoryIntegrationRegistry,
+  InstallationNotFoundError,
   type IntegrationRegistry,
 } from '@dash/integrations-core';
 import {
   type GithubAppConfig,
   GithubAppTokenMinter,
+  GithubInstallations,
   GithubIntegration,
 } from '@dash/integrations-github';
 import { JiraIntegration } from '@dash/integrations-jira';
@@ -13,6 +15,7 @@ import { request as octokitRequest } from '@octokit/request';
 import type {
   AgentGithubAppCredentials,
   GithubAppCheck,
+  GithubAppInstallationGrant,
   GithubAppMinter,
   GithubAppMinting,
 } from '#src/agent-profiles/contracts/github-app-minting.ts';
@@ -40,6 +43,37 @@ class OctokitGithubAppMinting implements GithubAppMinting {
     return { mint: () => minter.mint(app) };
   }
 
+  async grantOf(
+    app: AgentGithubAppCredentials,
+  ): Promise<GithubAppInstallationGrant | null> {
+    const installations = new GithubInstallations({
+      ...app,
+      request: this.request,
+    });
+    try {
+      const { permissions, suspendedAt } = await installations.readAsApp(app);
+      const suspended = suspendedAt !== null;
+      const repositories = suspended
+        ? []
+        : await installations.listRepositories(app);
+      return {
+        suspended,
+        permissions: {
+          contents: OctokitGithubAppMinting.access(permissions.contents),
+          pullRequests: OctokitGithubAppMinting.access(
+            permissions.pullRequests,
+          ),
+        },
+        repositories: repositories.map(({ fullName }) => fullName),
+      };
+    } catch (error) {
+      if (error instanceof InstallationNotFoundError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   private tokenMinter(app: AgentGithubAppCredentials): GithubAppTokenMinter {
     return new GithubAppTokenMinter({
       appId: app.appId,
@@ -47,6 +81,16 @@ class OctokitGithubAppMinting implements GithubAppMinting {
       privateKey: app.privateKey,
       request: this.request,
     });
+  }
+
+  /** GitHub's `admin` level includes writing. */
+  private static access(
+    level: 'read' | 'write' | 'admin' | undefined,
+  ): 'read' | 'write' | null {
+    if (level === undefined) {
+      return null;
+    }
+    return level === 'read' ? 'read' : 'write';
   }
 }
 
