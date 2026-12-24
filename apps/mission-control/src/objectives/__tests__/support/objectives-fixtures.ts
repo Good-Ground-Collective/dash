@@ -102,6 +102,7 @@ export class ObjectivesFixtures {
       url: `https://github.com/acme/app/issues/${props.externalId}`,
       level: 'ticket',
       assignees: [],
+      blockedByIds: [],
       title: `Ticket ${props.externalId}`,
       state: 'open',
       ...ObjectivesFixtures.status(props.state),

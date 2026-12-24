@@ -78,6 +78,7 @@ export class ObjectiveActivityWorld {
         ticket('T13', 'E2', ObjectiveActivityWorld.JIRA_TICKET_URL),
         ticket('T91', 'E9', ObjectiveActivityWorld.DOCS_TICKET_URL),
       ],
+      dependencies: [],
       activity: [],
       details: [],
     };

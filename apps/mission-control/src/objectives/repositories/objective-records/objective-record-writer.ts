@@ -1,6 +1,7 @@
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 
 import type { ObjectiveRecords } from '#src/objectives/contracts/objective-records.ts';
+import { objectiveDependencyTable } from '#src/objectives/repositories/objective-dependencies/objective-dependencies-table.ts';
 import { JiraSiteCheckRecorder } from '#src/objectives/repositories/objective-records/jira-site-check-recorder.ts';
 import { ObjectiveDetailRows } from '#src/objectives/repositories/objective-records/objective-detail-rows.ts';
 import { ObjectiveOrphanRecorder } from '#src/objectives/repositories/objective-records/objective-orphan-recorder.ts';
@@ -22,6 +23,7 @@ const prunedTables = [
   objectiveEpicTable,
   objectivePlacementTable,
   objectiveTicketTable,
+  objectiveDependencyTable,
   objectiveActivityTable,
   objectiveDetailTable,
 ] as const;
@@ -259,6 +261,10 @@ export class DrizzleObjectiveRecordWriter implements ObjectiveRecordWriter {
         ),
       },
       { table: objectiveTicketTable, rows: records.tickets.map(dated) },
+      {
+        table: objectiveDependencyTable,
+        rows: records.dependencies.map(stamped),
+      },
       {
         table: objectiveActivityTable,
         rows: records.activity.map((activity) => ({

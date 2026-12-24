@@ -17,7 +17,7 @@ import type {
   GithubTicketNode,
 } from '#src/contracts/github-tracker-response.ts';
 
-/** A ticket's labels, assignees, latest comment and closing pull requests, from the details query. */
+/** A ticket's labels, assignees, latest comment, closing pull requests and blocking issues. */
 export type GithubTicketDetailFields = Omit<GithubTicketDetail, 'id'>;
 
 /** A status as Dash keeps it: the tracker's name for it and the stage it falls in. */
@@ -129,6 +129,7 @@ export class GithubTrackerRecords {
       epicId: props.epicId,
       position: props.position,
       assignees: detail.assignees,
+      blockedByIds: detail.blockedBy,
     };
   }
 

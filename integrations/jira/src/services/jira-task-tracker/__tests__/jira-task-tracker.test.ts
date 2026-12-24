@@ -77,6 +77,7 @@ describe('JiraTaskTracker followed tickets', () => {
         epicId: '10010',
         position: 0,
         assignees: ['Ada Example'],
+        blockedByIds: [],
       },
       expect.objectContaining({
         externalId: '10021',

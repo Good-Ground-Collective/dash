@@ -6,8 +6,10 @@ import type {
 } from '@dash/integrations-core';
 
 import type {
+  DependencyRecord,
   DetailRecord,
   ObjectiveRecords,
+  PlacementRecord,
   TicketRecord,
 } from '#src/objectives/contracts/objective-records.ts';
 
@@ -53,15 +55,9 @@ export class TrackerRecords {
         dueDate: epic.dueDate,
         lastActivityAt: epic.lastActivityAt,
       })),
-      placements: epics.flatMap((epic) =>
-        epic.initiativeIds
-          .filter((id) => initiativeIds.has(id))
-          .map((initiativeNodeId) => ({
-            initiativeNodeId,
-            epicNodeId: epic.externalId,
-          })),
-      ),
+      placements: TrackerRecords.placements({ epics, initiativeIds }),
       tickets: tickets.map((ticket) => TrackerRecords.ticket(ticket)),
+      dependencies: TrackerRecords.dependencies(tickets),
       activity: snapshot.activity
         .filter(({ ticketId }) => ticketIds.has(ticketId))
         .map(({ ticketId, ...activity }) => ({
@@ -73,6 +69,33 @@ export class TrackerRecords {
         epics,
       }),
     };
+  }
+
+  private static placements(props: {
+    epics: readonly Epic[];
+    initiativeIds: ReadonlySet<string>;
+  }): PlacementRecord[] {
+    return props.epics.flatMap((epic) =>
+      epic.initiativeIds
+        .filter((id) => props.initiativeIds.has(id))
+        .map((initiativeNodeId) => ({
+          initiativeNodeId,
+          epicNodeId: epic.externalId,
+        })),
+    );
+  }
+
+  /** The blocked-by edges between the tickets kept; a blocker that isn't one of them is dropped. */
+  private static dependencies(tickets: readonly Ticket[]): DependencyRecord[] {
+    const ticketIds = new Set(tickets.map(({ externalId }) => externalId));
+    return tickets.flatMap(({ externalId, blockedByIds }) =>
+      blockedByIds
+        .filter((id) => ticketIds.has(id))
+        .map((blockedByNodeId) => ({
+          ticketNodeId: externalId,
+          blockedByNodeId,
+        })),
+    );
   }
 
   private static details(props: {

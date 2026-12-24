@@ -736,6 +736,13 @@
       "when": 1798003090584,
       "tag": "0105_claude_token_value_replaced",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798086730269,
+      "tag": "0107_objective_ticket_dependency",
+      "breakpoints": true
     }
   ]
 }

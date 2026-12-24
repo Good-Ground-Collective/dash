@@ -17,6 +17,14 @@ import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-
 import type { WebhookEventHandler } from '#src/connections/contracts/webhook-events.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { objectiveWebhookEvents } from '#src/objectives/definitions/objective-webhook-events/objective-webhook-events.ts';
+import {
+  DrizzleObjectiveDependencyReader,
+  type ObjectiveDependencyReader,
+} from '#src/objectives/repositories/objective-dependencies/objective-dependency-reader.ts';
+import {
+  type ObjectiveDependencyCycles,
+  StoredObjectiveDependencyCycles,
+} from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { ObjectivesRoutes } from '#src/objectives/exposures/objectives-routes/objectives-routes.ts';
 import type { ObjectiveOrphanRepository } from '#src/objectives/repositories/objective-orphans/objective-orphan-repository.ts';
 import { StatusStageRoutes } from '#src/objectives/exposures/status-stage-routes/status-stage-routes.ts';
@@ -58,6 +66,7 @@ const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   reader: z.custom<ObjectiveRecordReader>(),
   writer: z.custom<ObjectiveRecordWriter>(),
+  dependencies: z.custom<ObjectiveDependencyReader>(),
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
   settings: z.custom<ObjectivesSettingsRepository>(),
@@ -100,6 +109,8 @@ export class ObjectivesModule
 {
   readonly plugin: FastifyPluginAsyncZod;
   readonly reconcile: ObjectiveReconcile;
+  /** Which of an objective's open tickets block each other in a cycle. */
+  readonly dependencyCycles: ObjectiveDependencyCycles;
   /** The provider webhooks that make a connection's objectives read again soon. The composition root registers them with the webhook events. */
   readonly webhookHandlers: readonly WebhookEventHandler[];
   private readonly workflows: ObjectiveReconcileWorkflows;
@@ -114,6 +125,10 @@ export class ObjectivesModule
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: props.statusStages,
       }),
+    });
+    this.dependencyCycles = new StoredObjectiveDependencyCycles({
+      reader: props.reader,
+      dependencies: props.dependencies,
     });
     this.workflows = new ObjectiveReconcileWorkflows({
       reconcile: this.reconcile,
@@ -182,13 +197,14 @@ export class ObjectivesModule
     this.workflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the orphaned overlays, each person's chosen filter and the stages chosen for statuses. It reads the artifacts, comments and questions of the person's agents from the same database, with thumbnails served from `config`'s artifact origin when there is one. */
+  /** The repositories the module keeps in `database` that nothing else reads: the blocked-by edges, the orphaned overlays, each person's chosen filter and the stages chosen for statuses. It reads the artifacts, comments and questions of the person's agents from the same database, with thumbnails served from `config`'s artifact origin when there is one. */
   static storedIn(props: {
     database: Database;
     config?: { artifactStorage: { origin: string } | null };
   }) {
     const { database } = props;
     return {
+      dependencies: new DrizzleObjectiveDependencyReader({ database }),
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
       statusStages: new DrizzleStatusStageRepository(props),

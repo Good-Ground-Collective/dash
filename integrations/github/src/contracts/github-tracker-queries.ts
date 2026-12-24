@@ -125,6 +125,7 @@ query DashTicketDetails($ids: [ID!]!) {
       }
       comments(last: 1) { nodes { url createdAt author { login } } }
       closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }
+      blockedBy(first: 20) { nodes { id } }
     }
   }
 }`;
@@ -133,9 +134,9 @@ query DashTicketDetails($ids: [ID!]!) {
  * The GraphQL documents the task tracker sends: the Projects followed, by node id
  * (`projectsById`), then each
  * Project's `epic`-labelled issues with their Priority and Target date fields and their
- * sub-issues in order, then the labels, assignees, latest comment and closing pull requests of
- * the sub-issues actually found. GitHub prices a nested connection by how many parents could
- * fill it, so those four are asked for once per ticket found, `ticketDetailsBatchSize` at a
+ * sub-issues in order, then the labels, assignees, latest comment, closing pull requests and
+ * blocking issues of the sub-issues actually found. GitHub prices a nested connection by how many parents could
+ * fill it, so those are asked for once per ticket found, `ticketDetailsBatchSize` at a
  * time (`ticketDetails`), instead of under every possible sub-issue of every epic page. A
  * personal account's Projects are read in two halves: the person's token looks the Projects up
  * and finds which issues sit on them (`projectsById`, `userProjectItems`), and the installation
