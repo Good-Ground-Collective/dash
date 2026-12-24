@@ -35,19 +35,22 @@ describe('ZodJsonLineParser', () => {
       'a mission id holding a backtick',
       { mission: { scope: 'epic', id: '1197`' } },
     ],
+    [
+      'a mission id that starts a shell comment',
+      { mission: { scope: 'epic', id: '#12' } },
+    ],
+    [
+      'a mission id holding whitespace',
+      { mission: { scope: 'epic', id: 'owner/repo #12' } },
+    ],
+    [
+      'a mission id holding a shell expansion',
+      { mission: { scope: 'epic', id: 'owner/$HOME#12' } },
+    ],
   ])('rejects %s', (_name, overrides) => {
     expect(parser.parse(startLineSchema, starts.text(overrides)).success).toBe(
       false,
     );
-  });
-
-  it('accepts a start line naming a mission', () => {
-    const line = starts.text({ kind: 'chat', mission: sampleMission });
-
-    expect(parser.parse(startLineSchema, line)).toMatchObject({
-      success: true,
-      data: { mission: sampleMission },
-    });
   });
 
   it('rejects text that is not JSON', () => {
@@ -64,4 +67,30 @@ describe('ZodJsonLineParser', () => {
     expect(parser.parse(cancelLineSchema, shutdown).success).toBe(true);
     expect(parser.parse(cancelLineSchema, unknown).success).toBe(false);
   });
+});
+
+describe('a start line naming a mission', () => {
+  it('is accepted', () => {
+    const line = starts.text({ kind: 'chat', mission: sampleMission });
+
+    expect(parser.parse(startLineSchema, line)).toMatchObject({
+      success: true,
+      data: { mission: sampleMission },
+    });
+  });
+
+  it.each(['1197', 'AB-123', 'owner/repo#12', 'owner/.github#3'])(
+    'accepts the mission id %s',
+    (id) => {
+      const line = starts.text({
+        kind: 'chat',
+        mission: { scope: 'epic', id },
+      });
+
+      expect(parser.parse(startLineSchema, line)).toMatchObject({
+        success: true,
+        data: { mission: { id } },
+      });
+    },
+  );
 });
