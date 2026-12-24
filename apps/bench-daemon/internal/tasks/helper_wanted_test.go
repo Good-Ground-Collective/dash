@@ -11,7 +11,7 @@ const (
 	linesPrefix = "lines-"
 	stepPrefix  = "step-"
 	ackPrefix   = "ack-"
-	textPrefix  = "text-"
+	workPrefix  = "work-"
 	sentPrefix  = "sent-"
 )
 
@@ -24,7 +24,9 @@ func runWantedBehaviour(behaviour string, stdin *bufio.Reader, out, taskID strin
 	case "idle-between-turns":
 		return idleBetweenTurns(stdin, out, taskID)
 	case "idle-then-working":
-		return idleThenWorking(stdin, out, taskID)
+		return idleThen(`{"type":"text","text":"working"}`, stdin, out, taskID)
+	case "idle-then-turn-start":
+		return idleThen(`{"type":"turn.start"}`, stdin, out, taskID)
 	case "converse-after-release":
 		return converseAfterRelease(stdin, out, taskID)
 	}
@@ -66,13 +68,13 @@ func idleBetweenTurns(stdin *bufio.Reader, out, taskID string) int {
 	return readUntilCancel(stdin, out, taskID)
 }
 
-// idleThenWorking is a chat runner that wants the messages while it is idle,
-// and writes finished text, which only a running turn does, when released to.
-func idleThenWorking(stdin *bufio.Reader, out, taskID string) int {
+// idleThen is a chat runner that wants the messages while it is idle, and
+// writes the line that shows it is working again when released to.
+func idleThen(working string, stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 	line(wantedWhileIdle)
-	waitForRelease(out, textPrefix+taskID)
-	line(`{"type":"text","text":"working"}`)
+	waitForRelease(out, workPrefix+taskID)
+	line(working)
 	return readUntilCancel(stdin, out, taskID)
 }
 

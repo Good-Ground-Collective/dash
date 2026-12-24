@@ -12,6 +12,7 @@ import type { TextDeltaLine } from '#src/protocol/contracts/chat/text-delta-line
 import type { TextLine } from '#src/protocol/contracts/chat/text-line.schema.ts';
 import type { ToolLine } from '#src/protocol/contracts/chat/tool-line.schema.ts';
 import type { TurnEndLine } from '#src/protocol/contracts/chat/turn-end-line.schema.ts';
+import type { TurnStartLine } from '#src/protocol/contracts/chat/turn-start-line.schema.ts';
 
 /** Every line the runner may write on stdout. */
 export type OutputLine =
@@ -25,6 +26,7 @@ export type OutputLine =
   | TextDeltaLine
   | TextLine
   | ToolLine
+  | TurnStartLine
   | TurnEndLine
   | IdleLine
   | MessageAckLine

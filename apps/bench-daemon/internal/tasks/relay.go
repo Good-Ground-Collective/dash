@@ -60,6 +60,8 @@ func (r *chatRelay) note(line any) {
 		return
 	}
 	switch line := line.(type) {
+	case turnStartLine:
+		r.messages.turnStarted()
 	case textDeltaLine:
 		r.messages.turnStarted()
 		r.deltas.add(line.Text)

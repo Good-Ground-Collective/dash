@@ -115,9 +115,7 @@ describe('AgentChatSession failures', () => {
     expect(harness.stderrText).toContain(
       'Interrupt failed: Error: interrupt boom',
     );
-    expect(harness.stdoutLines).toContain(
-      JSON.stringify({ type: 'message.ack', id: 'm-9' }),
-    );
+    expect(harness.stdoutLines).toContain(chat.ack('m-9'));
     expect(harness.stdoutLines).toContain(chat.turnEnd('completed'));
   });
 
@@ -163,18 +161,19 @@ describe('AgentChatSession interrupt after read-ahead', () => {
     query.release();
     await harness.untilLines(4);
     await vi.advanceTimersByTimeAsync(150);
-    await harness.untilLines(5);
+    await harness.untilLines(6);
 
     harness.sendInterrupt();
-    await harness.untilLines(7);
+    await harness.untilLines(8);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
     expect(query.interrupts).toBe(1);
     expect(chat.afterReady(harness.stdoutLines)).toEqual([
-      JSON.stringify({ type: 'message.ack', id: 'm-2' }),
+      chat.ack('m-2'),
       chat.turnEnd('completed'),
       chat.wantedIdle(),
+      JSON.stringify({ type: 'turn.start' }),
       JSON.stringify({ type: 'text.delta', text: 'Working' }),
       chat.turnEnd('interrupted'),
       chat.wantedIdle(),
@@ -232,18 +231,17 @@ describe('AgentChatSession idle after read-ahead', () => {
     query.release();
     await harness.untilLines(4);
     await vi.advanceTimersByTimeAsync(150);
-    await harness.untilLines(5);
+    await harness.untilLines(6);
+    expect(harness.lineTypes.slice(3)).toEqual(chat.followUpStarted);
 
     await vi.advanceTimersByTimeAsync(5000);
     expect(harness.lineTypes).not.toContain('idle');
     harness.sendMessage('third', [], 'm-3');
-    await harness.untilLines(6);
-    expect(harness.stdoutLines).toContain(
-      JSON.stringify({ type: 'message.ack', id: 'm-3' }),
-    );
+    await harness.untilLines(7);
+    expect(harness.stdoutLines).toContain(chat.ack('m-3'));
 
     query.release();
-    await harness.untilLines(8);
+    await harness.untilLines(9);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);

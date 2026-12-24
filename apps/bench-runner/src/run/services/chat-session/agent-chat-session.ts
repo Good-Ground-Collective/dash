@@ -83,6 +83,9 @@ export class AgentChatSession implements ChatSession {
 
   async *prompt(): AsyncGenerator<SDKUserMessage> {
     for await (const message of this.props.queue.messages()) {
+      if (message.origin?.kind === 'auto-continuation') {
+        this.props.writer.write({ type: 'turn.start' });
+      }
       this.turn.promptRead();
       yield message;
     }
@@ -181,6 +184,9 @@ export class AgentChatSession implements ChatSession {
 
     mission?.observe(message);
     if (this.isTurnActivity(message)) {
+      if (this.turn.readAheadPending) {
+        writer.write({ type: 'turn.start' });
+      }
       this.turn.activity();
       this.stopIdleTimer();
       mission?.turnStarted();

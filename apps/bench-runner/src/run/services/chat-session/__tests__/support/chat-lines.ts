@@ -19,6 +19,9 @@ export class ChatLines {
     'idle',
   ];
 
+  /** The line types from the idle ask to the first output of a follow-up already read. */
+  readonly followUpStarted = ['messages.wanted', 'turn.start', 'text.delta'];
+
   /** A chat `start` line with a 60 s idle timeout; `extra` replaces or adds fields. */
   start(extra: StartOverrides = {}): string {
     return starts.text({ kind: 'chat', idleTimeoutMs: 60_000, ...extra });
@@ -39,6 +42,11 @@ export class ChatLines {
       outcome,
       errors,
     });
+  }
+
+  /** The line that acknowledges a queued message. */
+  ack(id: string): string {
+    return JSON.stringify({ type: 'message.ack', id });
   }
 
   /** The line a chat session writes when no turn runs. */

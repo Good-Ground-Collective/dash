@@ -43,7 +43,11 @@ describe('a mission chat run to its end', () => {
         { awaitMessage: true },
         { yield: fixtures.success({ result: 'one' }) },
         { awaitMessage: true },
-        { yield: fixtures.textDelta({ text: 'On it' }) },
+        {
+          yield: fixtures.assistant({
+            content: [{ type: 'text', text: 'On it' }],
+          }),
+        },
         { yield: fixtures.success({ result: 'two' }) },
         { awaitInputEnd: true },
       ],
@@ -55,6 +59,7 @@ describe('a mission chat run to its end', () => {
 
     await vi.advanceTimersByTimeAsync(59_999);
     expect(query.userMessages).toHaveLength(1);
+    expect(harness.lineTypes).not.toContain('turn.start');
     await vi.advanceTimersByTimeAsync(1);
 
     expect(await done).toBe(0);
@@ -73,6 +78,8 @@ describe('a mission chat run to its end', () => {
       'ready',
       'turn.end',
       'messages.wanted',
+      'turn.start',
+      'text',
       'turn.end',
       'messages.wanted',
       'result',

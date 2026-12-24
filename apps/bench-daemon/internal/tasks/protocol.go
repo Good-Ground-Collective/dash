@@ -138,6 +138,10 @@ type toolLine struct {
 	Truncated bool   `json:"truncated"`
 }
 
+// turnStartLine says a turn of a chat began that no message from this daemon
+// announces, such as one the runner started to keep a mission going.
+type turnStartLine struct{}
+
 // turnEndLine says a turn of a chat ended, whichever way. The session stays
 // open, and one turn may have answered several messages.
 type turnEndLine struct {
@@ -242,6 +246,8 @@ func decodeLine(raw []byte) (any, error) {
 		return decodeAs[textLine](raw)
 	case "tool":
 		return decodeAs[toolLine](raw)
+	case "turn.start":
+		return decodeAs[turnStartLine](raw)
 	case "turn.end":
 		return decodeAs[turnEndLine](raw)
 	case "messages.wanted":

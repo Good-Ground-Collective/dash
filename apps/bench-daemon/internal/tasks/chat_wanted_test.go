@@ -141,9 +141,28 @@ func TestSupervisorStopsAskingForEveryMessageOnceATurnStarts(t *testing.T) {
 		t.Errorf("takes polled while idle = %v, want only %q", got, dash.TakeAll)
 	}
 
-	release(t, b, textPrefix+chat)
+	release(t, b, workPrefix+chat)
 	waitForTranscript(t, b, chat, 1)
 	morePolls(t, b, 1)
+
+	if got := morePolls(t, b, 4); slices.Contains(got, dash.TakeAll) {
+		t.Errorf("takes polled once a turn started = %v, want only %q", got, dash.TakeUrgent)
+	}
+}
+
+func TestSupervisorStopsAskingForEveryMessageWhenTheRunnerStartsATurnBeforeAnyOutput(t *testing.T) {
+	b := newBench(t, "idle-then-turn-start")
+	chat := startedChat(t, b, "Hello?")
+	waitFor(t, "an idle read", func() bool { return slices.Contains(b.link.fetchTakes(), dash.TakeAll) })
+	if got := morePolls(t, b, 4); slices.Contains(got, dash.TakeUrgent) {
+		t.Errorf("takes polled while idle = %v, want only %q", got, dash.TakeAll)
+	}
+
+	release(t, b, workPrefix+chat)
+	waitFor(t, "an urgent read", func() bool {
+		takes := b.link.fetchTakes()
+		return takes[len(takes)-1] == dash.TakeUrgent
+	})
 
 	if got := morePolls(t, b, 4); slices.Contains(got, dash.TakeAll) {
 		t.Errorf("takes polled once a turn started = %v, want only %q", got, dash.TakeUrgent)
