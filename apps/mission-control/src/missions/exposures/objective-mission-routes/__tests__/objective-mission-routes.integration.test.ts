@@ -73,7 +73,10 @@ describe('GET /objectives/:id/mission no snapshot', () => {
 
     const response = await served.objectiveMission({ id: 'epicNode' });
 
-    expect(response).toEqual({ statusCode: 200, body: { mission: null } });
+    expect(response).toEqual({
+      statusCode: 200,
+      body: { mission: null, missionChat: null },
+    });
   });
 
   it('answers null for a snapshot another person owns', async () => {
@@ -82,7 +85,7 @@ describe('GET /objectives/:id/mission no snapshot', () => {
 
     const response = await served.objectiveMission({ id: 'epicNode' });
 
-    expect(response.body).toEqual({ mission: null });
+    expect(response.body).toEqual({ mission: null, missionChat: null });
   });
 });
 
@@ -109,6 +112,7 @@ describe('GET /objectives/:id/mission matching', () => {
           status: report.payload.status,
           stop: null,
         },
+        missionChat: null,
       },
     });
     const { receivedAt } = receivedAtSchema.parse(response.body).mission;

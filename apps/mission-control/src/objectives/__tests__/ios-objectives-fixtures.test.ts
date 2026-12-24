@@ -51,7 +51,10 @@ describe('iOS objective and mission fixtures', () => {
   it('answers every scenario from the routes', async () => {
     const fixtures = await IosObjectiveFixtureRun.fixtures();
 
-    expect(fixtures.get('mission-none')).toEqual({ mission: null });
+    expect(fixtures.get('mission-none')).toEqual({
+      mission: null,
+      missionChat: null,
+    });
     expect(fixtures.get('mission-stop-expired')).toMatchObject({
       mission: { stop: { deliveredAt: null, expiredAt: expect.any(String) } },
     });
