@@ -41,6 +41,10 @@ import {
  * `interrupt_requested_at` is the owner's request to stop the current turn, taken once by the
  * bench.
  *
+ * A mission's owner may pause, resume and stop it. `pause_requested_at` and `resume_requested_at`
+ * wait for the bench, which hears each once; `paused_at` is set while the mission is paused.
+ * `stop_requested_at` stays once set, and `stop_served_at` is when the current claim heard of it.
+ *
  * `agent_profile_id` is the agent the task runs as, and null when it runs as its owner.
  * `claude_token_id` is the Claude token the run draws on, and null when it uses its bench's own
  * sign-in.
@@ -98,6 +102,11 @@ export const taskTable = pgTable(
       withTimezone: true,
     }),
     resumableAt: timestamp('resumable_at', { withTimezone: true }),
+    pauseRequestedAt: timestamp('pause_requested_at', { withTimezone: true }),
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    resumeRequestedAt: timestamp('resume_requested_at', { withTimezone: true }),
+    stopRequestedAt: timestamp('stop_requested_at', { withTimezone: true }),
+    stopServedAt: timestamp('stop_served_at', { withTimezone: true }),
     sessionId: text('session_id'),
     questionId: text('question_id'),
     resultArtifactId: text('result_artifact_id'),

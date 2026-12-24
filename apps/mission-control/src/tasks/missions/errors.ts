@@ -46,6 +46,34 @@ export class MissionScopeUnknownError extends Error {
   }
 }
 
+/**
+ * A pause, resume or stop was asked of a task that runs no mission. Fastify answers with
+ * `statusCode` and `code`.
+ */
+export class TaskNotMissionError extends Error {
+  override name = 'TaskNotMissionError';
+  readonly statusCode = 409;
+  readonly code = 'NOT_A_MISSION';
+
+  constructor(props: { taskId: string }) {
+    super(`Task “${props.taskId}” is not a mission.`);
+  }
+}
+
+/**
+ * A pause, resume or stop was asked of a mission that has ended. Fastify answers with `statusCode`
+ * and `code`.
+ */
+export class MissionTaskEndedError extends Error {
+  override name = 'MissionTaskEndedError';
+  readonly statusCode = 409;
+  readonly code = 'TASK_ENDED';
+
+  constructor(props: { taskId: string }) {
+    super(`Mission “${props.taskId}” has already ended.`);
+  }
+}
+
 /** The person already has a mission on this objective that has not ended. The route answers with that mission. */
 export class MissionAlreadyRunningError extends Error {
   override name = 'MissionAlreadyRunningError';

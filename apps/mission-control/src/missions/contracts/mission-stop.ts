@@ -19,15 +19,35 @@ export const missionStopExpiryMilliseconds = 6 * 60 * 60 * 1000;
 export const missionStopRequestResponseSchema = z.object({
   stop: z
     .object({
-      id: z.uuid().describe('The `agent.stop` envelope id.'),
+      id: z
+        .uuid()
+        .describe(
+          'The `agent.stop` envelope id, or the mission task’s id when the objective’s mission task was stopped.',
+        ),
       requestedAt: z.iso
         .datetime({ offset: true })
         .describe('When the stop was asked for.'),
     })
     .describe(
-      'The pending request for the mission’s session: the new one, or the one already waiting.',
+      'The stop asked for: of the objective’s mission task, or else the pending request for the mission’s session.',
     ),
 });
+
+/** The stop asked of an objective's mission task. */
+export interface StoppedMissionTask {
+  taskId: string;
+  requestedAt: Date;
+}
+
+export interface MissionTaskStops {
+  /**
+   * Stops the person's unended mission task on the objective, or answers `null` when there is none.
+   */
+  stopForObjective(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<StoppedMissionTask | null>;
+}
 
 /** Where the latest stop asked for over a mission's session stands. */
 export const objectiveMissionStopSchema = z.object({

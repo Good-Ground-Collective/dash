@@ -77,6 +77,43 @@ describe('FencedBenchTaskChat messages', () => {
   });
 });
 
+describe('FencedBenchTaskChat mission controls', () => {
+  it.each(['urgent', 'all'] as const)(
+    'tells a pause once to a %s read, and announces the paused mission',
+    async (take) => {
+      const { task, claimId } = await services.missionClaimed();
+      const claim = { benchId, taskId: task.id, claimId, take };
+      await services.world.missionRunControls.pause({
+        taskId: task.id,
+        now: new Date(),
+      });
+      const heard = services.heard.changes.length;
+
+      expect((await services.benchChat.serve(claim)).control).toBe('pause');
+      expect((await services.benchChat.serve(claim)).control).toBeNull();
+      expect(services.heard.changes).toHaveLength(heard + 1);
+    },
+  );
+
+  it('announces a served resume once and a served stop not at all', async () => {
+    const { task, claimId } = await services.missionClaimed();
+    const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
+    const request = { taskId: task.id, now: new Date() };
+    const controls = services.world.missionRunControls;
+    await controls.pause(request);
+    await services.benchChat.serve(claim);
+    await controls.resume(request);
+    const heard = services.heard.changes.length;
+
+    expect((await services.benchChat.serve(claim)).control).toBe('resume');
+    expect(services.heard.changes).toHaveLength(heard + 1);
+
+    await controls.requestStop(request);
+    expect((await services.benchChat.serve(claim)).control).toBe('stop');
+    expect(services.heard.changes).toHaveLength(heard + 1);
+  });
+});
+
 describe('FencedBenchTaskChat transcript', () => {
   it('stores each line once and tells the owner only of new ones', async () => {
     const { task, claimId } = await services.chatClaimed();

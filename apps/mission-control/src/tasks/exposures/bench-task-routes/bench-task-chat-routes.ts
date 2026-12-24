@@ -34,6 +34,7 @@ export class BenchTaskChatRoutes {
 
   register(app: ZodFastifyInstance): void {
     this.registerMessages(app);
+    this.registerAcknowledgements(app);
     this.registerTranscript(app);
   }
 
@@ -49,7 +50,7 @@ export class BenchTaskChatRoutes {
         },
       },
       async (request) => {
-        const { messages, interrupt } = await this.chat.serve({
+        const { messages, interrupt, control } = await this.chat.serve({
           benchId: AuthorizedBench.idOf({
             authentication: this.authentication,
             request,
@@ -68,10 +69,13 @@ export class BenchTaskChatRoutes {
             sendNow: message.sendNow,
           })),
           interrupt,
+          control,
         };
       },
     );
+  }
 
+  private registerAcknowledgements(app: ZodFastifyInstance): void {
     app.post(
       '/api/benches/:benchId/tasks/:taskId/messages/ack',
       {

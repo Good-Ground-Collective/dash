@@ -184,3 +184,33 @@ describe('mission stops that waited past the expiry bound', () => {
     expect(served.stops.all()).toHaveLength(2);
   });
 });
+
+describe('POST /objectives/:id/mission/stop with a mission task', () => {
+  const taskId = '00000000-0000-4000-8000-0000000000aa';
+  const requestedAt = new Date('2026-03-01T10:00:00.000Z');
+
+  it('stops the task and queues no agent.stop for the reported session', async () => {
+    const asked: object[] = [];
+    await served.stop();
+    served = await MissionsHarness.start({
+      missionTasks: {
+        stopForObjective: async (props) => {
+          asked.push(props);
+          return { taskId, requestedAt };
+        },
+      },
+    });
+
+    const response = await served.requestStop({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(202);
+    expect(MissionsHarness.stopOf(response)).toEqual({
+      id: taskId,
+      requestedAt: requestedAt.toISOString(),
+    });
+    expect(asked).toEqual([
+      { userId: served.ownerId(), objectiveId: 'epicNode' },
+    ]);
+    expect(served.stops.all()).toEqual([]);
+  });
+});

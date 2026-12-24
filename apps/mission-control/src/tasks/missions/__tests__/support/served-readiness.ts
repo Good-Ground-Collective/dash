@@ -87,6 +87,12 @@ export class ServedReadiness {
       },
       grants: { of: async () => ({ state: 'not_connected' }) },
       missions: { start: async () => Promise.reject(new Error('unused')) },
+      controls: {
+        pause: async () => Promise.reject(new Error('unused')),
+        resume: async () => Promise.reject(new Error('unused')),
+        stop: async () => Promise.reject(new Error('unused')),
+        stopForObjective: async () => Promise.reject(new Error('unused')),
+      },
       tokens: {
         standingFor: async () => ({
           label: 'Work',

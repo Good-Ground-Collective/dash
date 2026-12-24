@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { missionRunControlSchema } from '#src/tasks/contracts/task-mission.ts';
 import { taskViewSchema } from '#src/tasks/contracts/task-routes.ts';
 import {
   transcriptBatchMax,
@@ -136,6 +137,11 @@ export const benchChatMessagesSchema = z.object({
     .boolean()
     .describe(
       'True once after the owner asked the chat to stop what it is doing.',
+    ),
+  control: missionRunControlSchema
+    .nullable()
+    .describe(
+      'What the owner asked of a mission: to pause, resume or stop it, each told once, or `null` for nothing new. `stop` wins over the others.',
     ),
 });
 

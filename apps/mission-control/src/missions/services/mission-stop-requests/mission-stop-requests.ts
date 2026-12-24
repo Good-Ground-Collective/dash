@@ -6,7 +6,10 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-import type { MissionStopRequestResponse } from '#src/missions/contracts/mission-stop.ts';
+import type {
+  MissionStopRequestResponse,
+  MissionTaskStops,
+} from '#src/missions/contracts/mission-stop.ts';
 import {
   MissionCompleteError,
   MissionNotFoundError,
@@ -19,10 +22,18 @@ const storedMissionStopRequestsPropsSchema = z.object({
   missions: z.custom<Pick<ObjectiveMissions, 'latestRecord'>>(),
   stops: z.custom<Pick<MissionStopRepository, 'request'>>(),
   updates: z.custom<MissionUpdates>(),
+  missionTasks: z.custom<MissionTaskStops>(),
 });
 
 export interface MissionStopRequests {
-  /** Queues an `agent.stop` for the session of the latest mission over `userId`'s objective `objectiveId`, addressed to the key that reported it, and answers it; while one is pending for that key and session, answers that one and queues nothing. Throws `ObjectiveNotFoundError` for an objective the person has not got, `MissionNotFoundError` when no mission has reported over it, and `MissionCompleteError` when the mission is complete. */
+  /**
+   * Stops the person's open mission task for the objective when there is one, and answers with that
+   * task's id. Otherwise queues an `agent.stop` for the session of the latest mission over
+   * `userId`'s objective `objectiveId`, addressed to the key that reported it, and answers it;
+   * while one is pending for that key and session, answers that one and queues nothing. Throws
+   * `ObjectiveNotFoundError` for an objective the person has not got, `MissionNotFoundError` when
+   * no mission has reported over it, and `MissionCompleteError` when the mission is complete.
+   */
   request(props: {
     userId: string;
     objectiveId: string;
@@ -34,18 +45,30 @@ export class StoredMissionStopRequests implements MissionStopRequests {
   private readonly missions: Pick<ObjectiveMissions, 'latestRecord'>;
   private readonly stops: Pick<MissionStopRepository, 'request'>;
   private readonly updates: MissionUpdates;
+  private readonly missionTasks: MissionTaskStops;
 
   constructor(props: z.input<typeof storedMissionStopRequestsPropsSchema>) {
     const parsed = storedMissionStopRequestsPropsSchema.parse(props);
     this.missions = parsed.missions;
     this.stops = parsed.stops;
     this.updates = parsed.updates;
+    this.missionTasks = parsed.missionTasks;
   }
 
   async request(props: {
     userId: string;
     objectiveId: string;
   }): Promise<MissionStopRequestResponse> {
+    const stopped = await this.missionTasks.stopForObjective(props);
+    if (stopped !== null) {
+      return {
+        stop: {
+          id: stopped.taskId,
+          requestedAt: stopped.requestedAt.toISOString(),
+        },
+      };
+    }
+
     const mission = await this.missions.latestRecord(props);
     if (mission === null) {
       throw new MissionNotFoundError();

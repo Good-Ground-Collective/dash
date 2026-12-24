@@ -225,7 +225,11 @@ describe('GET …/messages take', () => {
     const urgent = await bench.chat.messages({ ...call, take: 'urgent' });
     const unknown = await bench.chat.messages({ ...call, take: 'some' });
 
-    expect(urgent.body).toEqual({ messages: [], interrupt: true });
+    expect(urgent.body).toEqual({
+      messages: [],
+      interrupt: true,
+      control: null,
+    });
     expect(unknown.statusCode).toBe(400);
   });
 });

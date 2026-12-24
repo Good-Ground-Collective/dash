@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
+import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
 import type {
   TaskClaimProps,
   TaskFinishProps,
   TaskOfferOptions,
   TaskSweepFailureProps,
+  TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import {
   heldTaskStates,
+  openTaskStates,
   unheldTaskStates,
 } from '#src/tasks/definitions/task-states/task-states.ts';
 
@@ -26,20 +29,30 @@ export class TaskLeases {
 
   /**
    * Decides both whether the bench may be offered the task and whether it may claim it: the task is
-   * queued for that bench, and is not a chat or an agent task for a bench that does not run them.
-   * The weight limit applies only when `maxSlotWeight` is given.
+   * queued for that bench, is not a chat or an agent task for a bench that does not run them, and
+   * is not paused without an unacknowledged owner message among `messages`. The weight limit
+   * applies only when `maxSlotWeight` is given.
    */
   static isClaimableBy(
     task: Task,
     claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents'> &
       Pick<TaskOfferOptions, 'maxSlotWeight'>,
+    messages: readonly ChatMessage[],
   ): boolean {
+    const keptPaused =
+      task.pausedAt !== null &&
+      task.resumeRequestedAt === null &&
+      !messages.some(
+        (message) => message.taskId === task.id && message.ackedAt === null,
+      );
+
     return (
       task.slotWeight <= (claim.maxSlotWeight ?? Infinity) &&
       task.state === 'queued' &&
       task.benchId === claim.benchId &&
       !(claim.chat === false && task.kind === 'chat') &&
-      !(claim.agents === false && task.agentId !== null)
+      !(claim.agents === false && task.agentId !== null) &&
+      !keptPaused
     );
   }
 
@@ -58,6 +71,11 @@ export class TaskLeases {
       cancelRequestedAt: null,
       interruptRequestedAt: null,
       resumableAt: null,
+      pauseRequestedAt: null,
+      pausedAt: null,
+      resumeRequestedAt: null,
+      stopRequestedAt: null,
+      stopServedAt: null,
       sessionId: null,
       questionId: null,
       resultArtifactId: null,
@@ -84,7 +102,24 @@ export class TaskLeases {
     task.claimedAt = claim.now;
     task.startedAt = claim.now;
     task.lastProgressAt = claim.now;
+    task.stopServedAt = null;
+    task.pauseRequestedAt ??=
+      task.resumeRequestedAt === null ? task.pausedAt : null;
     task.leaseExpiresAt = TaskLeases.leaseEnd(claim.now);
+  }
+
+  static applyUpdate(task: Task, update: TaskUpdateProps): void {
+    const released = update.state === 'resumable';
+    const stopped = released && task.stopRequestedAt !== null;
+    task.state = stopped ? 'cancelled' : update.state;
+    task.endedAt = stopped ? update.now : task.endedAt;
+    task.sessionId = update.sessionId ?? task.sessionId;
+    task.questionId =
+      update.state === 'waiting_on_you' ? (update.questionId ?? null) : null;
+    task.resumableAt = released && !stopped ? update.now : null;
+    task.lastSeq = update.seq ?? task.lastSeq;
+    task.lastProgressAt = update.now;
+    task.leaseExpiresAt = TaskLeases.leaseEnd(update.now);
   }
 
   static end(task: Task, finish: TaskFinishProps): void {
@@ -105,8 +140,26 @@ export class TaskLeases {
     task.leaseExpiresAt = null;
   }
 
+  /** Whether the task is still open and as the sweep saw it, so the sweep may still fail it. */
+  static isAsSwept(
+    task: Task,
+    guard: Pick<
+      TaskSweepFailureProps,
+      'onlyIfState' | 'lastProgressAt' | 'leaseExpiredBefore'
+    >,
+  ): boolean {
+    return (
+      openTaskStates.some((state) => state === task.state) &&
+      (guard.onlyIfState === undefined || task.state === guard.onlyIfState) &&
+      (guard.lastProgressAt === undefined ||
+        (task.lastProgressAt?.getTime() ?? null) ===
+          (guard.lastProgressAt?.getTime() ?? null)) &&
+      !TaskLeases.leaseRenewedSince(task, guard)
+    );
+  }
+
   /** Whether the task's lease now ends later than the sweep saw, so the bench renewed it since. */
-  static leaseRenewedSince(
+  private static leaseRenewedSince(
     task: Task,
     guard: Pick<TaskSweepFailureProps, 'leaseExpiredBefore'>,
   ): boolean {

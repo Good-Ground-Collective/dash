@@ -10,6 +10,7 @@ import {
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MemoryModule } from '#src/memory/module.ts';
+import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { MissionReportRoutes } from '#src/missions/exposures/mission-report-routes/mission-report-routes.ts';
 import { MissionStopRoutes } from '#src/missions/exposures/mission-stop-routes/mission-stop-routes.ts';
@@ -44,6 +45,7 @@ const missionsModulePropsSchema = z.object({
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
+  missionTasks: z.custom<MissionTaskStops>(),
 });
 
 /**
@@ -54,7 +56,8 @@ const missionsModulePropsSchema = z.object({
  * `GET /objectives/:id/mission` reads the latest snapshot over one of the signed-in person's
  * objectives, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which
  * the forwarder of the key that reported the mission collects from
- * `GET /api/agents/:reporterName/mailbox/stops` and acknowledges.
+ * `GET /api/agents/:reporterName/mailbox/stops` and acknowledges. When the person has an open
+ * mission task for the objective, that route stops the task instead.
  */
 export class MissionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
@@ -86,6 +89,7 @@ export class MissionsModule implements HttpModule {
         missions,
         stops: props.stops,
         updates,
+        missionTasks: props.missionTasks,
       }),
     });
     const stopRoutes = new MissionStopRoutes({
@@ -109,6 +113,7 @@ export class MissionsModule implements HttpModule {
     auth: Pick<AuthModule, 'agentAuthentication' | 'identity'>;
     liveEvents: LiveEvents;
     memory: Pick<MemoryModule, 'resumes'>;
+    missionTasks: MissionTaskStops;
   }): MissionsModule {
     const { database } = props;
     return new MissionsModule({
@@ -120,6 +125,7 @@ export class MissionsModule implements HttpModule {
       objectives: new DrizzleObjectiveRecordReader({ database }),
       principals: new DrizzleServicePrincipalRepository({ database }),
       liveEvents: props.liveEvents,
+      missionTasks: props.missionTasks,
     });
   }
 }

@@ -10,7 +10,6 @@ import {
 import type { NewServiceAccount } from '#src/auth/contracts/service-account.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
-import { FailingLiveEvents } from '#src/live/__tests__/support/failing-live-events.ts';
 import { InMemoryMissionNoteMarks } from '#src/memory/__tests__/support/in-memory-mission-note-marks.ts';
 import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
@@ -24,9 +23,9 @@ import { InMemoryMissionStops } from '#src/missions/__tests__/support/in-memory-
 import {
   type MissionStopRequestResponse,
   missionStopRequestResponseSchema,
+  type MissionTaskStops,
 } from '#src/missions/contracts/mission-stop.ts';
-import { MarkedMissionResumes } from '#src/memory/services/mission-resumes/mission-resumes.ts';
-import { MissionsModule } from '#src/missions/module.ts';
+import { MissionsModuleWiring } from '#src/missions/__tests__/support/missions-module-wiring.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 
@@ -279,7 +278,10 @@ export class MissionsHarness {
 
   /** Starts Mission Control; with `failingLiveEvents`, every publish throws. */
   static async start(
-    props: { failingLiveEvents?: boolean } = {},
+    props: {
+      failingLiveEvents?: boolean;
+      missionTasks?: MissionTaskStops;
+    } = {},
   ): Promise<MissionsHarness> {
     const accounts = new ServiceAccountHarness();
     const statuses = new InMemoryMissionStatuses();
@@ -290,8 +292,6 @@ export class MissionsHarness {
     const published: LiveEvent[] = [];
     const recording = new InProcessLiveEvents();
     recording.subscribe((event) => published.push(event));
-    const liveEvents =
-      props.failingLiveEvents === true ? new FailingLiveEvents() : recording;
 
     const app = await new HttpServer({
       config: {
@@ -301,15 +301,15 @@ export class MissionsHarness {
       },
       modules: [
         accounts.auth,
-        new MissionsModule({
-          authentication: accounts.auth.agentAuthentication,
-          identity: accounts.auth.identity,
+        MissionsModuleWiring.over({
+          accounts,
           statuses,
-          resumes: new MarkedMissionResumes({ marks }),
+          marks,
           stops,
-          objectives: records,
-          principals: accounts.repository,
-          liveEvents,
+          records,
+          liveEvents: recording,
+          failingLiveEvents: props.failingLiveEvents,
+          missionTasks: props.missionTasks,
         }),
       ],
     }).build();

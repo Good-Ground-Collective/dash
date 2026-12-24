@@ -60,6 +60,8 @@ export class InMemoryChatServices {
       messages,
       transcript,
       events,
+      controls: world.missionRunControls,
+      announcements,
     });
     this.questionWatch = new LiveTaskQuestionWatch({
       liveEvents,
