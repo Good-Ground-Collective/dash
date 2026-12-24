@@ -7,6 +7,7 @@ import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/defau
 import { TaskBenchNotPairedForTasksError } from '#src/tasks/errors.ts';
 
 const ada = taskIds.ada;
+const untouched = { ...defaultTaskBenchLimits, maxSlots: 2 };
 const chosen = {
   taskTimeLimitMinutes: 90,
   chatSilenceLimitMinutes: 20,
@@ -20,8 +21,8 @@ describe('StoredOwnedTaskSettings read', () => {
     expect(await services.settings.read({ ownerUserId: ada })).toEqual({
       defaultBenchId: null,
       benches: [
-        { benchId: taskIds.deskBench, ...defaultTaskBenchLimits },
-        { benchId: taskIds.spareBench, ...defaultTaskBenchLimits },
+        { benchId: taskIds.deskBench, ...untouched },
+        { benchId: taskIds.spareBench, ...untouched },
       ],
     });
 
@@ -34,8 +35,8 @@ describe('StoredOwnedTaskSettings read', () => {
     expect(await services.settings.read({ ownerUserId: ada })).toEqual({
       defaultBenchId: null,
       benches: [
-        { benchId: taskIds.deskBench, ...defaultTaskBenchLimits },
-        { benchId: taskIds.spareBench, ...chosen },
+        { benchId: taskIds.deskBench, ...untouched },
+        { benchId: taskIds.spareBench, ...chosen, maxSlots: 2 },
       ],
     });
   });

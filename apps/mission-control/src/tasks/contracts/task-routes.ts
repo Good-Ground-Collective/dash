@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { taskBenchLimitsSchema } from '#src/tasks/contracts/task.ts';
+import {
+  taskBenchMaxSlotsSchema,
+  taskBenchSettingsChangeSchema,
+  taskBenchSettingsSchema,
+} from '#src/tasks/contracts/task.ts';
 import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
 import {
   taskKindSchema,
@@ -149,18 +153,37 @@ export const retryTaskBodySchema = z
   .nullish()
   .describe('Optional: a retry may be sent with no body at all.');
 
-export const taskBenchLimitsEntrySchema = taskBenchLimitsSchema.extend({
-  benchId: z.uuid().describe("The bench's service account id."),
+const taskBenchEntryIdSchema = z
+  .uuid()
+  .describe("The bench's service account id.");
+
+export const taskBenchSettingsEntrySchema = taskBenchSettingsSchema.extend({
+  benchId: taskBenchEntryIdSchema,
+  maxSlots: taskBenchMaxSlotsSchema.describe(
+    'How many slots the bench has for the tasks it holds: the default when its owner chose none.',
+  ),
 });
 
-export type TaskBenchLimitsEntry = z.infer<typeof taskBenchLimitsEntrySchema>;
+export const taskBenchSettingsChangeEntrySchema =
+  taskBenchSettingsChangeSchema.extend({
+    benchId: taskBenchEntryIdSchema,
+    maxSlots: taskBenchMaxSlotsSchema
+      .nullish()
+      .describe(
+        "The bench's slots. `null` returns it to the default, and left out it keeps what was chosen.",
+      ),
+  });
+
+export type TaskBenchSettingsChangeEntry = z.infer<
+  typeof taskBenchSettingsChangeEntrySchema
+>;
 
 export const taskSettingsSchema = z.object({
   defaultBenchId: z.uuid().nullable(),
   benches: z
-    .array(taskBenchLimitsEntrySchema)
+    .array(taskBenchSettingsEntrySchema)
     .describe(
-      "Each of the person's benches with its task limits in minutes: the defaults for a bench they never chose for.",
+      "Each of the person's benches with its task limits in minutes and its slots: the defaults for a bench they never chose for.",
     ),
 });
 
@@ -169,10 +192,10 @@ export type TaskSettingsView = z.infer<typeof taskSettingsSchema>;
 export const saveTaskSettingsBodySchema = z.object({
   defaultBenchId: z.uuid().nullable(),
   benches: z
-    .array(taskBenchLimitsEntrySchema)
+    .array(taskBenchSettingsChangeEntrySchema)
     .optional()
     .describe(
-      'Limits to save, for the benches named. A bench left out keeps its limits.',
+      'Settings to save, for the benches named. A bench left out keeps its settings.',
     ),
 });
 
@@ -195,6 +218,9 @@ export const taskBenchSchema = z.object({
     .describe(
       "Whether the bench's daemon says in its `bench.info` that it runs chats. A chat is offered only to a bench that does.",
     ),
+  slots: z
+    .object({ capacity: z.int(), used: z.int() })
+    .describe("The bench's slots, and how many the tasks it holds take."),
 });
 
 export type TaskBenchView = z.infer<typeof taskBenchSchema>;

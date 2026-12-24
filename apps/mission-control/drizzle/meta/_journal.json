@@ -738,6 +738,13 @@
       "breakpoints": true
     },
     {
+      "idx": 106,
+      "version": "7",
+      "when": 1798083316107,
+      "tag": "0106_task_slot_weight",
+      "breakpoints": true
+    },
+    {
       "idx": 107,
       "version": "7",
       "when": 1798086730269,

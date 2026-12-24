@@ -71,3 +71,13 @@ export interface TaskCancelProps {
   taskId: string;
   now: Date;
 }
+
+/** Which of a bench's queued tasks may be offered to it. Everything is, unless said otherwise. */
+export interface TaskOfferOptions {
+  /** Chats are left out when `false`. */
+  chat?: boolean;
+  /** Agent tasks are left out when `false`. */
+  agents?: boolean;
+  /** Tasks that weigh more slots than this are left out. */
+  maxSlotWeight?: number;
+}
