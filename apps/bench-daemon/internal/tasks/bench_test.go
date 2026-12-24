@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -389,6 +390,7 @@ func newBench(t *testing.T, behaviour string) *bench {
 		agentic:    t.TempDir(),
 		output:     &syncBuffer{},
 	}
+	restoreTaskStateAccess(t, b.agentic)
 	b.supervisor = &tasks.Supervisor{
 		Link:       b.link,
 		Runner:     b.runner,
@@ -417,6 +419,19 @@ func newBench(t *testing.T, behaviour string) *bench {
 		PermissionWait: 0,
 	}
 	return b
+}
+
+// restoreTaskStateAccess makes the task state folder under root listable again
+// when the test ends, so that the temporary folder can be deleted.
+func restoreTaskStateAccess(t *testing.T, root string) {
+	t.Helper()
+
+	t.Cleanup(func() {
+		err := os.Chmod(filepath.Join(root, ".tasks"), 0o700)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("restore the task state folder: %v", err)
+		}
+	})
 }
 
 // start runs the Supervisor until the test ends, and answers a function that

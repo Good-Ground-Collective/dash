@@ -366,6 +366,7 @@ func TestSupervisorMasksFetchedCredentialsInADoneAnswer(t *testing.T) {
 func TestSupervisorMasksWhatARunLeavesInTheMailbox(t *testing.T) {
 	b := newBench(t, "leak-to-mailbox")
 	root := t.TempDir()
+	restoreTaskStateAccess(t, root)
 	b.supervisor.Masker = &mailbox.Masker{}
 	b.supervisor.Env = staticEnv{tasks.Environment{ClaudePath: "/tools/claude", AgenticStateDir: root}}
 	b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())

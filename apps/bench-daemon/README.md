@@ -755,14 +755,19 @@ gaps, tracked in
 
 A GitHub App's token lasts an hour, and a chat or a mission can last longer. The
 daemon writes it, and nothing else, to
-`<mailbox root>/.tasks/<task id>/github-token`, readable by the bench's account
-alone, and gives the runner that path as `FLIGHT_RULES_GITHUB_APP_TOKEN_FILE`,
-which flight-rules reads each time it needs a token. When less than ten minutes
-of the token remain, the daemon fetches a new one and renames it over the old
-file, and it masks the new value as it does the first. It removes the file when
-the run ends, and at its next start removes any file it was not running to
-remove. `GH_TOKEN` keeps the token the run started with, so a plain `gh` call
-outside flight-rules may lose access after an hour.
+`<mailbox root>/.tasks/<task id>-<random hex>/github-token`, readable by the
+bench's account alone, and gives only that run's runner the path, as
+`FLIGHT_RULES_GITHUB_APP_TOKEN_FILE`, which flight-rules reads each time it
+needs a token. When less than ten minutes of the token remain, the daemon
+fetches a new one and renames it over the old file, and it masks the new value
+as it does the first. It removes the file and its folder when the run ends, and
+at its next start removes any it was not running to remove. `GH_TOKEN` keeps the
+token the run started with, so a plain `gh` call outside flight-rules may lose
+access after an hour.
+
+The `.tasks` folder cannot be listed, which keeps a run from coming across another
+run's token. This is not full isolation: every run on a bench runs under
+the same OS account, which could change the folder's mode back.
 
 The run turns on the agent's plugins and turns off every other plugin the bench
 has on, keeping `dash-heartbeats@dash` so Dash can follow it.

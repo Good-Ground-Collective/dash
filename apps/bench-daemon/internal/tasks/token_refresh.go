@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"slices"
 	"sync"
@@ -49,19 +50,20 @@ type tokenKeeper struct {
 	released sync.Once
 }
 
-// keepGitHubToken writes the run's GitHub token to the task's token file, and
-// names that file in the agent's environment.
+// keepGitHubToken writes the run's GitHub token to a token file of the run's
+// own, and names that file in the agent's environment. The path goes nowhere
+// else.
 func (s *Supervisor) keepGitHubToken(task standards.TaskAssignedV1Payload, stateDir string, agent *agentRun) (*tokenKeeper, error) {
 	if agent == nil || agent.credentials.GitHub == nil {
 		return nil, nil
 	}
-	file, err := newTokenFile(stateDir, task.TaskID)
+	file, err := newTokenFile(stateDir, task.TaskID, rand.Reader)
 	if err != nil {
 		return nil, err
 	}
 	github := agent.credentials.GitHub
 	if err := file.Write(github.Token); err != nil {
-		return nil, err
+		return nil, errors.Join(err, file.Remove())
 	}
 
 	agent.tokenPath = file.Path()
@@ -86,9 +88,8 @@ func (k *tokenKeeper) start(ctx context.Context) {
 	k.finished.Go(func() { k.keep(ctx) })
 }
 
-// release stops the refreshing, waits for it and removes the token file. Only
-// the first call does anything, so a later one cannot remove the file of the
-// task's next run.
+// release stops the refreshing, waits for it and removes the run's token file
+// and folder. Only the first call does anything.
 func (k *tokenKeeper) release() {
 	if k == nil {
 		return

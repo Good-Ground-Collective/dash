@@ -3,8 +3,10 @@ package tasks_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -33,8 +35,55 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
+// tokenPath is the token file the task's runner was told of, which only the
+// runner knows. It fails the test unless the path is in a run folder of the task.
 func (b *bench) tokenPath(taskID string) string {
-	return filepath.Join(b.agentic, ".tasks", taskID, "github-token")
+	b.t.Helper()
+
+	env, _ := b.runnerFiles(taskID)
+	path := env["FLIGHT_RULES_GITHUB_APP_TOKEN_FILE"]
+	folder := filepath.Dir(path)
+	name := regexp.MustCompile("^" + regexp.QuoteMeta(taskID) + "-[0-9a-f]{16,}$")
+	if filepath.Base(path) != "github-token" || filepath.Dir(folder) != filepath.Join(b.agentic, ".tasks") ||
+		!name.MatchString(filepath.Base(folder)) {
+		b.t.Fatalf("FLIGHT_RULES_GITHUB_APP_TOKEN_FILE = %q, want the github-token of a run folder of %s", path, taskID)
+	}
+	return path
+}
+
+// runFolders lists the run folders in the task state folder, which it opens up
+// for as long as the listing takes.
+func (b *bench) runFolders() []os.DirEntry {
+	b.t.Helper()
+
+	state := filepath.Join(b.agentic, ".tasks")
+	info, err := os.Stat(state)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o300 {
+		b.t.Errorf("mode of the task state folder = %v, want 0300", got)
+	}
+	if err := os.Chmod(state, 0o700); err != nil {
+		b.t.Fatal(err)
+	}
+	entries, err := os.ReadDir(state)
+	if err := errors.Join(err, os.Chmod(state, 0o300)); err != nil {
+		b.t.Fatal(err)
+	}
+	return entries
+}
+
+func (b *bench) wantUnlistableState() {
+	b.t.Helper()
+
+	if os.Geteuid() == 0 {
+		return
+	}
+	entries, err := os.ReadDir(filepath.Join(b.agentic, ".tasks"))
+	if !errors.Is(err, fs.ErrPermission) {
+		b.t.Errorf("ReadDir of the task state folder = %v, %v; want a permission error", entries, err)
+	}
 }
 
 func (b *bench) token(taskID string) string {
@@ -73,10 +122,6 @@ func TestSupervisorRefreshesTheTokenFileBeforeTheTokenExpires(t *testing.T) {
 	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, credentials)
 	b.start()
 
-	env, _ := b.runnerFiles(taskID)
-	if got := env["FLIGHT_RULES_GITHUB_APP_TOKEN_FILE"]; got != b.tokenPath(taskID) {
-		t.Fatalf("FLIGHT_RULES_GITHUB_APP_TOKEN_FILE = %q, want %q", got, b.tokenPath(taskID))
-	}
 	info, err := os.Stat(b.tokenPath(taskID))
 	if err != nil {
 		t.Fatal(err)
@@ -327,9 +372,10 @@ func TestSupervisorRemovesTheTokenFileOnEveryEnding(t *testing.T) {
 
 			tc.end(b, taskID, stop)
 
-			if _, err := os.Stat(b.tokenPath(taskID)); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("stat of the token file after the run ended = %v, want it gone", err)
+			if left := b.runFolders(); len(left) != 0 {
+				t.Errorf("run folders after the run ended = %v, want none", left)
 			}
+			b.wantUnlistableState()
 		})
 	}
 }
@@ -340,19 +386,54 @@ func (missingRunner) Command(context.Context) (string, string, error) {
 	return "/nonexistent/node", "runner", nil
 }
 
+func TestSupervisorKeepsRunsAtOnceApart(t *testing.T) {
+	b, clock, credentials := newRefreshBench(t, "wait-for-cancel", 15*time.Minute)
+	first := b.server.QueueAgentTask("Review it", "research", testAgentID, credentials)
+	second := b.server.QueueAgentTask("Review that", "research", testAgentID, credentials)
+	b.start()
+	firstPath, secondPath := b.tokenPath(first), b.tokenPath(second)
+	b.wantUnlistableState()
+
+	b.server.RequestTaskCancel(first)
+	waitFor(t, "the first run's folder to be removed", func() bool {
+		_, err := os.Stat(filepath.Dir(firstPath))
+		return errors.Is(err, fs.ErrNotExist)
+	})
+	b.server.RotateRunCredentials(second, nextCredentials(clock.read().Add(time.Hour)))
+	clock.advance(6 * time.Minute)
+
+	waitFor(t, "the second run's new token", func() bool {
+		raw, err := os.ReadFile(secondPath)
+		return err == nil && string(raw) == nextGitHubToken
+	})
+	b.wantUnlistableState()
+}
+
 func TestSupervisorRemovesTokenFilesAnEarlierRunLeft(t *testing.T) {
 	b := newBench(t, "done")
-	left := b.tokenPath("task-left")
-	if err := os.MkdirAll(filepath.Dir(left), 0o700); err != nil {
-		t.Fatal(err)
+	state := filepath.Join(b.agentic, ".tasks")
+	var left []string
+	for _, name := range []string{"task-old-layout", "task-left-0123456789abcdef0123456789abcdef"} {
+		path := filepath.Join(state, name, "github-token")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(fakeGitHubToken), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		left = append(left, path)
 	}
-	if err := os.WriteFile(left, []byte(fakeGitHubToken), 0o600); err != nil {
+	if err := os.Chmod(state, 0o300); err != nil {
 		t.Fatal(err)
 	}
 	b.start()
 
-	waitFor(t, "the leftover token file to be removed", func() bool {
-		_, err := os.Stat(left)
-		return errors.Is(err, os.ErrNotExist)
+	waitFor(t, "the leftover token files to be removed", func() bool {
+		for _, path := range left {
+			if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+				return false
+			}
+		}
+		return true
 	})
 }

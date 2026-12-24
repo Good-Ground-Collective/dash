@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -49,6 +51,11 @@ func TestServeKeepsAnAgentRunsCredentialsOutOfWhatItForwards(t *testing.T) {
 	const claude, github = "fake-claude-token-value", "fake-github-token-value"
 	s := serveBench(t, dashtest.Options{})
 	s.daemon.MailboxRoot = t.TempDir()
+	t.Cleanup(func() {
+		if err := os.Chmod(filepath.Join(s.daemon.MailboxRoot, ".tasks"), 0o700); err != nil {
+			t.Errorf("restore the task state folder: %v", err)
+		}
+	})
 	supervisor, _ := newTaskBench(t, leakingScript)
 	supervisor.Env = mailboxEnvironment{agentic: s.daemon.MailboxRoot, state: s.state.Root}
 	supervisor.Plugins = noPlugins{}
