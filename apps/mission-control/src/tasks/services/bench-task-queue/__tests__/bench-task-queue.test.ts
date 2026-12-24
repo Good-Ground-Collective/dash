@@ -1,6 +1,7 @@
 import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BenchOfferCases } from '#src/tasks/__tests__/support/cases/bench-slots/bench-offer-cases.ts';
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
@@ -94,6 +95,8 @@ describe('LeasedBenchTaskQueue offers', () => {
     ]);
   });
 });
+
+BenchOfferCases.define(() => services);
 
 describe('LeasedBenchTaskQueue leases', () => {
   it('renews under the claim and refuses a stale or foreign claim', async () => {

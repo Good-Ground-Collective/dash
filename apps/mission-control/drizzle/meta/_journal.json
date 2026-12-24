@@ -736,6 +736,13 @@
       "when": 1798003090584,
       "tag": "0105_claude_token_value_replaced",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798083316107,
+      "tag": "0106_task_slot_weight",
+      "breakpoints": true
     }
   ]
 }

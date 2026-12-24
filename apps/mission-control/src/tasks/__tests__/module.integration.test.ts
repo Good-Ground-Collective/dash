@@ -99,6 +99,7 @@ describe('the bench offers route for chats', () => {
     });
     expect(resumable.body).toMatchObject({
       held: [],
+      capacity: 2,
       chats: [{ taskId: task.id, state: 'resumable' }],
     });
     expect(cancelled.body).toMatchObject({ chats: [] });

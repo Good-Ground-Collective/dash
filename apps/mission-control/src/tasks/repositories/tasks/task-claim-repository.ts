@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
@@ -17,6 +17,10 @@ import type {
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { heldTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
+import {
+  type BenchSlotRepository,
+  DrizzleBenchSlotRepository,
+} from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
@@ -30,7 +34,15 @@ const drizzleTaskClaimRepositoryPropsSchema = z.object({
  * The calls a bench makes about a task it holds: taking it, keeping its lease, reporting progress and ending it. Every call after the claim is fenced by the claim id, so a bench whose claim lapsed and was replaced cannot change the task.
  */
 export interface TaskClaimRepository {
-  /** Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from `now`. Refuses with `bench_full` when the bench already holds two tasks, and with `unavailable` when the task is not queued for that bench or another claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when `agents` is `false`. A `resumable` chat holds no slot. An agent task also gets the Claude token for this run, chosen again on every claim, and is refused with `no_claude_token`, still queued, when its agent has none usable. */
+  /**
+   * Hands the `queued` task to its own bench under a new claim id and a lease of two minutes from
+   * `now`. Refuses with `bench_full` when the task's weight on top of the held tasks' exceeds the
+   * bench's slots, and with `unavailable` when the task is not queued for that bench or another
+   * claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when
+   * `agents` is `false`. A `resumable` chat holds no slot. An agent task also gets the Claude token
+   * for this run, chosen again on every claim, and is refused with `no_claude_token`, still queued,
+   * when its agent has none usable.
+   */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
   renew(props: {
@@ -52,10 +64,13 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
 
   private readonly claudeTokens: Pick<ClaudeTokenSelection, 'choose'>;
 
+  private readonly slots: BenchSlotRepository;
+
   constructor(props: z.input<typeof drizzleTaskClaimRepositoryPropsSchema>) {
     const parsed = drizzleTaskClaimRepositoryPropsSchema.parse(props);
     this.database = parsed.database;
     this.claudeTokens = parsed.claudeTokens;
+    this.slots = new DrizzleBenchSlotRepository({ database: this.database });
   }
 
   async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
@@ -70,7 +85,10 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       }
 
       const [candidate] = await transaction
-        .select({ agentId: taskTable.agentProfileId })
+        .select({
+          agentId: taskTable.agentProfileId,
+          slotWeight: taskTable.slotWeight,
+        })
         .from(taskTable)
         .where(
           and(
@@ -85,11 +103,18 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         return { kind: 'unavailable' };
       }
 
-      if (await this.isFull(transaction, props.benchId)) {
+      const { capacity, used } = await this.slots.usage(
+        props.benchId,
+        transaction,
+      );
+      if (used + candidate.slotWeight > capacity) {
         return { kind: 'bench_full' };
       }
 
-      return this.startRun(transaction, { ...props, ...candidate });
+      return this.startRun(transaction, {
+        ...props,
+        agentId: candidate.agentId,
+      });
     });
   }
 
@@ -197,22 +222,6 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         transitioned: true,
       };
     });
-  }
-
-  private async isFull(
-    transaction: Transaction,
-    benchId: string,
-  ): Promise<boolean> {
-    const [held] = await transaction
-      .select({ total: count() })
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.serviceProfileId, benchId),
-          inArray(taskTable.state, heldTaskStates),
-        ),
-      );
-    return (held?.total ?? 0) >= taskLimits.maxRunningPerBench;
   }
 
   /** Puts the locked task under a new claim, with a token chosen for it when it runs as an agent. */

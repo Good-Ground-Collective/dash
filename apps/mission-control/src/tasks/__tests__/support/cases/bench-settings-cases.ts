@@ -49,7 +49,7 @@ export class BenchSettingsCases {
         await world().benchSettings.get(taskIds.ada, taskIds.spareBench),
       ).toEqual(defaults);
       expect(await world().benchSettings.list(taskIds.ada)).toEqual(
-        new Map([[taskIds.deskBench, later]]),
+        new Map([[taskIds.deskBench, { ...later, maxSlots: null }]]),
       );
     });
   }

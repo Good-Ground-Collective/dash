@@ -41,6 +41,7 @@ export class TaskRows {
       lastProgressAt: row.lastProgressAt,
       lastSeq: row.lastSeq,
       queuedAt: row.queuedAt,
+      slotWeight: row.slotWeight,
     };
   }
 }

@@ -8,7 +8,9 @@ export interface TaskLeaseGrant {
 
 /** What a bench is offered: its queued tasks it has room for, the tasks it holds, and the chats that are still open. */
 export interface TaskOffers {
-  /** The bench's queued tasks, oldest first, as many as it has free slots for. */
+  /** The bench's slots. */
+  capacity: number;
+  /** The bench's queued tasks, oldest first, weighing together no more than its free slots. */
   offers: { taskId: string; queuedAt: Date }[];
   /** The tasks the bench claimed and has not ended, with the claim each is held under. */
   held: { taskId: string; claimId: string }[];

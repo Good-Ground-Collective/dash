@@ -15,15 +15,16 @@ import type {
   TaskFinishProps,
   TaskFinishResult,
   TaskLeaseResult,
+  TaskOfferOptions,
   TaskSweepFailureProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
-import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { InMemoryTaskLimits } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-limits.ts';
 import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
+import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 
@@ -35,6 +36,7 @@ const inMemoryTasksPropsSchema = z.object({
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
   claudeTokens: z.custom<Pick<TaskClaudeTokens, 'choose'>>(),
+  benchSlots: z.custom<BenchSlotRepository>(),
 });
 
 /** Tasks held in memory, with the same rules as the Postgres repository. */
@@ -44,6 +46,7 @@ export class InMemoryTasks implements TaskRepository {
   private readonly benchOwners: Map<string, string>;
   private readonly limits: InMemoryTaskLimits;
   private readonly claudeTokens: Pick<TaskClaudeTokens, 'choose'>;
+  private readonly benchSlots: BenchSlotRepository;
 
   constructor(props: z.input<typeof inMemoryTasksPropsSchema>) {
     const parsed = inMemoryTasksPropsSchema.parse(props);
@@ -51,6 +54,7 @@ export class InMemoryTasks implements TaskRepository {
     this.threads = parsed.threads;
     this.benchOwners = parsed.benchOwners;
     this.claudeTokens = parsed.claudeTokens;
+    this.benchSlots = parsed.benchSlots;
     this.limits = new InMemoryTaskLimits({
       stored: this.stored,
       benchSettings: parsed.benchSettings,
@@ -70,6 +74,7 @@ export class InMemoryTasks implements TaskRepository {
 
     const created: Task = {
       ...structuredClone(task),
+      slotWeight: task.slotWeight ?? 1,
       id: randomUUID(),
       state: 'queued',
       claudeTokenId: null,
@@ -136,7 +141,7 @@ export class InMemoryTasks implements TaskRepository {
   async offers(
     benchId: string,
     limit: number,
-    options: { chat?: boolean; agents?: boolean } = {},
+    options: TaskOfferOptions = {},
   ): Promise<Task[]> {
     return this.select(
       (task) => TaskLeases.isClaimableBy(task, { benchId, ...options }),
@@ -156,9 +161,8 @@ export class InMemoryTasks implements TaskRepository {
     if (found === undefined || !TaskLeases.isClaimableBy(found, props)) {
       return { kind: 'unavailable' };
     }
-    if (
-      (await this.held(props.benchId)).length >= taskLimits.maxRunningPerBench
-    ) {
+    const { capacity, used } = await this.benchSlots.usage(props.benchId);
+    if (used + found.slotWeight > capacity) {
       return { kind: 'bench_full' };
     }
     const claudeTokenId =

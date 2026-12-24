@@ -6,6 +6,7 @@ const defaultLimits = {
   taskTimeLimitMinutes: 30,
   chatSilenceLimitMinutes: 60,
   chatIdleTimeoutMinutes: 15,
+  maxSlots: 2,
 };
 const unreadyReason = "This bench's daemon does not run tasks yet";
 
@@ -85,6 +86,7 @@ describe('/api/tasks/settings bench limits', () => {
       taskTimeLimitMinutes: 90,
       chatSilenceLimitMinutes: 480,
       chatIdleTimeoutMinutes: 1,
+      maxSlots: 32,
     };
 
     const saved = await harness.request({
@@ -112,6 +114,28 @@ describe('/api/tasks/settings bench limits', () => {
   });
 });
 
+describe('/api/tasks/settings bench slots', () => {
+  it('keeps the slots a save leaves out, and returns them to two with null', async () => {
+    const { maxSlots: _slots, ...limits } = defaultLimits;
+    const save = (change: { maxSlots?: number | null }) =>
+      harness.request({
+        method: 'PUT',
+        url: '/api/tasks/settings',
+        payload: {
+          defaultBenchId: null,
+          benches: [{ benchId: deskId, ...limits, ...change }],
+        },
+      });
+
+    await save({ maxSlots: 6 });
+    const kept = await save({});
+    const cleared = await save({ maxSlots: null });
+
+    expect(kept.body).toMatchObject({ benches: [{ maxSlots: 6 }] });
+    expect(cleared.body).toMatchObject({ benches: [{ maxSlots: 2 }] });
+  });
+});
+
 describe('/api/tasks/settings refused limits', () => {
   it.each([
     ['a task limit under five minutes', { taskTimeLimitMinutes: 4 }],
@@ -120,6 +144,8 @@ describe('/api/tasks/settings refused limits', () => {
     ['a silence limit over 480 minutes', { chatSilenceLimitMinutes: 481 }],
     ['an idle timeout of zero', { chatIdleTimeoutMinutes: 0 }],
     ['an idle timeout over 120 minutes', { chatIdleTimeoutMinutes: 121 }],
+    ['no slots', { maxSlots: 0 }],
+    ['over 32 slots', { maxSlots: 33 }],
   ])('refuses %s and saves nothing', async (_name, change) => {
     const refused = await harness.request({
       method: 'PUT',
@@ -196,6 +222,7 @@ describe('GET /api/tasks/benches', () => {
           ready: false,
           reason: 'Node is missing',
           chat: false,
+          slots: { capacity: 2, used: 0 },
         },
         {
           benchId: bare,
@@ -205,6 +232,7 @@ describe('GET /api/tasks/benches', () => {
           ready: false,
           reason: unreadyReason,
           chat: false,
+          slots: { capacity: 2, used: 0 },
         },
       ]),
     });
@@ -239,6 +267,35 @@ describe('GET /api/tasks/benches readiness', () => {
 
     expect(answer.body).toMatchObject({
       benches: [{ ready: true, reason: null }],
+    });
+  });
+});
+
+describe('GET /api/tasks/benches slots', () => {
+  it('reads the chosen slots and the weight the bench holds', async () => {
+    await harness.world.benchSettings.put(harness.ownerId(), deskId, {
+      taskTimeLimitMinutes: 30,
+      chatSilenceLimitMinutes: 60,
+      chatIdleTimeoutMinutes: 15,
+      maxSlots: 5,
+    });
+    const { taskId } = await harness.startedTask({
+      question: 'Which queue suits a long run?',
+      benchId: deskId,
+    });
+    await harness.world.tasks.claim({
+      benchId: deskId,
+      taskId,
+      now: new Date(),
+    });
+
+    const answer = await harness.request({
+      method: 'GET',
+      url: '/api/tasks/benches',
+    });
+
+    expect(answer.body).toMatchObject({
+      benches: [{ slots: { capacity: 5, used: 1 } }],
     });
   });
 });
