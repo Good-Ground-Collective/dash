@@ -24,8 +24,10 @@ const storedObjectiveDependencyCyclesPropsSchema = z.object({
 
 /**
  * Cycles among an objective's stored tickets. An initiative wins over an epic, and an objective
- * several connections hold is taken from the first by account. A blocker that is closed or
- * outside the objective takes no part.
+ * several connections hold is taken from the first by account. Only edges between the objective's
+ * own open tickets count: a blocker that is closed or outside the objective takes no part, so a
+ * cycle that leaves the objective (for an epic, one through another epic's ticket) is
+ * deliberately not reported.
  */
 export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycles {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;

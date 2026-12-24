@@ -126,7 +126,7 @@ export const githubTicketDetailSchema = z.object({
       ),
     )
     .describe(
-      'The ids of the issues that block the ticket. One the installation can’t read is left out.',
+      'The ids of the issues that block the ticket; GitHub reads at most the first 20 blockers. One the installation can’t read is left out.',
     ),
 });
 

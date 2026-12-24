@@ -111,7 +111,7 @@ export const ticketSchema = trackedItemSchema.extend({
     .array(z.string().min(1))
     .default([])
     .describe(
-      'External IDs of the items that block the ticket. Empty when there are none, or the provider doesn’t read them.',
+      'External IDs of the items that block the ticket; GitHub reads at most the first 20 blockers. Empty when there are none, or the provider doesn’t read them.',
     ),
 });
 

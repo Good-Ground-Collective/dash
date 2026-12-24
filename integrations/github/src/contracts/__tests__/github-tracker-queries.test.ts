@@ -64,8 +64,8 @@ describe('githubTrackerQueries cost', () => {
         variables: { ids },
       }),
     ).toBe(6);
-    expect(githubTrackerQueries.ticketDetails).toContain(
-      'blockedBy(first: 20) { nodes { id } }',
+    expect(githubTrackerQueries.ticketDetails).toMatch(
+      /blockedBy\(first:\s*20\)\s*\{\s*nodes\s*\{\s*id\s*\}\s*\}/,
     );
   });
 
