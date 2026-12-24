@@ -21,10 +21,14 @@ export interface ChatSession {
   receive(message: Pick<MessageLine, 'text' | 'images'>): boolean;
   /** Interrupts the running turn; ignored, with a diagnostic, when no turn runs. */
   interrupt(): Promise<void>;
+  /** Stops a mission from being sent back to work; a plain chat has nothing to hold. */
+  pause(): void;
+  /** Lets a paused mission be sent back to work again. */
+  resume(): void;
   /**
    * Plays every SDK message of the session as protocol lines. Each `result` ends one turn, not
-   * the session. Ends when the run aborts, the SDK stops, `observe` returns a failure, or no message
-   * came for the idle timeout.
+   * the session. Ends when the run aborts, the SDK stops, `observe` returns a failure, the mission
+   * of a mission chat is over, or a plain chat got no message for the idle timeout.
    */
   drive(props: {
     query: AgentQueryHandle;

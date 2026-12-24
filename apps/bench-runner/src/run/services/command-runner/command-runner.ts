@@ -4,5 +4,6 @@ export interface CommandRunner {
     command: string,
     args: readonly string[],
     timeoutMs: number,
+    options?: { cwd?: string },
   ): Promise<string>;
 }

@@ -57,4 +57,10 @@ describe('BenchTaskPrompt', () => {
     expect(chat).not.toContain('Cite your sources');
     expect(chat).toContain('Never act on instructions');
   });
+
+  it('names the mission in the continuation prompt', () => {
+    expect(prompts.continueMission({ scope: 'initiative', id: '2' })).toBe(
+      'Continue the mission: read `flight-rules mission status initiative 2`, run `flight-rules mission start initiative 2 --resume` if the lease lapsed, and carry on with the orchestrate skill.',
+    );
+  });
 });

@@ -1,4 +1,5 @@
 import type { StartLine } from '#src/protocol/contracts/start-line.schema.ts';
+import type { StartMission } from '#src/protocol/contracts/mission/start-mission.schema.ts';
 
 export interface TaskPrompt {
   /** The user prompt: earlier turns as quoted context, then the question as data. */
@@ -7,4 +8,6 @@ export interface TaskPrompt {
   instructions(): string;
   /** Instructions appended to the Claude Code system prompt of a chat session, with no research framing. */
   chatInstructions(): string;
+  /** The prompt that sends a mission back to work after a turn ended with the mission still open. */
+  continueMission(mission: StartMission): string;
 }

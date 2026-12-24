@@ -9,6 +9,18 @@ export interface FailedWork {
   failureCode: string;
 }
 
+/**
+ * What one runner life of a chat session leaves to report. `costUsd` is the session-cumulative
+ * `total_cost_usd` of the last SDK result of this life, unchanged, and `numTurns` the sum of every
+ * result's own `num_turns` in this life. It carries neither when no turn ended. The daemon takes
+ * the latest life's `costUsd` and sums `numTurns` across lives.
+ */
+export interface ChatLife {
+  sessionId: string | undefined;
+  costUsd?: number | undefined;
+  numTurns?: number | undefined;
+}
+
 /** How the version check, the query and the publishing of the answer ended, before it is turned into a `result` line. */
 export type WorkOutcome =
   | {
@@ -17,20 +29,8 @@ export type WorkOutcome =
       artifact: ArtifactLine | null;
     }
   | FailedWork
-  | { kind: 'aborted'; reason: AbortReason };
+  | { kind: 'aborted'; reason: AbortReason }
+  | ({ kind: 'mission-ended' } & ChatLife);
 
-/**
- * How a chat session ended: like a task, or by closing its input after the idle timeout. An idle
- * end carries `costUsd`, the session-cumulative `total_cost_usd` of the last SDK result of this
- * runner life, unchanged, and `numTurns`, the sum of every result's own `num_turns` in this life.
- * It carries neither when no turn ended. The daemon takes the latest life's `costUsd` and sums
- * `numTurns` across lives.
- */
-export type SessionEnd =
-  | WorkOutcome
-  | {
-      kind: 'idle';
-      sessionId: string | undefined;
-      costUsd?: number | undefined;
-      numTurns?: number | undefined;
-    };
+/** How a chat session ended: like a task, or by closing its input after the idle timeout. */
+export type SessionEnd = WorkOutcome | ({ kind: 'idle' } & ChatLife);

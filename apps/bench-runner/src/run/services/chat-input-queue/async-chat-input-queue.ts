@@ -1,4 +1,7 @@
-import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk/core';
+import type {
+  SDKMessageOrigin,
+  SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk/core';
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
@@ -8,11 +11,14 @@ export class AsyncChatInputQueue implements ChatInputQueue {
   private waiting: (() => void) | null = null;
   private closed = false;
 
-  push(message: Pick<MessageLine, 'text' | 'images'>): boolean {
+  push(
+    message: Pick<MessageLine, 'text' | 'images'>,
+    origin: SDKMessageOrigin = { kind: 'human' },
+  ): boolean {
     if (this.closed) {
       return false;
     }
-    this.pending.push(this.userMessage(message));
+    this.pending.push(this.userMessage(message, origin));
     this.wake();
     return true;
   }
@@ -49,6 +55,7 @@ export class AsyncChatInputQueue implements ChatInputQueue {
 
   private userMessage(
     message: Pick<MessageLine, 'text' | 'images'>,
+    origin: SDKMessageOrigin,
   ): SDKUserMessage {
     const text =
       message.text === ''
@@ -66,7 +73,7 @@ export class AsyncChatInputQueue implements ChatInputQueue {
       type: 'user',
       message: { role: 'user', content: [...text, ...images] },
       parent_tool_use_id: null,
-      origin: { kind: 'human' },
+      origin,
     };
   }
 }

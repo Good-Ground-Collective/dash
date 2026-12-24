@@ -16,8 +16,11 @@ import type {
 } from '#src/run/definitions/work-outcome/work-outcome.ts';
 import { ClaudeVersionTooOldError } from '#src/run/errors.ts';
 import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
+import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 import { AgentChatSession } from '#src/run/services/chat-session/agent-chat-session.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
+import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/flight-rules-mission-keeper.ts';
+import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
 import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
@@ -117,16 +120,38 @@ export class AgentTaskRun implements TaskRun {
   }
 
   private chatSession(start: StartLine): ChatSession {
+    const queue = new AsyncChatInputQueue();
     return new AgentChatSession({
       writer: this.props.writer,
       translator: this.props.chatTranslator,
-      queue: new AsyncChatInputQueue(),
+      queue,
+      mission: this.missionKeeper(start, queue),
       deltaIntervalMs: runnerConfig.textDeltaIntervalMs,
       idleTimeoutMs: start.idleTimeoutMs ?? runnerConfig.defaultIdleTimeoutMs,
       first:
         start.resumeSessionId === undefined
           ? { text: start.question, images: [] }
           : null,
+    });
+  }
+
+  private missionKeeper(
+    start: StartLine,
+    queue: ChatInputQueue,
+  ): MissionKeeper | null {
+    if (start.mission === undefined) {
+      return null;
+    }
+    return new FlightRulesMissionKeeper({
+      mission: start.mission,
+      cwd: start.cwd,
+      commands: this.props.commands,
+      queue,
+      prompts: this.props.taskPrompt,
+      writer: this.props.writer,
+      statusTimeoutMs: runnerConfig.missionStatusTimeoutMs,
+      minDelayMs: runnerConfig.missionBackoffMinMs,
+      maxDelayMs: runnerConfig.missionBackoffMaxMs,
     });
   }
 
