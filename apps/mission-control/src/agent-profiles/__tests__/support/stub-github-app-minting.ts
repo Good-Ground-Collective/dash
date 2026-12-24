@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import type {
   AgentGithubAppCredentials,
   GithubAppCheck,
+  GithubAppInstallationGrant,
   GithubAppMinter,
   GithubAppMinting,
 } from '#src/agent-profiles/contracts/github-app-minting.ts';
@@ -15,6 +16,12 @@ export class StubGithubAppMinting implements GithubAppMinting {
   check: GithubAppCheck | null = null;
   /** Rejects every check and mint with this while set. */
   failure: Error | null = null;
+  /** What every installation grants. Null says it is gone. */
+  grant: GithubAppInstallationGrant | null = {
+    suspended: false,
+    permissions: { contents: 'write', pullRequests: 'write' },
+    repositories: ['example/widgets'],
+  };
   /** When the tokens minted from now on expire. */
   expiresAt = '2030-01-01T01:00:00Z';
   private minted = 0;
@@ -42,6 +49,13 @@ export class StubGithubAppMinting implements GithubAppMinting {
         return kept;
       },
     };
+  }
+
+  async grantOf(): Promise<GithubAppInstallationGrant | null> {
+    if (this.failure !== null) {
+      throw this.failure;
+    }
+    return this.grant;
   }
 
   /** A throwaway PKCS#1 RSA key. */

@@ -73,7 +73,7 @@ describe('StoredObjectiveDependencyCycles', () => {
     ]);
   });
 
-  it('finds a cycle across two epics for their initiative, but for neither epic', async () => {
+  it('finds a cycle across two epics for their initiative and for each of the epics', async () => {
     const cycles = await StoredObjective.cyclesOf([
       StoredObjective.ticket('T1', 'E1', ['T4']),
       StoredObjective.ticket('T4', 'E3', ['T1']),
@@ -82,8 +82,22 @@ describe('StoredObjectiveDependencyCycles', () => {
     expect(await cycles.find({ userId: adaId, id: 'PVT_launch' })).toEqual([
       ['T1', 'T4'],
     ]);
+    expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([
+      ['T1', 'T4'],
+    ]);
+    expect(await cycles.find({ userId: adaId, id: 'E3' })).toEqual([
+      ['T1', 'T4'],
+    ]);
+  });
+
+  it('leaves out a cycle that holds none of the epic’s tickets', async () => {
+    const cycles = await StoredObjective.cyclesOf([
+      StoredObjective.ticket('T1', 'E1', ['T4']),
+      StoredObjective.ticket('T4', 'E3', ['T5']),
+      StoredObjective.ticket('T5', 'E3', ['T4']),
+    ]);
+
     expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([]);
-    expect(await cycles.find({ userId: adaId, id: 'E3' })).toEqual([]);
   });
 
   it('leaves a closed ticket out of cycles', async () => {

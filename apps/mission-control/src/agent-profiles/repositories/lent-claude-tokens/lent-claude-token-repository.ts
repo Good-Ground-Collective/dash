@@ -16,6 +16,7 @@ const lentColumns = {
   agentProfileId: claudeTokenLoanTable.agentProfileId,
   pinned: claudeTokenLoanTable.pinned,
   id: claudeTokenTable.id,
+  label: claudeTokenTable.label,
   sealedToken: claudeTokenTable.sealedToken,
   brokenAt: claudeTokenTable.brokenAt,
   fiveHourUtilization: claudeTokenTable.fiveHourUtilization,
@@ -29,6 +30,7 @@ const lentColumns = {
 export type LentClaudeToken = Pick<
   typeof claudeTokenTable.$inferSelect,
   | 'id'
+  | 'label'
   | 'sealedToken'
   | 'brokenAt'
   | 'fiveHourUtilization'

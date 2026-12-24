@@ -1,10 +1,12 @@
 import {
   InMemoryIntegrationRegistry,
+  InstallationNotFoundError,
   type IntegrationRegistry,
 } from '@dash/integrations-core';
 import {
   type GithubAppConfig,
   GithubAppTokenMinter,
+  GithubInstallations,
   GithubIntegration,
 } from '@dash/integrations-github';
 import { JiraIntegration } from '@dash/integrations-jira';
@@ -13,6 +15,7 @@ import { request as octokitRequest } from '@octokit/request';
 import type {
   AgentGithubAppCredentials,
   GithubAppCheck,
+  GithubAppInstallationGrant,
   GithubAppMinter,
   GithubAppMinting,
 } from '#src/agent-profiles/contracts/github-app-minting.ts';
@@ -22,6 +25,12 @@ class OctokitGithubAppMinting implements GithubAppMinting {
   private readonly request = octokitRequest.defaults({
     headers: { 'user-agent': 'dash-mission-control' },
   });
+
+  /** One per installation, since each keeps the installation token it mints until it expires. */
+  private readonly installations = new Map<
+    string,
+    { privateKey: string; installations: GithubInstallations }
+  >();
 
   async verify(app: AgentGithubAppCredentials): Promise<GithubAppCheck> {
     const verdict = await this.tokenMinter(app).verify(app);
@@ -40,6 +49,58 @@ class OctokitGithubAppMinting implements GithubAppMinting {
     return { mint: () => minter.mint(app) };
   }
 
+  async grantOf(
+    app: AgentGithubAppCredentials,
+  ): Promise<GithubAppInstallationGrant | null> {
+    const installations = this.installationsFor(app);
+    try {
+      const { permissions, suspendedAt } = await installations.readAsApp(app);
+
+      const suspended = suspendedAt !== null;
+      const repositories = suspended
+        ? []
+        : await installations.listRepositories(app);
+
+      return {
+        suspended,
+        permissions: {
+          contents: OctokitGithubAppMinting.access(permissions.contents),
+          pullRequests: OctokitGithubAppMinting.access(
+            permissions.pullRequests,
+          ),
+        },
+        repositories: repositories.map(({ fullName }) => fullName),
+      };
+    } catch (error) {
+      this.installations.delete(OctokitGithubAppMinting.installationKey(app));
+      if (error instanceof InstallationNotFoundError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /** The one kept for these credentials, or a new one when any of them changed. */
+  private installationsFor(
+    app: AgentGithubAppCredentials,
+  ): GithubInstallations {
+    const key = OctokitGithubAppMinting.installationKey(app);
+    const kept = this.installations.get(key);
+    if (kept?.privateKey === app.privateKey) {
+      return kept.installations;
+    }
+
+    const installations = new GithubInstallations({
+      ...app,
+      request: this.request,
+    });
+    this.installations.set(key, {
+      privateKey: app.privateKey,
+      installations,
+    });
+    return installations;
+  }
+
   private tokenMinter(app: AgentGithubAppCredentials): GithubAppTokenMinter {
     return new GithubAppTokenMinter({
       appId: app.appId,
@@ -47,6 +108,20 @@ class OctokitGithubAppMinting implements GithubAppMinting {
       privateKey: app.privateKey,
       request: this.request,
     });
+  }
+
+  private static installationKey(app: AgentGithubAppCredentials): string {
+    return `${app.appId}:${app.installationId}`;
+  }
+
+  /** GitHub's `admin` level includes writing. */
+  private static access(
+    level: 'read' | 'write' | 'admin' | undefined,
+  ): 'read' | 'write' | null {
+    if (level === undefined) {
+      return null;
+    }
+    return level === 'read' ? 'read' : 'write';
   }
 }
 
