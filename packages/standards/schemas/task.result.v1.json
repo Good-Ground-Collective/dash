@@ -64,7 +64,8 @@
                 "artifact_refused",
                 "daemon_restarted",
                 "unknown_kind",
-                "claude_auth_failed"
+                "claude_auth_failed",
+                "credentials_unavailable"
               ],
               "maxLength": 64,
               "minLength": 1,

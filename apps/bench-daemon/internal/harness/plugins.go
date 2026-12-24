@@ -1,10 +1,13 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -86,23 +89,58 @@ func (p *PluginReader) currentPlugins(ctx context.Context) []standards.BenchInfo
 type listedPlugin struct {
 	ID      string `json:"id"`
 	Version string `json:"version"`
+	Enabled bool   `json:"enabled"`
 }
 
-func (p *PluginReader) installedPlugins(ctx context.Context) ([]standards.BenchInfoV1PayloadPluginsElem, bool) {
-	timeout := p.Timeout
-	if timeout == 0 {
-		timeout = listTimeout
+// PluginLister reads which plugins Claude Code has turned on.
+type PluginLister struct {
+	// Runner runs the claude program.
+	Runner ExecRunner
+
+	// Timeout bounds the claude command. Zero means twenty seconds.
+	Timeout time.Duration
+}
+
+// Enabled answers the ids of the plugins the claude at claudePath has turned on
+// for work in dir, whose project settings turn on plugins of their own. toolDirs
+// go first on the PATH it runs with.
+func (l PluginLister) Enabled(ctx context.Context, claudePath, dir string, toolDirs []string) ([]string, error) {
+	runner := l.Runner.WithDirs(toolDirs...)
+	runner.Dir = dir
+	listed, err := listPlugins(ctx, runner, claudePath, l.Timeout)
+	if err != nil {
+		return nil, err
 	}
-	running, cancel := context.WithTimeout(ctx, timeout)
+
+	var enabled []string
+	for _, plugin := range listed {
+		if plugin.Enabled {
+			enabled = append(enabled, plugin.ID)
+		}
+	}
+	slices.Sort(enabled)
+	return slices.Compact(enabled), nil
+}
+
+func listPlugins(ctx context.Context, runner ExecRunner, program string, timeout time.Duration) ([]listedPlugin, error) {
+	running, cancel := context.WithTimeout(ctx, cmp.Or(timeout, listTimeout))
 	defer cancel()
 
-	printed, err := p.Runner.Output(running, "claude", "plugin", "list", "--json")
+	printed, err := runner.Output(running, program, "plugin", "list", "--json")
 	if err != nil {
-		return nil, false
+		return nil, fmt.Errorf("list the plugins: %w", err)
 	}
 
 	var listed []listedPlugin
 	if err := json.Unmarshal(printed, &listed); err != nil {
+		return nil, fmt.Errorf("read the plugin list: %w", err)
+	}
+	return listed, nil
+}
+
+func (p *PluginReader) installedPlugins(ctx context.Context) ([]standards.BenchInfoV1PayloadPluginsElem, bool) {
+	listed, err := listPlugins(ctx, p.Runner, "claude", p.Timeout)
+	if err != nil {
 		return nil, false
 	}
 

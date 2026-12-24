@@ -43,6 +43,7 @@ describe('POST …/run-credentials', () => {
         tokenId: run.claudeTokenId,
         token: 'sk-ant-oat01-test-lent-value-CCCC',
       },
+      name: expect.stringMatching(/^Agent /u),
       persona: 'Answer briefly.',
       plugins: ['flight-rules'],
     });

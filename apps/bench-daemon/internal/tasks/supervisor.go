@@ -15,6 +15,7 @@ import (
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/backoff"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
 )
 
 // NotPermittedReason is what the bench tells its owner when Dash refuses its
@@ -49,6 +50,14 @@ type Supervisor struct {
 	Runner     RunnerSource
 	Workspaces Workspaces
 	Env        EnvSource
+
+	// Plugins says which plugins an agent's run has to turn off.
+	Plugins PluginLister
+
+	// Masker is told the credentials each agent run is given, and keeps them out
+	// of what the run leaves in the mailbox. Whatever sends the bench's mailbox
+	// and heartbeats shares it. Nil masks neither.
+	Masker *mailbox.Masker
 
 	// Out receives a line when asking Dash starts failing and when it recovers,
 	// and for each task. Nil discards them.
@@ -118,6 +127,8 @@ func (s *Supervisor) Clone() *Supervisor {
 		Runner:         s.Runner,
 		Workspaces:     s.Workspaces,
 		Env:            s.Env,
+		Plugins:        s.Plugins,
+		Masker:         s.Masker,
 		Out:            s.Out,
 		Clock:          s.Clock,
 		Environ:        s.Environ,

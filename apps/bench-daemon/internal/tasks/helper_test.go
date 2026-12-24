@@ -24,6 +24,15 @@ const (
 	quietFor = 1500 * time.Millisecond
 )
 
+// credentialVariables are the variables the fake runner reports when it has them.
+var credentialVariables = []string{
+	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+	"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
+	"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
+	"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+}
+
 // runHelper is the fake runner: the test binary started again with the name of
 // a scripted behaviour as its script argument. It answers the exit status. The
 // deaf behaviour never reads stdin, so a start line longer than the pipe can
@@ -63,7 +72,7 @@ func runHelper(behaviour string) int {
 	if err != nil {
 		return 2
 	}
-	environment, err := json.Marshal(map[string]string{
+	seen := map[string]string{
 		"cwd":               cwd,
 		"PATH":              os.Getenv("PATH"),
 		"AGENTIC_STATE_DIR": os.Getenv("AGENTIC_STATE_DIR"),
@@ -71,7 +80,13 @@ func runHelper(behaviour string) int {
 		"DASH_TASK_ID":      taskID,
 		"DASH_CLAUDE_PATH":  os.Getenv("DASH_CLAUDE_PATH"),
 		"INHERITED":         os.Getenv("INHERITED"),
-	})
+	}
+	for _, name := range credentialVariables {
+		if value, set := os.LookupEnv(name); set {
+			seen[name] = value
+		}
+	}
+	environment, err := json.Marshal(seen)
 	if err != nil {
 		return 2
 	}
@@ -135,6 +150,33 @@ func runHelper(behaviour string) int {
 	case "timed-out":
 		line(`{"type":"result","outcome":"timed_out","errors":["too slow"],"durationMs":10}`)
 		return 3
+	case "leak":
+		_, _ = fmt.Fprintln(os.Stderr, "fell over holding "+os.Getenv("CLAUDE_CODE_OAUTH_TOKEN")+" and "+os.Getenv("GH_TOKEN"))
+		return 1
+	case "leak-in-chat":
+		leakInChat()
+		return waitForCancel(stdin, out, taskID)
+	case "leak-earlier-life":
+		leakEarlierLife(out, taskID)
+	case "leak-to-mailbox":
+		return leakToMailbox()
+	case "leak-in-answer":
+		leakInAnswer()
+	case "leak-in-result":
+		line(`{"type":"result","outcome":"failed","errors":["refused ` + os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") + ` and ` + os.Getenv("GH_TOKEN") + `"],"durationMs":10}`)
+		return 1
+	case "leak-in-reading":
+		line(`{"type":"rate_limit","status":"holding ` + os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") + `","observedAt":"2026-12-01T09:00:00.000Z"}`)
+		time.Sleep(200 * time.Millisecond)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
+	case "rate-limit":
+		line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+		line(`{"type":"rate_limit","status":"` + strings.Repeat("x", 65) + `","observedAt":"2026-12-01T09:00:00.000Z"}`)
+		line(`{"type":"rate_limit","status":"allowed_warning","utilization":0.8,"resetsAt":"2026-12-01T14:00:00.000Z","rateLimitType":"seven_day","observedAt":"2026-12-01T09:00:01.000Z"}`)
+		time.Sleep(200 * time.Millisecond)
+		line(`{"type":"rate_limit","status":"something_new","observedAt":"2026-12-01T09:00:02.000Z"}`)
+		time.Sleep(200 * time.Millisecond)
+		line(`{"type":"result","outcome":"done","answer":"ok","errors":[],"durationMs":10}`)
 	case "no-result":
 		_, _ = fmt.Fprintln(os.Stderr, "the runner fell over, api_key=hunter2hunter2")
 		return 1

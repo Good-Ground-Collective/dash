@@ -3,8 +3,12 @@ package tasks
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 
 	standards "github.com/Good-Ground-Collective/dash/packages/standards/go"
 )
@@ -24,6 +28,7 @@ const (
 	codeToolchain     = "toolchain_missing"
 	codeNoClone       = "no_clone"
 	codeChatStateLost = "chat_state_lost"
+	codeCredentials   = "credentials_unavailable"
 	outcomeDone       = "done"
 	outcomeCancelled  = "cancelled"
 	outcomeTimedOut   = "timed_out"
@@ -44,6 +49,18 @@ type taskRun struct {
 	sessionID string
 	artifact  *artifactLine
 	result    *resultLine
+
+	// state and questionID are where the task stood at the last update.
+	state      string
+	questionID *string
+	// rateLimit is the latest reading Dash has not answered an update with.
+	rateLimit *standards.TaskUpdateV1PayloadRateLimit
+	// secrets masks fetched credentials in what the bench reports: this runner
+	// life's and, with a Masker, every one fetched before it, since a resumed
+	// chat's session still holds what earlier lives were given.
+	// streamed does the same for the text that arrives in deltas.
+	secrets  redact.Replacer
+	streamed redact.Stream
 
 	// relay carries a chat's messages and text while its runner lives. A
 	// research task has none.
@@ -118,6 +135,9 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 			}
 		}()
 	}
+	run.secrets = s.Masker.Protect(prepared.agent.secrets())
+	run.streamed = run.secrets.Stream()
+	run.leaseLost = run.leaseLost || errors.Is(prepared.err, dash.ErrTaskLeaseLost)
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped before the runner started, nothing reported", run.assigned.TaskID)
 		return
@@ -140,7 +160,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 	}
 
 	environment, dir := prepared.environment, prepared.dir
-	runner, err := startChild(ctx, prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID))
+	runner, err := startChild(ctx, prepared.node, prepared.script, dir, s.runnerEnvironment(environment, run.assigned.TaskID, prepared.agent), run.secrets)
 	if err != nil {
 		run.fail(ctx, codeRunnerError, err.Error())
 		return
@@ -150,7 +170,7 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		run.remember(ctx, sessionRunning)
 		s.recordRunner(ctx, run.assigned.TaskID, runner)
 	}
-	if err := runner.send(run.startLine(dir, environment.ClaudePath)); err != nil {
+	if err := runner.send(run.startLine(dir, environment.ClaudePath, prepared.agent)); err != nil {
 		s.say("task %s: %v", run.assigned.TaskID, err)
 	}
 	if run.isChat() {
@@ -163,6 +183,9 @@ func (s *Supervisor) runTask(ctx context.Context, assigned standards.TaskAssigne
 		s.say("task %s: stop what the runner left running: %v", run.assigned.TaskID, err)
 	}
 	run.relay.finish(ctx)
+	if err := s.Masker.MaskWaiting(environment.AgenticStateDir); err != nil {
+		s.say("task %s: mask what the run left in the mailbox: %v", run.assigned.TaskID, err)
+	}
 
 	if run.leaseLost || run.shutDown {
 		s.say("task %s: stopped, nothing reported", run.assigned.TaskID)

@@ -28,6 +28,18 @@ type startLine struct {
 	Kind            string  `json:"kind,omitempty"`
 	IdleTimeoutMs   *int64  `json:"idleTimeoutMs,omitempty"`
 	ResumeSessionID *string `json:"resumeSessionId,omitempty"`
+
+	// Agent is absent for a task that runs as the bench is.
+	Agent *startAgent `json:"agent,omitempty"`
+}
+
+// startAgent is the agent a run is for. It never carries a credential.
+type startAgent struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Persona        string   `json:"persona,omitempty"`
+	EnablePlugins  []string `json:"enablePlugins"`
+	DisablePlugins []string `json:"disablePlugins"`
 }
 
 type earlierTurn struct {
@@ -63,6 +75,15 @@ type sessionLine struct {
 type pluginError struct {
 	Plugin  string `json:"plugin"`
 	Message string `json:"message"`
+}
+
+// rateLimitLine is what Claude said about the rate limit of the run's token.
+type rateLimitLine struct {
+	Status        string     `json:"status"`
+	Utilization   *float64   `json:"utilization"`
+	ResetsAt      *time.Time `json:"resetsAt"`
+	RateLimitType string     `json:"rateLimitType"`
+	ObservedAt    time.Time  `json:"observedAt"`
 }
 
 type permissionWaitingLine struct {
@@ -183,6 +204,8 @@ func decodeLine(raw []byte) (any, error) {
 		return decodeAs[readyLine](raw)
 	case "session":
 		return decodeAs[sessionLine](raw)
+	case "rate_limit":
+		return decodeAs[rateLimitLine](raw)
 	case "permission.waiting":
 		return decodeAs[permissionWaitingLine](raw)
 	case "permission.settled":

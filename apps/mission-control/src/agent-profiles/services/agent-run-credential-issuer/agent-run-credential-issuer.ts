@@ -38,6 +38,7 @@ export interface AgentRunCredential {
   /** Null for an agent with no GitHub identity. */
   github: AgentInstallationToken | null;
   claude: { tokenId: string; token: string };
+  name: string;
   /** Null while the agent's persona is turned off. */
   persona: string | null;
   plugins: string[];
@@ -102,6 +103,7 @@ export class StoredAgentRunCredentialIssuer implements AgentRunCredentialIssuer 
     return {
       github,
       claude,
+      name: profile.name,
       persona: profile.personaEnabled ? profile.persona : null,
       plugins: profile.plugins,
     };

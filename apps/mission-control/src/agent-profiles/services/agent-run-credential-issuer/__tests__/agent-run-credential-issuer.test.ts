@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 describe('StoredAgentRunCredentialIssuer', () => {
-  it('gathers the installation token, Claude token, persona and plugins', async () => {
+  it('gathers the installation token, Claude token, name, persona and plugins', async () => {
     const props = await world.claimedRun({});
 
     await expect(world.issuer.issue(props)).resolves.toEqual({
@@ -28,6 +28,7 @@ describe('StoredAgentRunCredentialIssuer', () => {
         tokenId: props.claudeTokenId,
         token: 'sk-ant-oat01-test-lent-value-CCCC',
       },
+      name: expect.stringMatching(/^Agent /u),
       persona: 'Answer briefly.',
       plugins: ['flight-rules'],
     });

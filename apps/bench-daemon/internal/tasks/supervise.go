@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -113,11 +114,13 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 		return
 	}
 
-	switch line := event.line.(type) {
+	switch line := t.masked(event.line).(type) {
 	case sessionLine:
 		t.sessionID = line.SessionID
 		t.remember(ctx, sessionRunning)
 		t.update(ctx, runner, stateRunning, nil)
+	case rateLimitLine:
+		t.relayRateLimit(ctx, runner, line)
 	case permissionWaitingLine:
 		t.update(ctx, runner, stateWaiting, &line.QuestionID)
 	case permissionSettledLine:
@@ -133,18 +136,31 @@ func (t *taskRun) handle(ctx context.Context, runner *child, event lineEvent) {
 	}
 }
 
+// relayRateLimit sends the reading with an update that repeats where the task
+// stands.
+func (t *taskRun) relayRateLimit(ctx context.Context, runner *child, line rateLimitLine) {
+	reading, ok := line.reading()
+	if !ok {
+		return
+	}
+	t.rateLimit = &reading
+	t.update(ctx, runner, cmp.Or(t.state, stateRunning), t.questionID)
+}
+
 // update tells Dash the task's state, which also renews its lease. It answers
 // whether Dash answered, so a caller whose update failed can renew the lease
 // another way.
 func (t *taskRun) update(ctx context.Context, runner *child, state string, questionID *string) bool {
 	t.seq++
 	t.rememberSeq(ctx)
+	t.state, t.questionID = state, questionID
 	payload := standards.TaskUpdateV1Payload{
 		TaskID:     t.assigned.TaskID,
 		ClaimID:    t.assigned.ClaimID,
 		State:      state,
 		QuestionID: questionID,
 		Seq:        &t.seq,
+		RateLimit:  t.rateLimit,
 	}
 	if t.sessionID != "" {
 		payload.SessionID = &t.sessionID
@@ -162,7 +178,9 @@ func (t *taskRun) update(ctx context.Context, runner *child, state string, quest
 	})
 	answered := err == nil || errors.Is(err, dash.ErrTaskLeaseLost)
 	t.unsent = nil
-	if !answered {
+	if answered {
+		t.rateLimit = nil
+	} else {
 		t.unsent = &unsentUpdate{state: state, questionID: questionID}
 	}
 	t.noteLease(runner, lease, err)

@@ -31,6 +31,9 @@ type ExecRunner struct {
 
 	// Dirs are further directories to search after the ones in Path.
 	Dirs []string
+
+	// Dir is the folder Output runs the program in, the daemon's own when empty.
+	Dir string
 }
 
 // UserInstallDirs are the directories harnesses commonly install themselves
@@ -51,7 +54,7 @@ func UserInstallDirs(home string) []string {
 // searches, and so puts them first on the PATH of what it runs.
 func (r ExecRunner) WithDirs(dirs ...string) ExecRunner {
 	first := append(slices.Clone(dirs), filepath.SplitList(r.Path)...)
-	return ExecRunner{Path: strings.Join(first, string(os.PathListSeparator)), Dirs: r.Dirs}
+	return ExecRunner{Path: strings.Join(first, string(os.PathListSeparator)), Dirs: r.Dirs, Dir: r.Dir}
 }
 
 // Locate finds program in the directories Run searches and answers its path,
@@ -110,6 +113,7 @@ func (r ExecRunner) Output(ctx context.Context, program string, args ...string) 
 
 	command := exec.CommandContext(ctx, path, args...)
 	command.Env = r.Environ()
+	command.Dir = r.Dir
 
 	printed := limitedBuffer{limit: maxListingBytes}
 	command.Stdout = &printed

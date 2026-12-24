@@ -15,6 +15,8 @@ type Link interface {
 	ClaimTask(ctx context.Context, taskID string) (standards.TaskAssignedV1, error)
 	// RenewTaskLease tells Dash the bench still works on a task.
 	RenewTaskLease(ctx context.Context, taskID, claimID string) (dash.TaskLease, error)
+	// RunCredentials fetches the credentials of one run of an agent's task.
+	RunCredentials(ctx context.Context, taskID, claimID string) (dash.RunCredentials, error)
 	// ReportTaskUpdate tells Dash how a task is going, which renews its lease.
 	ReportTaskUpdate(ctx context.Context, message standards.TaskUpdateV1) (dash.TaskLease, error)
 	// ReportTaskResult tells Dash how a task ended.

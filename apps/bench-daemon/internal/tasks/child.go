@@ -12,6 +12,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 )
 
 const (
@@ -51,14 +53,16 @@ type child struct {
 }
 
 // startChild starts node running script in dir with env, in its own process
-// group, with its stdout read line by line. The process runs under its own
-// context, which ends with the child and not with ctx: stopping the daemon
-// leaves the runner to wind down, and kill is what ends it.
-func startChild(ctx context.Context, node, script, dir string, env []string) (*child, error) {
+// group, with its stdout read line by line and secrets masked in its stderr. The
+// process runs under its own context, which ends with the child and not with
+// ctx: stopping the daemon leaves the runner to wind down, and kill is what ends
+// it.
+func startChild(ctx context.Context, node, script, dir string, env []string, secrets redact.Replacer) (*child, error) {
 	runCtx, release := context.WithCancel(context.WithoutCancel(ctx))
 	c := &child{
 		cmd:     exec.CommandContext(runCtx, node, script),
 		release: release,
+		stderr:  tailBuffer{secrets: secrets},
 		lines:   make(chan lineEvent),
 		exited:  make(chan struct{}),
 
@@ -184,17 +188,28 @@ func (c *child) wait() error {
 	return errors.Join(c.closeErr, inputErr, c.kill())
 }
 
-// tailBuffer keeps the last stderrTailSize bytes written to it.
+// tailBuffer keeps the last stderrTailSize bytes written to it, with secrets
+// masked. It holds the secrets' overlap of extra bytes in front of the tail, so
+// a value that starts before the tail does is still whole when it is masked.
 type tailBuffer struct {
-	data []byte
+	secrets redact.Replacer
+	data    []byte
+	dropped bool
 }
 
 func (b *tailBuffer) Write(p []byte) (int, error) {
 	b.data = append(b.data, p...)
-	if extra := len(b.data) - stderrTailSize; extra > 0 {
+	if extra := len(b.data) - stderrTailSize - b.secrets.Overlap(); extra > 0 {
 		b.data = slices.Delete(b.data, 0, extra)
+		b.dropped = true
 	}
 	return len(p), nil
 }
 
-func (b *tailBuffer) String() string { return string(b.data) }
+func (b *tailBuffer) String() string {
+	text := string(b.data)
+	if b.dropped {
+		text = b.secrets.WithoutCutFront(text)
+	}
+	return b.secrets.Redact(text)
+}

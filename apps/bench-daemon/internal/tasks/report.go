@@ -50,7 +50,7 @@ func (t *taskRun) report(ctx context.Context, payload standards.TaskResultV1Payl
 func (t *taskRun) fail(ctx context.Context, code, message string) {
 	t.report(ctx, t.resultPayload(standards.TaskResultV1PayloadOutcomeFailed, &standards.TaskResultV1PayloadFailure{
 		Code:    code,
-		Message: redacted(message),
+		Message: t.redacted(message),
 	}))
 }
 

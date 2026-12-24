@@ -256,11 +256,13 @@ func (c *Client) taskExchange(ctx context.Context, exchange exchangeRequest) (ta
 		return taskAnswer{}, ErrKeyRejected
 	case http.StatusForbidden:
 		return taskAnswer{}, ErrTasksNotPermitted
-	case http.StatusConflict:
-		var refusal struct {
-			Code string `json:"code"`
-		}
-		_ = json.Unmarshal(answer, &refusal)
+	}
+
+	var refusal struct {
+		Code string `json:"code"`
+	}
+	_ = json.Unmarshal(answer, &refusal)
+	if response.StatusCode == http.StatusConflict {
 		switch refusal.Code {
 		case taskNotClaimableCode:
 			return taskAnswer{}, ErrTaskNotClaimable
@@ -268,5 +270,5 @@ func (c *Client) taskExchange(ctx context.Context, exchange exchangeRequest) (ta
 			return taskAnswer{}, ErrTaskLeaseLost
 		}
 	}
-	return taskAnswer{}, &StatusError{Path: target.Path, Status: response.StatusCode}
+	return taskAnswer{}, &StatusError{Path: target.Path, Status: response.StatusCode, Code: refusal.Code}
 }

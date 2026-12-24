@@ -43,6 +43,8 @@ type taskStore struct {
 	hideChats bool
 
 	assignments int
+
+	credentialRefusal string
 }
 
 type fakeTask struct {
@@ -60,6 +62,9 @@ type fakeTask struct {
 	resumeSessionID *string
 
 	chat chatRecord
+
+	agentID     *string
+	credentials dash.RunCredentials
 }
 
 // QueueTask records that a person asked the bench a question, and answers the
@@ -69,6 +74,37 @@ func (s *Server) QueueTask(question string) string { return s.queueTask(question
 // QueueChat records that a person started a chat with the bench, and answers
 // the chat's id. It is offered like a task, with the limits a chat has.
 func (s *Server) QueueChat(question string) string { return s.queueTask(question, "chat") }
+
+// QueueAgentTask records a task of the kind, research or chat, that runs as the
+// agent, and answers its id. Its run-credentials route answers credentials.
+func (s *Server) QueueAgentTask(question, kind, agentID string, credentials dash.RunCredentials) string {
+	id := s.queueTask(question, kind)
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(id)
+	task.agentID, task.credentials = &agentID, credentials
+	return id
+}
+
+// RotateRunCredentials makes the run-credentials route answer credentials for
+// the task from now on, as Dash does once an agent's tokens have changed.
+func (s *Server) RotateRunCredentials(taskID string, credentials dash.RunCredentials) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	if task := s.tasks.find(taskID); task != nil {
+		task.credentials = credentials
+	}
+}
+
+// RefuseRunCredentials makes the run-credentials route answer 409 with code, as
+// Mission Control does when it cannot gather an agent's credentials.
+func (s *Server) RefuseRunCredentials(code string) {
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+	s.tasks.credentialRefusal = code
+}
 
 // ResumeChat is the owner writing to a chat whose bench reported it resumable:
 // the chat is offered again with the session to resume. A chat that is not
@@ -266,6 +302,7 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 		EmittedAt:     time.Now().UTC(),
 		Payload: standards.TaskAssignedV1Payload{
 			TaskID:          task.id,
+			AgentID:         task.agentID,
 			ClaimID:         task.claimID,
 			ThreadID:        "thread-1",
 			OwnerID:         "owner-1",
@@ -294,6 +331,37 @@ func (s *Server) handleTaskLease(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.renewLease(w, r.PathValue("taskID"), body.ClaimID, nil)
+}
+
+func (s *Server) handleTaskRunCredentials(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizedForTasks(w, r) {
+		return
+	}
+
+	var body struct {
+		ClaimID string `json:"claimId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ClaimID == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	task := s.tasks.find(r.PathValue("taskID"))
+	switch {
+	case task == nil:
+		w.WriteHeader(http.StatusNotFound)
+	case task.state != taskClaimed || task.claimID != body.ClaimID || !time.Now().Before(task.leaseExpiresAt):
+		writeTaskRefusal(w, "TASK_LEASE_LOST")
+	case task.agentID == nil:
+		w.WriteHeader(http.StatusNotFound)
+	case s.tasks.credentialRefusal != "":
+		writeTaskRefusal(w, s.tasks.credentialRefusal)
+	default:
+		writeJSON(w, task.credentials)
+	}
 }
 
 func (s *Server) handleTaskUpdate(w http.ResponseWriter, r *http.Request) {

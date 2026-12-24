@@ -103,6 +103,7 @@ type Server struct {
 	stored         map[storedHeartbeat]bool
 	rows           []ReceivedHeartbeat
 	reporters      []string
+	heartbeats     []string
 }
 
 // ReceivedHeartbeat is a heartbeat's session and seq.
@@ -136,6 +137,7 @@ func New(t *testing.T, options Options) *Server {
 	mux.HandleFunc("GET /api/benches/{benchID}/tasks", server.handleTasks)
 	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/claim", server.handleTaskClaim)
 	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/lease", server.handleTaskLease)
+	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/run-credentials", server.handleTaskRunCredentials)
 	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/updates", server.handleTaskUpdate)
 	mux.HandleFunc("POST /api/benches/{benchID}/tasks/{taskID}/result", server.handleTaskResult)
 	mux.HandleFunc("GET /api/benches/{benchID}/tasks/{taskID}/messages", server.handleChatMessages)
@@ -303,6 +305,14 @@ func (s *Server) Deliveries() int {
 	return len(s.deliveries)
 }
 
+// HeartbeatEnvelopes are the heartbeats received, as they were sent, oldest
+// first.
+func (s *Server) HeartbeatEnvelopes() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.heartbeats)
+}
+
 // Reporters are the reporter names the batches were sent under, one per batch.
 func (s *Server) Reporters() []string {
 	s.mu.Lock()
@@ -325,12 +335,7 @@ func (s *Server) handleHeartbeatBatch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Heartbeats []struct {
-			Payload struct {
-				SessionID string `json:"sessionId"`
-				Seq       *int   `json:"seq"`
-			} `json:"payload"`
-		} `json:"heartbeats"`
+		Heartbeats []json.RawMessage `json:"heartbeats"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -339,8 +344,15 @@ func (s *Server) handleHeartbeatBatch(w http.ResponseWriter, r *http.Request) {
 
 	s.reporters = append(s.reporters, r.PathValue("reporterName"))
 	results := make([]string, 0, len(body.Heartbeats))
-	for _, item := range body.Heartbeats {
-		if item.Payload.Seq == nil {
+	for _, raw := range body.Heartbeats {
+		s.heartbeats = append(s.heartbeats, string(raw))
+		var item struct {
+			Payload struct {
+				SessionID string `json:"sessionId"`
+				Seq       *int   `json:"seq"`
+			} `json:"payload"`
+		}
+		if err := json.Unmarshal(raw, &item); err != nil || item.Payload.Seq == nil {
 			results = append(results, `{"outcome":"invalid","issues":[{"path":"payload.seq","message":"required"}]}`)
 			continue
 		}

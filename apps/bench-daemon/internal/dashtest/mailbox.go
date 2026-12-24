@@ -28,6 +28,7 @@ type mailboxStore struct {
 	stored      map[string]bool
 	questions   []string
 	artifacts   []string
+	received    []string
 	refusedKeys int
 	tooLarge    int
 	unarrived   int
@@ -80,6 +81,13 @@ func (s *Server) MailboxQuestions() []string {
 	s.mailbox.mu.Lock()
 	defer s.mailbox.mu.Unlock()
 	return slices.Clone(s.mailbox.questions)
+}
+
+// MailboxEnvelopes are the envelopes received, as they were sent, oldest first.
+func (s *Server) MailboxEnvelopes() []string {
+	s.mailbox.mu.Lock()
+	defer s.mailbox.mu.Unlock()
+	return slices.Clone(s.mailbox.received)
 }
 
 // MailboxArtifacts are the envelope ids of the agent.artifact messages stored
@@ -223,6 +231,7 @@ func (s *Server) handleMailbox(w http.ResponseWriter, r *http.Request) {
 	results := make([]string, 0, len(body.Messages))
 	for _, message := range body.Messages {
 		s.mailbox.deliveries++
+		s.mailbox.received = append(s.mailbox.received, string(message))
 		results = append(results, s.mailbox.judge(key, message))
 	}
 	_, _ = fmt.Fprintf(w, `{"results":[%s]}`, strings.Join(results, ","))

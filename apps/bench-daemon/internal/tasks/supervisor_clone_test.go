@@ -19,6 +19,7 @@ func fakeFor(t *testing.T, field reflect.StructField) reflect.Value {
 		func() any { return &helperRunner{} },
 		func() any { return &failingWorkspaces{} },
 		func() any { return &staticEnv{} },
+		func() any { return &staticPlugins{} },
 		func() any { return &syncBuffer{} },
 	}
 	for _, fake := range fakes {

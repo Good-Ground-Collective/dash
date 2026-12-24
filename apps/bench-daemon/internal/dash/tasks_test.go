@@ -330,3 +330,52 @@ func TestTaskCallsSendATaskIDAsOneEscapedSegment(t *testing.T) {
 		})
 	}
 }
+
+func TestRunCredentialsSendsTheClaimAndReadsTheAnswer(t *testing.T) {
+	client, seen := tasksServer(t, http.StatusOK,
+		`{"github":{"token":"fake-gh","expiresAt":"2026-12-01T10:00:00Z","slug":"fake-app","botLogin":"fake-app[bot]"},`+
+			`"claude":{"tokenId":"token-1","token":"fake-claude"},"name":"Reviewer","persona":null,"plugins":["a@market"]}`)
+
+	got, err := client.RunCredentials(t.Context(), "bench-7", "key", "task-1", "claim-1")
+	if err != nil {
+		t.Fatalf("RunCredentials() failed: %v", err)
+	}
+
+	want := dash.RunCredentials{
+		GitHub:  &dash.GitHubCredential{Token: "fake-gh", Slug: "fake-app"},
+		Claude:  dash.ClaudeCredential{TokenID: "token-1", Token: "fake-claude"},
+		Name:    "Reviewer",
+		Plugins: []string{"a@market"},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("RunCredentials() (-want +got):\n%s", diff)
+	}
+	if seen.method != http.MethodPost || seen.path != "/api/benches/bench-7/tasks/task-1/run-credentials" || seen.body != `{"claimId":"claim-1"}` {
+		t.Errorf("request = %+v, want a POST of the claim to the run-credentials route", *seen)
+	}
+}
+
+func TestRunCredentialsRefusals(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{"a lost lease", http.StatusConflict, `{"code":"TASK_LEASE_LOST"}`, dash.ErrTaskLeaseLost.Error()},
+		{"a broken identity", http.StatusConflict, `{"code":"AGENT_IDENTITY_BROKEN"}`, "AGENT_IDENTITY_BROKEN"},
+		{"GitHub out of reach", http.StatusBadGateway, `{"code":"GITHUB_UNREACHABLE"}`, "GITHUB_UNREACHABLE"},
+		{"no Claude token in the answer", http.StatusOK, `{"github":null,"name":"Reviewer","claude":{"tokenId":"t","token":""}}`, "there is no Claude token"},
+		{"no agent name in the answer", http.StatusOK, `{"github":null,"claude":{"tokenId":"t","token":"fake-claude"}}`, "there is no agent name"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := tasksServer(t, tc.status, tc.body)
+
+			_, err := client.RunCredentials(t.Context(), "bench-7", "key", "task-1", "claim-1")
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("RunCredentials() error = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}

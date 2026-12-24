@@ -22,6 +22,9 @@ type preparation struct {
 	message      string
 	err          error
 	hasWorkspace bool
+
+	// agent is nil for a task that runs with the bench's own credentials.
+	agent *agentRun
 }
 
 // prepare gets the task ready while renewing its lease on each tick. Losing
@@ -105,6 +108,22 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 	prepared.node, prepared.script, err = s.Runner.Command(ctx)
 	if err != nil {
 		prepared.code, prepared.err = codeRunnerError, err
+		return prepared
+	}
+
+	agentID := assigned.Payload.AgentID
+	if agentID == nil {
+		return prepared
+	}
+	credentials, err := s.fetchCredentials(ctx, assigned.Payload)
+	if err != nil {
+		prepared.code, prepared.err = codeCredentials, err
+		return prepared
+	}
+	prepared.agent = &agentRun{credentials: credentials}
+	prepared.agent.start, err = s.describeAgent(ctx, *agentID, credentials, prepared.environment, prepared.dir)
+	if err != nil {
+		prepared.code, prepared.err = codeRunnerError, err
 	}
 	return prepared
 }
@@ -119,34 +138,50 @@ func noCloneMessage(repository *string) string {
 }
 
 // runnerEnvironment is the daemon's environment with the task's variables set
-// and the toolchain's directories first on PATH.
-func (s *Supervisor) runnerEnvironment(environment Environment, taskID string) []string {
+// and the toolchain's directories first on PATH. No task inherits a credential
+// from the daemon: an inherited Anthropic key would outrank the agent's Claude
+// token. An agent's run gets its own credentials in their place, and also loses
+// the switches that would send it to another model provider or address.
+func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, agent *agentRun) []string {
 	own := []string{"PATH", "AGENTIC_STATE_DIR", "DASH_STATE_DIR", "DASH_TASK_ID", "DASH_CLAUDE_PATH"}
+	credentials := []string{
+		"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+		"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
+	}
+	dropped := slices.Concat(own, credentials)
+	if agent != nil {
+		dropped = append(dropped,
+			"OTEL_RESOURCE_ATTRIBUTES", "ANTHROPIC_BASE_URL",
+			"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
+			"CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+		)
+	}
 	inherited := s.environ()
 
 	var path string
-	env := make([]string, 0, len(inherited)+len(own))
+	env := make([]string, 0, len(inherited)+len(dropped))
 	for _, entry := range inherited {
 		name, value, _ := strings.Cut(entry, "=")
 		if name == "PATH" {
 			path = value
 		}
-		if !slices.Contains(own, name) {
+		if !slices.Contains(dropped, name) {
 			env = append(env, entry)
 		}
 	}
 
 	dirs := append(slices.Clone(environment.ToolDirs), filepath.SplitList(path)...)
-	return append(env,
+	env = append(env,
 		"PATH="+strings.Join(dirs, string(filepath.ListSeparator)),
 		"AGENTIC_STATE_DIR="+environment.AgenticStateDir,
 		"DASH_STATE_DIR="+environment.DashStateDir,
 		"DASH_TASK_ID="+taskID,
 		"DASH_CLAUDE_PATH="+environment.ClaudePath,
 	)
+	return append(env, agent.environment()...)
 }
 
-func (t *taskRun) startLine(dir, claudePath string) startLine {
+func (t *taskRun) startLine(dir, claudePath string, agent *agentRun) startLine {
 	earlier := make([]earlierTurn, 0, len(t.assigned.Earlier))
 	for _, turn := range t.assigned.Earlier {
 		earlier = append(earlier, earlierTurn{Question: turn.Question, Answer: turn.Answer})
@@ -171,6 +206,9 @@ func (t *taskRun) startLine(dir, claudePath string) startLine {
 		TimeLimitMs:         t.timeLimit().Milliseconds(),
 		PermissionTimeoutMs: t.permissionWait().Milliseconds(),
 		ClaudePath:          claudePath,
+	}
+	if agent != nil {
+		start.Agent = &agent.start
 	}
 	if t.isChat() {
 		start.Kind = chatKind

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/redact"
 )
 
 const (
@@ -49,7 +51,7 @@ func runStatus(ctx context.Context, environment statusEnvironment, path string, 
 
 	err := process.Run()
 	raw := stdout.kept.String()
-	redacted := environment.Redactor.redact(raw)
+	redacted := environment.Redactor.Redact(raw)
 	result := ran{
 		Stdout:   []byte(redacted),
 		Stderr:   stderr.String(),
@@ -67,7 +69,7 @@ func runStatus(ctx context.Context, environment statusEnvironment, path string, 
 		status := exited.ExitCode()
 		result.ExitStatus = &status
 	default:
-		result.Problem = environment.Redactor.redact(fmt.Sprintf("could not run %s: %v", program, err))
+		result.Problem = environment.Redactor.Redact(fmt.Sprintf("could not run %s: %v", program, err))
 	}
 	if result.Problem == "" && stdout.overflowed {
 		result.Problem = fmt.Sprintf("printed more than %d bytes", maxStdoutBytes)
@@ -98,14 +100,14 @@ func (b *cappedBuffer) Write(p []byte) (int, error) {
 // value that starts before the tail does is still whole when it is redacted,
 // and it drops the end of a value that was cut off at the front of what it held.
 type tailBuffer struct {
-	redactor redactor
+	redactor redact.Replacer
 	kept     []byte
 	dropped  bool
 }
 
 func (b *tailBuffer) Write(p []byte) (int, error) {
 	b.kept = append(b.kept, p...)
-	if extra := len(b.kept) - keptStderrBytes - b.redactor.overlap(); extra > 0 {
+	if extra := len(b.kept) - keptStderrBytes - b.redactor.Overlap(); extra > 0 {
 		b.kept = b.kept[extra:]
 		b.dropped = true
 	}
@@ -115,9 +117,9 @@ func (b *tailBuffer) Write(p []byte) (int, error) {
 func (b *tailBuffer) String() string {
 	text := string(b.kept)
 	if b.dropped {
-		text = b.redactor.withoutCutFront(text)
+		text = b.redactor.WithoutCutFront(text)
 	}
-	text = b.redactor.redact(text)
+	text = b.redactor.Redact(text)
 	if len(text) > keptStderrBytes {
 		text = text[len(text)-keptStderrBytes:]
 	}

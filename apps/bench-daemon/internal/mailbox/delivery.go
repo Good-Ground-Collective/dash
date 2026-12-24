@@ -38,15 +38,8 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 
 	var batch []envelopeFile
 	for _, path := range paths {
-		raw, err := os.ReadFile(path)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err == nil && !json.Valid(raw) {
-			err = errNotJSON
-		}
-		if err != nil {
-			f.setAside(path, err, ignored)
+		raw, ready := f.readEnvelope(path, ignored)
+		if !ready {
 			continue
 		}
 
@@ -67,6 +60,46 @@ func (f *Forwarder) deliverAll(ctx context.Context, ignored map[string]struct{})
 		return sent, err
 	}
 	return true, nil
+}
+
+// readEnvelope reads one outbox file through the Masker, and is false when there
+// is nothing to send from it on this pass. A file that could not be masked keeps
+// its name, to be tried again on the next pass, and is logged once. A file that
+// cannot be read or is not JSON is set aside.
+func (f *Forwarder) readEnvelope(path string, ignored map[string]struct{}) (json.RawMessage, bool) {
+	raw, err := f.Masker.read(path)
+	if errors.Is(err, errMaskFailed) {
+		f.holdUnmasked(path, err)
+		return nil, false
+	}
+	delete(f.unmasked, path)
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false
+	}
+	if errors.Is(err, errContentLeft) {
+		f.logRelay("%v", err)
+		err = nil
+	}
+	if err == nil && !json.Valid(raw) {
+		err = errNotJSON
+	}
+	if err != nil {
+		f.setAside(path, err, ignored)
+		return nil, false
+	}
+	return raw, true
+}
+
+func (f *Forwarder) holdUnmasked(path string, cause error) {
+	if _, logged := f.unmasked[path]; logged {
+		return
+	}
+	if f.unmasked == nil {
+		f.unmasked = map[string]struct{}{}
+	}
+	f.unmasked[path] = struct{}{}
+	f.logRelay("keeping the mailbox file unsent and retrying: %v", cause)
 }
 
 // outboxFiles lists the complete outbox files in order. Writers build a file

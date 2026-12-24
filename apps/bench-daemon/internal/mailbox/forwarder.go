@@ -51,6 +51,10 @@ type Forwarder struct {
 
 	Send SendFunc
 
+	// Masker masks the credentials of agent runs in each envelope and the
+	// content it names, on disk, before either is sent. Nil masks nothing.
+	Masker *Masker
+
 	// HasContent and UploadContent, when both are set, make the Forwarder
 	// upload the content each agent.artifact names, from the session's
 	// artifacts/ folder, before it sends the envelope. Content Dash is known to
@@ -98,6 +102,10 @@ type Forwarder struct {
 	// rejected holds the artifacts rejected locally, by session and id, so a
 	// question naming one is refused instead of being sent and answered 409.
 	rejected map[string]struct{}
+
+	// unmasked holds the outbox files kept back because they could not be
+	// masked, so each is logged once.
+	unmasked map[string]struct{}
 }
 
 // Run forwards the outboxes until ctx is done, which is not an error. Like the

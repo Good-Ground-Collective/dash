@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/harness"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/tasks"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/toolchain"
 )
@@ -15,7 +16,7 @@ import (
 func TestNewTasksIsOffWithTheReasonWhenNoRunnerIsNamed(t *testing.T) {
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), nil)
+	supervisor, off := newTasks("", t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{})
 
 	if supervisor != nil {
 		t.Errorf("newTasks() supervisor = %v, want nil", supervisor)
@@ -32,9 +33,12 @@ func TestNewTasksRunsTheDevelopmentRunnerWhenTheBuildEmbedsNone(t *testing.T) {
 	}
 	tools := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir())}
 
-	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), nil)
+	supervisor, off := newTasks(script, t.TempDir(), tools, t.TempDir(), t.TempDir(), harness.ExecRunner{})
 
 	if supervisor == nil || off != "" {
-		t.Errorf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
+		t.Fatalf("newTasks() = %v, %q, want a supervisor and no reason", supervisor, off)
+	}
+	if supervisor.Masker == nil {
+		t.Error("newTasks() has no Masker, so a run's credentials would be forwarded unmasked")
 	}
 }
