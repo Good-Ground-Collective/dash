@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { StubBench } from '#support/tasks/stub-task-benches.ts';
+import {
+  type StubBench,
+  studioMacId,
+} from '#support/tasks/stub-task-benches.ts';
 
 const minutesSchema = (range: { min: number; max: number }) =>
   z.int().min(range.min).max(range.max);
@@ -11,12 +14,21 @@ const limitsSchema = z.object({
   chatIdleTimeoutMinutes: minutesSchema({ min: 1, max: 120 }),
 });
 
-const settingsBodySchema = z.object({
-  defaultBenchId: z.string().nullable(),
-  benches: z.array(limitsSchema).optional(),
+const changeSchema = limitsSchema.extend({
+  maxSlots: z.int().min(1).max(32).nullish(),
 });
 
-export type StubBenchLimits = z.infer<typeof limitsSchema>;
+const settingsBodySchema = z.object({
+  defaultBenchId: z.string().nullable(),
+  benches: z.array(changeSchema).optional(),
+});
+
+/** The slots each bench's tasks take: two on Studio Mac, none elsewhere. */
+const slotsUsed = new Map([[studioMacId, 2]]);
+
+export type StubBenchLimits = z.infer<typeof limitsSchema> & {
+  maxSlots: number;
+};
 
 export interface StubSettingsAnswer {
   status: number;
@@ -39,8 +51,22 @@ export class StubTaskSettings {
           taskTimeLimitMinutes: 30,
           chatSilenceLimitMinutes: 60,
           chatIdleTimeoutMinutes: 15,
+          maxSlots: 2,
         },
     );
+  }
+
+  /** The benches as `GET /api/tasks/benches` lists them, each with its slots. */
+  static withSlots(props: { benches: StubBench[]; saved: StubBenchLimits[] }) {
+    const limits = StubTaskSettings.limitsOf(props);
+    return props.benches.map((bench) => ({
+      ...bench,
+      slots: {
+        capacity:
+          limits.find((one) => one.benchId === bench.benchId)?.maxSlots ?? 2,
+        used: slotsUsed.get(bench.benchId) ?? 0,
+      },
+    }));
   }
 
   static save(props: {
@@ -48,14 +74,23 @@ export class StubTaskSettings {
     benches: StubBench[];
     saved: StubBenchLimits[];
   }): StubSettingsAnswer {
-    const refused = (status: number, code: string): StubSettingsAnswer => ({
+    const refused = (
+      status: number,
+      code: string,
+      message?: string,
+    ): StubSettingsAnswer => ({
       status,
-      body: { code },
+      body: { code, message },
       defaultBenchId: null,
       limits: props.saved,
     });
     const parsed = settingsBodySchema.safeParse(JSON.parse(props.body || '{}'));
-    if (!parsed.success) return refused(400, 'VALIDATION');
+    if (!parsed.success) {
+      const message = parsed.error.issues
+        .map((issue) => `body/${issue.path.join('/')} ${issue.message}`)
+        .join(', ');
+      return refused(400, 'FST_ERR_VALIDATION', message);
+    }
 
     const { defaultBenchId } = parsed.data;
     const bench = props.benches.find((one) => one.benchId === defaultBenchId);
@@ -71,7 +106,14 @@ export class StubTaskSettings {
       ...props.saved.filter(
         (one) => !sent.some((entry) => entry.benchId === one.benchId),
       ),
-      ...sent,
+      ...sent.map((entry) => ({
+        ...entry,
+        maxSlots:
+          entry.maxSlots === undefined
+            ? (props.saved.find((one) => one.benchId === entry.benchId)
+                ?.maxSlots ?? 2)
+            : (entry.maxSlots ?? 2),
+      })),
     ];
     return {
       status: 200,

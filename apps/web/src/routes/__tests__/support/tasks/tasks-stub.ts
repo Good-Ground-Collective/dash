@@ -99,7 +99,10 @@ export class TasksStub {
       return StubTaskReads.answer({
         pathname,
         query,
-        benches: this.benches,
+        benches: StubTaskSettings.withSlots({
+          benches: this.benches,
+          saved: this.limits,
+        }),
         defaultBenchId: this.defaultBenchId,
         limits: StubTaskSettings.limitsOf({
           benches: this.benches,

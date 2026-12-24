@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  type TaskBenchLimitsEntry,
+  type TaskBenchSettingsChange,
   taskBenchLimitRanges,
   taskBenchLimitsSchema,
 } from '#lib/api/tasks/task-contracts.ts';
@@ -17,6 +17,15 @@ export const loadedLimitFieldNames = {
   chatIdleTimeoutMinutes: 'loaded:chatIdleTimeoutMinutes',
 } as const satisfies { [K in TaskLimitField]: `loaded:${K}` };
 
+/** The hidden field that carries the slots the page loaded, empty for the default. */
+export const loadedSlotsFieldName = 'loaded:maxSlots';
+
+/** A posted slot count, `null` when empty. Its range is left to Mission Control to refuse. */
+const postedSlots = z.union([
+  z.literal('').transform(() => null),
+  z.coerce.number(),
+]);
+
 const wholeMinutes = z
   .string()
   .regex(/^\d+$/)
@@ -25,9 +34,11 @@ const wholeMinutes = z
 const limitColumns = z.record(z.enum(taskLimitFields), z.array(wholeMinutes));
 
 /**
- * Settings → Tasks as posted: the default bench picked (a bench id, or nothing for “None”), and for each bench its id, its three
- * limits in minutes and the three the page loaded, each field listed once per bench in the same order. Becomes the default bench
- * and one limits entry for each bench whose limits were edited; the others stay as Mission Control stores them.
+ * Settings → Tasks as posted: the default bench picked (a bench id, or nothing for “None”), and for
+ * each bench its id, its three limits in minutes, its slots, and what the page loaded for each,
+ * every field listed once per bench in the same order. Becomes the default bench and one entry for
+ * each bench that was edited; the others stay as Mission Control stores them. An entry names
+ * `maxSlots` only when the slots were edited.
  */
 export const taskSettingsFormSchema = z
   .object({
@@ -38,8 +49,20 @@ export const taskSettingsFormSchema = z
     benchId: z.array(z.uuid()),
     limits: limitColumns,
     loaded: limitColumns,
+    maxSlots: z.array(postedSlots),
+    loadedMaxSlots: z.array(postedSlots),
   })
   .superRefine((form, ctx) => {
+    for (const column of ['maxSlots', 'loadedMaxSlots'] as const) {
+      if (form[column].length !== form.benchId.length) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Each bench needs its slots.',
+          path: ['benchId'],
+        });
+      }
+    }
+
     for (const field of taskLimitFields) {
       const { min, max } = taskBenchLimitRanges[field];
       form.limits[field].forEach((minutes, index) => {
@@ -64,7 +87,7 @@ export const taskSettingsFormSchema = z
     }
   })
   .transform((form, ctx) => {
-    const benches: TaskBenchLimitsEntry[] = [];
+    const benches: TaskBenchSettingsChange[] = [];
     for (const [index, benchId] of form.benchId.entries()) {
       const taskTimeLimitMinutes = form.limits.taskTimeLimitMinutes[index];
       const chatSilenceLimitMinutes =
@@ -73,6 +96,8 @@ export const taskSettingsFormSchema = z
       const loadedTaskTime = form.loaded.taskTimeLimitMinutes[index];
       const loadedChatSilence = form.loaded.chatSilenceLimitMinutes[index];
       const loadedChatIdle = form.loaded.chatIdleTimeoutMinutes[index];
+      const maxSlots = form.maxSlots[index];
+      const slotsChanged = maxSlots !== form.loadedMaxSlots[index];
 
       if (
         taskTimeLimitMinutes === undefined ||
@@ -80,7 +105,8 @@ export const taskSettingsFormSchema = z
         chatIdleTimeoutMinutes === undefined ||
         loadedTaskTime === undefined ||
         loadedChatSilence === undefined ||
-        loadedChatIdle === undefined
+        loadedChatIdle === undefined ||
+        maxSlots === undefined
       ) {
         ctx.addIssue({
           code: 'custom',
@@ -91,6 +117,7 @@ export const taskSettingsFormSchema = z
       }
 
       const changed =
+        slotsChanged ||
         taskTimeLimitMinutes !== loadedTaskTime ||
         chatSilenceLimitMinutes !== loadedChatSilence ||
         chatIdleTimeoutMinutes !== loadedChatIdle;
@@ -100,6 +127,7 @@ export const taskSettingsFormSchema = z
           taskTimeLimitMinutes,
           chatSilenceLimitMinutes,
           chatIdleTimeoutMinutes,
+          ...(slotsChanged && { maxSlots }),
         });
       }
     }

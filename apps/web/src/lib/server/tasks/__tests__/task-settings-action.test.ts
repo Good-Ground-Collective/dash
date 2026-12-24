@@ -15,6 +15,8 @@ class Post {
       status?: number;
       code?: string;
       idle?: string;
+      slots?: string;
+      message?: string;
       /** What the page loaded for the bench, in minutes; `null` for a post that carries none. */
       loaded?: { time: string; silence: string; idle: string } | null;
     },
@@ -27,6 +29,8 @@ class Post {
     form.append('taskTimeLimitMinutes', '45');
     form.append('chatSilenceLimitMinutes', '90');
     form.append('chatIdleTimeoutMinutes', this.props.idle ?? '10');
+    form.append('maxSlots', this.props.slots ?? '');
+    form.append('loaded:maxSlots', '');
     const loaded = this.props.loaded ?? {
       time: '30',
       silence: '60',
@@ -53,7 +57,10 @@ class Post {
         });
         if (this.props.status !== undefined) {
           return Response.json(
-            { code: this.props.code ?? 'UNAVAILABLE' },
+            {
+              code: this.props.code ?? 'UNAVAILABLE',
+              message: this.props.message,
+            },
             { status: this.props.status },
           );
         }
@@ -196,6 +203,30 @@ describe('MissionControlTaskSettingsAction.save refusals', () => {
         taskSettings: {
           defaultBenchId: attic,
           message: 'Pair again to allow tasks',
+        },
+      },
+    });
+  });
+});
+
+describe('MissionControlTaskSettingsAction.save slot refusals', () => {
+  it('shows Mission Control’s refusal of a bench’s slots against that bench', async () => {
+    const post = new Post({
+      defaultBenchId: attic,
+      slots: '33',
+      status: 400,
+      code: 'FST_ERR_VALIDATION',
+      message: 'body/benches/0/maxSlots Too big: expected number to be <=32',
+    });
+
+    const reply = await post.run();
+
+    expect(post.sent[0]?.body).toMatchObject({ benches: [{ maxSlots: 33 }] });
+    expect(reply).toMatchObject({
+      status: 400,
+      data: {
+        taskSettings: {
+          slotRefusals: { [attic]: 'Too big: expected number to be <=32' },
         },
       },
     });

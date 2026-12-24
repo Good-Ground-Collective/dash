@@ -2,6 +2,7 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import BenchReadiness from '#lib/tasks-ui/BenchReadiness.svelte';
+  import BenchSlotsField from '#lib/tasks-ui/BenchSlotsField.svelte';
   import { taskBenchLimitRanges } from '#lib/api/tasks/task-contracts.ts';
   import {
     loadedLimitFieldNames,
@@ -13,11 +14,14 @@
   let {
     choices,
     message,
+    slotRefusals,
     saved,
   }: {
     choices: TaskSettingsChoices;
     /** Why the last save was refused, or `null`. */
     message: string | null;
+    /** Why each bench's slots were refused, by bench id. */
+    slotRefusals: Record<string, string>;
     /** Whether the last save went through. */
     saved: boolean;
   } = $props();
@@ -38,7 +42,8 @@
       hint: 'How long a chat waits for your reply after a turn before the runner exits. The chat can be resumed.',
     },
   };
-  /** Whether the form was edited (the default bench or a limit) since the last result, which makes that result stale. */
+  const slotsRefused = $derived(Object.keys(slotRefusals).length > 0);
+  /** Whether the form was edited (the default bench, a limit or slots) since the last result, which makes that result stale. */
   let changed = $state(false);
 
   const submitted: SubmitFunction =
@@ -121,10 +126,16 @@
           </span>
         </div>
       {/each}
+      <BenchSlotsField
+        benchId={limit.benchId}
+        maxSlots={limit.maxSlots}
+        slots={bench?.slots}
+        refusal={changed ? undefined : slotRefusals[limit.benchId]}
+      />
     </fieldset>
   {/each}
 
-  {#if !changed && message !== null}
+  {#if !changed && message !== null && !slotsRefused}
     <p class="auth-error" role="alert">{message}</p>
   {:else if !changed && saved}
     <p class="saved" role="status">Saved</p>

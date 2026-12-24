@@ -12,6 +12,8 @@ class Posted {
       benchId?: string[];
       limits?: Partial<Record<string, string[]>>;
       loaded?: Partial<Record<string, string[]>>;
+      maxSlots?: string[];
+      loadedMaxSlots?: string[];
     } = {},
   ) {
     return {
@@ -29,6 +31,8 @@ class Posted {
         chatIdleTimeoutMinutes: ['15', '15'],
         ...overrides.loaded,
       },
+      maxSlots: overrides.maxSlots ?? ['', '4'],
+      loadedMaxSlots: overrides.loadedMaxSlots ?? ['', '4'],
     };
   }
 }
@@ -135,6 +139,45 @@ describe('taskSettingsFormSchema refusals', () => {
   it('refuses a default bench that is not a bench id', () => {
     const parsed = taskSettingsFormSchema.safeParse(
       Posted.form({ defaultBenchId: 'not-a-bench' }),
+    );
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe('taskSettingsFormSchema slots', () => {
+  const asLoaded = {
+    taskTimeLimitMinutes: ['30', '30'],
+    chatSilenceLimitMinutes: ['60', '60'],
+    chatIdleTimeoutMinutes: ['15', '15'],
+  };
+
+  it.each([
+    ['a number for slots chosen', ['', '4'], ['6', '4'], 6],
+    ['null for slots cleared', ['4', ''], ['', ''], null],
+    [
+      'one out of range, for Mission Control to refuse',
+      ['', ''],
+      ['33', ''],
+      33,
+    ],
+  ])('sends %s', (_name, loadedMaxSlots, maxSlots, sent) => {
+    const parsed = taskSettingsFormSchema.parse(
+      Posted.form({ limits: asLoaded, maxSlots, loadedMaxSlots }),
+    );
+
+    expect(parsed.benches).toMatchObject([{ benchId: attic, maxSlots: sent }]);
+  });
+
+  it('leaves slots out of a bench whose limits alone were edited', () => {
+    const parsed = taskSettingsFormSchema.parse(Posted.form());
+
+    expect(parsed.benches[0]).not.toHaveProperty('maxSlots');
+  });
+
+  it('refuses a bench that is missing its slots', () => {
+    const parsed = taskSettingsFormSchema.safeParse(
+      Posted.form({ maxSlots: [''] }),
     );
 
     expect(parsed.success).toBe(false);

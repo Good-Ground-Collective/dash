@@ -25,6 +25,11 @@ export class TaskWording {
     return `Waiting for ${benchName}`;
   }
 
+  /** “2 of 4 in use”: how many of a bench's slots its tasks take. */
+  static slotsInUse(slots: { capacity: number; used: number }): string {
+    return `${slots.used} of ${slots.capacity} in use`;
+  }
+
   /** Why a bench cannot be picked for a task, or `null` when it can. */
   static benchRefusal(bench: {
     allowed: boolean;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TaskBenchLimitsEntry } from '#lib/api/tasks/task-contracts.ts';
+import type { TaskBenchSettingsEntry } from '#lib/api/tasks/task-contracts.ts';
 import { MissionControlTaskSettingsLoader } from '#lib/server/tasks/task-settings-loader.ts';
 import {
   TaskVisit,
@@ -16,7 +16,7 @@ afterEach(() => {
 class Reading {
   static of(settings: {
     defaultBenchId: string | null;
-    benches: TaskBenchLimitsEntry[];
+    benches: TaskBenchSettingsEntry[];
   }) {
     const visit = new TaskVisit({
       path: '/settings/tasks',
@@ -62,6 +62,7 @@ describe('MissionControlTaskSettingsLoader.read limits', () => {
       taskTimeLimitMinutes: 30,
       chatSilenceLimitMinutes: 60,
       chatIdleTimeoutMinutes: 15,
+      maxSlots: 2,
     };
 
     const read = await Reading.of({ defaultBenchId: null, benches: [filled] });
@@ -81,6 +82,7 @@ describe('MissionControlTaskSettingsLoader.read limits', () => {
       taskTimeLimitMinutes: 90,
       chatSilenceLimitMinutes: 120,
       chatIdleTimeoutMinutes: 5,
+      maxSlots: 6,
     };
 
     const read = await Reading.of({ defaultBenchId: null, benches: [own] });
