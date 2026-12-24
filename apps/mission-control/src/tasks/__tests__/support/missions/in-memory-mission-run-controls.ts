@@ -4,11 +4,11 @@ import type { Task } from '#src/tasks/contracts/task.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type {
-  MissionControlRepository,
-  ServedMissionControl,
-} from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+  MissionRunControlRepository,
+  ServedMissionRunControl,
+} from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 
-const inMemoryMissionControlsPropsSchema = z.object({
+const inMemoryMissionRunControlsPropsSchema = z.object({
   stored: z.custom<Map<string, Task>>((value) => value instanceof Map),
 });
 
@@ -16,11 +16,11 @@ const inMemoryMissionControlsPropsSchema = z.object({
  * The mission controls of the stored tasks in memory, with the same rules as the Postgres
  * repository.
  */
-export class InMemoryMissionControls implements MissionControlRepository {
+export class InMemoryMissionRunControls implements MissionRunControlRepository {
   private readonly stored: Map<string, Task>;
 
-  constructor(props: z.input<typeof inMemoryMissionControlsPropsSchema>) {
-    this.stored = inMemoryMissionControlsPropsSchema.parse(props).stored;
+  constructor(props: z.input<typeof inMemoryMissionRunControlsPropsSchema>) {
+    this.stored = inMemoryMissionRunControlsPropsSchema.parse(props).stored;
   }
 
   async openForObjective(props: {
@@ -31,7 +31,7 @@ export class InMemoryMissionControls implements MissionControlRepository {
       (task) =>
         task.ownerUserId === props.ownerUserId &&
         task.mission?.objectiveId === props.objectiveId &&
-        InMemoryMissionControls.isOpen(task),
+        InMemoryMissionRunControls.isOpen(task),
     );
     return found === undefined ? null : structuredClone(found);
   }
@@ -83,24 +83,13 @@ export class InMemoryMissionControls implements MissionControlRepository {
     taskId: string;
     claimId: string;
     now: Date;
-  }): Promise<ServedMissionControl | null> {
-    let control: ServedMissionControl['control'] | null = null;
+  }): Promise<ServedMissionRunControl | null> {
+    let control: ServedMissionRunControl['control'] | null = null;
     const task = await this.write(props.taskId, (found) => {
       if (found.claimId !== props.claimId) {
         return false;
       }
-      if (found.stopRequestedAt !== null) {
-        control = found.stopServedAt === null ? 'stop' : null;
-        found.stopServedAt ??= props.now;
-      } else if (found.pauseRequestedAt !== null) {
-        control = 'pause';
-        found.pausedAt ??= props.now;
-        found.pauseRequestedAt = null;
-      } else if (found.resumeRequestedAt !== null) {
-        control = 'resume';
-        found.pausedAt = null;
-        found.resumeRequestedAt = null;
-      }
+      control = InMemoryMissionRunControls.tell(found, props.now);
       return control !== null;
     });
     return task === null || control === null ? null : { control, task };
@@ -108,10 +97,35 @@ export class InMemoryMissionControls implements MissionControlRepository {
 
   private write(taskId: string, change: (task: Task) => boolean): Task | null {
     const task = this.stored.get(taskId);
-    if (task === undefined || !InMemoryMissionControls.isOpen(task)) {
+    if (task === undefined || !InMemoryMissionRunControls.isOpen(task)) {
       return null;
     }
     return change(task) ? structuredClone(task) : null;
+  }
+
+  /** Marks the control the bench has not heard as told on `task`, and answers it. */
+  private static tell(
+    task: Task,
+    now: Date,
+  ): ServedMissionRunControl['control'] | null {
+    if (task.stopRequestedAt !== null) {
+      const unheard = task.stopServedAt === null;
+      task.stopServedAt ??= now;
+      return unheard ? 'stop' : null;
+    }
+
+    if (task.pauseRequestedAt !== null) {
+      task.pausedAt ??= now;
+      task.pauseRequestedAt = null;
+      return 'pause';
+    }
+
+    if (task.resumeRequestedAt !== null) {
+      task.pausedAt = null;
+      task.resumeRequestedAt = null;
+      return 'resume';
+    }
+    return null;
   }
 
   private static isOpen(task: Task): boolean {

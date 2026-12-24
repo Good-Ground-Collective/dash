@@ -128,7 +128,7 @@ export class TaskServicesWorld {
       messages: this.world.chatMessages,
       transcript: this.world.transcript,
       events: this.chatEvents,
-      controls: this.world.missionControls,
+      controls: this.world.missionRunControls,
       announcements,
     });
     this.sweep = new EndingTaskSweep({

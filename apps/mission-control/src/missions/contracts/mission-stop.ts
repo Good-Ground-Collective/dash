@@ -33,6 +33,22 @@ export const missionStopRequestResponseSchema = z.object({
     ),
 });
 
+/** The stop asked of an objective's mission task. */
+export interface StoppedMissionTask {
+  taskId: string;
+  requestedAt: Date;
+}
+
+export interface MissionTaskStops {
+  /**
+   * Stops the person's unended mission task on the objective, or answers `null` when there is none.
+   */
+  stopForObjective(props: {
+    userId: string;
+    objectiveId: string;
+  }): Promise<StoppedMissionTask | null>;
+}
+
 /** Where the latest stop asked for over a mission's session stands. */
 export const objectiveMissionStopSchema = z.object({
   requestedAt: z.iso

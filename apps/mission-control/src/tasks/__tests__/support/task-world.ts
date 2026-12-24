@@ -6,7 +6,7 @@ import type { TaskImageRepository } from '#src/tasks/repositories/task-images/ta
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskSettingsRepository } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
-import type { MissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 
@@ -15,7 +15,7 @@ export interface TaskWorld {
   threads: ResearchThreadRepository;
   tasks: TaskRepository;
   chatTasks: ChatTaskRepository;
-  missionControls: MissionControlRepository;
+  missionRunControls: MissionRunControlRepository;
   settings: TaskSettingsRepository;
   transcript: TaskTranscriptRepository;
   chatMessages: TaskChatMessageRepository;

@@ -187,14 +187,7 @@ export class InMemoryTasks implements TaskRepository {
       props.seq <= found.lastSeq;
 
     if (!stale) {
-      found.state = props.state;
-      found.sessionId = props.sessionId ?? found.sessionId;
-      found.questionId =
-        props.state === 'waiting_on_you' ? (props.questionId ?? null) : null;
-      found.resumableAt = props.state === 'resumable' ? props.now : null;
-      found.lastSeq = props.seq ?? found.lastSeq;
-      found.lastProgressAt = props.now;
-      found.leaseExpiresAt = TaskLeases.leaseEnd(props.now);
+      TaskLeases.report(found, props);
     }
     return { kind: 'held', task: structuredClone(found) };
   }

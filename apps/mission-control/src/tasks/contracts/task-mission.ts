@@ -48,7 +48,39 @@ export const taskMissionSchema = z.object({
 
 export type TaskMission = z.infer<typeof taskMissionSchema>;
 
-/** What a bench is told to do with a mission it holds. */
-export const missionControlSchema = z.enum(['pause', 'resume', 'stop']);
+/** Where the owner's pause, resume and stop of a mission stand on its task. */
+export const missionRunMarks = {
+  pauseRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the owner asked a mission to pause, until the bench's next read of its messages takes the request, or `null` when none waits.",
+    ),
+  pausedAt: z
+    .date()
+    .nullable()
+    .describe('When the mission was paused, or `null` while it is not.'),
+  resumeRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the owner asked a paused mission on a bench to resume, until the bench's next read of its messages takes the request, or `null` when none waits.",
+    ),
+  stopRequestedAt: z
+    .date()
+    .nullable()
+    .describe(
+      'When the owner asked the mission to stop, or `null` when they have not.',
+    ),
+  stopServedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the current claim's bench was told to stop the mission, or `null` while it has not been.",
+    ),
+};
 
-export type MissionControl = z.infer<typeof missionControlSchema>;
+/** What a bench is told to do with a mission it holds. */
+export const missionRunControlSchema = z.enum(['pause', 'resume', 'stop']);
+
+export type MissionRunControl = z.infer<typeof missionRunControlSchema>;

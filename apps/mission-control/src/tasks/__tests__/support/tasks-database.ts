@@ -23,7 +23,7 @@ import { taskImageTable } from '#src/tasks/repositories/task-images/task-images-
 import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { taskSettingsTable } from '#src/tasks/repositories/task-settings/task-settings-table.ts';
-import { DrizzleMissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
@@ -38,7 +38,7 @@ export class TasksDatabase implements TaskWorld {
   readonly threads: DrizzleResearchThreadRepository;
   readonly tasks: DrizzleTaskRepository;
   readonly chatTasks: DrizzleChatTaskRepository;
-  readonly missionControls: DrizzleMissionControlRepository;
+  readonly missionRunControls: DrizzleMissionRunControlRepository;
   readonly settings: DrizzleTaskSettingsRepository;
   readonly transcript: DrizzleTaskTranscriptRepository;
   readonly chatMessages: DrizzleTaskChatMessageRepository;
@@ -66,7 +66,7 @@ export class TasksDatabase implements TaskWorld {
     this.chatTasks = new DrizzleChatTaskRepository({
       database: this.database,
     });
-    this.missionControls = new DrizzleMissionControlRepository({
+    this.missionRunControls = new DrizzleMissionRunControlRepository({
       database: this.database,
     });
     this.settings = new DrizzleTaskSettingsRepository({

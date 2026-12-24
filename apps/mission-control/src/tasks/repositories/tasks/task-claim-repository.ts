@@ -50,7 +50,7 @@ export interface TaskClaimRepository {
     claimId: string;
     now: Date;
   }): Promise<TaskLeaseResult>;
-  /** Records a reported state, notes the bench made progress and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer held: it keeps its session and takes no slot. Changes nothing when the claim is not the task's. */
+  /** Records a reported state, notes the bench made progress and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer held: it keeps its session and takes no slot. A mission asked to stop ends `cancelled` instead. Changes nothing when the claim is not the task's. */
   applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
   /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s. */
   finish(props: TaskFinishProps): Promise<TaskFinishResult>;
@@ -150,16 +150,19 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         return { kind: 'held', task: TaskRows.task(current) };
       }
 
+      const released = props.state === 'resumable';
+      const stopped = released && current.stopRequestedAt !== null;
       const [row] = await transaction
         .update(taskTable)
         .set({
-          state: props.state,
+          state: stopped ? 'cancelled' : props.state,
+          endedAt: stopped ? props.now : current.endedAt,
           sessionId: props.sessionId ?? current.sessionId,
           questionId:
             props.state === 'waiting_on_you'
               ? (props.questionId ?? null)
               : null,
-          resumableAt: props.state === 'resumable' ? props.now : null,
+          resumableAt: released && !stopped ? props.now : null,
           lastSeq: props.seq ?? seen,
           lastProgressAt: props.now,
           leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),

@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import type {
+  MissionTaskStops,
+  StoppedMissionTask,
+} from '#src/missions/contracts/mission-stop.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import { TaskNotFoundError } from '#src/tasks/errors.ts';
@@ -7,14 +11,14 @@ import {
   MissionTaskEndedError,
   TaskNotMissionError,
 } from '#src/tasks/missions/errors.ts';
-import type { MissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
-const storedMissionControlsPropsSchema = z.object({
+const storedMissionRunControlsPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find' | 'cancelQueued'>>(),
-  controls: z.custom<Omit<MissionControlRepository, 'take'>>(),
+  controls: z.custom<Omit<MissionRunControlRepository, 'take'>>(),
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume'>>(),
   announcements: z.custom<TaskAnnouncements>(),
 });
@@ -25,41 +29,31 @@ export interface MissionTaskRequest {
   taskId: string;
 }
 
-/** The stop asked of an objective's mission task. */
-export interface StoppedMissionTask {
-  taskId: string;
-  requestedAt: Date;
-}
-
-export interface MissionTaskStops {
-  /**
-   * Stops the person's unended mission task on the objective, or answers `null` when there is none.
-   */
-  stopForObjective(props: {
-    userId: string;
-    objectiveId: string;
-  }): Promise<StoppedMissionTask | null>;
-}
-
 /**
  * The owner's pause, resume and stop of a mission. Each rejects with `TaskNotFoundError` for a task
  * that is not the person's, with `TaskNotMissionError` for one that runs no mission, and with
  * `MissionTaskEndedError` for one that ended.
  */
-export interface MissionControls extends MissionTaskStops {
-  /** Pauses the mission: at once when no bench holds it, else when its bench next hears. */
+export interface MissionRunControls extends MissionTaskStops {
+  /**
+   * Pauses the mission: at once when no bench holds it, else when its bench next hears. On a
+   * mission already asked to stop it records nothing, and does not reject.
+   */
   pause(request: MissionTaskRequest): Promise<void>;
-  /** Resumes the mission, and queues a `resumable` one again. */
+  /**
+   * Resumes the mission, and queues a `resumable` one again. On a mission already asked to stop it
+   * records nothing, and does not reject.
+   */
   resume(request: MissionTaskRequest): Promise<void>;
   /** Cancels a mission no bench holds, and asks the bench of a held one to stop it. */
   stop(request: MissionTaskRequest): Promise<void>;
 }
 
-export class StoredMissionControls implements MissionControls {
-  private readonly props: z.output<typeof storedMissionControlsPropsSchema>;
+export class StoredMissionRunControls implements MissionRunControls {
+  private readonly props: z.output<typeof storedMissionRunControlsPropsSchema>;
 
-  constructor(props: z.input<typeof storedMissionControlsPropsSchema>) {
-    this.props = storedMissionControlsPropsSchema.parse(props);
+  constructor(props: z.input<typeof storedMissionRunControlsPropsSchema>) {
+    this.props = storedMissionRunControlsPropsSchema.parse(props);
   }
 
   async pause(request: MissionTaskRequest): Promise<void> {
@@ -94,7 +88,7 @@ export class StoredMissionControls implements MissionControls {
 
   async stop(request: MissionTaskRequest): Promise<void> {
     const mission = await this.openMission(request);
-    if ((await this.stopOpen(mission)) === null) {
+    if ((await this.stopOpenMission(mission)) === null) {
       throw new MissionTaskEndedError({ taskId: request.taskId });
     }
   }
@@ -107,14 +101,16 @@ export class StoredMissionControls implements MissionControls {
       ownerUserId: props.userId,
       objectiveId: props.objectiveId,
     });
-    return mission === null ? null : this.stopOpen(mission);
+    return mission === null ? null : this.stopOpenMission(mission);
   }
 
   /**
    * Records the request first, then cancels the mission if no bench holds it, so one claimed in
    * between is still told to stop. `null` when the mission ended meanwhile.
    */
-  private async stopOpen(before: Task): Promise<StoppedMissionTask | null> {
+  private async stopOpenMission(
+    before: Task,
+  ): Promise<StoppedMissionTask | null> {
     const now = new Date();
     const requested = await this.props.controls.requestStop({
       taskId: before.id,

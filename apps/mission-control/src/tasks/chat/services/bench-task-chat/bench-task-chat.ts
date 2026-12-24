@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { Task } from '#src/tasks/contracts/task.ts';
-import type { MissionControl } from '#src/tasks/contracts/task-mission.ts';
+import type { MissionRunControl } from '#src/tasks/contracts/task-mission.ts';
 import type {
   ChatMessage,
   ChatMessageTake,
@@ -10,7 +10,7 @@ import type {
 import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
 import type { TaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import type { TaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
-import type { MissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import type { MissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import type { ChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -22,7 +22,7 @@ const fencedBenchTaskChatPropsSchema = z.object({
   messages: z.custom<TaskChatMessageRepository>(),
   transcript: z.custom<Pick<TaskTranscriptRepository, 'store'>>(),
   events: z.custom<TaskChatEvents>(),
-  controls: z.custom<Pick<MissionControlRepository, 'take'>>(),
+  controls: z.custom<Pick<MissionRunControlRepository, 'take'>>(),
   announcements: z.custom<TaskAnnouncements>(),
 });
 
@@ -37,7 +37,7 @@ interface ChatClaim {
 export interface ServedChat {
   messages: ChatMessage[];
   interrupt: boolean;
-  control: MissionControl | null;
+  control: MissionRunControl | null;
 }
 
 export interface BenchTaskChat {
@@ -67,7 +67,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   private readonly messages: TaskChatMessageRepository;
   private readonly transcript: Pick<TaskTranscriptRepository, 'store'>;
   private readonly events: TaskChatEvents;
-  private readonly controls: Pick<MissionControlRepository, 'take'>;
+  private readonly controls: Pick<MissionRunControlRepository, 'take'>;
   private readonly announcements: TaskAnnouncements;
 
   constructor(props: z.input<typeof fencedBenchTaskChatPropsSchema>) {
@@ -136,7 +136,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   private async takeControl(props: {
     task: Task;
     claimId: string;
-  }): Promise<MissionControl | null> {
+  }): Promise<MissionRunControl | null> {
     if (props.task.mission === null) {
       return null;
     }

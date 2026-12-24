@@ -5,7 +5,7 @@ import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleAgentQuestionRepository } from '#src/questions/repositories/agent-questions/drizzle-agent-question-repository.ts';
 import { DrizzleTaskChatMessageRepository } from '#src/tasks/repositories/task-chat-messages/task-chat-message-repository.ts';
 import { DrizzleTaskTranscriptRepository } from '#src/tasks/repositories/task-transcript/task-transcript-repository.ts';
-import { DrizzleMissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import {
   type ChatTaskRepository,
   DrizzleChatTaskRepository,
@@ -88,7 +88,7 @@ export class DrizzleTaskChatModule {
         messages,
         transcript,
         events,
-        controls: new DrizzleMissionControlRepository({ database }),
+        controls: new DrizzleMissionRunControlRepository({ database }),
         announcements,
       }),
       questionWatch: new LiveTaskQuestionWatch({

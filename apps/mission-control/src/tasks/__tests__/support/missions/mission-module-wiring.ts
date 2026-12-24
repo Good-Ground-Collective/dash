@@ -5,8 +5,8 @@ import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-o
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryMissionTasks } from '#src/tasks/__tests__/support/missions/in-memory-mission-tasks.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
-import { MissionControlRoutes } from '#src/tasks/missions/exposures/mission-control-routes/mission-control-routes.ts';
-import { StoredMissionControls } from '#src/tasks/missions/services/mission-controls/mission-controls.ts';
+import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
+import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
 import { StoredMissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
 import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
@@ -18,8 +18,8 @@ import { AgentTaskRouting } from '#src/tasks/services/task-routing/task-routing.
 import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
 /**
- * The mission start and control routes over the in-memory task world, seeing the same owner, benches and agents
- * as the tasks module. The readiness routes have their own harness.
+ * The mission start and control routes over the in-memory task world, seeing the same owner,
+ * benches and agents as the tasks module. The readiness routes have their own harness.
  */
 export class MissionModuleWiring {
   static over(props: {
@@ -38,11 +38,11 @@ export class MissionModuleWiring {
       threads: world.threads,
       changes: props.changes,
     });
-    const controls = new MissionControlRoutes({
+    const controls = new MissionRunControlRoutes({
       identity: accounts.auth.identity,
-      controls: new StoredMissionControls({
+      controls: new StoredMissionRunControls({
         tasks: world.tasks,
-        controls: world.missionControls,
+        controls: world.missionRunControls,
         chatTasks: world.chatTasks,
         announcements,
       }),

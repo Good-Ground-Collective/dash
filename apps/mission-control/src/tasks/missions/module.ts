@@ -15,6 +15,7 @@ import {
   type BenchStateRepository,
   DrizzleBenchStateRepository,
 } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import type { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import {
@@ -24,15 +25,14 @@ import {
 import type { ObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
-import { MissionControlRoutes } from '#src/tasks/missions/exposures/mission-control-routes/mission-control-routes.ts';
+import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
 import { MissionReadinessRoutes } from '#src/tasks/missions/exposures/mission-readiness-routes/mission-readiness-routes.ts';
 import { MissionStartRoutes } from '#src/tasks/missions/exposures/mission-start-routes/mission-start-routes.ts';
 import { DrizzleMissionTaskRepository } from '#src/tasks/missions/repositories/mission-tasks/mission-task-repository.ts';
 import {
-  type MissionControls,
-  type MissionTaskStops,
-  StoredMissionControls,
-} from '#src/tasks/missions/services/mission-controls/mission-controls.ts';
+  type MissionRunControls,
+  StoredMissionRunControls,
+} from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
 import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
@@ -49,7 +49,7 @@ import {
   DrizzleTaskSettingsRepository,
   type TaskSettingsRepository,
 } from '#src/tasks/repositories/task-settings/task-settings-repository.ts';
-import { DrizzleMissionControlRepository } from '#src/tasks/repositories/tasks/mission-control-repository.ts';
+import { DrizzleMissionRunControlRepository } from '#src/tasks/repositories/tasks/mission-run-control-repository.ts';
 import { DrizzleChatTaskRepository } from '#src/tasks/repositories/tasks/chat-task-repository.ts';
 import { DrizzleTaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 import { ReportedBenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
@@ -80,7 +80,7 @@ const taskMissionsModulePropsSchema = z.object({
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
   missions: z.custom<MissionStart>(),
-  controls: z.custom<MissionControls>(),
+  controls: z.custom<MissionRunControls>(),
 });
 
 /**
@@ -114,7 +114,7 @@ export class TaskMissionsModule implements HttpModule {
       }),
     });
     const starts = new MissionStartRoutes(props);
-    const controls = new MissionControlRoutes(props);
+    const controls = new MissionRunControlRoutes(props);
     this.stops = props.controls;
     this.plugin = async (app) => {
       routes.register(app);
@@ -171,12 +171,12 @@ export class TaskMissionsModule implements HttpModule {
         settings,
         announcements,
       }),
-      controls: new StoredMissionControls({
+      controls: new StoredMissionRunControls({
         tasks: new DrizzleTaskRepository({
           database,
           claudeTokens: agentProfiles.tokenSelection,
         }),
-        controls: new DrizzleMissionControlRepository({ database }),
+        controls: new DrizzleMissionRunControlRepository({ database }),
         chatTasks: new DrizzleChatTaskRepository({ database }),
         announcements,
       }),

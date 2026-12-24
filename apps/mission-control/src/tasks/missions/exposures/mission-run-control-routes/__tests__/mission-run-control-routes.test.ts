@@ -165,6 +165,23 @@ describe('mission controls on a held mission', () => {
     expect(task.stopRequestedAt).not.toBeNull();
     expect(task.pauseRequestedAt).toBeNull();
   });
+
+  it('answers 202 to a pause or resume after stop and records nothing', async () => {
+    const taskId = await ControlledMission.start();
+    await ControlledMission.claimed(taskId);
+    await ControlledMission.control('stop', taskId);
+
+    for (const name of ['pause', 'resume'] as const) {
+      expect((await ControlledMission.control(name, taskId)).statusCode).toBe(
+        202,
+      );
+    }
+
+    expect(await ControlledMission.stored(taskId)).toMatchObject({
+      pausedAt: null,
+      pauseRequestedAt: null,
+    });
+  });
 });
 
 describe('mission control refusals', () => {
@@ -210,7 +227,7 @@ describe('mission control refusals', () => {
     await ControlledMission.control('stop', taskId);
 
     await expect(
-      started.harness.world.missionControls.openForObjective({
+      started.harness.world.missionRunControls.openForObjective({
         ownerUserId: started.harness.ownerId(),
         objectiveId: taskObjectives.githubEpic,
       }),

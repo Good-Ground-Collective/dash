@@ -6,7 +6,10 @@ import {
 } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
-import type { MissionStopRequestResponse } from '#src/missions/contracts/mission-stop.ts';
+import type {
+  MissionStopRequestResponse,
+  MissionTaskStops,
+} from '#src/missions/contracts/mission-stop.ts';
 import {
   MissionCompleteError,
   MissionNotFoundError,
@@ -14,7 +17,6 @@ import {
 import type { MissionStopRepository } from '#src/missions/repositories/mission-stops/mission-stop-repository.ts';
 import type { MissionUpdates } from '#src/missions/services/mission-updates/mission-updates.ts';
 import type { ObjectiveMissions } from '#src/missions/services/objective-missions/objective-missions.ts';
-import type { MissionTaskStops } from '#src/tasks/missions/services/mission-controls/mission-controls.ts';
 
 const storedMissionStopRequestsPropsSchema = z.object({
   missions: z.custom<Pick<ObjectiveMissions, 'latestRecord'>>(),

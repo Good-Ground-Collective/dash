@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
-import type { MissionControl } from '#src/tasks/contracts/task-mission.ts';
+import type { MissionRunControl } from '#src/tasks/contracts/task-mission.ts';
 import {
   heldTaskStates,
   openTaskStates,
@@ -20,13 +20,13 @@ import {
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
-const drizzleMissionControlRepositoryPropsSchema = z.object({
+const drizzleMissionRunControlRepositoryPropsSchema = z.object({
   database: z.custom<Database>(),
 });
 
 /** A control just handed to a bench, with the mission as it then stands. */
-export interface ServedMissionControl {
-  control: MissionControl;
+export interface ServedMissionRunControl {
+  control: MissionRunControl;
   task: Task;
 }
 
@@ -35,7 +35,7 @@ export interface ServedMissionControl {
  * bench taking or releasing the mission meanwhile cannot leave it half applied. Every write leaves
  * an ended task as it is and returns `null`.
  */
-export interface MissionControlRepository {
+export interface MissionRunControlRepository {
   /** The owner's unended mission on the objective, or `null` when there is none. */
   openForObjective(props: {
     ownerUserId: string;
@@ -65,17 +65,17 @@ export interface MissionControlRepository {
     taskId: string;
     claimId: string;
     now: Date;
-  }): Promise<ServedMissionControl | null>;
+  }): Promise<ServedMissionRunControl | null>;
 }
 
-export class DrizzleMissionControlRepository implements MissionControlRepository {
+export class DrizzleMissionRunControlRepository implements MissionRunControlRepository {
   private readonly database: Database;
 
   constructor(
-    props: z.input<typeof drizzleMissionControlRepositoryPropsSchema>,
+    props: z.input<typeof drizzleMissionRunControlRepositoryPropsSchema>,
   ) {
     this.database =
-      drizzleMissionControlRepositoryPropsSchema.parse(props).database;
+      drizzleMissionRunControlRepositoryPropsSchema.parse(props).database;
   }
 
   async openForObjective(props: {
@@ -96,8 +96,8 @@ export class DrizzleMissionControlRepository implements MissionControlRepository
   }
 
   pause(props: { taskId: string; now: Date }): Promise<Task | null> {
-    const held = DrizzleMissionControlRepository.isHeld();
-    const now = DrizzleMissionControlRepository.at(props.now);
+    const held = DrizzleMissionRunControlRepository.isHeld();
+    const now = DrizzleMissionRunControlRepository.at(props.now);
     return this.write(
       {
         pausedAt: sql`case when ${held} then ${taskTable.pausedAt} else coalesce(${taskTable.pausedAt}, ${now}) end`,
@@ -109,8 +109,8 @@ export class DrizzleMissionControlRepository implements MissionControlRepository
   }
 
   resume(props: { taskId: string; now: Date }): Promise<Task | null> {
-    const held = DrizzleMissionControlRepository.isHeld();
-    const now = DrizzleMissionControlRepository.at(props.now);
+    const held = DrizzleMissionRunControlRepository.isHeld();
+    const now = DrizzleMissionRunControlRepository.at(props.now);
     return this.write(
       {
         pausedAt: sql`case when ${held} then ${taskTable.pausedAt} end`,
@@ -122,7 +122,7 @@ export class DrizzleMissionControlRepository implements MissionControlRepository
   }
 
   requestStop(props: { taskId: string; now: Date }): Promise<Task | null> {
-    const now = DrizzleMissionControlRepository.at(props.now);
+    const now = DrizzleMissionRunControlRepository.at(props.now);
     return this.write(
       {
         stopRequestedAt: sql`coalesce(${taskTable.stopRequestedAt}, ${now})`,
@@ -137,7 +137,7 @@ export class DrizzleMissionControlRepository implements MissionControlRepository
     taskId: string;
     claimId: string;
     now: Date;
-  }): Promise<ServedMissionControl | null> {
+  }): Promise<ServedMissionRunControl | null> {
     const claimed = and(
       eq(taskTable.id, props.taskId),
       eq(taskTable.claimId, props.claimId),
@@ -155,9 +155,10 @@ export class DrizzleMissionControlRepository implements MissionControlRepository
     if (stop !== null) {
       return { control: 'stop', task: stop };
     }
+
     const paused = await this.write(
       {
-        pausedAt: sql`coalesce(${taskTable.pausedAt}, ${DrizzleMissionControlRepository.at(props.now)})`,
+        pausedAt: sql`coalesce(${taskTable.pausedAt}, ${DrizzleMissionRunControlRepository.at(props.now)})`,
         pauseRequestedAt: null,
       },
       and(running, isNotNull(taskTable.pauseRequestedAt)),
@@ -165,6 +166,7 @@ export class DrizzleMissionControlRepository implements MissionControlRepository
     if (paused !== null) {
       return { control: 'pause', task: paused };
     }
+
     const resumed = await this.write(
       { pausedAt: null, resumeRequestedAt: null },
       and(running, isNotNull(taskTable.resumeRequestedAt)),

@@ -6,6 +6,7 @@ import type {
   TaskFinishProps,
   TaskOfferOptions,
   TaskSweepFailureProps,
+  TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
 import { taskLimits } from '#src/tasks/definitions/task-limits/task-limits.ts';
 import {
@@ -93,6 +94,20 @@ export class TaskLeases {
     task.pauseRequestedAt ??=
       task.resumeRequestedAt === null ? task.pausedAt : null;
     task.leaseExpiresAt = TaskLeases.leaseEnd(claim.now);
+  }
+
+  static report(task: Task, update: TaskUpdateProps): void {
+    const released = update.state === 'resumable';
+    const stopped = released && task.stopRequestedAt !== null;
+    task.state = stopped ? 'cancelled' : update.state;
+    task.endedAt = stopped ? update.now : task.endedAt;
+    task.sessionId = update.sessionId ?? task.sessionId;
+    task.questionId =
+      update.state === 'waiting_on_you' ? (update.questionId ?? null) : null;
+    task.resumableAt = released && !stopped ? update.now : null;
+    task.lastSeq = update.seq ?? task.lastSeq;
+    task.lastProgressAt = update.now;
+    task.leaseExpiresAt = TaskLeases.leaseEnd(update.now);
   }
 
   static end(task: Task, finish: TaskFinishProps): void {
