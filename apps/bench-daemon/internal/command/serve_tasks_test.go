@@ -244,7 +244,7 @@ func TestRunWaitsForARunningTaskBeforeItRestartsForAHarnessUpdate(t *testing.T) 
 	where.read(t, "started")
 
 	server.QueueUpdate("bench-daemon")
-	waitFor(t, "the restart to wait", func() bool { return strings.Contains(out.String(), "Waiting for 1 running tasks") })
+	waitFor(t, "the restart to wait", func() bool { return strings.Contains(out.String(), "which hold 1 slots") })
 	select {
 	case err := <-done:
 		t.Fatalf("run returned %v while a task was running, want it to wait", err)

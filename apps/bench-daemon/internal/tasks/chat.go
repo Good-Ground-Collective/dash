@@ -127,7 +127,9 @@ func (t *taskRun) write(ctx context.Context, session Session) {
 // permission.waiting to permission.settled, the limit becomes the runner's own
 // permission timeout plus the cancel grace, which a prompt that settles never
 // reaches and a runner that never settles it does. The silence limit applies
-// again on the settled line. A stopping task keeps the limit it has.
+// again on the settled line. A mission has no silence limit once its runner has
+// started, since one that is paused, or waiting on background work, writes
+// nothing for as long as that lasts. A stopping task keeps the limit it has.
 func (t *taskRun) noteOutput(limit *time.Timer, line any) {
 	if !t.isChat() || t.stopping {
 		return
@@ -140,6 +142,10 @@ func (t *taskRun) noteOutput(limit *time.Timer, line any) {
 	}
 	if t.waitingOnPermission {
 		limit.Reset(t.permissionWait() + t.supervisor.cancelGrace())
+		return
+	}
+	if t.assigned.Mission != nil {
+		limit.Stop()
 		return
 	}
 	limit.Reset(t.silenceLimit())

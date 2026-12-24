@@ -90,6 +90,9 @@ func run(ctx context.Context) error {
 	}
 	hooksState := heartbeats.ResolveDir(os.Getenv, home)
 	taskTools := tasks.ToolchainEnv{Store: tasksReader.Store, Locate: exec.LookPath, AgenticStateDir: mailboxRoot, DashStateDir: hooksState.Root}
+	taskTools.LocateFlightRules = func(toolDirs []string) (string, error) {
+		return harnessRunner.WithDirs(toolDirs...).Locate("flight-rules")
+	}
 	stateDir := filepath.Dir(backlogPath)
 	supervisor, tasksOff := newTasks(os.Getenv("BENCH_DAEMON_RUNNER"), stateDir, taskTools, filepath.Join(stateDir, "tasks"), hooksState.Missions(), harnessRunner)
 	daemon := &command.Daemon{

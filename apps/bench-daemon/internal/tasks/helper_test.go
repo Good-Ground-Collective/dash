@@ -86,6 +86,10 @@ func runHelper(behaviour string) int {
 			seen[name] = value
 		}
 	}
+	if path, set := os.LookupEnv("FLIGHT_RULES_CONFIG"); set {
+		seen["FLIGHT_RULES_CONFIG"] = path
+		seen["CONFIG_CONTENT"], seen["CONFIG_MODE"] = readConfig(path)
+	}
 	environment, err := json.Marshal(seen)
 	if err != nil {
 		return 2
@@ -222,6 +226,20 @@ func runHelper(behaviour string) int {
 		return answerThenIdleOnRelease(stdin, out, taskID)
 	}
 	return 0
+}
+
+// readConfig answers what the flight-rules config holds and its mode while the
+// runner lives, which is all the test can see of a file removed afterwards.
+func readConfig(path string) (content, mode string) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err.Error(), ""
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err.Error(), ""
+	}
+	return string(raw), fmt.Sprintf("%o", info.Mode().Perm())
 }
 
 // refreshedToken waits for the daemon to replace the token the runner started

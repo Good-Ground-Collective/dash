@@ -59,6 +59,10 @@ type OpenChat struct {
 // cancelled: it is no longer listed. It is nil when Dash does not say, as a
 // Dash that predates the list does not, and empty when no chat is open.
 type TaskOffers struct {
+	// Capacity is how many slots the owner gives the bench, which a mission
+	// takes several of. It is nil when Dash does not say.
+	Capacity *int `json:"capacity,omitempty"`
+
 	Offers []TaskOffer `json:"offers"`
 	Held   []HeldTask  `json:"held"`
 	Chats  []OpenChat  `json:"chats"`

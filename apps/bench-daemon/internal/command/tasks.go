@@ -80,7 +80,7 @@ func (h supervisedHost) Info(ctx context.Context) (standards.BenchInfoV1Payload,
 func (d *Daemon) stopWhenIdle(ctx context.Context, stop func()) {
 	if d.taskBusy != nil {
 		if running := d.taskBusy.Running(); running > 0 {
-			d.say("Waiting for %d running tasks to end before restarting.", running)
+			d.say("Waiting for running tasks, which hold %d slots, to end before restarting.", running)
 			if !d.taskBusy.WaitIdle(ctx, d.restartWait()) && ctx.Err() == nil {
 				d.say("Tasks were still running after %s, restarting anyway.", d.restartWait())
 			}

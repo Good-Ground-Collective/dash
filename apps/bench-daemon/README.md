@@ -785,6 +785,24 @@ Code reads from its own settings. An `apiKeyHelper`, or those variables set
 through a settings `env` block, outranks or redirects the agent's token, so
 bench owners must not configure them on a bench that runs agents.
 
+## Running a mission
+
+A mission is a chat that drives an epic or an initiative with flight-rules. The
+owner gives the bench a number of slots, two when Dash does not say, and a
+mission takes one more than the tickets it works on at once, while every other
+task takes one.
+
+The runner is told which mission to keep going, and each of its lives gets a
+flight-rules config of its own, in `mission-config/` inside the hooks' state
+directory, that sets how many tickets to work on at once. `FLIGHT_RULES_CONFIG`
+points at it, so it takes the place of a repository's `flight-rules.local.md`.
+The daemon looks for `flight-rules` beside Node, claude and git, on its `PATH`
+and in the usual user install directories, and fails a mission on a bench that
+has none.
+
+A mission that is paused, or waiting on background work, writes nothing for as
+long as that lasts, so its runner has no silence limit.
+
 ## Updating harnesses
 
 Dash can ask the daemon to update an agent harness, such as Claude Code, from

@@ -90,3 +90,23 @@ func TestBusyEnterRefusesPastTheLimit(t *testing.T) {
 		t.Errorf("Enter(1) twice (-want +got):\n%s", diff)
 	}
 }
+
+func TestBusyGrowAndLeaveNCountATasksWeight(t *testing.T) {
+	var busy tasks.Busy
+	if !busy.Enter(4) {
+		t.Fatal("Enter(4) = false, want a slot")
+	}
+
+	busy.Grow(2)
+
+	if got := busy.Running(); got != 3 {
+		t.Errorf("Running() after Grow(2) = %d, want 3", got)
+	}
+	if got := []bool{busy.Enter(4), busy.Enter(4)}; !got[0] || got[1] {
+		t.Errorf("Enter(4) twice beside 3 held = %v, want [true false]", got)
+	}
+	busy.LeaveN(3)
+	if got := busy.Running(); got != 1 {
+		t.Errorf("Running() after LeaveN(3) = %d, want 1", got)
+	}
+}
