@@ -8,7 +8,9 @@ import {
 
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 
-/** Which ticket blocks which, for tickets a connection stores. Each good read replaces them whole. */
+/**
+ * Which ticket blocks which, for tickets a connection stores. Each good read replaces them whole.
+ */
 export const objectiveDependencyTable = pgTable(
   'objective_ticket_dependency',
   {

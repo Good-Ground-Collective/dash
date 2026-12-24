@@ -1,6 +1,9 @@
 import type { DependencyRecord } from '#src/objectives/contracts/objective-records.ts';
 
-/** One depth-first walk of the graph: when each ticket was reached and which are still open. */
+/**
+ * One depth-first walk of the graph: when each ticket was reached and which are still on the walk's
+ * stack.
+ */
 interface Walk {
   blockers: ReadonlyMap<string, readonly string[]>;
   reached: Map<string, number>;

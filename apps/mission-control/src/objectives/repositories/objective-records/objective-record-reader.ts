@@ -22,7 +22,11 @@ import { readableConnection } from '#src/objectives/repositories/objective-recor
 import { ObjectiveRecordRows } from '#src/objectives/repositories/objective-records/objective-record-rows.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
-/** What `recordsFor` returns of an objective's records: everything but the descriptions and Engineers, which `detailFor` reads one objective at a time, and the blocked-by edges, which the dependency reader reads. */
+/**
+ * What `recordsFor` returns of an objective's records: everything but the descriptions and
+ * Engineers, which `detailFor` reads one objective at a time, and the blocked-by edges, which the
+ * dependency reader reads.
+ */
 export type StoredObjectiveRecords = Omit<
   ObjectiveRecords,
   'details' | 'dependencies'
@@ -57,7 +61,11 @@ export interface ObjectiveRecordReader {
     connectedBy?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]>;
-  /** Every readable connection `connectedBy` made that has been read for objectives, with its stored records. The records carry no `details` or `dependencies`; `detailFor` reads one objective's details. */
+  /**
+   * Every readable connection `connectedBy` made that has been read for objectives, with its stored
+   * records. The records carry no `details` or `dependencies`; `detailFor` reads one objective's
+   * details.
+   */
   recordsFor(props: { connectedBy: string }): Promise<ConnectionObjectives[]>;
   /** The epics, initiatives and placements of every readable connection `connectedBy` made that has been read for objectives, which is what `recordsFor` holds of them without the tickets and activity. */
   placementsFor(props: {

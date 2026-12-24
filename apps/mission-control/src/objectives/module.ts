@@ -197,7 +197,12 @@ export class ObjectivesModule
     this.workflows.registerWorkflows();
   }
 
-  /** The repositories the module keeps in `database` that nothing else reads: the blocked-by edges, the orphaned overlays, each person's chosen filter and the stages chosen for statuses. It reads the artifacts, comments and questions of the person's agents from the same database, with thumbnails served from `config`'s artifact origin when there is one. */
+  /**
+   * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
+   * the orphaned overlays, each person's chosen filter and the stages chosen for statuses. It reads
+   * the artifacts, comments and questions of the person's agents from the same database, with
+   * thumbnails served from `config`'s artifact origin when there is one.
+   */
   static storedIn(props: {
     database: Database;
     config?: { artifactStorage: { origin: string } | null };
