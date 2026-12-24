@@ -93,6 +93,10 @@ func (s *Supervisor) prepareTask(ctx context.Context, assigned standards.TaskAss
 		prepared.code, prepared.err = codeToolchain, err
 		return prepared
 	}
+	if assigned.Payload.Mission != nil && prepared.environment.FlightRulesPath == "" {
+		prepared.code, prepared.err = codeToolchain, errNoFlightRules
+		return prepared
+	}
 
 	prepared.dir, err = s.Workspaces.Prepare(ctx, assigned)
 	if err != nil {
@@ -142,8 +146,8 @@ func noCloneMessage(repository *string) string {
 // from the daemon: an inherited Anthropic key would outrank the agent's Claude
 // token. An agent's run gets its own credentials in their place, and also loses
 // the switches that would send it to another model provider or address.
-func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, agent *agentRun) []string {
-	own := []string{"PATH", "AGENTIC_STATE_DIR", "DASH_STATE_DIR", "DASH_TASK_ID", "DASH_CLAUDE_PATH"}
+func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, agent *agentRun, mission *missionRun) []string {
+	own := []string{"PATH", "AGENTIC_STATE_DIR", "DASH_STATE_DIR", "DASH_TASK_ID", "DASH_CLAUDE_PATH", flightRulesConfig}
 	credentials := []string{
 		"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
 		"FLIGHT_RULES_GITHUB_APP_TOKEN", "FLIGHT_RULES_GITHUB_APP_TOKEN_FILE", "FLIGHT_RULES_GITHUB_APP_SLUG",
@@ -170,7 +174,7 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, a
 		}
 	}
 
-	dirs := append(slices.Clone(environment.ToolDirs), filepath.SplitList(path)...)
+	dirs := append(mission.toolDirs(environment.ToolDirs), filepath.SplitList(path)...)
 	env = append(env,
 		"PATH="+strings.Join(dirs, string(filepath.ListSeparator)),
 		"AGENTIC_STATE_DIR="+environment.AgenticStateDir,
@@ -178,6 +182,7 @@ func (s *Supervisor) runnerEnvironment(environment Environment, taskID string, a
 		"DASH_TASK_ID="+taskID,
 		"DASH_CLAUDE_PATH="+environment.ClaudePath,
 	)
+	env = append(env, mission.environment()...)
 	return append(env, agent.environment()...)
 }
 
@@ -206,6 +211,9 @@ func (t *taskRun) startLine(dir, claudePath string, agent *agentRun) startLine {
 		TimeLimitMs:         t.timeLimit().Milliseconds(),
 		PermissionTimeoutMs: t.permissionWait().Milliseconds(),
 		ClaudePath:          claudePath,
+	}
+	if mission := t.assigned.Mission; mission != nil {
+		start.Mission = &startMission{Scope: string(mission.Scope), ID: mission.ID}
 	}
 	if agent != nil {
 		start.Agent = &agent.start

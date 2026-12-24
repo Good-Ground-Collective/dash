@@ -54,3 +54,23 @@ func TestSupervisorReportsHeldTasksAndClearsTheLedgerBeforeItClaimsAnything(t *t
 		t.Errorf("Stat(%s) = %v, want the folder left by the last run removed", left, err)
 	}
 }
+
+func TestSupervisorRemovesLeftoverMissionConfigsWhenItStarts(t *testing.T) {
+	b, stateDir := newMissionBench(t, "done")
+	configs := filepath.Join(stateDir, "mission-config")
+	leftover := filepath.Join(configs, "task-1-leftover")
+	if err := os.MkdirAll(leftover, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(leftover, "flight-rules.local.md"), []byte("leftover"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.server.QueueTask("Asked after the restart.")
+
+	b.start()
+	b.waitForResult()
+
+	if _, err := os.Stat(configs); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Stat(%s) = %v, want the mission configs left by the last run removed", configs, err)
+	}
+}
