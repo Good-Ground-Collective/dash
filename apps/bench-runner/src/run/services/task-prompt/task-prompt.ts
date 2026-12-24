@@ -8,6 +8,6 @@ export interface TaskPrompt {
   instructions(): string;
   /** Instructions appended to the Claude Code system prompt of a chat session, with no research framing. */
   chatInstructions(): string;
-  /** The prompt that sends a mission back to work after a turn ended with the mission still open. */
+  /** The prompt that sends a mission back to work when a turn ends with the mission still open. */
   continueMission(mission: StartMission): string;
 }

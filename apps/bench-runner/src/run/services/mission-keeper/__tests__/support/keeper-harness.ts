@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { z } from 'zod';
 
 import { sampleMission } from '#src/protocol/__tests__/support/start-lines.ts';
 import { AsyncChatInputQueue } from '#src/run/services/chat-input-queue/async-chat-input-queue.ts';
@@ -6,6 +7,12 @@ import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/fligh
 import { ScriptedMissionStatus } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import type { StatusReading } from '#src/run/services/mission-keeper/__tests__/support/scripted-mission-status.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
+
+const keeperHarnessPropsSchema = z.object({
+  readings: z
+    .array(z.custom<StatusReading>())
+    .describe('What the scripted mission status reads, in order.'),
+});
 
 /** A mission keeper on a real input queue, with a scripted status and the faked clock. */
 export class KeeperHarness {
@@ -15,7 +22,8 @@ export class KeeperHarness {
   readonly keeper: FlightRulesMissionKeeper;
   private readonly sent = this.queue.messages();
 
-  constructor(readings: StatusReading[]) {
+  constructor(props: z.input<typeof keeperHarnessPropsSchema>) {
+    const { readings } = keeperHarnessPropsSchema.parse(props);
     this.commands = new ScriptedMissionStatus({ readings });
     this.keeper = new FlightRulesMissionKeeper({
       mission: sampleMission,

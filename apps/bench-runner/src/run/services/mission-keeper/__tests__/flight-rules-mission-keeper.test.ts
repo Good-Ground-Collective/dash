@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('FlightRulesMissionKeeper continuation', () => {
   it('reads the status in the task folder and prompts after one minute', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
 
     expect(await harness.turn()).toBe('continue');
 
@@ -28,9 +28,11 @@ describe('FlightRulesMissionKeeper continuation', () => {
     ]);
     expect(await harness.continuesAfter(1)).toBe(true);
   });
+});
 
+describe('FlightRulesMissionKeeper back-off', () => {
   it('doubles the back-off up to 15 minutes while the next actions stay the same', async () => {
-    const harness = new KeeperHarness([{ next: ['wait-ci'] }]);
+    const harness = new KeeperHarness({ readings: [{ next: ['wait-ci'] }] });
 
     for (const minutes of [1, 2, 4, 8, 15, 15]) {
       await harness.turn();
@@ -39,11 +41,13 @@ describe('FlightRulesMissionKeeper continuation', () => {
   });
 
   it('starts over when the next actions change', async () => {
-    const harness = new KeeperHarness([
-      { next: ['wait-ci'] },
-      { next: ['wait-ci'] },
-      { next: ['merge'] },
-    ]);
+    const harness = new KeeperHarness({
+      readings: [
+        { next: ['wait-ci'] },
+        { next: ['wait-ci'] },
+        { next: ['merge'] },
+      ],
+    });
     await harness.turn();
     await harness.turn();
 
@@ -53,7 +57,7 @@ describe('FlightRulesMissionKeeper continuation', () => {
   });
 
   it('starts over after an owner message, and drops the continuation that was due', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
     await harness.turn();
     await harness.turn();
 
@@ -65,12 +69,14 @@ describe('FlightRulesMissionKeeper continuation', () => {
   });
 
   it('counts a failed or unreadable status read as unchanged, and never ends on it', async () => {
-    const harness = new KeeperHarness([
-      { next: ['wait-ci'], run },
-      new Error('spawn flight-rules ENOENT'),
-      'not json',
-      { next: ['wait-ci'], run },
-    ]);
+    const harness = new KeeperHarness({
+      readings: [
+        { next: ['wait-ci'], run },
+        new Error('spawn flight-rules ENOENT'),
+        'not json',
+        { next: ['wait-ci'], run },
+      ],
+    });
 
     for (const minutes of [1, 2, 4, 8]) {
       expect(await harness.turn()).toBe('continue');
@@ -85,14 +91,16 @@ describe('FlightRulesMissionKeeper continuation', () => {
 
 describe('FlightRulesMissionKeeper end', () => {
   it('ends when the mission is complete', async () => {
-    const harness = new KeeperHarness([{ complete: true }]);
+    const harness = new KeeperHarness({ readings: [{ complete: true }] });
 
     expect(await harness.turn()).toBe('end');
     expect(await harness.continuesAfter(15)).toBe(false);
   });
 
   it('ends when a run it has seen is gone, even across a failed read', async () => {
-    const harness = new KeeperHarness([{ run }, new Error('boom'), {}]);
+    const harness = new KeeperHarness({
+      readings: [{ run }, new Error('boom'), {}],
+    });
 
     expect(await harness.turn()).toBe('continue');
     expect(await harness.turn()).toBe('continue');
@@ -100,14 +108,14 @@ describe('FlightRulesMissionKeeper end', () => {
   });
 
   it('keeps going when no run was ever seen', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
 
     expect(await harness.turn()).toBe('continue');
     expect(await harness.turn()).toBe('continue');
   });
 
   it('schedules nothing from a read that a new turn overtook', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
 
     const decision = harness.turn();
     harness.keeper.turnStarted();
@@ -119,7 +127,7 @@ describe('FlightRulesMissionKeeper end', () => {
 
 describe('FlightRulesMissionKeeper holds', () => {
   it('sends nothing while paused, and resumes at the shortest back-off', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
     await harness.turn();
     await harness.turn();
 
@@ -133,7 +141,7 @@ describe('FlightRulesMissionKeeper holds', () => {
   });
 
   it('sends nothing on resume while a turn is running', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
     harness.keeper.pause();
     harness.keeper.turnStarted();
 
@@ -143,7 +151,7 @@ describe('FlightRulesMissionKeeper holds', () => {
   });
 
   it('adds nothing while a message waits to be read', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
     await harness.turn();
     harness.queue.push({ text: 'Stop there', images: [] });
 
@@ -153,7 +161,7 @@ describe('FlightRulesMissionKeeper holds', () => {
   });
 
   it('holds the continuation while a background task runs', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
     harness.backgroundTasks([{}]);
     await harness.turn();
 
@@ -165,7 +173,7 @@ describe('FlightRulesMissionKeeper holds', () => {
   });
 
   it('is not held by ambient tasks', async () => {
-    const harness = new KeeperHarness([{}]);
+    const harness = new KeeperHarness({ readings: [{}] });
     harness.backgroundTasks([{ ambient: true }]);
     await harness.turn();
 

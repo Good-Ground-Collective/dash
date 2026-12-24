@@ -147,7 +147,10 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     return null;
   }
 
-  /** A run that is gone ends the mission only once it was seen, since none exists before the first turn starts it. */
+  /**
+   * A run that is gone ends the mission only once it was seen, since none exists before the first
+   * turn starts it.
+   */
   private isOver(status: MissionStatus): boolean {
     const runGone = status.run === null && this.runSeen;
     this.runSeen ||= status.run !== null;
@@ -163,8 +166,8 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
   }
 
   /**
-   * Pushes the continuation, or looks again after the same wait while a message or a background task
-   * is still to wake the session: a task can leave without starting a turn.
+   * Pushes the continuation, or looks again after the same wait while a message or a background
+   * task is still to wake the session: a task can leave without starting a turn.
    */
   private prompt(): void {
     const { queue, prompts, mission } = this.props;
