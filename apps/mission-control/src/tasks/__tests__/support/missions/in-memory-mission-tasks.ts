@@ -13,7 +13,10 @@ const inMemoryMissionTasksPropsSchema = z.object({
   world: z.custom<Pick<InMemoryTaskWorld, 'threads' | 'tasks'>>(),
 });
 
-/** Mission starts over the in-memory tasks, keeping one unended mission per owner and objective. */
+/**
+ * Missions over the in-memory tasks. A start keeps one unended mission per owner and objective; the
+ * latest mission is the unended one, else the one that ended last, ties going to the later queued.
+ */
 export class InMemoryMissionTasks implements MissionTaskRepository {
   private readonly world: Pick<InMemoryTaskWorld, 'threads' | 'tasks'>;
 
@@ -27,8 +30,7 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
     for (const thread of await threads.list(ownerUserId)) {
       const open = (await tasks.listForThread(thread.id)).find(
         (task) =>
-          task.mission?.objectiveId === asked.objectiveId &&
-          openTaskStates.some((state) => state === task.state),
+          task.mission?.objectiveId === asked.objectiveId && this.isOpen(task),
       );
       if (open !== undefined) {
         return {
@@ -57,8 +59,20 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
         ),
       );
     }
-    const rank = (task: Task): number =>
-      task.endedAt?.getTime() ?? Number.POSITIVE_INFINITY;
-    return missions.sort((a, b) => rank(b) - rank(a))[0] ?? null;
+    return missions.sort((a, b) => this.latestFirst(a, b))[0] ?? null;
+  }
+
+  private latestFirst(a: Task, b: Task): number {
+    const endedAt = (task: Task): number =>
+      task.endedAt?.getTime() ?? Number.MIN_SAFE_INTEGER;
+    return (
+      Number(this.isOpen(b)) - Number(this.isOpen(a)) ||
+      endedAt(b) - endedAt(a) ||
+      b.queuedAt.getTime() - a.queuedAt.getTime()
+    );
+  }
+
+  private isOpen(task: Task): boolean {
+    return openTaskStates.some((state) => state === task.state);
   }
 }

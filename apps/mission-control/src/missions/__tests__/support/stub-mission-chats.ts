@@ -6,7 +6,7 @@ import type {
 } from '#src/missions/contracts/mission-chat.ts';
 
 const stubMissionChatsPropsSchema = z.object({
-  ownerUserId: z.custom<() => string>(),
+  ownerOf: z.custom<() => string>(),
   objectiveId: z.string(),
   chat: z.custom<MissionChat>(),
 });
@@ -23,7 +23,7 @@ export class StubMissionChats implements MissionChats {
     ownerUserId: string;
     objectiveId: string;
   }): Promise<MissionChat | null> {
-    return props.ownerUserId === this.props.ownerUserId() &&
+    return props.ownerUserId === this.props.ownerOf() &&
       props.objectiveId === this.props.objectiveId
       ? this.props.chat
       : null;

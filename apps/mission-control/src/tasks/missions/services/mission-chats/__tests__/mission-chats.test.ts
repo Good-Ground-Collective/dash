@@ -87,7 +87,9 @@ describe('StoredMissionChats', () => {
       stopRequestedAt: now.toISOString(),
     });
   });
+});
 
+describe('StoredMissionChats with several missions or none', () => {
   it('prefers the open mission over an ended one', async () => {
     await Missions.end((await Missions.start()).taskId, 1);
     const open = await Missions.start();
@@ -104,6 +106,14 @@ describe('StoredMissionChats', () => {
       ...last,
       state: 'cancelled',
     });
+  });
+
+  it('answers the later queued of two missions that ended together', async () => {
+    await Missions.end((await Missions.start()).taskId, 2);
+    const later = await Missions.start({ queuedAt: TaskFixtures.after(1) });
+    await Missions.end(later.taskId, 2);
+
+    await expect(chats.forObjective(asked)).resolves.toMatchObject(later);
   });
 
   it('answers null for no mission and for another person’s', async () => {

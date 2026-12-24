@@ -20,7 +20,7 @@ class ChatServer {
   static async start(ownerUserId?: string): Promise<void> {
     served = await MissionsHarness.start({
       missionChats: new StubMissionChats({
-        ownerUserId: () => ownerUserId ?? served.ownerId(),
+        ownerOf: () => ownerUserId ?? served.ownerId(),
         objectiveId: widgetsEpic.nodeId,
         chat: StubMissionChats.CHAT,
       }),
