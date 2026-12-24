@@ -70,6 +70,7 @@ export class TrackerNodes {
     comment?: string;
     mergedAt?: string;
     assignees?: string[];
+    blockedBy?: (string | null)[];
   }): GithubBody {
     const closed = props.state === 'CLOSED';
     return {
@@ -108,6 +109,11 @@ export class TrackerNodes {
                   author: { login: 'ada' },
                 },
               ],
+      },
+      blockedBy: {
+        nodes: (props.blockedBy ?? []).map((id) =>
+          id === null ? null : { id },
+        ),
       },
     };
   }
@@ -197,6 +203,7 @@ export class TrackerNodes {
             comments: ticket['comments'] ?? null,
             closedByPullRequestsReferences:
               ticket['closedByPullRequestsReferences'] ?? null,
+            blockedBy: ticket['blockedBy'] ?? null,
           };
         }),
       },

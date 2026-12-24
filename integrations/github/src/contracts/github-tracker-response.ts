@@ -63,6 +63,7 @@ export const githubNoTicketDetail = {
   assignees: [],
   comments: { nodes: [] },
   closedByPullRequestsReferences: null,
+  blockedBy: [],
 };
 
 export const githubTicketNodeSchema = issueSchema;
@@ -114,6 +115,19 @@ export const githubTicketDetailSchema = z.object({
       ),
     })
     .nullable(),
+  blockedBy: z
+    .object({
+      nodes: z.array(z.object({ id: z.string().min(1) }).nullable()),
+    })
+    .nullish()
+    .transform((blockers) =>
+      (blockers?.nodes ?? []).flatMap((node) =>
+        node === null ? [] : [node.id],
+      ),
+    )
+    .describe(
+      'The ids of the issues that block the ticket; GitHub reads at most the first 20 blockers. One the installation can’t read is left out.',
+    ),
 });
 
 const epicContentSchema = z

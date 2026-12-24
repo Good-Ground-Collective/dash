@@ -62,6 +62,24 @@ describe('TrackerRecords', () => {
   });
 });
 
+describe('TrackerRecords dependencies', () => {
+  it('keeps only the edges whose two tickets are both stored', () => {
+    const snapshot = ObjectivesFixtures.snapshot();
+    const records = TrackerRecords.from({
+      ...snapshot,
+      tickets: snapshot.tickets.map((ticket) =>
+        ticket.externalId === 'T1'
+          ? { ...ticket, blockedByIds: ['T4', 'I_elsewhere'] }
+          : ticket,
+      ),
+    });
+
+    expect(records.dependencies).toEqual([
+      { ticketNodeId: 'T1', blockedByNodeId: 'T4' },
+    ]);
+  });
+});
+
 describe('TrackerRecords details', () => {
   it('keeps each initiative’s and epic’s description and engineer apart from its tracked fields', () => {
     const records = TrackerRecords.from(ObjectivesFixtures.snapshot());

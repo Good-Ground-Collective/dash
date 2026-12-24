@@ -107,6 +107,12 @@ export const ticketSchema = trackedItemSchema.extend({
     .array(z.string().min(1))
     .default([])
     .describe('Handles of the people the ticket is assigned to, if any.'),
+  blockedByIds: z
+    .array(z.string().min(1))
+    .default([])
+    .describe(
+      'External IDs of the items that block the ticket; GitHub reads at most the first 20 blockers. Empty when there are none, or the provider doesn’t read them.',
+    ),
 });
 
 export const workItemSchema = z.discriminatedUnion('level', [

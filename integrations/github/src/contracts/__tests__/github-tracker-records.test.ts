@@ -26,6 +26,7 @@ const github = TrackerGithub.withEpics([
         labels: ['P2', 'P1'],
         updatedAt: '2026-11-25T08:00:00Z',
         assignees: ['grace', 'ada'],
+        blockedBy: ['I_11', null, 'I_99'],
       }),
       TrackerNodes.ticket({
         number: 11,
@@ -63,6 +64,15 @@ describe('GithubTrackerRecords tickets', () => {
 
     expect(snapshot.tickets.map(({ assignees }) => assignees)).toEqual([
       ['grace', 'ada'],
+      [],
+    ]);
+  });
+
+  it('keeps the issues that block each ticket, leaving out one GitHub hides', async () => {
+    const snapshot = await github.tracker().read(query);
+
+    expect(snapshot.tickets.map(({ blockedByIds }) => blockedByIds)).toEqual([
+      ['I_11', 'I_99'],
       [],
     ]);
   });
