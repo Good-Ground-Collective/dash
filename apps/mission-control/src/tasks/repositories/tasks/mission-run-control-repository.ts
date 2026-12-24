@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   eq,
   inArray,
   isNotNull,
@@ -41,6 +42,8 @@ export interface MissionRunControlRepository {
     ownerUserId: string;
     objectiveId: string;
   }): Promise<Task | null>;
+  /** Everyone's unended missions, oldest first. */
+  allOpen(): Promise<Task[]>;
   /**
    * Pauses a mission no bench holds, and asks the bench of a held one to pause. Drops a resume not
    * yet told. Returns `null` for a mission asked to stop.
@@ -93,6 +96,20 @@ export class DrizzleMissionRunControlRepository implements MissionRunControlRepo
         ),
       );
     return row === undefined ? null : TaskRows.task(row);
+  }
+
+  async allOpen(): Promise<Task[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          isNotNull(taskTable.missionObjectiveId),
+          inArray(taskTable.state, openTaskStates),
+        ),
+      )
+      .orderBy(asc(taskTable.queuedAt));
+    return rows.map((row) => TaskRows.task(row));
   }
 
   pause(props: { taskId: string; now: Date }): Promise<Task | null> {

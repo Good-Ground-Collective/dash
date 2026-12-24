@@ -87,6 +87,7 @@ export class BenchTaskApp {
       published,
       questions,
       sweep: new EndingTaskSweep({
+        messages: world.chatMessages,
         tasks,
         chatTasks: world.chatTasks,
         principals: accounts.repository,

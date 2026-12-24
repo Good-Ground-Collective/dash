@@ -28,6 +28,10 @@ import {
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
+import {
+  type ResumableRequeue,
+  WaitingResumableRequeue,
+} from '#src/tasks/services/resumable-requeue/resumable-requeue.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const leasedBenchTaskQueuePropsSchema = z.object({
@@ -67,7 +71,14 @@ export interface BenchTaskQueue {
     taskId: string;
     claimId: string;
   }): Promise<TaskLeaseGrant>;
-  /** Records a reported state and extends the lease, and keeps a `rateLimit` reading on the token the run draws on. A chat reported `resumable` is released, and queued again at once when an owner message is still waiting. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError` as `renew` does. */
+  /**
+   * Records a reported state and extends the lease, and keeps a `rateLimit` reading on the token
+   * the run draws on. A chat reported `resumable` is released, and queued again at once when an
+   * owner message is still waiting, or when it is a mission the owner has not paused or stopped. A
+   * mission reported `resumable` after its owner asked it to stop or cancel ends `cancelled`
+   * instead. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError`
+   * as `renew` does.
+   */
   update(
     props: Omit<TaskUpdateProps, 'now'> & {
       benchId: string;
@@ -86,7 +97,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private readonly slots: BenchSlots;
   private readonly benchSettings: Pick<TaskBenchSettingsRepository, 'get'>;
   private readonly announcements: TaskAnnouncements;
-  private readonly messages: Pick<TaskChatMessageRepository, 'pending'>;
+  private readonly requeue: ResumableRequeue;
   private readonly chatTasks: Pick<
     ChatTaskRepository,
     'resume' | 'openForBench'
@@ -101,7 +112,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     this.slots = parsed.slots;
     this.benchSettings = parsed.benchSettings;
     this.announcements = parsed.announcements;
-    this.messages = parsed.messages;
+    this.requeue = new WaitingResumableRequeue(parsed);
     this.chatTasks = parsed.chatTasks;
     this.capabilities = parsed.capabilities;
     this.tokenWaits = parsed.tokenWaits;
@@ -194,14 +205,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     }
 
     const grant = LeasedBenchTaskQueue.grant(result.task);
-    let task = result.task;
-    if (task.state === 'resumable' && (await this.hasWaitingMessage(task))) {
-      task =
-        (await this.chatTasks.resume({
-          ownerUserId: task.ownerUserId,
-          taskId: task.id,
-        })) ?? task;
-    }
+    const task = (await this.requeue.requeue(result.task)) ?? result.task;
     if (task.state !== before.state || task.questionId !== before.questionId) {
       await this.announcements.announce({ task, now });
     }
@@ -271,10 +275,6 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
         claimedAt: task.claimedAt,
       });
     }
-  }
-
-  private async hasWaitingMessage(task: Task): Promise<boolean> {
-    return (await this.messages.pending(task.id)).length > 0;
   }
 
   private async holding(props: {

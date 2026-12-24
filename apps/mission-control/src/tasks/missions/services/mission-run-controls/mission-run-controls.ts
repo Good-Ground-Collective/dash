@@ -18,7 +18,7 @@ import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/t
 
 const storedMissionRunControlsPropsSchema = z.object({
   tasks: z.custom<Pick<TaskRepository, 'find' | 'cancelQueued'>>(),
-  controls: z.custom<Omit<MissionRunControlRepository, 'take'>>(),
+  controls: z.custom<Omit<MissionRunControlRepository, 'take' | 'allOpen'>>(),
   chatTasks: z.custom<Pick<ChatTaskRepository, 'resume'>>(),
   announcements: z.custom<TaskAnnouncements>(),
 });

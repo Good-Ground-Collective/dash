@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
@@ -21,6 +21,7 @@ import {
   type BenchSlotRepository,
   DrizzleBenchSlotRepository,
 } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
+import { MissionPauses } from '#src/tasks/repositories/tasks/mission-pauses.ts';
 import { PausedMissionExclusion } from '#src/tasks/repositories/tasks/paused-mission-exclusion.ts';
 import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
@@ -52,7 +53,13 @@ export interface TaskClaimRepository {
     claimId: string;
     now: Date;
   }): Promise<TaskLeaseResult>;
-  /** Records a reported state, notes the bench made progress and renews the lease. An update whose `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer held: it keeps its session and takes no slot. A mission asked to stop ends `cancelled` instead. Changes nothing when the claim is not the task's. */
+  /**
+   * Records a reported state, notes the bench made progress and renews the lease. An update whose
+   * `seq` is not newer than the last one seen is ignored. A chat reported `resumable` is no longer
+   * held: it keeps its session and takes no slot. A mission asked to stop or cancel ends
+   * `cancelled` instead, and a pause its bench had not heard takes effect. Changes nothing when the
+   * claim is not the task's.
+   */
   applyUpdate(props: TaskUpdateProps): Promise<TaskLeaseResult>;
   /** Ends the task as the bench reported. Ending it again under the same claim returns it as it was ended. Changes nothing when the claim is not the task's or the task is not `benchId`'s. */
   finish(props: TaskFinishProps): Promise<TaskFinishResult>;
@@ -154,7 +161,11 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       }
 
       const released = props.state === 'resumable';
-      const stopped = released && current.stopRequestedAt !== null;
+      const cancelledMission =
+        current.missionObjectiveId !== null &&
+        current.cancelRequestedAt !== null;
+      const stopped =
+        released && (current.stopRequestedAt !== null || cancelledMission);
       const [row] = await transaction
         .update(taskTable)
         .set({
@@ -169,6 +180,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
           lastSeq: props.seq ?? seen,
           lastProgressAt: props.now,
           leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
+          ...MissionPauses.afterReport(current, props),
         })
         .where(eq(taskTable.id, props.taskId))
         .returning();
@@ -266,7 +278,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
         lastProgressAt: props.now,
         leaseExpiresAt: DrizzleTaskClaimRepository.leaseEnd(props.now),
         stopServedAt: null,
-        pauseRequestedAt: DrizzleTaskClaimRepository.pauseToTell(),
+        pauseRequestedAt: MissionPauses.toTell(),
       })
       .where(eq(taskTable.id, props.taskId))
       .returning();
@@ -274,11 +286,6 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
       return { kind: 'unavailable' };
     }
     return { kind: 'claimed', task: TaskRows.task(row) };
-  }
-
-  /** A paused mission taken up again is told to pause, since its new run has not heard. */
-  private static pauseToTell() {
-    return sql`coalesce(${taskTable.pauseRequestedAt}, case when ${taskTable.resumeRequestedAt} is null then ${taskTable.pausedAt} end)`;
   }
 
   private static held(props: { taskId: string; claimId: string }) {

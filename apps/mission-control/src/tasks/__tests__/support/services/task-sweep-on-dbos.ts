@@ -52,6 +52,7 @@ export class TaskSweepOnDbos {
       sweep: new EndingTaskSweep({
         tasks: store.tasks,
         chatTasks: store.chatTasks,
+        messages: store.chatMessages,
         principals: new TaskBenchPrincipals(),
         announcements: new ThreadedTaskAnnouncements({
           threads: store.threads,

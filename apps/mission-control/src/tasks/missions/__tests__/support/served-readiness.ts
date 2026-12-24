@@ -87,6 +87,7 @@ export class ServedReadiness {
       },
       grants: { of: async () => ({ state: 'not_connected' }) },
       missions: { start: async () => Promise.reject(new Error('unused')) },
+      doneSweep: { run: async () => 0 },
       controls: {
         pause: async () => Promise.reject(new Error('unused')),
         resume: async () => Promise.reject(new Error('unused')),

@@ -25,6 +25,7 @@ import {
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { ObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
+import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { MissionRunControlRoutes } from '#src/tasks/missions/exposures/mission-run-control-routes/mission-run-control-routes.ts';
 import { MissionReadinessRoutes } from '#src/tasks/missions/exposures/mission-readiness-routes/mission-readiness-routes.ts';
@@ -35,6 +36,11 @@ import {
   StoredMissionRunControls,
 } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
+import {
+  type MissionDoneSweep,
+  StoredMissionDoneSweep,
+} from '#src/tasks/missions/services/mission-done-sweep/mission-done-sweep.ts';
+import { DbosMissionDoneSweepWorkflows } from '#src/tasks/missions/services/mission-done-sweep-workflows/mission-done-sweep-workflows.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
 import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
@@ -83,6 +89,7 @@ const taskMissionsModulePropsSchema = z.object({
   settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
   missions: z.custom<MissionStart>(),
   controls: z.custom<MissionRunControls>(),
+  doneSweep: z.custom<MissionDoneSweep>(),
   chats: z.custom<MissionChats>(),
 });
 
@@ -90,18 +97,20 @@ const taskMissionsModulePropsSchema = z.object({
  * Missions a person runs as one of their agents. `GET /objectives/:id/mission/readiness` answers
  * whether one can start: the objective is broken down, the agent can push to its repositories, a
  * bench has room and a Claude token has headroom. `POST /objectives/:id/mission/start` starts one,
- * and `POST /api/tasks/:taskId/pause`, `/resume` and `/stop` control it.
+ * and `POST /api/tasks/:taskId/pause`, `/resume` and `/stop` control it. A mission whose objective
+ * is closed or done in its tracker is stopped.
  *
  * It sits under tasks because a mission a person starts is a chat task. `MissionsModule` in
  * `src/missions` is the other side of a mission's life: the reported status and the stop of a
  * running one, under `/objectives/:id/mission`.
  */
-export class TaskMissionsModule implements HttpModule {
+export class TaskMissionsModule implements HttpModule, WorkflowModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Stops an objective's mission task, for the objective's own stop route. */
   readonly stops: MissionTaskStops;
   /** Names an objective's mission chat, for the objective's own mission route. */
   readonly chats: MissionChats;
+  private readonly workflows: DbosMissionDoneSweepWorkflows;
 
   constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
     const props = taskMissionsModulePropsSchema.parse(input);
@@ -121,12 +130,23 @@ export class TaskMissionsModule implements HttpModule {
     const starts = new MissionStartRoutes(props);
     const controls = new MissionRunControlRoutes(props);
     this.stops = props.controls;
+    this.workflows = new DbosMissionDoneSweepWorkflows({
+      sweep: props.doneSweep,
+    });
     this.chats = props.chats;
     this.plugin = async (app) => {
       routes.register(app);
       starts.register(app);
       controls.register(app);
     };
+  }
+
+  registerWorkflows(): void {
+    this.workflows.registerWorkflows();
+  }
+
+  async activate(): Promise<void> {
+    await this.workflows.activate();
   }
 
   /**
@@ -152,9 +172,10 @@ export class TaskMissionsModule implements HttpModule {
       threads: new DrizzleResearchThreadRepository({ database }),
       changes: props.tasks.changes,
     });
+    const objectives = new DrizzleObjectiveRecordReader({ database });
     return new TaskMissionsModule({
       identity: props.auth.identity,
-      objectives: new DrizzleObjectiveRecordReader({ database }),
+      objectives,
       cycles: props.objectives.dependencyCycles,
       agents: agentProfiles.lookup,
       grants: agentProfiles.githubGrants,
@@ -181,16 +202,40 @@ export class TaskMissionsModule implements HttpModule {
         missions: new DrizzleMissionTaskRepository({ database }),
         agents: agentProfiles.lookup,
       }),
-      controls: new StoredMissionRunControls({
-        tasks: new DrizzleTaskRepository({
-          database,
-          claudeTokens: agentProfiles.tokenSelection,
-        }),
-        controls: new DrizzleMissionRunControlRepository({ database }),
-        chatTasks: new DrizzleChatTaskRepository({ database }),
+      ...TaskMissionsModule.runControl({
+        ...props,
+        objectives,
         announcements,
       }),
     });
+  }
+
+  /** The owner's controls over a mission, and the sweep that stops the finished ones. */
+  private static runControl(props: {
+    database: Database;
+    agentProfiles: Pick<AgentProfilesModule, 'tokenSelection'>;
+    objectives: ObjectiveRecordReader;
+    announcements: TaskAnnouncements;
+  }) {
+    const { database, announcements } = props;
+    const missions = new DrizzleMissionRunControlRepository({ database });
+    const controls = new StoredMissionRunControls({
+      tasks: new DrizzleTaskRepository({
+        database,
+        claudeTokens: props.agentProfiles.tokenSelection,
+      }),
+      controls: missions,
+      chatTasks: new DrizzleChatTaskRepository({ database }),
+      announcements,
+    });
+    return {
+      controls,
+      doneSweep: new StoredMissionDoneSweep({
+        missions,
+        objectives: props.objectives,
+        stops: controls,
+      }),
+    };
   }
 
   private static missionStart(

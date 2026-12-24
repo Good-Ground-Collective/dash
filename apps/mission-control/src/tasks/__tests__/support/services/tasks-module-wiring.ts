@@ -123,6 +123,7 @@ export class TasksModuleWiring {
     return new EndingTaskSweep({
       tasks,
       chatTasks,
+      messages: props.world.chatMessages,
       principals: props.accounts.repository,
       announcements: props.announcements,
     });

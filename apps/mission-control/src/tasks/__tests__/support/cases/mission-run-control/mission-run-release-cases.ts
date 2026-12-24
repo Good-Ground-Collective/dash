@@ -8,7 +8,37 @@ import type { TaskWorld } from '#src/tasks/__tests__/support/task-world.ts';
 export class MissionRunReleaseCases {
   static run(world: () => TaskWorld): void {
     MissionRunReleaseCases.stopping(world);
+    MissionRunReleaseCases.cancelling(world);
+    MissionRunReleaseCases.pausing(world);
     MissionRunReleaseCases.undisturbed(world);
+  }
+
+  private static pausing(world: () => TaskWorld): void {
+    describe('release of a mission whose pause was not taken', () => {
+      it('leaves it resumable and paused', async () => {
+        const task = await MissionRunFixtures.queued(world());
+        const claimId = await MissionRunFixtures.claim(world(), task);
+        await world().missionRunControls.pause({
+          taskId: task.id,
+          now: MissionRunFixtures.at(2),
+        });
+
+        await expect(
+          world().tasks.applyUpdate({
+            taskId: task.id,
+            claimId,
+            state: 'resumable',
+            now: MissionRunFixtures.at(4),
+          }),
+        ).resolves.toMatchObject({
+          task: {
+            state: 'resumable',
+            pausedAt: MissionRunFixtures.at(4),
+            pauseRequestedAt: null,
+          },
+        });
+      });
+    });
   }
 
   private static stopping(world: () => TaskWorld): void {
@@ -56,6 +86,35 @@ export class MissionRunReleaseCases {
           ).resolves.toMatchObject({ kind: 'unavailable' });
         },
       );
+    });
+  }
+
+  private static cancelling(world: () => TaskWorld): void {
+    describe('release of a mission asked to cancel', () => {
+      it('cancels it', async () => {
+        const task = await MissionRunFixtures.queued(world());
+        const claimId = await MissionRunFixtures.claim(world(), task);
+        await world().tasks.requestCancel({
+          ownerUserId: task.ownerUserId,
+          taskId: task.id,
+          now: MissionRunFixtures.at(2),
+        });
+
+        await expect(
+          world().tasks.applyUpdate({
+            taskId: task.id,
+            claimId,
+            state: 'resumable',
+            now: MissionRunFixtures.at(4),
+          }),
+        ).resolves.toMatchObject({
+          task: {
+            state: 'cancelled',
+            endedAt: MissionRunFixtures.at(4),
+            resumableAt: null,
+          },
+        });
+      });
     });
   }
 
