@@ -31,16 +31,36 @@ describe('ChatTurnState after a merged turn', () => {
     const done = harness.run();
     await harness.untilLines(1);
     harness.sendMessage('second', [], 'm-2');
-    await harness.untilLines(3);
+    await harness.untilLines(4);
     harness.sendInterrupt();
     await query.untilInterrupts(1);
     harness.sendMessage('third', [], 'm-3');
-    await harness.untilLines(6);
+    await harness.untilLines(7);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
     expect(query.interrupts).toBe(1);
     expect(harness.stderrText).not.toContain('Ignored interrupt');
     expect(harness.stdoutLines).toContain(chat.turnEnd('failed', ['boom']));
+  });
+});
+
+describe('AgentChatSession init on resume', () => {
+  it('does not count an init before any prompt read as turn activity', async () => {
+    const { harness } = TaskHarness.create([
+      { yield: fixtures.init({}) },
+      { awaitMessage: true },
+      { awaitInputEnd: true },
+    ]);
+    harness.send(
+      chat.start({ resumeSessionId: 'earlier-session', idleTimeoutMs: 1000 }),
+    );
+    const done = harness.run();
+    await harness.untilLines(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await done).toBe(0);
+    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1', 'none'));
   });
 });

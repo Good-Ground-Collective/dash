@@ -34,6 +34,7 @@ done
 
 const chattingScript = `read -r start
 ` + readyLine + `
+echo '{"type":"messages.wanted","mode":"idle"}'
 : > "$MARKER/started"
 while read -r line; do
   case "$line" in

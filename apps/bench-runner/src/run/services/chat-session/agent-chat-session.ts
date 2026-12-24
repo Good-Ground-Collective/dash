@@ -12,13 +12,17 @@ import type {
   FailedWork,
   SessionEnd,
 } from '#src/run/definitions/work-outcome/work-outcome.ts';
-import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
+import type {
+  ChatInput,
+  ChatInputQueue,
+} from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 import type { ChatMessageTranslator } from '#src/run/services/chat-message-translator/chat-message-translator.ts';
 import { ChatSpend } from '#src/run/services/chat-session/chat-spend.ts';
 import { ChatTurnState } from '#src/run/services/chat-session/chat-turn-state.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
+import type { StepMessages } from '#src/run/services/step-messages/step-messages.ts';
 import { IntervalTextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/interval-text-delta-coalescer.ts';
 import type { TextDeltaCoalescer } from '#src/run/services/text-delta-coalescer/text-delta-coalescer.ts';
 
@@ -35,6 +39,9 @@ const agentChatSessionPropsSchema = z.object({
     .int()
     .positive()
     .describe('The least time between two text.delta lines.'),
+  stepMessages: z
+    .custom<Pick<StepMessages, 'askWhileIdle'>>()
+    .describe('Asks for the waiting messages whenever no turn runs.'),
   idleTimeoutMs: z
     .number()
     .int()
@@ -81,7 +88,7 @@ export class AgentChatSession implements ChatSession {
     }
   }
 
-  receive(message: Pick<MessageLine, 'text' | 'images'>): boolean {
+  receive(message: ChatInput): boolean {
     if (!this.props.queue.push(message)) {
       return false;
     }
@@ -123,6 +130,7 @@ export class AgentChatSession implements ChatSession {
     const { query, observe, abort } = props;
     this.handle = query;
     if (!this.turn.running && !this.props.queue.hasUnread()) {
+      this.props.stepMessages.askWhileIdle();
       this.awaitNextTurn();
     }
 
@@ -199,6 +207,7 @@ export class AgentChatSession implements ChatSession {
     }
     this.coalescer.discard();
     writer.write(turnEnd);
+    this.props.stepMessages.askWhileIdle();
     this.spend.record(turnEnd);
     this.turn.turnEnded({ interrupted: turnEnd.outcome === 'interrupted' });
     this.sessionId = turnEnd.sessionId;

@@ -5,15 +5,16 @@ import type {
 
 import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
 
+/** What a message pushed to the session holds; `sendNow` is left out for one read in turn. */
+export type ChatInput = Pick<MessageLine, 'text' | 'images'> &
+  Partial<Pick<MessageLine, 'sendNow'>>;
+
 export interface ChatInputQueue {
   /**
    * Queues one message, from the owner unless `origin` says otherwise; returns false, queueing
    * nothing, once the queue is closed.
    */
-  push(
-    message: Pick<MessageLine, 'text' | 'images'>,
-    origin?: SDKMessageOrigin,
-  ): boolean;
+  push(message: ChatInput, origin?: SDKMessageOrigin): boolean;
   /** Whether a queued message is still waiting for the SDK to read it. */
   hasUnread(): boolean;
   /** Ends the stream once what is queued has been read, so the SDK closes its input cleanly. */

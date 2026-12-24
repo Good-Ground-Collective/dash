@@ -38,9 +38,7 @@ type taskStore struct {
 	results []json.RawMessage
 	refuse  bool
 
-	// hideChats leaves the list of open chats out of the offers, as a Dash that
-	// predates it does.
-	hideChats bool
+	olderDash
 
 	assignments int
 

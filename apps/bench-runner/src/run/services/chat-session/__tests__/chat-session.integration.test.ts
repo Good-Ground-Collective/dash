@@ -52,6 +52,7 @@ class MissionChat {
     }),
     queue: this.queue,
     mission: this.keeper,
+    stepMessages: { askWhileIdle: () => undefined },
     deltaIntervalMs: runnerConfig.textDeltaIntervalMs,
     idleTimeoutMs: 1000,
     first: { text: 'Drive the mission', images: [] },

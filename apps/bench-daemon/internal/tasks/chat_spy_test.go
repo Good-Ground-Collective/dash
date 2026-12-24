@@ -21,17 +21,19 @@ type chatSpy struct {
 	transcriptDown     bool
 
 	fetchedAt        []time.Time
+	takes            []dash.MessageTake
 	transcriptCalls  int
 	ackCalls         int
 	deltaCalls       int
 	downloadedImages []string
 }
 
-func (l *spyLink) FetchChatMessages(ctx context.Context, taskID, claimID string) (dash.ChatMessages, error) {
+func (l *spyLink) FetchChatMessages(ctx context.Context, taskID, claimID string, take dash.MessageTake) (dash.ChatMessages, error) {
 	l.chat.mu.Lock()
 	l.chat.fetchedAt = append(l.chat.fetchedAt, time.Now())
+	l.chat.takes = append(l.chat.takes, take)
 	l.chat.mu.Unlock()
-	return l.Link.FetchChatMessages(ctx, taskID, claimID)
+	return l.Link.FetchChatMessages(ctx, taskID, claimID, take)
 }
 
 func (l *spyLink) AckChatMessages(ctx context.Context, taskID, claimID string, messageIDs []string) error {
@@ -88,6 +90,12 @@ func (l *spyLink) fetchTimes() []time.Time {
 	l.chat.mu.Lock()
 	defer l.chat.mu.Unlock()
 	return slices.Clone(l.chat.fetchedAt)
+}
+
+func (l *spyLink) fetchTakes() []dash.MessageTake {
+	l.chat.mu.Lock()
+	defer l.chat.mu.Unlock()
+	return slices.Clone(l.chat.takes)
 }
 
 func (l *spyLink) acks() int {

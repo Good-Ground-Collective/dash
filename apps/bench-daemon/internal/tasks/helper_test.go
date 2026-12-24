@@ -215,13 +215,10 @@ func runHelper(behaviour string) int {
 		return conversation(stdin, out, taskID, true)
 	case "flood":
 		return flood()
-	case "converse-after-release":
-		waitForRelease(out, taskID)
-		return converse(stdin, out, taskID)
 	case "answer-then-idle-on-release":
 		return answerThenIdleOnRelease(stdin, out, taskID)
 	}
-	return 0
+	return runWantedBehaviour(behaviour, stdin, out, taskID)
 }
 
 // refreshedToken waits for the daemon to replace the token the runner started

@@ -30,14 +30,14 @@ describe('AgentChatSession acks and defaults', () => {
     ]);
     harness.send(chat.start({ idleTimeoutMs: 1000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     harness.send('{"type":"message","text":"no id","images":[]}');
     await harness.untilStderr('Ignored stdin line');
     await vi.advanceTimersByTimeAsync(1000);
     await done;
 
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'idle']);
+    expect(harness.lineTypes).toEqual(chat.idledAfterOneTurn);
     expect(query.userMessages).toHaveLength(1);
   });
 
@@ -49,14 +49,14 @@ describe('AgentChatSession acks and defaults', () => {
     ]);
     harness.send(starts.text({ kind: 'chat' }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end']);
+    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'messages.wanted']);
     await vi.advanceTimersByTimeAsync(1);
 
     expect(await done).toBe(0);
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'idle']);
+    expect(harness.lineTypes).toEqual(chat.idledAfterOneTurn);
   });
 });
 
@@ -72,7 +72,7 @@ describe('AgentChatSession merged turns and failures', () => {
     const done = harness.run();
     await harness.untilLines(1);
     harness.sendMessage('second', [], 'm-2');
-    await harness.untilLines(3);
+    await harness.untilLines(4);
 
     await vi.advanceTimersByTimeAsync(1000);
 
@@ -81,6 +81,7 @@ describe('AgentChatSession merged turns and failures', () => {
       'ready',
       'message.ack',
       'turn.end',
+      'messages.wanted',
       'idle',
     ]);
   });
@@ -105,9 +106,9 @@ describe('AgentChatSession failures', () => {
 
     harness.sendInterrupt();
     await harness.untilStderr('interrupt boom');
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     harness.sendMessage('later', [], 'm-9');
-    await harness.untilLines(4);
+    await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
@@ -129,7 +130,7 @@ describe('AgentChatSession failures', () => {
     ]);
     harness.send(chat.start({ idleTimeoutMs: 1000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     await vi.advanceTimersByTimeAsync(1000);
 
     harness.sendMessage('too late', [], 'm-late');
@@ -138,7 +139,7 @@ describe('AgentChatSession failures', () => {
 
     expect(await done).toBe(0);
     expect(harness.stderrText).toContain('Message m-late not queued');
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'idle']);
+    expect(harness.lineTypes).toEqual(chat.idledAfterOneTurn);
   });
 });
 
@@ -160,12 +161,12 @@ describe('AgentChatSession interrupt after read-ahead', () => {
     harness.sendMessage('second', [], 'm-2');
     await harness.untilLines(2);
     query.release();
-    await harness.untilLines(3);
-    await vi.advanceTimersByTimeAsync(150);
     await harness.untilLines(4);
+    await vi.advanceTimersByTimeAsync(150);
+    await harness.untilLines(5);
 
     harness.sendInterrupt();
-    await harness.untilLines(5);
+    await harness.untilLines(7);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
@@ -173,8 +174,10 @@ describe('AgentChatSession interrupt after read-ahead', () => {
     expect(chat.afterReady(harness.stdoutLines)).toEqual([
       JSON.stringify({ type: 'message.ack', id: 'm-2' }),
       chat.turnEnd('completed'),
+      chat.wantedIdle(),
       JSON.stringify({ type: 'text.delta', text: 'Working' }),
       chat.turnEnd('interrupted'),
+      chat.wantedIdle(),
       chat.idle('session-1', 'completed-then-failed'),
     ]);
   });
@@ -197,10 +200,10 @@ describe('AgentChatSession interrupt after a read-ahead turn ends', () => {
     harness.sendMessage('second', [], 'm-2');
     await harness.untilLines(2);
     query.release();
-    await harness.untilLines(3);
+    await harness.untilLines(4);
 
     harness.sendInterrupt();
-    await harness.untilLines(4);
+    await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
@@ -227,20 +230,20 @@ describe('AgentChatSession idle after read-ahead', () => {
     harness.sendMessage('second', [], 'm-2');
     await harness.untilLines(2);
     query.release();
-    await harness.untilLines(3);
-    await vi.advanceTimersByTimeAsync(150);
     await harness.untilLines(4);
+    await vi.advanceTimersByTimeAsync(150);
+    await harness.untilLines(5);
 
     await vi.advanceTimersByTimeAsync(5000);
     expect(harness.lineTypes).not.toContain('idle');
     harness.sendMessage('third', [], 'm-3');
-    await harness.untilLines(5);
+    await harness.untilLines(6);
     expect(harness.stdoutLines).toContain(
       JSON.stringify({ type: 'message.ack', id: 'm-3' }),
     );
 
     query.release();
-    await harness.untilLines(6);
+    await harness.untilLines(8);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
@@ -259,14 +262,14 @@ describe('AgentChatSession empty messages', () => {
     ]);
     harness.send(chat.start({ idleTimeoutMs: 1000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     harness.sendMessage('', [], 'm-empty');
     await harness.untilStderr('Ignored stdin line');
     await vi.advanceTimersByTimeAsync(1000);
     await done;
 
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'idle']);
+    expect(harness.lineTypes).toEqual(chat.idledAfterOneTurn);
     expect(query.userMessages).toHaveLength(1);
   });
 });
@@ -280,7 +283,7 @@ describe('AgentChatSession stdin lines', () => {
     ]);
     harness.send(chat.start({ idleTimeoutMs: 1000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     harness.send('{"type":"mystery"}');
     await harness.untilStderr('Ignored stdin line');
@@ -305,25 +308,5 @@ describe('AgentChatSession stdin lines', () => {
 
     expect(harness.stderrText).toContain('message needs a chat session');
     expect(query.calls[0]?.prompt).toEqual(expect.any(String));
-  });
-});
-
-describe('AgentChatSession init on resume', () => {
-  it('does not count an init before any prompt read as turn activity', async () => {
-    const { harness } = TaskHarness.create([
-      { yield: fixtures.init({}) },
-      { awaitMessage: true },
-      { awaitInputEnd: true },
-    ]);
-    harness.send(
-      chat.start({ resumeSessionId: 'earlier-session', idleTimeoutMs: 1000 }),
-    );
-    const done = harness.run();
-    await harness.untilLines(1);
-
-    await vi.advanceTimersByTimeAsync(1000);
-
-    expect(await done).toBe(0);
-    expect(harness.stdoutLines.at(-1)).toBe(chat.idle('session-1', 'none'));
   });
 });

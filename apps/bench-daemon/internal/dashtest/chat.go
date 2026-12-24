@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"slices"
 
@@ -27,6 +26,7 @@ type fakeMessage struct {
 	seq      int
 	text     string
 	imageIDs []string
+	sendNow  bool
 	acked    bool
 }
 
@@ -50,25 +50,7 @@ func (c *chatRecord) hasPending() bool {
 // uploaded by id, and answers the message's id. A resumable chat is offered
 // again, as Dash does.
 func (s *Server) SendChatMessage(taskID, text string, imageIDs ...string) string {
-	s.tasks.mu.Lock()
-	defer s.tasks.mu.Unlock()
-
-	task := s.tasks.find(taskID)
-	if task == nil {
-		return ""
-	}
-	task.chat.nextNumber++
-	message := &fakeMessage{
-		id:       fmt.Sprintf("message-%s-%d", taskID, task.chat.nextNumber),
-		seq:      task.chat.nextNumber,
-		text:     text,
-		imageIDs: slices.Clone(imageIDs),
-	}
-	task.chat.messages = append(task.chat.messages, message)
-	if task.state == taskResumable {
-		task.state = taskQueued
-	}
-	return message.id
+	return s.addChatMessage(taskID, fakeMessage{text: text, imageIDs: slices.Clone(imageIDs)})
 }
 
 // InterruptChat is the owner asking a chat to stop what it is doing, which Dash
@@ -193,10 +175,11 @@ func (s *Server) handleChatMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := dash.ChatMessages{Messages: []dash.ChatMessage{}, Interrupt: task.chat.interrupt}
 	task.chat.interrupt = false
+	urgentOnly := s.tasks.urgentOnly(r.URL.Query())
 	for _, message := range task.chat.messages {
-		if !message.acked {
+		if !message.acked && (message.sendNow || !urgentOnly) {
 			answer.Messages = append(answer.Messages, dash.ChatMessage{
-				ID: message.id, Seq: message.seq, Text: message.text, ImageIDs: cloneStrings(message.imageIDs),
+				ID: message.id, Seq: message.seq, Text: message.text, ImageIDs: cloneStrings(message.imageIDs), SendNow: message.sendNow,
 			})
 		}
 	}

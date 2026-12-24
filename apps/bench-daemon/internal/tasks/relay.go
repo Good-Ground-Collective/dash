@@ -61,12 +61,17 @@ func (r *chatRelay) note(line any) {
 	}
 	switch line := line.(type) {
 	case textDeltaLine:
+		r.messages.turnStarted()
 		r.deltas.add(line.Text)
 	case textLine:
+		r.messages.turnStarted()
 		r.deltas.discard()
 		r.transcript.add(dash.TranscriptEntry{Role: "agent", Text: line.Text})
 	case toolLine:
+		r.messages.turnStarted()
 		r.transcript.add(dash.TranscriptEntry{Role: "tool", Text: line.Input, ToolName: line.ToolName})
+	case messagesWantedLine:
+		r.messages.want(line)
 	case messageAckLine:
 		r.messages.confirm(line.ID)
 	}

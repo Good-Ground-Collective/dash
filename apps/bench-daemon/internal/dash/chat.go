@@ -27,16 +27,28 @@ type ChatMessage struct {
 	Seq       int       `json:"seq"`
 	Text      string    `json:"text"`
 	ImageIDs  []string  `json:"imageIds"`
+	SendNow   bool      `json:"sendNow"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
 // ChatMessages is Dash's answer to a read of a chat's messages: the messages
-// not yet acknowledged, in order, and whether the owner asked the chat to stop
-// what it is doing, which Dash tells once.
+// not yet acknowledged that the read's take names, in order, and whether the
+// owner asked the chat to stop what it is doing, which Dash tells once.
 type ChatMessages struct {
 	Messages  []ChatMessage `json:"messages"`
 	Interrupt bool          `json:"interrupt"`
 }
+
+// MessageTake says which waiting messages of a chat a read asks for. A Dash that
+// predates it answers every one.
+type MessageTake string
+
+const (
+	// TakeUrgent asks only for the messages the owner wants read at once.
+	TakeUrgent MessageTake = "urgent"
+	// TakeAll asks for every waiting message.
+	TakeAll MessageTake = "all"
+)
 
 // TranscriptEntry is one finished line of a chat for its transcript. Seq is the
 // bench's number for it within the claim, so sending it again changes nothing.
@@ -56,14 +68,14 @@ type TaskImage struct {
 
 // FetchChatMessages asks Dash for the messages of a chat the bench holds under
 // claimID. It returns ErrTaskLeaseLost when the claim is not the bench's.
-func (c *Client) FetchChatMessages(ctx context.Context, benchID, key, taskID, claimID string) (ChatMessages, error) {
+func (c *Client) FetchChatMessages(ctx context.Context, benchID, key, taskID, claimID string, take MessageTake) (ChatMessages, error) {
 	route, err := taskRoute(taskID, "messages")
 	if err != nil {
 		return ChatMessages{}, fmt.Errorf("read the chat's messages: %w", err)
 	}
 	answer, err := c.taskExchange(ctx, exchangeRequest{
 		method: http.MethodGet, benchID: benchID, route: route, key: key,
-		query:     url.Values{"claimId": {claimID}},
+		query:     url.Values{"claimId": {claimID}, "take": {string(take)}},
 		maxAnswer: maxMessagesBytes,
 	})
 	if err != nil {

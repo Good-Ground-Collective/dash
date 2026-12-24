@@ -162,6 +162,28 @@ type messageLine struct {
 	ID     string         `json:"id"`
 	Text   string         `json:"text"`
 	Images []messageImage `json:"images"`
+	// SendNow asks the runner to have the agent read this at once.
+	SendNow bool `json:"sendNow"`
+}
+
+// wantedIdle is the mode of a messagesWantedLine written between turns.
+const wantedIdle = "idle"
+
+// messagesWantedLine says a chat's session can take in the waiting messages:
+// once, at a step boundary, or for as long as it is idle between turns.
+type messagesWantedLine struct {
+	Mode string `json:"mode"`
+	// AskID tells apart the asks a runner holds a step for. It is zero for one
+	// that holds none.
+	AskID int `json:"askId"`
+}
+
+// messagesDoneLine answers one messagesWantedLine, after the message lines its
+// read wrote, which Count numbers.
+type messagesDoneLine struct {
+	Type  string `json:"type"`
+	Count int    `json:"count"`
+	AskID int    `json:"askId,omitempty"`
 }
 
 // messageImage is an image an owner attached, its bytes base64 encoded.
@@ -222,6 +244,8 @@ func decodeLine(raw []byte) (any, error) {
 		return decodeAs[toolLine](raw)
 	case "turn.end":
 		return decodeAs[turnEndLine](raw)
+	case "messages.wanted":
+		return decodeAs[messagesWantedLine](raw)
 	case "message.ack":
 		return decodeAs[messageAckLine](raw)
 	case "result":

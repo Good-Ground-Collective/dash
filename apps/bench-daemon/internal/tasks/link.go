@@ -22,9 +22,9 @@ type Link interface {
 	// ReportTaskResult tells Dash how a task ended.
 	ReportTaskResult(ctx context.Context, message standards.TaskResultV1) error
 	// FetchChatMessages asks Dash for the owner messages of a chat the bench
-	// holds that it has not acknowledged, and whether the owner asked for an
-	// interrupt.
-	FetchChatMessages(ctx context.Context, taskID, claimID string) (dash.ChatMessages, error)
+	// holds that it has not acknowledged, those take names, and whether the
+	// owner asked for an interrupt.
+	FetchChatMessages(ctx context.Context, taskID, claimID string, take dash.MessageTake) (dash.ChatMessages, error)
 	// AckChatMessages tells Dash the messages reached the chat's agent.
 	AckChatMessages(ctx context.Context, taskID, claimID string, messageIDs []string) error
 	// ReportTranscript stores finished lines of a chat, each under its seq.

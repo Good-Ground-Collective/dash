@@ -29,7 +29,7 @@ describe('AgentChatSession turns', () => {
     ]);
     harness.send(chat.start());
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     expect(query.calls[0]?.options.systemPrompt).toEqual({
       type: 'preset',
       preset: 'claude_code',
@@ -37,7 +37,7 @@ describe('AgentChatSession turns', () => {
     });
 
     harness.sendMessage('And then?', [], 'm-7');
-    await harness.untilLines(4);
+    await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(await done).toBe(0);
@@ -47,14 +47,8 @@ describe('AgentChatSession turns', () => {
       [{ type: 'text', text: 'How does the lease work?' }],
       [{ type: 'text', text: 'And then?' }],
     ]);
-    expect(harness.lineTypes).toEqual([
-      'ready',
-      'turn.end',
-      'message.ack',
-      'turn.end',
-      'idle',
-    ]);
-    expect(harness.stdoutLines[2]).toBe(
+    expect(harness.lineTypes).toEqual(chat.idledAfterTwoTurns);
+    expect(harness.stdoutLines[3]).toBe(
       JSON.stringify({ type: 'message.ack', id: 'm-7' }),
     );
   });
@@ -124,6 +118,7 @@ describe('AgentChatSession output', () => {
         truncated: false,
       }),
       chat.turnEnd('completed'),
+      chat.wantedIdle(),
       chat.idle(),
     ]);
   });
@@ -140,9 +135,9 @@ describe('AgentChatSession input', () => {
     ]);
     harness.send(chat.start());
     const done = harness.run();
-    await harness.untilLines(2);
-    harness.sendMessage('Here', [{ mediaType: 'image/png', data: 'QUJD' }]);
     await harness.untilLines(3);
+    harness.sendMessage('Here', [{ mediaType: 'image/png', data: 'QUJD' }]);
+    await harness.untilLines(4);
     await vi.advanceTimersByTimeAsync(60_000);
     await done;
 
@@ -180,17 +175,19 @@ describe('AgentChatSession interrupt', () => {
     await harness.untilLines(1);
 
     harness.sendInterrupt();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     harness.sendMessage('Try again');
-    await harness.untilLines(4);
+    await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(await done).toBe(0);
     expect(query.interrupts).toBe(1);
     expect(chat.afterReady(harness.stdoutLines)).toEqual([
       chat.turnEnd('interrupted'),
+      chat.wantedIdle(),
       JSON.stringify({ type: 'message.ack', id: 'message-1' }),
       chat.turnEnd('completed'),
+      chat.wantedIdle(),
       chat.idle('session-1', 'failed-then-completed'),
     ]);
   });
@@ -203,7 +200,7 @@ describe('AgentChatSession interrupt', () => {
     ]);
     harness.send(chat.start());
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     harness.sendInterrupt();
     await harness.untilStderr('no turn is running');
@@ -226,7 +223,7 @@ describe('AgentChatSession idle exit and resume', () => {
     ]);
     harness.send(chat.start({ idleTimeoutMs: 5000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     await vi.advanceTimersByTimeAsync(4999);
     expect(harness.lineTypes).not.toContain('idle');
@@ -248,7 +245,7 @@ describe('AgentChatSession idle exit and resume', () => {
     const done = harness.run();
     await harness.untilLines(1);
     harness.sendInterrupt();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     await vi.advanceTimersByTimeAsync(5000);
 
@@ -272,9 +269,9 @@ describe('AgentChatSession idle close after later turns', () => {
     const done = harness.run();
     await harness.untilLines(1);
     harness.sendInterrupt();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     harness.sendMessage('Try again');
-    await harness.untilLines(4);
+    await harness.untilLines(6);
 
     await vi.advanceTimersByTimeAsync(5000);
 
@@ -293,10 +290,10 @@ describe('AgentChatSession resume', () => {
     ]);
     harness.send(chat.start({ resumeSessionId: 'earlier-session' }));
     const done = harness.run();
-    await harness.untilLines(1);
+    await harness.untilLines(2);
 
     harness.sendMessage('Carry on');
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     await vi.advanceTimersByTimeAsync(60_000);
     await done;
 
@@ -318,7 +315,7 @@ describe('AgentChatSession resume', () => {
       chat.start({ resumeSessionId: 'earlier-session', idleTimeoutMs: 1000 }),
     );
     const done = harness.run();
-    await harness.untilLines(1);
+    await harness.untilLines(2);
 
     await vi.advanceTimersByTimeAsync(1000);
 
