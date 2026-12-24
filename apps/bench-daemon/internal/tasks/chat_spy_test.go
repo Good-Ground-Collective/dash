@@ -19,6 +19,7 @@ type chatSpy struct {
 	ackFailures        int
 	holdDeltas         bool
 	transcriptDown     bool
+	fetchDown          bool
 
 	fetchedAt        []time.Time
 	takes            []dash.MessageTake
@@ -32,7 +33,12 @@ func (l *spyLink) FetchChatMessages(ctx context.Context, taskID, claimID string,
 	l.chat.mu.Lock()
 	l.chat.fetchedAt = append(l.chat.fetchedAt, time.Now())
 	l.chat.takes = append(l.chat.takes, take)
+	fail := l.chat.fetchDown
 	l.chat.mu.Unlock()
+
+	if fail {
+		return dash.ChatMessages{}, errors.New("the link to Dash is out of reach")
+	}
 	return l.Link.FetchChatMessages(ctx, taskID, claimID, take)
 }
 
@@ -121,6 +127,12 @@ func (l *spyLink) setTranscript(down bool, failures int) {
 	defer l.chat.mu.Unlock()
 	l.chat.transcriptDown = down
 	l.chat.transcriptFailures = failures
+}
+
+func (l *spyLink) setFetchDown() {
+	l.chat.mu.Lock()
+	defer l.chat.mu.Unlock()
+	l.chat.fetchDown = true
 }
 
 func (l *spyLink) imageDownloads(sha256 string) int {

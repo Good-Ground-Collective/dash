@@ -46,12 +46,12 @@ func converseAfterRelease(stdin *bufio.Reader, out, taskID string) int {
 // and acknowledges those it was then written only when released to.
 func atAStep(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
-	first := keptUntil(stdin, out, taskID, `"type":"message"`)
+	first := readUntil(stdin, out, taskID, `"type":"message"`)
 	acknowledge(first)
 
 	waitForRelease(out, stepPrefix+taskID)
 	line(`{"type":"messages.wanted","mode":"once","askId":1}`)
-	atStep := keptUntil(stdin, out, taskID, `"type":"messages.done"`)
+	atStep := readUntil(stdin, out, taskID, `"type":"messages.done"`)
 
 	waitForRelease(out, ackPrefix+taskID)
 	acknowledge(atStep)
@@ -63,7 +63,7 @@ func atAStep(stdin *bufio.Reader, out, taskID string) int {
 func idleBetweenTurns(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
 	line(wantedWhileIdle)
-	return keptUntilCancel(stdin, out, taskID)
+	return readUntilCancel(stdin, out, taskID)
 }
 
 // idleThenWorking is a chat runner that wants the messages while it is idle,
@@ -73,18 +73,18 @@ func idleThenWorking(stdin *bufio.Reader, out, taskID string) int {
 	line(wantedWhileIdle)
 	waitForRelease(out, textPrefix+taskID)
 	line(`{"type":"text","text":"working"}`)
-	return keptUntilCancel(stdin, out, taskID)
+	return readUntilCancel(stdin, out, taskID)
 }
 
-func keptUntilCancel(stdin *bufio.Reader, out, taskID string) int {
-	keptUntil(stdin, out, taskID, `"type":"cancel"`)
+func readUntilCancel(stdin *bufio.Reader, out, taskID string) int {
+	readUntil(stdin, out, taskID, `"type":"cancel"`)
 	line(`{"type":"result","outcome":"cancelled","errors":[],"durationMs":10}`)
 	return 3
 }
 
-// keptUntil keeps each line the runner reads until one holds marker or stdin
-// ends, and answers them.
-func keptUntil(stdin *bufio.Reader, out, taskID, marker string) []string {
+// readUntil reads lines until one holds marker or stdin ends, logging each, and
+// answers them.
+func readUntil(stdin *bufio.Reader, out, taskID, marker string) []string {
 	var lines []string
 	for {
 		received, err := stdin.ReadString('\n')

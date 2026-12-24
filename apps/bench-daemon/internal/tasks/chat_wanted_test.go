@@ -93,6 +93,25 @@ func TestSupervisorHoldsAnOrdinaryMessageUntilTheRunnerWantsItAtAStep(t *testing
 	}
 }
 
+func TestSupervisorTellsTheRunnerItsAskIsDoneWhenTheReadFails(t *testing.T) {
+	b := newBench(t, "at-a-step")
+	chat := startedChat(t, b, "Hello?")
+	urgent := b.server.SendUrgentChatMessage(chat, "right now")
+	writtenTo(t, b, chat, 1)
+	b.server.SendChatMessage(chat, "when you can")
+
+	b.link.setFetchDown()
+	release(t, b, stepPrefix+chat)
+
+	want := []writtenLine{
+		{Type: "message", ID: urgent, SendNow: true},
+		{Type: "messages.done", Count: 0, AskID: 1},
+	}
+	if diff := cmp.Diff(want, writtenTo(t, b, chat, 2)); diff != "" {
+		t.Errorf("lines when the read at the step fails (-want +got):\n%s", diff)
+	}
+}
+
 func TestSupervisorAsksForEveryMessageWhileTheRunnerIsIdleUntilOneIsDelivered(t *testing.T) {
 	b := newBench(t, "idle-between-turns")
 	chat := startedChat(t, b, "Hello?")

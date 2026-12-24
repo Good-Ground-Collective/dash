@@ -207,7 +207,9 @@ export class AgentChatSession implements ChatSession {
     }
     this.coalescer.discard();
     writer.write(turnEnd);
-    this.props.stepMessages.askWhileIdle();
+    if (!this.props.queue.hasUnread()) {
+      this.props.stepMessages.askWhileIdle();
+    }
     this.spend.record(turnEnd);
     this.turn.turnEnded({ interrupted: turnEnd.outcome === 'interrupted' });
     this.sessionId = turnEnd.sessionId;

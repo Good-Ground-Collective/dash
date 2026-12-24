@@ -65,12 +65,12 @@ func (p *messagePump) confirm(id string) {
 	p.mu.Unlock()
 
 	if written {
-		p.rouse()
+		p.nudge()
 	}
 }
 
-// rouse has the pump look at what it was told without waiting for the next poll.
-func (p *messagePump) rouse() {
+// nudge has the pump look at what it was told without waiting for the next poll.
+func (p *messagePump) nudge() {
 	select {
 	case p.wake <- struct{}{}:
 	default:

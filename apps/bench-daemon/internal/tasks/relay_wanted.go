@@ -14,7 +14,7 @@ func (p *messagePump) want(wanted messagesWantedLine) {
 	p.idle = wanted.Mode == wantedIdle
 	p.mu.Unlock()
 
-	p.rouse()
+	p.nudge()
 }
 
 // turnStarted notes the runner is working again, so only the messages to be
