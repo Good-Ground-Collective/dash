@@ -35,17 +35,18 @@ type ToolchainEnv struct {
 // that is missing is left out, since a task with no repository does not need
 // it.
 func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
+	state := Environment{AgenticStateDir: e.AgenticStateDir, DashStateDir: e.DashStateDir}
 	record, err := e.record()
 	if err != nil {
-		return Environment{}, err
+		return state, err
 	}
 	node, err := e.tool(record.Node, "node")
 	if err != nil {
-		return Environment{}, err
+		return state, err
 	}
 	claude, err := e.tool(record.Claude, "claude")
 	if err != nil {
-		return Environment{}, err
+		return state, err
 	}
 	git, err := e.tool(record.Git, "git")
 	if err != nil {
@@ -61,12 +62,8 @@ func (e ToolchainEnv) Environment(context.Context) (Environment, error) {
 			dirs = append(dirs, dir)
 		}
 	}
-	return Environment{
-		ClaudePath:      claude,
-		ToolDirs:        dirs,
-		AgenticStateDir: e.AgenticStateDir,
-		DashStateDir:    e.DashStateDir,
-	}, nil
+	state.ClaudePath, state.ToolDirs = claude, dirs
+	return state, nil
 }
 
 func (e ToolchainEnv) record() (toolchain.Record, error) {

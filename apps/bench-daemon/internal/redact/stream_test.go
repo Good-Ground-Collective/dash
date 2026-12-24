@@ -35,6 +35,19 @@ func TestStreamMasksAValueThatArrivesByteByByte(t *testing.T) {
 	}
 }
 
+func TestStreamSetReplacerMasksALaterValueAndKeepsWhatIsHeld(t *testing.T) {
+	const later = "later-secret-value"
+	stream := redact.New([]string{secret}).Stream()
+
+	got := stream.Next("a " + secret[:8])
+	stream.SetReplacer(redact.New([]string{secret, later}))
+	got += stream.Next(secret[8:] + " and " + later)
+
+	if want := "a [redacted] and [redacted]"; got != want {
+		t.Errorf("pieces around SetReplacer = %q, want %q", got, want)
+	}
+}
+
 func TestRedactTruncatedDropsAValueCutShort(t *testing.T) {
 	cases := []struct {
 		name string

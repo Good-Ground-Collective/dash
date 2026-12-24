@@ -91,7 +91,7 @@ func TestSupervisorWritesTheStartLineFirst(t *testing.T) {
 		t.Fatalf("decode the environment: %v", err)
 	}
 	want := map[string]string{
-		"AGENTIC_STATE_DIR": "/state/agentic",
+		"AGENTIC_STATE_DIR": b.agentic,
 		"DASH_STATE_DIR":    "/state/dash",
 		"DASH_TASK_ID":      taskID,
 		"DASH_CLAUDE_PATH":  "/tools/claude",

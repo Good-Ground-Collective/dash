@@ -160,6 +160,17 @@ func runHelper(behaviour string) int {
 		leakEarlierLife(out, taskID)
 	case "leak-to-mailbox":
 		return leakToMailbox()
+	case "leak-refreshed-in-delta":
+		leakRefreshedInDelta()
+		return waitForCancel(stdin, out, taskID)
+	case "leak-refreshed-on-stderr":
+		_, _ = fmt.Fprintln(os.Stderr, "fell over holding "+refreshedToken())
+		return 1
+	case "leak-refreshed-in-result":
+		line(`{"type":"result","outcome":"failed","errors":["refused ` + refreshedToken() + `"],"durationMs":10}`)
+		return 1
+	case "leak-refreshed-in-answer":
+		line(`{"type":"result","outcome":"done","answer":"it is ` + refreshedToken() + `","errors":[],"durationMs":10}`)
 	case "leak-in-answer":
 		leakInAnswer()
 	case "leak-in-result":
@@ -211,6 +222,18 @@ func runHelper(behaviour string) int {
 		return answerThenIdleOnRelease(stdin, out, taskID)
 	}
 	return 0
+}
+
+// refreshedToken waits for the daemon to replace the token the runner started
+// with, and answers the new one.
+func refreshedToken() string {
+	for {
+		raw, err := os.ReadFile(os.Getenv("FLIGHT_RULES_GITHUB_APP_TOKEN_FILE"))
+		if err == nil && string(raw) != os.Getenv("GH_TOKEN") {
+			return string(raw)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // idleLives is the behaviour of a chat over several runner lives: the first

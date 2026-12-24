@@ -34,6 +34,7 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 	if err := s.Workspaces.ReleaseAll(context.WithoutCancel(ctx)); err != nil {
 		s.say("could not clean up after the last run: %v", err)
 	}
+	s.removeLeftoverTokens(context.WithoutCancel(ctx))
 	kept := s.dropExpiredChats(ctx, chats)
 
 	for _, task := range held {
@@ -46,6 +47,16 @@ func (s *Supervisor) sweep(ctx context.Context, held []dash.HeldTask) {
 		if ctx.Err() != nil {
 			return
 		}
+	}
+}
+
+// removeLeftoverTokens deletes the token files of runs an earlier daemon did not
+// see end. No run of this daemon has started yet, so every one is stale. The
+// environment's error is ignored, as the state folders are answered with it.
+func (s *Supervisor) removeLeftoverTokens(ctx context.Context) {
+	environment, _ := s.Env.Environment(ctx)
+	if err := removeTokenFiles(environment.AgenticStateDir); err != nil {
+		s.say("could not clean up after the last run: %v", err)
 	}
 }
 

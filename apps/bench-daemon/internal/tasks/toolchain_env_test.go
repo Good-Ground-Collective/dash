@@ -113,3 +113,17 @@ func TestToolchainEnvFailsWhenAToolIsMissing(t *testing.T) {
 		})
 	}
 }
+
+func TestToolchainEnvAnswersTheStateFoldersWhenItCannotRunATask(t *testing.T) {
+	env := tasks.ToolchainEnv{Store: toolchain.NewStore(t.TempDir()), Locate: locateIn(nil), AgenticStateDir: "/state/agentic", DashStateDir: "/state/dash"}
+
+	got, err := env.Environment(t.Context())
+	if err == nil {
+		t.Fatalf("Environment() with no node on the PATH = %+v, want an error", got)
+	}
+
+	want := tasks.Environment{AgenticStateDir: "/state/agentic", DashStateDir: "/state/dash"}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Environment() with no node on the PATH differs (-want +got):\n%s", diff)
+	}
+}

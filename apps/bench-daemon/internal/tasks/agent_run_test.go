@@ -26,7 +26,7 @@ const (
 
 func agentCredentials() dash.RunCredentials {
 	return dash.RunCredentials{
-		GitHub:  &dash.GitHubCredential{Token: fakeGitHubToken, Slug: "fake-app"},
+		GitHub:  &dash.GitHubCredential{Token: fakeGitHubToken, Slug: "fake-app", ExpiresAt: time.Now().Add(time.Hour).UTC()},
 		Claude:  dash.ClaudeCredential{TokenID: "token-1", Token: fakeClaudeToken},
 		Name:    "Reviewer",
 		Persona: "Be exact.",
@@ -79,11 +79,10 @@ func TestSupervisorGivesTheRunnerOnlyTheCredentialsOfItsAgent(t *testing.T) {
 		want        map[string]string
 	}{
 		{"an agent with a GitHub identity", agentCredentials(), map[string]string{
-			"CLAUDE_CODE_OAUTH_TOKEN":       fakeClaudeToken,
-			"OTEL_RESOURCE_ATTRIBUTES":      "dash.claude_token_id=token-1",
-			"FLIGHT_RULES_GITHUB_APP_TOKEN": fakeGitHubToken,
-			"FLIGHT_RULES_GITHUB_APP_SLUG":  "fake-app",
-			"GH_TOKEN":                      fakeGitHubToken,
+			"CLAUDE_CODE_OAUTH_TOKEN":      fakeClaudeToken,
+			"OTEL_RESOURCE_ATTRIBUTES":     "dash.claude_token_id=token-1",
+			"FLIGHT_RULES_GITHUB_APP_SLUG": "fake-app",
+			"GH_TOKEN":                     fakeGitHubToken,
 		}},
 		{"an agent without one", withoutGitHub, map[string]string{
 			"CLAUDE_CODE_OAUTH_TOKEN":  fakeClaudeToken,
@@ -99,6 +98,9 @@ func TestSupervisorGivesTheRunnerOnlyTheCredentialsOfItsAgent(t *testing.T) {
 			b.waitForResult()
 
 			env, start := b.runnerFiles(taskID)
+			if tc.credentials.GitHub != nil {
+				tc.want["FLIGHT_RULES_GITHUB_APP_TOKEN_FILE"] = b.tokenPath(taskID)
+			}
 			if diff := cmp.Diff(tc.want, credentialsIn(env)); diff != "" {
 				t.Errorf("runner credentials differ (-want +got):\n%s", diff)
 			}
@@ -311,7 +313,7 @@ func TestSupervisorMasksFetchedCredentialsInWhatAChatRelays(t *testing.T) {
 func TestSupervisorMasksAnEarlierLifesCredentialsInAResumedChat(t *testing.T) {
 	rotated := agentCredentials()
 	rotated.Claude = dash.ClaudeCredential{TokenID: "token-2", Token: "rotated-claude-value"}
-	rotated.GitHub = &dash.GitHubCredential{Token: "rotated-github-value", Slug: "fake-app"}
+	rotated.GitHub = &dash.GitHubCredential{Token: "rotated-github-value", Slug: "fake-app", ExpiresAt: time.Now().Add(time.Hour).UTC()}
 
 	b := newBench(t, "leak-earlier-life")
 	b.supervisor.Masker = &mailbox.Masker{}
@@ -364,6 +366,7 @@ func TestSupervisorMasksFetchedCredentialsInADoneAnswer(t *testing.T) {
 func TestSupervisorMasksWhatARunLeavesInTheMailbox(t *testing.T) {
 	b := newBench(t, "leak-to-mailbox")
 	root := t.TempDir()
+	restoreTaskStateAccess(t, root)
 	b.supervisor.Masker = &mailbox.Masker{}
 	b.supervisor.Env = staticEnv{tasks.Environment{ClaudePath: "/tools/claude", AgenticStateDir: root}}
 	b.server.QueueAgentTask("Review it", "research", testAgentID, agentCredentials())

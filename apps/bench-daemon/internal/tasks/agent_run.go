@@ -28,6 +28,9 @@ type PluginLister interface {
 type agentRun struct {
 	start       startAgent
 	credentials dash.RunCredentials
+	// tokenPath is the file that holds the GitHub token, for an agent with a
+	// GitHub identity.
+	tokenPath string
 }
 
 // secrets are the values that must not show in anything the bench reports.
@@ -53,7 +56,7 @@ func (a *agentRun) environment() []string {
 	}
 	if github := a.credentials.GitHub; github != nil {
 		env = append(env,
-			"FLIGHT_RULES_GITHUB_APP_TOKEN="+github.Token,
+			"FLIGHT_RULES_GITHUB_APP_TOKEN_FILE="+a.tokenPath,
 			"FLIGHT_RULES_GITHUB_APP_SLUG="+github.Slug,
 			"GH_TOKEN="+github.Token,
 		)

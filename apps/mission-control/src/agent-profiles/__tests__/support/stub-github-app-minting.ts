@@ -7,7 +7,7 @@ import type {
   GithubAppMinting,
 } from '#src/agent-profiles/contracts/github-app-minting.ts';
 
-/** GitHub as agents' Apps see it. It vouches for every App and mints numbered tokens unless told otherwise. */
+/** GitHub as agents' Apps see it. It vouches for every App and mints numbered tokens, one per minter, unless told otherwise. */
 export class StubGithubAppMinting implements GithubAppMinting {
   readonly verified: AgentGithubAppCredentials[] = [];
   readonly built: AgentGithubAppCredentials[] = [];
@@ -15,6 +15,8 @@ export class StubGithubAppMinting implements GithubAppMinting {
   check: GithubAppCheck | null = null;
   /** Rejects every check and mint with this while set. */
   failure: Error | null = null;
+  /** When the tokens minted from now on expire. */
+  expiresAt = '2030-01-01T01:00:00Z';
   private minted = 0;
 
   async verify(app: AgentGithubAppCredentials): Promise<GithubAppCheck> {
@@ -27,16 +29,17 @@ export class StubGithubAppMinting implements GithubAppMinting {
 
   minterFor(app: AgentGithubAppCredentials): GithubAppMinter {
     this.built.push(app);
+    let kept: { token: string; expiresAt: string } | undefined;
     return {
       mint: async () => {
         if (this.failure !== null) {
           throw this.failure;
         }
-        this.minted += 1;
-        return {
-          token: `ghs_${this.minted}`,
-          expiresAt: '2030-01-01T01:00:00Z',
+        kept ??= {
+          token: `ghs_${(this.minted += 1)}`,
+          expiresAt: this.expiresAt,
         };
+        return kept;
       },
     };
   }

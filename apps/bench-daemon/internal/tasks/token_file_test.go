@@ -1,0 +1,517 @@
+package tasks
+
+import (
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"testing/iotest"
+
+	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/mailbox"
+)
+
+// newStateDir is a temporary mailbox root whose state folder is made listable
+// again when the test ends, so that it can be deleted.
+func newStateDir(t *testing.T) string {
+	t.Helper()
+
+	stateDir := t.TempDir()
+	t.Cleanup(func() { restoreOwnerAccess(filepath.Join(stateDir, taskStateFolder)) })
+	return stateDir
+}
+
+func writtenTokenFile(t *testing.T, stateDir, taskID string) tokenFile {
+	t.Helper()
+
+	file, err := newTokenFile(stateDir, taskID, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Write("first-fake-token"); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+func leaveCutWrite(t *testing.T, file tokenFile) {
+	t.Helper()
+
+	left := filepath.Join(filepath.Dir(file.Path()), ".github-token.123.tmp")
+	if err := os.WriteFile(left, []byte("cut-fake-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func wantMode(t *testing.T, path string, want fs.FileMode) {
+	t.Helper()
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != want {
+		t.Errorf("mode of %s = %v, want %v", path, got, want)
+	}
+}
+
+func wantGone(t *testing.T, path string) {
+	t.Helper()
+
+	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of %s = %v, want it gone", path, err)
+	}
+}
+
+func chmod(t *testing.T, path string, mode fs.FileMode) {
+	t.Helper()
+
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// keptFolder is a folder outside the state folder, holding one file, with modes
+// that neither removal nor a write would set.
+func keptFolder(t *testing.T) (dir, kept string) {
+	t.Helper()
+
+	dir = t.TempDir()
+	kept = filepath.Join(dir, "keep")
+	if err := os.WriteFile(kept, []byte("kept"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	chmod(t, kept, 0o640)
+	chmod(t, dir, 0o750)
+	return dir, kept
+}
+
+func wantUntouched(t *testing.T, dir, kept string) {
+	t.Helper()
+
+	wantMode(t, dir, 0o750)
+	wantMode(t, kept, 0o640)
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("the link's target holds %v, %v; want only the kept file", entries, err)
+	}
+	if raw, err := os.ReadFile(kept); err != nil || string(raw) != "kept" {
+		t.Errorf("the kept file = %q, %v; want it unchanged", raw, err)
+	}
+}
+
+// putLink replaces the folder at path with a link to target.
+func putLink(t *testing.T, path, target string) {
+	t.Helper()
+
+	if err := os.Rename(path, filepath.Join(t.TempDir(), "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTokenFileRemoveDeletesALinkPutInPlaceOfTheRunFolder(t *testing.T) {
+	file := writtenTokenFile(t, newStateDir(t), "task-1")
+	target, kept := keptFolder(t)
+	putLink(t, filepath.Dir(file.Path()), target)
+
+	if err := file.Remove(); err != nil {
+		t.Fatalf("Remove() failed: %v", err)
+	}
+
+	wantGone(t, filepath.Dir(file.Path()))
+	wantUntouched(t, target, kept)
+}
+
+func TestTokenFileRemoveDeletesALinkLeftInTheRunFolder(t *testing.T) {
+	file := writtenTokenFile(t, newStateDir(t), "task-1")
+	target, kept := keptFolder(t)
+	if err := os.Symlink(target, filepath.Join(filepath.Dir(file.Path()), "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Remove(); err != nil {
+		t.Fatalf("Remove() failed: %v", err)
+	}
+
+	wantGone(t, filepath.Dir(file.Path()))
+	wantUntouched(t, target, kept)
+}
+
+func TestRemoveTokenFilesDeletesLinksWithoutFollowingThem(t *testing.T) {
+	cases := []struct {
+		name     string
+		replaced func(file tokenFile) string
+	}{
+		{"in place of a run folder", func(file tokenFile) string { return filepath.Dir(file.Path()) }},
+		{"in place of the state folder", func(file tokenFile) string { return filepath.Dir(filepath.Dir(file.Path())) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stateDir := newStateDir(t)
+			file := writtenTokenFile(t, stateDir, "task-1")
+			state := filepath.Join(stateDir, taskStateFolder)
+			chmod(t, state, 0o700)
+			target, kept := keptFolder(t)
+			putLink(t, tc.replaced(file), target)
+
+			if err := removeTokenFiles(stateDir); err != nil {
+				t.Fatalf("removeTokenFiles() failed: %v", err)
+			}
+
+			wantGone(t, state)
+			wantUntouched(t, target, kept)
+		})
+	}
+}
+
+func TestTokenFileWriteRefusesALinkInPlaceOfAFolder(t *testing.T) {
+	cases := []struct {
+		name     string
+		replaced func(file tokenFile) string
+	}{
+		{"in place of the run folder", func(file tokenFile) string { return filepath.Dir(file.Path()) }},
+		{"in place of the state folder", func(file tokenFile) string { return filepath.Dir(filepath.Dir(file.Path())) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stateDir := newStateDir(t)
+			file := writtenTokenFile(t, stateDir, "task-1")
+			chmod(t, filepath.Join(stateDir, taskStateFolder), 0o700)
+			target, kept := keptFolder(t)
+			putLink(t, tc.replaced(file), target)
+
+			err := file.Write("second-fake-token")
+
+			if !errors.Is(err, errNotAFolder) {
+				t.Errorf("Write() through a link = %v, want errNotAFolder", err)
+			}
+			wantUntouched(t, target, kept)
+		})
+	}
+}
+
+func TestTokenFileHoldsOnlyTheTokenForItsOwnerAlone(t *testing.T) {
+	file, err := newTokenFile(newStateDir(t), "task-1", rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, token := range []string{"first-fake-token", "second-fake-token"} {
+		if err := file.Write(token); err != nil {
+			t.Fatalf("Write(%q) failed: %v", token, err)
+		}
+		raw, err := os.ReadFile(file.Path())
+		if err != nil || string(raw) != token {
+			t.Errorf("after Write(%q) the file = %q, %v; want %q, nil", token, raw, err, token)
+		}
+		info, err := os.Stat(file.Path())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != 0o600 {
+			t.Errorf("after Write(%q) mode = %v, want 0600", token, got)
+		}
+		entries, err := os.ReadDir(filepath.Dir(file.Path()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 {
+			t.Errorf("after Write(%q) the folder holds %d entries, want only the token file", token, len(entries))
+		}
+	}
+}
+
+func TestTokenFileWriteRenamesANewFileOverTheOldOne(t *testing.T) {
+	file, err := newTokenFile(newStateDir(t), "task-1", rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Write("first-fake-token"); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := os.Open(file.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reader.Close() }()
+
+	if err := file.Write("second-fake-token"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := io.ReadAll(reader)
+	if err != nil || string(got) != "first-fake-token" {
+		t.Errorf("a reader that opened the file before Write(second-fake-token) read %q, %v; want the first token whole", got, err)
+	}
+}
+
+func TestTokenFileWriteLeavesTheStateFolderUnlistable(t *testing.T) {
+	cases := []struct {
+		name    string
+		arrange func(t *testing.T, state string)
+	}{
+		{"a new state folder", func(*testing.T, string) {}},
+		{"a state folder found at 0700", func(t *testing.T, state string) {
+			if err := os.Mkdir(state, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			chmod(t, state, 0o700)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stateDir := newStateDir(t)
+			state := filepath.Join(stateDir, taskStateFolder)
+			tc.arrange(t, state)
+
+			file := writtenTokenFile(t, stateDir, "task-1")
+
+			wantMode(t, state, 0o300)
+			wantMode(t, filepath.Dir(file.Path()), 0o700)
+			wantMode(t, file.Path(), 0o600)
+		})
+	}
+}
+
+func TestTokenFileStateFolderCannotBeListed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root lists any folder")
+	}
+	stateDir := newStateDir(t)
+	writtenTokenFile(t, stateDir, "task-1")
+
+	entries, err := os.ReadDir(filepath.Join(stateDir, taskStateFolder))
+
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("ReadDir of the state folder = %v, %v; want a permission error", entries, err)
+	}
+}
+
+func TestTokenFilesOfTwoRunsOfOneTaskAreApart(t *testing.T) {
+	stateDir := newStateDir(t)
+	first := writtenTokenFile(t, stateDir, "task-1")
+	second := writtenTokenFile(t, stateDir, "task-1")
+
+	name := regexp.MustCompile(`^task-1-[0-9a-f]{32}$`)
+	for _, file := range []tokenFile{first, second} {
+		if got := filepath.Base(filepath.Dir(file.Path())); !name.MatchString(got) {
+			t.Errorf("run folder = %q, want it to match %v", got, name)
+		}
+	}
+	if first.Path() == second.Path() {
+		t.Fatalf("both runs of one task got %s, want two different paths", first.Path())
+	}
+	if err := first.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(second.Path()); err != nil || string(raw) != "first-fake-token" {
+		t.Errorf("the other run's token after Remove() = %q, %v; want it kept", raw, err)
+	}
+}
+
+func TestNewTokenFileFailsWhenRandomnessDoes(t *testing.T) {
+	failure := errors.New("no randomness")
+	cases := []struct {
+		name   string
+		random io.Reader
+		want   error
+	}{
+		{"a source that fails", iotest.ErrReader(failure), failure},
+		{"a source that runs short", strings.NewReader("short"), io.ErrUnexpectedEOF},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := newTokenFile(t.TempDir(), "task-1", tc.random)
+			if !errors.Is(err, tc.want) || got != (tokenFile{}) {
+				t.Errorf("newTokenFile() = %+v, %v; want no file and %v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestTokenFileErrorsDoNotNameItsFolder(t *testing.T) {
+	file := writtenTokenFile(t, newStateDir(t), "task-1")
+	if err := os.Remove(file.Path()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(file.Path(), "in-the-way"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	err := file.Write("second-fake-token")
+
+	if err == nil || strings.Contains(err.Error(), filepath.Base(filepath.Dir(file.Path()))) {
+		t.Errorf("Write() over a folder = %v, want an error that does not name the run folder", err)
+	}
+}
+
+func TestTokenFileRemoveDeletesTheRunFolderWhateverTheModes(t *testing.T) {
+	cases := []struct {
+		name               string
+		stateMode, runMode fs.FileMode
+	}{
+		{"as written", 0o300, 0o700},
+		{"a state folder loosened", 0o700, 0o700},
+		{"a state folder closed", 0o000, 0o700},
+		{"a run folder closed", 0o300, 0o000},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stateDir := newStateDir(t)
+			state := filepath.Join(stateDir, taskStateFolder)
+			file := writtenTokenFile(t, stateDir, "task-1")
+			leaveCutWrite(t, file)
+			chmod(t, filepath.Dir(file.Path()), tc.runMode)
+			chmod(t, state, tc.stateMode)
+
+			for range 2 {
+				if err := file.Remove(); err != nil {
+					t.Fatalf("Remove() failed: %v", err)
+				}
+			}
+
+			wantGone(t, filepath.Dir(file.Path()))
+			wantMode(t, state, 0o300)
+		})
+	}
+}
+
+func TestTokenFileRemoveOfNothingIsNotAnError(t *testing.T) {
+	file, err := newTokenFile(t.TempDir(), "task-1", rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Remove(); err != nil {
+		t.Errorf("Remove() with no state folder = %v, want nil", err)
+	}
+}
+
+func TestRemoveTokenFilesDeletesEveryLeftover(t *testing.T) {
+	stateDir := newStateDir(t)
+	state := filepath.Join(stateDir, taskStateFolder)
+	first := writtenTokenFile(t, stateDir, "task-1")
+	second := writtenTokenFile(t, stateDir, "task-2")
+	leaveCutWrite(t, second)
+	chmod(t, state, 0o700)
+	old := filepath.Join(state, "task-3")
+	if err := os.Mkdir(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, tokenFileName), []byte("old-fake-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	chmod(t, filepath.Dir(first.Path()), 0o000)
+	chmod(t, state, 0o000)
+
+	for range 2 {
+		if err := removeTokenFiles(stateDir); err != nil {
+			t.Fatalf("removeTokenFiles() failed: %v", err)
+		}
+	}
+
+	wantGone(t, state)
+}
+
+func TestRemoveTokenFilesIgnoresAStateDirThatIsNotAbsolute(t *testing.T) {
+	t.Chdir(t.TempDir())
+	left := filepath.Join("state", taskStateFolder, "task-1")
+	if err := os.MkdirAll(left, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := removeTokenFiles("state"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(left); err != nil {
+		t.Errorf("stat of %s after removeTokenFiles(state) = %v, want it kept", left, err)
+	}
+}
+
+func TestTokenFilesOfRunsAtOnceDoNotDisturbEachOther(t *testing.T) {
+	stateDir := newStateDir(t)
+
+	var runs sync.WaitGroup
+	for i := range 8 {
+		runs.Go(func() {
+			for life := range 20 {
+				file, err := newTokenFile(stateDir, fmt.Sprintf("task-%d", i%2), rand.Reader)
+				if err != nil {
+					t.Errorf("run %d life %d: newTokenFile() = %v, want no error", i, life, err)
+					return
+				}
+				for _, token := range []string{"first-fake-token", "second-fake-token"} {
+					if err := file.Write(token); err != nil {
+						t.Errorf("run %d life %d: Write() failed: %v", i, life, err)
+					}
+				}
+				if raw, err := os.ReadFile(file.Path()); err != nil || string(raw) != "second-fake-token" {
+					t.Errorf("run %d life %d: token = %q, %v; want %q, nil", i, life, raw, err, "second-fake-token")
+				}
+				if err := file.Remove(); err != nil {
+					t.Errorf("run %d life %d: Remove() failed: %v", i, life, err)
+				}
+			}
+		})
+	}
+	runs.Wait()
+
+	state := filepath.Join(stateDir, taskStateFolder)
+	wantMode(t, state, 0o300)
+	chmod(t, state, 0o700)
+	entries, err := os.ReadDir(state)
+	if err != nil || len(entries) != 0 {
+		t.Errorf("the state folder holds %v, %v after every run ended; want nothing", entries, err)
+	}
+}
+
+func TestTheMaskerReadsAMailboxThatHoldsAnUnlistableStateFolder(t *testing.T) {
+	stateDir := newStateDir(t)
+	writtenTokenFile(t, stateDir, "task-1")
+	outbox := filepath.Join(stateDir, "session-1", "outbox")
+	if err := os.MkdirAll(outbox, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	envelope := filepath.Join(outbox, "q-1.json")
+	if err := os.WriteFile(envelope, []byte(`{"question":"fake-secret-value"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	masker := &mailbox.Masker{}
+	masker.Protect([]string{"fake-secret-value"})
+
+	if err := masker.MaskWaiting(stateDir); err != nil {
+		t.Fatalf("MaskWaiting() failed: %v", err)
+	}
+
+	if raw, err := os.ReadFile(envelope); err != nil || strings.Contains(string(raw), "fake-secret-value") {
+		t.Errorf("envelope = %s, %v; want the secret masked", raw, err)
+	}
+}
+
+func TestNewTokenFileRefusesWhatNamesNoFolderOfTheTask(t *testing.T) {
+	cases := []struct {
+		name, stateDir, taskID string
+	}{
+		{"no state folder", "", "task-1"},
+		{"a relative state folder", "state", "task-1"},
+		{"a task id that leaves the folder", "/state", "../task-1"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := newTokenFile(tc.stateDir, tc.taskID, rand.Reader)
+			if !errors.Is(err, errNoTaskStateFolder) {
+				t.Errorf("newTokenFile(%q, %q) = %+v, %v; want errNoTaskStateFolder", tc.stateDir, tc.taskID, got, err)
+			}
+		})
+	}
+}

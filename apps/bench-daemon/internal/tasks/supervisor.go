@@ -70,6 +70,10 @@ type Supervisor struct {
 	// means os.Environ.
 	Environ func() []string
 
+	// TokenCheckEvery is the time between looking at whether a run's GitHub token
+	// is about to expire. Zero means 30 seconds.
+	TokenCheckEvery time.Duration
+
 	// PollEvery is the time between asking Dash for tasks. Zero means 10 seconds.
 	PollEvery time.Duration
 
@@ -123,25 +127,26 @@ type Supervisor struct {
 // none of the running state, so a template can be started more than once.
 func (s *Supervisor) Clone() *Supervisor {
 	return &Supervisor{
-		Link:           s.Link,
-		Runner:         s.Runner,
-		Workspaces:     s.Workspaces,
-		Env:            s.Env,
-		Plugins:        s.Plugins,
-		Masker:         s.Masker,
-		Out:            s.Out,
-		Clock:          s.Clock,
-		Environ:        s.Environ,
-		PollEvery:      s.PollEvery,
-		RefusedPoll:    s.RefusedPoll,
-		LeaseEvery:     s.LeaseEvery,
-		TimeLimit:      s.TimeLimit,
-		LimitGrace:     s.LimitGrace,
-		CancelGrace:    s.CancelGrace,
-		PermissionWait: s.PermissionWait,
-		ResultRetry:    s.ResultRetry,
-		MessagePoll:    s.MessagePoll,
-		Busy:           s.Busy,
+		TokenCheckEvery: s.TokenCheckEvery,
+		Link:            s.Link,
+		Runner:          s.Runner,
+		Workspaces:      s.Workspaces,
+		Env:             s.Env,
+		Plugins:         s.Plugins,
+		Masker:          s.Masker,
+		Out:             s.Out,
+		Clock:           s.Clock,
+		Environ:         s.Environ,
+		PollEvery:       s.PollEvery,
+		RefusedPoll:     s.RefusedPoll,
+		LeaseEvery:      s.LeaseEvery,
+		TimeLimit:       s.TimeLimit,
+		LimitGrace:      s.LimitGrace,
+		CancelGrace:     s.CancelGrace,
+		PermissionWait:  s.PermissionWait,
+		ResultRetry:     s.ResultRetry,
+		MessagePoll:     s.MessagePoll,
+		Busy:            s.Busy,
 	}
 }
 
@@ -359,6 +364,10 @@ func (s *Supervisor) pollEvery() time.Duration { return cmp.Or(s.PollEvery, defa
 
 func (s *Supervisor) refusedPoll() time.Duration {
 	return cmp.Or(s.RefusedPoll, defaultRefusedPoll)
+}
+
+func (s *Supervisor) tokenCheckEvery() time.Duration {
+	return cmp.Or(s.TokenCheckEvery, defaultTokenCheckEvery)
 }
 
 func (s *Supervisor) leaseEvery() time.Duration { return cmp.Or(s.LeaseEvery, defaultLeaseEvery) }

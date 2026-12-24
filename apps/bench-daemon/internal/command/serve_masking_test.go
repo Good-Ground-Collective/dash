@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dash"
 	"github.com/Good-Ground-Collective/dash/apps/bench-daemon/internal/dashtest"
@@ -48,13 +51,18 @@ func TestServeKeepsAnAgentRunsCredentialsOutOfWhatItForwards(t *testing.T) {
 	const claude, github = "fake-claude-token-value", "fake-github-token-value"
 	s := serveBench(t, dashtest.Options{})
 	s.daemon.MailboxRoot = t.TempDir()
+	t.Cleanup(func() {
+		if err := os.Chmod(filepath.Join(s.daemon.MailboxRoot, ".tasks"), 0o700); err != nil {
+			t.Errorf("restore the task state folder: %v", err)
+		}
+	})
 	supervisor, _ := newTaskBench(t, leakingScript)
 	supervisor.Env = mailboxEnvironment{agentic: s.daemon.MailboxRoot, state: s.state.Root}
 	supervisor.Plugins = noPlugins{}
 	supervisor.Masker = &mailbox.Masker{}
 	s.daemon.Tasks = supervisor
 	s.server.QueueAgentTask("Review it", "research", "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f", dash.RunCredentials{
-		GitHub: &dash.GitHubCredential{Token: github, Slug: "fake-app"},
+		GitHub: &dash.GitHubCredential{Token: github, Slug: "fake-app", ExpiresAt: time.Now().Add(time.Hour)},
 		Claude: dash.ClaudeCredential{TokenID: "token-1", Token: claude},
 		Name:   "Reviewer",
 	})

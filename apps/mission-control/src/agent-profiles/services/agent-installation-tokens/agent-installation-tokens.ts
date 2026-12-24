@@ -41,6 +41,12 @@ const refusalSchema = z.union([
     .transform(() => 'GitHub answered 403: the installation is suspended.'),
 ]);
 
+/**
+ * The least lifetime a token is handed out with. It is longer than the lead at which a bench asks for
+ * a run's next token, so that the bench's first ask is answered with a new one.
+ */
+const minimumLifetimeMs = 15 * 60 * 1000;
+
 const unopenableKeyReason =
   'Mission Control can no longer open the App’s private key. Connect the App again.';
 
@@ -60,7 +66,10 @@ export interface AgentInstallationTokens {
   mint(props: { agentProfileId: string }): Promise<AgentInstallationToken>;
 }
 
-/** Keeps one minter per profile, so GitHub is asked for a new token only near expiry, and drops it when the profile's App, key or installation changes. */
+/**
+ * Keeps one minter per profile, so GitHub is asked for a new token only near expiry. The minter is
+ * dropped when the profile's App, key or installation changes, or its token has too little lifetime left.
+ */
 export class CachedAgentInstallationTokens implements AgentInstallationTokens {
   private readonly vault: AgentAppKeyVault | null;
   private readonly apps: Pick<AgentGithubAppRepository, 'markBroken'>;
@@ -89,9 +98,15 @@ export class CachedAgentInstallationTokens implements AgentInstallationTokens {
       throw new AgentGithubAppNotConnectedError(props);
     }
 
-    const minter = await this.minterFor({ ...props, app, vault: this.vault });
+    const held = { ...props, app, vault: this.vault };
+    const minter = await this.minterFor(held);
     try {
-      const { token, expiresAt } = await minter.mint();
+      let minted = await minter.mint();
+      if (Date.parse(minted.expiresAt) - Date.now() < minimumLifetimeMs) {
+        this.minters.delete(props.agentProfileId);
+        minted = await (await this.minterFor(held)).mint();
+      }
+      const { token, expiresAt } = minted;
       return { token, expiresAt, slug: app.slug, botLogin: app.botLogin };
     } catch (error) {
       const refusal = refusalSchema.safeParse(error);
