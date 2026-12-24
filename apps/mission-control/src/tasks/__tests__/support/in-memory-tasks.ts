@@ -24,7 +24,7 @@ import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { InMemoryTaskLimits } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-limits.ts';
 import type { TaskClaudeTokens } from '#src/tasks/__tests__/support/claude-tokens/task-claude-tokens.ts';
 import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
-import type { BenchSlotRepository } from '#src/tasks/repositories/bench-slots/bench-slot-repository.ts';
+import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 import type { TaskRepository } from '#src/tasks/repositories/tasks/task-repository.ts';
 

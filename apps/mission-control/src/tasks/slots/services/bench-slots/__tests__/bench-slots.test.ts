@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { StoredBenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
+import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
 describe('StoredBenchSlots', () => {
   it.each([

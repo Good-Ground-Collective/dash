@@ -10,14 +10,14 @@ import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/defau
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 
 /** One bench's chosen settings and who owns them. */
-export interface StoredTaskBenchLimits {
+export interface StoredTaskBenchSettings {
   ownerUserId: string;
   benchId: string;
   settings: TaskBenchSettings;
 }
 
 const inMemoryTaskBenchSettingsPropsSchema = z.object({
-  stored: z.custom<Map<string, StoredTaskBenchLimits>>(
+  stored: z.custom<Map<string, StoredTaskBenchSettings>>(
     (value) => value instanceof Map,
   ),
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
@@ -25,7 +25,7 @@ const inMemoryTaskBenchSettingsPropsSchema = z.object({
 
 /** Bench task settings held in memory, with the same rules as the Postgres repository. */
 export class InMemoryTaskBenchSettings implements TaskBenchSettingsRepository {
-  private readonly stored: Map<string, StoredTaskBenchLimits>;
+  private readonly stored: Map<string, StoredTaskBenchSettings>;
   private readonly benchOwners: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskBenchSettingsPropsSchema>) {

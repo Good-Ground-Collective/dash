@@ -24,7 +24,10 @@ export interface TaskBenchSettingsRepository {
   get(ownerUserId: string, benchId: string): Promise<TaskBenchLimits>;
   /** What the owner chose, by bench id. A bench they never chose for has no entry. */
   list(ownerUserId: string): Promise<Map<string, TaskBenchSettings>>;
-  /** Stores the bench's settings, replacing the choice before. Slots left out are kept. Throws `TaskOwnershipError` and stores nothing when the bench is not the owner's. */
+  /**
+   * Stores the bench's settings, replacing the choice before. Slots left out are kept. Throws
+   * `TaskOwnershipError` and stores nothing when the bench is not the owner's.
+   */
   put(
     ownerUserId: string,
     benchId: string,

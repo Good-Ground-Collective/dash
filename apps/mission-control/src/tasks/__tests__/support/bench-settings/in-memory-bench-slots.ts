@@ -6,7 +6,7 @@ import { TaskLeases } from '#src/tasks/__tests__/support/task-leases.ts';
 import type {
   BenchSlotRepository,
   BenchSlotUsage,
-} from '#src/tasks/repositories/bench-slots/bench-slot-repository.ts';
+} from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 
 const inMemoryBenchSlotsPropsSchema = z.object({

@@ -8,7 +8,7 @@ import type { BenchConfigRepository } from '#src/benches/repositories/bench-conf
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import { EffectiveBenchConfig } from '#src/benches/services/effective-bench-config/effective-bench-config.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
-import type { BenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
+import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
 const ownerTaskBenchPickerPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
@@ -26,7 +26,12 @@ export interface TaskBenchPicker {
   list(props: { ownerUserId: string }): Promise<TaskBenchView[]>;
 }
 
-/** What the person sees when choosing a bench: presence by the same rule the benches page uses (`apps/web/src/lib/benches/freshness/bench-freshness.ts` is its twin, so a change to one is a change to the other), whether the bench was paired for tasks, what its daemon last said about running them, and how full its slots are. */
+/**
+ * What the person sees when choosing a bench: presence by the same rule the benches page uses
+ * (`apps/web/src/lib/benches/freshness/bench-freshness.ts` is its twin, so a change to one is a
+ * change to the other), whether the bench was paired for tasks, what its daemon last said about
+ * running them, and how full its slots are.
+ */
 export class OwnerTaskBenchPicker implements TaskBenchPicker {
   private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;

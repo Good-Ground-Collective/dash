@@ -1,13 +1,16 @@
 import { z } from 'zod';
 
-import type { BenchSlotRepository } from '#src/tasks/repositories/bench-slots/bench-slot-repository.ts';
+import type { BenchSlotRepository } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
 
 const storedBenchSlotsPropsSchema = z.object({
   repository: z.custom<BenchSlotRepository>(),
 });
 
 export interface BenchSlots {
-  /** The bench's slots, how many its held tasks take, and how many are left. `free` is never below zero, also when the owner lowered the slots under what the bench holds. */
+  /**
+   * The bench's slots, how many its held tasks take, and how many are left. `free` is never below
+   * zero, also when the owner lowered the slots under what the bench holds.
+   */
   of(benchId: string): Promise<{
     capacity: number;
     used: number;

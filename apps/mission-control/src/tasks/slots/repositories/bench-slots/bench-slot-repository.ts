@@ -22,7 +22,10 @@ export interface BenchSlotUsage {
 }
 
 export interface BenchSlotRepository {
-  /** The slots the bench's owner chose, or the default, and the summed weight of the tasks the bench holds. Pass `transaction` to read inside it. */
+  /**
+   * The slots the bench's owner chose, or the default, and the summed weight of the tasks the bench
+   * holds. Pass `transaction` to read inside it.
+   */
   usage(benchId: string, transaction?: Transaction): Promise<BenchSlotUsage>;
 }
 

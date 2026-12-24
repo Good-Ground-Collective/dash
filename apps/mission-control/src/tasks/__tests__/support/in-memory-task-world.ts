@@ -12,7 +12,7 @@ import { taskBenchOwners } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { InMemoryResearchThreads } from '#src/tasks/__tests__/support/in-memory-research-threads.ts';
 import {
   InMemoryTaskBenchSettings,
-  type StoredTaskBenchLimits,
+  type StoredTaskBenchSettings,
 } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-bench-settings.ts';
 import { InMemoryBenchSlots } from '#src/tasks/__tests__/support/bench-settings/in-memory-bench-slots.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
@@ -54,7 +54,10 @@ export class InMemoryTaskWorld implements TaskWorld {
   private readonly transcriptRows: HeldTranscriptLine[] = [];
   private readonly messageRows: ChatMessage[] = [];
   private readonly imageRows: TaskImage[] = [];
-  private readonly benchSettingRows = new Map<string, StoredTaskBenchLimits>();
+  private readonly benchSettingRows = new Map<
+    string,
+    StoredTaskBenchSettings
+  >();
   private readonly benchOwners: Map<string, string>;
 
   constructor(props: z.input<typeof inMemoryTaskWorldPropsSchema> = {}) {

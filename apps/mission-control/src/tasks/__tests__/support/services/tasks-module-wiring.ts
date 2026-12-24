@@ -9,7 +9,7 @@ import type { InMemoryTaskImageServices } from '#src/tasks/__tests__/support/ima
 import { InMemoryChatServices } from '#src/tasks/__tests__/support/chat/in-memory-chat-services.ts';
 import { InMemoryObjectiveLinks } from '#src/tasks/__tests__/support/in-memory-objective-links.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
-import { StoredBenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
+import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import { TasksModule } from '#src/tasks/module.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';

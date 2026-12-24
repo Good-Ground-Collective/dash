@@ -18,9 +18,19 @@ const storedOwnedTaskSettingsPropsSchema = z.object({
 });
 
 export interface OwnedTaskSettings {
-  /** The default bench and, for each bench the person owns, its task limits in minutes and its slots: the defaults for a bench they never chose for. */
+  /**
+   * The default bench and, for each bench the person owns, its task limits in minutes and its
+   * slots: the defaults for a bench they never chose for.
+   */
   read(props: { ownerUserId: string }): Promise<TaskSettingsView>;
-  /** Sets the default bench, or clears it with `null`, and saves the settings of the benches named in `benches`, then answers as `read` does. Rejects with `BenchNotFoundError`, and saves nothing, when any bench named is not the person's, and with `TaskBenchNotPairedForTasksError` for a default bench not paired for tasks. Those checks run before any write; the writes themselves are separate, so a storage failure part way through can leave the default bench and the benches saved before it changed. */
+  /**
+   * Sets the default bench, or clears it with `null`, and saves the settings of the benches named
+   * in `benches`, then answers as `read` does. Rejects with `BenchNotFoundError`, and saves
+   * nothing, when any bench named is not the person's, and with `TaskBenchNotPairedForTasksError`
+   * for a default bench not paired for tasks. Those checks run before any write; the writes
+   * themselves are separate, so a storage failure part way through can leave the default bench and
+   * the benches saved before it changed.
+   */
   save(props: {
     ownerUserId: string;
     defaultBenchId: string | null;
@@ -28,7 +38,10 @@ export interface OwnedTaskSettings {
   }): Promise<TaskSettingsView>;
 }
 
-/** What a person chose for their tasks: which bench they go to, how long each bench lets them run, wait and idle, and how many slots it has. */
+/**
+ * What a person chose for their tasks: which bench they go to, how long each bench lets them run,
+ * wait and idle, and how many slots it has.
+ */
 export class StoredOwnedTaskSettings implements OwnedTaskSettings {
   private readonly benches: OwnedTaskBenches;
   private readonly settings: TaskSettingsRepository;

@@ -13,7 +13,9 @@ import { serviceProfileTable } from '#src/auth/repositories/service-principals/s
 import { taskBenchLimitRanges } from '#src/tasks/contracts/task.ts';
 
 /**
- * One row per bench whose owner chose its task limits, in minutes, and its slots. A bench with no row keeps the defaults, and so do the slots while `max_slots` is null. Removing the bench or the person removes the row.
+ * One row per bench whose owner chose its task limits, in minutes, and its slots. A bench with no
+ * row keeps the defaults, and so do the slots while `max_slots` is null. Removing the bench or the
+ * person removes the row.
  */
 export const taskBenchSettingsTable = pgTable(
   'task_bench_settings',

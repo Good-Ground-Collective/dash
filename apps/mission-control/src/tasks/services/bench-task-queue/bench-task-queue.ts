@@ -25,7 +25,7 @@ import {
   type TaskAssignedMessage,
   TaskAssignment,
 } from '#src/tasks/services/bench-task-queue/task-assignment.ts';
-import type { BenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
+import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -43,9 +43,20 @@ const leasedBenchTaskQueuePropsSchema = z.object({
 });
 
 export interface BenchTaskQueue {
-  /** What the bench may claim, what it holds, its slots, and its chats that have not ended. The offers together weigh no more than the bench's free slots. A chat is offered only while the bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId` is the bench's own account, taken from its key. */
+  /**
+   * What the bench may claim, what it holds, its slots, and its chats that have not ended. The
+   * offers together weigh no more than the bench's free slots. A chat is offered only while the
+   * bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A
+   * `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId`
+   * is the bench's own account, taken from its key.
+   */
   offers(props: { benchId: string }): Promise<TaskOffers>;
-  /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, the task weighs more than the bench's free slots, or the task's agent has no usable Claude token. */
+  /**
+   * Hands the bench the queued task as a `task.assigned` message under a new claim and a lease.
+   * Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this
+   * bench, the task weighs more than the bench's free slots, or the task's agent has no usable
+   * Claude token.
+   */
   claim(props: {
     benchId: string;
     taskId: string;
@@ -214,7 +225,11 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     return result.task;
   }
 
-  /** The tasks the bench could claim now among its oldest `offerScanLimit` queued ones that each fit its `free` slots. Those waiting for a Claude token are passed over, so they take none of the offers; work queued behind the whole scan is not seen. */
+  /**
+   * The tasks the bench could claim now among its oldest `offerScanLimit` queued ones that each fit
+   * its `free` slots. Those waiting for a Claude token are passed over, so they take none of the
+   * offers; work queued behind the whole scan is not seen.
+   */
   private async startable(
     props: { benchId: string },
     free: number,
@@ -278,7 +293,11 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     return task;
   }
 
-  /** The oldest of `tasks` that together weigh at most `free`. One too heavy for what is left is passed over for a lighter one behind it. */
+  /**
+   * The oldest of `tasks` that together weigh at most `free`. One too heavy for what is left is
+   * passed over for a lighter one behind it, so lighter tasks are packed ahead of a heavier older
+   * one, and the heavier task can wait indefinitely while lighter work keeps arriving.
+   */
   private static fitting(tasks: Task[], free: number): Task[] {
     const fitting: Task[] = [];
     let remaining = free;

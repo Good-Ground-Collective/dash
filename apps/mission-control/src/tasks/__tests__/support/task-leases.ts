@@ -24,7 +24,11 @@ export class TaskLeases {
     return unheldTaskStates.some((state) => state === task.state);
   }
 
-  /** Whether the bench may be offered the task: it is queued for that bench, is not a chat or an agent task for a bench that does not run them, and weighs no more than asked for. */
+  /**
+   * Decides both whether the bench may be offered the task and whether it may claim it: the task is
+   * queued for that bench, and is not a chat or an agent task for a bench that does not run them.
+   * The weight limit applies only when `maxSlotWeight` is given.
+   */
   static isClaimableBy(
     task: Task,
     claim: Pick<TaskClaimProps, 'benchId' | 'chat' | 'agents'> &

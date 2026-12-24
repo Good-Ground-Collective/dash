@@ -29,7 +29,7 @@ import {
   type OwnedTaskChats,
   StoredOwnedTaskChats,
 } from '#src/tasks/chat/services/owned-task-chats/owned-task-chats.ts';
-import { StoredBenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
+import { StoredBenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 import { SessionTaskQuestions } from '#src/tasks/chat/services/task-questions/task-questions.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
 import { PrincipalOwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
