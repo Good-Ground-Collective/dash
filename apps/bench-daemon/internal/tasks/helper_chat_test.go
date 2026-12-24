@@ -15,6 +15,7 @@ const (
 	interruptPrefix = "interrupt-"
 	releasePrefix   = "release-"
 	floodDeltas     = 3000
+	wantedWhileIdle = `{"type":"messages.wanted","mode":"idle"}`
 )
 
 // converse is a chat runner that answers every message: it acknowledges the
@@ -29,6 +30,7 @@ func converse(stdin *bufio.Reader, out, taskID string) int {
 // idleAfterAnswer is set.
 func conversation(stdin *bufio.Reader, out, taskID string, idleAfterAnswer bool) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	line(wantedWhileIdle)
 	for {
 		received, err := stdin.ReadString('\n')
 		if err != nil {
@@ -51,6 +53,7 @@ func conversation(stdin *bufio.Reader, out, taskID string, idleAfterAnswer bool)
 				line(`{"type":"idle","sessionId":"session-1"}`)
 				return 0
 			}
+			line(wantedWhileIdle)
 		case "interrupt":
 			appendTo(out, interruptPrefix+taskID, received)
 		case "cancel":
@@ -85,6 +88,7 @@ func waitForRelease(out, taskID string) {
 // then stays alive until the test releases it, when it goes idle.
 func answerThenIdleOnRelease(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	line(wantedWhileIdle)
 	for {
 		received, err := stdin.ReadString('\n')
 		if err != nil {
@@ -114,6 +118,7 @@ func answerThenIdleOnRelease(stdin *bufio.Reader, out, taskID string) int {
 // idle.
 func idleOnMessage(stdin *bufio.Reader, out, taskID string) int {
 	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	line(wantedWhileIdle)
 	for {
 		received, err := stdin.ReadString('\n')
 		if err != nil {

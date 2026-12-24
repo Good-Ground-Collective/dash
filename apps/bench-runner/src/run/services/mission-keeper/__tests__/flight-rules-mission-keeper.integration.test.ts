@@ -43,7 +43,11 @@ describe('a mission chat run to its end', () => {
         { awaitMessage: true },
         { yield: fixtures.success({ result: 'one' }) },
         { awaitMessage: true },
-        { yield: fixtures.textDelta({ text: 'On it' }) },
+        {
+          yield: fixtures.assistant({
+            content: [{ type: 'text', text: 'On it' }],
+          }),
+        },
         { yield: fixtures.success({ result: 'two' }) },
         { awaitInputEnd: true },
       ],
@@ -51,10 +55,11 @@ describe('a mission chat run to its end', () => {
     );
     harness.send(chat.start({ idleTimeoutMs: 1000, mission: sampleMission }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     await vi.advanceTimersByTimeAsync(59_999);
     expect(query.userMessages).toHaveLength(1);
+    expect(harness.lineTypes).not.toContain('turn.start');
     await vi.advanceTimersByTimeAsync(1);
 
     expect(await done).toBe(0);
@@ -72,7 +77,11 @@ describe('a mission chat run to its end', () => {
     expect(harness.lineTypes).toEqual([
       'ready',
       'turn.end',
+      'messages.wanted',
+      'turn.start',
+      'text',
       'turn.end',
+      'messages.wanted',
       'result',
     ]);
     expect(harness.result).toMatchObject({
@@ -117,11 +126,11 @@ describe('a mission chat on resume, beside a plain chat', () => {
     );
     harness.send(chat.start({ idleTimeoutMs: 1000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);
     expect(commands.calls).toEqual([]);
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'idle']);
+    expect(harness.lineTypes).toEqual(chat.idledAfterOneTurn);
   });
 });

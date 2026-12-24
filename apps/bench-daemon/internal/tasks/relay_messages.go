@@ -15,12 +15,13 @@ const (
 	maxMessageImages   = 4
 )
 
-// messagePump moves the owner's messages from Dash to a runner. It reads them
-// while the runner lives, writes each to the runner once, and acknowledges it to
-// Dash only after the runner has said it queued it for the agent. A message the
-// runner never confirms is not acknowledged, so Dash tells it again to the
-// runner of the next claim, which a chat that went idle gets when Dash queues it
-// again.
+// messagePump moves the owner's messages from Dash to a runner. While the
+// runner lives it reads the ones to be read at once, and reads every one when
+// the runner says its session can take them in. It writes each to the runner
+// once, and acknowledges it to Dash only after the runner has said it queued it
+// for the agent. A message the runner never confirms is not acknowledged, so
+// Dash tells it again to the runner of the next claim, which a chat that went
+// idle gets when Dash queues it again.
 type messagePump struct {
 	relay  *chatRelay
 	runner *child
@@ -43,6 +44,14 @@ type messagePump struct {
 	// interrupt says the owner asked for an interrupt that is not yet written.
 	interrupt bool
 
+	// asks are the ids of the runner's asks for the messages not yet answered,
+	// in order.
+	asks []int
+
+	// idle says the runner waits between turns, so every read asks for all the
+	// messages until one is delivered or a turn starts.
+	idle bool
+
 	wake chan struct{}
 }
 
@@ -56,15 +65,20 @@ func (p *messagePump) confirm(id string) {
 	p.mu.Unlock()
 
 	if written {
-		select {
-		case p.wake <- struct{}{}:
-		default:
-		}
+		p.nudge()
 	}
 }
 
-// run reads the messages at once and then every poll, and acknowledges what the
-// runner confirms as it does, until ctx ends.
+// nudge has the pump look at what it was told without waiting for the next poll.
+func (p *messagePump) nudge() {
+	select {
+	case p.wake <- struct{}{}:
+	default:
+	}
+}
+
+// run reads the messages at once and then every poll, and in between answers the
+// runner's asks and acknowledges what it confirms, until ctx ends.
 func (p *messagePump) run(ctx context.Context) {
 	ticker := time.NewTicker(p.relay.supervisor.messagePoll())
 	defer ticker.Stop()
@@ -76,43 +90,56 @@ func (p *messagePump) run(ctx context.Context) {
 			p.poll(ctx)
 		case <-p.wake:
 			p.acknowledge(ctx, false)
+			p.answer(ctx)
 		case <-ctx.Done():
 			return
 		}
 	}
 }
 
-// poll acknowledges what is confirmed, then reads Dash's messages and writes
-// the new ones to the runner, in order. It stops at the first message it cannot
-// deliver now, so a later one never passes it.
+// poll acknowledges what is confirmed, then reads Dash's messages, all of them
+// while the runner is idle and else only those to be read at once.
 func (p *messagePump) poll(ctx context.Context) {
-	r := p.relay
 	p.acknowledge(ctx, false)
+	p.fetch(ctx, p.pollTake())
+}
+
+// fetch reads the messages take names and writes the new ones to the runner, in
+// order, and answers how many it wrote. It stops at the first message it cannot
+// deliver now, so a later one never passes it.
+func (p *messagePump) fetch(ctx context.Context, take dash.MessageTake) int {
+	r := p.relay
 	if r.leaseLost.Load() {
-		return
+		return 0
 	}
 
 	var pending dash.ChatMessages
 	err := r.call(ctx, false, func(call context.Context) (err error) {
-		pending, err = r.supervisor.Link.FetchChatMessages(call, r.taskID, r.claimID)
+		pending, err = r.supervisor.Link.FetchChatMessages(call, r.taskID, r.claimID, take)
 		return err
 	})
 	if err != nil {
 		if !r.noteLeaseLost(err) && ctx.Err() == nil {
 			r.say("could not read the chat's messages, will try again: %v", err)
 		}
-		return
+		return 0
 	}
 
 	p.noteInterrupt(pending.Interrupt)
+	written := 0
 	for _, message := range pending.Messages {
 		if p.isKnown(message.ID) {
 			continue
 		}
 		if !p.deliver(ctx, message) {
-			return
+			return written
 		}
+		written++
 	}
+	if written > 0 {
+		p.delivered()
+	}
+	return written
 }
 
 // noteInterrupt writes an interrupt the owner asked for to the runner, and
@@ -155,6 +182,8 @@ func (p *messagePump) deliver(ctx context.Context, message dash.ChatMessage) boo
 		}
 		line = messageLine{Type: "message", ID: message.ID, Text: message.Text, Images: images}
 	}
+
+	line.SendNow = message.SendNow
 
 	p.mu.Lock()
 	defer p.mu.Unlock()

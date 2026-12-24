@@ -60,8 +60,8 @@ func (l dashLink) ReportTaskResult(ctx context.Context, message standards.TaskRe
 	return l.client.ReportTaskResult(ctx, testBenchID, testKey, message)
 }
 
-func (l dashLink) FetchChatMessages(ctx context.Context, taskID, claimID string) (dash.ChatMessages, error) {
-	return l.client.FetchChatMessages(ctx, testBenchID, testKey, taskID, claimID)
+func (l dashLink) FetchChatMessages(ctx context.Context, taskID, claimID string, take dash.MessageTake) (dash.ChatMessages, error) {
+	return l.client.FetchChatMessages(ctx, testBenchID, testKey, taskID, claimID, take)
 }
 
 func (l dashLink) AckChatMessages(ctx context.Context, taskID, claimID string, messageIDs []string) error {

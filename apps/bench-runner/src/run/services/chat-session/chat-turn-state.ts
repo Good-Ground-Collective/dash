@@ -16,6 +16,11 @@ export class ChatTurnState {
     return this.inTurn;
   }
 
+  /** True while a turn read ahead of the last result is still to show any output. */
+  get readAheadPending(): boolean {
+    return !this.inTurn && this.readSinceResult;
+  }
+
   /** True when an interrupt was requested and the turn has not ended yet. */
   get interruptRequested(): boolean {
     return this.interruptPending;

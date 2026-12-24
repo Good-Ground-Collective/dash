@@ -11,8 +11,11 @@ import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
 import { SdkFixtures } from '#src/run/services/sdk-message-translator/__tests__/support/sdk-fixtures.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 import { ScriptedQuery } from '#src/run/services/task-run/__tests__/support/scripted-query.ts';
+import { ChatLines } from '#src/run/services/chat-session/__tests__/support/chat-lines.ts';
+import { TaskHarness } from '#src/run/services/task-run/__tests__/support/task-harness.ts';
 
 const fixtures = new SdkFixtures();
+const chat = new ChatLines();
 
 /** A mission chat session on a real input queue and keeper, with a scripted query and status. */
 class MissionChat {
@@ -52,6 +55,7 @@ class MissionChat {
     }),
     queue: this.queue,
     mission: this.keeper,
+    stepMessages: { askWhileIdle: () => undefined },
     deltaIntervalMs: runnerConfig.textDeltaIntervalMs,
     idleTimeoutMs: 1000,
     first: { text: 'Drive the mission', images: [] },
@@ -109,5 +113,37 @@ describe('AgentChatSession mission holds', () => {
     expect(queue.push({ text: 'Still there?', images: [] })).toBe(true);
     queue.close();
     await done;
+  });
+});
+
+describe('AgentChatSession idle ask at a turn end', () => {
+  it('asks only once no queued message is left to start the next turn', async () => {
+    const { query, harness } = TaskHarness.create([
+      { awaitMessage: true },
+      { awaitRelease: true },
+      { yield: fixtures.success({ result: 'one' }) },
+      { awaitMessage: true },
+      { yield: fixtures.success({ result: 'two' }) },
+      { awaitInputEnd: true },
+    ]);
+    harness.send(chat.start({ idleTimeoutMs: 1000 }));
+    const done = harness.run();
+    await harness.untilLines(1);
+    harness.sendMessage('second', [], 'm-2');
+    await harness.untilLines(2);
+    query.release();
+    await harness.untilLines(5);
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(await done).toBe(0);
+    expect(harness.lineTypes).toEqual([
+      'ready',
+      'message.ack',
+      'turn.end',
+      'turn.end',
+      'messages.wanted',
+      'idle',
+    ]);
   });
 });

@@ -22,6 +22,8 @@ import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts
 import { FlightRulesMissionKeeper } from '#src/run/services/mission-keeper/flight-rules-mission-keeper.ts';
 import type { MissionKeeper } from '#src/run/services/mission-keeper/mission-keeper.ts';
 import { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
+import { LineStepMessages } from '#src/run/services/step-messages/line-step-messages.ts';
+import type { StepMessages } from '#src/run/services/step-messages/step-messages.ts';
 import type { AgentRunOptions } from '#src/run/services/task-run/agent-run-options/agent-run-options.ts';
 import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
 import { agentTaskRunPropsSchema } from '#src/run/services/task-run/agent-task-run-props.ts';
@@ -35,12 +37,18 @@ export class AgentTaskRun implements TaskRun {
   private readonly parser: JsonLineParser = new ZodJsonLineParser();
   private readonly runTimeLimit = new RunTimeLimit();
   private readonly runOptions: AgentRunOptions;
+  private readonly stepMessages: StepMessages;
   private publishing = false;
   private chat: ChatSession | null = null;
 
   constructor(props: z.input<typeof agentTaskRunPropsSchema>) {
     this.props = agentTaskRunPropsSchema.parse(props);
+    this.stepMessages = new LineStepMessages({
+      writer: this.props.writer,
+      timeoutMs: runnerConfig.stepMessagesTimeoutMs,
+    });
     this.runOptions = new SdkAgentRunOptions({
+      stepMessages: this.stepMessages,
       taskPrompt: this.props.taskPrompt,
       permissions: this.props.permissions,
     });
@@ -72,6 +80,7 @@ export class AgentTaskRun implements TaskRun {
     void new StdinListener({
       reader: this.props.reader,
       writer: this.props.writer,
+      stepMessages: this.stepMessages,
     }).listen({ abort, chat: this.chat });
 
     const startedAt = Date.now();
@@ -129,6 +138,7 @@ export class AgentTaskRun implements TaskRun {
       translator: this.props.chatTranslator,
       queue,
       mission: this.missionKeeper(start, queue),
+      stepMessages: this.stepMessages,
       deltaIntervalMs: runnerConfig.textDeltaIntervalMs,
       idleTimeoutMs: start.idleTimeoutMs ?? runnerConfig.defaultIdleTimeoutMs,
       first:

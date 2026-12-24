@@ -120,12 +120,12 @@ func (l benchLink) ReportTaskResult(ctx context.Context, message standards.TaskR
 	return l.client.ReportTaskResult(ctx, l.benchID, key, message)
 }
 
-func (l benchLink) FetchChatMessages(ctx context.Context, taskID, claimID string) (dash.ChatMessages, error) {
+func (l benchLink) FetchChatMessages(ctx context.Context, taskID, claimID string, take dash.MessageTake) (dash.ChatMessages, error) {
 	key, err := l.key(ctx)
 	if err != nil {
 		return dash.ChatMessages{}, err
 	}
-	return l.client.FetchChatMessages(ctx, l.benchID, key, taskID, claimID)
+	return l.client.FetchChatMessages(ctx, l.benchID, key, taskID, claimID, take)
 }
 
 func (l benchLink) AckChatMessages(ctx context.Context, taskID, claimID string, messageIDs []string) error {

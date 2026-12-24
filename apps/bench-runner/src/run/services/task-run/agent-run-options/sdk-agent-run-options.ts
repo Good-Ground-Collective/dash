@@ -35,6 +35,8 @@ export class SdkAgentRunOptions implements AgentRunOptions {
       this.props.taskPrompt.chatInstructions(),
     );
     options.includePartialMessages = true;
+    const afterStep = [{ hooks: [this.props.stepMessages.afterStep] }];
+    options.hooks = { PostToolUse: afterStep, PostToolUseFailure: afterStep };
     if (context.start.resumeSessionId !== undefined) {
       options.resume = context.start.resumeSessionId;
     }

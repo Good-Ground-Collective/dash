@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StartAgent } from '#src/protocol/contracts/start-agent.schema.ts';
+import { LineStepMessages } from '#src/run/services/step-messages/line-step-messages.ts';
 import { BenchTaskPrompt } from '#src/run/services/task-prompt/bench-task-prompt.ts';
 import { SdkAgentRunOptions } from '#src/run/services/task-run/agent-run-options/sdk-agent-run-options.ts';
 import { DenyingTaskPermissions } from '#src/run/services/task-run/__tests__/support/denying-task-permissions.ts';
@@ -9,9 +10,14 @@ import { RunContexts } from '#src/run/services/task-run/__tests__/support/run-co
 const contexts = new RunContexts();
 const claudeCode = { type: 'preset', preset: 'claude_code' };
 const prompt = new BenchTaskPrompt();
+const stepMessages = new LineStepMessages({
+  writer: { write: () => undefined },
+  timeoutMs: 3_000,
+});
 const runOptions = new SdkAgentRunOptions({
   taskPrompt: prompt,
   permissions: new DenyingTaskPermissions(),
+  stepMessages,
 });
 const agent: StartAgent = {
   id: 'agent-1',
@@ -36,6 +42,18 @@ describe('SdkAgentRunOptions without an agent', () => {
     });
     expect(research).not.toHaveProperty('settings');
     expect(chat).not.toHaveProperty('settings');
+  });
+});
+
+describe('SdkAgentRunOptions step hooks', () => {
+  it('asks for messages after each tool of a chat, and never in research', () => {
+    const afterStep = [{ hooks: [stepMessages.afterStep] }];
+
+    expect(runOptions.chat(contexts.of()).hooks).toEqual({
+      PostToolUse: afterStep,
+      PostToolUseFailure: afterStep,
+    });
+    expect(runOptions.research(contexts.of())).not.toHaveProperty('hooks');
   });
 });
 

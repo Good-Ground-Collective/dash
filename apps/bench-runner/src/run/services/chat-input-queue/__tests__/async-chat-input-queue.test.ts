@@ -99,3 +99,22 @@ describe('AsyncChatInputQueue acceptance', () => {
     expect(queue.hasUnread()).toBe(false);
   });
 });
+
+describe('AsyncChatInputQueue priority', () => {
+  it('gives only a sendNow message a priority and a uuid', async () => {
+    const queue = new AsyncChatInputQueue();
+    queue.push({ text: 'When you can', images: [], sendNow: false });
+    queue.push({ text: 'Now', images: [], sendNow: true });
+    queue.close();
+
+    const [ordinary, urgent] = await drainer.all(queue);
+
+    expect(ordinary).not.toHaveProperty('priority');
+    expect(ordinary).not.toHaveProperty('uuid');
+    expect(urgent).toMatchObject({
+      priority: 'now',
+      uuid: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      origin: { kind: 'human' },
+    });
+  });
+});

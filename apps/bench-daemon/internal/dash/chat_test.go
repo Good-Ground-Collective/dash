@@ -48,7 +48,7 @@ func TestClientFetchesAChatsMessagesAndAcknowledgesThem(t *testing.T) {
 	second := held.server.SendChatMessage(held.chat, "two")
 	held.server.InterruptChat(held.chat)
 
-	got, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID)
+	got, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID, dash.TakeAll)
 	if err != nil {
 		t.Fatalf("FetchChatMessages() failed: %v", err)
 	}
@@ -67,12 +67,46 @@ func TestClientFetchesAChatsMessagesAndAcknowledgesThem(t *testing.T) {
 	if err := held.client.AckChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID, []string{first}); err != nil {
 		t.Fatalf("AckChatMessages() failed: %v", err)
 	}
-	again, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID)
+	again, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID, dash.TakeAll)
 	if err != nil {
 		t.Fatalf("FetchChatMessages() again failed: %v", err)
 	}
 	if len(again.Messages) != 1 || again.Messages[0].ID != second || again.Interrupt {
 		t.Errorf("messages after the acknowledgement = %+v interrupt %v, want only %s and no second interrupt", again.Messages, again.Interrupt, second)
+	}
+}
+
+func TestClientFetchesOnlyTheMessagesItsTakeNames(t *testing.T) {
+	held := holdChat(t)
+	ordinary := held.server.SendChatMessage(held.chat, "when you can")
+	urgent := held.server.SendUrgentChatMessage(held.chat, "right now")
+
+	tests := []struct {
+		take dash.MessageTake
+		want []string
+	}{
+		{take: dash.TakeUrgent, want: []string{urgent + " sendNow"}},
+		{take: dash.TakeAll, want: []string{ordinary, urgent + " sendNow"}},
+	}
+	for _, test := range tests {
+		t.Run(string(test.take), func(t *testing.T) {
+			got, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID, test.take)
+			if err != nil {
+				t.Fatalf("FetchChatMessages(%s) failed: %v", test.take, err)
+			}
+
+			var ids []string
+			for _, message := range got.Messages {
+				id := message.ID
+				if message.SendNow {
+					id += " sendNow"
+				}
+				ids = append(ids, id)
+			}
+			if diff := cmp.Diff(test.want, ids); diff != "" {
+				t.Errorf("messages of take=%s (-want +got):\n%s", test.take, diff)
+			}
+		})
 	}
 }
 
@@ -84,7 +118,7 @@ func TestClientFetchesPendingMessagesOverOneMiB(t *testing.T) {
 		held.server.SendChatMessage(held.chat, text)
 	}
 
-	got, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID)
+	got, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, held.claimID, dash.TakeAll)
 	if err != nil {
 		t.Fatalf("FetchChatMessages() failed: %v", err)
 	}
@@ -151,7 +185,7 @@ func TestClientAnswersALostClaimOfEveryChatCallWithTheLeaseLostError(t *testing.
 	held := holdChat(t)
 	calls := map[string]func() error{
 		"FetchChatMessages": func() error {
-			_, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, "stale")
+			_, err := held.client.FetchChatMessages(t.Context(), chatBench, chatKey, held.chat, "stale", dash.TakeAll)
 			return err
 		},
 		"AckChatMessages": func() error {

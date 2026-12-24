@@ -1,10 +1,14 @@
+import { randomUUID } from 'node:crypto';
+
 import type {
   SDKMessageOrigin,
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk/core';
 
-import type { MessageLine } from '#src/protocol/contracts/chat/message-line.schema.ts';
-import type { ChatInputQueue } from '#src/run/services/chat-input-queue/chat-input-queue.ts';
+import type {
+  ChatInput,
+  ChatInputQueue,
+} from '#src/run/services/chat-input-queue/chat-input-queue.ts';
 
 export class AsyncChatInputQueue implements ChatInputQueue {
   private readonly pending: SDKUserMessage[] = [];
@@ -12,7 +16,7 @@ export class AsyncChatInputQueue implements ChatInputQueue {
   private closed = false;
 
   push(
-    message: Pick<MessageLine, 'text' | 'images'>,
+    message: ChatInput,
     origin: SDKMessageOrigin = { kind: 'human' },
   ): boolean {
     if (this.closed) {
@@ -54,7 +58,7 @@ export class AsyncChatInputQueue implements ChatInputQueue {
   }
 
   private userMessage(
-    message: Pick<MessageLine, 'text' | 'images'>,
+    message: ChatInput,
     origin: SDKMessageOrigin,
   ): SDKUserMessage {
     const text =
@@ -69,11 +73,14 @@ export class AsyncChatInputQueue implements ChatInputQueue {
         data: image.data,
       },
     }));
-    return {
+    const userMessage: SDKUserMessage = {
       type: 'user',
       message: { role: 'user', content: [...text, ...images] },
       parent_tool_use_id: null,
       origin,
     };
+    return message.sendNow === true
+      ? { ...userMessage, uuid: randomUUID(), priority: 'now' }
+      : userMessage;
   }
 }

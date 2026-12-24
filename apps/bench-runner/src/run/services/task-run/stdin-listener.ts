@@ -7,12 +7,16 @@ import type { JsonLineParser } from '#src/protocol/services/json-line-parser/jso
 import { ZodJsonLineParser } from '#src/protocol/services/json-line-parser/zod-json-line-parser.ts';
 import type { ChatSession } from '#src/run/services/chat-session/chat-session.ts';
 import type { RunAbort } from '#src/run/services/run-abort/run-abort.ts';
+import type { StepMessages } from '#src/run/services/step-messages/step-messages.ts';
 
 const stdinListenerPropsSchema = z.object({
   reader: z.custom<LineReader>().describe('Where the daemon writes its lines.'),
   writer: z
     .custom<LineWriter>()
     .describe('Where diagnostics and acknowledgements go.'),
+  stepMessages: z
+    .custom<Pick<StepMessages, 'answered'>>()
+    .describe('Hears that the messages it asked for have arrived.'),
 });
 
 /** Reads the daemon's lines after the start line: cancels the run, and hands chat lines to the chat session. */
@@ -50,6 +54,8 @@ export class StdinListener {
             `Message ${parsed.data.id} not queued: the session is closing`,
           );
         }
+      } else if (parsed.data.type === 'messages.done') {
+        this.props.stepMessages.answered(parsed.data.askId);
       } else {
         await chat.interrupt();
       }

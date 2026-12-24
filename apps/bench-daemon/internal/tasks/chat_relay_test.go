@@ -358,6 +358,7 @@ func TestSupervisorDownloadsTheImagesOfAMessageOnceWhileTheRunnersQueueIsFull(t 
 	}
 	blocked := b.server.SendChatMessage(chat, "waits for room", waiting)
 	sent = append(sent, blocked)
+	release(t, b, sentPrefix+chat)
 
 	waitFor(t, "the image of the waiting message to be downloaded", func() bool { return b.link.imageDownloads(waiting) >= 1 })
 	before := len(b.link.fetchTimes())
@@ -366,9 +367,7 @@ func TestSupervisorDownloadsTheImagesOfAMessageOnceWhileTheRunnersQueueIsFull(t 
 		t.Errorf("downloads of the waiting message's image = %d while the runner's queue is full, want 1", got)
 	}
 
-	if err := os.WriteFile(filepath.Join(b.out, releasePrefix+chat), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	release(t, b, chat)
 	waitFor(t, "every message to be acknowledged", func() bool { return len(b.server.AckedChatMessages(chat)) == len(sent) })
 
 	delivered := 0

@@ -34,22 +34,16 @@ describe('RunTimeLimit in a chat run', () => {
       }),
     );
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
 
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(harness.lineTypes).toEqual(['ready', 'turn.end']);
+    expect(harness.lineTypes).toEqual(['ready', 'turn.end', 'messages.wanted']);
     harness.sendMessage('again', [], 'm-2');
-    await harness.untilLines(4);
+    await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(await done).toBe(0);
-    expect(harness.lineTypes).toEqual([
-      'ready',
-      'turn.end',
-      'message.ack',
-      'turn.end',
-      'idle',
-    ]);
+    expect(harness.lineTypes).toEqual(chat.idledAfterTwoTurns);
   });
 
   it('still cancels a chat on a cancel line', async () => {

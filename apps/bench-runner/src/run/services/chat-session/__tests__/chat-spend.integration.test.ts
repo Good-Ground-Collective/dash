@@ -28,9 +28,9 @@ describe('ChatSpend on the idle line', () => {
     ]);
     harness.send(chat.start({ idleTimeoutMs: 1000 }));
     const done = harness.run();
-    await harness.untilLines(2);
+    await harness.untilLines(3);
     harness.sendMessage('again', [], 'm-2');
-    await harness.untilLines(4);
+    await harness.untilLines(6);
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(await done).toBe(0);

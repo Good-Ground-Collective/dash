@@ -27,6 +27,10 @@ export const messageLineSchema = z
       .max(4)
       .default([])
       .describe('Images the owner attached, at most 4'),
+    sendNow: z
+      .boolean()
+      .default(false)
+      .describe('Whether the session reads this at once, not after its step'),
   })
   .refine((line) => line.text.length > 0 || line.images.length > 0, {
     message: 'A message needs text or at least one image',
