@@ -8,6 +8,7 @@ import type {
   Task,
   TaskLinks,
 } from '#src/tasks/contracts/task.ts';
+import type { ChatMessage } from '#src/tasks/contracts/task-transcript.ts';
 import type {
   TaskCancelProps,
   TaskClaimProps,
@@ -37,6 +38,7 @@ const inMemoryTasksPropsSchema = z.object({
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
   claudeTokens: z.custom<Pick<TaskClaudeTokens, 'choose'>>(),
   benchSlots: z.custom<BenchSlotRepository>(),
+  messages: z.custom<ChatMessage[]>((value) => Array.isArray(value)),
 });
 
 /** Tasks held in memory, with the same rules as the Postgres repository. */
@@ -47,6 +49,7 @@ export class InMemoryTasks implements TaskRepository {
   private readonly limits: InMemoryTaskLimits;
   private readonly claudeTokens: Pick<TaskClaudeTokens, 'choose'>;
   private readonly benchSlots: BenchSlotRepository;
+  private readonly messages: ChatMessage[];
 
   constructor(props: z.input<typeof inMemoryTasksPropsSchema>) {
     const parsed = inMemoryTasksPropsSchema.parse(props);
@@ -55,6 +58,7 @@ export class InMemoryTasks implements TaskRepository {
     this.benchOwners = parsed.benchOwners;
     this.claudeTokens = parsed.claudeTokens;
     this.benchSlots = parsed.benchSlots;
+    this.messages = parsed.messages;
     this.limits = new InMemoryTaskLimits({
       stored: this.stored,
       benchSettings: parsed.benchSettings,
@@ -126,7 +130,8 @@ export class InMemoryTasks implements TaskRepository {
     options: TaskOfferOptions = {},
   ): Promise<Task[]> {
     return this.select(
-      (task) => TaskLeases.isClaimableBy(task, { benchId, ...options }),
+      (task) =>
+        TaskLeases.isClaimableBy(task, { benchId, ...options }, this.messages),
       'queuedAt',
     ).slice(0, limit);
   }
@@ -140,7 +145,10 @@ export class InMemoryTasks implements TaskRepository {
 
   async claim(props: TaskClaimProps): Promise<TaskClaimResult> {
     const found = this.stored.get(props.taskId);
-    if (found === undefined || !TaskLeases.isClaimableBy(found, props)) {
+    if (
+      found === undefined ||
+      !TaskLeases.isClaimableBy(found, props, this.messages)
+    ) {
       return { kind: 'unavailable' };
     }
     const { capacity, used } = await this.benchSlots.usage(props.benchId);
@@ -267,15 +275,7 @@ export class InMemoryTasks implements TaskRepository {
 
   async failBySweep(props: TaskSweepFailureProps): Promise<Task | null> {
     const found = this.stored.get(props.taskId);
-    if (
-      found === undefined ||
-      !openTaskStates.some((state) => state === found.state) ||
-      (props.onlyIfState !== undefined && found.state !== props.onlyIfState) ||
-      (props.lastProgressAt !== undefined &&
-        (found.lastProgressAt?.getTime() ?? null) !==
-          (props.lastProgressAt?.getTime() ?? null)) ||
-      TaskLeases.leaseRenewedSince(found, props)
-    ) {
+    if (found === undefined || !TaskLeases.isAsSwept(found, props)) {
       return null;
     }
     found.state = props.state;

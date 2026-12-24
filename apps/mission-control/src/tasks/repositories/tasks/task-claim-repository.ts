@@ -21,6 +21,7 @@ import {
   type BenchSlotRepository,
   DrizzleBenchSlotRepository,
 } from '#src/tasks/slots/repositories/bench-slots/bench-slot-repository.ts';
+import { PausedMissionExclusion } from '#src/tasks/repositories/tasks/paused-mission-exclusion.ts';
 import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
 import { TaskRows } from '#src/tasks/repositories/tasks/task-rows.ts';
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
@@ -39,9 +40,10 @@ export interface TaskClaimRepository {
    * `now`. Refuses with `bench_full` when the task's weight on top of the held tasks' exceeds the
    * bench's slots, and with `unavailable` when the task is not queued for that bench or another
    * claim took it. A chat is also `unavailable` when `chat` is `false`, as is an agent task when
-   * `agents` is `false`. A `resumable` chat holds no slot. An agent task also gets the Claude token
-   * for this run, chosen again on every claim, and is refused with `no_claude_token`, still queued,
-   * when its agent has none usable. A token pinned on the task is the one chosen while it is usable.
+   * `agents` is `false`, and a paused task with no unread owner message. A `resumable` chat holds
+   * no slot. An agent task also gets the Claude token for this run, chosen again on every claim,
+   * and is refused with `no_claude_token`, still queued, when its agent has none usable. A token
+   * pinned on the task is the one chosen while it is usable.
    */
   claim(props: TaskClaimProps): Promise<TaskClaimResult>;
   /** Extends the lease of a task held under `claimId`. Changes nothing when the claim is not the task's. */
@@ -97,6 +99,7 @@ export class DrizzleTaskClaimRepository implements TaskClaimRepository {
             eq(taskTable.state, 'queued'),
             eq(taskTable.serviceProfileId, props.benchId),
             ...UnrunnableTaskExclusions.of(props),
+            PausedMissionExclusion.of(),
           ),
         )
         .for('update', { skipLocked: true });

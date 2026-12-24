@@ -84,6 +84,7 @@ export class InMemoryTaskWorld implements TaskWorld {
       benchSettings: this.benchSettings,
       claudeTokens: this.claudeTokens,
       benchSlots: this.benchSlots,
+      messages: this.messageRows,
     });
     this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.missionRunControls = new InMemoryMissionRunControls({

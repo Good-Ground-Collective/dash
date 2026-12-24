@@ -12,7 +12,6 @@ export class MissionRunControlCases {
     MissionRunControlCases.heldResume(world);
     MissionRunControlCases.heldRequestsNotTold(world);
     MissionRunControlCases.stopping(world);
-    MissionRunControlCases.claiming(world);
   }
 
   private static held(world: () => TaskWorld): void {
@@ -221,32 +220,6 @@ export class MissionRunControlCases {
         await expect(controls.resume(request)).resolves.toBeNull();
         await expect(controls.requestStop(request)).resolves.toMatchObject({
           stopRequestedAt: MissionRunFixtures.at(2),
-        });
-      });
-    });
-  }
-
-  private static claiming(world: () => TaskWorld): void {
-    describe('mission controls at claim', () => {
-      it('tells a mission paused while queued to pause once a bench takes it', async () => {
-        const task = await MissionRunFixtures.queued(world());
-        const controls = world().missionRunControls;
-        await controls.pause({
-          taskId: task.id,
-          now: MissionRunFixtures.at(0),
-        });
-
-        const claimId = await MissionRunFixtures.claim(world(), task);
-
-        await expect(
-          controls.take({
-            taskId: task.id,
-            claimId,
-            now: MissionRunFixtures.at(2),
-          }),
-        ).resolves.toMatchObject({
-          control: 'pause',
-          task: { pausedAt: MissionRunFixtures.at(0) },
         });
       });
     });
