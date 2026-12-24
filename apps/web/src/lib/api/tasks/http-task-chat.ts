@@ -46,8 +46,8 @@ export interface TaskChatWrites {
   /**
    * Says something in the chat, with the images `imageIds` from `uploadImage`, and answers the
    * stored line. Mission Control queues it for the agent, which reads it after its current step, or
-   * at once with `sendNow`; a resumable chat is picked back up. Rejects with a `MissionControlError`
-   * when refused, or a network error when it can't be reached.
+   * at once with `sendNow`; a resumable chat is picked back up. Rejects with a
+   * `MissionControlError` when refused, or a network error when it can't be reached.
    */
   send(props: {
     taskId: string;

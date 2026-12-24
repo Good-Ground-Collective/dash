@@ -51,8 +51,8 @@ export type StubTaskChatProps = z.input<typeof stubTaskChatPropsSchema>;
  * `task.transcript-updated` unless silent, `state?state=` moves the task and publishes
  * `task.updated`, `images?on=0` takes image storage away, `refuse-upload` makes the next upload answer 422, `ask?two=`
  * opens a question on the task (two, newest first, with `two=1`) and `ask?answered=1` closes them, `refuse-next` makes the next message answer 409, and
- * `received` lists what was
- * taken: message texts and the bodies posted with them, their images and uploads.
+ * `received` lists what was taken: message texts and the bodies posted with them, their images
+ * and uploads.
  */
 export class StubTaskChat {
   /** The chat's images, which the server answers for `GET` itself. */
