@@ -1,6 +1,7 @@
 import { missionStatus } from '@good-ground-collective/agentic-communication-standards';
 import { z } from 'zod';
 
+import { missionChatSchema } from '#src/missions/contracts/mission-chat.ts';
 import { objectiveMissionStopSchema } from '#src/missions/contracts/mission-stop.ts';
 
 /** The objective's tracker node id, as `PATCH /objectives/:id/overlay` takes it. */
@@ -36,6 +37,11 @@ export const objectiveMissionResponseSchema = z.object({
   mission: objectiveMissionSchema
     .nullable()
     .describe('Null when no mission has reported over the objective.'),
+  missionChat: missionChatSchema
+    .nullable()
+    .describe(
+      'The person’s unended mission task on the objective, else the one that ended last, or null when they have started none. It is answered whether or not a snapshot is.',
+    ),
 });
 
 export type ObjectiveMission = z.infer<typeof objectiveMissionSchema>;

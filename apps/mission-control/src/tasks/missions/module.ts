@@ -15,6 +15,7 @@ import {
   type BenchStateRepository,
   DrizzleBenchStateRepository,
 } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import type { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
@@ -34,6 +35,7 @@ import {
   type MissionRunControls,
   StoredMissionRunControls,
 } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
+import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
 import {
   type MissionDoneSweep,
   StoredMissionDoneSweep,
@@ -88,6 +90,7 @@ const taskMissionsModulePropsSchema = z.object({
   missions: z.custom<MissionStart>(),
   controls: z.custom<MissionRunControls>(),
   doneSweep: z.custom<MissionDoneSweep>(),
+  chats: z.custom<MissionChats>(),
 });
 
 /**
@@ -106,6 +109,8 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
   /** Stops an objective's mission task, for the objective's own stop route. */
   readonly stops: MissionTaskStops;
   private readonly workflows: DbosMissionDoneSweepWorkflows;
+  /** Names an objective's mission chat, for the objective's own mission route. */
+  readonly chats: MissionChats;
 
   constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
     const props = taskMissionsModulePropsSchema.parse(input);
@@ -128,6 +133,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     this.workflows = new DbosMissionDoneSweepWorkflows({
       sweep: props.doneSweep,
     });
+    this.chats = props.chats;
     this.plugin = async (app) => {
       routes.register(app);
       starts.register(app);
@@ -191,6 +197,10 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
         slots,
         settings,
         announcements,
+      }),
+      chats: new StoredMissionChats({
+        missions: new DrizzleMissionTaskRepository({ database }),
+        agents: agentProfiles.lookup,
       }),
       ...TaskMissionsModule.runControl({
         ...props,

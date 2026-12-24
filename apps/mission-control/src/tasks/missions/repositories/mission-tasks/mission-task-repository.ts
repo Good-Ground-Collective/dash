@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -42,6 +42,13 @@ export interface MissionTaskRepository {
    * bench that is not the owner's.
    */
   start(mission: NewMission): Promise<MissionTaskStart>;
+  /**
+   * The owner's unended mission on the objective, else the one that ended last, else `null`.
+   */
+  latestForObjective(props: {
+    ownerUserId: string;
+    objectiveId: string;
+  }): Promise<Task | null>;
 }
 
 const drizzleMissionTaskRepositoryPropsSchema = z.object({
@@ -67,6 +74,28 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       const open = await this.open(mission.task);
       return open ?? this.start(mission);
     }
+  }
+
+  async latestForObjective(props: {
+    ownerUserId: string;
+    objectiveId: string;
+  }): Promise<Task | null> {
+    const [row] = await this.database.orm
+      .select()
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.ownerUserId, props.ownerUserId),
+          eq(taskTable.missionObjectiveId, props.objectiveId),
+        ),
+      )
+      .orderBy(
+        desc(inArray(taskTable.state, openTaskStates)),
+        sql`${taskTable.endedAt} desc nulls last`,
+        desc(taskTable.queuedAt),
+      )
+      .limit(1);
+    return row === undefined ? null : TaskRows.task(row);
   }
 
   private async requireOwnBench(task: NewMission['task']): Promise<void> {

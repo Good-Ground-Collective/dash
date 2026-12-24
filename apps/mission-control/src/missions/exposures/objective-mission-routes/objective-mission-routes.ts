@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
+import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import {
   objectiveMissionParamsSchema,
   objectiveMissionResponseSchema,
@@ -14,22 +15,25 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 const objectiveMissionRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
   missions: z.custom<ObjectiveMissions>(),
+  chats: z.custom<MissionChats>(),
 });
 
 /**
  * `GET /objectives/:id/mission`, for a signed-in person: the latest mission snapshot of one of
- * their objectives with the latest stop asked for over its session, or `{ mission: null }` when
- * none has reported. It answers 401 without a session and 404 for an objective the person cannot
- * see.
+ * their objectives with the latest stop asked for over its session, `mission` being null when
+ * none has reported, and beside it `missionChat`, the chat of the mission they started on it. It
+ * answers 401 without a session and 404 for an objective the person cannot see.
  */
 export class ObjectiveMissionRoutes {
   private readonly person: SignedInPerson;
   private readonly missions: ObjectiveMissions;
+  private readonly chats: MissionChats;
 
   constructor(props: z.input<typeof objectiveMissionRoutesPropsSchema>) {
     const parsed = objectiveMissionRoutesPropsSchema.parse(props);
     this.person = new SignedInPerson({ identity: parsed.identity });
     this.missions = parsed.missions;
+    this.chats = parsed.chats;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -41,12 +45,16 @@ export class ObjectiveMissionRoutes {
           response: { 200: objectiveMissionResponseSchema },
         },
       },
-      async (request) => ({
-        mission: await this.missions.latest({
-          userId: await this.signedIn(request),
-          objectiveId: request.params.id,
-        }),
-      }),
+      async (request) => {
+        const userId = await this.signedIn(request);
+        const objectiveId = request.params.id;
+        const mission = await this.missions.latest({ userId, objectiveId });
+        const missionChat = await this.chats.forObjective({
+          ownerUserId: userId,
+          objectiveId,
+        });
+        return { mission, missionChat };
+      },
     );
   }
 

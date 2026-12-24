@@ -133,3 +133,70 @@ describe.skipIf(databaseUrl === null)('A stored mission', () => {
     ).resolves.toMatchObject({ claudeTokenPinId: null });
   });
 });
+
+describe.skipIf(databaseUrl === null)('The latest mission', () => {
+  let store: TasksDatabase;
+  let missions: DrizzleMissionTaskRepository;
+  beforeAll(async () => {
+    store = await TasksDatabase.open({
+      serverUrl: databaseUrl ?? '',
+      name: 'dash_test_latest_missions',
+    });
+    missions = new DrizzleMissionTaskRepository({ database: store.database });
+  });
+  beforeEach(async () => {
+    await store.reset();
+  });
+  afterAll(async () => {
+    await store.close();
+  });
+
+  const asked = {
+    ownerUserId: taskIds.ada,
+    objectiveId: MissionFixtures.ASKED.objectiveId,
+  };
+
+  async function start(): Promise<string> {
+    const started = await missions.start(MissionFixtures.newMission());
+    if (started.kind !== 'started') {
+      throw new TypeError(`The start came to ${started.kind}, wanted started`);
+    }
+    return started.task.id;
+  }
+
+  async function end(taskId: string, seconds: number): Promise<void> {
+    await store.tasks.cancelQueued({
+      ownerUserId: taskIds.ada,
+      taskId,
+      now: TaskFixtures.after(seconds),
+    });
+  }
+
+  it('is the one that ended last, until another is open', async () => {
+    const endedLast = await start();
+    await end(endedLast, 9);
+    const endedFirst = await start();
+    await end(endedFirst, 2);
+
+    await expect(missions.latestForObjective(asked)).resolves.toMatchObject({
+      id: endedLast,
+    });
+
+    const open = await start();
+
+    await expect(missions.latestForObjective(asked)).resolves.toMatchObject({
+      id: open,
+    });
+  });
+
+  it('is never another person’s or another objective’s', async () => {
+    await start();
+
+    await expect(
+      missions.latestForObjective({ ...asked, ownerUserId: taskIds.grace }),
+    ).resolves.toBeNull();
+    await expect(
+      missions.latestForObjective({ ...asked, objectiveId: 'I_other' }),
+    ).resolves.toBeNull();
+  });
+});

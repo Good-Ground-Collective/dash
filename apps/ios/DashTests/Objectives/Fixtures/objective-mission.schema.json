@@ -1368,8 +1368,156 @@
         { "type": "null" }
       ],
       "description": "Null when no mission has reported over the objective."
+    },
+    "missionChat": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "agentId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                { "type": "null" }
+              ],
+              "description": "The agent running the mission, or null once it was removed."
+            },
+            "agentName": {
+              "description": "The agent’s name as it is now, or null once it was removed.",
+              "type": ["string", "null"]
+            },
+            "baseBranch": {
+              "description": "The branch the mission branches from and merges into.",
+              "maxLength": 255,
+              "pattern": "^[\\w.][\\w./+@-]*$",
+              "type": "string"
+            },
+            "benchId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                { "type": "null" }
+              ],
+              "description": "The bench’s service account, or null once it was removed."
+            },
+            "benchName": {
+              "description": "The name the bench had when the mission was started.",
+              "type": "string"
+            },
+            "claudeTokenId": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                { "type": "null" }
+              ],
+              "description": "The Claude token the owner chose for the mission, or null when they chose none."
+            },
+            "pauseRequestedAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                { "type": "null" }
+              ],
+              "description": "When the owner asked for a pause its bench has not heard of yet, or null."
+            },
+            "pausedAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                { "type": "null" }
+              ],
+              "description": "When the mission was paused, or null while it is not."
+            },
+            "state": {
+              "enum": [
+                "queued",
+                "running",
+                "waiting_on_you",
+                "resumable",
+                "done",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "stopRequestedAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                { "type": "null" }
+              ],
+              "description": "When the owner asked the mission to stop, or null."
+            },
+            "taskId": {
+              "description": "The task, which the pause, resume and stop routes take.",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "threadId": {
+              "description": "The chat’s thread, which `/tasks/:id` opens.",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "ticketsInFlight": {
+              "description": "The most tickets the mission works on at once.",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "trustedLogins": {
+              "description": "The reviewers whose reviews the mission acts on.",
+              "items": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,38}(?:\\[bot\\])?$",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "trustedLogins",
+            "baseBranch",
+            "ticketsInFlight",
+            "threadId",
+            "taskId",
+            "state",
+            "agentId",
+            "agentName",
+            "benchId",
+            "benchName",
+            "claudeTokenId",
+            "pausedAt",
+            "pauseRequestedAt",
+            "stopRequestedAt"
+          ],
+          "type": "object"
+        },
+        { "type": "null" }
+      ],
+      "description": "The person’s unended mission task on the objective, else the one that ended last, or null when they have started none. It is answered whether or not a snapshot is."
     }
   },
-  "required": ["mission"],
+  "required": ["mission", "missionChat"],
   "type": "object"
 }

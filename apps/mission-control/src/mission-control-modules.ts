@@ -132,6 +132,7 @@ export class MissionControlModules {
         liveEvents,
         memory,
         missionTasks: taskMissions.stops,
+        missionChats: taskMissions.chats,
       }),
       props.agentProfiles,
       props.tasks,
