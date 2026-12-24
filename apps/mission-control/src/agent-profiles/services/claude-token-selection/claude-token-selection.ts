@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { ClaudeTokenStanding } from '#src/agent-profiles/contracts/claude-token-standing.ts';
 import { ClaudeTokenRanking } from '#src/agent-profiles/definitions/claude-token-ranking/claude-token-ranking.ts';
 import type {
   LentClaudeToken,
@@ -31,6 +32,17 @@ export interface ClaudeTokenSelection {
     agentProfileIds: readonly string[];
     now: Date;
   }): Promise<ReadonlySet<string>>;
+  /**
+   * How `claudeTokenId`, or else the token `choose` would pick, stands at `now`, noting no use.
+   * When the only usable tokens are pinned and rejected, `choose` picks none and this answers one
+   * of them, so its reset can be named. Null when the token asked for, or every token, is not
+   * lent to the agent, is broken or no longer opens.
+   */
+  standingFor(props: {
+    agentProfileId: string;
+    claudeTokenId?: string | undefined;
+    now: Date;
+  }): Promise<ClaudeTokenStanding | null>;
 }
 
 export class LentClaudeTokenSelection implements ClaudeTokenSelection {
@@ -90,6 +102,32 @@ export class LentClaudeTokenSelection implements ClaudeTokenSelection {
           ) !== null,
       ),
     );
+  }
+
+  async standingFor(props: {
+    agentProfileId: string;
+    claudeTokenId?: string | undefined;
+    now: Date;
+  }): Promise<ClaudeTokenStanding | null> {
+    const lent = await this.lent.listLentTo({
+      agentProfileIds: [props.agentProfileId],
+    });
+
+    const usable = lent.filter(
+      (token) => token.brokenAt === null && this.vault.canOpen(token),
+    );
+
+    const token =
+      props.claudeTokenId === undefined
+        ? (ClaudeTokenRanking.pick(usable, props.now) ?? usable[0])
+        : usable.find(({ id }) => id === props.claudeTokenId);
+
+    return token === undefined
+      ? null
+      : {
+          label: token.label,
+          ...ClaudeTokenRanking.standing(token, props.now),
+        };
   }
 
   private pick(

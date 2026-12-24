@@ -90,12 +90,18 @@ class MissionServer {
               }),
             },
           },
-          agents: new RepositoryAgentProfileLookup({
-            profiles: new DrizzleAgentProfileRepository({ database }),
-            assignments: new DrizzleAgentProfileBenchRepository({ database }),
-          }),
-          tokenLoans: store.claudeTokens.selection,
-          changes: new ListenedTaskChanges(),
+          agentProfiles: {
+            lookup: new RepositoryAgentProfileLookup({
+              profiles: new DrizzleAgentProfileRepository({ database }),
+              assignments: new DrizzleAgentProfileBenchRepository({ database }),
+            }),
+            githubGrants: { of: async () => ({ state: 'not_connected' }) },
+            tokenSelection: store.claudeTokens.selection,
+          },
+          objectives: {
+            dependencyCycles: { find: async () => [], findIn: async () => [] },
+          },
+          tasks: { changes: new ListenedTaskChanges() },
         }),
       ],
     }).build();

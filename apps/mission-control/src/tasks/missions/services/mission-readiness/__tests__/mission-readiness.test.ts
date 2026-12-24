@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
+import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
+import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
+import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
+import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
+
+const passing: MissionReadinessCheck = {
+  id: 'claude',
+  run: async () => ({ status: 'pass', detail: null }),
+};
+const warning: MissionReadinessCheck = {
+  id: 'bench',
+  run: async () => ({ status: 'warn', detail: 'Careful.' }),
+};
+
+const request = {
+  ownerUserId: 'ada',
+  objectiveId: 'E1',
+  agentId: 'agent',
+  ticketsInFlight: 1,
+  log: { error: vi.fn() },
+};
+
+/** The readiness of a mission over an epic, with only the checks a test gives it. */
+class Readiness {
+  static of(
+    checks: MissionReadinessCheck[],
+    agent: AssignedAgentProfile | null = ProposedMissionFixtures.mission()
+      .agent,
+  ) {
+    return new CheckedMissionReadiness({
+      objectives: { find: async () => ProposedMissionFixtures.objective() },
+      agents: { forOwner: async () => agent },
+      checks,
+    });
+  }
+}
+
+describe('CheckedMissionReadiness', () => {
+  it('is ready when checks only warn', async () => {
+    await expect(Readiness.of([warning, passing]).of(request)).resolves.toEqual(
+      {
+        ready: true,
+        checks: [
+          { id: 'bench', status: 'warn', detail: 'Careful.' },
+          { id: 'claude', status: 'pass', detail: null },
+        ],
+      },
+    );
+  });
+
+  it.each([
+    ['unknown', null],
+    [
+      'archived',
+      { ...ProposedMissionFixtures.mission().agent, archived: true },
+    ],
+  ])('refuses an %s agent', async (_kind, agent) => {
+    await expect(
+      Readiness.of([passing], agent).of(request),
+    ).rejects.toBeInstanceOf(AgentProfileNotFoundError);
+  });
+});
+
+describe('CheckedMissionReadiness failing checks', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('fails a check that errors, logs it and keeps the others', async () => {
+    const failure = new TypeError('boom');
+    const broken: MissionReadinessCheck = {
+      id: 'github',
+      run: () => Promise.reject(failure),
+    };
+
+    const report = await Readiness.of([broken, passing]).of(request);
+
+    expect(report).toEqual({
+      ready: false,
+      checks: [
+        {
+          id: 'github',
+          status: 'fail',
+          detail: 'This check could not be run.',
+        },
+        { id: 'claude', status: 'pass', detail: null },
+      ],
+    });
+    expect(request.log.error).toHaveBeenCalledWith(
+      { err: failure, check: 'github' },
+      'A mission readiness check failed to run',
+    );
+  });
+
+  it('fails a check that has not answered after five seconds', async () => {
+    const stuck: MissionReadinessCheck = {
+      id: 'breakdown',
+      run: () => new Promise(() => {}),
+    };
+    const answered = vi.fn();
+    const report = Readiness.of([stuck, passing]).of(request);
+    void report.then(answered);
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(answered).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(report).resolves.toEqual({
+      ready: false,
+      checks: [
+        {
+          id: 'breakdown',
+          status: 'fail',
+          detail: 'This check did not answer within 5 seconds.',
+        },
+        { id: 'claude', status: 'pass', detail: null },
+      ],
+    });
+  });
+});

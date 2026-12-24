@@ -125,13 +125,7 @@ export class MissionControlModules {
       MissionsModule.on({ database, auth, liveEvents, memory }),
       props.agentProfiles,
       props.tasks,
-      TaskMissionsModule.on({
-        database,
-        auth,
-        agents: props.agentProfiles.lookup,
-        tokenLoans: props.agentProfiles.tokenSelection,
-        changes: props.tasks.changes,
-      }),
+      TaskMissionsModule.on(props),
     ];
   }
 

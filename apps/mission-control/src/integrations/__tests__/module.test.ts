@@ -10,6 +10,7 @@ import {
 import { ESLint } from 'eslint';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { GithubGrantStub } from '#src/integrations/__tests__/support/github-grant-stub.ts';
 import { IntegrationsModule } from '#src/integrations/module.ts';
 
 const packageRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -122,6 +123,116 @@ describe('IntegrationsModule agent GitHub Apps', () => {
       token: 'ghs_minted',
       expiresAt: '2030-01-01T01:00:00Z',
     });
+  });
+});
+
+describe('IntegrationsModule agent GitHub App grants', () => {
+  const {
+    APP: app,
+    INSTALLATION: installation,
+    REQUESTED: requested,
+  } = GithubGrantStub;
+  const grantOf = () =>
+    new IntegrationsModule({ githubApp: null }).githubAppMinting.grantOf(app);
+
+  afterEach(() => {
+    GithubGrantStub.reset();
+  });
+
+  it('counts admin as write and lists the installation’s repositories', async () => {
+    GithubGrantStub.answering({ body: installation });
+
+    await expect(grantOf()).resolves.toEqual({
+      suspended: false,
+      permissions: { contents: 'write', pullRequests: 'write' },
+      repositories: ['acme/app', 'acme/site'],
+    });
+  });
+
+  it('gives null for a permission the installation does not have', async () => {
+    GithubGrantStub.answering({
+      body: { ...installation, permissions: { contents: 'write' } },
+    });
+
+    await expect(grantOf()).resolves.toMatchObject({
+      permissions: { contents: 'write', pullRequests: null },
+    });
+  });
+
+  it('lists no repositories for a suspended installation', async () => {
+    GithubGrantStub.answering({
+      body: { ...installation, suspended_at: '2026-11-20T00:00:00Z' },
+    });
+
+    await expect(grantOf()).resolves.toMatchObject({
+      suspended: true,
+      repositories: [],
+    });
+    expect(requested).toEqual(['/app/installations/42']);
+  });
+
+  it('finds no grant when the installation is gone', async () => {
+    GithubGrantStub.answering({ status: 404, body: { message: 'Not Found' } });
+
+    await expect(grantOf()).resolves.toBeNull();
+    expect(requested).toEqual(['/app/installations/42']);
+  });
+});
+
+describe('IntegrationsModule agent GitHub App installation tokens', () => {
+  const {
+    APP: app,
+    INSTALLATION: installation,
+    REQUESTED: requested,
+  } = GithubGrantStub;
+
+  afterEach(() => {
+    GithubGrantStub.reset();
+  });
+
+  it('reuses the installation token while the credentials stay the same', async () => {
+    GithubGrantStub.answering({ body: installation });
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await githubAppMinting.grantOf(app);
+    await githubAppMinting.grantOf(app);
+
+    expect(GithubGrantStub.tokensMinted()).toHaveLength(1);
+    expect(
+      requested.filter((path) => path === '/app/installations/42'),
+    ).toHaveLength(2);
+  });
+
+  it('mints again after a grant could not be read', async () => {
+    GithubGrantStub.answering(
+      { body: installation },
+      { status: 500, body: { message: 'Server Error' } },
+    );
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await expect(githubAppMinting.grantOf(app)).rejects.toMatchObject({
+      status: 500,
+    });
+    GithubGrantStub.answering({ body: installation });
+    await githubAppMinting.grantOf(app);
+
+    expect(GithubGrantStub.tokensMinted()).toHaveLength(2);
+  });
+
+  it.each([
+    { appId: '5678' },
+    { installationId: '43' },
+    {
+      privateKey: GithubGrantStub.privateKey(),
+    },
+  ])('mints again when the %o changes', async (change) => {
+    GithubGrantStub.answering({ body: installation });
+    const { githubAppMinting } = new IntegrationsModule({ githubApp: null });
+
+    await githubAppMinting.grantOf(app);
+    await githubAppMinting.grantOf({ ...app, ...change });
+
+    expect(GithubGrantStub.tokensMinted()).toHaveLength(2);
   });
 });
 

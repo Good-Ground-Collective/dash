@@ -28,3 +28,66 @@ describe('LentClaudeTokenSelection', () => {
     );
   });
 });
+
+describe('LentClaudeTokenSelection.standingFor', () => {
+  it('tells how the token a claim would pick stands, noting no use', async () => {
+    const store = new InMemoryLentClaudeTokenStore();
+    const claudeTokens = new LentClaudeTokenWorld({ store });
+    const agentId = await claudeTokens.addAgent();
+    const id = await claudeTokens.lend({ agentId });
+    const asked = { agentProfileId: agentId, now: new Date() };
+
+    await expect(claudeTokens.selection.standingFor(asked)).resolves.toEqual({
+      label: 'Laptop',
+      rejected: false,
+      headroom: 1,
+      resetsAt: null,
+    });
+    await expect(store.tokens.find({ id })).resolves.toMatchObject({
+      lastUsedAt: null,
+    });
+  });
+
+  it('names a pinned token that waits on its reset', async () => {
+    const store = new InMemoryLentClaudeTokenStore();
+    const claudeTokens = new LentClaudeTokenWorld({ store });
+    const agentId = await claudeTokens.addAgent();
+    const id = await claudeTokens.lend({ agentId, pinned: true });
+    const now = new Date('2026-12-24T12:00:00Z');
+    const resetsAt = new Date('2026-12-24T15:00:00Z');
+    await store.tokens.recordReading({
+      id,
+      reading: {
+        fiveHourUtilization: 1,
+        fiveHourResetsAt: resetsAt,
+        rateLimitStatus: 'rejected',
+        observedAt: now,
+      },
+    });
+
+    await expect(
+      claudeTokens.selection.standingFor({ agentProfileId: agentId, now }),
+    ).resolves.toEqual({
+      label: 'Laptop',
+      rejected: true,
+      headroom: 0,
+      resetsAt,
+    });
+  });
+
+  it('answers nothing for a token not lent to the agent', async () => {
+    const claudeTokens = new LentClaudeTokenWorld({
+      store: new InMemoryLentClaudeTokenStore(),
+    });
+    const agentId = await claudeTokens.addAgent();
+    await claudeTokens.lend({ agentId });
+
+    await expect(
+      claudeTokens.selection.standingFor({
+        agentProfileId: agentId,
+        claudeTokenId: crypto.randomUUID(),
+        now: new Date(),
+      }),
+    ).resolves.toBeNull();
+  });
+});
