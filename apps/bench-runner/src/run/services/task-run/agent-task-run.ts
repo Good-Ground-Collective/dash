@@ -96,7 +96,10 @@ export class AgentTaskRun implements TaskRun {
 
     const result = this.props.resultBuilder.build({
       outcome,
-      facts,
+      facts:
+        outcome.kind === 'mission-ended'
+          ? { ...facts, sessionId: facts.sessionId ?? start.resumeSessionId }
+          : facts,
       elapsedMs: Date.now() - startedAt,
     });
     writer.write(result);
@@ -150,6 +153,7 @@ export class AgentTaskRun implements TaskRun {
       prompts: this.props.taskPrompt,
       writer: this.props.writer,
       statusTimeoutMs: runnerConfig.missionStatusTimeoutMs,
+      statusMaxBytes: runnerConfig.missionStatusMaxBytes,
       minDelayMs: runnerConfig.missionBackoffMinMs,
       maxDelayMs: runnerConfig.missionBackoffMaxMs,
     });

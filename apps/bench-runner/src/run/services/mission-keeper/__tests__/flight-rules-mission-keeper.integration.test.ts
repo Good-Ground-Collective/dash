@@ -100,7 +100,10 @@ describe('a mission chat on resume, beside a plain chat', () => {
 
     expect(await harness.run()).toBe(0);
     expect(commands.calls).toHaveLength(1);
-    expect(harness.result.outcome).toBe('done');
+    expect(harness.result).toMatchObject({
+      outcome: 'done',
+      sessionId: 'session-1',
+    });
   });
 
   it('reads no mission status for a plain chat', async () => {

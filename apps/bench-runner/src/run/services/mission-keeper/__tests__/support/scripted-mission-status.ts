@@ -1,25 +1,42 @@
 import { z } from 'zod';
 
-import type { CommandRunner } from '#src/run/services/command-runner/command-runner.ts';
+import type {
+  CommandRunner,
+  CommandRunOptions,
+} from '#src/run/services/command-runner/command-runner.ts';
 
 const statusReadingSchema = z.object({
   complete: z.boolean().default(false),
-  run: z.object({ runId: z.string() }).nullable().default(null),
+  run: z
+    .union([
+      z.object({ runId: z.string() }).nullable(),
+      z.literal('omitted').transform(() => undefined),
+    ])
+    .prefault(null),
   next: z.array(z.string()).default([]),
+});
+
+const printedReadingSchema = z.union([
+  z.string(),
+  statusReadingSchema.transform((reading) => JSON.stringify(reading)),
+]);
+
+const cleanExitSchema = printedReadingSchema.transform((printed) => ({
+  exitCode: 0,
+  printed,
+}));
+
+const nonZeroExitSchema = z.object({
+  exitCode: z.number().int().positive(),
+  printed: printedReadingSchema,
 });
 
 const scriptedMissionStatusPropsSchema = z.object({
   readings: z
-    .array(
-      z.union([
-        z.instanceof(Error),
-        z.string(),
-        statusReadingSchema.transform((reading) => JSON.stringify(reading)),
-      ]),
-    )
+    .array(z.union([z.instanceof(Error), nonZeroExitSchema, cleanExitSchema]))
     .min(1)
     .describe(
-      'What each read prints, or the error it fails with; the last repeats.',
+      'What each read prints, how it exits non-zero, or the error it fails with; the last repeats.',
     ),
 });
 
@@ -47,7 +64,7 @@ export class ScriptedMissionStatus implements CommandRunner {
     command: string,
     args: readonly string[],
     timeoutMs: number,
-    options: { cwd?: string } = {},
+    options: CommandRunOptions = {},
   ): Promise<string> {
     this.calls.push({ command, args, timeoutMs, cwd: options.cwd });
     const reading =
@@ -55,6 +72,10 @@ export class ScriptedMissionStatus implements CommandRunner {
     if (reading instanceof Error) {
       return Promise.reject(reading);
     }
-    return Promise.resolve(reading ?? '');
+    const exitCode = reading?.exitCode ?? 0;
+    if (exitCode !== 0 && options.keepStdoutOnNonZeroExit !== true) {
+      return Promise.reject(new Error(`Command failed: exit ${exitCode}`));
+    }
+    return Promise.resolve(reading?.printed ?? '');
   }
 }

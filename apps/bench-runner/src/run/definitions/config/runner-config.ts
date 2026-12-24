@@ -21,6 +21,7 @@ export const runnerConfig = {
   turnErrorLimitCount: 10,
   defaultIdleTimeoutMs: 15 * 60_000,
   missionStatusTimeoutMs: 30_000,
+  missionStatusMaxBytes: 4 * 1024 * 1024,
   missionBackoffMinMs: 60_000,
   missionBackoffMaxMs: 15 * 60_000,
 } as const;

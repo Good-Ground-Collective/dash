@@ -125,6 +125,54 @@ describe('FlightRulesMissionKeeper end', () => {
   });
 });
 
+describe('FlightRulesMissionKeeper status without a run', () => {
+  it('ends on a complete mission', async () => {
+    const harness = new KeeperHarness({
+      readings: [{ complete: true, run: 'omitted' }],
+    });
+
+    expect(await harness.turn()).toBe('end');
+  });
+
+  it('never ends on a run it cannot see, before or after one was seen', async () => {
+    const harness = new KeeperHarness({
+      readings: [{ run: 'omitted' }, {}, { run }, { run: 'omitted' }],
+    });
+
+    for (const read of [1, 2, 3, 4, 5]) {
+      expect(await harness.turn(), `read ${read}`).toBe('continue');
+    }
+    expect(harness.diagnostics).toEqual([]);
+  });
+});
+
+describe('FlightRulesMissionKeeper non-zero exit', () => {
+  it('ends on the complete status flight-rules printed before exiting non-zero', async () => {
+    const harness = new KeeperHarness({
+      readings: [{ exitCode: 1, printed: { complete: true, run } }],
+    });
+
+    expect(await harness.turn()).toBe('end');
+  });
+
+  it('counts a non-zero exit that printed no status as an unchanged failed read', async () => {
+    const harness = new KeeperHarness({
+      readings: [
+        { next: ['wait-ci'] },
+        { exitCode: 1, printed: 'error: unknown verb' },
+      ],
+    });
+    await harness.turn();
+
+    expect(await harness.turn()).toBe('continue');
+
+    expect(await harness.continuesAfter(2)).toBe(true);
+    expect(harness.diagnostics).toEqual([
+      'Mission status unreadable: the line is not valid JSON',
+    ]);
+  });
+});
+
 describe('FlightRulesMissionKeeper holds', () => {
   it('sends nothing while paused, and resumes at the shortest back-off', async () => {
     const harness = new KeeperHarness({ readings: [{}] });

@@ -21,7 +21,11 @@ export interface ChatLife {
   numTurns?: number | undefined;
 }
 
-/** How the version check, the query and the publishing of the answer ended, before it is turned into a `result` line. */
+/**
+ * How the version check, the query and the publishing of the answer ended, before it is turned into
+ * a `result` line. A mission chat ends as `mission-ended` once flight-rules reports the mission
+ * over, which becomes a `done` result line.
+ */
 export type WorkOutcome =
   | {
       kind: 'finished';

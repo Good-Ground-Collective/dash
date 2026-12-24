@@ -34,6 +34,11 @@ const flightRulesMissionKeeperPropsSchema = z.object({
     .int()
     .positive()
     .describe('How long one status read may take.'),
+  statusMaxBytes: z
+    .number()
+    .int()
+    .positive()
+    .describe('The most one status read may print.'),
   minDelayMs: z.number().int().positive().describe('The shortest back-off.'),
   maxDelayMs: z.number().int().positive().describe('The longest back-off.'),
 });
@@ -127,14 +132,19 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
     this.cancel();
   }
 
+  /**
+   * flight-rules prints the status and then exits non-zero when it finds a dependency cycle, so
+   * what it printed counts whatever the exit code.
+   */
   private async readStatus(): Promise<MissionStatus | null> {
-    const { commands, mission, cwd, statusTimeoutMs, writer } = this.props;
+    const { commands, mission, cwd, writer } = this.props;
+    const { statusTimeoutMs, statusMaxBytes } = this.props;
     try {
       const stdout = await commands.run(
         'flight-rules',
         ['mission', 'status', mission.scope, mission.id],
         statusTimeoutMs,
-        { cwd },
+        { cwd, maxBufferBytes: statusMaxBytes, keepStdoutOnNonZeroExit: true },
       );
       const parsed = this.parser.parse(missionStatusSchema, stdout);
       if (parsed.success) {
@@ -149,11 +159,11 @@ export class FlightRulesMissionKeeper implements MissionKeeper {
 
   /**
    * A run that is gone ends the mission only once it was seen, since none exists before the first
-   * turn starts it.
+   * turn starts it. A status that names no run at all says nothing either way.
    */
   private isOver(status: MissionStatus): boolean {
     const runGone = status.run === null && this.runSeen;
-    this.runSeen ||= status.run !== null;
+    this.runSeen ||= Boolean(status.run);
     return status.complete || runGone;
   }
 

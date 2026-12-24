@@ -6,7 +6,10 @@ export const missionStatusSchema = z.object({
   run: z
     .looseObject({})
     .nullable()
-    .describe('The stored mission run, or null when none is'),
+    .optional()
+    .describe(
+      'The stored mission run, null when none is, absent from a flight-rules that predates it',
+    ),
   next: z
     .array(z.unknown())
     .describe('The next action for each ticket; unchanged means no progress'),

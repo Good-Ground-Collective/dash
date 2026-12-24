@@ -6,7 +6,8 @@ export const startMissionSchema = z.object({
     .describe('What kind of objective the mission drives'),
   id: z
     .string()
-    .min(1)
+    .max(200)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
     .describe('The id `flight-rules mission` takes for that objective'),
 });
 

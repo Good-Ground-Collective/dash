@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { cancelLineSchema } from '#src/protocol/contracts/cancel-line.schema.ts';
 import { ZodJsonLineParser } from '#src/protocol/services/json-line-parser/zod-json-line-parser.ts';
 import { startLineSchema } from '#src/protocol/contracts/start-line.schema.ts';
-import { StartLines } from '#src/protocol/__tests__/support/start-lines.ts';
+import {
+  sampleMission,
+  StartLines,
+} from '#src/protocol/__tests__/support/start-lines.ts';
 import type { StartOverrides } from '#src/protocol/__tests__/support/start-lines.ts';
 
 const parser = new ZodJsonLineParser();
@@ -24,10 +27,27 @@ describe('ZodJsonLineParser', () => {
     ['a zero time limit', { timeLimitMs: 0 }],
     ['no claude path', { claudePath: undefined }],
     ['protocol 2', { protocol: 2 }],
+    [
+      'a mission id that reads as a flag',
+      { mission: { scope: 'epic', id: '--resume' } },
+    ],
+    [
+      'a mission id holding a backtick',
+      { mission: { scope: 'epic', id: '1197`' } },
+    ],
   ])('rejects %s', (_name, overrides) => {
     expect(parser.parse(startLineSchema, starts.text(overrides)).success).toBe(
       false,
     );
+  });
+
+  it('accepts a start line naming a mission', () => {
+    const line = starts.text({ kind: 'chat', mission: sampleMission });
+
+    expect(parser.parse(startLineSchema, line)).toMatchObject({
+      success: true,
+      data: { mission: sampleMission },
+    });
   });
 
   it('rejects text that is not JSON', () => {

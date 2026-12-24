@@ -212,17 +212,25 @@ export class AgentChatSession implements ChatSession {
    * back to work, or its input closes once it is over, which lets running background tasks finish.
    */
   private awaitNextTurn(): void {
-    const { mission, queue } = this.props;
+    const { mission } = this.props;
     if (mission === null) {
       this.startIdleTimer();
       return;
     }
-    void mission.turnEnded().then((decision) => {
-      if (decision === 'end') {
+    void this.followMission(mission);
+  }
+
+  private async followMission(mission: MissionKeeper): Promise<void> {
+    try {
+      if ((await mission.turnEnded()) === 'end') {
         this.missionOver = true;
-        queue.close();
+        this.props.queue.close();
       }
-    });
+    } catch (error) {
+      this.props.writer.diagnostic(
+        `Mission status check failed: ${String(error)}`,
+      );
+    }
   }
 
   private life(): ChatLife {

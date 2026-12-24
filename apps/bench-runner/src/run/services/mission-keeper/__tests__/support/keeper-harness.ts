@@ -37,6 +37,7 @@ export class KeeperHarness {
         },
       },
       statusTimeoutMs: 30_000,
+      statusMaxBytes: 4 * 1024 * 1024,
       minDelayMs: 60_000,
       maxDelayMs: 15 * 60_000,
     });
