@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.3",
+  "kind": "task.assigned",
+  "id": "6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f",
+  "emittedAt": "2026-12-20T09:30:00Z",
+  "payload": {
+    "taskId": "task-1",
+    "claimId": "claim-1",
+    "threadId": "thread-1",
+    "ownerId": "owner-1",
+    "kind": "chat",
+    "question": "Run the mission.",
+    "earlier": [],
+    "links": {},
+    "leaseExpiresAt": "2026-12-20T09:32:00Z",
+    "limits": {
+      "maxRunSeconds": 1800,
+      "permissionWaitSeconds": 900
+    },
+    "queuedAt": "2026-12-20T09:29:00Z",
+    "mission": {
+      "scope": "ticket",
+      "id": "1197",
+      "ticketsInFlight": 3
+    },
+    "slots": 4
+  }
+}
