@@ -80,6 +80,18 @@ func (s *Server) QueueTask(question string) string { return s.queueTask(question
 // the chat's id. It is offered like a task, with the limits a chat has.
 func (s *Server) QueueChat(question string) string { return s.queueTask(question, "chat") }
 
+// QueueMission records that a person started the mission as a chat with the
+// bench, and answers the chat's id. It takes one slot more than the tickets it
+// works on at once.
+func (s *Server) QueueMission(question string, mission standards.TaskAssignedV1PayloadMission) string {
+	id := s.queueTask(question, "chat")
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	s.tasks.find(id).mission = &mission
+	return id
+}
+
 // QueueAgentTask records a task of the kind, research or chat, that runs as the
 // agent, and answers its id. Its run-credentials route answers credentials.
 func (s *Server) QueueAgentTask(question, kind, agentID string, credentials dash.RunCredentials) string {

@@ -63,7 +63,7 @@ func newMissionRun(task standards.TaskAssignedV1Payload, environment Environment
 	return run, nil
 }
 
-// environment are the variables that point flight-rules at the mission's config.
+// environment answers the variables that point flight-rules at the mission's config.
 func (m *missionRun) environment() []string {
 	if m == nil {
 		return nil

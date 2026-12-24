@@ -163,6 +163,26 @@ func TestSupervisorDoesNotStopAMissionForSilence(t *testing.T) {
 	}
 }
 
+func TestSupervisorStopsAMissionWhosePermissionPromptNeverSettles(t *testing.T) {
+	b, _ := newMissionBench(t, "permission-stuck")
+	busy := &tasks.Busy{}
+	b.supervisor.Busy = busy
+	b.link.limits = &standards.TaskAssignedV1PayloadLimits{MaxRunSeconds: 1800, PermissionWaitSeconds: 1, SilenceLimitSeconds: new(1)}
+	b.server.QueueMission("Run the epic.", epicMission(1))
+	b.start()
+
+	waitFor(t, "the permission wait to fail the mission, got no result, want failed silence_limit", func() bool { return len(b.server.TaskResults()) > 0 })
+	got := b.waitForResult().Payload
+
+	if got.Outcome != standards.TaskResultV1PayloadOutcomeFailed || got.Failure == nil || got.Failure.Code != "silence_limit" {
+		t.Errorf("result = %q %+v, want failed silence_limit once the permission wait passes", got.Outcome, got.Failure)
+	}
+	if started := b.runner.started(); started != 1 {
+		t.Errorf("started %d runners, want 1, so that the prompt and not the preparation ran out the limit", started)
+	}
+	waitFor(t, "the mission to give up its slots", func() bool { return busy.Running() == 0 })
+}
+
 func TestSupervisorTakesItsSlotLimitFromTheOffers(t *testing.T) {
 	cases := []struct {
 		name     string
