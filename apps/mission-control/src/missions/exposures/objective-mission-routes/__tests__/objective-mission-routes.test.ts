@@ -16,7 +16,7 @@ const widgetsEpic = {
 };
 
 class ChatServer {
-  /** Mission Control where the signed-in owner, or `ownerUserId`, has a mission chat on the epic. */
+  /** Mission Control where the signed-in owner, or `ownerUserId`, has a chat on the epic. */
   static async start(ownerUserId?: string): Promise<void> {
     served = await MissionsHarness.start({
       missionChats: new StubMissionChats({

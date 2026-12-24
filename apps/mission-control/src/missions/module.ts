@@ -56,10 +56,11 @@ const missionsModulePropsSchema = z.object({
  * repository and scope, and announces `mission.updated` to the owner when it changes. A report from
  * another session than the kept one's also records a resume of its scope.
  * `GET /objectives/:id/mission` reads the latest snapshot over one of the signed-in person's
- * objectives, beside the chat of the mission task they started on it, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which
- * the forwarder of the key that reported the mission collects from
- * `GET /api/agents/:reporterName/mailbox/stops` and acknowledges. When the person has an open
- * mission task for the objective, that route stops the task instead.
+ * objectives, beside the chat of the mission task they started on it, and
+ * `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which the forwarder
+ * of the key that reported the mission collects from `GET /api/agents/:reporterName/mailbox/stops`
+ * and acknowledges. When the person has an open mission task for the objective, that route stops
+ * the task instead.
  */
 export class MissionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
