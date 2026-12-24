@@ -8,6 +8,7 @@
     loadedLimitFieldNames,
     taskLimitFields,
     type TaskLimitField,
+    unreadableSlots,
   } from '#lib/tasks/task-settings-forms.ts';
   import type { TaskSettingsChoices } from '#lib/tasks/task-bench-choices.ts';
 
@@ -43,15 +44,33 @@
     },
   };
   const slotsRefused = $derived(Object.keys(slotRefusals).length > 0);
-  /** Whether the form was edited (the default bench, a limit or slots) since the last result, which makes that result stale. */
+  /**
+   * Whether the form was edited (the default bench, a limit or slots) since the last result,
+   * which makes that result stale.
+   */
   let changed = $state(false);
 
-  const submitted: SubmitFunction =
-    () =>
-    async ({ update }) => {
+  /** Posts each slots field that holds something other than a number as unreadable. */
+  function markUnreadableSlots(form: HTMLFormElement, posted: FormData) {
+    const inputs = form.querySelectorAll<HTMLInputElement>(
+      'input[name="maxSlots"]',
+    );
+    posted.delete('maxSlots');
+    for (const input of inputs) {
+      posted.append(
+        'maxSlots',
+        input.validity.badInput ? unreadableSlots : input.value,
+      );
+    }
+  }
+
+  const submitted: SubmitFunction = ({ formElement, formData }) => {
+    markUnreadableSlots(formElement, formData);
+    return async ({ update }) => {
       await update({ reset: false });
       changed = false;
     };
+  };
 </script>
 
 <form

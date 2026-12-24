@@ -231,4 +231,20 @@ describe('MissionControlTaskSettingsAction.save slot refusals', () => {
       },
     });
   });
+
+  it('refuses slots that are not a number against that bench, without calling Mission Control', async () => {
+    const post = new Post({ defaultBenchId: attic, slots: 'unreadable' });
+
+    const reply = await post.run();
+
+    expect(post.sent).toEqual([]);
+    expect(reply).toMatchObject({
+      status: 400,
+      data: {
+        taskSettings: {
+          slotRefusals: { [attic]: 'Slots takes a number' },
+        },
+      },
+    });
+  });
 });

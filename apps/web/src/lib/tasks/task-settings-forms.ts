@@ -20,6 +20,12 @@ export const loadedLimitFieldNames = {
 /** The hidden field that carries the slots the page loaded, empty for the default. */
 export const loadedSlotsFieldName = 'loaded:maxSlots';
 
+/**
+ * Posted as a bench's slots when the field holds text that is not a number. A number field
+ * gives that text up as empty, which would otherwise read as the default.
+ */
+export const unreadableSlots = 'unreadable';
+
 /** A posted slot count, `null` when empty. Its range is left to Mission Control to refuse. */
 const postedSlots = z.union([
   z.literal('').transform(() => null),

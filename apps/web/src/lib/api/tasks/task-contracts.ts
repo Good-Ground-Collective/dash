@@ -90,7 +90,10 @@ export const taskBenchLimitRanges = {
   { min: number; max: number }
 >;
 
-/** The slots a bench may be given, as Mission Control enforces them, and how many it has unasked. */
+/**
+ * The slots a bench may be given, as Mission Control enforces them, and how many it has
+ * unasked.
+ */
 export const taskBenchSlotRange = { min: 1, max: 32, default: 2 } as const;
 
 export const taskBenchLimitsEntrySchema = taskBenchLimitsSchema.extend({
@@ -149,7 +152,10 @@ export type TaskBenchLimitsEntry = z.infer<typeof taskBenchLimitsEntrySchema>;
 export type TaskBenchSettingsEntry = z.infer<
   typeof taskBenchSettingsEntrySchema
 >;
-/** A bench's settings as saved: `maxSlots` left out keeps the slots chosen, `null` is the default. */
+/**
+ * A bench's settings as saved: `maxSlots` left out keeps the slots chosen, `null` is the
+ * default.
+ */
 export type TaskBenchSettingsChange = TaskBenchLimitsEntry & {
   maxSlots?: number | null;
 };

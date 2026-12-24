@@ -30,6 +30,11 @@ export class TaskWording {
     return `${slots.used} of ${slots.capacity} in use`;
   }
 
+  /** Why slots that are not a number were not saved. */
+  static slotsNotANumber(): string {
+    return 'Slots takes a number';
+  }
+
   /** Why a bench cannot be picked for a task, or `null` when it can. */
   static benchRefusal(bench: {
     allowed: boolean;

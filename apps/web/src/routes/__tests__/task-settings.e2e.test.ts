@@ -298,3 +298,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('slots that are not a number are refused inline and nothing is saved', async () => {
+  const slots = new BenchSlotsDriver({
+    page,
+    missionControl,
+    benchName: 'Studio Mac',
+    benchId: studioMac,
+  });
+  await TaskSettings.open();
+  await slots.field().fill('4');
+  await TaskSettings.save();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  await slots.field().pressSequentially('e');
+  await TaskSettings.save();
+
+  await expect(page.getByRole('alert')).toHaveText('Slots takes a number');
+  await expect(slots.field()).toHaveAccessibleDescription(
+    'Slots takes a number',
+  );
+  await expect(page.getByRole('status')).toHaveCount(0);
+  expect(await slots.saved()).toBe(4);
+});

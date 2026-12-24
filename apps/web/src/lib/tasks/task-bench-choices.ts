@@ -9,7 +9,10 @@ export interface TaskBenchChoices {
   defaultBenchId: string | null;
 }
 
-/** The benches and default bench of Settings → Tasks, with each bench's limits in minutes and slots. */
+/**
+ * The benches and default bench of Settings → Tasks, with each bench's limits in minutes and
+ * slots.
+ */
 export interface TaskSettingsChoices extends TaskBenchChoices {
   limits: TaskBenchSettingsEntry[];
 }

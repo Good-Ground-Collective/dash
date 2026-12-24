@@ -19,7 +19,7 @@ export type TaskSettingsActionEvent = Pick<RequestEvent, 'fetch' | 'request'>;
 
 /**
  * What Settings → Tasks shows after Save: the bench it was saved as (or tried with), why it was
- * refused, or `null`, and Mission Control's refusal of each bench's slots, by bench id.
+ * refused, or `null`, and the refusal of each bench's slots, by bench id.
  */
 export interface TaskSettingsResult {
   taskSettings: {
@@ -66,16 +66,9 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
     });
 
     if (!form.success) {
-      const limitRefused = form.error.issues.some(
-        (issue) => issue.path[0] === 'limits',
-      );
-      return fail(400, {
-        taskSettings: {
-          defaultBenchId: null,
-          message: limitRefused
-            ? taskLimitsRangeMessage
-            : 'That isn’t a bench Dash can save.',
-        },
+      return this.unsendable({
+        issues: form.error.issues,
+        benchIds: posted.getAll('benchId'),
       });
     }
 
@@ -92,6 +85,36 @@ export class MissionControlTaskSettingsAction implements TaskSettingsAction {
       return this.refused({ error, form: form.data });
     }
   };
+
+  /** Refuses a post there is nothing to send for, leaving everything as stored. */
+  private unsendable(props: {
+    issues: z.core.$ZodIssue[];
+    benchIds: FormDataEntryValue[];
+  }): ActionFailure<TaskSettingsResult> {
+    if (props.issues.some((issue) => issue.path[0] === 'limits')) {
+      return fail(400, {
+        taskSettings: {
+          defaultBenchId: null,
+          message: taskLimitsRangeMessage,
+        },
+      });
+    }
+
+    const slotRefusals = TaskSlotRefusals.unreadable(props);
+    if (Object.keys(slotRefusals).length > 0) {
+      const message = Object.values(slotRefusals).join(' ');
+      return fail(400, {
+        taskSettings: { defaultBenchId: null, message, slotRefusals },
+      });
+    }
+
+    return fail(400, {
+      taskSettings: {
+        defaultBenchId: null,
+        message: 'That isn’t a bench Dash can save.',
+      },
+    });
+  }
 
   private refused(props: {
     error: unknown;
