@@ -195,6 +195,31 @@ describe('/api/tasks/settings refused limits', () => {
   });
 });
 
+describe('/api/tasks/settings refused slots', () => {
+  it('names each bench’s refused slots by its place in the save', async () => {
+    const spareId = await harness.pairBench({ benchId: 'spare' });
+
+    const refused = await harness.request({
+      method: 'PUT',
+      url: '/api/tasks/settings',
+      payload: {
+        defaultBenchId: null,
+        benches: [
+          { benchId: deskId, ...defaultLimits, maxSlots: 33 },
+          { benchId: spareId, ...defaultLimits, maxSlots: 0 },
+        ],
+      },
+    });
+
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toMatchObject({
+      code: 'FST_ERR_VALIDATION',
+      message:
+        'body/benches/0/maxSlots Too big: expected number to be <=32, body/benches/1/maxSlots Too small: expected number to be >=1',
+    });
+  });
+});
+
 describe('GET /api/tasks/benches', () => {
   it("lists only the caller's benches with presence, permission and readiness", async () => {
     const bare = await harness.pairBench({ benchId: 'bare', tasks: false });

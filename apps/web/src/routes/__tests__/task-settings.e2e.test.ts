@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { BenchSlotsDriver } from '#support/tasks/bench-slots-driver.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -252,4 +253,72 @@ test('at 390 px the form fits without scrolling sideways', async () => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(TaskSettings.limits('Attic')).toBeVisible();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const width of [1280, 390]) {
+    test(`slots are saved, cleared and refused out of range, ${colorScheme} at ${width} px`, async () => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 900 });
+      const slots = new BenchSlotsDriver({
+        page,
+        missionControl,
+        benchName: 'Studio Mac',
+        benchId: studioMac,
+      });
+      await TaskSettings.open();
+      await expect(slots.field()).toHaveValue('');
+      await expect(slots.pill()).toHaveText('2 of 2 in use');
+
+      await slots.field().fill('4');
+      await TaskSettings.save();
+      await expect(page.getByRole('status')).toHaveText('Saved');
+      await expect(slots.pill()).toHaveText('2 of 4 in use');
+      await TaskSettings.open();
+      await expect(slots.field()).toHaveValue('4');
+
+      await slots.field().fill('');
+      await TaskSettings.save();
+      await expect(page.getByRole('status')).toHaveText('Saved');
+      await expect(slots.pill()).toHaveText('2 of 2 in use');
+      await expect(slots.field()).toHaveValue('');
+      expect(await slots.saved()).toBe(2);
+
+      await slots.field().fill('33');
+      await TaskSettings.save();
+      await expect(page.getByRole('alert')).toHaveText('Slots must be 1 to 32');
+      await expect(slots.field()).toHaveAccessibleDescription(
+        'Slots must be 1 to 32',
+      );
+      await expect(page.getByRole('status')).toHaveCount(0);
+      await expect(slots.field()).toHaveValue('33');
+      expect(await slots.saved()).toBe(2);
+
+      expect(await slots.pillLeadsField()).toBe(true);
+      expect(await slots.sidewaysOverflow()).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+test('slots that are not a number are refused inline and nothing is saved', async () => {
+  const slots = new BenchSlotsDriver({
+    page,
+    missionControl,
+    benchName: 'Studio Mac',
+    benchId: studioMac,
+  });
+  await TaskSettings.open();
+  await slots.field().fill('4');
+  await TaskSettings.save();
+  await expect(page.getByRole('status')).toHaveText('Saved');
+
+  await slots.field().pressSequentially('e');
+  await TaskSettings.save();
+
+  await expect(page.getByRole('alert')).toHaveText('Slots must be 1 to 32');
+  await expect(slots.field()).toHaveAccessibleDescription(
+    'Slots must be 1 to 32',
+  );
+  await expect(page.getByRole('status')).toHaveCount(0);
+  expect(await slots.saved()).toBe(4);
 });

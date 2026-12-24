@@ -90,13 +90,29 @@ export const taskBenchLimitRanges = {
   { min: number; max: number }
 >;
 
+/**
+ * The slots a bench may be given, as Mission Control enforces them, and how many it has
+ * unasked.
+ */
+export const taskBenchSlotRange = { min: 1, max: 32, default: 2 } as const;
+
 export const taskBenchLimitsEntrySchema = taskBenchLimitsSchema.extend({
   benchId: z.uuid(),
 });
 
+export const taskBenchSettingsEntrySchema = taskBenchLimitsEntrySchema.extend({
+  maxSlots: z
+    .number()
+    .int()
+    .default(taskBenchSlotRange.default)
+    .describe(
+      'The slots the bench has: the default when its owner chose none. Absent from a Mission Control that predates slots.',
+    ),
+});
+
 export const taskSettingsSchema = z.object({
   defaultBenchId: z.uuid().nullable(),
-  benches: z.array(taskBenchLimitsEntrySchema).default([]),
+  benches: z.array(taskBenchSettingsEntrySchema).default([]),
 });
 
 export const taskBenchSchema = z.object({
@@ -111,6 +127,12 @@ export const taskBenchSchema = z.object({
     .default(false)
     .describe(
       'Whether the daemon says it runs chats. Absent from a Mission Control that predates chat, which reads as false.',
+    ),
+  slots: z
+    .object({ capacity: z.number().int(), used: z.number().int() })
+    .optional()
+    .describe(
+      "The bench's slots and how many its tasks take. Absent from a Mission Control that predates slots.",
     ),
 });
 
@@ -127,6 +149,16 @@ export const taskQuestionSchema = z
 
 export type TaskBenchLimits = z.infer<typeof taskBenchLimitsSchema>;
 export type TaskBenchLimitsEntry = z.infer<typeof taskBenchLimitsEntrySchema>;
+export type TaskBenchSettingsEntry = z.infer<
+  typeof taskBenchSettingsEntrySchema
+>;
+/**
+ * A bench's settings as saved: `maxSlots` left out keeps the slots chosen, `null` is the
+ * default.
+ */
+export type TaskBenchSettingsChange = TaskBenchLimitsEntry & {
+  maxSlots?: number | null;
+};
 export type TaskSettings = z.infer<typeof taskSettingsSchema>;
 export type TaskState = z.infer<typeof taskStateSchema>;
 export type ThreadStatus = z.infer<typeof threadStatusSchema>;

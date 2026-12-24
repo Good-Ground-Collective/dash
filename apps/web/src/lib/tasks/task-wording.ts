@@ -1,3 +1,5 @@
+import { taskBenchSlotRange } from '#lib/api/tasks/task-contracts.ts';
+
 const failureReasons = new Map<string, string>([
   ['bench_lost', 'The bench stopped answering'],
   ['time_limit', 'Ran past its time limit'],
@@ -23,6 +25,16 @@ export class TaskWording {
   /** “Waiting for Studio Mac”: a queued task whose bench is offline or cannot run it. */
   static waitingForBench(benchName: string): string {
     return `Waiting for ${benchName}`;
+  }
+
+  /** “2 of 4 in use”: how many of a bench's slots its tasks take. */
+  static slotsInUse(slots: { capacity: number; used: number }): string {
+    return `${slots.used} of ${slots.capacity} in use`;
+  }
+
+  /** “Slots must be 1 to 32”: why a bench's slots were not saved, whatever was wrong with them. */
+  static slotsRefused(): string {
+    return `Slots must be ${taskBenchSlotRange.min} to ${taskBenchSlotRange.max}`;
   }
 
   /** Why a bench cannot be picked for a task, or `null` when it can. */

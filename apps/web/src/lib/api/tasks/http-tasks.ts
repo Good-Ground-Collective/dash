@@ -7,7 +7,7 @@ import {
   type ResearchTask,
   type ResearchThread,
   type TaskBench,
-  type TaskBenchLimitsEntry,
+  type TaskBenchSettingsChange,
   type TaskSettings,
   taskBenchesSchema,
   taskSchema,
@@ -40,12 +40,17 @@ export interface TaskClient {
   objectiveThreads(props: { objectiveId: string }): Promise<ThreadSummary[]>;
   benches(): Promise<TaskBench[]>;
   defaultBenchId(): Promise<string | null>;
-  /** The default bench and every bench's limits in minutes, the defaults for a bench never chosen for. */
+  /**
+   * The default bench and every bench's limits in minutes and slots, defaults where unchosen.
+   */
   settings(): Promise<TaskSettings>;
-  /** Saves the default bench and the limits of the benches named; a bench left out keeps its limits. 400 for a limit out of range. */
+  /**
+   * Saves the default bench and the settings of the benches named; a bench left out keeps its own.
+   * 400 for a value out of range.
+   */
   saveSettings(props: {
     defaultBenchId: string | null;
-    benches: TaskBenchLimitsEntry[];
+    benches: TaskBenchSettingsChange[];
   }): Promise<TaskSettings>;
   /** Starts a thread; with `objectiveId` it is linked to that initiative or epic. */
   ask(props: {
@@ -132,7 +137,7 @@ export class HttpTasks implements TaskClient {
 
   saveSettings(props: {
     defaultBenchId: string | null;
-    benches: TaskBenchLimitsEntry[];
+    benches: TaskBenchSettingsChange[];
   }): Promise<TaskSettings> {
     return this.send({
       path: 'api/tasks/settings',

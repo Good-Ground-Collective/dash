@@ -6,7 +6,10 @@
   let { data, form }: PageProps = $props();
 
   const message = $derived(form?.taskSettings.message ?? null);
-  const saved = $derived(form !== null && message === null);
+  const slotRefusals = $derived(form?.taskSettings.slotRefusals ?? {});
+  const saved = $derived(
+    form !== null && message === null && Object.keys(slotRefusals).length === 0,
+  );
 </script>
 
 <SettingsPageTitle title="Tasks" />
@@ -30,7 +33,12 @@
       <a href="/pair">pairing page</a>, and it appears here.
     </p>
   {:else}
-    <TaskSettingsForm choices={data.taskSettings} {message} {saved} />
+    <TaskSettingsForm
+      choices={data.taskSettings}
+      {message}
+      {slotRefusals}
+      {saved}
+    />
   {/if}
 </section>
 

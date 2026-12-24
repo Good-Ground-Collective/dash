@@ -15,6 +15,8 @@ class Post {
       status?: number;
       code?: string;
       idle?: string;
+      slots?: string;
+      message?: string;
       /** What the page loaded for the bench, in minutes; `null` for a post that carries none. */
       loaded?: { time: string; silence: string; idle: string } | null;
     },
@@ -27,6 +29,8 @@ class Post {
     form.append('taskTimeLimitMinutes', '45');
     form.append('chatSilenceLimitMinutes', '90');
     form.append('chatIdleTimeoutMinutes', this.props.idle ?? '10');
+    form.append('maxSlots', this.props.slots ?? '');
+    form.append('loaded:maxSlots', '');
     const loaded = this.props.loaded ?? {
       time: '30',
       silence: '60',
@@ -53,7 +57,10 @@ class Post {
         });
         if (this.props.status !== undefined) {
           return Response.json(
-            { code: this.props.code ?? 'UNAVAILABLE' },
+            {
+              code: this.props.code ?? 'UNAVAILABLE',
+              message: this.props.message,
+            },
             { status: this.props.status },
           );
         }
@@ -197,6 +204,67 @@ describe('MissionControlTaskSettingsAction.save refusals', () => {
           defaultBenchId: attic,
           message: 'Pair again to allow tasks',
         },
+      },
+    });
+  });
+});
+
+describe('MissionControlTaskSettingsAction.save slot refusals', () => {
+  it('refuses the slots Mission Control refused against that bench', async () => {
+    const post = new Post({
+      defaultBenchId: attic,
+      slots: '33',
+      status: 400,
+      code: 'FST_ERR_VALIDATION',
+      message: 'body/benches/0/maxSlots Too big: expected number to be <=32',
+    });
+
+    const reply = await post.run();
+
+    expect(post.sent[0]?.body).toMatchObject({ benches: [{ maxSlots: 33 }] });
+    expect(reply).toMatchObject({
+      status: 400,
+      data: {
+        taskSettings: {
+          message: null,
+          slotRefusals: { [attic]: 'Slots must be 1 to 32' },
+        },
+      },
+    });
+  });
+
+  it('refuses slots that are not a number against that bench, without calling Mission Control', async () => {
+    const post = new Post({ defaultBenchId: attic, slots: '4e' });
+
+    const reply = await post.run();
+
+    expect(post.sent).toEqual([]);
+    expect(reply).toMatchObject({
+      status: 400,
+      data: {
+        taskSettings: {
+          message: null,
+          slotRefusals: { [attic]: 'Slots must be 1 to 32' },
+        },
+      },
+    });
+  });
+
+  it('gives the generic refusal for a validation error that names no bench’s slots', async () => {
+    const post = new Post({
+      defaultBenchId: attic,
+      status: 400,
+      code: 'FST_ERR_VALIDATION',
+      message: 'body/defaultBenchId Invalid UUID',
+    });
+
+    const reply = await post.run();
+
+    expect(reply).toMatchObject({ status: 400 });
+    expect(isActionFailure(reply) && reply.data).toStrictEqual({
+      taskSettings: {
+        defaultBenchId: attic,
+        message: 'Mission Control didn’t save the task settings. Try again.',
       },
     });
   });
