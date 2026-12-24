@@ -43,6 +43,9 @@ type taskStore struct {
 	assignments int
 
 	credentialRefusal string
+
+	// capacity is what the offers say the bench has, or 0 to leave it unsaid.
+	capacity int
 }
 
 type fakeTask struct {
@@ -63,6 +66,8 @@ type fakeTask struct {
 
 	agentID     *string
 	credentials dash.RunCredentials
+
+	mission *standards.TaskAssignedV1PayloadMission
 }
 
 // QueueTask records that a person asked the bench a question, and answers the
@@ -72,6 +77,18 @@ func (s *Server) QueueTask(question string) string { return s.queueTask(question
 // QueueChat records that a person started a chat with the bench, and answers
 // the chat's id. It is offered like a task, with the limits a chat has.
 func (s *Server) QueueChat(question string) string { return s.queueTask(question, "chat") }
+
+// QueueMission records that a person started the mission as a chat with the
+// bench, and answers the chat's id. It takes one slot more than the tickets it
+// works on at once.
+func (s *Server) QueueMission(question string, mission standards.TaskAssignedV1PayloadMission) string {
+	id := s.queueTask(question, "chat")
+	s.tasks.mu.Lock()
+	defer s.tasks.mu.Unlock()
+
+	s.tasks.find(id).mission = &mission
+	return id
+}
 
 // QueueAgentTask records a task of the kind, research or chat, that runs as the
 // agent, and answers its id. Its run-credentials route answers credentials.
@@ -246,8 +263,11 @@ func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
 	defer s.tasks.mu.Unlock()
 
 	held := s.tasks.held()
-	free := benchTaskLimit - len(held)
+	free := s.tasks.freeSlots()
 	answer := dash.TaskOffers{Offers: []dash.TaskOffer{}, Held: []dash.HeldTask{}}
+	if s.tasks.capacity > 0 {
+		answer.Capacity = new(s.tasks.capacity)
+	}
 	for _, task := range s.tasks.tasks {
 		if task.state != taskQueued || len(answer.Offers) >= free {
 			continue
@@ -276,7 +296,7 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	if task.state != taskQueued || len(s.tasks.held()) >= benchTaskLimit {
+	if task.state != taskQueued || task.slots() > s.tasks.freeSlots() {
 		writeTaskRefusal(w, "TASK_NOT_CLAIMABLE")
 		return
 	}
@@ -294,13 +314,15 @@ func (s *Server) handleTaskClaim(w http.ResponseWriter, r *http.Request) {
 		limits.SilenceLimitSeconds, limits.IdleTimeoutSeconds = new(600), new(300)
 	}
 	writeJSON(w, standards.TaskAssignedV1{
-		SchemaVersion: "1.0",
+		SchemaVersion: "1.3",
 		Kind:          "task.assigned",
 		ID:            fmt.Sprintf("00000000-0000-4000-8000-%012d", s.tasks.assignments),
 		EmittedAt:     time.Now().UTC(),
 		Payload: standards.TaskAssignedV1Payload{
 			TaskID:          task.id,
 			AgentID:         task.agentID,
+			Mission:         task.mission,
+			Slots:           new(task.slots()),
 			ClaimID:         task.claimID,
 			ThreadID:        "thread-1",
 			OwnerID:         "owner-1",

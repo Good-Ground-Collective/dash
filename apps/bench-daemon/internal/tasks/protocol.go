@@ -29,8 +29,18 @@ type startLine struct {
 	IdleTimeoutMs   *int64  `json:"idleTimeoutMs,omitempty"`
 	ResumeSessionID *string `json:"resumeSessionId,omitempty"`
 
+	// Mission is absent for a task that is not a mission.
+	Mission *startMission `json:"mission,omitempty"`
+
 	// Agent is absent for a task that runs as the bench is.
 	Agent *startAgent `json:"agent,omitempty"`
+}
+
+// startMission is the mission the runner keeps going, by the scope and id
+// `flight-rules mission` takes.
+type startMission struct {
+	Scope string `json:"scope"`
+	ID    string `json:"id"`
 }
 
 // startAgent is the agent a run is for. It never carries a credential.

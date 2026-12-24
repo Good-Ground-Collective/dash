@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Busy counts the tasks that hold a slot, and lets a restart wait for them.
+// Busy counts the slots running tasks hold, and lets a restart wait for them.
 // The zero value is ready to use. Share one Busy through Supervisor.Busy so a
 // caller outside the Supervisor can wait on its tasks.
 type Busy struct {
@@ -16,16 +16,16 @@ type Busy struct {
 	changed chan struct{}
 }
 
-// Running answers how many tasks hold a slot, which a pending restart waits
-// to see reach zero.
+// Running answers how many slots are held, which a pending restart waits to
+// see reach zero.
 func (b *Busy) Running() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.running
 }
 
-// HasRoom says whether another task may take a slot, given at most limit at
-// once. It is false while a restart waits for the running tasks to end.
+// HasRoom says whether another task may take a slot, given at most limit held
+// at once. It is false while a restart waits for the running tasks to end.
 func (b *Busy) HasRoom(limit int) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -44,12 +44,24 @@ func (b *Busy) Enter(limit int) bool {
 	return true
 }
 
-// Leave gives back a slot that Enter took, and wakes a restart waiting for the
-// last one.
-func (b *Busy) Leave() {
+// Grow adds n slots to those a task holds after Enter, for a task that turns out
+// to weigh more than one. It never refuses, since Dash has already given the
+// bench the task, so the slots held may pass the limit.
+func (b *Busy) Grow(n int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.running--
+	b.running += n
+}
+
+// Leave gives back a slot that Enter took, and wakes a restart waiting for the
+// last one.
+func (b *Busy) Leave() { b.LeaveN(1) }
+
+// LeaveN gives back the n slots a task holds, as Leave does one.
+func (b *Busy) LeaveN(n int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.running -= n
 	if b.changed != nil {
 		close(b.changed)
 		b.changed = nil
