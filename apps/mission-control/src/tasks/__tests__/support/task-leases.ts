@@ -96,7 +96,7 @@ export class TaskLeases {
     task.leaseExpiresAt = TaskLeases.leaseEnd(claim.now);
   }
 
-  static report(task: Task, update: TaskUpdateProps): void {
+  static applyUpdate(task: Task, update: TaskUpdateProps): void {
     const released = update.state === 'resumable';
     const stopped = released && task.stopRequestedAt !== null;
     task.state = stopped ? 'cancelled' : update.state;

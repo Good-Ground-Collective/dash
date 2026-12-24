@@ -187,7 +187,7 @@ export class InMemoryTasks implements TaskRepository {
       props.seq <= found.lastSeq;
 
     if (!stale) {
-      TaskLeases.report(found, props);
+      TaskLeases.applyUpdate(found, props);
     }
     return { kind: 'held', task: structuredClone(found) };
   }

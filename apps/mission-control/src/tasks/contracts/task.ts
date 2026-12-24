@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import {
-  missionRunMarks,
+  missionRunControlFields,
   taskMissionSchema,
 } from '#src/tasks/contracts/task-mission.ts';
 import {
@@ -127,7 +127,7 @@ export const taskSchema = z.object({
     .describe(
       'When a chat became resumable, or `null` while it is not. A chat resumable for seven days closes as done.',
     ),
-  ...missionRunMarks,
+  ...missionRunControlFields,
   sessionId: z.string().nullable(),
   questionId: z
     .string()
