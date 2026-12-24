@@ -45,7 +45,7 @@ describe('ChatTurnState after a merged turn', () => {
   });
 });
 
-describe('AgentChatSession init on resume', () => {
+describe('ChatTurnState on resume', () => {
   it('does not count an init before any prompt read as turn activity', async () => {
     const { harness } = TaskHarness.create([
       { yield: fixtures.init({}) },

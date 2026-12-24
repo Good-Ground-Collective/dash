@@ -15,13 +15,13 @@ const (
 	maxMessageImages   = 4
 )
 
-// messagePump moves the owner's messages from Dash to a runner. While the runner
-// lives it reads the ones to be read at once, and reads every one when the runner
-// says its session can take them in. It writes each to the runner once, and acknowledges it to
-// Dash only after the runner has said it queued it for the agent. A message the
-// runner never confirms is not acknowledged, so Dash tells it again to the
-// runner of the next claim, which a chat that went idle gets when Dash queues it
-// again.
+// messagePump moves the owner's messages from Dash to a runner. While the
+// runner lives it reads the ones to be read at once, and reads every one when
+// the runner says its session can take them in. It writes each to the runner
+// once, and acknowledges it to Dash only after the runner has said it queued it
+// for the agent. A message the runner never confirms is not acknowledged, so
+// Dash tells it again to the runner of the next claim, which a chat that went
+// idle gets when Dash queues it again.
 type messagePump struct {
 	relay  *chatRelay
 	runner *child
