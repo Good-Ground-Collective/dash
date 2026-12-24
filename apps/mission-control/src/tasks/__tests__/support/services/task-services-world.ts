@@ -189,6 +189,7 @@ export class TaskServicesWorld {
       taskId,
       text,
       imageIds,
+      sendNow: false,
     });
   }
 

@@ -20,7 +20,7 @@ describe('FencedBenchTaskChat messages', () => {
     const { task, claimId } = await services.chatClaimed();
     await services.said(task.id, 'One');
     await services.said(task.id, 'Two');
-    const claim = { benchId, taskId: task.id, claimId };
+    const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
 
     const first = await services.benchChat.pending(claim);
     const again = await services.benchChat.pending(claim);
@@ -44,7 +44,7 @@ describe('FencedBenchTaskChat messages', () => {
 
   it('tells an interrupt once', async () => {
     const { task, claimId } = await services.chatClaimed();
-    const claim = { benchId, taskId: task.id, claimId };
+    const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
     await services.chats.interrupt({
       ownerUserId: taskIds.ada,
       taskId: task.id,
@@ -63,6 +63,7 @@ describe('FencedBenchTaskChat messages', () => {
         benchId,
         taskId: task.id,
         claimId: crypto.randomUUID(),
+        take: 'all',
       }),
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
@@ -70,6 +71,7 @@ describe('FencedBenchTaskChat messages', () => {
         benchId,
         taskId: research.task.id,
         claimId: research.claimId,
+        take: 'all',
       }),
     ).rejects.toThrow(TaskNotChatError);
   });

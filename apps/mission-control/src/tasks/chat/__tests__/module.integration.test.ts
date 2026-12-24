@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  BenchTasksHarness,
+  type PairedBench,
+} from '#src/tasks/__tests__/support/bench/bench-tasks-harness.ts';
 import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
 
@@ -130,5 +134,98 @@ describe('POST /api/tasks/:taskId/messages with images it refuses', () => {
       body: { code: 'TASK_IMAGE_REFUSED' },
     });
     expect(await harness.world.chatMessages.pending(taskId)).toEqual([]);
+  });
+});
+
+describe('POST /api/tasks/:taskId/messages sendNow', () => {
+  it('stores sendNow, false when it is left out, and shows delivery in the transcript', async () => {
+    const { taskId } = await ChatScenarios.held(harness, deskId);
+    const url = `/api/tasks/${taskId}/messages`;
+
+    const ordinary = await harness.request({
+      method: 'POST',
+      url,
+      payload: { text: 'Later' },
+    });
+    const urgent = await harness.request({
+      method: 'POST',
+      url,
+      payload: { text: 'Now', sendNow: true },
+    });
+    await harness.world.chatMessages.serve({
+      taskId,
+      take: 'urgent',
+      now: new Date('2026-07-01T10:00:00.000Z'),
+    });
+    const transcript = await harness.request({
+      method: 'GET',
+      url: `/api/tasks/${taskId}/transcript`,
+    });
+
+    expect(ordinary.body).toMatchObject({
+      sendNow: false,
+      servedAt: null,
+      ackedAt: null,
+    });
+    expect(urgent.body).toMatchObject({ sendNow: true });
+    expect(transcript.body).toMatchObject({
+      entries: [
+        { text: 'Later', sendNow: false, servedAt: null, ackedAt: null },
+        {
+          text: 'Now',
+          sendNow: true,
+          servedAt: '2026-07-01T10:00:00.000Z',
+          ackedAt: null,
+        },
+      ],
+    });
+  });
+});
+
+describe('GET …/messages take', () => {
+  let bench: BenchTasksHarness;
+  let desk: PairedBench;
+  beforeEach(async () => {
+    bench = await BenchTasksHarness.start();
+    desk = await bench.pair({ name: 'desk', tasks: true });
+  });
+  afterEach(async () => {
+    await bench.stop();
+  });
+
+  it('serves urgent only the message sent with sendNow, and all every waiting one', async () => {
+    const { task, claimId } = await bench.chat.claimed({ bench: desk });
+    const call = { bench: desk, taskId: task.id, claimId };
+    await bench.chat.say({ taskId: task.id, text: 'Later' });
+    await bench.chat.say({ taskId: task.id, text: 'Now', sendNow: true });
+
+    const urgent = await bench.chat.messages({ ...call, take: 'urgent' });
+    const all = await bench.chat.messages({ ...call, take: 'all' });
+
+    expect(urgent.body).toMatchObject({
+      messages: [{ text: 'Now', sendNow: true }],
+    });
+    expect(all.body).toMatchObject({
+      messages: [
+        { text: 'Later', sendNow: false },
+        { text: 'Now', sendNow: true },
+      ],
+    });
+  });
+
+  it('answers the interrupt on urgent, and 400 to an unknown take', async () => {
+    const { task, claimId } = await bench.chat.claimed({ bench: desk });
+    const call = { bench: desk, taskId: task.id, claimId };
+    await bench.world.chatTasks.requestInterrupt({
+      ownerUserId: bench.ownerUserId,
+      taskId: task.id,
+      now: new Date(),
+    });
+
+    const urgent = await bench.chat.messages({ ...call, take: 'urgent' });
+    const unknown = await bench.chat.messages({ ...call, take: 'some' });
+
+    expect(urgent.body).toEqual({ messages: [], interrupt: true });
+    expect(unknown.statusCode).toBe(400);
   });
 });

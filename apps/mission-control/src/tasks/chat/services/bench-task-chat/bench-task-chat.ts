@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type {
   ChatMessage,
+  ChatMessageTake,
   NewTranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
 import { TaskLeaseLostError, TaskNotChatError } from '#src/tasks/errors.ts';
@@ -28,9 +29,15 @@ interface ChatClaim {
 }
 
 export interface BenchTaskChat {
-  /** The owner's messages the bench has not acknowledged, in order, and whether the owner asked the chat to stop what it is doing. The interrupt is told once; the messages are told again until acknowledged. Rejects with `TaskLeaseLostError` when the claim is not the bench's, and with `TaskNotChatError` for a task that is not a chat. */
+  /**
+   * The owner's messages the bench has not acknowledged, in order and only those to be read at once
+   * when `take` is `urgent`, each marked as served, and whether the owner asked the chat to stop
+   * what it is doing. The interrupt is told once; the messages are told again until acknowledged.
+   * Rejects with `TaskLeaseLostError` when the claim is not the bench's, and with
+   * `TaskNotChatError` for a task that is not a chat.
+   */
   pending(
-    props: ChatClaim,
+    props: ChatClaim & { take: ChatMessageTake },
   ): Promise<{ messages: ChatMessage[]; interrupt: boolean }>;
   /** Marks the messages the bench handed to the agent as delivered, so they are not told again. Rejects as `pending` does. */
   acknowledge(props: ChatClaim & { messageIds: string[] }): Promise<void>;
@@ -60,11 +67,15 @@ export class FencedBenchTaskChat implements BenchTaskChat {
   }
 
   async pending(
-    props: ChatClaim,
+    props: ChatClaim & { take: ChatMessageTake },
   ): Promise<{ messages: ChatMessage[]; interrupt: boolean }> {
     const task = await this.holding(props);
     return {
-      messages: await this.messages.pending(task.id),
+      messages: await this.messages.serve({
+        taskId: task.id,
+        take: props.take,
+        now: new Date(),
+      }),
       interrupt: await this.chatTasks.takeInterrupt({
         taskId: task.id,
         claimId: props.claimId,

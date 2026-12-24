@@ -59,11 +59,16 @@ export class BenchChatHarness {
   }
 
   /** The owner says something in the chat. */
-  async say(props: { taskId: string; text: string }): Promise<void> {
+  async say(props: {
+    taskId: string;
+    text: string;
+    sendNow?: boolean;
+  }): Promise<void> {
     await this.harness.world.chatMessages.recordOwnerMessage({
       taskId: props.taskId,
       text: props.text,
       imageIds: [],
+      sendNow: props.sendNow ?? false,
       now: new Date(),
     });
   }
@@ -102,11 +107,14 @@ export class BenchChatHarness {
   }
 
   /** The bench reads the owner's pending messages and interrupt flag. */
-  async messages(props: ChatCall): Promise<BenchTasksResponse> {
+  async messages(
+    props: ChatCall & { take?: string },
+  ): Promise<BenchTasksResponse> {
     const benchId = props.benchId ?? props.bench.principalId;
+    const take = props.take === undefined ? '' : `&take=${props.take}`;
     return this.send({
       method: 'GET',
-      url: `/api/benches/${benchId}/tasks/${props.taskId}/messages?claimId=${props.claimId}`,
+      url: `/api/benches/${benchId}/tasks/${props.taskId}/messages?claimId=${props.claimId}${take}`,
       props,
     });
   }

@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -11,7 +12,11 @@ import {
 import { taskTable } from '#src/tasks/repositories/tasks/tasks-table.ts';
 
 /**
- * A message the owner sent a chat, kept until the bench acknowledges it so a bench that crashes before handing it to the agent is told again. `seq` is the number of the owner's line in the task's transcript. It is deleted with its task.
+ * A message the owner sent a chat, kept until the bench acknowledges it so a bench that crashes
+ * before handing it to the agent is told again. `send_now` marks a message the bench is to read at
+ * once. `served_at` is when a bench first fetched it, and `acked_at` when it was handed to the
+ * agent. `seq` is the number of the owner's line in the task's transcript. It is deleted with its
+ * task.
  */
 export const taskChatMessageTable = pgTable(
   'task_chat_message',
@@ -26,6 +31,8 @@ export const taskChatMessageTable = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    sendNow: boolean('send_now').notNull().default(false),
+    servedAt: timestamp('served_at', { withTimezone: true }),
     ackedAt: timestamp('acked_at', { withTimezone: true }),
   },
   (table) => [

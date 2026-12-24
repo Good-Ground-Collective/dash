@@ -87,6 +87,7 @@ export class InMemoryTaskWorld implements TaskWorld {
     });
     this.transcript = new InMemoryTaskTranscript({
       stored: this.transcriptRows,
+      messages: this.messageRows,
     });
     this.chatMessages = new InMemoryTaskChatMessages({
       stored: this.messageRows,
@@ -98,6 +99,14 @@ export class InMemoryTaskWorld implements TaskWorld {
   /** Records a bench account the owner holds, as the database does for the account a pairing creates. */
   addBench(props: { benchId: string; ownerUserId: string }): void {
     this.benchOwners.set(props.benchId, props.ownerUserId);
+  }
+
+  async markSendNow(messageId: string): Promise<void> {
+    for (const message of this.messageRows) {
+      if (message.id === messageId) {
+        message.sendNow = true;
+      }
+    }
   }
 
   async removeBench(benchId: string): Promise<void> {

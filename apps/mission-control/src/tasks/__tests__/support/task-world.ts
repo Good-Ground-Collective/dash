@@ -21,6 +21,8 @@ export interface TaskWorld {
   benchSettings: TaskBenchSettingsRepository;
   benchSlots: BenchSlotRepository;
   claudeTokens: TaskClaudeTokens;
+  /** Sets `sendNow` on a message that is already waiting, as an edit by its owner does. */
+  markSendNow(messageId: string): Promise<void>;
   /** Removes the bench's service account, as deleting a bench does. */
   removeBench(benchId: string): Promise<void>;
   /** Deletes the person, as deleting an account does. */

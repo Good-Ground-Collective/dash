@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type {
   ChatMessage,
+  ChatMessageTake,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
 import { InMemoryTaskTranscript } from '#src/tasks/__tests__/support/chat/in-memory-task-transcript.ts';
@@ -29,6 +30,7 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
     taskId: string;
     text: string;
     imageIds: string[];
+    sendNow: boolean;
     now: Date;
   }): Promise<{ entry: TranscriptEntry; message: ChatMessage }> {
     const entry = this.transcript.appendOwner(props);
@@ -39,19 +41,34 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
       text: props.text,
       imageIds: [...props.imageIds],
       createdAt: props.now,
+      sendNow: props.sendNow,
+      servedAt: null,
       ackedAt: null,
     };
     this.stored.push(message);
-    return { entry, message: structuredClone(message) };
+    return {
+      entry: { ...entry, sendNow: message.sendNow },
+      message: structuredClone(message),
+    };
   }
 
   async pending(taskId: string): Promise<ChatMessage[]> {
-    return this.stored
-      .filter(
-        (message) => message.taskId === taskId && message.ackedAt === null,
-      )
-      .toSorted((left, right) => left.seq - right.seq)
-      .map((message) => structuredClone(message));
+    return this.unacknowledged(taskId).map((message) =>
+      structuredClone(message),
+    );
+  }
+
+  async serve(props: {
+    taskId: string;
+    take: ChatMessageTake;
+    now: Date;
+  }): Promise<ChatMessage[]> {
+    return this.unacknowledged(props.taskId)
+      .filter((message) => props.take === 'all' || message.sendNow)
+      .map((message) => {
+        message.servedAt ??= props.now;
+        return structuredClone(message);
+      });
   }
 
   async acknowledge(props: {
@@ -71,5 +88,13 @@ export class InMemoryTaskChatMessages implements TaskChatMessageRepository {
       }
     }
     return acknowledged;
+  }
+
+  private unacknowledged(taskId: string): ChatMessage[] {
+    return this.stored
+      .filter(
+        (message) => message.taskId === taskId && message.ackedAt === null,
+      )
+      .toSorted((left, right) => left.seq - right.seq);
   }
 }

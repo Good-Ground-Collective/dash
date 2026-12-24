@@ -56,6 +56,7 @@ export class BenchTaskChatRoutes {
           }),
           taskId: request.params.taskId,
           claimId: request.query.claimId,
+          take: request.query.take,
         });
         return {
           messages: messages.map((message) => ({
@@ -64,6 +65,7 @@ export class BenchTaskChatRoutes {
             text: message.text,
             imageIds: message.imageIds,
             createdAt: message.createdAt.toISOString(),
+            sendNow: message.sendNow,
           })),
           interrupt,
         };

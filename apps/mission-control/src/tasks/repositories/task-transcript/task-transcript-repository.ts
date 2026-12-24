@@ -6,6 +6,7 @@ import type {
   NewTranscriptEntry,
   TranscriptEntry,
 } from '#src/tasks/contracts/task-transcript.ts';
+import { taskChatMessageTable } from '#src/tasks/repositories/task-chat-messages/task-chat-messages-table.ts';
 import { taskTranscriptEntryTable } from '#src/tasks/repositories/task-transcript/task-transcript-table.ts';
 import { TranscriptRows } from '#src/tasks/repositories/task-transcript/transcript-rows.ts';
 
@@ -103,8 +104,18 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
     limit: number;
   }): Promise<TranscriptEntry[]> {
     const rows = await this.database.orm
-      .select()
+      .select({
+        line: taskTranscriptEntryTable,
+        message: taskChatMessageTable,
+      })
       .from(taskTranscriptEntryTable)
+      .leftJoin(
+        taskChatMessageTable,
+        and(
+          eq(taskChatMessageTable.taskId, taskTranscriptEntryTable.taskId),
+          eq(taskChatMessageTable.seq, taskTranscriptEntryTable.seq),
+        ),
+      )
       .where(
         and(
           eq(taskTranscriptEntryTable.taskId, props.taskId),
@@ -113,6 +124,6 @@ export class DrizzleTaskTranscriptRepository implements TaskTranscriptRepository
       )
       .orderBy(asc(taskTranscriptEntryTable.seq))
       .limit(props.limit);
-    return rows.map((row) => TranscriptRows.entryOf(row));
+    return rows.map((row) => TranscriptRows.entryOf(row.line, row.message));
   }
 }
