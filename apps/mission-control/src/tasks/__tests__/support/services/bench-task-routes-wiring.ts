@@ -11,6 +11,7 @@ import { BenchTaskCredentialRoutes } from '#src/tasks/exposures/bench-task-route
 import { BenchTaskChatRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-chat-routes.ts';
 import { BenchTaskRoutes } from '#src/tasks/exposures/bench-task-routes/bench-task-routes.ts';
 import { BenchTaskImageRoutes } from '#src/tasks/images/exposures/bench-task-image-routes/bench-task-image-routes.ts';
+import { StoredBenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
 import { LeasedBenchTaskQueue } from '#src/tasks/services/bench-task-queue/bench-task-queue.ts';
 import { FencedRunCredentialRelease } from '#src/tasks/services/run-credential-release/run-credential-release.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
@@ -52,6 +53,7 @@ export class BenchTaskRoutesWiring {
       authentication,
       queue: new LeasedBenchTaskQueue({
         tasks: world.tasks,
+        slots: new StoredBenchSlots({ repository: world.benchSlots }),
         benchSettings: world.benchSettings,
         announcements,
         messages: world.chatMessages,

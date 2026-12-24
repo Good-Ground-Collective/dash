@@ -21,6 +21,7 @@ import type {
   TaskFinishProps,
   TaskFinishResult,
   TaskLeaseResult,
+  TaskOfferOptions,
   TaskSweepFailureProps,
   TaskUpdateProps,
 } from '#src/tasks/contracts/task-operations.ts';
@@ -34,7 +35,10 @@ import {
   DrizzleTaskClaimRepository,
   type TaskClaimRepository,
 } from '#src/tasks/repositories/tasks/task-claim-repository.ts';
-import { UnrunnableTaskExclusions } from '#src/tasks/repositories/tasks/unrunnable-task-exclusions.ts';
+import {
+  DrizzleTaskOfferQuery,
+  type TaskOfferQuery,
+} from '#src/tasks/repositories/tasks/task-offer-query.ts';
 import {
   DrizzleTaskLimitRepository,
   type TaskLimitRepository,
@@ -49,7 +53,7 @@ const drizzleTaskRepositoryPropsSchema = z.object({
 });
 
 export interface TaskRepository
-  extends TaskClaimRepository, TaskLimitRepository {
+  extends TaskClaimRepository, TaskLimitRepository, TaskOfferQuery {
   /** Queues a task at its `queuedAt`. Throws `TaskOwnershipError` and stores nothing when the task's bench or thread is not its owner's. A task with no bench is allowed. */
   insert(task: NewTask): Promise<Task>;
   /** The owner's task, or `null` when the owner has none with that id. */
@@ -62,12 +66,6 @@ export interface TaskRepository
   latestForThreads(threadIds: string[]): Promise<Map<string, Task>>;
   /** The thread's most recently ended `done` task, or `null` when none is. */
   latestDone(threadId: string): Promise<Task | null>;
-  /** The bench's `queued` tasks, oldest `queuedAt` first, at most `limit`. Chats are left out when `options.chat` is `false`, and agent tasks when `options.agents` is `false`; neither is counted toward anything, and both are offered unless said otherwise. */
-  offers(
-    benchId: string,
-    limit: number,
-    options?: { chat?: boolean; agents?: boolean },
-  ): Promise<Task[]>;
   /** The tasks the bench holds, `running` or `waiting_on_you`, which take its slots. A `resumable` chat is not held. */
   held(benchId: string): Promise<Task[]>;
   /** Notes that the owner asked their held task to stop, or returns `null` when it is not the owner's or not held. Asking again keeps the first time. */
@@ -88,12 +86,14 @@ export class DrizzleTaskRepository implements TaskRepository {
   private readonly database: Database;
   private readonly claims: TaskClaimRepository;
   private readonly limits: TaskLimitRepository;
+  private readonly offered: TaskOfferQuery;
 
   constructor(props: z.input<typeof drizzleTaskRepositoryPropsSchema>) {
     const parsed = drizzleTaskRepositoryPropsSchema.parse(props);
     this.database = parsed.database;
     this.claims = new DrizzleTaskClaimRepository(parsed);
     this.limits = new DrizzleTaskLimitRepository({ database: this.database });
+    this.offered = new DrizzleTaskOfferQuery({ database: this.database });
   }
 
   async insert(task: NewTask): Promise<Task> {
@@ -113,6 +113,7 @@ export class DrizzleTaskRepository implements TaskRepository {
         repository: task.repository,
         links: task.links,
         queuedAt: task.queuedAt,
+        slotWeight: task.slotWeight,
       })
       .returning();
     if (row === undefined) {
@@ -172,24 +173,12 @@ export class DrizzleTaskRepository implements TaskRepository {
     return row === undefined ? null : TaskRows.task(row);
   }
 
-  async offers(
+  offers(
     benchId: string,
     limit: number,
-    options: { chat?: boolean; agents?: boolean } = {},
+    options?: TaskOfferOptions,
   ): Promise<Task[]> {
-    const rows = await this.database.orm
-      .select()
-      .from(taskTable)
-      .where(
-        and(
-          eq(taskTable.serviceProfileId, benchId),
-          eq(taskTable.state, 'queued'),
-          ...UnrunnableTaskExclusions.of(options),
-        ),
-      )
-      .orderBy(asc(taskTable.queuedAt))
-      .limit(limit);
-    return rows.map((row) => TaskRows.task(row));
+    return this.offered.offers(benchId, limit, options);
   }
 
   async held(benchId: string): Promise<Task[]> {

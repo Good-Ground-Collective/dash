@@ -25,12 +25,14 @@ import {
   type TaskAssignedMessage,
   TaskAssignment,
 } from '#src/tasks/services/bench-task-queue/task-assignment.ts';
+import type { BenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
 import type { BenchCapabilities } from '#src/tasks/services/bench-capabilities/bench-capabilities.ts';
 import type { ClaudeTokenWaits } from '#src/tasks/services/claude-token-waits/claude-token-waits.ts';
 import type { TaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 
 const leasedBenchTaskQueuePropsSchema = z.object({
   tasks: z.custom<TaskRepository>(),
+  slots: z.custom<BenchSlots>(),
   benchSettings: z.custom<Pick<TaskBenchSettingsRepository, 'get'>>(),
   announcements: z.custom<TaskAnnouncements>(),
   messages: z.custom<Pick<TaskChatMessageRepository, 'pending'>>(),
@@ -41,9 +43,9 @@ const leasedBenchTaskQueuePropsSchema = z.object({
 });
 
 export interface BenchTaskQueue {
-  /** What the bench may claim, what it holds, and its chats that have not ended. A chat is offered only while the bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId` is the bench's own account, taken from its key. */
+  /** What the bench may claim, what it holds, its slots, and its chats that have not ended. The offers together weigh no more than the bench's free slots. A chat is offered only while the bench's latest `bench.info` reports chat, and an agent task only while it reports agents. A `resumable` chat holds no slot, and a task waiting for a Claude token is not offered. `benchId` is the bench's own account, taken from its key. */
   offers(props: { benchId: string }): Promise<TaskOffers>;
-  /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, the bench already holds its two tasks, or the task's agent has no usable Claude token. */
+  /** Hands the bench the queued task as a `task.assigned` message under a new claim and a lease. Rejects with `TaskNotClaimableError` when the task is taken, cancelled, not queued for this bench, the task weighs more than the bench's free slots, or the task's agent has no usable Claude token. */
   claim(props: {
     benchId: string;
     taskId: string;
@@ -70,6 +72,7 @@ export interface BenchTaskQueue {
 /** The bench's side of the research queue. Every call after the claim is fenced by the claim id, and a bench can only touch tasks queued to it. */
 export class LeasedBenchTaskQueue implements BenchTaskQueue {
   private readonly tasks: TaskRepository;
+  private readonly slots: BenchSlots;
   private readonly benchSettings: Pick<TaskBenchSettingsRepository, 'get'>;
   private readonly announcements: TaskAnnouncements;
   private readonly messages: Pick<TaskChatMessageRepository, 'pending'>;
@@ -84,6 +87,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
   constructor(props: z.input<typeof leasedBenchTaskQueuePropsSchema>) {
     const parsed = leasedBenchTaskQueuePropsSchema.parse(props);
     this.tasks = parsed.tasks;
+    this.slots = parsed.slots;
     this.benchSettings = parsed.benchSettings;
     this.announcements = parsed.announcements;
     this.messages = parsed.messages;
@@ -95,10 +99,11 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
 
   async offers(props: { benchId: string }): Promise<TaskOffers> {
     const held = await this.tasks.held(props.benchId);
-    const free = Math.max(0, taskLimits.maxRunningPerBench - held.length);
+    const { capacity, free } = await this.slots.of(props.benchId);
     const offered = free === 0 ? [] : await this.startable(props, free);
 
     return {
+      capacity,
       offers: offered.map((task) => ({
         taskId: task.id,
         queuedAt: task.queuedAt,
@@ -209,7 +214,7 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     return result.task;
   }
 
-  /** The tasks the bench could claim now among its oldest `offerScanLimit` queued ones. Those waiting for a Claude token are passed over, so they take none of the offers; work queued behind the whole scan is not seen. */
+  /** The tasks the bench could claim now among its oldest `offerScanLimit` queued ones that each fit its `free` slots. Those waiting for a Claude token are passed over, so they take none of the offers; work queued behind the whole scan is not seen. */
   private async startable(
     props: { benchId: string },
     free: number,
@@ -217,10 +222,13 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
     const queued = await this.tasks.offers(
       props.benchId,
       taskLimits.offerScanLimit,
-      await this.capabilities.of(props),
+      { ...(await this.capabilities.of(props)), maxSlotWeight: free },
     );
     const waiting = await this.tokenWaits.among(queued);
-    return queued.filter((task) => !waiting.has(task.id)).slice(0, free);
+    return LeasedBenchTaskQueue.fitting(
+      queued.filter((task) => !waiting.has(task.id)),
+      free,
+    );
   }
 
   private async recordReading(
@@ -268,6 +276,19 @@ export class LeasedBenchTaskQueue implements BenchTaskQueue {
       throw new TaskLeaseLostError({ taskId: props.taskId });
     }
     return task;
+  }
+
+  /** The oldest of `tasks` that together weigh at most `free`. One too heavy for what is left is passed over for a lighter one behind it. */
+  private static fitting(tasks: Task[], free: number): Task[] {
+    const fitting: Task[] = [];
+    let remaining = free;
+    for (const task of tasks) {
+      if (task.slotWeight <= remaining) {
+        fitting.push(task);
+        remaining -= task.slotWeight;
+      }
+    }
+    return fitting;
   }
 
   private static grant(task: Task): TaskLeaseGrant {

@@ -4,7 +4,7 @@ export const taskLimits = {
   leaseTtlMs: 120_000,
   /** How often a bench renews the lease of a task it holds. */
   leaseRenewMs: 30_000,
-  /** The most tasks a bench holds at once, a task waiting on a prompt included. */
+  /** The slots a bench has when its owner chose no other number: the summed weight of the tasks it holds at once, a task waiting on a prompt included. */
   maxRunningPerBench: 2,
   /** How many of a bench's oldest queued tasks are looked through for ones it can start. A task behind that many others that wait for a Claude token is not offered until some of them leave the queue. The bound keeps every offers poll to one small read, and a backlog that large needs its owner to add or repair a token anyway. */
   offerScanLimit: 100,

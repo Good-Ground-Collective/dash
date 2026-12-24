@@ -8,11 +8,13 @@ import type { BenchConfigRepository } from '#src/benches/repositories/bench-conf
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import { EffectiveBenchConfig } from '#src/benches/services/effective-bench-config/effective-bench-config.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
+import type { BenchSlots } from '#src/tasks/services/bench-slots/bench-slots.ts';
 
 const ownerTaskBenchPickerPropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   configs: z.custom<Pick<BenchConfigRepository, 'findAll'>>(),
+  slots: z.custom<BenchSlots>(),
 });
 
 const onlineFloorMilliseconds = 5 * 60 * 1000;
@@ -24,17 +26,19 @@ export interface TaskBenchPicker {
   list(props: { ownerUserId: string }): Promise<TaskBenchView[]>;
 }
 
-/** What the person sees when choosing a bench: presence by the same rule the benches page uses (`apps/web/src/lib/benches/freshness/bench-freshness.ts` is its twin, so a change to one is a change to the other), whether the bench was paired for tasks, and what its daemon last said about running them. */
+/** What the person sees when choosing a bench: presence by the same rule the benches page uses (`apps/web/src/lib/benches/freshness/bench-freshness.ts` is its twin, so a change to one is a change to the other), whether the bench was paired for tasks, what its daemon last said about running them, and how full its slots are. */
 export class OwnerTaskBenchPicker implements TaskBenchPicker {
   private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
   private readonly states: Pick<BenchStateRepository, 'find'>;
   private readonly configs: Pick<BenchConfigRepository, 'findAll'>;
+  private readonly slots: BenchSlots;
 
   constructor(props: z.input<typeof ownerTaskBenchPickerPropsSchema>) {
     const parsed = ownerTaskBenchPickerPropsSchema.parse(props);
     this.principals = parsed.principals;
     this.states = parsed.states;
     this.configs = parsed.configs;
+    this.slots = parsed.slots;
   }
 
   async list(props: { ownerUserId: string }): Promise<TaskBenchView[]> {
@@ -51,8 +55,10 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
         const overrides = configs.find(
           (config) => config.principalId === bench.id,
         )?.overrides;
+        const { capacity, used } = await this.slots.of(bench.id);
         return this.view({
           bench,
+          slots: { capacity, used },
           state,
           samplingIntervalSeconds:
             overrides === undefined
@@ -66,6 +72,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
 
   private view(props: {
     bench: ServicePrincipal;
+    slots: TaskBenchView['slots'];
     state: BenchState | null;
     samplingIntervalSeconds: number | null;
     now: Date;
@@ -83,6 +90,7 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
       reason:
         reported === undefined ? unreadyReason : (reported.reason ?? null),
       chat: reported?.chat === true,
+      slots: props.slots,
     };
   }
 

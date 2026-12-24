@@ -10,14 +10,13 @@ import type { SessionQuestions } from '#src/agents/services/session-questions/se
 import type { AgentAuthentication } from '#src/auth/exposures/api-key-authentication/api-key-authentication.ts';
 import type { AuthModule } from '#src/auth/module.ts';
 import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import { DrizzleBenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
-import { DrizzleBenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
+import { DrizzleBenchSlotsModule } from '#src/tasks/slots/module.ts';
 import { DrizzleTaskImagesModule } from '#src/tasks/images/module.ts';
 import type { BenchTaskImages } from '#src/tasks/images/services/bench-task-images/bench-task-images.ts';
 import type { OwnedTaskImages } from '#src/tasks/images/services/owned-task-images/owned-task-images.ts';
@@ -59,10 +58,7 @@ import {
   RepositoryOwnedTaskThreads,
 } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
-import {
-  OwnerTaskBenchPicker,
-  type TaskBenchPicker,
-} from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
+import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import {
   ListenedTaskChanges,
@@ -208,7 +204,6 @@ export class TasksModule implements HttpModule, WorkflowModule {
       }),
       changes,
       threads: new RepositoryOwnedTaskThreads({ threads, tasks }),
-      benchPicker: TasksModule.benchPickerOn({ database, principals }),
       identity: props.auth.identity,
       liveEvents: props.liveEvents,
       chats: chat.chats,
@@ -256,13 +251,16 @@ export class TasksModule implements HttpModule, WorkflowModule {
     tokenSelection: ClaudeTokenSelection;
     tokenRunReports: ClaudeTokenRunReports;
     runCredentialIssuer: AgentRunCredentialIssuer;
+    database: Database;
   }) {
     const { tasks, announcements, chat } = props;
+    const { slots, benchPicker } = DrizzleBenchSlotsModule.on(props);
     const tokenWaits = new SelectionClaudeTokenWaits({
       selection: props.tokenSelection,
     });
     return {
       tokenWaits,
+      benchPicker,
       capabilities: chat.capabilities,
       benchChat: chat.benchChat,
       runCredentialRelease: new FencedRunCredentialRelease({
@@ -271,6 +269,7 @@ export class TasksModule implements HttpModule, WorkflowModule {
       }),
       benchQueue: new LeasedBenchTaskQueue({
         tasks,
+        slots,
         benchSettings: props.benchSettings,
         announcements,
         messages: chat.messages,
@@ -286,18 +285,6 @@ export class TasksModule implements HttpModule, WorkflowModule {
         announcements,
       }),
     };
-  }
-
-  private static benchPickerOn(props: {
-    database: Database;
-    principals: DrizzleServicePrincipalRepository;
-  }): TaskBenchPicker {
-    const { database, principals } = props;
-    return new OwnerTaskBenchPicker({
-      principals,
-      states: new DrizzleBenchStateRepository({ database }),
-      configs: new DrizzleBenchConfigRepository({ database }),
-    });
   }
 
   private static queueOn(props: {

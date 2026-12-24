@@ -1,15 +1,19 @@
 import { z } from 'zod';
 
-import type { TaskBenchLimits } from '#src/tasks/contracts/task.ts';
+import type {
+  TaskBenchLimits,
+  TaskBenchSettings,
+  TaskBenchSettingsChange,
+} from '#src/tasks/contracts/task.ts';
 import { TaskOwnershipError } from '#src/tasks/errors.ts';
 import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import type { TaskBenchSettingsRepository } from '#src/tasks/repositories/task-bench-settings/task-bench-settings-repository.ts';
 
-/** One bench's chosen limits and who owns them. */
+/** One bench's chosen settings and who owns them. */
 export interface StoredTaskBenchLimits {
   ownerUserId: string;
   benchId: string;
-  limits: TaskBenchLimits;
+  settings: TaskBenchSettings;
 }
 
 const inMemoryTaskBenchSettingsPropsSchema = z.object({
@@ -19,7 +23,7 @@ const inMemoryTaskBenchSettingsPropsSchema = z.object({
   benchOwners: z.custom<Map<string, string>>((value) => value instanceof Map),
 });
 
-/** Bench task limits held in memory, with the same rules as the Postgres repository. */
+/** Bench task settings held in memory, with the same rules as the Postgres repository. */
 export class InMemoryTaskBenchSettings implements TaskBenchSettingsRepository {
   private readonly stored: Map<string, StoredTaskBenchLimits>;
   private readonly benchOwners: Map<string, string>;
@@ -34,14 +38,18 @@ export class InMemoryTaskBenchSettings implements TaskBenchSettingsRepository {
     const found = this.stored.get(
       InMemoryTaskBenchSettings.key(ownerUserId, benchId),
     );
-    return structuredClone(found?.limits ?? defaultTaskBenchLimits);
+    if (found === undefined) {
+      return structuredClone(defaultTaskBenchLimits);
+    }
+    const { maxSlots: _slots, ...limits } = found.settings;
+    return structuredClone(limits);
   }
 
-  async list(ownerUserId: string): Promise<Map<string, TaskBenchLimits>> {
-    const chosen = new Map<string, TaskBenchLimits>();
+  async list(ownerUserId: string): Promise<Map<string, TaskBenchSettings>> {
+    const chosen = new Map<string, TaskBenchSettings>();
     for (const row of this.stored.values()) {
       if (row.ownerUserId === ownerUserId) {
-        chosen.set(row.benchId, structuredClone(row.limits));
+        chosen.set(row.benchId, structuredClone(row.settings));
       }
     }
     return chosen;
@@ -50,17 +58,21 @@ export class InMemoryTaskBenchSettings implements TaskBenchSettingsRepository {
   async put(
     ownerUserId: string,
     benchId: string,
-    limits: TaskBenchLimits,
-  ): Promise<TaskBenchLimits> {
+    settings: TaskBenchSettingsChange,
+  ): Promise<TaskBenchSettings> {
     if (this.benchOwners.get(benchId) !== ownerUserId) {
       throw new TaskOwnershipError({ subject: 'bench' });
     }
-    this.stored.set(InMemoryTaskBenchSettings.key(ownerUserId, benchId), {
-      ownerUserId,
-      benchId,
-      limits: structuredClone(limits),
-    });
-    return structuredClone(limits);
+    const key = InMemoryTaskBenchSettings.key(ownerUserId, benchId);
+    const saved: TaskBenchSettings = {
+      ...structuredClone(settings),
+      maxSlots:
+        settings.maxSlots === undefined
+          ? (this.stored.get(key)?.settings.maxSlots ?? null)
+          : settings.maxSlots,
+    };
+    this.stored.set(key, { ownerUserId, benchId, settings: saved });
+    return structuredClone(saved);
   }
 
   private static key(ownerUserId: string, benchId: string): string {

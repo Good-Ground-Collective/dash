@@ -14,6 +14,7 @@ import {
   InMemoryTaskBenchSettings,
   type StoredTaskBenchLimits,
 } from '#src/tasks/__tests__/support/bench-settings/in-memory-task-bench-settings.ts';
+import { InMemoryBenchSlots } from '#src/tasks/__tests__/support/bench-settings/in-memory-bench-slots.ts';
 import { InMemoryTaskSettings } from '#src/tasks/__tests__/support/in-memory-task-settings.ts';
 import { InMemoryChatTasks } from '#src/tasks/__tests__/support/chat/in-memory-chat-tasks.ts';
 import { InMemoryTaskChatMessages } from '#src/tasks/__tests__/support/chat/in-memory-task-chat-messages.ts';
@@ -42,6 +43,7 @@ export class InMemoryTaskWorld implements TaskWorld {
   readonly chatMessages: InMemoryTaskChatMessages;
   readonly images: InMemoryTaskImages;
   readonly benchSettings: InMemoryTaskBenchSettings;
+  readonly benchSlots: InMemoryBenchSlots;
   readonly claudeTokens = new TaskClaudeTokens({
     store: new InMemoryLentClaudeTokenStore(),
   });
@@ -62,12 +64,18 @@ export class InMemoryTaskWorld implements TaskWorld {
       stored: this.benchSettingRows,
       benchOwners: this.benchOwners,
     });
+    this.benchSlots = new InMemoryBenchSlots({
+      stored: this.taskRows,
+      benchOwners: this.benchOwners,
+      benchSettings: this.benchSettings,
+    });
     this.tasks = new InMemoryTasks({
       stored: this.taskRows,
       threads: this.threadRows,
       benchOwners: this.benchOwners,
       benchSettings: this.benchSettings,
       claudeTokens: this.claudeTokens,
+      benchSlots: this.benchSlots,
     });
     this.chatTasks = new InMemoryChatTasks({ stored: this.taskRows });
     this.settings = new InMemoryTaskSettings({
