@@ -11,7 +11,9 @@ import { TarjanDependencyGraphCycles } from '#src/objectives/services/objective-
 export interface ObjectiveDependencyCycles {
   /**
    * The groups of open tickets of the initiative or epic `id` that block each other, each as
-   * the tickets' node ids. A ticket that blocks itself is a group of one. Rejects with
+   * the tickets' node ids. A ticket that blocks itself is a group of one. Only cycles among
+   * the objective's own open tickets are reported: a cycle that leaves the objective (for an
+   * epic, one through another epic's ticket) is deliberately not reported. Rejects with
    * `ObjectiveNotFoundError` when `id` is no initiative or epic of the person's.
    */
   find(props: { userId: string; id: string }): Promise<string[][]>;
@@ -24,10 +26,7 @@ const storedObjectiveDependencyCyclesPropsSchema = z.object({
 
 /**
  * Cycles among an objective's stored tickets. An initiative wins over an epic, and an objective
- * several connections hold is taken from the first by account. Only edges between the objective's
- * own open tickets count: a blocker that is closed or outside the objective takes no part, so a
- * cycle that leaves the objective (for an epic, one through another epic's ticket) is
- * deliberately not reported.
+ * several connections hold is taken from the first by account.
  */
 export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycles {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;

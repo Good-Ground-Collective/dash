@@ -1,6 +1,6 @@
 {
-  "id": "95f00d30-99bf-4cb5-b9a3-0097c28fc8dc",
-  "prevId": "eab80721-e841-41e6-89c9-a7764c72f3fa",
+  "id": "190f7a80-8b18-4e7f-a95d-51c0c94fd0a2",
+  "prevId": "05c41f5a-ed15-4808-b20c-04fb3fabbba9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10504,6 +10504,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "max_slots": {
+          "name": "max_slots",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -10564,6 +10570,10 @@
         "task_bench_settings_chat_idle_check": {
           "name": "task_bench_settings_chat_idle_check",
           "value": "\"task_bench_settings\".\"chat_idle_timeout_minutes\" between 1 and 120"
+        },
+        "task_bench_settings_max_slots_check": {
+          "name": "task_bench_settings_max_slots_check",
+          "value": "\"task_bench_settings\".\"max_slots\" between 1 and 32"
         }
       },
       "isRLSEnabled": false
@@ -11171,6 +11181,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "slot_weight": {
+          "name": "slot_weight",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         }
       },
       "indexes": {
@@ -11359,6 +11376,10 @@
         "task_origin_check": {
           "name": "task_origin_check",
           "value": "\"task\".\"origin\" in ('new', 'follow_up', 'retry')"
+        },
+        "task_slot_weight_check": {
+          "name": "task_slot_weight_check",
+          "value": "\"task\".\"slot_weight\" between 1 and 21"
         }
       },
       "isRLSEnabled": false
