@@ -1,0 +1,61 @@
+import { z } from 'zod';
+
+import { missionSettingsSchema } from '#src/tasks/contracts/task-mission.ts';
+import { taskStateSchema } from '#src/tasks/definitions/task-states/task-states.ts';
+
+/** The chat running, or that last ran, a mission the person started on an objective. */
+export const missionChatSchema = missionSettingsSchema.extend({
+  threadId: z.uuid().describe('The chat’s thread, which `/tasks/:id` opens.'),
+  taskId: z
+    .uuid()
+    .describe('The task, which the pause, resume and stop routes take.'),
+  state: taskStateSchema,
+  agentId: z
+    .uuid()
+    .nullable()
+    .describe('The agent running the mission, or null once it was removed.'),
+  agentName: z
+    .string()
+    .nullable()
+    .describe('The agent’s name as it is now, or null once it was removed.'),
+  benchId: z
+    .uuid()
+    .nullable()
+    .describe('The bench’s service account, or null once it was removed.'),
+  benchName: z
+    .string()
+    .describe('The name the bench had when the mission was started.'),
+  claudeTokenId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The Claude token the owner chose for the mission, or null when they chose none.',
+    ),
+  pausedAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe('When the mission was paused, or null while it is not.'),
+  pauseRequestedAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe(
+      'When the owner asked for a pause its bench has not heard of yet, or null.',
+    ),
+  stopRequestedAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .describe('When the owner asked the mission to stop, or null.'),
+});
+
+export type MissionChat = z.infer<typeof missionChatSchema>;
+
+export interface MissionChats {
+  /**
+   * The person's unended mission on the objective with tracker node id `objectiveId`, else the one
+   * that ended last, else `null`. Never another person's.
+   */
+  forObjective(props: {
+    ownerUserId: string;
+    objectiveId: string;
+  }): Promise<MissionChat | null>;
+}

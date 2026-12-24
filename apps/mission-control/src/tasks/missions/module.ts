@@ -15,6 +15,7 @@ import {
   type BenchStateRepository,
   DrizzleBenchStateRepository,
 } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
+import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import type { ObjectivesModule } from '#src/objectives/module.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
@@ -33,6 +34,7 @@ import {
   type MissionRunControls,
   StoredMissionRunControls,
 } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
+import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/mission-chats.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { AgentBenchCheck } from '#src/tasks/missions/services/mission-readiness-checks/bench-check.ts';
 import { TicketBreakdownCheck } from '#src/tasks/missions/services/mission-readiness-checks/breakdown-check.ts';
@@ -81,6 +83,7 @@ const taskMissionsModulePropsSchema = z.object({
   settings: z.custom<Pick<TaskSettingsRepository, 'get'>>(),
   missions: z.custom<MissionStart>(),
   controls: z.custom<MissionRunControls>(),
+  chats: z.custom<MissionChats>(),
 });
 
 /**
@@ -97,6 +100,8 @@ export class TaskMissionsModule implements HttpModule {
   readonly plugin: FastifyPluginAsyncZod;
   /** Stops an objective's mission task, for the objective's own stop route. */
   readonly stops: MissionTaskStops;
+  /** Names an objective's mission chat, for the objective's own mission route. */
+  readonly chats: MissionChats;
 
   constructor(input: z.input<typeof taskMissionsModulePropsSchema>) {
     const props = taskMissionsModulePropsSchema.parse(input);
@@ -116,6 +121,7 @@ export class TaskMissionsModule implements HttpModule {
     const starts = new MissionStartRoutes(props);
     const controls = new MissionRunControlRoutes(props);
     this.stops = props.controls;
+    this.chats = props.chats;
     this.plugin = async (app) => {
       routes.register(app);
       starts.register(app);
@@ -170,6 +176,10 @@ export class TaskMissionsModule implements HttpModule {
         slots,
         settings,
         announcements,
+      }),
+      chats: new StoredMissionChats({
+        missions: new DrizzleMissionTaskRepository({ database }),
+        agents: agentProfiles.lookup,
       }),
       controls: new StoredMissionRunControls({
         tasks: new DrizzleTaskRepository({

@@ -93,6 +93,7 @@ export class ServedReadiness {
         stop: async () => Promise.reject(new Error('unused')),
         stopForObjective: async () => Promise.reject(new Error('unused')),
       },
+      chats: { forObjective: async () => Promise.reject(new Error('unused')) },
       tokens: {
         standingFor: async () => ({
           label: 'Work',

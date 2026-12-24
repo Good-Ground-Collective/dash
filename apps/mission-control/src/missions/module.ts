@@ -10,6 +10,7 @@ import {
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { MemoryModule } from '#src/memory/module.ts';
+import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import type { MissionTaskStops } from '#src/missions/contracts/mission-stop.ts';
 import { ObjectiveMissionRoutes } from '#src/missions/exposures/objective-mission-routes/objective-mission-routes.ts';
 import { MissionReportRoutes } from '#src/missions/exposures/mission-report-routes/mission-report-routes.ts';
@@ -46,6 +47,7 @@ const missionsModulePropsSchema = z.object({
   principals: z.custom<Pick<ServicePrincipalRepository, 'find'>>(),
   liveEvents: z.custom<LiveEvents>(),
   missionTasks: z.custom<MissionTaskStops>(),
+  missionChats: z.custom<MissionChats>(),
 });
 
 /**
@@ -54,7 +56,7 @@ const missionsModulePropsSchema = z.object({
  * repository and scope, and announces `mission.updated` to the owner when it changes. A report from
  * another session than the kept one's also records a resume of its scope.
  * `GET /objectives/:id/mission` reads the latest snapshot over one of the signed-in person's
- * objectives, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which
+ * objectives, beside the chat of the mission task they started on it, and `POST /objectives/:id/mission/stop` queues an `agent.stop` for its session, which
  * the forwarder of the key that reported the mission collects from
  * `GET /api/agents/:reporterName/mailbox/stops` and acknowledges. When the person has an open
  * mission task for the objective, that route stops the task instead.
@@ -82,6 +84,7 @@ export class MissionsModule implements HttpModule {
     const objectiveRoutes = new ObjectiveMissionRoutes({
       identity: props.identity,
       missions,
+      chats: props.missionChats,
     });
     const stopRequestRoutes = new ObjectiveMissionStopRoutes({
       identity: props.identity,
@@ -114,6 +117,7 @@ export class MissionsModule implements HttpModule {
     liveEvents: LiveEvents;
     memory: Pick<MemoryModule, 'resumes'>;
     missionTasks: MissionTaskStops;
+    missionChats: MissionChats;
   }): MissionsModule {
     const { database } = props;
     return new MissionsModule({
@@ -126,6 +130,7 @@ export class MissionsModule implements HttpModule {
       principals: new DrizzleServicePrincipalRepository({ database }),
       liveEvents: props.liveEvents,
       missionTasks: props.missionTasks,
+      missionChats: props.missionChats,
     });
   }
 }

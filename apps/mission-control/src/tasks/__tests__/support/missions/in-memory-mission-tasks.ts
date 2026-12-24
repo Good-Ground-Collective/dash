@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { Task } from '#src/tasks/contracts/task.ts';
 import { openTaskStates } from '#src/tasks/definitions/task-states/task-states.ts';
 import type { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import type {
@@ -41,5 +42,23 @@ export class InMemoryMissionTasks implements MissionTaskRepository {
     const thread = await threads.insert(mission);
     const task = await tasks.insert({ ...mission.task, threadId: thread.id });
     return { kind: 'started', thread, task };
+  }
+
+  async latestForObjective(props: {
+    ownerUserId: string;
+    objectiveId: string;
+  }): Promise<Task | null> {
+    const { threads, tasks } = this.world;
+    const missions: Task[] = [];
+    for (const thread of await threads.list(props.ownerUserId)) {
+      missions.push(
+        ...(await tasks.listForThread(thread.id)).filter(
+          (task) => task.mission?.objectiveId === props.objectiveId,
+        ),
+      );
+    }
+    const rank = (task: Task): number =>
+      task.endedAt?.getTime() ?? Number.POSITIVE_INFINITY;
+    return missions.sort((a, b) => rank(b) - rank(a))[0] ?? null;
   }
 }
