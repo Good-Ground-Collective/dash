@@ -1,6 +1,6 @@
 {
-  "id": "fa980499-a67b-49aa-b663-da71b46ccc05",
-  "prevId": "05c41f5a-ed15-4808-b20c-04fb3fabbba9",
+  "id": "2259a3ce-d02d-4f87-b5a4-cdace51eb615",
+  "prevId": "190f7a80-8b18-4e7f-a95d-51c0c94fd0a2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8423,6 +8423,66 @@
           "value": "\"mission_stop\".\"scope_kind\" in ('epic', 'initiative')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.objective_ticket_dependency": {
+      "name": "objective_ticket_dependency",
+      "schema": "",
+      "columns": {
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ticket_node_id": {
+          "name": "ticket_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blocked_by_node_id": {
+          "name": "blocked_by_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "objective_ticket_dependency_connection_id_connection_id_fk": {
+          "name": "objective_ticket_dependency_connection_id_connection_id_fk",
+          "tableFrom": "objective_ticket_dependency",
+          "tableTo": "connection",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "objective_ticket_dependency_connection_id_ticket_node_id_blocked_by_node_id_pk": {
+          "name": "objective_ticket_dependency_connection_id_ticket_node_id_blocked_by_node_id_pk",
+          "columns": [
+            "connection_id",
+            "ticket_node_id",
+            "blocked_by_node_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.objective_overlay_orphan": {

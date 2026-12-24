@@ -134,7 +134,7 @@ describe('StoredOwnedTaskChats interrupts', () => {
 
     expect(interrupted.interruptRequestedAt).toEqual(services.clock.now());
     expect(
-      await services.benchChat.pending({
+      await services.benchChat.serve({
         benchId: taskIds.deskBench,
         taskId: task.id,
         claimId,

@@ -49,7 +49,7 @@ export class BenchTaskChatRoutes {
         },
       },
       async (request) => {
-        const { messages, interrupt } = await this.chat.pending({
+        const { messages, interrupt } = await this.chat.serve({
           benchId: AuthorizedBench.idOf({
             authentication: this.authentication,
             request,

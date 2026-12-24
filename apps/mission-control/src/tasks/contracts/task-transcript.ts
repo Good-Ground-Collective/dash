@@ -34,11 +34,15 @@ export const transcriptEntrySchema = z.object({
   servedAt: z
     .date()
     .nullable()
-    .describe('When a bench first fetched the owner message.'),
+    .describe(
+      'When a bench first fetched the owner message, or `null` if none has yet, and for any line that is not an owner message.',
+    ),
   ackedAt: z
     .date()
     .nullable()
-    .describe('When the bench handed the owner message to the agent.'),
+    .describe(
+      'When the bench handed the owner message to the agent, or `null` while it is pending, and for any line that is not an owner message.',
+    ),
 });
 
 export type TranscriptEntry = z.infer<typeof transcriptEntrySchema>;

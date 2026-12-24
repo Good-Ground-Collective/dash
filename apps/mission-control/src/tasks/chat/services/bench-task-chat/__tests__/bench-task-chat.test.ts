@@ -22,8 +22,8 @@ describe('FencedBenchTaskChat messages', () => {
     await services.said(task.id, 'Two');
     const claim = { benchId, taskId: task.id, claimId, take: 'all' as const };
 
-    const first = await services.benchChat.pending(claim);
-    const again = await services.benchChat.pending(claim);
+    const first = await services.benchChat.serve(claim);
+    const again = await services.benchChat.serve(claim);
     expect(first.messages.map((message) => message.text)).toEqual([
       'One',
       'Two',
@@ -36,7 +36,7 @@ describe('FencedBenchTaskChat messages', () => {
       messageIds: [one?.id ?? ''],
     });
     expect(
-      (await services.benchChat.pending(claim)).messages.map(
+      (await services.benchChat.serve(claim)).messages.map(
         (message) => message.text,
       ),
     ).toEqual(['Two']);
@@ -50,8 +50,8 @@ describe('FencedBenchTaskChat messages', () => {
       taskId: task.id,
     });
 
-    expect((await services.benchChat.pending(claim)).interrupt).toBe(true);
-    expect((await services.benchChat.pending(claim)).interrupt).toBe(false);
+    expect((await services.benchChat.serve(claim)).interrupt).toBe(true);
+    expect((await services.benchChat.serve(claim)).interrupt).toBe(false);
   });
 
   it('refuses a claim that is not the bench’s, and a task that is not a chat', async () => {
@@ -59,7 +59,7 @@ describe('FencedBenchTaskChat messages', () => {
     const research = await services.claimed();
 
     await expect(
-      services.benchChat.pending({
+      services.benchChat.serve({
         benchId,
         taskId: task.id,
         claimId: crypto.randomUUID(),
@@ -67,7 +67,7 @@ describe('FencedBenchTaskChat messages', () => {
       }),
     ).rejects.toThrow(TaskLeaseLostError);
     await expect(
-      services.benchChat.pending({
+      services.benchChat.serve({
         benchId,
         taskId: research.task.id,
         claimId: research.claimId,

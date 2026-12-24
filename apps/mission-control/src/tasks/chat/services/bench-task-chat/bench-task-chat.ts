@@ -36,16 +36,16 @@ export interface BenchTaskChat {
    * Rejects with `TaskLeaseLostError` when the claim is not the bench's, and with
    * `TaskNotChatError` for a task that is not a chat.
    */
-  pending(
+  serve(
     props: ChatClaim & { take: ChatMessageTake },
   ): Promise<{ messages: ChatMessage[]; interrupt: boolean }>;
-  /** Marks the messages the bench handed to the agent as delivered, so they are not told again. Rejects as `pending` does. */
+  /** Marks the messages the bench handed to the agent as delivered, so they are not told again. Rejects as `serve` does. */
   acknowledge(props: ChatClaim & { messageIds: string[] }): Promise<void>;
-  /** Stores the agent's finished lines, ignoring any line whose number the task already holds from the same claim (a later claim of a resumed chat numbers its own lines), and tells the owner there are new ones. Lines must be stored, and messages acknowledged, before the bench reports `resumable`: once it has, the claim is released and both are refused with `TaskLeaseLostError` (`TASK_LEASE_LOST`). Does not renew the lease. Rejects as `pending` does. */
+  /** Stores the agent's finished lines, ignoring any line whose number the task already holds from the same claim (a later claim of a resumed chat numbers its own lines), and tells the owner there are new ones. Lines must be stored, and messages acknowledged, before the bench reports `resumable`: once it has, the claim is released and both are refused with `TaskLeaseLostError` (`TASK_LEASE_LOST`). Does not renew the lease. Rejects as `serve` does. */
   storeEntries(
     props: ChatClaim & { entries: NewTranscriptEntry[] },
   ): Promise<void>;
-  /** Tells the owner, and no one else, the text the agent just wrote. Nothing is stored, and the lease is not renewed. Rejects as `pending` does. */
+  /** Tells the owner, and no one else, the text the agent just wrote. Nothing is stored, and the lease is not renewed. Rejects as `serve` does. */
   publishDelta(props: ChatClaim & { text: string }): Promise<void>;
 }
 
@@ -66,7 +66,7 @@ export class FencedBenchTaskChat implements BenchTaskChat {
     this.events = parsed.events;
   }
 
-  async pending(
+  async serve(
     props: ChatClaim & { take: ChatMessageTake },
   ): Promise<{ messages: ChatMessage[]; interrupt: boolean }> {
     const task = await this.holding(props);

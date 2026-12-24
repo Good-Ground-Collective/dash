@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -32,8 +32,10 @@ export interface TaskChatMessageRepository {
   pending(taskId: string): Promise<ChatMessage[]>;
   /**
    * Gives a bench the task's unacknowledged messages, oldest first, and marks `servedAt` on those
-   * not yet served, in one transaction. `urgent` gives only those whose `sendNow` is set at the
-   * time of the call. A message comes again until it is acknowledged.
+   * not yet served, in one transaction. A message already served is not written again and keeps its
+   * first `servedAt`. `urgent` gives only those whose `sendNow` is set at the time of the call. A
+   * message comes again until it is acknowledged, and one that arrives while the call runs may wait
+   * for the next.
    */
   serve(props: {
     taskId: string;
@@ -123,23 +125,29 @@ export class DrizzleTaskChatMessageRepository implements TaskChatMessageReposito
     take: ChatMessageTake;
     now: Date;
   }): Promise<ChatMessage[]> {
-    const servedNow = sql.param(props.now, taskChatMessageTable.servedAt);
-    const rows = await this.database.orm
-      .update(taskChatMessageTable)
-      .set({
-        servedAt: sql`coalesce(${taskChatMessageTable.servedAt}, ${servedNow})`,
-      })
-      .where(
-        and(
-          eq(taskChatMessageTable.taskId, props.taskId),
-          isNull(taskChatMessageTable.ackedAt),
-          props.take === 'urgent'
-            ? eq(taskChatMessageTable.sendNow, true)
-            : undefined,
-        ),
-      )
-      .returning();
-    return rows.toSorted((left, right) => left.seq - right.seq);
+    const wanted = and(
+      eq(taskChatMessageTable.taskId, props.taskId),
+      isNull(taskChatMessageTable.ackedAt),
+      props.take === 'urgent'
+        ? eq(taskChatMessageTable.sendNow, true)
+        : undefined,
+    );
+
+    return this.database.orm.transaction(async (transaction) => {
+      await transaction
+        .update(taskChatMessageTable)
+        .set({ servedAt: props.now })
+        .where(and(wanted, isNull(taskChatMessageTable.servedAt)));
+
+      return transaction
+        .select()
+        .from(taskChatMessageTable)
+        .where(and(wanted, isNotNull(taskChatMessageTable.servedAt)))
+        .orderBy(
+          asc(taskChatMessageTable.seq),
+          asc(taskChatMessageTable.createdAt),
+        );
+    });
   }
 
   async acknowledge(props: {
