@@ -39,7 +39,11 @@ export interface ChatTaskRepository {
   resumableMissions(): Promise<Task[]>;
   /** The `resumable` chats other than missions that became so before `cutoff`, oldest first. */
   resumableBefore(cutoff: Date): Promise<Task[]>;
-  /** Ends a `resumable` chat that is no mission as `done`, only while it is still resumable and became so before `cutoff`. Returns `null` and changes nothing otherwise, so a message that arrived meanwhile keeps the chat. */
+  /**
+   * Ends a `resumable` chat that is no mission as `done`, only while it is still resumable and
+   * became so before `cutoff`. Returns `null` and changes nothing otherwise, so a message that
+   * arrived meanwhile keeps the chat.
+   */
   closeIdle(props: {
     taskId: string;
     resumableBefore: Date;

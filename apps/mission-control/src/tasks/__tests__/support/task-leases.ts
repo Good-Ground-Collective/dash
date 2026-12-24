@@ -110,7 +110,10 @@ export class TaskLeases {
 
   static applyUpdate(task: Task, update: TaskUpdateProps): void {
     const released = update.state === 'resumable';
-    const stopped = released && task.stopRequestedAt !== null;
+    const cancelledMission =
+      task.mission !== null && task.cancelRequestedAt !== null;
+    const stopped =
+      released && (task.stopRequestedAt !== null || cancelledMission);
     task.state = stopped ? 'cancelled' : update.state;
     task.endedAt = stopped ? update.now : task.endedAt;
     task.sessionId = update.sessionId ?? task.sessionId;

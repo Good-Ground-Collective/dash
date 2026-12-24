@@ -102,6 +102,23 @@ describe('a mission its bench reports resumable', () => {
       state: 'cancelled',
     });
   });
+
+  it('is cancelled, not queued or left resumable, when a cancel waits', async () => {
+    const { task, claimId } = await services.missionClaimed();
+    await services.world.tasks.requestCancel({
+      ownerUserId: taskIds.ada,
+      taskId: task.id,
+      now: services.clock.now(),
+    });
+
+    expect(
+      await HeldMissions.released({ taskId: task.id, claimId }),
+    ).toMatchObject({
+      state: 'cancelled',
+      endedAt: services.clock.now(),
+      resumableAt: null,
+    });
+  });
 });
 
 describe('a plain chat its bench reports resumable', () => {

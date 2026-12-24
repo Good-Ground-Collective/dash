@@ -71,7 +71,14 @@ export interface BenchTaskQueue {
     taskId: string;
     claimId: string;
   }): Promise<TaskLeaseGrant>;
-  /** Records a reported state and extends the lease, and keeps a `rateLimit` reading on the token the run draws on. A chat reported `resumable` is released, and queued again at once when an owner message is still waiting, or when it is a mission the owner has not paused or stopped. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError` as `renew` does. */
+  /**
+   * Records a reported state and extends the lease, and keeps a `rateLimit` reading on the token
+   * the run draws on. A chat reported `resumable` is released, and queued again at once when an
+   * owner message is still waiting, or when it is a mission the owner has not paused or stopped. A
+   * mission reported `resumable` after its owner asked it to stop or cancel ends `cancelled`
+   * instead. Any other task reported `resumable` keeps running. Rejects with `TaskLeaseLostError`
+   * as `renew` does.
+   */
   update(
     props: Omit<TaskUpdateProps, 'now'> & {
       benchId: string;

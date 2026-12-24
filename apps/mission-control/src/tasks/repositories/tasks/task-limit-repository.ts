@@ -20,7 +20,10 @@ const drizzleTaskLimitRepositoryPropsSchema = z.object({
 export interface TaskLimitRepository {
   /** The held research tasks that started more than their bench's task time limit and one lease before `now`. */
   overTime(now: Date): Promise<Task[]>;
-  /** The `running` chats whose bench last reported progress for them more than the bench's silence limit before `now`. A chat waiting on the owner is never listed, and neither is a mission. */
+  /**
+   * The `running` chats whose bench last reported progress for them more than the bench's silence
+   * limit before `now`. A chat waiting on the owner is never listed, and neither is a mission.
+   */
   silent(now: Date): Promise<Task[]>;
 }
 
