@@ -5,8 +5,10 @@ import { taskQuestionSchema } from '#src/tasks/contracts/task-question.ts';
 import { type TaskKind } from '#src/tasks/definitions/task-states/task-states.ts';
 import {
   TaskBenchCannotChatError,
+  TaskIsMissionError,
   TaskNotFoundError,
   TaskNotRetryableError,
+  ThreadIsMissionError,
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
 import type { ResearchThreadRepository } from '#src/tasks/repositories/research-threads/research-thread-repository.ts';
@@ -51,7 +53,13 @@ export interface TaskQueue {
     objectiveId?: string | undefined;
     agentId?: string | undefined;
   }): Promise<{ thread: ResearchThread; task: Task }>;
-  /** Queues another question in the person's thread, following the thread's latest `done` task, and reopens the thread when it was answered. It runs as the agent of the thread's most recently queued task, whatever its state, unless `agentId` names another or is `null` to run as the person. Rejects with `ThreadNotFoundError` for a thread that is not the person's, and as `create` does for the bench. */
+  /**
+   * Queues another question in the person's thread, following the thread's latest `done` task, and
+   * reopens the thread when it was answered. It runs as the agent of the thread's most recently
+   * queued task, whatever its state, unless `agentId` names another or is `null` to run as the
+   * person. Rejects with `ThreadNotFoundError` for a thread that is not the person's, and as
+   * `create` does for the bench. Rejects with `ThreadIsMissionError` for a mission's thread.
+   */
   followUp(props: {
     ownerUserId: string;
     threadId: string;
@@ -59,7 +67,14 @@ export interface TaskQueue {
     benchId?: string | undefined;
     agentId?: string | null | undefined;
   }): Promise<Task>;
-  /** Queues the question of a `failed` or `cancelled` task again in its thread, with the same parent, to `benchId`, else the task's bench, else the person's default bench. It keeps the task's agent when `agentId` is left out. An `agentId`, or `null` to run as the person, replaces the agent and is routed as a new task is. Rejects with `TaskNotFoundError` for a task that is not the person's and with `TaskNotRetryableError` for any other state. */
+  /**
+   * Queues the question of a `failed` or `cancelled` task again in its thread, with the same
+   * parent, to `benchId`, else the task's bench, else the person's default bench. It keeps the
+   * task's agent when `agentId` is left out. An `agentId`, or `null` to run as the person, replaces
+   * the agent and is routed as a new task is. Rejects with `TaskNotFoundError` for a task that is
+   * not the person's and with `TaskNotRetryableError` for any other state. Rejects with
+   * `TaskIsMissionError` for a mission.
+   */
   retry(props: {
     ownerUserId: string;
     taskId: string;
@@ -165,6 +180,10 @@ export class OwnedTaskQueue implements TaskQueue {
   }): Promise<Task> {
     const question = taskQuestionSchema.parse(props.question);
     const thread = await this.ownedThread(props);
+    const earlier = await this.tasks.listForThread(thread.id);
+    if (earlier.some((task) => task.mission !== null)) {
+      throw new ThreadIsMissionError({ threadId: thread.id });
+    }
     const parent = await this.tasks.latestDone(thread.id);
     const { bench, agentId } = await this.routing.route({
       ...props,
@@ -207,6 +226,9 @@ export class OwnedTaskQueue implements TaskQueue {
     }
     if (failed.state !== 'failed' && failed.state !== 'cancelled') {
       throw new TaskNotRetryableError({ taskId: props.taskId });
+    }
+    if (failed.mission !== null) {
+      throw new TaskIsMissionError({ taskId: props.taskId });
     }
 
     const thread = await this.ownedThread({

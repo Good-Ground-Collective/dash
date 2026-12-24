@@ -6,13 +6,11 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import {
   missionStartBodySchema,
+  missionStartConflictSchema,
   missionStartParamsSchema,
   startedMissionSchema,
 } from '#src/tasks/missions/contracts/mission-start-routes.ts';
-import {
-  MissionAlreadyRunningError,
-  missionStartConflictSchema,
-} from '#src/tasks/missions/errors.ts';
+import { MissionAlreadyRunningError } from '#src/tasks/missions/errors.ts';
 import type { MissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
 
 const missionStartRoutesPropsSchema = z.object({

@@ -118,6 +118,16 @@ describe('POST /objectives/:id/mission/start refusals', () => {
     );
   });
 
+  it('refuses an objective that names no mission scope', async () => {
+    await missions.expectRefusal(
+      await missions.begin({}, taskObjectives.pullRequest),
+      { statusCode: 422, code: 'OBJECTIVE_HAS_NO_MISSION_SCOPE' },
+    );
+    await expect(
+      missions.harness.world.tasks.queuedWithBench(),
+    ).resolves.toEqual([]);
+  });
+
   it('refuses an unknown agent and an archived one', async () => {
     const expected = { statusCode: 404, code: 'AGENT_PROFILE_NOT_FOUND' };
     await missions.expectRefusal(
@@ -200,5 +210,57 @@ describe('POST /objectives/:id/mission/start refusals of the run', () => {
     const answer = await missions.begin({}, taskObjectives.githubEpic, null);
 
     expect(answer.statusCode).toBe(401);
+  });
+});
+
+describe('a mission thread afterwards', () => {
+  async function cancelled(): Promise<{ threadId: string; taskId: string }> {
+    const started = startedMissionSchema.parse((await missions.begin()).body);
+    await missions.harness.request({
+      method: 'POST',
+      url: `/api/tasks/${started.taskId}/cancel`,
+    });
+    return started;
+  }
+
+  async function expectNothingAdded(threadId: string): Promise<void> {
+    const { world } = missions.harness;
+    await expect(world.tasks.listForThread(threadId)).resolves.toHaveLength(1);
+  }
+
+  it('refuses a retry of the mission', async () => {
+    const { threadId, taskId } = await cancelled();
+
+    const answer = await missions.harness.request({
+      method: 'POST',
+      url: `/api/tasks/${taskId}/retry`,
+    });
+
+    expect(answer.body).toMatchObject({ code: 'TASK_IS_MISSION' });
+    expect(answer.statusCode).toBe(409);
+    await expectNothingAdded(threadId);
+  });
+
+  it('refuses a follow-up and leaves the thread answered', async () => {
+    const { threadId } = await cancelled();
+    await missions.harness.request({
+      method: 'POST',
+      url: `/api/tasks/threads/${threadId}/answered`,
+    });
+    const announced = missions.harness.published.length;
+
+    const answer = await missions.harness.request({
+      method: 'POST',
+      url: `/api/tasks/threads/${threadId}/follow-ups`,
+      payload: { question: 'And then?' },
+    });
+
+    expect(answer.body).toMatchObject({ code: 'THREAD_IS_MISSION' });
+    expect(answer.statusCode).toBe(409);
+    await expectNothingAdded(threadId);
+    expect(missions.harness.published).toHaveLength(announced);
+    await expect(
+      missions.harness.world.threads.find(missions.harness.ownerId(), threadId),
+    ).resolves.toMatchObject({ status: 'answered' });
   });
 });

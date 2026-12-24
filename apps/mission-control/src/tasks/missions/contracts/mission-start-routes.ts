@@ -30,3 +30,16 @@ export const startedMissionSchema = z.object({
 });
 
 export type StartedMission = z.infer<typeof startedMissionSchema>;
+
+const conflictSchema = z.object({
+  statusCode: z.literal(409),
+  code: z.string(),
+  error: z.literal('Conflict'),
+  message: z.string(),
+});
+
+/** The body of a refused start. Only `MISSION_ALREADY_RUNNING` names the mission in the way. */
+export const missionStartConflictSchema = z.union([
+  conflictSchema.extend({ threadId: z.uuid(), taskId: z.uuid() }),
+  conflictSchema,
+]);

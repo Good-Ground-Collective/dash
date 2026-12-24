@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /** The bench's daemon does not report chat support, and a mission is a chat. Fastify answers with `statusCode` and `code`. */
 export class MissionBenchCannotChatError extends Error {
   override name = 'MissionBenchCannotChatError';
@@ -62,16 +60,3 @@ export class MissionAlreadyRunningError extends Error {
     this.taskId = props.taskId;
   }
 }
-
-const conflictSchema = z.object({
-  statusCode: z.literal(409),
-  code: z.string(),
-  error: z.literal('Conflict'),
-  message: z.string(),
-});
-
-/** The body of a refused start. Only `MISSION_ALREADY_RUNNING` names the mission in the way. */
-export const missionStartConflictSchema = z.union([
-  conflictSchema.extend({ threadId: z.uuid(), taskId: z.uuid() }),
-  conflictSchema,
-]);

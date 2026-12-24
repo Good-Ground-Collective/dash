@@ -93,6 +93,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       if (thread === undefined) {
         throw new TaskStoreWriteError({ record: 'research thread' });
       }
+
       const [task] = await transaction
         .insert(taskTable)
         .values(TaskRows.values({ ...mission.task, threadId: thread.id }))
@@ -100,6 +101,7 @@ export class DrizzleMissionTaskRepository implements MissionTaskRepository {
       if (task === undefined) {
         throw new TaskStoreWriteError({ record: 'task' });
       }
+
       return { kind: 'started', thread, task: TaskRows.task(task) };
     });
   }

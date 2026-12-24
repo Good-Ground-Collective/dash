@@ -95,6 +95,7 @@ export class StoredMissionStart implements MissionStart {
     if (!(await this.props.capabilities.of({ benchId })).chat) {
       throw new MissionBenchCannotChatError({ benchId });
     }
+
     const { claudeTokenId, agentId } = request;
     if (
       claudeTokenId !== undefined &&
@@ -105,6 +106,7 @@ export class StoredMissionStart implements MissionStart {
     ) {
       throw new MissionClaudeTokenNotLentError({ claudeTokenId });
     }
+
     const weight = StoredMissionStart.weightOf(request);
     const { capacity } = await this.props.slots.of(benchId);
     if (weight > capacity) {
