@@ -191,6 +191,95 @@ func TestSupervisorMasksARefreshedToken(t *testing.T) {
 	}
 }
 
+func TestSupervisorMasksARefreshedTokenSplitAcrossDeltas(t *testing.T) {
+	b, clock, credentials := newRefreshBench(t, "leak-refreshed-in-delta", 15*time.Minute)
+	chat := b.server.QueueAgentTask("What do you hold?", "chat", testAgentID, credentials)
+	b.start()
+	b.runnerFiles(chat)
+
+	b.server.RotateRunCredentials(chat, nextCredentials(clock.read().Add(time.Hour)))
+	clock.advance(6 * time.Minute)
+	waitFor(t, "the end of the streamed text", func() bool {
+		return strings.HasSuffix(strings.Join(b.server.ChatDeltas(chat), ""), " now")
+	})
+
+	got := strings.Join(b.server.ChatDeltas(chat), "")
+	if want := "holding [redacted] now"; got != want {
+		t.Errorf("deltas with the refreshed token split between them = %q, want %q", got, want)
+	}
+}
+
+func TestSupervisorKeepsTheTokenWhenARefreshHoldsNoGitHubIdentity(t *testing.T) {
+	b, clock, credentials := newRefreshBench(t, "wait-for-cancel", 15*time.Minute)
+	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, credentials)
+	stop := b.start()
+	b.runnerFiles(taskID)
+
+	withoutGitHub := agentCredentials()
+	withoutGitHub.GitHub = nil
+	b.server.RotateRunCredentials(taskID, withoutGitHub)
+	clock.advance(6 * time.Minute)
+	waitFor(t, "a refresh to be tried more than twice", func() bool { return b.link.fetchedCredentials() >= 4 })
+	if got := b.token(taskID); got != fakeGitHubToken {
+		t.Errorf("token after answers without a GitHub identity = %q, want %q", got, fakeGitHubToken)
+	}
+	stop()
+
+	log := b.output.String()
+	want := "task " + taskID + ": could not refresh the GitHub token, will try again\n"
+	if !strings.Contains(log, want) {
+		t.Errorf("log = %q, want it to hold %q", log, want)
+	}
+}
+
+func TestSupervisorLeavesTheTokenFileWhenARefreshAnswersTheSameToken(t *testing.T) {
+	b, _, credentials := newRefreshBench(t, "wait-for-cancel", 5*time.Minute)
+	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, credentials)
+	b.start()
+	b.runnerFiles(taskID)
+	before, err := os.Stat(b.tokenPath(taskID))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seen := b.link.fetchedCredentials()
+	waitFor(t, "several more refreshes", func() bool { return b.link.fetchedCredentials() >= seen+4 })
+
+	after, err := os.Stat(b.tokenPath(taskID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) || !after.ModTime().Equal(before.ModTime()) {
+		t.Errorf("token file after refreshes of the same token was written at %v, want the file written at %v left in place",
+			after.ModTime(), before.ModTime())
+	}
+}
+
+func TestSupervisorWritesANewTokenAgainAfterAFailedWrite(t *testing.T) {
+	b, clock, credentials := newRefreshBench(t, "wait-for-cancel", 15*time.Minute)
+	taskID := b.server.QueueAgentTask("Review it", "research", testAgentID, credentials)
+	b.start()
+	b.runnerFiles(taskID)
+	if err := os.Remove(b.tokenPath(taskID)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(b.tokenPath(taskID), "in-the-way"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	b.server.RotateRunCredentials(taskID, nextCredentials(clock.read().Add(time.Hour)))
+	clock.advance(6 * time.Minute)
+	waitFor(t, "two failed writes", func() bool { return b.link.fetchedCredentials() >= 3 })
+	if err := os.RemoveAll(b.tokenPath(taskID)); err != nil {
+		t.Fatal(err)
+	}
+
+	waitFor(t, "the new token", func() bool {
+		raw, err := os.ReadFile(b.tokenPath(taskID))
+		return err == nil && string(raw) == nextGitHubToken
+	})
+}
+
 func TestSupervisorRemovesTheTokenFileOnEveryEnding(t *testing.T) {
 	reported := func(b *bench, _ string, _ func()) { b.waitForResult() }
 	cases := []struct {

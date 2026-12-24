@@ -44,6 +44,6 @@ func (t *taskRun) masked(line any) any {
 func (t *taskRun) adoptRefreshedMasking() {
 	if replacer := t.token.refreshed(); replacer != nil {
 		t.secrets = *replacer
-		t.streamed.Use(*replacer)
+		t.streamed.SetReplacer(*replacer)
 	}
 }

@@ -35,16 +35,16 @@ func TestStreamMasksAValueThatArrivesByteByByte(t *testing.T) {
 	}
 }
 
-func TestStreamUseMasksALaterValueAndKeepsWhatIsHeld(t *testing.T) {
+func TestStreamSetReplacerMasksALaterValueAndKeepsWhatIsHeld(t *testing.T) {
 	const later = "later-secret-value"
 	stream := redact.New([]string{secret}).Stream()
 
 	got := stream.Next("a " + secret[:8])
-	stream.Use(redact.New([]string{secret, later}))
+	stream.SetReplacer(redact.New([]string{secret, later}))
 	got += stream.Next(secret[8:] + " and " + later)
 
 	if want := "a [redacted] and [redacted]"; got != want {
-		t.Errorf("pieces around Use = %q, want %q", got, want)
+		t.Errorf("pieces around SetReplacer = %q, want %q", got, want)
 	}
 }
 

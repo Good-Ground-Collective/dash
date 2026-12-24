@@ -20,7 +20,7 @@ func TestTokenFileHoldsOnlyTheTokenForItsOwnerAlone(t *testing.T) {
 		}
 		raw, err := os.ReadFile(file.Path())
 		if err != nil || string(raw) != token {
-			t.Errorf("after Write(%q) the file = %q, %v", token, raw, err)
+			t.Errorf("after Write(%q) the file = %q, %v; want %q, nil", token, raw, err, token)
 		}
 		info, err := os.Stat(file.Path())
 		if err != nil {

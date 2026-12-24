@@ -47,6 +47,17 @@ func leakEarlierLife(out, taskID string) {
 	say(map[string]any{"type": "result", "outcome": "done", "answer": "they were " + both, "durationMs": 10})
 }
 
+// leakRefreshedInDelta is a chat runner that streams the refreshed token split
+// between two deltas.
+func leakRefreshedInDelta() {
+	line(`{"type":"session","sessionId":"session-1","model":"m","pluginErrors":[]}`)
+	token := refreshedToken()
+	for _, piece := range []string{"holding " + token[:9], token[9:] + " now"} {
+		say(map[string]any{"type": "text.delta", "text": piece})
+		time.Sleep(deltaPause)
+	}
+}
+
 // leakInAnswer is a runner whose answer repeats its credentials.
 func leakInAnswer() {
 	answer := "they are " + os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") + " and " + os.Getenv("GH_TOKEN")

@@ -34,9 +34,10 @@ type tokenKeeper struct {
 	claimID    string
 	file       tokenFile
 
-	// secrets and expiresAt belong to the refreshing goroutine once start has
-	// run.
+	// secrets, written and expiresAt belong to the refreshing goroutine once
+	// start has run. written is the token the file holds.
 	secrets   []string
+	written   string
 	expiresAt time.Time
 
 	// masking holds the Replacer that covers the latest token until the run
@@ -70,6 +71,7 @@ func (s *Supervisor) keepGitHubToken(task standards.TaskAssignedV1Payload, state
 		claimID:    task.ClaimID,
 		file:       file,
 		secrets:    agent.secrets(),
+		written:    github.Token,
 		expiresAt:  github.ExpiresAt,
 	}, nil
 }
@@ -148,7 +150,8 @@ func (k *tokenKeeper) keep(ctx context.Context) {
 
 // refresh fetches the run's credentials again and takes only the GitHub token,
 // since the Claude token is fixed for a runner's life. The token is masked
-// before the runner can read it.
+// before the runner can read it, and a token the file already holds is left
+// there.
 func (k *tokenKeeper) refresh(ctx context.Context) error {
 	call, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -161,6 +164,10 @@ func (k *tokenKeeper) refresh(ctx context.Context) error {
 	if github == nil {
 		return errNoGitHubToken
 	}
+	if github.Token == k.written {
+		k.expiresAt = github.ExpiresAt
+		return nil
+	}
 
 	if !slices.Contains(k.secrets, github.Token) {
 		k.secrets = append(k.secrets, github.Token)
@@ -171,6 +178,7 @@ func (k *tokenKeeper) refresh(ctx context.Context) error {
 	if err := k.file.Write(github.Token); err != nil {
 		return err
 	}
+	k.written = github.Token
 	k.expiresAt = github.ExpiresAt
 	return nil
 }

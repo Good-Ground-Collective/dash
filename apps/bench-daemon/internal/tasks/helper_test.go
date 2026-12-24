@@ -160,6 +160,9 @@ func runHelper(behaviour string) int {
 		leakEarlierLife(out, taskID)
 	case "leak-to-mailbox":
 		return leakToMailbox()
+	case "leak-refreshed-in-delta":
+		leakRefreshedInDelta()
+		return waitForCancel(stdin, out, taskID)
 	case "leak-refreshed-on-stderr":
 		_, _ = fmt.Fprintln(os.Stderr, "fell over holding "+refreshedToken())
 		return 1

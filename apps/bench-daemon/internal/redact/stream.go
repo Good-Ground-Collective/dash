@@ -12,8 +12,8 @@ func (r Replacer) Stream() Stream {
 	return Stream{replacer: r}
 }
 
-// Use masks replacer's values from here on, keeping what is held.
-func (s *Stream) Use(replacer Replacer) {
+// SetReplacer masks replacer's values from here on, keeping what is held.
+func (s *Stream) SetReplacer(replacer Replacer) {
 	s.replacer = replacer
 }
 

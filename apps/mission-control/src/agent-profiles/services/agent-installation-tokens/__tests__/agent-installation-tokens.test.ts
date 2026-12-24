@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InMemoryAgentGithubApps } from '#src/agent-profiles/__tests__/support/in-memory-agent-github-apps.ts';
 import {
@@ -85,6 +85,48 @@ describe('CachedAgentInstallationTokens', () => {
     );
     expect(github.built).toEqual([]);
     expect((await vault.describe(profile))?.broken?.reason).toBe(unopenable);
+  });
+});
+
+describe('CachedAgentInstallationTokens near a token’s expiry', () => {
+  let apps: InMemoryAgentGithubApps;
+  let github: StubGithubAppMinting;
+  let tokens: CachedAgentInstallationTokens;
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') });
+    apps = new InMemoryAgentGithubApps();
+    const vault = SealedAgentApps.vault(apps);
+    github = new StubGithubAppMinting();
+    tokens = new CachedAgentInstallationTokens({
+      vault,
+      apps,
+      minting: github,
+    });
+    await vault.hold(heldAgentApp);
+    await tokens.mint(profile);
+    github.expiresAt = '2030-01-01T02:00:00Z';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps a token with 15 minutes left', async () => {
+    vi.setSystemTime(new Date('2030-01-01T00:45:00Z'));
+
+    await expect(tokens.mint(profile)).resolves.toMatchObject({
+      token: 'ghs_1',
+      expiresAt: '2030-01-01T01:00:00Z',
+    });
+    expect(github.built).toHaveLength(1);
+  });
+
+  it('replaces a token with less than 15 minutes left, and keeps the new one', async () => {
+    vi.setSystemTime(new Date('2030-01-01T00:45:00.001Z'));
+    const fresh = { token: 'ghs_2', expiresAt: '2030-01-01T02:00:00Z' };
+
+    await expect(tokens.mint(profile)).resolves.toMatchObject(fresh);
+    await expect(tokens.mint(profile)).resolves.toMatchObject(fresh);
+    expect(github.built).toHaveLength(2);
   });
 });
 
