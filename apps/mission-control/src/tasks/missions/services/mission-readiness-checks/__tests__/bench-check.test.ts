@@ -43,7 +43,7 @@ describe('AgentBenchCheck', () => {
       '“Desk” is not ready to run tasks. Node is missing',
     ],
     [{ bench: { chat: false } }, '“Desk” can’t run chats.'],
-    [{ free: 1 }, '“Desk” has 1 free slots and the mission needs 2.'],
+    [{ free: 1 }, '“Desk” has 1 free slot and the mission needs 2.'],
   ])('fails %o with its own detail', async (change, detail) => {
     await expect(BenchRun.of(change)).resolves.toEqual({
       status: 'fail',

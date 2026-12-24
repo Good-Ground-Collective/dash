@@ -3,6 +3,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 
 import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
@@ -10,6 +11,10 @@ import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/propose
 import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts';
 import { StoredTickets } from '#src/tasks/missions/__tests__/support/stored-tickets.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
+
+const servedReadinessPropsSchema = z.object({
+  app: z.custom<FastifyInstance>(),
+});
 
 /**
  * The module over HTTP, over one epic whose ticket is in a cycle through another epic, for an agent
@@ -19,8 +24,8 @@ import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 export class ServedReadiness {
   private readonly app: FastifyInstance;
 
-  private constructor(props: { app: FastifyInstance }) {
-    this.app = props.app;
+  private constructor(props: z.input<typeof servedReadinessPropsSchema>) {
+    this.app = servedReadinessPropsSchema.parse(props).app;
   }
 
   async readiness(

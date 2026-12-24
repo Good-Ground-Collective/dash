@@ -26,8 +26,8 @@ const storedObjectiveDependencyCyclesPropsSchema = z.object({
 
 /**
  * Cycles through an objective's stored tickets, found among all of its connection's open tickets.
- * An initiative wins over an epic, and an objective
- * several connections hold is taken from the first by account.
+ * An initiative wins over an epic, and an objective several connections hold is taken from the
+ * first by account.
  */
 export class StoredObjectiveDependencyCycles implements ObjectiveDependencyCycles {
   private readonly reader: Pick<ObjectiveRecordReader, 'recordsFor'>;

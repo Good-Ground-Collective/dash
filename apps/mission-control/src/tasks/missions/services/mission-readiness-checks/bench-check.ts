@@ -74,9 +74,10 @@ export class AgentBenchCheck implements MissionReadinessCheck {
   ): Promise<string | null> {
     const needed = 1 + mission.ticketsInFlight;
     const { free } = await this.slots.of(bench.benchId);
+    const slots = free === 1 ? 'slot' : 'slots';
     return free >= needed
       ? null
-      : `“${bench.name}” has ${free} free slots and the mission needs ${needed}.`;
+      : `“${bench.name}” has ${free} free ${slots} and the mission needs ${needed}.`;
   }
 
   private async hasFlightRules(benchId: string): Promise<boolean> {

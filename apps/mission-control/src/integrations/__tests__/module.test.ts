@@ -125,6 +125,94 @@ describe('IntegrationsModule agent GitHub Apps', () => {
   });
 });
 
+const installation = {
+  id: 42,
+  account: {
+    id: 9919,
+    login: 'acme',
+    type: 'Organization',
+    html_url: 'https://github.com/acme',
+    avatar_url: 'https://avatars.githubusercontent.com/u/9919?v=4',
+  },
+  repository_selection: 'selected',
+  html_url: 'https://github.com/organizations/acme/settings/installations/42',
+  suspended_at: null,
+  permissions: { contents: 'admin', pull_requests: 'write' },
+};
+const repositories = ['app', 'site'].map((name, index) => ({
+  id: index + 1,
+  full_name: `acme/${name}`,
+  html_url: `https://github.com/acme/${name}`,
+  default_branch: 'main',
+  archived: false,
+  pushed_at: '2026-11-20T00:00:00Z',
+}));
+
+describe('IntegrationsModule agent GitHub App grants', () => {
+  const app = {
+    appId: '1234',
+    slug: 'acme-agent',
+    installationId: '42',
+    privateKey: generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    }).privateKey,
+  };
+  const requested: string[] = [];
+
+  /** Answers the installation read with `read`, and the token and repository list as GitHub would. */
+  const stubGithub = (read: { status?: number; body: object }) =>
+    vi.stubGlobal('fetch', async (url: string) => {
+      const { pathname } = new URL(url);
+      requested.push(pathname);
+      if (pathname === '/app/installations/42') {
+        return Response.json(read.body, { status: read.status ?? 200 });
+      }
+      return Response.json(
+        pathname === '/installation/repositories'
+          ? { total_count: repositories.length, repositories }
+          : { token: 'ghs_minted', expires_at: '2030-01-01T01:00:00Z' },
+      );
+    });
+  const grantOf = () =>
+    new IntegrationsModule({ githubApp: null }).githubAppMinting.grantOf(app);
+
+  afterEach(() => {
+    requested.length = 0;
+    vi.unstubAllGlobals();
+  });
+
+  it('counts admin as write and lists the installation’s repositories', async () => {
+    stubGithub({ body: installation });
+
+    await expect(grantOf()).resolves.toEqual({
+      suspended: false,
+      permissions: { contents: 'write', pullRequests: 'write' },
+      repositories: ['acme/app', 'acme/site'],
+    });
+  });
+
+  it('lists no repositories for a suspended installation', async () => {
+    stubGithub({
+      body: { ...installation, suspended_at: '2026-11-20T00:00:00Z' },
+    });
+
+    await expect(grantOf()).resolves.toMatchObject({
+      suspended: true,
+      repositories: [],
+    });
+    expect(requested).toEqual(['/app/installations/42']);
+  });
+
+  it('finds no grant when the installation is gone', async () => {
+    stubGithub({ status: 404, body: { message: 'Not Found' } });
+
+    await expect(grantOf()).resolves.toBeNull();
+    expect(requested).toEqual(['/app/installations/42']);
+  });
+});
+
 describe('provider import boundary', () => {
   it('fails a service that imports a provider package', async () => {
     await expect(
