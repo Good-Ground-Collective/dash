@@ -26,6 +26,12 @@ import {
   StoredObjectiveDependencyCycles,
 } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { FieldMappingRoutes } from '#src/objectives/exposures/field-mapping-routes/field-mapping-routes.ts';
+import { ObjectiveSyncRoutes } from '#src/objectives/exposures/objective-sync-routes/objective-sync-routes.ts';
+import {
+  DrizzleObjectiveSyncStateReader,
+  type ObjectiveSyncStateReader,
+} from '#src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts';
+import { LiveObjectiveSyncAnnouncer } from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
 import {
   DrizzleFieldMappingRepository,
   type FieldMappingRepository,
@@ -81,6 +87,9 @@ const objectivesModulePropsSchema = z.object({
     .describe('Who belongs to each workspace.'),
   reader: z.custom<ObjectiveRecordReader>(),
   writer: z.custom<ObjectiveRecordWriter>(),
+  syncStates: z
+    .custom<ObjectiveSyncStateReader>()
+    .describe('Who each connection belongs to and how its last read went.'),
   dependencies: z.custom<ObjectiveDependencyReader>(),
   overlays: z.custom<ObjectiveOverlayRepository>(),
   orphans: z.custom<ObjectiveOrphanRepository>(),
@@ -126,8 +135,8 @@ const objectivesModulePropsSchema = z.object({
  * /objectives/settings` for the filter the person last chose, and `GET`/`PUT`/`DELETE
  * /objectives/status-stages` for the stages a person gives their trackers' statuses, `GET`/`PUT`/
  * `DELETE /objectives/field-mapping` for the priority and due date mapping of each organization
- * and Jira space, and `GET /objectives/field-mapping/fields` for the fields a tracker offers to
- * map.
+ * and Jira space, `GET /objectives/field-mapping/fields` for the fields a tracker offers to
+ * map, and `POST /objectives/:id/sync`, which reads an objective's connection now.
  */
 export class ObjectivesModule
   implements
@@ -165,7 +174,11 @@ export class ObjectivesModule
       orphans: new TrackedObjectiveOrphans({
         orphans: props.orphans,
       }),
-      liveEvents: props.liveEvents,
+      announcer: new LiveObjectiveSyncAnnouncer({
+        liveEvents: props.liveEvents,
+        syncStates: props.syncStates,
+        pauses: props.tracking.pauses,
+      }),
     });
     this.webhookHandlers = objectiveWebhookEvents.map(
       ({ provider, event, actions }) =>
@@ -177,24 +190,26 @@ export class ObjectivesModule
           workflows: this.workflows,
         }),
     );
-    const routes = ObjectivesModule.objectivesRoutes(props);
-    const settingsRoutes = new ObjectivesSettingsRoutes({
-      settings: props.settings,
-      identity: props.identity,
-    });
-    const statusStageRoutes = new StatusStageRoutes({
-      settings: new TrackedStatusStageSettings({
-        statusStages: props.statusStages,
-        liveEvents: props.liveEvents,
+    const routes = [
+      ObjectivesModule.objectivesRoutes(props),
+      new ObjectivesSettingsRoutes({
+        settings: props.settings,
+        identity: props.identity,
       }),
-      identity: props.identity,
-    });
-    const fieldMappingRoutes = ObjectivesModule.fieldMappingRoutes(props);
+      new StatusStageRoutes({
+        settings: new TrackedStatusStageSettings({
+          statusStages: props.statusStages,
+          liveEvents: props.liveEvents,
+        }),
+        identity: props.identity,
+      }),
+      ObjectivesModule.fieldMappingRoutes(props),
+      ObjectiveSyncRoutes.on({ ...props, workflows: this.workflows }),
+    ];
     this.plugin = async (app) => {
-      routes.register(app);
-      settingsRoutes.register(app);
-      statusStageRoutes.register(app);
-      fieldMappingRoutes.register(app);
+      for (const route of routes) {
+        route.register(app);
+      }
     };
   }
 
@@ -245,8 +260,8 @@ export class ObjectivesModule
 
   /**
    * The repositories the module keeps in `database` that nothing else reads: the blocked-by edges,
-   * the orphaned overlays, each person's chosen filter, the stages chosen for statuses and the
-   * priority and due date mapping. It reads the artifacts, comments and questions of the person's
+   * each connection's sync state, the orphaned overlays, each person's chosen filter, the stages
+   * chosen for statuses and the priority and due date mapping. It reads the artifacts, comments and questions of the person's
    * agents from the same database, with thumbnails served from `config`'s artifact origin when
    * there is one.
    */
@@ -257,6 +272,7 @@ export class ObjectivesModule
     const { database } = props;
     return {
       dependencies: new DrizzleObjectiveDependencyReader({ database }),
+      syncStates: new DrizzleObjectiveSyncStateReader({ database }),
       orphans: new DrizzleObjectiveOrphanRepository(props),
       settings: new DrizzleObjectivesSettingsRepository(props),
       statusStages: new DrizzleStatusStageRepository(props),

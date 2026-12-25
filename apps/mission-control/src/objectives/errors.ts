@@ -63,6 +63,21 @@ export class ObjectiveNotFoundError extends Error {
   }
 }
 
+/** Sync now was asked for this connection too recently. */
+export class ObjectiveSyncCooldownError extends Error {
+  override name = 'ObjectiveSyncCooldownError';
+  readonly statusCode = 429;
+  readonly code = 'OBJECTIVE_SYNC_COOLDOWN';
+  readonly retryAfterSeconds: number;
+
+  constructor(props: { retryAfterSeconds: number }) {
+    super(
+      `This connection was just synced. Try again in ${String(props.retryAfterSeconds)} seconds.`,
+    );
+    this.retryAfterSeconds = props.retryAfterSeconds;
+  }
+}
+
 /** The connection is not the signed-in person's, or its tracker has never reported that status. */
 export class StatusStageNotFoundError extends Error {
   override name = 'StatusStageNotFoundError';

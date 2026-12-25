@@ -167,6 +167,9 @@ export const objectivesConnectionSchema = z.object({
       'The Jira site the connection reads, such as acme.atlassian.net. Null for a tracker with no site.',
     ),
   lastSyncedAt: timestampSchema.nullable(),
+  lastAttemptedAt: timestampSchema.describe(
+    'When Dash last tried to read the connection, whether it worked or not. `lastError` says why it didn’t.',
+  ),
   lastError: z.string().nullable(),
   truncated: z
     .boolean()

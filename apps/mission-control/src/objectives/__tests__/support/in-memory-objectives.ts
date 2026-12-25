@@ -21,6 +21,10 @@ import type {
   ObjectiveReplacement,
   ObjectiveRestage,
 } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
+import type {
+  ObjectiveSyncState,
+  ObjectiveSyncStateReader,
+} from '#src/objectives/repositories/objective-sync-states/objective-sync-state-reader.ts';
 
 interface StoredSync {
   lastSyncedAt: Date | null;
@@ -37,7 +41,8 @@ export class InMemoryObjectiveRecords
   implements
     ObjectiveRecordReader,
     ObjectiveRecordWriter,
-    ObjectiveDependencyReader
+    ObjectiveDependencyReader,
+    ObjectiveSyncStateReader
 {
   readonly targets: ObjectiveSyncTarget[] = [];
   readonly syncs = new Map<string, StoredSync>();
@@ -79,6 +84,24 @@ export class InMemoryObjectiveRecords
       });
   }
 
+  async stateOf(props: {
+    connectionId: string;
+  }): Promise<ObjectiveSyncState | null> {
+    const target = this.targets.find(
+      ({ connectionId }) => connectionId === props.connectionId,
+    );
+    if (target === undefined) {
+      return null;
+    }
+    const sync = this.syncs.get(props.connectionId);
+    return {
+      provider: target.provider,
+      ownerUserId: target.connectedBy,
+      lastError: sync?.lastError ?? null,
+      rateLimitedUntil: sync?.rateLimitedUntil ?? null,
+    };
+  }
+
   async recordsFor(props: {
     connectedBy: string;
   }): Promise<ConnectionObjectives[]> {
@@ -93,6 +116,7 @@ export class InMemoryObjectiveRecords
               accountLogin: target.account.login,
               site: null,
               lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
+              lastAttemptedAt: sync.lastAttemptedAt.toISOString(),
               lastError: sync.lastError,
               truncated: sync.truncated,
               droppedKeys: sync.droppedKeys,

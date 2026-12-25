@@ -8,6 +8,7 @@ import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-s
 import { ObjectiveReconcileNotRegisteredError } from '#src/objectives/errors.ts';
 import { TrackedObjectiveOrphans } from '#src/objectives/services/objective-orphans/objective-orphans.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
+import { LiveObjectiveSyncAnnouncer } from '#src/objectives/services/objective-sync-announcer/objective-sync-announcer.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 import { ObjectiveReconcileWorkflows } from '#src/objectives/services/objective-reconcile-workflows/objective-reconcile-workflows.ts';
 
@@ -26,7 +27,11 @@ describe('ObjectiveReconcileWorkflows', () => {
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),
     }),
-    liveEvents: new InProcessLiveEvents(),
+    announcer: new LiveObjectiveSyncAnnouncer({
+      liveEvents: new InProcessLiveEvents(),
+      syncStates: records,
+      pauses: new InMemoryRateLimitPauses(),
+    }),
   });
 
   it('refuses to activate before its workflows are registered', async () => {

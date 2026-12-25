@@ -46,6 +46,7 @@ export interface ConnectionObjectives {
   /** The Jira site the connection reads, or null for a tracker with no site. */
   site: string | null;
   lastSyncedAt: string | null;
+  lastAttemptedAt: string;
   lastError: string | null;
   truncated: boolean | null;
   droppedKeys: string[];
@@ -151,6 +152,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         accountLogin: connection.accountLogin,
         site,
         lastSyncedAt: sync.lastSyncedAt?.toISOString() ?? null,
+        lastAttemptedAt: sync.lastAttemptedAt.toISOString(),
         lastError: sync.lastError,
         truncated: sync.truncated,
         droppedKeys: sync.droppedKeys,

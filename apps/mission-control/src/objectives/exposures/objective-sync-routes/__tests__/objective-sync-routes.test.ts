@@ -1,0 +1,142 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
+import {
+  adaId,
+  fixedNow,
+  graceId,
+  ownedId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
+import { Served } from '#src/objectives/__tests__/support/served-objectives.ts';
+import { ObjectiveSyncRoutes } from '#src/objectives/exposures/objective-sync-routes/objective-sync-routes.ts';
+import { WindowObjectiveSyncCooldown } from '#src/objectives/services/objective-sync-now/objective-sync-cooldown.ts';
+import { CooledObjectiveSyncNow } from '#src/objectives/services/objective-sync-now/objective-sync-now.ts';
+import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+
+Served.install();
+
+/** The route over a synced harness's rows, recording each read it starts. */
+class Syncing {
+  static async serve(records: InMemoryObjectiveRecords) {
+    const started: string[] = [];
+    const routes = new ObjectiveSyncRoutes({
+      identity: {
+        session: async ({ headers }) => {
+          const userId = /session=(?<id>[\w-]+)/u.exec(
+            headers.get('cookie') ?? '',
+          )?.groups?.['id'];
+          return userId === undefined
+            ? null
+            : {
+                principalId: userId,
+                kind: 'user',
+                expiresAt: fixedNow,
+                workspaceId: null,
+              };
+        },
+      },
+      syncNow: new CooledObjectiveSyncNow({
+        reader: records,
+        cooldown: new WindowObjectiveSyncCooldown(),
+        workflows: {
+          syncConnection: async ({ connectionId }) => {
+            started.push(connectionId);
+          },
+        },
+      }),
+    });
+    const app = await new HttpServer({
+      config: {
+        corsOrigins: [BrowserOrigin.DASH_ORIGIN],
+        environment: 'test',
+        logLevel: 'silent',
+      },
+      modules: [
+        BrowserOrigin.stamping(BrowserOrigin.DASH_ORIGIN),
+        { plugin: async (server) => routes.register(server) },
+      ],
+    }).build();
+    const sync = async (id: string, userId: string | null = adaId) =>
+      app.inject({
+        method: 'POST',
+        url: `/objectives/${id}/sync`,
+        headers: userId === null ? {} : ObjectivesHarness.cookie(userId),
+      });
+    return { started, sync };
+  }
+}
+
+describe('POST /objectives/:id/sync', () => {
+  it.each(['PVT_launch', 'E1'])(
+    'answers 202 and reads the connection holding %s',
+    async (id) => {
+      const { records } = await Served.synced();
+      const { sync, started } = await Syncing.serve(records);
+
+      const response = await sync(id);
+
+      expect(response.statusCode).toBe(202);
+      expect(response.json()).toEqual({
+        connectionId: ownedId,
+        startedAt: fixedNow.toISOString(),
+      });
+      expect(started).toEqual([ownedId]);
+    },
+  );
+
+  it.each([
+    ['an objective that doesn’t exist', 'PVT_missing', adaId],
+    ['another person’s objective', 'PVT_launch', graceId],
+  ])('answers 404 for %s and reads nothing', async (_label, id, userId) => {
+    const { records } = await Served.synced();
+    const { sync, started } = await Syncing.serve(records);
+
+    const response = await sync(id, userId);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
+    expect(started).toEqual([]);
+  });
+
+  it('needs a signed-in person', async () => {
+    const { records } = await Served.synced();
+    const { sync } = await Syncing.serve(records);
+
+    expect((await sync('PVT_launch', null)).statusCode).toBe(401);
+  });
+
+  it('answers 429 for the connection until a minute has passed', async () => {
+    const { records } = await Served.synced();
+    const { sync, started } = await Syncing.serve(records);
+    await sync('PVT_launch');
+    vi.setSystemTime(new Date(fixedNow.getTime() + 20_000));
+
+    const refused = await sync('E1');
+
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toMatchObject({
+      code: 'OBJECTIVE_SYNC_COOLDOWN',
+      retryAfterSeconds: 40,
+    });
+    expect(refused.headers['retry-after']).toBe('40');
+    vi.setSystemTime(new Date(fixedNow.getTime() + 60_000));
+    expect((await sync('E1')).statusCode).toBe(202);
+    expect(started).toHaveLength(2);
+  });
+
+  it('is served by the objectives module', async () => {
+    const harness = await Served.synced();
+
+    const response = await (
+      await harness.start()
+    ).inject({
+      method: 'POST',
+      url: '/objectives/PVT_missing/sync',
+      headers: ObjectivesHarness.cookie(adaId),
+    });
+
+    expect(response.json()).toMatchObject({ code: 'OBJECTIVE_NOT_FOUND' });
+  });
+});
