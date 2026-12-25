@@ -52,7 +52,7 @@ for (const theme of ['characters', 'disciplined']) {
   }
 }
 
-test('the sidebar holds Dash, the links, the account with the Away pill, then Needs you', async ({
+test('the sidebar holds the workspace, the links, the account with the Away pill, then Needs you', async ({
   page,
 }) => {
   await ShellParts.signIn({ page, missionControl });
@@ -63,13 +63,13 @@ test('the sidebar holds Dash, the links, the account with the Away pill, then Ne
   await page.goto('/');
 
   const sidebar = await ShellParts.box(ShellParts.sidebar(page));
-  const dash = await ShellParts.box(ShellParts.dash(page));
+  const workspace = await ShellParts.box(ShellParts.workspace(page));
   const navigation = await ShellParts.box(ShellParts.navigation(page));
   const account = await ShellParts.box(ShellParts.account(page));
   const pill = await ShellParts.box(ShellParts.pill(page));
   const needsYou = await ShellParts.box(ShellParts.needsYou(page));
 
-  expect(dash.bottom).toBeLessThanOrEqual(navigation.y);
+  expect(workspace.bottom).toBeLessThanOrEqual(navigation.y);
   expect(navigation.bottom).toBeLessThanOrEqual(account.y);
   expect(account.bottom).toBeLessThanOrEqual(needsYou.y);
   const toggle = await ShellParts.box(ShellParts.toggle(page));
@@ -202,7 +202,7 @@ for (const width of [1280, 1168, 1167, 390]) {
     await expect(ShellParts.needsYou(page)).toHaveCount(1);
 
     const order = [
-      ShellParts.dash(page),
+      ShellParts.workspace(page),
       ...(await ShellParts.navigation(page).getByRole('link').all()),
       ...(width >= 1168 ? [ShellParts.toggle(page)] : []),
       ShellParts.account(page),

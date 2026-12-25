@@ -55,6 +55,10 @@
     settings: HttpBenchSettings.inBrowser({ baseUrl: API_BASE_URL }),
   });
 
+  let noActiveWorkspace = $derived(
+    data.agents?.status === 'no-active-workspace',
+  );
+
   let now = $state(new Date());
 
   $effect(() => {
@@ -128,11 +132,12 @@
         {/if}
       </div>
       <div class="column side">
-        <AgentsNowSection feed={agents} />
+        <AgentsNowSection feed={agents} {noActiveWorkspace} />
         <BenchesNowSection
           feed={benches}
           sessions={agents.sessions.list}
           sessionsLoaded={agents.loaded}
+          {noActiveWorkspace}
           {now}
         />
         <SinceYesterdaySection {feed} />

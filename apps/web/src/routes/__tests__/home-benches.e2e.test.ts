@@ -37,7 +37,7 @@ class BenchesCard {
   }
 
   static async agents(
-    name: 'empty' | 'on-benches' | 'unreadable',
+    name: 'empty' | 'on-benches' | 'unreadable' | 'no-active-workspace',
   ): Promise<void> {
     await page.request.post(
       `${missionControl}/api/agents/__stub/scenario?name=${name}`,
@@ -137,8 +137,21 @@ test('when the agent sessions cannot be read no bench row claims an agent count'
   await expect(BenchesCard.region()).not.toContainText('No agents');
   await expect(BenchesCard.region()).not.toContainText(/\d+ agents?/u);
   await expect(
+    BenchesCard.row('studio-mac').locator('.agents'),
+  ).toHaveAttribute('title', 'Agent sessions didn’t load');
+  await expect(
     page.getByRole('region', { name: 'Agents now', exact: true }),
   ).toContainText('didn’t load');
+});
+
+test('with no active workspace a bench row says so where its agent count would be', async () => {
+  await BenchesCard.scenario('seeded');
+  await BenchesCard.agents('no-active-workspace');
+  await page.goto('/');
+
+  const count = BenchesCard.row('studio-mac').locator('.agents');
+  await expect(count).toHaveText('–');
+  await expect(count).toHaveAttribute('title', 'No active workspace');
 });
 
 test('with no benches paired the card links to the pairing instructions', async () => {

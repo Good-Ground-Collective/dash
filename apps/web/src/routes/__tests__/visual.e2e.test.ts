@@ -14,6 +14,7 @@ import { ScreenShot } from './support/visual/screen-shot.ts';
 import { SettingsPhoneCapture } from './support/visual/settings-phone-capture.ts';
 import { SidebarStartCapture } from './support/visual/sidebar-start-capture.ts';
 import { StatusMappingCapture } from './support/visual/status-mapping/status-mapping-capture.ts';
+import { WorkspaceMenuCapture } from './support/workspaces/workspace-menu-capture.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -258,6 +259,7 @@ for (const theme of themes) {
       await QuestionStudioCapture.capture(capture);
       await SidebarStartCapture.capture({ ...capture, theme, mode });
       await StatusMappingCapture.capture(capture);
+      await WorkspaceMenuCapture.capture({ ...capture, theme, mode });
     });
 
     test(`${theme} ${mode}: review queue`, async ({ page }, testInfo) => {
