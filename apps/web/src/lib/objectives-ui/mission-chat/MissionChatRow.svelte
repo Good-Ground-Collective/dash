@@ -2,20 +2,17 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance } from '$app/forms';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
-  import type { MissionChat } from '#lib/api/objective-missions/objective-mission-contracts.ts';
-  import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
+  import type { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
   import MissionStopConfirm from '#lib/objectives-ui/mission-chat/MissionStopConfirm.svelte';
 
   let {
-    chat,
+    view,
     message = null,
   }: {
-    chat: MissionChat;
+    view: MissionChatState;
     /** Why Mission Control didn't take the control the person asked for. */
     message?: string | null;
   } = $props();
-
-  let view = $derived(new MissionChatState({ chat }));
 </script>
 
 <div class="chat" data-part="mission-chat" data-standing={view.standing}>

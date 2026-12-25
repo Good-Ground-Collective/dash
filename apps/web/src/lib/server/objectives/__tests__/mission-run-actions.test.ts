@@ -93,14 +93,29 @@ describe('MissionControlMissionRunActions', () => {
     expect(post.sent).toEqual([]);
   });
 
-  it('says a mission has already ended', async () => {
-    const post = new Post({ refusal: { status: 409, code: 'TASK_ENDED' } });
+  it('refuses a stop whose task is empty without calling Mission Control', async () => {
+    const post = new Post({ fields: { taskId: '' } });
 
-    await expect(actions.pauseMission(post.event)).resolves.toMatchObject({
-      status: 409,
+    await expect(actions.stopMission(post.event)).resolves.toMatchObject({
+      status: 400,
       data: {
-        missionControl: { message: 'That mission has already ended.' },
+        missionControl: { message: 'That isn’t a mission Dash can change.' },
       },
     });
+    expect(post.sent).toEqual([]);
   });
+
+  it.each(['pauseMission', 'stopMission'] as const)(
+    'says on %s that a mission has already ended',
+    async (action) => {
+      const post = new Post({ refusal: { status: 409, code: 'TASK_ENDED' } });
+
+      await expect(actions[action](post.event)).resolves.toMatchObject({
+        status: 409,
+        data: {
+          missionControl: { message: 'That mission has already ended.' },
+        },
+      });
+    },
+  );
 });

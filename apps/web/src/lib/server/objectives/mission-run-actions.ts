@@ -69,12 +69,15 @@ export class MissionControlMissionRunActions implements MissionRunActions {
   readonly stopMission = async (
     event: MissionRunActionEvent,
   ): Promise<StopReply> => {
-    const posted = postedSchema.parse(
+    const form = postedSchema.safeParse(
       Object.fromEntries(await event.request.formData()),
     );
-    return posted.taskId === undefined
+    if (!form.success) return this.refusedForm();
+
+    const { taskId } = form.data;
+    return taskId === undefined
       ? this.reportedStop.stopMission(event)
-      : this.ask({ event, control: 'stop', taskId: posted.taskId });
+      : this.ask({ event, control: 'stop', taskId });
   };
 
   private async fromForm(props: {
@@ -84,12 +87,14 @@ export class MissionControlMissionRunActions implements MissionRunActions {
     const form = taskFormSchema.safeParse(
       Object.fromEntries(await props.event.request.formData()),
     );
-    if (!form.success) {
-      return fail(400, {
-        missionControl: { message: 'That isn’t a mission Dash can change.' },
-      });
-    }
+    if (!form.success) return this.refusedForm();
     return this.ask({ ...props, taskId: form.data.taskId });
+  }
+
+  private refusedForm(): ActionFailure<MissionControlResult> {
+    return fail(400, {
+      missionControl: { message: 'That isn’t a mission Dash can change.' },
+    });
   }
 
   private async ask(props: {

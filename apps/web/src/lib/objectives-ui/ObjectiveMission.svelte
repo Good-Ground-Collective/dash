@@ -43,7 +43,9 @@
   let mission = $derived(
     report === null ? null : new ObjectiveMission({ report, initiative }),
   );
-  let chatOpen = $derived(chat !== null && new MissionChatState({ chat }).open);
+  let chatView = $derived(
+    chat === null ? null : new MissionChatState({ chat }),
+  );
   let question = $derived(
     mission?.openQuestion(needsYou.current.questions) ?? null,
   );
@@ -73,14 +75,14 @@
           <AgentTonePill label={health.label} tone={health.tone} />
         </span>
       {/if}
-      {#if mission !== null && !chatOpen}
+      {#if mission !== null && !chatView?.open}
         <MissionStopControl {mission} message={stopMessage} />
       {/if}
     {/snippet}
 
     <div class="body">
-      {#if chat !== null}
-        <MissionChatRow {chat} message={controlMessage} />
+      {#if chatView !== null}
+        <MissionChatRow view={chatView} message={controlMessage} />
       {/if}
 
       {#if mission !== null && health !== null}
