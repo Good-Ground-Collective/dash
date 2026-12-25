@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
+
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
 import { StubMissionChats } from '#src/missions/__tests__/support/stub-mission-chats.ts';
@@ -14,6 +16,165 @@ const widgetsEpic = {
   nodeId: 'epicNode',
   url: 'https://github.com/example/widgets/issues/662',
 };
+
+class CoveredEpic {
+  static project(nodeId: string, number: number) {
+    return {
+      nodeId,
+      url: `https://github.com/orgs/example/projects/${String(number)}`,
+    };
+  }
+
+  /** Mission Control where the widgets epic is in the roadmap and platform initiatives. */
+  static async start(missionChats?: MissionChats): Promise<void> {
+    served = await MissionsHarness.start(
+      missionChats === undefined ? {} : { missionChats },
+    );
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [widgetsEpic],
+      initiatives: [
+        CoveredEpic.project('roadmap', 4),
+        CoveredEpic.project('platform', 5),
+      ],
+      placements: ['roadmap', 'platform'].map((initiativeNodeId) => ({
+        initiativeNodeId,
+        epicNodeId: widgetsEpic.nodeId,
+      })),
+    });
+  }
+
+  static async report(props: {
+    project: string;
+    emittedAt: string;
+    ownerUserId?: string;
+  }): Promise<void> {
+    const changes = {
+      repository: 'example/widgets',
+      scopeKind: 'initiative' as const,
+      scopeId: props.project,
+      emittedAt: props.emittedAt,
+    };
+    await served.keepStatus({
+      changes,
+      ownerUserId: props.ownerUserId ?? served.ownerId(),
+    });
+  }
+}
+
+const platform = {
+  kind: 'initiative',
+  id: 'platform',
+  title: 'Objective platform',
+};
+
+describe('GET /objectives/:id/mission for an epic with no snapshot of its own', () => {
+  it('answers the newest snapshot of the initiatives it is in, naming that one', async () => {
+    await CoveredEpic.start();
+    await CoveredEpic.report({
+      project: '4',
+      emittedAt: '2026-12-05T10:00:00Z',
+    });
+    await CoveredEpic.report({
+      project: '5',
+      emittedAt: '2026-12-05T11:00:00Z',
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toMatchObject({
+      mission: {
+        status: { scope: { kind: 'initiative', id: '5' } },
+        coveredBy: platform,
+      },
+    });
+  });
+
+  it('answers the epic’s own snapshot with no cover when it has one', async () => {
+    await CoveredEpic.start();
+    await served.keepStatus({ changes: { repository: 'example/widgets' } });
+    await CoveredEpic.report({
+      project: '5',
+      emittedAt: '2026-12-05T11:00:00Z',
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toMatchObject({
+      mission: { status: { scope: { kind: 'epic' } }, coveredBy: null },
+    });
+  });
+
+  it('never answers another person’s initiative snapshot', async () => {
+    await CoveredEpic.start();
+    await CoveredEpic.report({
+      project: '5',
+      emittedAt: '2026-12-05T11:00:00Z',
+      ownerUserId: missionIds.grace,
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toEqual({ mission: null, missionChat: null });
+  });
+
+  it('answers 404, not the initiative’s mission, for an epic of another workspace', async () => {
+    served = await MissionsHarness.start();
+    await served.trackObjectives({
+      provider: 'github',
+      epics: [widgetsEpic],
+      initiatives: [CoveredEpic.project('platform', 5)],
+      placements: [
+        { initiativeNodeId: 'platform', epicNodeId: widgetsEpic.nodeId },
+      ],
+      connectedBy: missionIds.grace,
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
+    });
+    await CoveredEpic.report({
+      project: '5',
+      emittedAt: '2026-12-05T11:00:00Z',
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('GET /objectives/:id/mission mission chat of a covered epic', () => {
+  const chatOn = (objectiveId: string, chat = StubMissionChats.CHAT) =>
+    new StubMissionChats({
+      ownerOf: () => served.ownerId(),
+      objectiveId,
+      chat,
+    });
+
+  it('answers the initiative’s chat, naming the initiative', async () => {
+    await CoveredEpic.start(chatOn('platform'));
+    await CoveredEpic.report({
+      project: '5',
+      emittedAt: '2026-12-05T11:00:00Z',
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body).toMatchObject({
+      missionChat: { ...StubMissionChats.CHAT, coveredBy: platform },
+    });
+  });
+
+  it('keeps the epic’s own unended chat over the initiative’s', async () => {
+    await CoveredEpic.start(chatOn(widgetsEpic.nodeId));
+    await CoveredEpic.report({
+      project: '5',
+      emittedAt: '2026-12-05T11:00:00Z',
+    });
+
+    const response = await served.objectiveMission({ id: 'epicNode' });
+
+    expect(response.body['missionChat']).toEqual(StubMissionChats.CHAT);
+  });
+});
 
 class ChatServer {
   /** Mission Control where the signed-in owner, or `ownerUserId`, has a chat on the epic. */

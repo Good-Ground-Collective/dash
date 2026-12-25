@@ -50,8 +50,8 @@ export class MissionPageDriver {
     return this.page.locator('[data-part="mission-chat"]');
   }
 
-  async setChat(state: string): Promise<void> {
-    await this.post(`/objectives/__stub/mission-chat?state=${state}`);
+  async setChat(state: string, on = 'E_passkeys'): Promise<void> {
+    await this.post(`/objectives/__stub/mission-chat?state=${state}&on=${on}`);
   }
 
   async controlsReceived(): Promise<string[]> {

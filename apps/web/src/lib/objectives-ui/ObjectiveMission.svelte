@@ -5,6 +5,7 @@
     ObjectiveMissionReport,
   } from '#lib/api/objective-missions/objective-mission-contracts.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { MissionCoverWording } from '#lib/objectives/mission/covered/mission-cover-wording.ts';
   import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
   import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
@@ -23,6 +24,7 @@
     report,
     chat = null,
     initiative = null,
+    epic = null,
     stopMessage = null,
   }: {
     /** `null` until the mission's first status snapshot arrives. */
@@ -31,6 +33,8 @@
     chat?: MissionChat | null;
     /** The initiative an initiative mission runs over, for its Epic order. */
     initiative?: InitiativeObjective | null;
+    /** The epic the page shows, for its part of a covering initiative’s mission. */
+    epic?: { id: string; url: string } | null;
     /** Why Mission Control didn't take the stop the person asked for. */
     stopMessage?: string | null;
   } = $props();
@@ -38,7 +42,7 @@
   const needsYou = getNeedsYouSelection();
 
   let mission = $derived(
-    report === null ? null : new ObjectiveMission({ report, initiative }),
+    report === null ? null : new ObjectiveMission({ report, initiative, epic }),
   );
   let chatView = $derived(
     chat === null ? null : new MissionChatState({ chat }),
@@ -84,7 +88,16 @@
 
       {#if mission !== null && health !== null}
         <p class="who">
-          <span class="epic">{mission.epic}</span>
+          {#if mission.coveredBy === null}
+            <span class="epic">{mission.epic}</span>
+          {:else}
+            <span class="epic">
+              {MissionCoverWording.PART_OF}
+              <a href="/objectives/{encodeURIComponent(mission.coveredBy.id)}">
+                {mission.coveredBy.title}
+              </a>
+            </span>
+          {/if}
           <span class="session">
             {mission.harness} session
             <code>{mission.session}</code>
@@ -166,6 +179,7 @@
   .who {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-1) var(--space-2);
     font-size: var(--font-size-sm);
     color: var(--ink-muted);
@@ -175,6 +189,13 @@
   .epic {
     color: var(--ink);
     font-weight: var(--font-weight-medium);
+  }
+
+  .epic a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    color: inherit;
   }
 
   .session code {

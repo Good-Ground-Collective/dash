@@ -1,20 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Viewer } from '#lib/api/mission-control.ts';
 import { SampleActivity } from '#lib/objectives/__tests__/support/sample-activity.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import { SampleNotes } from '#lib/objectives/notes/__tests__/support/sample-notes.ts';
-import { SampleTasks } from '#lib/tasks/__tests__/support/sample-tasks.ts';
 import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
-import { DetailVisit, noteReadAt, noteScope } from './support/detail-visit.ts';
-
-const ada: Viewer = {
-  id: 'u1',
-  name: 'Ada Lovelace',
-  email: 'ada@example.com',
-  theme: 'characters',
-  colorMode: null,
-  timeZone: 'America/New_York',
-};
+import {
+  ada,
+  DetailVisit,
+  noteReadAt,
+  noteScope,
+  threadSummary,
+} from './support/detail-visit.ts';
 
 const loader = new MissionControlObjectiveDetailLoader({
   apiBaseUrl: 'https://api.example.test',
@@ -52,7 +47,9 @@ describe('MissionControlObjectiveDetailLoader', () => {
       loader.load(new DetailVisit({ id: 'PVT_gone', viewer: ada }).event),
     ).rejects.toMatchObject({ status: 404 });
   });
+});
 
+describe('MissionControlObjectiveDetailLoader refusals', () => {
   it('reads a failed objectives read as failed, without failing the page', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -67,6 +64,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
     expect(data).toEqual({
       detail: { status: 'failed' },
       mission: null,
+      coveringInitiative: null,
       missionStart: null,
       missionChat: null,
       activity: { artifacts: [], waiting: [] },
@@ -89,6 +87,23 @@ describe('MissionControlObjectiveDetailLoader', () => {
       status: 303,
       location: '/sign-in?returnTo=%2Fobjectives%2FPVT_1',
     });
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader truncation', () => {
+  it.each([
+    ['its own connection', 'c-acme', true],
+    ['another connection', 'c-other', false],
+  ])('reads a cap on %s', async (_, capped, truncated) => {
+    const visit = new DetailVisit({
+      id: 'PVT_1',
+      viewer: ada,
+      answer: DetailVisit.cappedRead(capped),
+    });
+
+    const data = await loader.load(visit.event);
+
+    expect(data.detail).toMatchObject({ status: 'loaded', truncated });
   });
 });
 
@@ -131,44 +146,6 @@ describe('MissionControlObjectiveDetailLoader mission', () => {
     expect(data.missionChat).toBeNull();
     expect(data.missionStart).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
-  });
-});
-
-describe('MissionControlObjectiveDetailLoader initiative mission', () => {
-  it('reads an initiative mission for the initiative page', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'PVT_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.initiative() }),
-      }).event,
-    );
-
-    expect(data.mission?.status.scope.kind).toBe('initiative');
-  });
-
-  it('shows an epic inside a running initiative mission no panel of its own', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'E_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.initiative() }),
-      }).event,
-    );
-
-    expect(data.mission).toBeNull();
-  });
-
-  it('shows no epic mission over an initiative', async () => {
-    const data = await loader.load(
-      new DetailVisit({
-        id: 'PVT_1',
-        viewer: ada,
-        mission: () => Response.json({ mission: SampleMissions.running() }),
-      }).event,
-    );
-
-    expect(data.mission).toBeNull();
   });
 });
 
@@ -296,19 +273,6 @@ describe('MissionControlObjectiveDetailLoader notes', () => {
 });
 
 describe('MissionControlObjectiveDetailLoader research', () => {
-  const threadSummary = {
-    id: '20000000-0000-4000-8000-000000000001',
-    title: 'Which queue?',
-    status: 'open',
-    createdAt: '2026-12-05T10:00:00.000Z',
-    updatedAt: '2026-12-05T10:00:00.000Z',
-    answeredAt: null,
-    latestTask: SampleTasks.task({
-      state: 'done',
-      resultArtifactId: 'artifact-1',
-    }),
-  };
-
   it('reads the threads linked to the objective and the benches a question can go to', async () => {
     const visit = new DetailVisit({
       id: 'E_1',

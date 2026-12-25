@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { StubRequest } from '#support/stub-request.ts';
 import { ObjectivesFilterStub } from './objectives-filter-stub.ts';
 import { acmeConnectionId, ObjectivesItems } from './objectives-items.ts';
@@ -12,34 +12,16 @@ import type {
 } from '#support/objectives/stub-objective-types.ts';
 import { StatusStagesRestaging } from '#support/objectives/status-stages/status-stages-restaging.ts';
 import { StatusStagesStub } from '#support/objectives/status-stages/status-stages-stub.ts';
+import { FieldMappingStub } from '#support/objectives/field-mapping/field-mapping-stub.ts';
 import { ObjectivesDetailItems } from './detail/objectives-detail-items.ts';
 import { JiraObjectivesItems } from './jira-objectives-items.ts';
 import { ScenarioObjectivesItems } from './scenario-objectives-items.ts';
+import {
+  overlayBodySchema,
+  resolutionBodySchema,
+  scenarioSchema,
+} from './stub-base/stub-objective-schemas.ts';
 import type { StubRouteRequest } from './stub-base/stub-route-request.ts';
-
-const scenarioSchema = z.enum([
-  'not-connected',
-  'first-sync',
-  'empty',
-  'populated',
-  'with-jira',
-  'dash-v1',
-  'sync-error',
-  'failing',
-]);
-
-const overlayBodySchema = z.strictObject({
-  parked: z.boolean().optional(),
-  manualProgress: z.number().int().min(0).max(100).nullable().optional(),
-  priority: z.enum(['P1', 'P2', 'P3']).nullable().optional(),
-  dueDate: z.iso.date().nullable().optional(),
-});
-
-const resolutionBodySchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('delete') }),
-  z.object({ action: z.literal('keep') }),
-  z.object({ action: z.literal('reparent'), targetNodeId: z.string() }),
-]);
 
 type Scenario = z.infer<typeof scenarioSchema>;
 
@@ -56,9 +38,12 @@ interface StubJson {
  * populated tracker once it is. `POST /objectives/__stub/scenario?name=…` picks one,
  * the `sync-error` scenario is the populated tracker whose last read failed, the
  * `with-jira` scenario adds a Jira site's followed idea and epics to it, one dropped key included,
+ * the `overview` scenario is one initiative `OverviewObjectivesItems` lays out for the Overview
+ * tab, and `overview-truncated` is that initiative after a read that hit a cap,
  * `GET /objectives/:id/detail` answers `ObjectivesDetailItems`,
  * `POST /objectives/__stub/synced` publishes the `objectives.synced` live event,
- * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500, and
+ * `POST /objectives/__stub/fail-status-change` makes the next status mapping change answer 500,
+ * `FieldMappingStub` serves the priority and due date mapping, and
  * `POST /objectives/__stub/claim?id=…` makes the tracker set that item's priority, as if someone
  * set it in GitHub after the page loaded. `POST /objectives/__stub/orphan?id=…&title=…`
  * adds an orphaned objective holding a parked, P2 overlay, with no title when `title` is left
@@ -78,6 +63,7 @@ export class ObjectivesStub {
   private readonly agentWork = new ObjectivesAgentWorkStub();
   private readonly filter = new ObjectivesFilterStub();
   private readonly statusStages: StatusStagesStub;
+  private readonly fieldMapping: FieldMappingStub;
 
   constructor(props: {
     githubConnected: () => boolean;
@@ -86,6 +72,7 @@ export class ObjectivesStub {
     this.githubConnected = props.githubConnected;
     this.publish = props.publish;
     this.statusStages = new StatusStagesStub({ publish: props.publish });
+    this.fieldMapping = new FieldMappingStub({ publish: props.publish });
   }
 
   reset(): void {
@@ -96,6 +83,7 @@ export class ObjectivesStub {
     this.agentWork.reset();
     this.filter.reset();
     this.statusStages.reset();
+    this.fieldMapping.reset();
   }
 
   /** Whether any initiative exists in any status, as the setup checklist asks. */
@@ -160,6 +148,9 @@ export class ObjectivesStub {
         sources: StatusStagesStub.sources(this.current()),
       });
     }
+    if (FieldMappingStub.handles(url.pathname)) {
+      return this.fieldMapping.answer({ ...props, scenario: this.current() });
+    }
     if (url.pathname === '/objectives/orphans') {
       return { status: 200, body: { orphans: this.orphans.list() } };
     }
@@ -183,6 +174,7 @@ export class ObjectivesStub {
       ObjectivesDetailItems.answer(props.url) ??
       this.orphans.hook(props.url) ??
       this.statusStages.hook(props.url) ??
+      this.fieldMapping.hook(props.url) ??
       this.agentWork.answer({ ...props, publish: this.publish })
     );
   }
@@ -200,7 +192,8 @@ export class ObjectivesStub {
       lastSyncedAt: scenario === 'first-sync' ? null : ObjectivesItems.ago(6),
       lastError:
         scenario === 'sync-error' ? 'GitHub rate-limited the read.' : null,
-      truncated: scenario === 'first-sync' ? null : false,
+      truncated:
+        scenario === 'first-sync' ? null : scenario === 'overview-truncated',
     };
     const items = ScenarioObjectivesItems.of(scenario);
     const shown = (wire: { status: string }) => statuses.includes(wire.status);

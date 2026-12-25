@@ -108,11 +108,16 @@ export class MissionsHarness {
     };
   }
 
-  /** Adds a connection `connectedBy` made, by default the signed-in owner, that has read these objectives: `initiatives` and `epics` map a tracker node id to its URL. */
+  /**
+   * Adds a connection `connectedBy` made, by default the signed-in owner, that has read these
+   * objectives: `initiatives` and `epics` map a tracker node id to its URL, and `placements` put
+   * epics in initiatives.
+   */
   async trackObjectives(props: {
     provider: string;
     initiatives?: { nodeId: string; url: string }[];
     epics?: { nodeId: string; url: string }[];
+    placements?: { initiativeNodeId: string; epicNodeId: string }[];
     connectedBy?: string;
     workspaceId?: string;
   }): Promise<void> {
@@ -146,6 +151,7 @@ export class MissionsHarness {
         epics: (props.epics ?? []).map(({ nodeId, url }) =>
           record(nodeId, url),
         ),
+        placements: props.placements ?? [],
       },
       truncated: false,
       droppedKeys: [],

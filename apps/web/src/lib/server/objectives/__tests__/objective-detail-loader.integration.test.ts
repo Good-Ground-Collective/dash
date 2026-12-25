@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '#lib/api/mission-control.ts';
 import type { TaskState } from '#lib/api/tasks/task-contracts.ts';
+import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
+import { SampleObjectives } from '#lib/objectives/__tests__/support/sample-objectives.ts';
 import { SampleMissionChats } from '#lib/objectives/__tests__/support/sample-mission-chats.ts';
 import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
 import { DetailVisit } from '#lib/server/objectives/__tests__/support/detail-visit.ts';
@@ -131,5 +133,74 @@ describe('MissionControlObjectiveDetailLoader missionStart under an initiative',
     held.resolve();
 
     expect((await loading).missionStart?.initiativeTitle).toBe('Launch');
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader initiative mission', () => {
+  it('reads an initiative mission for the initiative page', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'PVT_1',
+        viewer: ada,
+        mission: () => Response.json({ mission: SampleMissions.initiative() }),
+      }).event,
+    );
+
+    expect(data.mission?.status.scope.kind).toBe('initiative');
+  });
+
+  it('shows an epic the initiative mission that covers it, with that initiative', async () => {
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_1',
+        viewer: ada,
+        mission: () =>
+          Response.json({
+            mission: {
+              ...SampleMissions.initiative(),
+              coveredBy: { kind: 'initiative', id: 'PVT_1', title: 'Launch' },
+            },
+          }),
+      }).event,
+    );
+
+    expect(data.mission?.coveredBy?.title).toBe('Launch');
+    expect(data.coveringInitiative?.id).toBe('PVT_1');
+  });
+});
+
+describe('MissionControlObjectiveDetailLoader epic-scoped mission', () => {
+  it.each([
+    {
+      name: 'shows a standalone epic its own epic mission',
+      standalone: true,
+      shownKind: 'epic',
+    },
+    {
+      name: 'shows an initiative with no epics yet no epic mission',
+      standalone: false,
+      shownKind: undefined,
+    },
+  ])('$name', async ({ standalone, shownKind }) => {
+    const objective = SampleObjectives.initiative({
+      id: 'E_alone',
+      standalone,
+      epics: [],
+    });
+    const data = await loader.load(
+      new DetailVisit({
+        id: 'E_alone',
+        viewer: ada,
+        answer: () =>
+          Response.json({
+            connections: [SampleObjectives.connection()],
+            initiatives: [objective],
+          }),
+        mission: () => Response.json({ mission: SampleMissions.running() }),
+      }).event,
+    );
+
+    expect(data.mission?.status.scope.kind).toBe(shownKind);
+    expect(data.coveringInitiative).toBeNull();
   });
 });

@@ -39,6 +39,7 @@
     <MissionStopConfirm
       label={MissionWording.stopLabel('none')}
       confirmLabel="Ask it to stop"
+      coveredBy={mission.coveredBy}
     />
   {/if}
   {#if stop !== 'none'}
