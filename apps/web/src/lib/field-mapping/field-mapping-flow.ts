@@ -77,11 +77,12 @@ export class FieldMappingFlow {
       return { kind: 'fields', fields: await this.client.fields(scope) };
     } catch (cause) {
       console.warn('Could not list the mappable fields', cause);
-      const reason =
+      const given =
         cause instanceof MissionControlError &&
         cause.code.startsWith('FIELD_MAPPING_')
-          ? cause.message
-          : FieldMappingWording.FIELDS_FAILED;
+          ? cause.serverMessage
+          : undefined;
+      const reason = given ?? FieldMappingWording.FIELDS_FAILED;
       return this.problem({ cause, message: reason });
     }
   }

@@ -9,7 +9,7 @@
     FieldMappingOutcome,
   } from '#lib/field-mapping/field-mapping-flow.ts';
   import { FieldMappingWording } from '#lib/field-mapping/field-mapping-wording.ts';
-  import MappingRow from '#lib/status-stages-ui/MappingRow.svelte';
+  import MappingRow from '#lib/field-mapping-ui/MappingRow.svelte';
 
   let {
     id,

@@ -1,10 +1,10 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
+import { FieldMappingScenarios } from '#support/settings/field-mapping-scenarios.ts';
+import { FieldMappingSection } from '#support/settings/field-mapping-section.ts';
+import { StatusMappingPage } from '#support/settings/status-mapping-page.ts';
 import { desktop, phone } from './support/layout/tap-targets.ts';
-import { FieldMappingSection } from './support/objectives/field-mapping/field-mapping-section.ts';
 import { ObjectivesPageDriver } from './support/objectives/objectives-page-driver.ts';
-import { FieldMappingScenarios } from './support/settings/field-mapping-scenarios.ts';
-import { StatusMappingPage } from './support/settings/status-mapping-page.ts';
 
 const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 
@@ -14,6 +14,8 @@ let settings: Page;
 let objectivesPage: Page;
 let missionControl = '';
 let objectives: ObjectivesPageDriver;
+let statusMapping: StatusMappingPage;
+let scenarios: FieldMappingScenarios;
 
 test.beforeAll(async ({ browser, baseURL }, testInfo: TestInfo) => {
   missionControl = projectSettingsSchema.parse(
@@ -21,7 +23,8 @@ test.beforeAll(async ({ browser, baseURL }, testInfo: TestInfo) => {
   ).missionControlUrl;
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   settings = await context.newPage();
-  StatusMappingPage.PAGE = settings;
+  statusMapping = new StatusMappingPage({ page: settings });
+  scenarios = new FieldMappingScenarios({ page: settings, missionControl });
   objectivesPage = await context.newPage();
   objectives = new ObjectivesPageDriver({
     page: objectivesPage,
@@ -34,7 +37,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo: TestInfo) => {
 });
 
 test('Status mapping is in the Settings sidebar and lists each GitHub Project with its statuses and their default stages', async () => {
-  await StatusMappingPage.open();
+  await statusMapping.open();
 
   await expect(
     settings
@@ -42,24 +45,26 @@ test('Status mapping is in the Settings sidebar and lists each GitHub Project wi
       .getByRole('link', { name: 'Status mapping' }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
-    StatusMappingPage.tracker('Public launch').getByRole('listitem'),
+    statusMapping.tracker('Public launch').getByRole('listitem'),
   ).toHaveCount(3);
-  const review = StatusMappingPage.row({
+  const review = statusMapping.row({
     title: 'Public launch',
     status: 'In Review',
   });
   await expect(review).toContainText('Default: Review');
   await expect(review.getByRole('combobox')).toHaveValue('review');
   await expect(
-    StatusMappingPage.row({
-      title: 'Public launch',
-      status: 'In Progress',
-    }).getByRole('combobox'),
+    statusMapping
+      .row({
+        title: 'Public launch',
+        status: 'In Progress',
+      })
+      .getByRole('combobox'),
   ).toHaveValue('doing');
   await expect(
     review.getByRole('button', { name: /Reset to default/u }),
   ).toHaveCount(0);
-  await expect(StatusMappingPage.panel()).toContainText('acme-labs');
+  await expect(statusMapping.panel()).toContainText('acme-labs');
 });
 
 test('changing a stage saves it and Objectives, already open, shows it without a reload', async () => {
@@ -76,16 +81,15 @@ test('changing a stage saves it and Objectives, already open, shows it without a
     hasText: 'Show a passkey nickname',
   });
   await expect(nickname).toHaveAttribute('data-stage', 'review');
-  await StatusMappingPage.open();
+  await statusMapping.open();
 
-  await StatusMappingPage.row({ title: 'Public launch', status: 'In Review' })
+  await statusMapping
+    .row({ title: 'Public launch', status: 'In Review' })
     .getByRole('combobox')
     .selectOption('done');
 
   await expect(
-    StatusMappingPage.panel()
-      .getByRole('status')
-      .filter({ hasText: 'now Done' }),
+    statusMapping.panel().getByRole('status').filter({ hasText: 'now Done' }),
   ).toBeVisible();
   await expect(
     passkeys.getByRole('button', { name: '5 done, 1 open', exact: true }),
@@ -95,39 +99,45 @@ test('changing a stage saves it and Objectives, already open, shows it without a
   ).toHaveCount(0);
   await expect(nickname).toHaveAttribute('data-stage', 'done');
   await expect(
-    StatusMappingPage.row({
-      title: 'Public launch',
-      status: 'In Review',
-    }).getByRole('button', { name: /Reset to default/u }),
+    statusMapping
+      .row({
+        title: 'Public launch',
+        status: 'In Review',
+      })
+      .getByRole('button', { name: /Reset to default/u }),
   ).toBeVisible();
 });
 
 test('the choice is still there after a reload, and other Projects keep their own stages', async () => {
-  await StatusMappingPage.open();
+  await statusMapping.open();
 
   await expect(
-    StatusMappingPage.row({
-      title: 'Public launch',
-      status: 'In Review',
-    }).getByRole('combobox'),
+    statusMapping
+      .row({
+        title: 'Public launch',
+        status: 'In Review',
+      })
+      .getByRole('combobox'),
   ).toHaveValue('done');
   await expect(
-    StatusMappingPage.row({
-      title: 'Public launch',
-      status: 'In Progress',
-    }).getByRole('combobox'),
+    statusMapping
+      .row({
+        title: 'Public launch',
+        status: 'In Progress',
+      })
+      .getByRole('combobox'),
   ).toHaveValue('doing');
   await expect(
-    StatusMappingPage.row({ title: 'Docs refresh', status: 'To do' }).getByRole(
-      'combobox',
-    ),
+    statusMapping
+      .row({ title: 'Docs refresh', status: 'To do' })
+      .getByRole('combobox'),
   ).toHaveValue('todo');
 });
 
 test('Reset to default clears the choice and Objectives shows the default stage again', async () => {
   const passkeys = objectives.main().locator('[data-objective="E_passkeys"]');
-  await StatusMappingPage.open();
-  const review = StatusMappingPage.row({
+  await statusMapping.open();
+  const review = statusMapping.row({
     title: 'Public launch',
     status: 'In Review',
   });
@@ -147,11 +157,13 @@ test('Reset to default clears the choice and Objectives shows the default stage 
 });
 
 test('a change Mission Control refuses shows the problem and the row keeps the stage it had', async () => {
-  await StatusMappingPage.open();
-  const progress = StatusMappingPage.row({
-    title: 'Public launch',
-    status: 'In Progress',
-  }).getByRole('combobox');
+  await statusMapping.open();
+  const progress = statusMapping
+    .row({
+      title: 'Public launch',
+      status: 'In Progress',
+    })
+    .getByRole('combobox');
   await expect(progress).toHaveValue('doing');
   await settings.request.post(
     `${missionControl}/objectives/__stub/fail-status-change`,
@@ -160,7 +172,7 @@ test('a change Mission Control refuses shows the problem and the row keeps the s
   await progress.selectOption('done');
 
   await expect(
-    StatusMappingPage.panel().getByRole('alert').filter({
+    statusMapping.panel().getByRole('alert').filter({
       hasText: 'couldn’t save the stage for In Progress',
     }),
   ).toBeVisible();
@@ -168,17 +180,17 @@ test('a change Mission Control refuses shows the problem and the row keeps the s
 });
 
 test('a status first seen later appears by itself with its default stage', async () => {
-  await StatusMappingPage.open();
-  await expect(StatusMappingPage.tracker('acme.atlassian.net')).toHaveCount(0);
+  await statusMapping.open();
+  await expect(statusMapping.tracker('acme.atlassian.net')).toHaveCount(0);
 
   await objectives.scenario('with-jira');
   await settings.request.post(`${missionControl}/objectives/__stub/synced`);
 
-  const site = StatusMappingPage.tracker('acme.atlassian.net');
+  const site = statusMapping.tracker('acme.atlassian.net');
   await expect(site).toBeVisible();
   await expect(site).toContainText('Jira site');
   await expect(
-    StatusMappingPage.row({ title: 'acme.atlassian.net', status: 'To do' }),
+    statusMapping.row({ title: 'acme.atlassian.net', status: 'To do' }),
   ).toContainText('Default: To do');
 });
 
@@ -189,6 +201,7 @@ for (const [width, viewport] of [
   test.describe(`priority and due date at ${width}`, () => {
     test.beforeAll(async () => {
       await settings.setViewportSize(viewport);
+      await objectives.scenario('with-jira');
       await settings.request.post(
         `${missionControl}/objectives/__stub/clear-field-mapping`,
       );
@@ -200,29 +213,37 @@ for (const [width, viewport] of [
 
     test.afterEach(async () => {
       expect(
-        await StatusMappingPage.overflow(settings),
+        await statusMapping.overflow(),
         'px the page scrolls sideways',
       ).toBeLessThanOrEqual(0);
     });
 
     test('each GitHub organization and Jira space has a section, and the fields are read only when it opens', async () => {
-      await FieldMappingScenarios.readsFieldsOnOpen();
+      await scenarios.readsFieldsOnOpen();
     });
 
     test('choosing an organization’s priority field lists its values by the default rule, and a mapped value can be reset', async () => {
-      await FieldMappingScenarios.mapsOrganizationPriority();
+      await scenarios.mapsOrganizationPriority();
     });
 
     test('the due date field starts at none and Reset to default goes back to it', async () => {
-      await FieldMappingScenarios.resetsDueDate();
+      await scenarios.resetsDueDate();
     });
 
     test('two Jira spaces on one site keep different choices', async () => {
-      await FieldMappingScenarios.keepsSpacesApart();
+      await scenarios.keepsSpacesApart();
     });
 
     test('a mapping Mission Control refuses shows the problem in its row and keeps the choice', async () => {
-      await FieldMappingScenarios.showsRefusedSave(missionControl);
+      await scenarios.showsRefusedSave();
+    });
+
+    test('a stored field can be reset while the fields can’t be listed', async () => {
+      await scenarios.resetsWhileFieldsUnavailable();
+    });
+
+    test('the sections still show when the status lists can’t be read', async () => {
+      await scenarios.keepsSectionsWithoutStatusLists();
     });
   });
 }
@@ -242,39 +263,41 @@ for (const mode of ['light', 'dark'] as const) {
     ]);
     const mobile = await context.newPage();
 
-    await StatusMappingPage.open(mobile);
+    const onPhone = new StatusMappingPage({ page: mobile });
+    await onPhone.open();
     await expect(mobile.locator('html')).toHaveAttribute('data-mode', mode);
-    await StatusMappingPage.row({
-      title: 'Public launch',
-      status: 'In Progress',
-      page: mobile,
-    })
+    await onPhone
+      .row({
+        title: 'Public launch',
+        status: 'In Progress',
+      })
       .getByRole('combobox')
       .selectOption('wont_do');
     await expect(
-      StatusMappingPage.row({
-        title: 'Public launch',
-        status: 'In Progress',
-        page: mobile,
-      }).getByRole('button', { name: /Reset to default/u }),
+      onPhone
+        .row({
+          title: 'Public launch',
+          status: 'In Progress',
+        })
+        .getByRole('button', { name: /Reset to default/u }),
     ).toBeVisible();
 
-    const nbnd = new FieldMappingSection(
-      StatusMappingPage.tracker('NBND', mobile),
-    );
+    const nbnd = new FieldMappingSection({
+      region: onPhone.tracker('NBND'),
+    });
     await nbnd.open();
     await nbnd.choose('Lowest', 'none');
     await nbnd.expectStacked('Lowest');
 
-    expect(await StatusMappingPage.overflow(mobile)).toBeLessThanOrEqual(0);
-    await StatusMappingPage.assertTapTargets(mobile);
+    expect(await onPhone.overflow()).toBeLessThanOrEqual(0);
+    await onPhone.assertTapTargets();
     await nbnd.clear('Lowest');
 
-    await StatusMappingPage.row({
-      title: 'Public launch',
-      status: 'In Progress',
-      page: mobile,
-    })
+    await onPhone
+      .row({
+        title: 'Public launch',
+        status: 'In Progress',
+      })
       .getByRole('button', { name: /Reset to default/u })
       .click();
     await context.close();

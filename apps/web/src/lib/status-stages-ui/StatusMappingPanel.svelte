@@ -14,7 +14,7 @@
     FieldMappingFlow,
     type FieldMappingOutcome,
   } from '#lib/field-mapping/field-mapping-flow.ts';
-  import { FieldMappingGroups } from '#lib/field-mapping/field-mapping-groups.ts';
+  import { TrackerConnections } from '#lib/field-mapping/tracker-connections.ts';
   import { FieldMappingWording } from '#lib/field-mapping/field-mapping-wording.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
@@ -25,7 +25,7 @@
     type StatusStageOutcome,
   } from '#lib/status-stages/status-stage-flow.ts';
   import '#lib/status-stages-ui/mapping-rows.css';
-  import FieldMappingParts from '#lib/status-stages-ui/FieldMappingParts.svelte';
+  import PriorityDueDateSection from '#lib/field-mapping-ui/PriorityDueDateSection.svelte';
   import StatusListSection from '#lib/status-stages-ui/StatusListSection.svelte';
 
   const flow = new StatusStageFlow({
@@ -44,7 +44,7 @@
   let mappings = $state<FieldMapping[] | null>(null);
 
   const connections = $derived(
-    FieldMappingGroups.of({ lists: lists ?? [], mappings: mappings ?? [] }),
+    TrackerConnections.of({ lists: lists ?? [], mappings: mappings ?? [] }),
   );
 
   const show = (outcome: StatusStageOutcome) => {
@@ -149,9 +149,9 @@
     </p>
   </header>
 
-  {#if lists === null}
+  {#if lists === null && mappings === null}
     <p class="muted" role="status">Checking for statuses…</p>
-  {:else if connections.length === 0}
+  {:else if lists !== null && mappings !== null && connections.length === 0}
     <p class="muted">
       No statuses yet. They appear here once Dash has read a Jira site or a
       GitHub Project.
@@ -171,7 +171,7 @@
         />
       {/each}
       {#each connection.mappings as mapping (mapping.scopeNodeId)}
-        <FieldMappingParts
+        <PriorityDueDateSection
           {mapping}
           id="field-mapping-{connection.connectionId}-{mapping.scopeNodeId}"
           flow={mappingFlow}

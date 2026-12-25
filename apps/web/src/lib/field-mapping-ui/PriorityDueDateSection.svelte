@@ -12,8 +12,8 @@
   import { FieldMappingWording } from '#lib/field-mapping/field-mapping-wording.ts';
   import { MappableFieldOptions } from '#lib/field-mapping/mappable-field-options.ts';
   import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
-  import MappingRow from '#lib/status-stages-ui/MappingRow.svelte';
-  import PriorityValueRow from '#lib/status-stages-ui/PriorityValueRow.svelte';
+  import MappingRow from '#lib/field-mapping-ui/MappingRow.svelte';
+  import PriorityValueRow from '#lib/field-mapping-ui/PriorityValueRow.svelte';
 
   let {
     mapping,
@@ -113,7 +113,8 @@
               label="Priority field"
               value={mapping.priorityField?.id ?? ''}
               options={optionsFor('choice', mapping.priorityField, 'Default')}
-              disabled={busy || fields === null}
+              disabled={busy}
+              selectLocked={fields === null}
               changed={mapping.priorityField !== null}
               loadProblem={fieldsProblem}
               onchoose={async (picked) => choose('priority', picked)}
@@ -145,8 +146,10 @@
               label="Date field"
               value={mapping.dueDateField?.id ?? ''}
               options={optionsFor('date', mapping.dueDateField, 'None')}
-              disabled={busy || fields === null}
+              disabled={busy}
+              selectLocked={fields === null}
               changed={mapping.dueDateField !== null}
+              loadProblem={mapping.dueDateField === null ? null : fieldsProblem}
               onchoose={async (picked) => choose('due_date', picked)}
               onreset={async () => reset('due_date')}
             />

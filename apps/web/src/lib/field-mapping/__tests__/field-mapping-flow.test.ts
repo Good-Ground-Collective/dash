@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { HttpFieldMapping } from '#lib/api/field-mapping/field-mapping.ts';
 import { FieldMappingFlow } from '#lib/field-mapping/field-mapping-flow.ts';
 import { FieldMappingWording } from '#lib/field-mapping/field-mapping-wording.ts';
@@ -26,12 +27,17 @@ interface Sent {
   body: string;
 }
 
+const harnessPropsSchema = z.object({
+  answer: z.custom<() => Response>((value) => value instanceof Function),
+});
+
 /** A flow over a Mission Control that answers every call with `answer`. */
 class Harness {
   readonly sent: Sent[] = [];
   readonly flow: FieldMappingFlow;
 
-  constructor(props: { answer: () => Response }) {
+  constructor(props: z.input<typeof harnessPropsSchema>) {
+    const { answer } = harnessPropsSchema.parse(props);
     this.flow = new FieldMappingFlow({
       client: new HttpFieldMapping({
         baseUrl: 'https://api.example.test',
@@ -41,7 +47,7 @@ class Harness {
             method: init?.method,
             body: String(init?.body ?? ''),
           });
-          return props.answer();
+          return answer();
         },
       }),
     });
@@ -178,6 +184,20 @@ describe('FieldMappingFlow failures', () => {
     expect(await harness.flow.fields(scope)).toEqual({
       kind: 'problem',
       message,
+    });
+  });
+
+  it('keeps its own wording for a refusal that gives no reason', async () => {
+    const harness = new Harness({
+      answer: Harness.failure({
+        status: 404,
+        code: 'FIELD_MAPPING_SCOPE_NOT_FOUND',
+      }),
+    });
+
+    expect(await harness.flow.fields(scope)).toEqual({
+      kind: 'problem',
+      message: FieldMappingWording.FIELDS_FAILED,
     });
   });
 

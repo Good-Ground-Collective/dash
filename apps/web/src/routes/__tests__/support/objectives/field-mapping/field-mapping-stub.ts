@@ -43,6 +43,12 @@ interface StubJson {
 
 const path = '/objectives/field-mapping';
 
+const fieldMappingStubPropsSchema = z.object({
+  publish: z.custom<(frame: { type: string; data: object }) => void>(
+    (value) => value instanceof Function,
+  ),
+});
+
 /**
  * Mission Control’s `GET /objectives/field-mapping/fields` and `GET`, `PUT` and `DELETE
  * /objectives/field-mapping` for the objectives stub. Every value of a chosen priority field
@@ -53,27 +59,32 @@ export class FieldMappingStub {
   private fields = new Map<string, { id: string; name: string }>();
   private priorities = new Map<string, z.infer<typeof priorityChoiceSchema>>();
   private failing = false;
+  private failingFields = false;
 
-  constructor(props: {
-    publish: (frame: { type: string; data: object }) => void;
-  }) {
-    this.publish = props.publish;
+  constructor(props: z.input<typeof fieldMappingStubPropsSchema>) {
+    this.publish = fieldMappingStubPropsSchema.parse(props).publish;
   }
 
   reset(): void {
     this.fields = new Map();
     this.priorities = new Map();
     this.failing = false;
+    this.failingFields = false;
   }
 
   /**
-   * `POST /objectives/__stub/fail-field-mapping-change` makes the next change answer 500, and
+   * `POST /objectives/__stub/fail-field-mapping-change` makes the next change answer 500,
+   * `POST /objectives/__stub/fail-field-mapping-fields` makes the next fields read answer 422, and
    * `POST /objectives/__stub/clear-field-mapping` forgets every choice.
    */
   hook(url: URL): StubJson | null {
     if (url.pathname === '/objectives/__stub/clear-field-mapping') {
       this.reset();
       return { status: 200, body: { cleared: true } };
+    }
+    if (url.pathname === '/objectives/__stub/fail-field-mapping-fields') {
+      this.failingFields = true;
+      return { status: 200, body: { failing: true } };
     }
     if (url.pathname !== '/objectives/__stub/fail-field-mapping-change') {
       return null;
@@ -115,6 +126,17 @@ export class FieldMappingStub {
     url: URL;
     scopes: readonly StubScope[];
   }): StubJson {
+    if (this.failingFields) {
+      this.failingFields = false;
+      return {
+        status: 422,
+        body: {
+          code: 'FIELD_MAPPING_PROJECTS_TOKEN',
+          message: 'Add a Projects token for this account to list its fields.',
+        },
+      };
+    }
+
     const scope = FieldMappingStub.find(
       props.scopes,
       Object.fromEntries(props.url.searchParams),
@@ -157,6 +179,7 @@ export class FieldMappingStub {
         const priorityField = chosen('priority');
         const options =
           fields.find(({ id }) => id === priorityField?.id)?.options ?? [];
+
         return {
           ...scope,
           priorityField,

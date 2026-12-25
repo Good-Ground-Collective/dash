@@ -6,6 +6,7 @@
     value,
     options,
     disabled,
+    selectLocked = false,
     changed,
     loadProblem = null,
     onchoose,
@@ -17,7 +18,10 @@
     detail?: string | undefined;
     value: string;
     options: readonly { value: string; label: string }[];
+    /** Whether a change is in progress, which locks the select and Reset. */
     disabled: boolean;
+    /** Locks only the select, for when its options can't be offered. */
+    selectLocked?: boolean;
     /** Whether the person chose this, so it can go back to the default. */
     changed: boolean;
     /** Why the row's options couldn't be read, when they couldn't. */
@@ -43,7 +47,7 @@
     <select
       {id}
       {value}
-      {disabled}
+      disabled={disabled || selectLocked}
       onchange={async (event) => {
         const select = event.currentTarget;
         problem = null;
@@ -104,7 +108,21 @@
     margin-left: auto;
   }
 
+  .reset + .reset {
+    margin-left: 0;
+  }
+
   .problem:empty {
     display: none;
+  }
+
+  @media (width < 40rem) {
+    li > .controls.stacked:has(> .reset + .reset) {
+      flex-wrap: wrap;
+    }
+
+    .controls.stacked > select:has(~ .reset + .reset) {
+      flex-basis: 100%;
+    }
   }
 </style>

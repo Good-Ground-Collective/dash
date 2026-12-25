@@ -11,7 +11,7 @@ export interface TrackerConnection {
 /**
  * Sorts what the page shows by connection. A connection with only one of the two still shows.
  */
-export class FieldMappingGroups {
+export class TrackerConnections {
   static of(props: {
     lists: readonly StatusStageList[];
     mappings: readonly FieldMapping[];

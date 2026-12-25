@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
-import { FieldMappingSection } from '#support/objectives/field-mapping/field-mapping-section.ts';
+import { FieldMappingSection } from '#support/settings/field-mapping-section.ts';
 import type { CaptureProps } from '#support/visual/capture-props.ts';
 import { ScreenShot } from '#support/visual/screen-shot.ts';
 
@@ -23,9 +23,9 @@ export class StatusMappingCapture {
         exact: true,
       });
       for (const scope of ['acme-labs', 'NBND']) {
-        const section = new FieldMappingSection(
-          panel.getByRole('region', { name: scope, exact: true }),
-        );
+        const section = new FieldMappingSection({
+          region: panel.getByRole('region', { name: scope, exact: true }),
+        });
         await section.open();
         const field = section.select('Priority field');
         await field.selectOption({ index: 1 });

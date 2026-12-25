@@ -121,6 +121,7 @@ export class HttpFieldMapping implements FieldMappingClient {
       headers,
       signal: AbortSignal.timeout(props.timeoutMs),
     };
+
     if (props.query !== undefined) {
       url.search = new URLSearchParams(props.query).toString();
     }
@@ -128,6 +129,7 @@ export class HttpFieldMapping implements FieldMappingClient {
       headers.set('content-type', 'application/json');
       init.body = JSON.stringify(props.body);
     }
+
     const response = await this.props.fetch(url, init);
     return this.endpoint.read({
       path: props.path,
