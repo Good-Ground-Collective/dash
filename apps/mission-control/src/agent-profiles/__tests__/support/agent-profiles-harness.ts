@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
 import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
 import { InMemoryClaudeTokenLoans } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-token-loans.ts';
@@ -23,6 +21,7 @@ import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentProfilesHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),

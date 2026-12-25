@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
@@ -9,6 +8,7 @@ import {
   TaskBenchNotAssignedError,
   TaskNoBenchError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { ada, grace, deskBench, spareBench, graceBench } = taskIds;
 const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };

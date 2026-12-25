@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
@@ -24,6 +23,7 @@ import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assemb
 import type { ObjectiveOverlayRepository } from '#src/objectives/repositories/objective-overlays/objective-overlay-repository.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const sourcedBriefingSnapshotPropsSchema = z.object({
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),

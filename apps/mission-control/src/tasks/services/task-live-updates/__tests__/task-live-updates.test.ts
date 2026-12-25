@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
@@ -6,6 +5,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { PublishedTaskLiveUpdates } from '#src/tasks/services/task-live-updates/task-live-updates.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('PublishedTaskLiveUpdates', () => {
   const start = () => {

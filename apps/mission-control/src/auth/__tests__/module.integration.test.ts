@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -31,6 +30,7 @@ import {
 import { BetterAuthIdentity } from '#src/auth/services/identity/identity.ts';
 import { MigratedTestDatabase } from '#src/platform/__tests__/support/migrated-test-database.ts';
 import type { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 

@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
-import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
@@ -20,11 +18,13 @@ import {
   threadParamsSchema,
   threadSchema,
 } from '#src/tasks/contracts/task-routes.ts';
+import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
 import { TaskPresenter } from '#src/tasks/exposures/task-routes/task-presenter.ts';
 import type { TaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { OwnedTaskThreads } from '#src/tasks/services/owned-task-threads/owned-task-threads.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const taskThreadRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),

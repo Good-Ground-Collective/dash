@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { benchInfoPayloadSchema } from '#src/benches/contracts/bench-report.ts';
@@ -8,6 +7,7 @@ import type { BenchState } from '#src/benches/contracts/bench-state.ts';
 import type { BenchConfigRepository } from '#src/benches/repositories/bench-configs/bench-config-repository.ts';
 import type { BenchStateRepository } from '#src/benches/repositories/bench-states/bench-state-repository.ts';
 import { EffectiveBenchConfig } from '#src/benches/services/effective-bench-config/effective-bench-config.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 

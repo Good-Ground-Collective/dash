@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
-import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type {
   TaskBenchSettingsChangeEntry,
   TaskSettingsView,
@@ -30,7 +30,8 @@ export interface OwnedTaskSettings {
    * Sets the default bench, or with `null` clears one that is in the workspace, and saves the settings of the benches named
    * in `benches`, then answers as `read` does. Rejects with `BenchNotFoundError`, and saves
    * nothing, when any bench named is not one `read` answers, and with `TaskBenchNotPairedForTasksError`
-   * for a default bench not paired for tasks. Those checks run before any write; the writes
+   * for a default bench not paired for tasks. There is one default bench per person, so setting one
+   * replaces a default bench held in another workspace of the same person. Those checks run before any write; the writes
    * themselves are separate, so a storage failure part way through can leave the default bench and
    * the benches saved before it changed.
    */

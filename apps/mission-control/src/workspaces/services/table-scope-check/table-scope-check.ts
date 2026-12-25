@@ -119,7 +119,7 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
     );
   }
 
-  /** Whether `through` names a parent row without pointing at the parent table: the parent's entire primary key is one column, and that column and `through` are each a foreign key, alone, to the same column of a third table. */
+  /** Whether `through` names a parent row without pointing at the parent table: the parent's entire primary key is one column, and that column and `through` are each a foreign key, alone, to the same column of a third table. The database does not guarantee such a parent row exists, so a row with no parent row belongs to no workspace. */
   private sharesParentKey(
     schema: DatabaseSchema,
     table: string,

@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BenchNotFoundError } from '#src/benches/errors.ts';
@@ -17,6 +16,7 @@ import {
   ThreadIsMissionError,
   ThreadNotFoundError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {

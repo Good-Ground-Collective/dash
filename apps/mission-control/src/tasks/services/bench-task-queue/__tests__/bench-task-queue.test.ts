@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +9,7 @@ import {
   TaskLeaseLostError,
   TaskNotClaimableError,
 } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let services: TaskServicesWorld;
 beforeEach(() => {

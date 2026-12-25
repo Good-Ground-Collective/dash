@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { vi } from 'vitest';
 import { z } from 'zod';
 
@@ -49,6 +48,7 @@ import {
   EndingTaskSweep,
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const taskServicesWorldPropsSchema = z.object({
   unpairedBenches: z.custom<ReadonlySet<string>>().optional(),

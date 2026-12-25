@@ -141,7 +141,6 @@ describe('service account endpoints without a workspace to act in', () => {
               inNoWorkspace: true,
             })
           : colleague;
-      await TwoWorkspaces.listed(harness, colleague);
       const leaver = harness.personIdOf({ email: 'linus@example.com' });
       harness.tables.workspaceMember.splice(
         harness.tables.workspaceMember.findIndex(

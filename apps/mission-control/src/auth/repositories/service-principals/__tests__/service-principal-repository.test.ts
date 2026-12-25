@@ -16,11 +16,11 @@ import {
   type ServicePrincipalRecord,
   type ServicePrincipalRepository,
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
-import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
   benchIds,
   BenchRecordsDatabase,
 } from '#src/benches/__tests__/support/bench-records-database.ts';
+import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const databaseUrl = inject('databaseUrl');
 const storedServiceId = '00000000-0000-4000-8000-0000000000c1';

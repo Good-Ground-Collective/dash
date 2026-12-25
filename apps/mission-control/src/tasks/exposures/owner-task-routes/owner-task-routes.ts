@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -19,6 +18,7 @@ import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/tas
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { CombinedTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const ownerTaskRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),

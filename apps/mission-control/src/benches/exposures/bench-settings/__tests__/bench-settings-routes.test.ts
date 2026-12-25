@@ -79,6 +79,23 @@ describe('GET /api/benches/settings', () => {
   });
 });
 
+describe('GET /api/benches/settings without an active workspace', () => {
+  it('answers 409 to someone who is not in their active workspace', async () => {
+    await served.keyFor(studioMac);
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.get({
+      url: '/api/benches/settings',
+      headers: { cookie: served.cookie },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NO_ACTIVE_WORKSPACE' },
+    });
+  });
+});
+
 describe('PUT /api/benches/:benchId/settings', () => {
   it('stores what the person changed, and a reset puts the bench back on the defaults', async () => {
     const { secret } = await served.keyFor(studioMac);

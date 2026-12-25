@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
@@ -12,6 +11,7 @@ import {
 import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import type { OwnedTaskSettings } from '#src/tasks/services/owned-task-settings/owned-task-settings.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const taskSettingsRoutesPropsSchema = z.object({
   settings: z.custom<OwnedTaskSettings>(),

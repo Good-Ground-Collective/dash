@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import { AgentProfilesSignInRequiredError } from '#src/agent-profiles/errors.ts';
 import { agentProfileBenchAssignmentSchema } from '#src/agent-profiles/contracts/agent-profile-benches.ts';
 import {
   agentProfileParamsSchema,
   agentProfileViewSchema,
 } from '#src/agent-profiles/contracts/agent-profiles.ts';
+import { AgentProfilesSignInRequiredError } from '#src/agent-profiles/errors.ts';
 import { AgentProfileViews } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-views.ts';
 import type { OwnedAgentProfiles } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profiles.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';

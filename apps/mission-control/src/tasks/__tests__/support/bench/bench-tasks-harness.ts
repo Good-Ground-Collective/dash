@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type {
   TaskResult,
   TaskUpdate,
@@ -21,6 +20,7 @@ import { TaskQueueing } from '#src/tasks/__tests__/support/task-queueing.ts';
 import type { Task } from '#src/tasks/contracts/task.ts';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import type { TaskSweep } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const bodySchema = z.union([z.record(z.string(), z.json()), z.null()]);
 

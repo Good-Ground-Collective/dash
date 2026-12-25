@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { BenchNotFoundError } from '#src/benches/errors.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import {
   TaskBenchNotPairedForTasksError,
   TaskNoBenchError,

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
@@ -13,6 +12,7 @@ import {
 } from '#src/tasks/missions/contracts/mission-start-routes.ts';
 import { MissionAlreadyRunningError } from '#src/tasks/missions/errors.ts';
 import type { MissionStart } from '#src/tasks/missions/services/mission-start/mission-start.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const missionStartRoutesPropsSchema = z.object({
   missions: z.custom<MissionStart>(),

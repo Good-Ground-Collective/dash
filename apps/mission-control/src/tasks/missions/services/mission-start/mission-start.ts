@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type { ClaudeTokenSelection } from '#src/agent-profiles/services/claude-token-selection/claude-token-selection.ts';
 import { ObjectiveMissionScope } from '#src/missions/services/objective-mission-scope/objective-mission-scope.ts';
 import type { TaskMission } from '#src/tasks/contracts/task-mission.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type {
   MissionStartBody,
   StartedMission,

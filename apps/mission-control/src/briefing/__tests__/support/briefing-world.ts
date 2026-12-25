@@ -2,11 +2,6 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import type { Activity, TrackerSnapshot } from '@dash/integrations-core';
 
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
-import {
-  InMemoryWorkspaces,
-  type MemoryMemberRow,
-  type MemoryWorkspaceRow,
-} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agent-sessions.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import {
@@ -25,6 +20,11 @@ import {
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+  type MemoryWorkspaceRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 export const briefedPersonId = adaId;
 export const otherPersonId = '00000000-0000-4000-8000-00000000000b';

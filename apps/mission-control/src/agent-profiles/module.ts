@@ -1,7 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import { AgentGithubAppRoutes } from '#src/agent-profiles/exposures/agent-github-app-routes/agent-github-app-routes.ts';
 import { AgentProfileBenchRoutes } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-bench-routes.ts';
@@ -72,6 +71,7 @@ import type { TokenCipher } from '#src/connections/services/token-cipher/token-c
 import type { LiveEvents } from '#src/live/services/live-events/live-events.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const agentProfilesModulePropsSchema = z.object({
   profiles: z.custom<AgentProfileRepository>(),

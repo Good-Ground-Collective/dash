@@ -1,4 +1,3 @@
-import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import { BenchNotFoundError } from '#src/benches/errors.ts';
@@ -6,6 +5,7 @@ import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-se
 import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { defaultTaskBenchLimits } from '#src/tasks/definitions/task-limits/default-task-bench-limits.ts';
 import { TaskBenchNotPairedForTasksError } from '#src/tasks/errors.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ada = taskIds.ada;
 const requester = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
@@ -20,11 +20,7 @@ describe('StoredOwnedTaskSettings read', () => {
   it('answers the defaults for each owned bench, and the chosen limits once saved', async () => {
     const services = new TaskServicesWorld();
 
-    expect(
-      await services.settings.read({
-        ...requester,
-      }),
-    ).toEqual({
+    expect(await services.settings.read(requester)).toEqual({
       defaultBenchId: null,
       benches: [
         { benchId: taskIds.deskBench, ...untouched },
@@ -38,11 +34,7 @@ describe('StoredOwnedTaskSettings read', () => {
       benches: [{ benchId: taskIds.spareBench, ...chosen }],
     });
 
-    expect(
-      await services.settings.read({
-        ...requester,
-      }),
-    ).toEqual({
+    expect(await services.settings.read(requester)).toEqual({
       defaultBenchId: null,
       benches: [
         { benchId: taskIds.deskBench, ...untouched },
@@ -75,9 +67,7 @@ describe('StoredOwnedTaskSettings save', () => {
       ...requester,
       defaultBenchId: taskIds.deskBench,
     });
-    const before = await services.settings.read({
-      ...requester,
-    });
+    const before = await services.settings.read(requester);
 
     await expect(
       services.settings.save({
@@ -96,11 +86,7 @@ describe('StoredOwnedTaskSettings save', () => {
       }),
     ).rejects.toThrow(BenchNotFoundError);
 
-    expect(
-      await services.settings.read({
-        ...requester,
-      }),
-    ).toEqual(before);
+    expect(await services.settings.read(requester)).toEqual(before);
   });
 });
 
@@ -121,13 +107,9 @@ describe('StoredOwnedTaskSettings save on an unpaired bench', () => {
       }),
     ).rejects.toThrow(TaskBenchNotPairedForTasksError);
 
-    expect(
-      (
-        await services.settings.read({
-          ...requester,
-        })
-      ).defaultBenchId,
-    ).toBe(taskIds.deskBench);
+    expect((await services.settings.read(requester)).defaultBenchId).toBe(
+      taskIds.deskBench,
+    );
   });
 });
 

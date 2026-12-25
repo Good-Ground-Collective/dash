@@ -120,10 +120,12 @@ describe.skipIf(databaseUrl === null)(
       await world.database.orm.execute(
         sql`insert into "user" (id, name, email) values (${colleague}, 'Linus', 'linus@example.com')`,
       );
+
       const rows = await world.database.orm.execute(
         sql`select workspace_id as id from workspace_member where user_id = ${userId} and workspace_id <> ${otherWorkspaceId}`,
       );
       const approving = idRowsSchema.parse(rows.rows)[0]?.id ?? '';
+
       const theirs = crypto.randomUUID();
       await new DrizzleServicePrincipalRepository({
         database: world.database,
@@ -140,6 +142,7 @@ describe.skipIf(databaseUrl === null)(
         hue: 'neutral',
         scopes: ['heartbeat:write'],
       });
+
       const pairing = await world.startPairing();
 
       const approved = await person.approve({

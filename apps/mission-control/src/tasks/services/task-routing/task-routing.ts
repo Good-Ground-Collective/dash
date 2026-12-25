@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { TaskBenchNotAssignedError } from '#src/tasks/errors.ts';
 import type { OwnedTaskBenches } from '#src/tasks/services/owned-task-benches/owned-task-benches.ts';
 import type { TaskRoute } from '#src/tasks/services/task-routing/task-route.ts';
