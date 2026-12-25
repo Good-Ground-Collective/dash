@@ -11,7 +11,6 @@ import {
 import { GithubSeverityReads } from '#src/objectives/__tests__/support/field-mappings/github-severity-reads.ts';
 import { jiraSiteId } from '#src/objectives/__tests__/support/jira-reconciling.ts';
 import {
-  adaId,
   fixedNow,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
@@ -24,6 +23,7 @@ import {
   StoredSeverities,
 } from '#src/objectives/repositories/field-mappings/__tests__/support/stored-severities.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredFieldMappings();
@@ -132,7 +132,9 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const connection = (
-        await stored.database.reader.recordsFor({ connectedBy: adaId })
+        await stored.database.reader.recordsFor({
+          workspaceId: foundingWorkspaceId,
+        })
       ).find(({ connectionId }) => connectionId === ownedId);
       expect(
         connection?.records.tickets
