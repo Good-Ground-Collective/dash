@@ -1,7 +1,7 @@
 import { type APIResponse, expect, type Locator } from '@playwright/test';
 import { desktop, phone } from '#support/layout/tap-targets.ts';
 import type { CaptureProps } from './capture-props.ts';
-import { CoveredMissionCapture } from './mission/covered-mission-capture.ts';
+import { CoveredMissionCapture } from '#support/visual/mission/covered-mission-capture.ts';
 import { ScreenShot } from './screen-shot.ts';
 
 /**

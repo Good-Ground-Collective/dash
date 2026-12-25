@@ -1,5 +1,6 @@
 {
   "mission": {
+    "coveredBy": null,
     "harness": "claude-code",
     "receivedAt": "2026-11-26T12:00:00.000Z",
     "reportedAt": "2026-11-26T11:59:00.000Z",

@@ -40,7 +40,7 @@ export const objectiveMissionSchema = missionStatus.payload
     coveredBy: coveringInitiativeSchema
       .nullable()
       .describe(
-        'Set when the objective is an epic with no snapshot of its own and this one is of an initiative it is in, the whole of which a stop ends. Null when the snapshot is the objective’s own.',
+        'Names the initiative when the objective is an epic with no snapshot of its own and the snapshot shown is that initiative’s. A stop asked from the epic then stops the whole initiative mission. If the epic has its own unended mission task, that task is stopped instead. Null when the snapshot is the objective’s own, or when there is none to cover.',
       ),
   });
 

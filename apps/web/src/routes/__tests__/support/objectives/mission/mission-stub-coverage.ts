@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { missionChatSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
 import type { MissionChatStub } from './mission-chat-stub.ts';
 
 const coveredEpicIds = ['E_passkeys', 'E_billing'];
@@ -28,7 +30,8 @@ export class MissionStubCoverage {
 
   /**
    * The `mission` and `missionChat` of the read of `id`: a covered epic's mission names the
-   * initiative, and it shows the initiative's chat while it has none of its own.
+   * initiative, and it shows the initiative's chat, when there is one, unless its own chat is
+   * unended.
    */
   read(props: {
     id: string;
@@ -45,10 +48,13 @@ export class MissionStubCoverage {
       return { mission, missionChat: own };
     }
     const covering = this.chats.chatOn(cover.id);
+    const keepsOwn =
+      covering === null ||
+      (own !== null &&
+        new MissionChatState({ chat: missionChatSchema.parse(own) }).open);
     return {
       mission: { ...mission, coveredBy: cover },
-      missionChat:
-        own ?? (covering === null ? null : { ...covering, coveredBy: cover }),
+      missionChat: keepsOwn ? own : { ...covering, coveredBy: cover },
     };
   }
 

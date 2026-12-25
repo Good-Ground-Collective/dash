@@ -121,7 +121,7 @@
             initiative={data.mission?.coveredBy
               ? data.coveringInitiative
               : initiative}
-            epic={data.detail.status === 'loaded'
+            epic={data.mission?.coveredBy && data.detail.status === 'loaded'
               ? data.detail.objective
               : null}
             stopMessage={form?.missionStop?.message ?? null}
