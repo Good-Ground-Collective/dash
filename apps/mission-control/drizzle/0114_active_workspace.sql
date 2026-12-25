@@ -5,7 +5,7 @@ ALTER TABLE "service_profile" ADD COLUMN "workspace_id" uuid;--> statement-break
 ALTER TABLE "device_code" ADD CONSTRAINT "device_code_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_active_workspace_id_workspace_id_fk" FOREIGN KEY ("active_workspace_id") REFERENCES "public"."workspace"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "device_token" ADD CONSTRAINT "device_token_active_workspace_id_workspace_id_fk" FOREIGN KEY ("active_workspace_id") REFERENCES "public"."workspace"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "service_profile" ADD CONSTRAINT "service_profile_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "service_profile" ADD CONSTRAINT "service_profile_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 UPDATE "session" SET "active_workspace_id" = (
 	SELECT "workspace_id" FROM "workspace_member"
 	WHERE "workspace_member"."user_id" = "session"."user_id"

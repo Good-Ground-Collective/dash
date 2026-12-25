@@ -12,7 +12,7 @@ import {
 
 const workspacesModulePropsSchema = z.object({
   workspaces: z.custom<WorkspaceRepository>(),
-  identity: z.custom<Pick<Identity, 'session' | 'useWorkspace'>>(),
+  identity: z.custom<Pick<Identity, 'session' | 'switchWorkspace'>>(),
 });
 
 /** The workspaces people work in, and who is in each. People list theirs and switch between them. */
@@ -32,7 +32,7 @@ export class WorkspacesModule implements HttpModule {
   /** Wires the module from what the composition root already holds. Workspaces are stored in `database`. */
   static on(props: {
     database: Database;
-    auth: { identity: Pick<Identity, 'session' | 'useWorkspace'> };
+    auth: { identity: Pick<Identity, 'session' | 'switchWorkspace'> };
   }): WorkspacesModule {
     return new WorkspacesModule({
       workspaces: new DrizzleWorkspaceRepository({ database: props.database }),

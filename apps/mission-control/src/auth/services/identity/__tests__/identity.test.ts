@@ -1,16 +1,16 @@
 import type { VerifiedDevice } from '#src/auth/contracts/device-token.ts';
-import { memoryAdapter } from 'better-auth/adapters/memory';
-import { makeSignature } from 'better-auth/crypto';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 
-import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
 import {
-  BetterAuthIdentity,
-  type IdentitySettings,
-} from '#src/auth/services/identity/identity.ts';
+  IdentityFixture,
+  localSettings,
+  productionSettings,
+} from '#src/auth/__tests__/support/identity/identity-fixture.ts';
+import { ServiceAccountHarness } from '#src/auth/__tests__/support/service-account-harness.ts';
+import type { DeviceRegistry } from '#src/auth/services/device-registry/device-registry.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-const secret = 'test-secret-that-is-at-least-32-characters';
 const daySeconds = 60 * 60 * 24;
 
 const devicePersonId = '5f0c2b8e-6d1a-4c53-9a77-0b1f4e2d8a31';
@@ -27,67 +27,6 @@ class KnownDeviceRegistry implements KnownDevices {
 
   async switchWorkspace(): Promise<boolean> {
     return false;
-  }
-}
-
-const localSettings: IdentitySettings = {
-  secret,
-  baseUrl: 'http://localhost:3000',
-  webOrigin: 'http://localhost:5173',
-  trustedOrigins: ['http://localhost:5173'],
-  secureCookies: false,
-};
-
-const productionSettings: IdentitySettings = {
-  secret,
-  baseUrl: 'https://dash.doublel.studio/mc',
-  webOrigin: 'https://dash.doublel.studio',
-  trustedOrigins: ['https://dash.doublel.studio'],
-  secureCookies: true,
-};
-
-class IdentityFixture {
-  readonly identity: BetterAuthIdentity;
-
-  constructor(props: {
-    settings: IdentitySettings;
-    deviceRegistry?: KnownDevices;
-  }) {
-    this.identity = new BetterAuthIdentity({
-      ...props.settings,
-      deviceRegistry: props.deviceRegistry,
-      storage: memoryAdapter({
-        user: [],
-        session: [],
-        account: [],
-        verification: [],
-        passkey: [],
-        setupToken: [],
-        recoveryCode: [],
-        workspace: [],
-        workspaceMember: [],
-      }),
-    });
-  }
-
-  async signIn(
-    props: { image?: string; email?: string } = {},
-  ): Promise<{ cookie: string; expiresAt: Date }> {
-    const context = await this.identity.auth.$context;
-    const person = await context.internalAdapter.createUser(
-      {
-        name: 'Ada',
-        email: props.email ?? 'ada@example.com',
-        image: props.image ?? null,
-      },
-      { method: 'test' },
-    );
-    const session = await context.internalAdapter.createSession(person.id);
-    const signature = await makeSignature(session.token, secret);
-    return {
-      cookie: `${context.authCookies.sessionToken.name}=${session.token}.${signature}`,
-      expiresAt: session.expiresAt,
-    };
   }
 }
 
@@ -331,5 +270,38 @@ describe('BetterAuthIdentity device bearer precedence', () => {
       () =>
         new IdentityFixture({ settings: { ...localSettings, secret: 'x' } }),
     ).toThrow(ZodError);
+  });
+});
+
+describe('the active workspace of a web session', () => {
+  it('is read from the session row on every call, so a switch counts at once', async () => {
+    const harness = new ServiceAccountHarness();
+    const headers = new Headers({ cookie: await harness.signIn() });
+    const workspaceId = crypto.randomUUID();
+
+    await expect(
+      harness.auth.identity.session({ headers }),
+    ).resolves.toMatchObject({ workspaceId: foundingWorkspaceId });
+    await expect(
+      harness.auth.identity.switchWorkspace({ headers, workspaceId }),
+    ).resolves.toBe(true);
+
+    await expect(
+      harness.auth.identity.session({ headers }),
+    ).resolves.toMatchObject({ workspaceId });
+  });
+
+  it('can’t be switched without a session or with an unknown device token', async () => {
+    const harness = new ServiceAccountHarness();
+    const workspaceId = crypto.randomUUID();
+
+    for (const headers of [
+      new Headers(),
+      new Headers({ authorization: 'Bearer dash_device_unknown' }),
+    ]) {
+      await expect(
+        harness.auth.identity.switchWorkspace({ headers, workspaceId }),
+      ).resolves.toBe(false);
+    }
   });
 });

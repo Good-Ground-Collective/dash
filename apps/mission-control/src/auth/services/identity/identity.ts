@@ -116,7 +116,7 @@ export interface Identity {
   /** The principal behind the request: a `Bearer dash_device_…` header is read first and fails closed, so an unknown, revoked or unverifiable device token gives `null` without the cookie being read. Otherwise the session cookie's principal, or `null` without a valid session. Read-only: sessions slide through `/api/auth/get-session`, which can set the renewed cookie. */
   session(props: { headers: Headers }): Promise<PrincipalSession | null>;
   /** Makes `workspaceId` the active workspace of the caller `session` would find: the device token's for a device bearer, else the cookie session's. It doesn't check membership. `false` without such a caller. */
-  useWorkspace(props: {
+  switchWorkspace(props: {
     headers: Headers;
     workspaceId: string;
   }): Promise<boolean>;
@@ -252,7 +252,7 @@ export class BetterAuthIdentity implements Identity {
     });
   }
 
-  async useWorkspace(props: {
+  async switchWorkspace(props: {
     headers: Headers;
     workspaceId: string;
   }): Promise<boolean> {

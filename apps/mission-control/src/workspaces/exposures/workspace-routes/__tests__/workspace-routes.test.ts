@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { harnessWebOrigin } from '#src/auth/__tests__/support/service-account-harness.ts';
 import { MemberProbe } from '#src/workspaces/__tests__/support/member-probe.ts';
@@ -152,5 +152,24 @@ describe('POST /api/workspaces/active, refused', () => {
     await expect(ada.member()).resolves.toMatchObject({
       workspaceId: foundingWorkspaceId,
     });
+  });
+
+  it('answers 401 when the caller can’t be switched, recording no use of the workspace', async () => {
+    vi.spyOn(
+      served.accounts.auth.identity,
+      'switchWorkspace',
+    ).mockResolvedValue(false);
+
+    const refused = await Caller.browser(served.ada.cookie).switchTo(
+      served.other.id,
+    );
+
+    expect(refused.statusCode).toBe(401);
+    await expect(
+      served.accounts.workspaces.membership({
+        userId: served.ada.id,
+        workspaceId: served.other.id,
+      }),
+    ).resolves.toMatchObject({ lastUsedAt: null });
   });
 });

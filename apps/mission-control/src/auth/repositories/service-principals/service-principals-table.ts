@@ -35,7 +35,7 @@ export const serviceProfileTable = pgTable(
       .defaultNow(),
     workspaceId: uuid('workspace_id')
       .notNull()
-      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
+      .references(() => workspaceTable.id, { onDelete: 'restrict' }),
   },
   (table) => [
     index('service_profile_owner_user_id_idx').on(table.ownerUserId),

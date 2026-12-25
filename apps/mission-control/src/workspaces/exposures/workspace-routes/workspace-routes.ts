@@ -19,23 +19,26 @@ import {
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const workspaceRoutesPropsSchema = z.object({
-  identity: z.custom<Pick<Identity, 'session' | 'useWorkspace'>>(),
+  identity: z.custom<Pick<Identity, 'session' | 'switchWorkspace'>>(),
   workspaces:
-    z.custom<Pick<WorkspaceRepository, 'listForPerson' | 'markUsed'>>(),
+    z.custom<
+      Pick<WorkspaceRepository, 'listForPerson' | 'membership' | 'markUsed'>
+    >(),
 });
 
 /**
  * `GET /api/workspaces/mine` returns the signed-in person's workspaces and the one they are acting in,
  * which is `null` when they aren't in it. `POST /api/workspaces/active` switches their web session, or
- * their phone's device token, to another of their workspaces and records it as the last one used.
+ * their phone's device token, to another of their workspaces and, once switched, records it as the
+ * last one used.
  * Both answer 401 without a signed-in person, and a switch to a workspace they aren't in answers
  * 404, whether or not it exists.
  */
 export class WorkspaceRoutes {
-  private readonly identity: Pick<Identity, 'session' | 'useWorkspace'>;
+  private readonly identity: Pick<Identity, 'session' | 'switchWorkspace'>;
   private readonly workspaces: Pick<
     WorkspaceRepository,
-    'listForPerson' | 'markUsed'
+    'listForPerson' | 'membership' | 'markUsed'
   >;
   private readonly person: SignedInPerson;
 
@@ -84,23 +87,28 @@ export class WorkspaceRoutes {
     workspaceId: string;
   }): Promise<void> {
     const workspaceId = z.uuid().safeParse(props.workspaceId);
-    const isMember =
-      workspaceId.success &&
-      (await this.workspaces.markUsed({
-        userId: props.userId,
-        workspaceId: workspaceId.data,
-      }));
-    if (!isMember) {
+    const membership = workspaceId.success
+      ? await this.workspaces.membership({
+          userId: props.userId,
+          workspaceId: workspaceId.data,
+        })
+      : null;
+    if (membership === null) {
       throw new WorkspaceNotFoundError();
     }
 
-    const switched = await this.identity.useWorkspace({
+    const switched = await this.identity.switchWorkspace({
       headers: this.person.headersOf(props.request),
-      workspaceId: workspaceId.data,
+      workspaceId: membership.workspaceId,
     });
     if (!switched) {
       throw new WorkspaceSignInRequiredError();
     }
+
+    await this.workspaces.markUsed({
+      userId: props.userId,
+      workspaceId: membership.workspaceId,
+    });
   }
 
   private async signedIn(request: FastifyRequest): Promise<PrincipalSession> {

@@ -47,6 +47,24 @@ describe('a service account’s workspace', () => {
     });
     expect(harness.repository.principals.size).toBe(0);
   });
+
+  it('can’t be had by a person who has left the workspace their session names', async () => {
+    const harness = new ServiceAccountHarness();
+    const cookie = await harness.signIn();
+    harness.tables.workspaceMember.splice(0);
+
+    const response = await harness.post({
+      path: '/service-accounts/create',
+      cookie,
+      body: studioBench,
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'NO_ACTIVE_WORKSPACE',
+    });
+    expect(harness.repository.principals.size).toBe(0);
+  });
 });
 
 describe('a paired bench’s workspace', () => {
@@ -76,6 +94,24 @@ describe('a paired bench’s workspace', () => {
     const harness = new ServiceAccountHarness();
     const cookie = await harness.signIn({ inNoWorkspace: true });
     const { userCode } = await harness.requestBenchCode();
+
+    const response = await harness.post({
+      path: '/bench-pairing/approve',
+      cookie,
+      body: { userCode, benchId: 'mac-studio' },
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'NO_ACTIVE_WORKSPACE',
+    });
+  });
+
+  it('can’t be approved by a person who has left the workspace their session names', async () => {
+    const harness = new ServiceAccountHarness();
+    const cookie = await harness.signIn();
+    const { userCode } = await harness.requestBenchCode();
+    harness.tables.workspaceMember.splice(0);
 
     const response = await harness.post({
       path: '/bench-pairing/approve',
