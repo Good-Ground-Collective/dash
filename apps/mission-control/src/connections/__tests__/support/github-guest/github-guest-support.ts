@@ -71,8 +71,11 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
   async list(props: { workspaceId: string }): Promise<StoredGithubGuest[]> {
     return [...this.rows.values()]
       .filter((row) => row.workspaceId === props.workspaceId)
-      .sort((left, right) =>
-        left.organization.localeCompare(right.organization),
+      .sort(
+        (left, right) =>
+          left.organization.localeCompare(right.organization) ||
+          left.connectedAt.localeCompare(right.connectedAt) ||
+          left.connectionId.localeCompare(right.connectionId),
       );
   }
 

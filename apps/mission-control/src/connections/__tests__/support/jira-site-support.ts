@@ -29,7 +29,6 @@ export const fakeJiraAccount: InspectedSiteAccount = {
 
 interface RowHolder {
   workspaceId: string;
-  connectedBy: string;
 }
 
 /** Sites in memory, with the same rules as the database: one row for each workspace, person, site and email, and a workspace removes only its own. */
@@ -60,6 +59,7 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
     const now = new Date().toISOString();
     const stored: StoredJiraSite = {
       connectionId: props.connectionId,
+      connectedBy: props.connectedBy,
       site: props.site,
       email: props.email,
       accountName: props.accountName,
@@ -71,7 +71,6 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
     this.rows.set(props.connectionId, {
       ...stored,
       workspaceId: props.workspaceId,
-      connectedBy: props.connectedBy,
     });
     return stored;
   }
@@ -82,7 +81,9 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
       .sort(
         (left, right) =>
           left.site.localeCompare(right.site) ||
-          left.email.localeCompare(right.email),
+          left.email.localeCompare(right.email) ||
+          left.connectedAt.localeCompare(right.connectedAt) ||
+          left.connectionId.localeCompare(right.connectionId),
       );
   }
 

@@ -181,6 +181,7 @@ export class ServedFieldMapping {
           ? [
               {
                 connectionId: jiraSiteId,
+                connectedBy: adaId,
                 site: credentials.site,
                 accountName: 'Ada',
                 lastFour: 'oken',

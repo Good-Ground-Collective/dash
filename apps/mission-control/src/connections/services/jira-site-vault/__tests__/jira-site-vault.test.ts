@@ -55,6 +55,7 @@ describe('SealedJiraSiteVault', () => {
     expect(await vault.list({ workspaceId: foundingWorkspaceId })).toEqual([
       {
         connectionId: held.connectionId,
+        connectedBy: ada,
         site: fakeJiraSite,
         accountName: 'Dev Example',
         lastFour: 'abcd',

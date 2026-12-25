@@ -14,7 +14,7 @@ const jiraFieldMappingSourcePropsSchema = z.object({
   vault: z.custom<Pick<JiraSiteVault, 'list' | 'open'>>(),
 });
 
-/** The fields of one space on a Jira site of the workspace. */
+/** The fields of one space on a Jira site the person added in the workspace. Saved mappings are per person, so another member’s site can’t be mapped and its token isn’t used. */
 export class JiraFieldMappingSource implements FieldMappingSource {
   private readonly reader: SiteFieldReader;
   private readonly vault: Pick<JiraSiteVault, 'list' | 'open'>;
@@ -28,11 +28,16 @@ export class JiraFieldMappingSource implements FieldMappingSource {
   async fieldsOf(
     scope: FieldMappingScope,
   ): Promise<readonly MappableField[] | null> {
-    const { connectionId } = scope;
+    const { connectionId, userId } = scope;
     const sites = await this.vault.list(scope);
-    if (!sites.some((site) => site.connectionId === connectionId)) {
+    const added = sites.some(
+      (site) =>
+        site.connectionId === connectionId && site.connectedBy === userId,
+    );
+    if (!added) {
       return null;
     }
+
     const credentials = await this.vault.open({ connectionId });
     if (credentials === null) {
       throw new ObjectiveJiraCredentialsUnreadableError({ connectionId });

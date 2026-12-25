@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { CredentialDates } from '#src/connections/__tests__/support/workspaces/credential-dates.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { DrizzleJiraSiteRepository } from '#src/connections/repositories/jira-sites/jira-site-repository.ts';
 import { connectionJiraCredentialTable } from '#src/connections/repositories/jira-sites/jira-sites-table.ts';
@@ -52,6 +53,19 @@ class Stored {
       ...props,
     });
   }
+
+  static async addedOn(dates: Record<string, string>) {
+    await CredentialDates.set({
+      database: GithubRecordsDatabase.required(store).database,
+      table: connectionJiraCredentialTable,
+      dates,
+    });
+  }
+
+  static async listedIds(workspaceId: string = foundingWorkspaceId) {
+    const listed = await Stored.sites().list({ workspaceId });
+    return listed.map((stored) => stored.connectionId);
+  }
 }
 
 beforeAll(async () => {
@@ -89,6 +103,7 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
 
     expect(saved).toEqual({
       connectionId: firstId,
+      connectedBy: adaId,
       site: 'example-synthetic.atlassian.net',
       email: 'dev@example.com',
       accountName: 'Dev Example',
@@ -142,27 +157,22 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(theirs).not.toBeNull();
-      expect(
-        (await Stored.sites().list({ workspaceId: foundingWorkspaceId })).map(
-          ({ connectionId }) => connectionId,
-        ),
-      ).toEqual([firstId]);
-      expect(
-        (await Stored.sites().list({ workspaceId: otherWorkspaceId })).map(
-          ({ connectionId }) => connectionId,
-        ),
-      ).toEqual([secondId]);
+      expect(await Stored.listedIds()).toEqual([firstId]);
+      expect(await Stored.listedIds(otherWorkspaceId)).toEqual([secondId]);
     });
 
     it('stores the same site and email for each of two people in a workspace', async () => {
+      await Stored.save({ connectionId: secondId, connectedBy: graceId });
       await Stored.save();
 
-      expect(
-        await Stored.save({ connectionId: secondId, connectedBy: graceId }),
-      ).not.toBeNull();
-      expect(
-        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(2);
+      await Stored.addedOn({
+        [secondId]: '2026-11-01',
+        [firstId]: '2026-11-02',
+      });
+      expect(await Stored.listedIds()).toEqual([secondId, firstId]);
+
+      await Stored.addedOn({ [firstId]: '2026-11-01' });
+      expect(await Stored.listedIds()).toEqual([firstId, secondId]);
     });
 
     it('stores a site for each of two people saving it at once', async () => {
@@ -172,9 +182,7 @@ describe.skipIf(databaseUrl === null)(
       ]);
 
       expect(results.filter((saved) => saved !== null)).toHaveLength(2);
-      expect(
-        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(2);
+      expect(await Stored.listedIds()).toHaveLength(2);
     });
 
     it('answers a duplicate to one of two saves of a site by one person at once, without throwing', async () => {
@@ -184,9 +192,7 @@ describe.skipIf(databaseUrl === null)(
       ]);
 
       expect(results.filter((saved) => saved !== null)).toHaveLength(1);
-      expect(
-        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(1);
+      expect(await Stored.listedIds()).toHaveLength(1);
     });
   },
 );
@@ -200,9 +206,7 @@ describe.skipIf(databaseUrl === null)(
       expect(
         await Stored.sites().list({ workspaceId: otherWorkspaceId }),
       ).toEqual([]);
-      expect(
-        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(1);
+      expect(await Stored.listedIds()).toHaveLength(1);
       expect(
         (await Stored.sites().find({ connectionId: firstId }))?.sealedToken,
       ).toBe('v1.first');

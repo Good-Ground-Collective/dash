@@ -10,6 +10,7 @@ import {
 } from 'vitest';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { CredentialDates } from '#src/connections/__tests__/support/workspaces/credential-dates.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { DrizzleGithubGuestRepository } from '#src/connections/repositories/github-guests/github-guest-repository.ts';
 import { connectionGithubGuestCredentialTable } from '#src/connections/repositories/github-guests/github-guests-table.ts';
@@ -52,6 +53,19 @@ class Stored {
       expiresAt: new Date('2026-12-31T00:00:00Z'),
       ...props,
     });
+  }
+
+  static async addedOn(dates: Record<string, string>) {
+    await CredentialDates.set({
+      database: GithubRecordsDatabase.required(store).database,
+      table: connectionGithubGuestCredentialTable,
+      dates,
+    });
+  }
+
+  static async listedIds(workspaceId: string = foundingWorkspaceId) {
+    const listed = await Stored.guests().list({ workspaceId });
+    return listed.map((stored) => stored.connectionId);
   }
 }
 
@@ -149,27 +163,22 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(theirs).not.toBeNull();
-      expect(
-        (await Stored.guests().list({ workspaceId: foundingWorkspaceId })).map(
-          ({ connectionId }) => connectionId,
-        ),
-      ).toEqual([firstId]);
-      expect(
-        (await Stored.guests().list({ workspaceId: otherWorkspaceId })).map(
-          ({ connectionId }) => connectionId,
-        ),
-      ).toEqual([secondId]);
+      expect(await Stored.listedIds()).toEqual([firstId]);
+      expect(await Stored.listedIds(otherWorkspaceId)).toEqual([secondId]);
     });
 
     it('stores the same organization for each of two people in a workspace', async () => {
+      await Stored.save({ connectionId: secondId, connectedBy: graceId });
       await Stored.save();
 
-      expect(
-        await Stored.save({ connectionId: secondId, connectedBy: graceId }),
-      ).not.toBeNull();
-      expect(
-        await Stored.guests().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(2);
+      await Stored.addedOn({
+        [secondId]: '2026-11-01',
+        [firstId]: '2026-11-02',
+      });
+      expect(await Stored.listedIds()).toEqual([secondId, firstId]);
+
+      await Stored.addedOn({ [firstId]: '2026-11-01' });
+      expect(await Stored.listedIds()).toEqual([firstId, secondId]);
     });
   },
 );
@@ -184,9 +193,7 @@ describe.skipIf(databaseUrl === null)(
       ]);
 
       expect(results.filter((saved) => saved !== null)).toHaveLength(2);
-      expect(
-        await Stored.guests().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(2);
+      expect(await Stored.listedIds()).toHaveLength(2);
     });
 
     it('answers a duplicate to one of two saves of an organization by one person at once, without throwing', async () => {
@@ -196,9 +203,7 @@ describe.skipIf(databaseUrl === null)(
       ]);
 
       expect(results.filter((saved) => saved !== null)).toHaveLength(1);
-      expect(
-        await Stored.guests().list({ workspaceId: foundingWorkspaceId }),
-      ).toHaveLength(1);
+      expect(await Stored.listedIds()).toHaveLength(1);
     });
   },
 );

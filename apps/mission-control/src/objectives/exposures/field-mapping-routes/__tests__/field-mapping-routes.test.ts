@@ -89,7 +89,7 @@ describe('GET /objectives/field-mapping/fields', () => {
 });
 
 describe('GET /objectives/field-mapping/fields for a workspace member', () => {
-  it('lists a Jira space’s fields for a member who did not connect the site', async () => {
+  it('answers 404 for a Jira site another member added, without asking Atlassian', async () => {
     const harness = await served.served();
     harness.join({ userId: linusId });
 
@@ -98,8 +98,11 @@ describe('GET /objectives/field-mapping/fields for a workspace member', () => {
       query: { connectionId: jiraSiteId, scopeNodeId: 'NBND' },
     });
 
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ fields: [dueDate] });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      code: 'FIELD_MAPPING_CONNECTION_NOT_FOUND',
+    });
+    expect(served.siteQueries).toEqual([]);
   });
 });
 

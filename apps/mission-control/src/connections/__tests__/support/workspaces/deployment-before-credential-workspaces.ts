@@ -20,8 +20,8 @@ export interface OldGuestConnection {
 export class DeploymentBeforeCredentialWorkspaces {
   readonly database: PostgresDatabase;
 
-  private constructor(database: PostgresDatabase) {
-    this.database = database;
+  private constructor(props: { database: PostgresDatabase }) {
+    this.database = props.database;
   }
 
   async addGuestToken(
@@ -108,12 +108,12 @@ export class DeploymentBeforeCredentialWorkspaces {
     name: string;
     workspaces: readonly string[];
   }): Promise<DeploymentBeforeCredentialWorkspaces> {
-    const deployment = new DeploymentBeforeCredentialWorkspaces(
-      await DatabaseBeforeMigration.create({
+    const deployment = new DeploymentBeforeCredentialWorkspaces({
+      database: await DatabaseBeforeMigration.create({
         ...props,
         migration: 'workspace_credentials',
       }),
-    );
+    });
     await deployment.run(
       `insert into "user" (id, name, email, kind) values ('${person}', 'Ada', 'ada@example.com', 'user')`,
     );

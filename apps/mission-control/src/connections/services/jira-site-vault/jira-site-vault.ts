@@ -8,6 +8,7 @@ import type { TokenCipher } from '#src/connections/services/token-cipher/token-c
 /** What the vault may say about a stored site without opening its token. */
 export interface HeldJiraSite {
   connectionId: string;
+  connectedBy: string;
   site: string;
   accountName: string;
   lastFour: string;
@@ -119,6 +120,7 @@ export class SealedJiraSiteVault implements JiraSiteVault {
   private static held(stored: StoredJiraSite): HeldJiraSite {
     return {
       connectionId: stored.connectionId,
+      connectedBy: stored.connectedBy,
       site: stored.site,
       accountName: stored.accountName,
       lastFour: stored.lastFour,

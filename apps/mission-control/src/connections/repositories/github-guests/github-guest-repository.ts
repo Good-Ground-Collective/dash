@@ -93,7 +93,11 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
           eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
-      .orderBy(asc(connectionGithubGuestCredentialTable.organization));
+      .orderBy(
+        asc(connectionGithubGuestCredentialTable.organization),
+        asc(connectionGithubGuestCredentialTable.createdAt),
+        asc(connectionGithubGuestCredentialTable.connectionId),
+      );
     return rows.map((row) => GithubGuestRows.stored(row));
   }
 

@@ -20,6 +20,7 @@ const duplicateSiteViolationSchema = z.object({
 /** A Jira site as stored. `sealedToken` opens only with the Jira token secret. */
 export interface StoredJiraSite {
   connectionId: string;
+  connectedBy: string;
   site: string;
   email: string;
   accountName: string;
@@ -42,7 +43,7 @@ export interface JiraSiteRepository {
     sealedToken: string;
     lastFour: string;
   }): Promise<StoredJiraSite | null>;
-  /** The workspace's sites, by site address. */
+  /** The workspace's sites, by site address and email, and the oldest first when several people hold the same one. */
   list(props: { workspaceId: string }): Promise<StoredJiraSite[]>;
   find(props: { connectionId: string }): Promise<StoredJiraSite | null>;
   /** Deletes the workspace's connection, and with it the credential and anything read through it. False when the workspace has no such site. */
@@ -89,6 +90,8 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
       .orderBy(
         asc(connectionJiraCredentialTable.site),
         asc(connectionJiraCredentialTable.email),
+        asc(connectionJiraCredentialTable.createdAt),
+        asc(connectionJiraCredentialTable.connectionId),
       );
     return rows.map((row) => JiraSiteRows.stored(row));
   }
@@ -184,6 +187,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
     return this.database.orm
       .select({
         connectionId: connectionTable.id,
+        connectedBy: connectionJiraCredentialTable.connectedBy,
         accountName: connectionTable.accountLogin,
         connectedAt: connectionTable.createdAt,
         site: connectionJiraCredentialTable.site,
@@ -202,6 +206,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
 
 interface JiraSiteRow {
   connectionId: string;
+  connectedBy: string;
   accountName: string;
   connectedAt: Date;
   site: string;
@@ -215,6 +220,7 @@ class JiraSiteRows {
   static stored(row: JiraSiteRow): StoredJiraSite {
     return {
       connectionId: row.connectionId,
+      connectedBy: row.connectedBy,
       site: row.site,
       email: row.email,
       accountName: row.accountName,
