@@ -119,6 +119,6 @@ export class WebhookMentionDeliveries implements MentionDeliveries {
       provider: delivery.provider,
       installationIds: [installationId],
     });
-    return ids.get(installationId) ?? null;
+    return ids.get(installationId)?.connectionId ?? null;
   }
 }

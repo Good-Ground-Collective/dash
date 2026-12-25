@@ -15,10 +15,11 @@ import {
 import {
   AccountLinkedElsewhereError,
   AccountNotLinkedError,
+  InstallationInOtherWorkspaceError,
   InstallationNotYoursError,
-  SignInRequiredError,
 } from '#src/connections/errors.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
+import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
 import type { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
 import { ConnectReturn } from '#src/connections/services/connect-return/connect-return.ts';
 import type {
@@ -28,12 +29,19 @@ import type {
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import {
+  WorkspacePermissionDeniedError,
+  WorkspaceSignInRequiredError,
+} from '#src/workspaces/errors.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /**
  * A provider's connect flow under `/integrations/<provider>`:
- * - `GET /connect`: the install and authorize URLs for the web's “Connect” button, the linked account and the owned connections. Needs a session.
+ * - `GET /connect`: the install and authorize URLs for the web's “Connect” button, the linked account and the active workspace's owned connections. Needs `connections:manage`.
  * - `GET /setup`: the provider's install callback (`installation_id`, and `setup_action` of install, update or request). The provider doesn't say which account a request was for, so one is recorded only when the state names the account, as an install link Dash made for an organisation does. A request from the provider's own picker isn't recorded; the account shows up once an owner installs. A request whose state has expired isn't recorded either, and the person hears so.
  * - `GET /callback`: the OAuth callback, which links the account and finishes an install that was waiting for it.
+ *
+ * The flow belongs to the workspace it was started in: its state names it, and both callbacks record there whichever workspace the session has since switched to, once the person still holds `connections:manage` in it. An install that reaches `/setup` with no state, as from the provider's own picker or settings page, goes to the active workspace; one with a state that can't be read is not recorded.
  *
  * Both callbacks end with a redirect to the web app's `returnTo` path, carrying `connect=<outcome>` and, on failure, `reason`.
  */
@@ -41,6 +49,8 @@ export class ConnectRoutes {
   private readonly connections: OwnedConnections;
   private readonly flow: ConnectFlow;
   private readonly person: SignedInPerson;
+  private readonly access: ConnectionAccess;
+  private readonly authorization: WorkspaceAuthorization;
   private readonly state: ConnectState;
   private readonly paths: ConnectPaths;
   private readonly back: ConnectReturn;
@@ -51,6 +61,8 @@ export class ConnectRoutes {
     connections: OwnedConnections;
     flow: ConnectFlow;
     identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
+    authorization: WorkspaceAuthorization;
     state: ConnectState;
     paths: ConnectPaths;
     webOrigin: string;
@@ -60,6 +72,8 @@ export class ConnectRoutes {
     this.connections = props.connections;
     this.flow = props.flow;
     this.person = new SignedInPerson({ identity: props.identity });
+    this.access = props.access;
+    this.authorization = props.authorization;
     this.state = props.state;
     this.paths = props.paths;
     this.back = new ConnectReturn({
@@ -81,12 +95,14 @@ export class ConnectRoutes {
         },
       },
       async (request) => {
-        const userId = await this.person.of(request);
-        if (userId === null) {
-          throw new SignInRequiredError();
-        }
+        const { userId, workspaceId } = await this.access.manager(request);
         const returnTo = request.query.returnTo ?? this.paths.defaultReturnTo;
-        const base = { userId, provider: this.connections.provider, returnTo };
+        const base = {
+          userId,
+          workspaceId,
+          provider: this.connections.provider,
+          returnTo,
+        };
         return {
           installUrl: this.flow.installUrl({ state: this.state.issue(base) }),
           authorizeUrl: this.flow.authorizeUrl({
@@ -94,7 +110,7 @@ export class ConnectRoutes {
             redirectUrl: this.paths.callbackUrl,
           }),
           account: await this.connections.linkedAccount({ userId }),
-          connections: await this.connections.list(),
+          connections: await this.connections.list({ workspaceId }),
         };
       },
     );
@@ -127,10 +143,25 @@ export class ConnectRoutes {
       userId,
       provider: this.connections.provider,
     });
+    if (query.state !== undefined && state === null) {
+      return this.unreadable({ reply, query });
+    }
     const returnTo = state?.returnTo ?? this.paths.defaultReturnTo;
+    const workspaceId = await this.managedWorkspace({
+      request,
+      workspaceId: state?.workspaceId,
+    });
+    if (workspaceId === null) {
+      return this.finish({
+        reply,
+        returnTo,
+        outcome: 'error',
+        reason: 'not-allowed',
+      });
+    }
 
     if (query.setupAction === 'request') {
-      return query.state === undefined
+      return state === null
         ? this.finish({ reply, outcome: 'requested' })
         : this.request({ reply, userId, state });
     }
@@ -146,39 +177,70 @@ export class ConnectRoutes {
       request,
       reply,
       userId,
+      workspaceId,
       returnTo,
       installationId: query.installationId,
     });
   }
 
+  /** A state that expired or is invalid names no workspace Dash can trust, and a connection can't be moved between workspaces, so nothing is recorded. */
+  private unreadable(props: {
+    reply: FastifyReply;
+    query: z.output<typeof setupQuerySchema>;
+  }): FastifyReply {
+    const { reply, query } = props;
+    const reason =
+      query.setupAction === 'request'
+        ? 'request-unrecorded'
+        : query.installationId === undefined
+          ? 'provider'
+          : 'state';
+    return this.finish({ reply, outcome: 'error', reason });
+  }
+
   /**
-   * The provider has already sent the request to the organisation's owners. One with no state at
-   * all, as from the provider's own picker, is handled before this. With a state that expired or
-   * is invalid, Dash can't tell which account it was for, so the person hears it wasn't recorded.
+   * The provider has already sent the request to the organisation's owners. Dash records it in
+   * the state's workspace when the state names the account.
    */
   private async request(props: {
     reply: FastifyReply;
     userId: string;
-    state: ConnectStatePayload | null;
+    state: ConnectStatePayload;
   }): Promise<FastifyReply> {
     const { reply, userId, state } = props;
-    if (state === null) {
-      return this.finish({
-        reply,
-        outcome: 'error',
-        reason: 'request-unrecorded',
-      });
-    }
-
-    const { returnTo, targetAccountId } = state;
+    const { workspaceId, returnTo, targetAccountId } = state;
     if (targetAccountId !== undefined) {
       await this.requests.record({
+        workspaceId,
         userId,
         provider: this.connections.provider,
         accountExternalId: targetAccountId,
       });
     }
     return this.finish({ reply, returnTo, outcome: 'requested' });
+  }
+
+  /** The workspace the person may add a connection to: `workspaceId`, else their active one. Null when they have none there or their role doesn't allow it. */
+  private async managedWorkspace(props: {
+    request: FastifyRequest;
+    workspaceId: string | undefined;
+  }): Promise<string | null> {
+    try {
+      const manager = await this.authorization.require({
+        request: props.request,
+        permission: 'connections:manage',
+        workspaceId: props.workspaceId,
+      });
+      return manager.workspaceId;
+    } catch (error) {
+      if (
+        error instanceof WorkspacePermissionDeniedError ||
+        error instanceof WorkspaceSignInRequiredError
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async callback(props: {
@@ -202,6 +264,18 @@ export class ConnectRoutes {
       return this.finish({ reply, outcome: 'error', reason: 'state' });
     }
     const { returnTo } = state;
+    const workspaceId = await this.managedWorkspace({
+      request,
+      workspaceId: state.workspaceId,
+    });
+    if (workspaceId === null) {
+      return this.finish({
+        reply,
+        returnTo,
+        outcome: 'error',
+        reason: 'not-allowed',
+      });
+    }
     if (query.error !== undefined || query.code === undefined) {
       return this.finish({
         reply,
@@ -223,7 +297,14 @@ export class ConnectRoutes {
 
     const installationId = state.installationId ?? query.installationId;
     if (installationId !== undefined) {
-      return this.install({ request, reply, userId, returnTo, installationId });
+      return this.install({
+        request,
+        reply,
+        userId,
+        workspaceId,
+        returnTo,
+        installationId,
+      });
     }
     await this.announce({ request, userId });
     return this.finish({ reply, returnTo, outcome: 'linked' });
@@ -233,16 +314,23 @@ export class ConnectRoutes {
     request: FastifyRequest;
     reply: FastifyReply;
     userId: string;
+    workspaceId: string;
     returnTo: string;
     installationId: string;
   }): Promise<FastifyReply> {
-    const { request, reply, userId, returnTo, installationId } = props;
+    const { request, reply, userId, workspaceId, returnTo, installationId } =
+      props;
     try {
-      await this.connections.recordInstallation({ userId, installationId });
+      await this.connections.recordInstallation({
+        userId,
+        workspaceId,
+        installationId,
+      });
     } catch (error) {
       if (error instanceof AccountNotLinkedError) {
         const state = this.state.issue({
           userId,
+          workspaceId,
           provider: this.connections.provider,
           returnTo,
           installationId,
@@ -299,7 +387,9 @@ export class ConnectRoutes {
         ? 'not-yours'
         : error instanceof AccountLinkedElsewhereError
           ? 'linked-elsewhere'
-          : null;
+          : error instanceof InstallationInOtherWorkspaceError
+            ? 'other-workspace'
+            : null;
     if (reason !== null) {
       return this.finish({ reply, returnTo, outcome: 'error', reason });
     }

@@ -32,6 +32,7 @@ export interface JiraSiteRepository {
   save(props: {
     connectionId: string;
     connectedBy: string;
+    workspaceId: string;
     site: string;
     email: string;
     accountId: string;
@@ -60,6 +61,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
   async save(props: {
     connectionId: string;
     connectedBy: string;
+    workspaceId: string;
     site: string;
     email: string;
     accountId: string;
@@ -116,6 +118,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
   private async insertUnlessDuplicate(props: {
     connectionId: string;
     connectedBy: string;
+    workspaceId: string;
     site: string;
     email: string;
     accountId: string;
@@ -143,6 +146,7 @@ export class DrizzleJiraSiteRepository implements JiraSiteRepository {
 
         await transaction.insert(connectionTable).values({
           id: props.connectionId,
+          workspaceId: props.workspaceId,
           provider,
           kind: 'guest',
           accountExternalId: props.accountId,

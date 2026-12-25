@@ -19,6 +19,7 @@ import {
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -39,6 +40,7 @@ class Stored {
     return Stored.guests().save({
       connectionId: firstId,
       connectedBy: adaId,
+      workspaceId: foundingWorkspaceId,
       organization: 'acme-widgets',
       organizationId: '4242',
       organizationUrl: 'https://github.com/acme-widgets',

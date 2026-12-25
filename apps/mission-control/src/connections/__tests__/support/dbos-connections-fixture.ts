@@ -20,6 +20,7 @@ import type {
 import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 class RecordingReconcile implements GithubReconcile {
   readonly synced: string[] = [];
@@ -141,6 +142,7 @@ export class DbosConnectionsFixture {
     const installationId = String(this.lastInstallationId);
     const { id } = await this.harness.connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: {
         ...acmeInstallation,
@@ -153,7 +155,10 @@ export class DbosConnectionsFixture {
 
   async connection(installationId: string) {
     return (
-      await this.harness.connections.listOwned({ provider: 'github' })
+      await this.harness.connections.listOwned({
+      provider: 'github',
+      workspaceId: foundingWorkspaceId,
+    })
     ).find((connection) => connection.installationId === installationId);
   }
 

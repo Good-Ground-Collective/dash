@@ -44,6 +44,7 @@ export interface GithubGuests {
    */
   add(props: {
     userId: string;
+    workspaceId: string;
     organization: string;
     token: string;
   }): Promise<GithubGuestAdded>;
@@ -77,6 +78,7 @@ export class VaultedGithubGuests implements GithubGuests {
 
   async add(props: {
     userId: string;
+    workspaceId: string;
     organization: string;
     token: string;
   }): Promise<GithubGuestAdded> {
@@ -86,6 +88,7 @@ export class VaultedGithubGuests implements GithubGuests {
 
     const held = await this.vault.hold({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       organization: inspected.organization,
       viewerLogin: inspected.viewerLogin,
       token: props.token,

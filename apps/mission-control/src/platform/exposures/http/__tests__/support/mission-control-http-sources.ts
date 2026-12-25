@@ -14,6 +14,7 @@ import { AppConfig } from '#src/platform/definitions/config/app-config.ts';
 import { StoredSessionQuestions } from '#src/questions/services/session-questions/stored-session-questions.ts';
 import { inventoryEnvironment } from '#src/platform/exposures/http/__tests__/support/inventory-environment.ts';
 import { UnconnectedDatabase } from '#src/platform/exposures/http/__tests__/support/unconnected-database.ts';
+import { WorkspacesModule } from '#src/workspaces/module.ts';
 import { DrizzleOwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 
 /** The database, configuration, authentication and stores the HTTP modules of `MissionControlHttpModules` are built on, over an unconnected database and Better Auth with its memory adapter. */
@@ -27,6 +28,10 @@ export class MissionControlHttpSources {
     database: this.database,
   });
   readonly auth = new ServiceAccountHarness().auth;
+  readonly workspaces = WorkspacesModule.on({
+    database: this.database,
+    auth: this.auth,
+  });
   readonly integrations = new IntegrationsModule({
     githubApp: this.config.githubApp,
   });

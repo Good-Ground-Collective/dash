@@ -41,7 +41,7 @@ export class RecordedGithubSyncRequests implements GithubSyncRequests {
       provider: 'github',
       installationIds: [props.installationId],
     });
-    const connectionId = ids.get(props.installationId);
+    const connectionId = ids.get(props.installationId)?.connectionId;
     if (connectionId === undefined) {
       return null;
     }

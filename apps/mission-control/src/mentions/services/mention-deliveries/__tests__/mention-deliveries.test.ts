@@ -15,6 +15,7 @@ import { RecordingMentionAttention } from '#src/mentions/__tests__/support/class
 import { StoringMentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
 import { WebhookMentionDeliveries } from '#src/mentions/services/mention-deliveries/mention-deliveries.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const installationConnection = '00000000-0000-4000-8000-0000000000c9';
 const grace = {
@@ -71,7 +72,15 @@ class Fixture {
       mentions: this.mentions,
       connections: {
         connectionIdsFor: async () =>
-          new Map([['777', installationConnection]]),
+          new Map([
+            [
+              '777',
+              {
+                connectionId: installationConnection,
+                workspaceId: foundingWorkspaceId,
+              },
+            ],
+          ]),
       },
       collection: new StoringMentionCollection({
         filter: new RuledMentionNoiseFilter(),

@@ -7,6 +7,7 @@ import {
 } from '#src/connections/__tests__/support/github-guest/github-guest-support.ts';
 import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const secret = 'github-guest-secret-that-is-at-least-32-characters';
 const ada = '00000000-0000-4000-8000-00000000000a';
@@ -29,6 +30,7 @@ class Held {
   ) {
     const held = await vault.hold({
       userId,
+      workspaceId: foundingWorkspaceId,
       organization: fakeGuestInspection.organization,
       viewerLogin: fakeGuestInspection.viewerLogin,
       token,
@@ -84,6 +86,7 @@ describe('SealedGithubGuestVault', () => {
     expect(
       await vault.hold({
         userId: ada,
+        workspaceId: foundingWorkspaceId,
         organization: fakeGuestInspection.organization,
         viewerLogin: 'ada-example',
         token: 'github_pat_another_synthetic',

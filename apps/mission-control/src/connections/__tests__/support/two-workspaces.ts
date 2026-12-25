@@ -1,0 +1,83 @@
+import {
+  adaId,
+  ConnectionsHarness,
+  graceId,
+  graceWorkspaceId,
+} from '#src/connections/__tests__/support/connections-harness.ts';
+import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
+import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+
+/** Harnesses where Ada owns the founding workspace and Grace another one. The test file stops them. */
+export class TwoWorkspaces {
+  readonly running: ConnectionsHarness[] = [];
+
+  async harness(): Promise<ConnectionsHarness> {
+    const harness = new ConnectionsHarness();
+    this.running.push(harness);
+    await harness.start();
+    return harness;
+  }
+
+  /** A harness where Ada has authorized the app. */
+  async linked(): Promise<ConnectionsHarness> {
+    const harness = await this.harness();
+    await harness.link({ userId: adaId });
+    return harness;
+  }
+
+  async stopAll(): Promise<void> {
+    await Promise.all(
+      this.running.splice(0).map(async (harness) => harness.stop()),
+    );
+  }
+
+  /** Records installation 42 in the workspace, as `connectedBy` made it. */
+  static async connectAcme(
+    harness: ConnectionsHarness,
+    props: { workspaceId: string; connectedBy: string },
+  ) {
+    return harness.connections.saveOwned({
+      provider: 'github',
+      installation: acmeInstallation,
+      ...props,
+    });
+  }
+
+  static async connectInGraces(harness: ConnectionsHarness) {
+    return TwoWorkspaces.connectAcme(harness, {
+      workspaceId: graceWorkspaceId,
+      connectedBy: graceId,
+    });
+  }
+
+  static async connectInAdas(harness: ConnectionsHarness) {
+    return TwoWorkspaces.connectAcme(harness, {
+      workspaceId: foundingWorkspaceId,
+      connectedBy: adaId,
+    });
+  }
+
+  /** The provider's return to `/setup` after installing 42, as `userId`, with their session in `workspaceId`. */
+  static async install(props: {
+    app: ZodFastifyInstance;
+    userId?: string;
+    workspaceId?: string;
+    state?: string;
+  }) {
+    const state = props.state === undefined ? '' : `&state=${props.state}`;
+    return props.app.inject({
+      url: `/integrations/github/setup?installation_id=42&setup_action=install${state}`,
+      headers: ConnectionsHarness.cookie(
+        props.userId ?? adaId,
+        props.workspaceId,
+      ),
+    });
+  }
+
+  /** Where a redirect sends the person, and what it tells them. */
+  static answer(location: string | undefined) {
+    const url = new URL(location ?? '');
+    return Object.fromEntries(url.searchParams);
+  }
+}

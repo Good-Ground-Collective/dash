@@ -33,9 +33,10 @@ export interface OpenedGithubGuest {
 
 /** Keeps each GitHub guest token sealed at rest, remembers whether it may post reviews, and opens it to read GitHub, to post a review and to tell a fine-grained token kept from before. */
 export interface GithubGuestVault {
-  /** Seals and stores the token as a new connection of `userId`. Null when that organization is already stored. */
+  /** Seals and stores the token as a new connection of `userId` in `workspaceId`. Null when that organization is already stored. */
   hold(props: {
     userId: string;
+    workspaceId: string;
     organization: { externalId: string; login: string; url: string };
     viewerLogin: string;
     token: string;
@@ -69,6 +70,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
 
   async hold(props: {
     userId: string;
+    workspaceId: string;
     organization: { externalId: string; login: string; url: string };
     viewerLogin: string;
     token: string;
@@ -78,6 +80,7 @@ export class SealedGithubGuestVault implements GithubGuestVault {
     const stored = await this.guests.save({
       connectionId,
       connectedBy: props.userId,
+      workspaceId: props.workspaceId,
       organization: props.organization.login,
       organizationId: props.organization.externalId,
       organizationUrl: props.organization.url,

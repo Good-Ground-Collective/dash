@@ -13,11 +13,17 @@ import {
 import { DrizzleInstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
 
-const ada = { userId: adaId, provider: 'github' };
+const ada = {
+  workspaceId: foundingWorkspaceId,
+  userId: adaId,
+  provider: 'github',
+};
 
 class Stored {
   static repository() {
@@ -106,6 +112,23 @@ describe.skipIf(databaseUrl === null)('DrizzleInstallRequestRepository', () => {
     ]);
   });
 
+  it('keeps another workspace’s requests apart, the same account’s included', async () => {
+    const other = { ...ada, workspaceId: crypto.randomUUID() };
+    await GithubRecordsDatabase.required(store)
+      .database.orm.insert(workspaceTable)
+      .values({ id: other.workspaceId, name: 'Other' });
+    await Stored.requestAt({
+      accountExternalId: '7',
+      at: '2026-11-25T12:00:00Z',
+    });
+    await Stored.repository().record({ ...other, accountExternalId: '7' });
+
+    await Stored.repository().clear({ ...other, accountExternalIds: ['7'] });
+
+    await expect(Stored.repository().list(other)).resolves.toEqual([]);
+    await expect(Stored.repository().list(ada)).resolves.toHaveLength(1);
+  });
+
   it('keeps another provider’s requests apart', async () => {
     await Stored.requestAt({
       accountExternalId: '7',
@@ -113,7 +136,7 @@ describe.skipIf(databaseUrl === null)('DrizzleInstallRequestRepository', () => {
     });
 
     await expect(
-      Stored.repository().list({ userId: adaId, provider: 'gitlab' }),
+      Stored.repository().list({ ...ada, provider: 'gitlab' }),
     ).resolves.toEqual([]);
   });
 });

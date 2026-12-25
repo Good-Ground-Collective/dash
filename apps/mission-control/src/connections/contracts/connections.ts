@@ -85,7 +85,15 @@ const installedStateSchema = z.object({
     .uuid()
     .nullable()
     .describe(
-      'The owned connection Dash recorded for it. Null when the app was installed without coming back through the setup URL.',
+      'The connection your active workspace recorded for it. Null when the app was installed without coming back through the setup URL.',
+    ),
+});
+
+const elsewhereStateSchema = z.object({
+  state: z
+    .literal('elsewhere')
+    .describe(
+      'The app is installed on it and another workspace holds the connection. Nothing about that connection or workspace is given.',
     ),
 });
 
@@ -124,6 +132,7 @@ export const connectableAccountSchema = z.object({
   account: userAccountSchema,
   install: z.discriminatedUnion('state', [
     installedStateSchema,
+    elsewhereStateSchema,
     installableStateSchema,
     requestableStateSchema,
     requestedStateSchema,
@@ -261,6 +270,8 @@ export const connectErrorReasonSchema = z.enum([
   'denied',
   'not-yours',
   'linked-elsewhere',
+  'not-allowed',
+  'other-workspace',
   'provider',
 ]);
 

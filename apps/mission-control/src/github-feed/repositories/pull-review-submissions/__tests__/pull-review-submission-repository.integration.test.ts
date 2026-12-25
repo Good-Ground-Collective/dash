@@ -25,6 +25,8 @@ import {
   submittedOutcome,
 } from '#src/github-feed/repositories/pull-review-submissions/__tests__/support/pull-review-submission-requests.ts';
 import { PullReviewSubmissionRepositoryHarness } from '#src/github-feed/repositories/pull-review-submissions/__tests__/support/pull-review-submission-repository-harness.ts';
+import { githubPullReviewSubmissionTable } from '#src/github-feed/repositories/pull-review-submissions/pull-review-submissions-table.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -83,6 +85,18 @@ describe.skipIf(databaseUrl === null)(
         requestedAt,
         finishedAt: null,
       });
+    });
+
+    it('puts the review in the workspace of the connection it is posted through', async () => {
+      await PullReviewSubmissionRepositoryHarness.withBegun(store);
+
+      await expect(
+        GithubRecordsDatabase.required(store)
+          .database.orm.select({
+            workspaceId: githubPullReviewSubmissionTable.workspaceId,
+          })
+          .from(githubPullReviewSubmissionTable),
+      ).resolves.toEqual([{ workspaceId: foundingWorkspaceId }]);
     });
   },
 );

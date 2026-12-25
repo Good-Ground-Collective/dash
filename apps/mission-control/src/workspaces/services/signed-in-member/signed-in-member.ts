@@ -28,16 +28,24 @@ export class SignedInMember {
     this.workspaces = props.workspaces;
   }
 
-  /** The signed-in person in their active workspace, or `null` when signed out, for a service principal, or when they aren't a member of that workspace. */
-  async of(request: FastifyRequest): Promise<ActiveMember | null> {
+  /** The signed-in person in `workspaceId`, or in their active workspace when none is named. `null` when signed out, for a service principal, or when they aren't a member of that workspace. */
+  async of(
+    request: FastifyRequest,
+    props: { workspaceId?: string | undefined } = {},
+  ): Promise<ActiveMember | null> {
     const session = await this.person.sessionOf(request);
-    if (session === null || session.workspaceId === null) {
+    if (session === null) {
+      return null;
+    }
+
+    const workspaceId = props.workspaceId ?? session.workspaceId;
+    if (workspaceId === null) {
       return null;
     }
 
     const membership = await this.workspaces.membership({
       userId: session.principalId,
-      workspaceId: session.workspaceId,
+      workspaceId,
     });
     return membership === null
       ? null

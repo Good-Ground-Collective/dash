@@ -52,8 +52,8 @@
       </span>
     {:else if row.badge.kind === 'suspended'}
       <span class="badge suspended">{row.badge.label}</span>
-    {:else if row.badge.kind === 'requested'}
-      <span class="badge requested">{row.badge.label}</span>
+    {:else if row.badge.kind === 'requested' || row.badge.kind === 'elsewhere'}
+      <span class="badge quiet">{row.badge.label}</span>
     {/if}
     {#if row.action !== null}
       <a
@@ -145,7 +145,7 @@
   }
 
   .badge.suspended,
-  .badge.requested {
+  .badge.quiet {
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
     font-size: var(--font-size-xs);
@@ -157,7 +157,7 @@
     color: var(--warn);
   }
 
-  .badge.requested {
+  .badge.quiet {
     border: var(--border-hairline) solid var(--line);
     color: var(--ink-muted);
   }

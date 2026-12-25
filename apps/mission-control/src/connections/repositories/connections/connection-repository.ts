@@ -2,36 +2,46 @@ import type { Installation } from '@dash/integrations-core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { OwnedConnection } from '#src/connections/contracts/connections.ts';
-import { ConnectionNotStoredError } from '#src/connections/errors.ts';
+import { InstallationInOtherWorkspaceError } from '#src/connections/errors.ts';
 import { ConnectionRows } from '#src/connections/repositories/connections/connection-rows.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
+/** The connection recorded for an installation, and the workspace it belongs to. */
+export interface InstallationConnection {
+  connectionId: string;
+  workspaceId: string;
+}
+
 export interface ConnectionRepository {
-  /** Creates or refreshes the connection for `installation`, replacing its repositories. */
+  /** Creates or refreshes `workspaceId`'s connection for `installation`, replacing its repositories. Throws `InstallationInOtherWorkspaceError`, changing nothing, when another workspace has the installation. */
   saveOwned(props: {
     provider: string;
+    workspaceId: string;
     connectedBy: string;
     installation: Installation;
   }): Promise<OwnedConnection>;
-  listOwned(props: { provider: string }): Promise<OwnedConnection[]>;
-  /** The owned connection `userId` made, or null when none has that id or someone else made it. */
+  listOwned(props: {
+    provider: string;
+    workspaceId: string;
+  }): Promise<OwnedConnection[]>;
+  /** The workspace's owned connection with that id, or null when it has none. */
   findOwnedBy(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<OwnedConnection | null>;
-  /** Whether Dash can read the provider through any connection, owned or guest. A suspended installation doesn't count. */
-  exists(props: { provider: string }): Promise<boolean>;
+  /** Whether Dash can read the provider for the workspace through any connection, owned or guest. A suspended installation doesn't count. */
+  exists(props: { provider: string; workspaceId: string }): Promise<boolean>;
   /** Whether Dash has a connection for this installation of the provider's app. */
   hasInstallation(props: {
     provider: string;
     installationId: string;
   }): Promise<boolean>;
-  /** The owned connection id for each of `installationIds` that Dash has recorded. */
+  /** The owned connection for each of `installationIds` that Dash has recorded, in whichever workspace. */
   connectionIdsFor(props: {
     provider: string;
     installationIds: readonly string[];
-  }): Promise<ReadonlyMap<string, string>>;
+  }): Promise<ReadonlyMap<string, InstallationConnection>>;
   /** Updates the recorded connection from a fresh read of its installation. False when none is recorded. */
   refreshOwned(props: {
     provider: string;
@@ -68,6 +78,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
 
   async saveOwned(props: {
     provider: string;
+    workspaceId: string;
     connectedBy: string;
     installation: Installation;
   }): Promise<OwnedConnection> {
@@ -88,6 +99,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
         .insert(connectionTable)
         .values({
           ...columns,
+          workspaceId: props.workspaceId,
           provider: props.provider,
           kind: 'owned',
           installationId: installation.externalId,
@@ -96,10 +108,13 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
         .onConflictDoUpdate({
           target: [connectionTable.provider, connectionTable.installationId],
           set: columns,
+          setWhere: eq(connectionTable.workspaceId, props.workspaceId),
         })
         .returning();
       if (row === undefined) {
-        throw new ConnectionNotStoredError();
+        throw new InstallationInOtherWorkspaceError({
+          installationId: installation.externalId,
+        });
       }
 
       const repositories = await ConnectionRows.replaceRepositories({
@@ -205,12 +220,16 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
       .where(this.installationIs(props));
   }
 
-  async listOwned(props: { provider: string }): Promise<OwnedConnection[]> {
+  async listOwned(props: {
+    provider: string;
+    workspaceId: string;
+  }): Promise<OwnedConnection[]> {
     const rows = await this.database.orm
       .select()
       .from(connectionTable)
       .where(
         and(
+          eq(connectionTable.workspaceId, props.workspaceId),
           eq(connectionTable.provider, props.provider),
           eq(connectionTable.kind, 'owned'),
         ),
@@ -232,7 +251,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
 
   async findOwnedBy(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<OwnedConnection | null> {
     const [row] = await this.database.orm
       .select()
@@ -241,7 +260,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
         and(
           eq(connectionTable.id, props.connectionId),
           eq(connectionTable.kind, 'owned'),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       );
     if (row === undefined) {
@@ -254,12 +273,16 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     return ConnectionRows.owned({ row, repositories });
   }
 
-  async exists(props: { provider: string }): Promise<boolean> {
+  async exists(props: {
+    provider: string;
+    workspaceId: string;
+  }): Promise<boolean> {
     const rows = await this.database.orm
       .select({ id: connectionTable.id })
       .from(connectionTable)
       .where(
         and(
+          eq(connectionTable.workspaceId, props.workspaceId),
           eq(connectionTable.provider, props.provider),
           eq(connectionTable.suspended, false),
         ),
@@ -288,13 +311,14 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
   async connectionIdsFor(props: {
     provider: string;
     installationIds: readonly string[];
-  }): Promise<ReadonlyMap<string, string>> {
+  }): Promise<ReadonlyMap<string, InstallationConnection>> {
     if (props.installationIds.length === 0) {
       return new Map();
     }
     const rows = await this.database.orm
       .select({
-        id: connectionTable.id,
+        connectionId: connectionTable.id,
+        workspaceId: connectionTable.workspaceId,
         installationId: connectionTable.installationId,
       })
       .from(connectionTable)
@@ -306,8 +330,10 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
         ),
       );
     return new Map(
-      rows.flatMap(({ id, installationId }) =>
-        installationId === null ? [] : [[installationId, id] as const],
+      rows.flatMap(({ installationId, ...connection }) =>
+        installationId === null
+          ? []
+          : [[installationId, connection] as const],
       ),
     );
   }

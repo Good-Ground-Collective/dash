@@ -8,6 +8,7 @@ import {
 } from '#src/connections/__tests__/support/fake-connect-flow.ts';
 import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { OwnedInstallationChanges } from '#src/connections/services/installation-changes/installation-changes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const adaId = '00000000-0000-4000-8000-00000000000a';
 const connections = new InMemoryConnectionRepository();
@@ -25,7 +26,10 @@ class Changes {
 
 class Stored {
   static async acme() {
-    return (await connections.listOwned({ provider: 'github' }))[0];
+    return (await connections.listOwned({
+      provider: 'github',
+      workspaceId: foundingWorkspaceId,
+    }))[0];
   }
 }
 
@@ -36,6 +40,7 @@ beforeEach(async () => {
   flow.deletedInstallations.clear();
   await connections.saveOwned({
     provider: 'github',
+    workspaceId: foundingWorkspaceId,
     connectedBy: adaId,
     installation: { ...acmeInstallation, repositories: [] },
   });
@@ -136,7 +141,10 @@ describe('OwnedInstallationChanges for repositories', () => {
       change: 'removed',
     });
 
-    expect(await connections.listOwned({ provider: 'github' })).toHaveLength(1);
+    expect(await connections.listOwned({
+      provider: 'github',
+      workspaceId: foundingWorkspaceId,
+    })).toHaveLength(1);
     expect(await Stored.acme()).toMatchObject({ suspended: false });
   });
 });

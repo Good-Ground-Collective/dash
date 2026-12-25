@@ -66,9 +66,13 @@ import {
   type AgentQuestionTickets,
   DrizzleAgentQuestionTickets,
 } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z
+    .custom<Pick<WorkspaceRepository, 'membership'>>()
+    .describe('Who belongs to each workspace.'),
   reader: z.custom<ObjectiveRecordReader>(),
   writer: z.custom<ObjectiveRecordWriter>(),
   dependencies: z.custom<ObjectiveDependencyReader>(),
@@ -175,6 +179,7 @@ export class ObjectivesModule
     const fieldMappingRoutes = new FieldMappingRoutes({
       fields: props.fieldMapping,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       routes.register(app);

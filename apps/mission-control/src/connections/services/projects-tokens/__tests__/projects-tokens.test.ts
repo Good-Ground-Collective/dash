@@ -4,6 +4,7 @@ import {
   adaId,
   fixedNow,
   graceId,
+  graceWorkspaceId,
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
 import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
@@ -23,6 +24,7 @@ import { WindowProjectsTokenThrottle } from '#src/connections/services/projects-
 import { SealedProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { VaultedProjectsTokens } from '#src/connections/services/projects-tokens/projects-tokens.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 class Held {
   /** Ada's personal connection and acme's, with a person allowed three token changes in a window. */
@@ -30,11 +32,13 @@ class Held {
     const connections = new InMemoryConnectionRepository();
     const personal = await connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: adaInstallation,
     });
     const organisation = await connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: acmeInstallation,
     });
@@ -79,6 +83,7 @@ describe('VaultedProjectsTokens saving', () => {
 
     const saved = await tokens.save({
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       connectionId: personalId,
       token: fakeToken,
     });
@@ -103,6 +108,7 @@ describe('VaultedProjectsTokens saving', () => {
 
     const saved = await tokens.save({
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       connectionId: personalId,
       token: fakeToken,
     });
@@ -123,7 +129,12 @@ describe('VaultedProjectsTokens saving', () => {
     });
     inspector.inspections.set(second, readOnlyInspection);
     const save = async (token: string) =>
-      tokens.save({ userId: adaId, connectionId: personalId, token });
+      tokens.save({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        connectionId: personalId,
+        token,
+      });
 
     await save(fakeToken);
     const replaced = await save(second);
@@ -174,6 +185,7 @@ describe('VaultedProjectsTokens refusals', () => {
 
     const refusal = tokens.save({
       userId: adaId,
+      workspaceId: foundingWorkspaceId,
       connectionId: personalId,
       token: fakeToken,
     });
@@ -190,6 +202,7 @@ describe('VaultedProjectsTokens refusals', () => {
     await expect(
       tokens.save({
         userId: adaId,
+        workspaceId: foundingWorkspaceId,
         connectionId: organisationId,
         token: fakeToken,
       }),
@@ -199,9 +212,13 @@ describe('VaultedProjectsTokens refusals', () => {
 });
 
 describe('VaultedProjectsTokens ownership and limits', () => {
-  it('knows nothing of a connection for anyone but the person who made it', async () => {
+  it('knows nothing of a connection for another workspace', async () => {
     const { tokens, inspector, rows, personalId } = await Held.started();
-    const asGrace = { userId: graceId, connectionId: personalId };
+    const asGrace = {
+      userId: graceId,
+      workspaceId: graceWorkspaceId,
+      connectionId: personalId,
+    };
 
     await expect(tokens.status(asGrace)).rejects.toThrow(
       ProjectsTokenConnectionNotFoundError,
@@ -218,7 +235,11 @@ describe('VaultedProjectsTokens ownership and limits', () => {
 
   it('removes the token, and removing none is not an error', async () => {
     const { tokens, rows, personalId } = await Held.started();
-    const own = { userId: adaId, connectionId: personalId };
+    const own = {
+      userId: adaId,
+      workspaceId: foundingWorkspaceId,
+      connectionId: personalId,
+    };
     await tokens.save({ ...own, token: fakeToken });
 
     expect(await tokens.remove(own)).toEqual({
@@ -232,7 +253,11 @@ describe('VaultedProjectsTokens ownership and limits', () => {
 
   it('counts saves and removals together against one person’s window, and lets the next window through', async () => {
     const { tokens, personalId } = await Held.started();
-    const own = { userId: adaId, connectionId: personalId };
+    const own = {
+      userId: adaId,
+      workspaceId: foundingWorkspaceId,
+      connectionId: personalId,
+    };
     await tokens.remove(own);
     await tokens.save({ ...own, token: fakeToken });
     await tokens.remove(own);

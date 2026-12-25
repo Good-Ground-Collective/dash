@@ -14,8 +14,14 @@ import {
   globexRequested,
   InstallRequestReads,
 } from '#src/connections/__tests__/support/install-request-reads.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const reads = new InstallRequestReads();
+const ada = {
+  workspaceId: foundingWorkspaceId,
+  userId: adaId,
+  provider: 'github',
+};
 
 beforeEach(() => {
   ConnectionsHarness.freezeClock();
@@ -60,7 +66,7 @@ describe('RequestedAccounts', () => {
       install: { state: 'installed' },
     });
     await expect(
-      harness.installRequests.list({ userId: adaId, provider: 'github' }),
+      harness.installRequests.list(ada),
     ).resolves.toEqual([]);
   });
 
@@ -73,7 +79,7 @@ describe('RequestedAccounts', () => {
 
     expect(listed.map(({ account }) => account.login)).toEqual(['octocat']);
     await expect(
-      harness.installRequests.list({ userId: adaId, provider: 'github' }),
+      harness.installRequests.list(ada),
     ).resolves.toHaveLength(1);
   });
 
@@ -85,7 +91,7 @@ describe('RequestedAccounts', () => {
     await InstallRequestReads.listed(harness);
 
     await expect(
-      harness.installRequests.list({ userId: adaId, provider: 'github' }),
+      harness.installRequests.list(ada),
     ).resolves.toEqual([]);
   });
 });
@@ -131,8 +137,7 @@ describe('RequestedAccounts reading many requests', () => {
     harness.flow.organizations = organizations;
     for (const { externalId } of organizations) {
       await harness.installRequests.record({
-        userId: adaId,
-        provider: 'github',
+        ...ada,
         accountExternalId: externalId,
       });
     }

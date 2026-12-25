@@ -17,6 +17,7 @@ import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objec
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/seeded-connection.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
@@ -55,7 +56,7 @@ export class ObjectiveRecordsDatabase {
       { id: adaId, name: 'Ada', email: 'ada@example.com' },
       { id: graceId, name: 'Grace', email: 'grace@example.com' },
     ]);
-    await orm.insert(connectionTable).values({
+    await SeededConnection.in(this.database, {
       id: ownedId,
       provider: 'github',
       kind: 'owned',
@@ -73,7 +74,7 @@ export class ObjectiveRecordsDatabase {
 
   /** Installs the app on Ada's personal account, which Dash reads objectives from only once it holds a Projects token. */
   async addPersonalConnection(): Promise<void> {
-    await this.database.orm.insert(connectionTable).values({
+    await SeededConnection.in(this.database, {
       id: personalId,
       provider: 'github',
       kind: 'owned',
@@ -90,7 +91,7 @@ export class ObjectiveRecordsDatabase {
 
   /** Stores Ada's Jira site as the connections module does: a `guest` connection with its credential, unless `withCredential` is false. */
   async addJiraSite(props: { id: string; withCredential?: boolean }) {
-    await this.database.orm.insert(connectionTable).values({
+    await SeededConnection.in(this.database, {
       id: props.id,
       provider: 'jira',
       kind: 'guest',

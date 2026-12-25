@@ -8,6 +8,7 @@ import {
 } from '#src/connections/__tests__/support/jira-site-support.ts';
 import { SealedJiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const secret = 'jira-secret-that-is-at-least-32-characters-long';
 const ada = '00000000-0000-4000-8000-00000000000a';
@@ -26,6 +27,7 @@ class Held {
   static async hold(vault: SealedJiraSiteVault, userId = ada) {
     const held = await vault.hold({
       userId,
+      workspaceId: foundingWorkspaceId,
       site: fakeJiraSite,
       email: fakeJiraEmail,
       token: fakeJiraToken,
@@ -81,6 +83,7 @@ describe('SealedJiraSiteVault holding sites', () => {
     expect(
       await vault.hold({
         userId: ada,
+        workspaceId: foundingWorkspaceId,
         site: fakeJiraSite,
         email: fakeJiraEmail,
         token: 'another-synthetic-token',

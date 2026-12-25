@@ -13,6 +13,7 @@ import {
   jiraSitesSchema,
 } from '#src/connections/contracts/jira-sites.ts';
 import { SignInRequiredError } from '#src/connections/errors.ts';
+import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
 import type { JiraSiteThrottle } from '#src/connections/services/jira-site-throttle/jira-site-throttle.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import {
@@ -28,19 +29,23 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
  * - `POST /api/jira/sites`: checks the email and API token with the site and keeps them. Refuses with 422 a site that doesn't exist, credentials Atlassian rejects, and an account with no Jira access.
  * - `DELETE /api/jira/sites/:id`: removes the site with its token.
  *
+ * Adding needs `connections:manage`, and the site's connection belongs to the active workspace. Listing and removing are by person.
  * Another person's site gets 404. The token is never returned and never logged. Adding and
  * removing are rate-limited for each person.
  */
 export class JiraSiteRoutes {
   private readonly sites: JiraSites;
   private readonly person: SignedInPerson;
+  private readonly access: ConnectionAccess;
 
   constructor(props: {
     sites: JiraSites;
     identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
   }) {
     this.sites = props.sites;
     this.person = new SignedInPerson({ identity: props.identity });
+    this.access = props.access;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -61,9 +66,11 @@ export class JiraSiteRoutes {
         },
       },
       async (request, reply) => {
+        const { userId, workspaceId } = await this.access.manager(request);
         const site = await this.sites.add({
-          userId: await this.signedIn(request),
           ...request.body,
+          userId,
+          workspaceId,
         });
         return reply.code(201).send(site);
       },
@@ -100,6 +107,7 @@ export class JiraSiteRoutes {
     vault: JiraSiteVault | null;
     throttle: JiraSiteThrottle;
     identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
   }): JiraSiteRoutes | null {
     const inspector = props.registry
       .offering(siteCredentialCapability)
@@ -116,6 +124,7 @@ export class JiraSiteRoutes {
         throttle: props.throttle,
       }),
       identity: props.identity,
+      access: props.access,
     });
   }
 }

@@ -22,6 +22,7 @@ export interface ListedAccount {
   install:
     | InstalledState
     | RequestedState
+    | { state: 'elsewhere' }
     | { state: 'installable' }
     | { state: 'requestable' };
 }
@@ -64,21 +65,24 @@ export class ConnectableAccounts {
   }
 
   /** Null when the person hasn't authorized the app, or must authorize it again. */
-  async list(props: { userId: string }): Promise<AccountListing | null> {
+  async list(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<AccountListing | null> {
     return this.owned.readAsPerson({
       userId: props.userId,
-      read: async (accessToken) =>
-        this.read({ userId: props.userId, accessToken }),
+      read: async (accessToken) => this.read({ ...props, accessToken }),
     });
   }
 
   private async read(props: {
     userId: string;
+    workspaceId: string;
     accessToken: string;
   }): Promise<AccountListing> {
     const listed = await this.flow.listUserAccounts(props);
     const [installed, requested] = await Promise.all([
-      this.installed(listed),
+      this.installed({ listed, workspaceId: props.workspaceId }),
       this.requested.list({ ...props, listed }),
     ]);
 
@@ -95,25 +99,41 @@ export class ConnectableAccounts {
     return { accounts, suggestions };
   }
 
-  private async installed(listed: UserAccounts): Promise<ListedAccount[]> {
-    const connectionIds = await this.connections.connectionIdsFor({
+  private async installed(props: {
+    listed: UserAccounts;
+    workspaceId: string;
+  }): Promise<ListedAccount[]> {
+    const { installations } = props.listed;
+    const connections = await this.connections.connectionIdsFor({
       provider: this.owned.provider,
-      installationIds: listed.installations.map(({ externalId }) => externalId),
+      installationIds: installations.map(({ externalId }) => externalId),
     });
 
-    return listed.installations.map((installation) => ({
-      account: installation.account,
-      install: {
-        state: 'installed',
-        installationId: installation.externalId,
-        repositorySelection: installation.repositorySelection,
-        repositoryCount: installation.repositoryCount,
-        suspended: installation.suspended,
-        incomplete: installation.incomplete,
-        settingsUrl: installation.url,
-        connectionId: connectionIds.get(installation.externalId) ?? null,
-      },
-    }));
+    return installations.map((installation) => {
+      const connection = connections.get(installation.externalId);
+      if (
+        connection !== undefined &&
+        connection.workspaceId !== props.workspaceId
+      ) {
+        return {
+          account: installation.account,
+          install: { state: 'elsewhere' },
+        };
+      }
+      return {
+        account: installation.account,
+        install: {
+          state: 'installed',
+          installationId: installation.externalId,
+          repositorySelection: installation.repositorySelection,
+          repositoryCount: installation.repositoryCount,
+          suspended: installation.suspended,
+          incomplete: installation.incomplete,
+          settingsUrl: installation.url,
+          connectionId: connection?.connectionId ?? null,
+        },
+      };
+    });
   }
 
   /** Suggestions are a convenience: when the provider fails to give them, there are none. A refused grant still ends the listing. */

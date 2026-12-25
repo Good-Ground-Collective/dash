@@ -53,9 +53,18 @@ import { InMemoryWebhookEventRegistry } from '#src/connections/services/webhook-
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import type { WorkspaceRole } from '#src/workspaces/definitions/workspace-roles/workspace-roles.ts';
+import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 export const adaId = '00000000-0000-4000-8000-00000000000a';
 export const graceId = '00000000-0000-4000-8000-00000000000b';
+/** The workspace Grace owns. Ada owns the founding one. */
+export const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 export const webOrigin = 'http://localhost:5173';
 export const baseUrl = 'http://localhost:3000';
 export const secret = 'test-secret-that-is-at-least-32-characters';
@@ -95,14 +104,23 @@ class FakeIntegration implements Integration {
 const sessionDetails = {
   kind: 'user',
   expiresAt: fixedNow,
-  workspaceId: null,
 } as const;
+
+/** The workspace each person's session is in unless its cookie names one. */
+const homeWorkspaces = new Map([
+  [adaId, foundingWorkspaceId],
+  [graceId, graceWorkspaceId],
+]);
 
 /**
  * The connections module over in-memory storage and a fake provider. A `session=<user id>`
- * cookie signs that person in. Tests freeze the clock at `fixedNow` with `freezeClock`.
+ * cookie signs that person in, acting in the workspace a `workspace=<id>` cookie names, else
+ * their own: Ada owns the founding workspace and Grace another one. `join` and `leave` change
+ * who is in each. Tests freeze the clock at `fixedNow` with `freezeClock`.
  */
 export class ConnectionsHarness {
+  private readonly members: MemoryMemberRow[] = [];
+  readonly workspaces = new InMemoryWorkspaces({ members: this.members });
   readonly flow = new FakeConnectFlow();
   readonly connections = new InMemoryConnectionRepository();
   readonly linkedAccounts = new InMemoryLinkedAccountRepository();
@@ -147,6 +165,27 @@ export class ConnectionsHarness {
     } = {},
   ) {
     this.logLevel = props.logLevel ?? 'silent';
+    for (const [userId, workspaceId] of homeWorkspaces) {
+      this.join({ userId, workspaceId, role: 'owner' });
+    }
+    const identity = {
+      session: async ({
+        headers,
+      }: {
+        headers: Headers;
+      }): Promise<PrincipalSession | null> => {
+        const cookie = headers.get('cookie') ?? '';
+        const userId = /session=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'];
+        if (userId === undefined) {
+          return null;
+        }
+        const workspaceId =
+          /workspace=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'] ??
+          homeWorkspaces.get(userId) ??
+          null;
+        return { principalId: userId, workspaceId, ...sessionDetails };
+      },
+    };
     this.module = new ConnectionsModule({
       registry: new InMemoryIntegrationRegistry({
         integrations:
@@ -165,16 +204,12 @@ export class ConnectionsHarness {
                 }),
               ],
       }),
-      identity: {
-        session: async ({ headers }): Promise<PrincipalSession | null> => {
-          const userId = /session=(?<id>[\w-]+)/u.exec(
-            headers.get('cookie') ?? '',
-          )?.groups?.['id'];
-          return userId === undefined
-            ? null
-            : { principalId: userId, ...sessionDetails };
-        },
-      },
+      identity,
+      workspaces: this.workspaces,
+      authorization: new RoleBasedWorkspaceAuthorization({
+        identity,
+        workspaces: this.workspaces,
+      }),
       connections: this.connections,
       linkedAccounts: this.linkedAccounts,
       installRequests: this.installRequests,
@@ -196,6 +231,28 @@ export class ConnectionsHarness {
       webOrigin,
       listeners: props.listeners,
     });
+  }
+
+  /** Puts the person in the workspace with `role`, replacing the role they had there. */
+  join(props: {
+    userId: string;
+    workspaceId: string;
+    role: WorkspaceRole;
+  }): void {
+    this.leave(props);
+    this.members.push({ ...props, lastUsedAt: null, createdAt: fixedNow });
+  }
+
+  /** Takes the person out of the workspace. */
+  leave(props: { userId: string; workspaceId: string }): void {
+    const at = this.members.findIndex(
+      (member) =>
+        member.userId === props.userId &&
+        member.workspaceId === props.workspaceId,
+    );
+    if (at >= 0) {
+      this.members.splice(at, 1);
+    }
   }
 
   async start(): Promise<ZodFastifyInstance> {
@@ -245,8 +302,14 @@ export class ConnectionsHarness {
     vi.useFakeTimers({ toFake: ['Date'], now: fixedNow });
   }
 
-  static cookie(userId: string) {
-    return { cookie: `session=${userId}` };
+  static cookie(userId: string, workspaceId?: string) {
+    const session = `session=${userId}`;
+    return {
+      cookie:
+        workspaceId === undefined
+          ? session
+          : `${session}; workspace=${workspaceId}`,
+    };
   }
 
   /** The `state` query parameter of a URL the routes handed out. */
