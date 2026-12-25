@@ -20,6 +20,8 @@ describe('RecoveryCodeGate', () => {
     '/sign-in',
     '/recover',
     '/recover/passkey',
+    '/invite',
+    '/invite/',
   ])(
     'leaves %s alone, so there is no loop and signing out works',
     (pathname) => {

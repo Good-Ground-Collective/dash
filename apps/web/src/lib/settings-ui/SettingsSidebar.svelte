@@ -1,15 +1,16 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import {
-    settingsGroups,
-    SettingsSections,
-  } from '#lib/settings/settings-sections.ts';
+  import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
+  import { SettingsSections } from '#lib/settings/settings-sections.ts';
 
+  let { workspaces }: { workspaces: MyWorkspaces | null } = $props();
+
+  const groups = $derived(SettingsSections.visible(workspaces));
   const uid = $props.id();
 </script>
 
 <nav class="sidebar" aria-label="Settings sections">
-  {#each settingsGroups as group, index (group.label)}
+  {#each groups as group, index (group.label)}
     <div class="group" role="group" aria-labelledby="{uid}-{index}">
       <span class="group-label" id="{uid}-{index}">{group.label}</span>
       {#each group.sections as section (section.href)}

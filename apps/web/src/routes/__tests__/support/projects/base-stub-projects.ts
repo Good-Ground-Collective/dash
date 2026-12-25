@@ -1,5 +1,9 @@
-/** The Playwright projects that each own a web server and a Mission Control stub, with the web server's port. The stub listens a hundred above it. */
-export const baseStubProjects: { name: string; port: number }[] = [
+/** The Playwright projects that each own a web server and a Mission Control stub, with the web server's port. The stub listens a hundred above it. A project runs the spec named for it unless `testMatch` says otherwise. */
+export const baseStubProjects: {
+  name: string;
+  port: number;
+  testMatch?: string;
+}[] = [
   { name: 'connect-github-settings', port: 4341 },
   { name: 'jira-settings', port: 4347 },
   { name: 'github-guests', port: 4380 },
@@ -106,4 +110,10 @@ export const baseStubProjects: { name: string; port: number }[] = [
   { name: 'workspace-menu', port: 4551 },
   { name: 'agents-notice', port: 4552 },
   { name: 'artifacts-notice', port: 4553 },
+  {
+    name: 'invite',
+    port: 4555,
+    testMatch: '**/invite{,-session}.e2e.test.ts',
+  },
+  { name: 'workspace-invites', port: 4554 },
 ];

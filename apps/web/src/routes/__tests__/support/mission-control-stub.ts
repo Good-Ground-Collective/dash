@@ -8,6 +8,7 @@ import { ApiStubs } from './api/api-stubs.ts';
 import { AppearanceStub } from './appearance-stub.ts';
 import { BenchPairingStub } from './bench-pairing/bench-pairing-stub.ts';
 import { DeviceRegistryStub } from './device-registry/device-registry-stub.ts';
+import { EnrolmentsStub } from './enrolment/enrolments-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
 import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
@@ -71,6 +72,13 @@ export class MissionControlStub {
     activate: (codes) => this.recovery.activate(codes),
     remaining: () => this.recovery.remaining(),
     stale: () => this.sessionStale,
+  });
+
+  private readonly enrolments = new EnrolmentsStub({
+    setup: this.setup,
+    recovery: this.recovery,
+    invites: this.api.workspaces.invites,
+    account: () => this.person,
   });
 
   constructor(props: { webOrigin: string }) {
@@ -161,6 +169,8 @@ export class MissionControlStub {
         return { status: 200, body: { open: this.person === null } };
       case '/setup/check':
         return this.setup.check({ body, signedUp: this.person !== null });
+      case '/invites/begin':
+        return this.enrolments.beginInvite(body);
       case '/setup/begin':
         return this.setup.begin({ body, signedUp: this.person !== null });
       case '/passkey/generate-register-options':
@@ -255,21 +265,13 @@ export class MissionControlStub {
     return { status: 200, body };
   }
 
-  /** Without a session, `context` names a setup or recovery enrolment, which registration then spends. */
   private registrationOptions(props: {
     session: string | null;
     context: string | null;
     attachment: string | null;
   }): StubReply {
-    const recovery =
-      props.session === null ? this.recovery.prepare(props.context) : 'none';
-    const person =
-      recovery === 'ready' || props.session !== null
-        ? this.person
-        : this.setup.pending;
-    if (recovery === 'rejected' || person === null) {
-      return this.fail(401, 'PASSKEY_ENROLMENT_REJECTED');
-    }
+    const person = this.enrolments.personFor(props);
+    if ('status' in person) return person;
     return {
       status: 200,
       body: WebAuthnOptions.registration({
@@ -280,23 +282,18 @@ export class MissionControlStub {
     };
   }
 
-  /** A recovery signs out every other session, as Mission Control does. */
   private register(props: { session: string | null; body: string }): StubReply {
     const input = credentialBodySchema.parse(JSON.parse(props.body || '{}'));
-    let signedUp: StubPerson | null = null;
-    if (props.session === null) {
-      const recovery = this.recovery.complete();
-      if (recovery === 'spent') this.sessions.clear();
-      signedUp = recovery === 'spent' ? this.person : this.setup.pending;
-      if (recovery === 'rejected' || signedUp === null) {
-        return this.fail(401, 'PASSKEY_ENROLMENT_REJECTED');
-      }
+    if (props.session !== null) {
+      return { status: 200, body: this.passkeys.add(input) };
     }
-    const passkey = this.passkeys.add(input);
-    if (signedUp === null) return { status: 200, body: passkey };
 
-    if (this.setup.pending !== null) this.recoveryCodes.markUnconfirmed();
-    this.person = signedUp;
+    const completed = this.enrolments.complete();
+    if ('status' in completed) return completed;
+    if (completed.endsSessions) this.sessions.clear();
+    if (completed.needsRecoveryCodes) this.recoveryCodes.markUnconfirmed();
+    const passkey = this.passkeys.add(input);
+    this.person = completed.person;
     this.setup.reset();
     return { ...this.newSession(), body: passkey };
   }

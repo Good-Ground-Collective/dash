@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { githubEpicAssigneesSchema } from '#src/contracts/github-epic-assignees.ts';
 import { githubPriorityNameSchema } from '#src/contracts/github-ticket-fields/github-priority-name-schema.ts';
 import { githubStatusLabelsSchema } from '#src/contracts/github-ticket-fields/github-status-labels-schema.ts';
+import {
+  githubSelectedNameSchema,
+  githubTicketProjectItemsSchema,
+} from '#src/contracts/github-ticket-fields/github-project-item-schemas.ts';
 import { githubRateLimitSchema } from '#src/contracts/github-rate-limit/github-rate-limit.ts';
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -49,11 +53,6 @@ const issueSchema = z.object({
   updatedAt: timestampSchema,
 });
 
-const projectStatusNameSchema = z
-  .object({ name: z.string().nullish() })
-  .nullish()
-  .transform((value) => value?.name ?? null);
-
 const noLabels = { epic: false, priority: null, statusLabels: [] };
 
 /** What a sub-issue shows when the details query has no answer for it. */
@@ -72,26 +71,7 @@ export const githubTicketNodeSchema = issueSchema;
 export const githubTicketDetailSchema = z.object({
   id: z.string().min(1),
   labels: labelsSchema.nullable().transform((labels) => labels ?? noLabels),
-  projectItems: z
-    .object({
-      nodes: z.array(
-        z.object({
-          project: z.object({ id: z.string().min(1) }).nullable(),
-          status: projectStatusNameSchema,
-        }),
-      ),
-    })
-    .nullish()
-    .transform((items) =>
-      (items?.nodes ?? []).flatMap(({ project, status }) =>
-        project === null || status === null || status === undefined
-          ? []
-          : [{ projectId: project.id, name: status }],
-      ),
-    )
-    .describe(
-      'The Status of the ticket in each Project it sits on. A Project the ticket has no Status in, or one the installation can’t read, is left out.',
-    ),
+  projectItems: githubTicketProjectItemsSchema,
   assignees: z
     .object({ nodes: z.array(z.object({ login: z.string().min(1) })) })
     .transform(({ nodes }) => nodes.map(({ login }) => login)),
@@ -172,7 +152,7 @@ const itemTargetDateSchema = z
 
 export const githubEpicItemSchema = z.object({
   priority: itemPrioritySchema,
-  status: projectStatusNameSchema.describe(
+  status: githubSelectedNameSchema.describe(
     'The Project’s Status option for the item. Null when the Project has no Status field or the item has no value.',
   ),
   targetDate: itemTargetDateSchema,
@@ -187,7 +167,7 @@ export const githubItemReferenceSchema = z
   .object({
     type: z.string(),
     priority: itemPrioritySchema,
-    status: projectStatusNameSchema,
+    status: githubSelectedNameSchema,
     targetDate: itemTargetDateSchema,
     content: z
       .object({ __typename: z.string(), id: z.string().min(1).optional() })
@@ -205,6 +185,8 @@ export const githubItemReferenceSchema = z
   .describe(
     'A Project item as a personal token sees it. The issue id is null for a draft, a pull request, or an item GitHub redacts because the token can’t see its repository.',
   );
+
+const projectOwnerPattern = /\/(?:orgs|users)\/(?<login>[^/]+)\/projects\//u;
 
 const projectSchema = z
   .object({
@@ -228,6 +210,8 @@ const projectSchema = z
   })
   .transform(({ statusUpdates, ...project }) => ({
     ...project,
+    ownerLogin:
+      projectOwnerPattern.exec(project.url)?.groups?.['login'] ?? null,
     targetDate: statusUpdates.nodes[0]?.targetDate ?? null,
   }));
 

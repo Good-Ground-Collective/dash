@@ -109,6 +109,24 @@ query DashProjectEpics($projectId: ID!, $first: Int!, $after: String, $filter: S
   }
 }`;
 
+const ticketConnections = `comments(last: 1) { nodes { url createdAt author { login } } }
+      closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }
+      blockedBy(first: 20) { nodes { id } }`;
+
+const mappedFieldVariables =
+  '$priorityField: String!, $dueField: String!, $withPriority: Boolean!, $withDue: Boolean!';
+
+const mappedProjectField = `mappedPriority: field(name: $priorityField) @include(if: $withPriority) {
+              ... on ProjectV2SingleSelectField { name }
+            }`;
+
+const mappedItemValues = `priorityValue: fieldValueByName(name: $priorityField) @include(if: $withPriority) {
+            ... on ProjectV2ItemFieldSingleSelectValue { name }
+          }
+          dueValue: fieldValueByName(name: $dueField) @include(if: $withDue) {
+            ... on ProjectV2ItemFieldDateValue { date }
+          }`;
+
 const ticketDetailsDocument = `
 query DashTicketDetails($ids: [ID!]!) {
   ${githubRateLimitFields}
@@ -123,9 +141,47 @@ query DashTicketDetails($ids: [ID!]!) {
           ${statusField}
         }
       }
-      comments(last: 1) { nodes { url createdAt author { login } } }
-      closedByPullRequestsReferences(first: 5, includeClosedPrs: true) { nodes { url mergedAt author { login } } }
-      blockedBy(first: 20) { nodes { id } }
+      ${ticketConnections}
+    }
+  }
+}`;
+
+const mappedTicketDetailsDocument = `
+query DashMappedTicketDetails($ids: [ID!]!, ${mappedFieldVariables}) {
+  ${githubRateLimitFields}
+  nodes(ids: $ids) {
+    ... on Issue {
+      id
+      labels(first: 20) { nodes { name } }
+      assignees(first: 10) { nodes { login } }
+      projectItems(first: 10) {
+        nodes {
+          project {
+            id
+            ${mappedProjectField}
+          }
+          ${statusField}
+          ${mappedItemValues}
+        }
+      }
+      ${ticketConnections}
+    }
+  }
+}`;
+
+const projectTicketFieldsDocument = `
+query DashProjectTicketFields($projectId: ID!, $first: Int!, $after: String, ${mappedFieldVariables}) {
+  ${githubRateLimitFields}
+  node(id: $projectId) {
+    ... on ProjectV2 {
+      ${mappedProjectField}
+      items(first: $first, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          ${mappedItemValues}
+          content { ... on Issue { id } }
+        }
+      }
     }
   }
 }`;
@@ -152,7 +208,10 @@ query DashProjectFields($projectId: ID!) {
  * pull requests and blocking issues of the sub-issues actually found. GitHub prices a nested
  * connection by how many parents could fill it, so those are asked for once per ticket found,
  * `ticketDetailsBatchSize` at a time (`ticketDetails`), instead of under every possible sub-issue
- * of every epic page. A personal account's Projects are read in two halves: the person's token
+ * of every epic page. When the Project's owner has mapped fields, the details also select the
+ * values of those fields by name from each Project item (`mappedTicketDetails`); a personal
+ * account's items are read with the person's token instead (`projectTicketFields`), since the
+ * installation can't see them. A personal account's Projects are read in two halves: the person's token
  * looks the Projects up and finds which issues sit on them (`projectsById`, `userProjectItems`),
  * and the installation reads those issues and their sub-issues (`projectIssues`), so the token
  * never needs access to repositories. `organizationProjectChoices` and `userProjectChoices` page
@@ -166,6 +225,8 @@ export const githubTrackerQueries = {
   userProjectChoices: userProjectChoicesDocument,
   epics: epicsDocument,
   ticketDetails: ticketDetailsDocument,
+  mappedTicketDetails: mappedTicketDetailsDocument,
+  projectTicketFields: projectTicketFieldsDocument,
   userProjectItems: userProjectItemsDocument,
   projectIssues: projectIssuesDocument,
   projectFields: projectFieldsDocument,

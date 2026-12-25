@@ -34,13 +34,14 @@ interface JsonStub {
 export class ApiStubs {
   /** The person's service accounts, which `/api/auth` lists and agent profiles take their benches from. */
   readonly serviceAccounts = new ServiceAccountsStub();
+  /** The person's workspaces and their invites, which `/api/auth` sign-ups join. */
+  readonly workspaces = new WorkspacesStub();
   private readonly push = new PushStub();
   private readonly claudeTokens: ClaudeTokensStub;
   private readonly benches = new BenchesStub();
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
   private readonly artifactFrames = new ArtifactFrameStub();
-  private readonly workspaces = new WorkspacesStub();
   private readonly tasks: TasksStub;
   private readonly taskChat: StubTaskChat;
   private readonly agentProfiles = new AgentProfilesStub({

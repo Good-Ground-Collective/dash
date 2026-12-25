@@ -174,19 +174,19 @@ export class TrackerGithub {
     });
   }
 
-  /** `github` with a details query that answers for the tickets of `items`. */
+  /** `github` with details queries, mapped or not, that answer for the tickets of `items`. */
   static servingTickets(props: {
     github: FakeGithubGraphql;
     items: () => GithubJson[];
   }): FakeGithubGraphql {
-    return props.github.on({
-      operation: 'DashTicketDetails',
-      reply: ({ variables }) =>
-        TrackerNodes.ticketDetails({
-          items: props.items(),
-          ids: TrackerGithub.idsOf(variables),
-        }),
-    });
+    const reply = ({ variables }: { variables: GraphqlVariables }) =>
+      TrackerNodes.ticketDetails({
+        items: props.items(),
+        ids: TrackerGithub.idsOf(variables),
+      });
+    return props.github
+      .on({ operation: 'DashTicketDetails', reply })
+      .on({ operation: 'DashMappedTicketDetails', reply });
   }
 
   private static personalProjects(body: string): FakeGithubGraphql {

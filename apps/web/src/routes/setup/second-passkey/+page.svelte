@@ -2,8 +2,9 @@
   import PageTitle from '#lib/shell/PageTitle.svelte';
   import '#lib/auth-ui/auth-form.css';
   import { onMount, tick } from 'svelte';
+  import { page } from '$app/state';
   import { API_BASE_URL } from '$app/env/public';
-  import { afterSecondPasskeyPath } from '#lib/auth/onboarding-route.ts';
+  import { OnboardingRoute } from '#lib/auth/onboarding-route.ts';
   import { HttpPasskeyAuth } from '#lib/auth/passkey-auth.ts';
   import { passkeyWording } from '#lib/auth/passkey-wording.ts';
   import {
@@ -38,6 +39,10 @@
       ? 'Saved. You can rename it any time in settings.'
       : 'Added. Name it so you can tell it apart in settings.';
   });
+
+  let onward = $derived(
+    OnboardingRoute.afterSecondPasskey(page.url, data.workspaces),
+  );
 
   let rows = $derived(
     SecondPasskeyFlow.rows({ listed: data.passkeys ?? [], current }),
@@ -91,7 +96,7 @@
 
 <AuthCard
   bind:this={card}
-  step="Step 4 of 4 · optional"
+  step={OnboardingRoute.secondPasskeyStep(page.url)}
   title="Add a second passkey"
   lede="A passkey on another device, like your phone, gets you in if this one is lost or wiped."
 >
@@ -159,13 +164,7 @@
   {/if}
 
   {#if current.step === 'added'}
-    <a
-      class="auth-button"
-      bind:this={continueLink}
-      href={afterSecondPasskeyPath}
-    >
-      Continue
-    </a>
+    <a class="auth-button" bind:this={continueLink} href={onward}> Continue </a>
   {:else}
     {#if current.step === 'reauth'}
       <div class="auth-notice" role="alert">
@@ -208,7 +207,7 @@
         Your browser shows a QR code to scan with your phone.
       </p>
     {/if}
-    <a class="skip" href={afterSecondPasskeyPath}>Skip for now</a>
+    <a class="skip" href={onward}>Skip for now</a>
   {/if}
 </AuthCard>
 

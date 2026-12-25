@@ -14,6 +14,7 @@ import {
   ObjectiveProjectsTokenUnreadableError,
 } from '#src/objectives/errors.ts';
 import type { ConnectionTracker } from '#src/objectives/services/connection-tracker/connection-tracker.ts';
+import type { FieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 
 const githubConnectionTrackerPropsSchema = z.object({
   tracker: z.custom<TaskTracker>(),
@@ -28,24 +29,28 @@ const githubConnectionTrackerPropsSchema = z.object({
     .describe(
       'The Projects followed on each connection. A connection that follows none reads nothing.',
     ),
+  fieldMappings: z.custom<Pick<FieldMappingResolver, 'githubFieldsOf'>>(),
 });
 
 /**
  * Reads a GitHub installation's Projects through the app, refusing a suspended or unreadable
  * connection. A personal account is read with the Projects token its owner added. A connection
  * that follows Projects reads exactly those, and one that follows none reads nothing, without
- * opening a Projects token or calling GitHub.
+ * opening a Projects token or calling GitHub. The read asks for the priority and due date
+ * fields mapped for each login.
  */
 export class GithubConnectionTracker implements ConnectionTracker {
   private readonly tracker: TaskTracker;
   private readonly projectsTokens: Pick<ProjectsTokenVault, 'open'> | null;
   private readonly projectFollows: GithubProjectFollowReader;
+  private readonly fieldMappings: Pick<FieldMappingResolver, 'githubFieldsOf'>;
 
   constructor(props: z.input<typeof githubConnectionTrackerPropsSchema>) {
     const parsed = githubConnectionTrackerPropsSchema.parse(props);
     this.tracker = parsed.tracker;
     this.projectsTokens = parsed.projectsTokens;
     this.projectFollows = parsed.projectFollows;
+    this.fieldMappings = parsed.fieldMappings;
   }
 
   async read(target: ObjectiveSyncTarget): Promise<TrackerSnapshot> {
@@ -77,6 +82,12 @@ export class GithubConnectionTracker implements ConnectionTracker {
     const projectsToken = await this.projectsTokenOf(target);
     if (projectsToken !== null) {
       query.projectsToken = projectsToken;
+    }
+    const fieldMapping = await this.fieldMappings.githubFieldsOf({
+      connectionId: target.connectionId,
+    });
+    if (Object.keys(fieldMapping).length > 0) {
+      query.fieldMapping = fieldMapping;
     }
     return this.tracker.read(query);
   }

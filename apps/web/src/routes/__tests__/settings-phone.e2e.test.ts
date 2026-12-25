@@ -7,6 +7,7 @@ const projectSettingsSchema = z.object({ missionControlUrl: z.url() });
 const headings = {
   '/settings/profile': 'Profile',
   '/settings/security': 'Security',
+  '/settings/workspace/invites': 'Invites',
   '/settings/github': 'GitHub connections',
   '/settings/watched-checks': 'Watched checks',
   '/settings/review-bots': 'Review bots',

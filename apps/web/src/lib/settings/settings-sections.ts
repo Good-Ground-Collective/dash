@@ -1,8 +1,11 @@
+import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
 import { NavItems } from '#lib/shell/nav-items.ts';
 
 export interface SettingsSection {
   label: string;
   href: string;
+  /** What the active workspace must let the person do for the section to show. Absent for one everybody sees. */
+  permission?: string;
 }
 
 /** A list that always has a first member, so "the first section" needs no fallback. */
@@ -37,6 +40,16 @@ export const settingsGroups: NonEmpty<SettingsGroup> = [
     sections: [
       { label: 'Profile', href: '/settings/profile' },
       { label: 'Security', href: '/settings/security' },
+    ],
+  },
+  {
+    label: 'Workspace',
+    sections: [
+      {
+        label: 'Invites',
+        href: '/settings/workspace/invites',
+        permission: 'invites:manage',
+      },
     ],
   },
   {
@@ -93,6 +106,26 @@ export class SettingsSections {
   /** The section `/settings` opens on. */
   static first(): SettingsSection {
     return settingsGroups[0].sections[0];
+  }
+
+  /** The groups the sidebar and the phone's section list show: a section needing a permission shows only when the active workspace grants it, and a group left empty is left out. */
+  static visible(
+    workspaces: MyWorkspaces | null,
+  ): { label: string; sections: SettingsSection[] }[] {
+    const granted =
+      workspaces?.workspaces.find(
+        ({ id }) => id === workspaces.activeWorkspaceId,
+      )?.permissions ?? [];
+
+    return settingsGroups
+      .map(({ label, sections }) => ({
+        label,
+        sections: sections.filter(
+          ({ permission }) =>
+            permission === undefined || granted.includes(permission),
+        ),
+      }))
+      .filter((group) => group.sections.length > 0);
   }
 
   /** Whether `pathname` is the section at `href` or a page under it, as `NavItems.isCurrent` reads it. */
