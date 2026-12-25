@@ -57,11 +57,13 @@ class RecordingObjectiveReconcile implements ObjectiveReconcile {
     provider: string;
     installationId: string;
   }): Promise<string | null> {
-    const ids = await this.harness.connections.connectionIdsFor({
-      provider: props.provider,
-      installationIds: [props.installationId],
-    });
-    const connectionId = ids.get(props.installationId)?.connectionId ?? null;
+    const connections =
+      await this.harness.connections.connectionsForInstallations({
+        provider: props.provider,
+        installationIds: [props.installationId],
+      });
+    const connectionId =
+      connections.get(props.installationId)?.connectionId ?? null;
     return connectionId !== null && this.feeding.has(connectionId)
       ? connectionId
       : null;

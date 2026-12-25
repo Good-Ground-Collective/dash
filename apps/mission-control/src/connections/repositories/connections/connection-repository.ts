@@ -37,7 +37,7 @@ export interface ConnectionRepository {
     installationId: string;
   }): Promise<boolean>;
   /** The owned connection for each of `installationIds` that Dash has recorded, in whichever workspace. */
-  connectionIdsFor(props: {
+  connectionsForInstallations(props: {
     provider: string;
     installationIds: readonly string[];
   }): Promise<ReadonlyMap<string, InstallationConnection>>;
@@ -274,7 +274,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     return rows.length > 0;
   }
 
-  async connectionIdsFor(props: {
+  async connectionsForInstallations(props: {
     provider: string;
     installationIds: readonly string[];
   }): Promise<ReadonlyMap<string, InstallationConnection>> {

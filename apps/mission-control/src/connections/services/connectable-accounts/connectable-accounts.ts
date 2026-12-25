@@ -104,7 +104,7 @@ export class ConnectableAccounts {
     workspaceId: string;
   }): Promise<ListedAccount[]> {
     const { installations } = props.listed;
-    const connections = await this.connections.connectionIdsFor({
+    const connections = await this.connections.connectionsForInstallations({
       provider: this.owned.provider,
       installationIds: installations.map(({ externalId }) => externalId),
     });

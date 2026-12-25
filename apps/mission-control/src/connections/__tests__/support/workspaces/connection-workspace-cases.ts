@@ -91,7 +91,7 @@ export class ConnectionWorkspaceCases {
         repository.exists({ provider: 'github', workspaceId: other }),
       ).resolves.toBe(false);
       await expect(
-        repository.connectionIdsFor({
+        repository.connectionsForInstallations({
           provider: 'github',
           installationIds: ['7'],
         }),

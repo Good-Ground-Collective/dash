@@ -71,7 +71,7 @@ class Fixture {
       people: this.people,
       mentions: this.mentions,
       connections: {
-        connectionIdsFor: async () =>
+        connectionsForInstallations: async () =>
           new Map([
             [
               '777',

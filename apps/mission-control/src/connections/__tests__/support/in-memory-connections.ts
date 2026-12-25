@@ -100,7 +100,7 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
     );
   }
 
-  async connectionIdsFor(props: {
+  async connectionsForInstallations(props: {
     provider: string;
     installationIds: readonly string[];
   }): Promise<ReadonlyMap<string, InstallationConnection>> {
