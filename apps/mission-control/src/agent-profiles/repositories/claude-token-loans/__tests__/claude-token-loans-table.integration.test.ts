@@ -1,5 +1,10 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { ClaudeTokenLoanCases } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-loan-cases.ts';
+import { PerTestAgentProfilesDatabase } from '#src/agent-profiles/__tests__/support/per-test-agent-profiles-database.ts';
+import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profiles/agent-profiles-table.ts';
 import {
   ada,
   agents,
@@ -7,6 +12,7 @@ import {
   grace,
   tokens,
 } from '#src/agent-profiles/repositories/claude-token-loans/__tests__/support/deployment-before-loan-lenders.ts';
+import { claudeTokenLoanTable } from '#src/agent-profiles/repositories/claude-token-loans/claude-token-loans-table.ts';
 
 const databaseUrl = inject('databaseUrl');
 
@@ -87,3 +93,67 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe.skipIf(databaseUrl === null)('the Claude token loans table', () => {
+  const opened = PerTestAgentProfilesDatabase.named(
+    'dash_test_claude_token_loan_rows',
+  );
+
+  it('refuses a lender’s second pinned token on a profile', async () => {
+    const { agentProfileId, first, second } =
+      await ClaudeTokenLoanCases.arrange(opened());
+
+    const pinnedByAda = {
+      agentProfileId,
+      lenderUserId: agentProfilePeople.ada,
+      pinned: true,
+    };
+
+    await expect(
+      opened()
+        .database.orm.insert(claudeTokenLoanTable)
+        .values([
+          { ...pinnedByAda, claudeTokenId: first },
+          { ...pinnedByAda, claudeTokenId: second },
+        ]),
+    ).rejects.toMatchObject({
+      cause: {
+        code: '23505',
+        constraint: 'claude_token_loan_lender_pinned_unique',
+      },
+    });
+  });
+
+  it('refuses a loan whose lender does not own the token', async () => {
+    const { agentProfileId, first } =
+      await ClaudeTokenLoanCases.arrange(opened());
+
+    await expect(
+      opened().database.orm.insert(claudeTokenLoanTable).values({
+        agentProfileId,
+        claudeTokenId: first,
+        lenderUserId: agentProfilePeople.grace,
+      }),
+    ).rejects.toMatchObject({
+      cause: { code: '23503', constraint: 'claude_token_loan_token_lender_fk' },
+    });
+  });
+
+  it('drops the loans of a deleted profile', async () => {
+    const { agentProfileId, first } =
+      await ClaudeTokenLoanCases.arrange(opened());
+    await opened().database.orm.insert(claudeTokenLoanTable).values({
+      agentProfileId,
+      claudeTokenId: first,
+      lenderUserId: agentProfilePeople.ada,
+    });
+
+    await opened()
+      .database.orm.delete(agentProfileTable)
+      .where(eq(agentProfileTable.id, agentProfileId));
+
+    expect(
+      await opened().database.orm.select().from(claudeTokenLoanTable),
+    ).toEqual([]);
+  });
+});

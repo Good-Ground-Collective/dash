@@ -49,10 +49,10 @@ export interface AgentRunCredential {
 export interface AgentRunCredentialIssuer {
   /**
    * The credentials of a run `starterUserId` started, claimed at `claimedAt`, that draws on
-   * `claudeTokenId`. Throws
-   * `AgentProfileNotFoundError` when the agent profile is gone or isn't `workspaceId`'s. Throws
-   * `RunClaudeTokenUnavailableError` when that token is gone, broken, not the starter's or no longer
-   * opens, marking it broken in the last case, and when the starter has left the workspace. Throws `AgentIdentityBrokenError` when the agent's GitHub identity is
+   * `claudeTokenId`. Throws `AgentProfileNotFoundError` when the agent profile is gone or isn't
+   * `workspaceId`'s. Throws `RunClaudeTokenUnavailableError` when that token is gone, broken, not
+   * the starter's or no longer opens, marking it broken in the last case, and when the starter has
+   * left the workspace. Throws `AgentIdentityBrokenError` when the agent's GitHub identity is
    * broken or GitHub refuses it, and `GithubUnreachableError` when GitHub fails any other way.
    * Lets `AgentIdentityUnavailableError` through for an agent with an unbroken App while agent
    * identities are turned off.
