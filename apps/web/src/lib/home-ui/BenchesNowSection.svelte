@@ -9,15 +9,21 @@
     feed,
     sessions,
     sessionsLoaded,
+    noActiveWorkspace,
     now,
   }: {
     feed: BenchFeed;
     sessions: readonly AgentSession[];
     sessionsLoaded: boolean;
+    /** Whether the sessions are missing because the person is acting in no workspace. */
+    noActiveWorkspace: boolean;
     now: Date;
   } = $props();
 
   let rows = $derived(BenchesNow.of({ benches: feed.benches, sessions, now }));
+  let uncounted = $derived(
+    noActiveWorkspace ? 'No active workspace' : 'Agent sessions didn’t load',
+  );
 </script>
 
 <HomeSection id="benches-title" title="Benches">
@@ -51,7 +57,7 @@
             {#if sessionsLoaded}
               <span class="agents">{BenchesNow.agentsLabel(row.agents)}</span>
             {:else}
-              <span class="agents" title="Agent sessions didn’t load">–</span>
+              <span class="agents" title={uncounted}>–</span>
             {/if}
           </a>
         </li>
