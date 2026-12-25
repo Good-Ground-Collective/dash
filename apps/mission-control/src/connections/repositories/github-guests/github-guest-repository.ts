@@ -9,11 +9,13 @@ const provider = 'github';
 
 const reviewAccessSchema = z.enum(['granted', 'missing']).nullable();
 
-/** Postgres's unique_violation on the one-organization-per-person index, as node-postgres reports it under Drizzle's query error. */
+/** Postgres's unique_violation on the index of one organization per person in a workspace, as node-postgres reports it under Drizzle's query error. */
 const duplicateGuestViolationSchema = z.object({
   cause: z.object({
     code: z.literal('23505'),
-    constraint: z.literal('connection_github_guest_credential_person_org_idx'),
+    constraint: z.literal(
+      'connection_github_guest_credential_workspace_person_org_idx',
+    ),
   }),
 });
 
@@ -47,10 +49,10 @@ export interface NewGithubGuest {
 }
 
 export interface GithubGuestRepository {
-  /** Stores the organization as a new `guest` connection of the `github` provider with its credential. Null when `connectedBy` already stored that organization, including when two saves race. */
+  /** Stores the organization as a new `guest` connection of the `github` provider with its credential. Null when the person already holds that organization in the workspace, including when two saves race. */
   save(props: NewGithubGuest): Promise<StoredGithubGuest | null>;
-  /** The organizations `userId` connected as a guest, by name. */
-  list(props: { userId: string }): Promise<StoredGithubGuest[]>;
+  /** The organizations the workspace reads as a guest, by name. */
+  list(props: { workspaceId: string }): Promise<StoredGithubGuest[]>;
   find(props: { connectionId: string }): Promise<StoredGithubGuest | null>;
   /** Remembers whether the token may post reviews, as of `at`. False when there is no such guest connection. */
   recordReviewAccess(props: {
@@ -58,8 +60,11 @@ export interface GithubGuestRepository {
     access: RecordedReviewAccess;
     at: Date;
   }): Promise<boolean>;
-  /** Deletes the connection `userId` made, and with it the credential and anything read through it. False when `userId` has no such guest connection. */
-  remove(props: { connectionId: string; userId: string }): Promise<boolean>;
+  /** Deletes the workspace's connection, and with it the credential and anything read through it. False when the workspace has no such guest connection. */
+  remove(props: {
+    connectionId: string;
+    workspaceId: string;
+  }): Promise<boolean>;
 }
 
 const drizzleGithubGuestRepositoryPropsSchema = z.object({
@@ -79,16 +84,20 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
     return connectionId === null ? null : this.find({ connectionId });
   }
 
-  async list(props: { userId: string }): Promise<StoredGithubGuest[]> {
+  async list(props: { workspaceId: string }): Promise<StoredGithubGuest[]> {
     const rows = await this.rows()
       .where(
         and(
           eq(connectionTable.provider, provider),
           eq(connectionTable.kind, 'guest'),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
-      .orderBy(asc(connectionGithubGuestCredentialTable.organization));
+      .orderBy(
+        asc(connectionGithubGuestCredentialTable.organization),
+        asc(connectionGithubGuestCredentialTable.createdAt),
+        asc(connectionGithubGuestCredentialTable.connectionId),
+      );
     return rows.map((row) => GithubGuestRows.stored(row));
   }
 
@@ -126,7 +135,7 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
 
   async remove(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
     const removed = await this.database.orm
       .delete(connectionTable)
@@ -135,7 +144,7 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
           eq(connectionTable.id, props.connectionId),
           eq(connectionTable.provider, provider),
           eq(connectionTable.kind, 'guest'),
-          eq(connectionTable.connectedBy, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
       .returning({ id: connectionTable.id });
@@ -154,6 +163,10 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
           .from(connectionGithubGuestCredentialTable)
           .where(
             and(
+              eq(
+                connectionGithubGuestCredentialTable.workspaceId,
+                props.workspaceId,
+              ),
               eq(
                 connectionGithubGuestCredentialTable.connectedBy,
                 props.connectedBy,
@@ -181,6 +194,7 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
         });
         await transaction.insert(connectionGithubGuestCredentialTable).values({
           connectionId: props.connectionId,
+          workspaceId: props.workspaceId,
           connectedBy: props.connectedBy,
           organization: props.organization,
           viewerLogin: props.viewerLogin,

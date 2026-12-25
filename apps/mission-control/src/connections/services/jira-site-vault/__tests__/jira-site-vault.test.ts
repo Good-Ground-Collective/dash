@@ -12,7 +12,7 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 
 const secret = 'jira-secret-that-is-at-least-32-characters-long';
 const ada = '00000000-0000-4000-8000-00000000000a';
-const grace = '00000000-0000-4000-8000-00000000000b';
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 class Held {
   static vault(
@@ -24,9 +24,9 @@ class Held {
     });
   }
 
-  static async hold(vault: SealedJiraSiteVault, userId = ada) {
+  static async hold(vault: SealedJiraSiteVault) {
     const held = await vault.hold({
-      userId,
+      userId: ada,
       workspaceId: foundingWorkspaceId,
       site: fakeJiraSite,
       email: fakeJiraEmail,
@@ -52,9 +52,10 @@ describe('SealedJiraSiteVault', () => {
       email: fakeJiraEmail,
       token: fakeJiraToken,
     });
-    expect(await vault.list({ userId: ada })).toEqual([
+    expect(await vault.list({ workspaceId: foundingWorkspaceId })).toEqual([
       {
         connectionId: held.connectionId,
+        connectedBy: ada,
         site: fakeJiraSite,
         accountName: 'Dev Example',
         lastFour: 'abcd',
@@ -76,7 +77,7 @@ describe('SealedJiraSiteVault', () => {
 });
 
 describe('SealedJiraSiteVault holding sites', () => {
-  it('holds a site once for each email and says so when it is held already', async () => {
+  it('holds a site once for each email a person gives in a workspace and says so when it is held already', async () => {
     const vault = Held.vault();
     await Held.hold(vault);
 
@@ -122,17 +123,23 @@ describe('SealedJiraSiteVault holding sites', () => {
 });
 
 describe('SealedJiraSiteVault discarding', () => {
-  it('discards only the sites a person holds, and says when there was none', async () => {
+  it('discards only the sites a workspace holds, and says when there was none', async () => {
     const vault = Held.vault();
     const held = await Held.hold(vault);
 
     expect(
-      await vault.discard({ userId: grace, connectionId: held.connectionId }),
+      await vault.discard({
+        workspaceId: otherWorkspaceId,
+        connectionId: held.connectionId,
+      }),
     ).toBe(false);
     expect(
-      await vault.discard({ userId: ada, connectionId: held.connectionId }),
+      await vault.discard({
+        workspaceId: foundingWorkspaceId,
+        connectionId: held.connectionId,
+      }),
     ).toBe(true);
     expect(await vault.open({ connectionId: held.connectionId })).toBeNull();
-    expect(await vault.list({ userId: ada })).toEqual([]);
+    expect(await vault.list({ workspaceId: foundingWorkspaceId })).toEqual([]);
   });
 });

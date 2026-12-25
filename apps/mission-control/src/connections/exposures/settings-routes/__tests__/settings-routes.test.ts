@@ -11,6 +11,7 @@ import {
   fakeGuestToken,
 } from '#src/connections/__tests__/support/github-guest/github-guest-support.ts';
 import { launchProject } from '#src/connections/__tests__/support/github-project-follow-support.ts';
+import { novaIdea } from '#src/connections/__tests__/support/jira-follow-support.ts';
 import {
   fakeJiraEmail,
   fakeJiraSite,
@@ -18,6 +19,10 @@ import {
 } from '#src/connections/__tests__/support/jira-site-support.ts';
 import { fakeToken } from '#src/connections/__tests__/support/projects-token-support.ts';
 import { TwoWorkspaces } from '#src/connections/__tests__/support/workspaces/two-workspaces.ts';
+import {
+  WorkspaceEntryCases,
+  workspaceSettings,
+} from '#src/connections/__tests__/support/workspaces/workspace-entry-cases.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const workspaces = new TwoWorkspaces();
@@ -26,6 +31,8 @@ const missingConnection =
 const tokenUrl = `${missingConnection}/projects-token`;
 const followsUrl = `${missingConnection}/github-project-follows`;
 const choicesUrl = `${missingConnection}/github-projects`;
+const { guestsUrl, sitesUrl, missingId, siteBody, missingSiteFollowsUrl } =
+  workspaceSettings;
 
 beforeEach(() => {
   ConnectionsHarness.freezeClock();
@@ -37,7 +44,15 @@ afterEach(async () => {
 });
 
 describe('the settings routes between workspaces', () => {
-  it.each([tokenUrl, followsUrl, choicesUrl])(
+  it.each([
+    tokenUrl,
+    followsUrl,
+    choicesUrl,
+    guestsUrl,
+    sitesUrl,
+    missingSiteFollowsUrl,
+    `${missingSiteFollowsUrl.replace('follows', 'follow-search')}?q=nova`,
+  ])(
     'answers 401 signed out and 409 to a session naming a workspace the person has left at %s',
     async (url) => {
       const harness = await workspaces.harness();
@@ -68,15 +83,11 @@ describe('the settings routes’ writes without a workspace', () => {
       url: '/api/github/guests',
       payload: { organization: fakeGuestOrganization, token: fakeGuestToken },
     },
-    {
-      method: 'POST',
-      url: '/api/jira/sites',
-      payload: {
-        site: fakeJiraSite,
-        email: fakeJiraEmail,
-        token: fakeJiraToken,
-      },
-    },
+    { method: 'POST', url: sitesUrl, payload: siteBody },
+    { method: 'DELETE', url: `${guestsUrl}/${missingId}` },
+    { method: 'DELETE', url: `${sitesUrl}/${missingId}` },
+    { method: 'POST', url: missingSiteFollowsUrl, payload: novaIdea },
+    { method: 'DELETE', url: `${missingSiteFollowsUrl}/NOVA-1` },
   ] as const)(
     'answers 401 signed out and 409 to a session naming a workspace the person has left at $method $url',
     async (write) => {
@@ -157,12 +168,12 @@ describe('POST guest tokens and Jira sites', () => {
       },
     });
 
-    expect([...harness.githubGuestRows.workspaces.values()]).toEqual([
-      graceWorkspaceId,
-    ]);
-    expect([...harness.jiraSiteRows.workspaces.values()]).toEqual([
-      graceWorkspaceId,
-    ]);
+    expect(
+      [...harness.githubGuestRows.rows.values()].map((row) => row.workspaceId),
+    ).toEqual([graceWorkspaceId]);
+    expect(
+      [...harness.jiraSiteRows.rows.values()].map((row) => row.workspaceId),
+    ).toEqual([graceWorkspaceId]);
   });
 });
 
@@ -240,3 +251,5 @@ describe('the settings routes’ reads for a member', () => {
     expect([token.statusCode, follows.statusCode]).toEqual([200, 200]);
   });
 });
+
+WorkspaceEntryCases.define(workspaces);

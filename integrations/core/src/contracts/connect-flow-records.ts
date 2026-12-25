@@ -94,6 +94,7 @@ export const installationChangeSchema = z.enum([
   'suspended',
   'unsuspended',
   'repositoriesChanged',
+  'permissionsAccepted',
 ]);
 
 export const webhookPayloadSchema = z.record(z.string(), z.json());

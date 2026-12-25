@@ -4,8 +4,6 @@ import {
 } from '@dash/integrations-core';
 import type { FastifyRequest } from 'fastify';
 
-import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { JiraFollowListener } from '#src/connections/contracts/jira-follow-listener.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import {
@@ -16,7 +14,7 @@ import {
   jiraFollowSiteParamsSchema,
   jiraFollowsSchema,
 } from '#src/connections/contracts/jira-follows.ts';
-import { SignInRequiredError } from '#src/connections/errors.ts';
+import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
 import {
   type JiraSiteFollows,
   VaultedJiraSiteFollows,
@@ -26,7 +24,7 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
 
 /**
- * The ideas and epics a person follows on one of their Jira sites, which are all Dash reads
+ * The ideas and epics followed on one of the active workspace's Jira sites, which are all Dash reads
  * from it:
  * - `GET /api/jira/sites/:id/follows`: what is followed, each with its key, summary and kind.
  * - `GET /api/jira/sites/:id/follow-search?q=`: at most 50 ideas and epics of the site matching a key or words of the summary, followed or not. Refuses with 422 a token Atlassian rejects and 502 when Atlassian gives no usable answer.
@@ -34,21 +32,23 @@ import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
  * - `DELETE /api/jira/sites/:id/follows/:key`: stops following one.
  *
  * Following and unfollowing answer what is followed afterwards, and tell the listeners, so the
- * site is read again soon. Another person's site gets 404.
+ * site is read again soon. Every member reads what is followed; searching, following and
+ * unfollowing need `connections:manage`, since a search reads the site with the token of
+ * whoever added it. Another workspace's site gets 404.
  */
 export class JiraFollowRoutes {
   private readonly follows: JiraSiteFollows;
   private readonly listeners: readonly JiraFollowListener[];
-  private readonly person: SignedInPerson;
+  private readonly access: ConnectionAccess;
 
   constructor(props: {
     follows: JiraSiteFollows;
     listeners: readonly JiraFollowListener[];
-    identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
   }) {
     this.follows = props.follows;
     this.listeners = props.listeners;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.access = props.access;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -65,11 +65,13 @@ export class JiraFollowRoutes {
           response: { 200: jiraFollowsSchema },
         },
       },
-      async (request) =>
-        this.follows.list({
-          userId: await this.signedIn(request),
+      async (request) => {
+        const { workspaceId } = await this.access.reader(request);
+        return this.follows.list({
+          workspaceId,
           connectionId: request.params.id,
-        }),
+        });
+      },
     );
 
     app.get(
@@ -81,12 +83,14 @@ export class JiraFollowRoutes {
           response: { 200: jiraFollowMatchesSchema },
         },
       },
-      async (request) =>
-        this.follows.search({
-          userId: await this.signedIn(request),
+      async (request) => {
+        const { workspaceId } = await this.access.manager(request);
+        return this.follows.search({
+          workspaceId,
           connectionId: request.params.id,
           text: request.query.q,
-        }),
+        });
+      },
     );
   }
 
@@ -102,8 +106,9 @@ export class JiraFollowRoutes {
         },
       },
       async (request, reply) => {
+        const { workspaceId } = await this.access.manager(request);
         const followed = await this.follows.follow({
-          userId: await this.signedIn(request),
+          workspaceId,
           connectionId: request.params.id,
           work: request.body,
         });
@@ -122,8 +127,9 @@ export class JiraFollowRoutes {
         },
       },
       async (request) => {
+        const { workspaceId } = await this.access.manager(request);
         const followed = await this.follows.unfollow({
-          userId: await this.signedIn(request),
+          workspaceId,
           connectionId: request.params.id,
           key: request.params.key,
         });
@@ -155,20 +161,12 @@ export class JiraFollowRoutes {
     }
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
-      throw new SignInRequiredError();
-    }
-    return userId;
-  }
-
   /** The routes over the vault and the stored follows, or null when either is missing or no provider searches a Jira site's ideas and epics. */
   static offered(props: {
     registry: IntegrationRegistry;
     vault: JiraSiteVault | null;
     following: JiraFollowing | null;
-    identity: Pick<Identity, 'session'>;
+    access: ConnectionAccess;
   }): JiraFollowRoutes | null {
     const finder = props.registry
       .offering(followableWorkCapability)
@@ -189,7 +187,7 @@ export class JiraFollowRoutes {
         finder,
       }),
       listeners: props.following.listeners,
-      identity: props.identity,
+      access: props.access,
     });
   }
 }

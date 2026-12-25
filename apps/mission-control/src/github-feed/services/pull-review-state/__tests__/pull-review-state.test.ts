@@ -63,7 +63,7 @@ describe('ReadPullReviewState reasons', () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.owned({ state: 'merged' });
     setup.grants.grant = null;
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (await setup.reader()).read(adaAsks);
 
@@ -79,7 +79,7 @@ describe('ReadPullReviewState reasons', () => {
   it('asks the person to authorize again when an owned connection has no grant, ahead of the installation', async () => {
     const setup = new PullReviewStateSetup();
     setup.grants.grant = null;
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (await setup.reader()).read(adaAsks);
 
@@ -94,7 +94,7 @@ describe('ReadPullReviewState reasons', () => {
     'blocks every action when the installation may only %s pull requests',
     async (pullRequests) => {
       const setup = new PullReviewStateSetup();
-      setup.permissions.permissions = { pullRequests };
+      setup.permissions.grantPullRequests(pullRequests);
 
       const { actions } = await (await setup.reader()).read(adaAsks);
 
@@ -120,7 +120,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
   it('still checks the installation when the grant lookup rejects', async () => {
     const setup = new PullReviewStateSetup();
     setup.grants.failure = new Error('store is down');
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (await setup.reader()).read(adaAsks);
 
@@ -160,7 +160,7 @@ describe('ReadPullReviewState on the person’s own pull request', () => {
   it('puts a missing installation permission ahead of the own pull request reason', async () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.owned({ author: 'ada-example' });
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (await setup.reader()).read(adaAsks);
 
@@ -180,13 +180,31 @@ describe('ReadPullReviewState installation permissions', () => {
     expect(setup.permissions.queries).toEqual([{ installationId: '42' }]);
 
     vi.advanceTimersByTime(installationPermissionsLifetimeMs + 1);
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
     const { actions } = await reader.read(adaAsks);
 
     expect(setup.permissions.queries).toHaveLength(2);
     expect(actions.comment.reason?.code).toBe(
       'installation-missing-permission',
     );
+  });
+
+  it('holds nothing from a read that was pending when the permissions were forgotten', async () => {
+    const setup = new PullReviewStateSetup();
+    setup.permissions.grantPullRequests('read');
+    const release = setup.permissions.hold();
+    const reader = await setup.reader();
+
+    const pending = reader.read(adaAsks);
+    await vi.waitFor(() => expect(setup.permissions.queries).toHaveLength(1));
+    reader.forgetPermissions({ installationId: '42' });
+    setup.permissions.grantPullRequests('write');
+    release();
+    await pending;
+    const { actions } = await reader.read(adaAsks);
+
+    expect(setup.permissions.queries).toHaveLength(2);
+    expect(actions.comment).toEqual({ allowed: true, reason: null });
   });
 
   it('keeps the actions allowed and holds nothing when the permissions can’t be read', async () => {

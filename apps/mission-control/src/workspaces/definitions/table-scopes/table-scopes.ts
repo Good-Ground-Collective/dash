@@ -6,7 +6,7 @@ const personal: TableScope = { kind: 'personal' };
 /** What the whole deployment shares: workspace bookkeeping, webhook deliveries, shared caches and deployment budgets. */
 const system: TableScope = { kind: 'system' };
 
-/** A GitHub installation, guest token or Jira site's credentials, follows and everything read through it belong to the connection's workspace. */
+/** A connection's repositories, follows, tokens and everything read through it belong to the connection's workspace. */
 const throughConnection: TableScope = {
   kind: 'inherits',
   through: 'connection_id',
@@ -119,9 +119,9 @@ export const tableScopes = {
 
   connection: { kind: 'workspace' },
   install_request: { kind: 'workspace' },
-  connection_github_guest_credential: throughConnection,
+  connection_github_guest_credential: { kind: 'workspace' },
   connection_github_project_follow: throughConnection,
-  connection_jira_credential: throughConnection,
+  connection_jira_credential: { kind: 'workspace' },
   connection_jira_follow: throughConnection,
   connection_projects_token: throughConnection,
   connection_rate_limit_pause: throughConnection,

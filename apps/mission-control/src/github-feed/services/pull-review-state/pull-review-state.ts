@@ -31,6 +31,11 @@ export interface PullReviewStateReader {
   }): Promise<PullReviewState>;
 }
 
+export interface InstallationPermissionsCache {
+  /** Drops what is held for the installation, so the next read asks GitHub again. */
+  forgetPermissions(props: { installationId: string }): void;
+}
+
 interface Posting {
   postsAs: string | null;
   guestAccess:
@@ -66,9 +71,12 @@ const readPullReviewStatePropsSchema = z.object({
  * guest connection posts as whoever added its token, so only that person may use it, and it
  * needs a token that is not known to lack the permission. What is not known,
  * as when the installation's permissions can't be read, leaves the actions allowed, because
- * the post itself has the final word. Installation permissions are held for five minutes.
+ * the post itself has the final word. Installation permissions are held for five minutes, or
+ * until they are forgotten.
  */
-export class ReadPullReviewState implements PullReviewStateReader {
+export class ReadPullReviewState
+  implements PullReviewStateReader, InstallationPermissionsCache
+{
   private readonly targets: ReviewTargetRepository;
   private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
   private readonly guestTokens: Pick<
@@ -79,6 +87,7 @@ export class ReadPullReviewState implements PullReviewStateReader {
     Pick<OwnedConnections, 'userGrant'> | undefined;
   private readonly permissions: InstallationPermissionsReader | null;
   private readonly held = new Map<string, CachedPermissions>();
+  private readonly timesForgotten = new Map<string, number>();
 
   constructor(props: z.input<typeof readPullReviewStatePropsSchema>) {
     const valid = readPullReviewStatePropsSchema.parse(props);
@@ -127,6 +136,15 @@ export class ReadPullReviewState implements PullReviewStateReader {
         comment: general,
       },
     };
+  }
+
+  forgetPermissions(props: { installationId: string }): void {
+    const { installationId } = props;
+    this.timesForgotten.set(
+      installationId,
+      (this.timesForgotten.get(installationId) ?? 0) + 1,
+    );
+    this.held.delete(installationId);
   }
 
   private async postingFor(
@@ -209,12 +227,15 @@ export class ReadPullReviewState implements PullReviewStateReader {
       return cached.value.pullRequests;
     }
 
+    const forgottenBefore = this.timesForgotten.get(installationId);
     try {
       const value = await this.permissions.read({ installationId });
-      this.held.set(installationId, {
-        value,
-        expiresAt: Date.now() + installationPermissionsLifetimeMs,
-      });
+      if (this.timesForgotten.get(installationId) === forgottenBefore) {
+        this.held.set(installationId, {
+          value,
+          expiresAt: Date.now() + installationPermissionsLifetimeMs,
+        });
+      }
       return value.pullRequests;
     } catch {
       return null;

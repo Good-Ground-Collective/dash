@@ -27,15 +27,13 @@ export const fakeJiraAccount: InspectedSiteAccount = {
   accountName: 'Dev Example',
 };
 
-interface RowOwner {
-  userId: string;
+interface RowHolder {
+  workspaceId: string;
 }
 
-/** Sites in memory, with the same rules as the database: one row for each person, site and email, and a person removes only their own. */
+/** Sites in memory, with the same rules as the database: one row for each workspace, person, site and email, and a workspace removes only its own. */
 export class InMemoryJiraSiteRepository implements JiraSiteRepository {
-  readonly rows = new Map<string, StoredJiraSite & RowOwner>();
-  /** The workspace each saved connection was stored in. */
-  readonly workspaces = new Map<string, string>();
+  readonly rows = new Map<string, StoredJiraSite & RowHolder>();
 
   async save(props: {
     connectionId: string;
@@ -50,17 +48,18 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
   }): Promise<StoredJiraSite | null> {
     const duplicate = [...this.rows.values()].some(
       (row) =>
-        row.userId === props.connectedBy &&
+        row.workspaceId === props.workspaceId &&
+        row.connectedBy === props.connectedBy &&
         row.site === props.site &&
         row.email === props.email,
     );
     if (duplicate) {
       return null;
     }
-    this.workspaces.set(props.connectionId, props.workspaceId);
     const now = new Date().toISOString();
     const stored: StoredJiraSite = {
       connectionId: props.connectionId,
+      connectedBy: props.connectedBy,
       site: props.site,
       email: props.email,
       accountName: props.accountName,
@@ -69,14 +68,23 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
       checkedAt: now,
       connectedAt: now,
     };
-    this.rows.set(props.connectionId, { ...stored, userId: props.connectedBy });
+    this.rows.set(props.connectionId, {
+      ...stored,
+      workspaceId: props.workspaceId,
+    });
     return stored;
   }
 
-  async list(props: { userId: string }): Promise<StoredJiraSite[]> {
+  async list(props: { workspaceId: string }): Promise<StoredJiraSite[]> {
     return [...this.rows.values()]
-      .filter((row) => row.userId === props.userId)
-      .sort((left, right) => left.site.localeCompare(right.site));
+      .filter((row) => row.workspaceId === props.workspaceId)
+      .sort(
+        (left, right) =>
+          left.site.localeCompare(right.site) ||
+          left.email.localeCompare(right.email) ||
+          left.connectedAt.localeCompare(right.connectedAt) ||
+          left.connectionId.localeCompare(right.connectionId),
+      );
   }
 
   async find(props: { connectionId: string }): Promise<StoredJiraSite | null> {
@@ -85,9 +93,9 @@ export class InMemoryJiraSiteRepository implements JiraSiteRepository {
 
   async remove(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
-    return this.rows.get(props.connectionId)?.userId === props.userId
+    return this.rows.get(props.connectionId)?.workspaceId === props.workspaceId
       ? this.rows.delete(props.connectionId)
       : false;
   }
