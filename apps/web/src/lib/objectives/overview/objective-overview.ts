@@ -105,6 +105,7 @@ export class ObjectiveOverview {
     return counted.map(({ epic, counts }) => {
       const state = ObjectiveOverview.stateOf({
         counts,
+        ticketCount: epic.tasks.total,
         epicId: epic.id,
         nowId,
         nextId: next?.epic.id ?? null,
@@ -114,7 +115,7 @@ export class ObjectiveOverview {
         id: epic.id,
         title: epic.title,
         ref: ObjectiveOverview.refOf(epic),
-        progress: ObjectiveOverview.barOf(epic, counts),
+        progress: ObjectiveOverview.barOf(epic),
         count: ObjectiveOverviewWording.count(counts.done, counts.total),
         state,
         stateLabel: ObjectiveOverviewWording.stateLabel(state),
@@ -123,14 +124,19 @@ export class ObjectiveOverview {
     });
   }
 
+  /**
+   * Whether an epic is broken down depends on the tickets it holds, counted or not: one whose
+   * tickets are all Won’t do has nothing left to do, so it is done.
+   */
   private static stateOf(props: {
     counts: EpicCounts;
+    ticketCount: number;
     epicId: string;
     nowId: string | null;
     nextId: string | null;
   }): OverviewEpicState {
-    const { counts, epicId, nowId, nextId } = props;
-    if (counts.total === 0) return 'empty';
+    const { counts, ticketCount, epicId, nowId, nextId } = props;
+    if (ticketCount === 0) return 'empty';
     if (counts.done === counts.total) return 'done';
     if (epicId === nowId) return 'now';
     if (epicId === nextId) return 'next';
@@ -138,27 +144,19 @@ export class ObjectiveOverview {
   }
 
   /**
-   * An epic has no tracker progress only when none of its tickets counts towards it, so every
-   * ticket it holds is Won’t do and over. A hand-set percent never stands in for them.
+   * Won’t do tickets count towards neither side. An epic has no tracker progress only when none
+   * of its tickets counts, and a hand-set percent never stands in for them.
    */
   private static countsOf(epic: TicketedObjective): EpicCounts {
-    const { progress, tasks } = epic;
-    if (progress.source === 'tracker') {
-      return { done: progress.done, total: progress.total };
-    }
-    return { done: tasks.total, total: tasks.total };
+    const { progress } = epic;
+    if (progress.source !== 'tracker') return { done: 0, total: 0 };
+    return { done: progress.done, total: progress.total };
   }
 
-  /** The row’s bar, drawn from the same tickets as its count and state. */
-  private static barOf(
-    epic: EpicObjective,
-    counts: EpicCounts,
-  ): ObjectiveDetailProgress | null {
-    const progress =
-      epic.progress.source === 'tracker'
-        ? epic.progress
-        : { source: 'tracker' as const, review: 0, doing: 0, ...counts };
-    return ObjectiveDetail.progressOf({ ...epic, progress });
+  /** The row’s bar, drawn from the same tickets as its count: none without tracker progress. */
+  private static barOf(epic: EpicObjective): ObjectiveDetailProgress | null {
+    if (epic.progress.source !== 'tracker') return null;
+    return ObjectiveDetail.progressOf(epic);
   }
 
   private static refOf(epic: TicketedObjective): string {

@@ -137,7 +137,7 @@ describe('ObjectiveOverview epics without tracker progress', () => {
     expect(row?.progress?.segments ?? []).toEqual([]);
   });
 
-  it('counts every ticket of an all Won’t do epic as over, listed or not', () => {
+  it('marks an all Won’t do epic done while counting none of its tickets', () => {
     const tasks = Epics.tasks(30);
     const row = rowOf(
       Epics.of(10, 0, 30, {
@@ -149,10 +149,21 @@ describe('ObjectiveOverview epics without tracker progress', () => {
       }),
     );
 
-    expect(row).toMatchObject({ state: 'done', count: '30 of 30' });
-    expect(row?.progress?.segments).toEqual([
-      { stage: 'done', count: 30, percent: 100 },
-    ]);
+    expect(row).toMatchObject({ state: 'done', count: '0 of 0' });
+    expect(row?.progress?.segments ?? []).toEqual([]);
+  });
+
+  it('passes over an epic with only Won’t do tickets when choosing Next', () => {
+    const overview = new ObjectiveOverview({
+      objective: SampleObjectives.initiative({
+        epics: [
+          Epics.of(10, 0, 2, { progress: { source: 'none' } }),
+          Epics.of(11, 0, 2),
+        ],
+      }),
+    });
+
+    expect(overview.epics?.map(({ state }) => state)).toEqual(['done', 'next']);
   });
 });
 
