@@ -89,6 +89,21 @@ export const epicSchema = trackedItemSchema
 
 export const ticketSchema = trackedItemSchema.extend({
   level: z.literal('ticket'),
+  priorityRaw: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      'The tracker’s own name for the ticket’s value in `priorityFieldId`. Null when it has none.',
+    ),
+  priorityFieldId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'The tracker’s field `priorityRaw` was read from. Absent when the tracker reports no raw value, so `priority` stands.',
+    ),
   epicId: z
     .string()
     .min(1)

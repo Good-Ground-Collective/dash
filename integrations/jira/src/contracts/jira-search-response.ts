@@ -8,6 +8,15 @@ import {
 import { adfNodeSchema } from '#src/contracts/jira-rich-text/jira-rich-text.ts';
 import { jiraIssueKeySchema } from '#src/contracts/jira-search-queries.ts';
 
+const jiraCustomFieldsSchema = z
+  .record(z.string(), z.json())
+  .transform((fields) =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([key]) => key.startsWith('customfield_')),
+    ),
+  )
+  .describe('Every custom field an issue was sent with, as Jira sent it.');
+
 export const jiraIssueSchema = z.object({
   id: jiraIssueIdSchema,
   key: jiraIssueKeySchema,
@@ -72,15 +81,13 @@ export const jiraIssueSchema = z.object({
         description: description ?? null,
         issueLinks: issuelinks ?? [],
         updated,
-        userFields: jiraUserFieldsSchema.parse(
-          Object.fromEntries(
-            Object.entries(unread).filter(([key]) =>
-              key.startsWith('customfield_'),
-            ),
-          ),
-        ),
+        customFields: jiraCustomFieldsSchema.parse(unread),
       }),
-    ),
+    )
+    .transform((fields) => ({
+      ...fields,
+      userFields: jiraUserFieldsSchema.parse(fields.customFields),
+    })),
 });
 
 export const jiraSearchPageSchema = z.object({

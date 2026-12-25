@@ -1,5 +1,5 @@
 {
-  "id": "9e14fe6f-d577-40ee-9c32-ed4ef82ff352",
+  "id": "f117390b-9603-429d-a2a2-bd51f683ea89",
   "prevId": "9643c5a8-6eb1-41c1-b5c3-9f37020ee9ff",
   "version": "7",
   "dialect": "postgresql",
@@ -8263,12 +8263,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -8356,15 +8350,9 @@
         }
       },
       "indexes": {
-        "mention_workspace_user_provider_external_id_idx": {
-          "name": "mention_workspace_user_provider_external_id_idx",
+        "mention_user_provider_external_id_idx": {
+          "name": "mention_user_provider_external_id_idx",
           "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
             {
               "expression": "user_id",
               "isExpression": false,
@@ -8412,19 +8400,6 @@
         }
       },
       "foreignKeys": {
-        "mention_workspace_id_workspace_id_fk": {
-          "name": "mention_workspace_id_workspace_id_fk",
-          "tableFrom": "mention",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "mention_user_id_user_id_fk": {
           "name": "mention_user_id_user_id_fk",
           "tableFrom": "mention",
@@ -8438,17 +8413,15 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "mention_connection_workspace_fk": {
-          "name": "mention_connection_workspace_fk",
+        "mention_connection_id_connection_id_fk": {
+          "name": "mention_connection_id_connection_id_fk",
           "tableFrom": "mention",
           "tableTo": "connection",
           "columnsFrom": [
-            "connection_id",
-            "workspace_id"
+            "connection_id"
           ],
           "columnsTo": [
-            "id",
-            "workspace_id"
+            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -9758,6 +9731,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'"
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priority_raw": {
+          "name": "priority_raw",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "priority_field_id": {
+          "name": "priority_field_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

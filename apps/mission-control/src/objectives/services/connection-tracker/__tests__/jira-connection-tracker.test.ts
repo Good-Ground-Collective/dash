@@ -16,6 +16,10 @@ const target = ObjectivesFixtures.target({
   installationId: null,
 });
 
+const fieldMapping = {
+  bySpace: { NBND: { dueDateFieldId: 'customfield_1' } },
+};
+
 describe('JiraConnectionTracker', () => {
   it('reads what the connection follows with the credentials it holds', async () => {
     const followed = new FakeFollowedWorkTracker();
@@ -29,13 +33,14 @@ describe('JiraConnectionTracker', () => {
         },
       },
       follows: { keysOf: async () => ['IDEA-1'] },
+      fieldMappings: { jiraFieldsOf: async () => fieldMapping },
     });
 
     const snapshot = await tracker.read(target);
 
     expect(opened).toEqual([target.connectionId]);
     expect(followed.reads).toEqual([
-      { ...credentials, followedKeys: ['IDEA-1'] },
+      { ...credentials, followedKeys: ['IDEA-1'], fieldMapping },
     ]);
     expect(snapshot).toBe(followed.snapshot);
   });
@@ -46,6 +51,7 @@ describe('JiraConnectionTracker', () => {
       tracker: followed,
       vault: { open: async () => null },
       follows: { keysOf: async () => ['IDEA-1'] },
+      fieldMappings: { jiraFieldsOf: async () => fieldMapping },
     });
 
     await expect(tracker.read(target)).rejects.toThrow(

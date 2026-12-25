@@ -1,6 +1,7 @@
 import {
   type Epic,
   type ExternalRecord,
+  type FollowedWorkFieldMapping,
   type Initiative,
   type ObjectiveEngineer,
   type Priority,
@@ -11,6 +12,7 @@ import {
 } from '@dash/integrations-core';
 
 import { JiraBlockerReader } from '#src/contracts/jira-blocker-reader.ts';
+import { JiraMappedFieldReader } from '#src/contracts/jira-mapped-fields/jira-mapped-field-reader.ts';
 import { JiraMarkdown } from '#src/contracts/jira-rich-text/jira-markdown.ts';
 import type { JiraIssue } from '#src/contracts/jira-search-response.ts';
 
@@ -69,10 +71,12 @@ export class JiraTrackerRecords {
     issue: JiraIssue;
     epicId: string;
     position: number;
+    fieldMapping: FollowedWorkFieldMapping;
   }): Ticket {
     const { issue } = props;
     return {
       ...JiraTrackerRecords.shared({ site: props.site, issue }),
+      ...JiraMappedFieldReader.read({ issue, mapping: props.fieldMapping }),
       level: 'ticket',
       lastActivityAt: issue.fields.updated,
       epicId: props.epicId,

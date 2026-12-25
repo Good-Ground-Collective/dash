@@ -1,4 +1,5 @@
 import type {
+  FollowedWorkFieldMapping,
   FollowedWorkTracker,
   TrackerSnapshot,
 } from '@dash/integrations-core';
@@ -24,6 +25,7 @@ export class JiraFollowedWorkTracker implements FollowedWorkTracker {
     email: string;
     token: string;
     followedKeys: readonly string[];
+    fieldMapping?: FollowedWorkFieldMapping | undefined;
   }): Promise<TrackerSnapshot> {
     return new JiraTaskTracker({
       site: props.site,
@@ -31,6 +33,7 @@ export class JiraFollowedWorkTracker implements FollowedWorkTracker {
       token: props.token,
       followedKeys: [...props.followedKeys],
       fetch: this.fetcher,
+      fieldMapping: props.fieldMapping,
     }).read();
   }
 }

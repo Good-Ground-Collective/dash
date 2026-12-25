@@ -21,6 +21,13 @@ export type FieldMappingScopeRow = Pick<
  * space key among the stored tickets of a Jira site.
  */
 export class FieldMappingScopeRows {
+  /** The space key in a stored ticket's address, null for a ticket that is not Jira's. */
+  static ticketSpaceKey() {
+    return sql<
+      string | null
+    >`substring(${objectiveTicketTable.url} from '/browse/([A-Za-z0-9_]+)-[0-9]+')`;
+  }
+
   static async of(props: {
     executor: Database['orm'] | Transaction;
     userId: string;
@@ -71,9 +78,7 @@ export class FieldMappingScopeRows {
         provider: connectionTable.provider,
         account: connectionTable.accountLogin,
         site: connectionJiraCredentialTable.site,
-        spaceKey: sql<
-          string | null
-        >`substring(${objectiveTicketTable.url} from '/browse/([A-Za-z0-9_]+)-[0-9]+')`,
+        spaceKey: FieldMappingScopeRows.ticketSpaceKey(),
       })
       .from(objectiveTicketTable)
       .innerJoin(
