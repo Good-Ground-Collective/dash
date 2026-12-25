@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { BriefingWorld } from '#src/briefing/__tests__/support/briefing-world.ts';
 import { BriefingChangeSections } from '#src/briefing/services/briefing-change-sections/briefing-change-sections.ts';
 import {
-  adaId,
   fixedNow,
   ObjectivesFixtures,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectivesAssembly } from '#src/objectives/services/objectives-assembly/objectives-assembly.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const { initiative, epic, ticket } = ObjectivesFixtures;
 const since = new Date('2026-11-25T00:00:00.000Z');
@@ -18,7 +18,7 @@ class ChangeWorld {
   static async since(tracker: TrackerSnapshot) {
     const world = await new BriefingWorld().storeObjectives(tracker);
     const connections = await world.objectives.recordsFor({
-      connectedBy: adaId,
+      workspaceId: foundingWorkspaceId,
     });
     const objectives = ObjectivesAssembly.assemble({
       connections,
@@ -219,5 +219,38 @@ describe('BriefingChangeSections routine work', () => {
 
     expect(changes.changes.map(({ title }) => title)).toEqual(['Archive']);
     expect(changes.totals.ticketsClosed).toBe(0);
+  });
+});
+
+describe('BriefingChangeSections over connections', () => {
+  it('counts an epic two connections place in different initiatives once', async () => {
+    const world = await new BriefingWorld().storeObjectives(
+      ChangeWorld.everyKindOfMove(),
+    );
+    const [connection] = await world.objectives.recordsFor({
+      workspaceId: foundingWorkspaceId,
+    });
+    const connections =
+      connection === undefined
+        ? []
+        : [connection, { ...connection, connectionId: 'another' }];
+    const objectives = ObjectivesAssembly.assemble({
+      connections,
+      overlays: new Map(),
+      statuses: ['active', 'parked', 'done'],
+      now: fixedNow,
+    });
+    const once = await ChangeWorld.since(ChangeWorld.everyKindOfMove());
+
+    const twice = BriefingChangeSections.since({
+      connections,
+      objectives,
+      since,
+      previousBriefingAt: since,
+    });
+
+    expect(twice.totals.ticketsClosed).toBe(once.totals.ticketsClosed);
+    expect(twice.totals.epicsProgressed).toBe(once.totals.epicsProgressed);
+    expect(twice.totals.epicsStarted).toBe(once.totals.epicsStarted);
   });
 });

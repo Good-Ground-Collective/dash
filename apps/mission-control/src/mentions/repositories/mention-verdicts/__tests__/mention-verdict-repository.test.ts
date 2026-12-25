@@ -16,9 +16,19 @@ import {
   failed,
   VerdictsDatabase,
 } from '#src/mentions/repositories/mention-verdicts/__tests__/support/verdicts-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let opened: VerdictsDatabase | undefined;
+
+const ada = {
+  userId: mentionPeople.ada,
+  workspaceId: foundingWorkspaceId,
+} as const;
+const grace = {
+  userId: mentionPeople.grace,
+  workspaceId: foundingWorkspaceId,
+} as const;
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -91,7 +101,7 @@ describe.skipIf(databaseUrl === null)(
       const held = await mention();
       await verdicts.settle({ mentionId: held.id, verdict: classified });
       await verdicts.override({
-        userId: mentionPeople.ada,
+        ...ada,
         mentionId: held.id,
         override: 'show',
         at: decidedAt,
@@ -115,7 +125,7 @@ describe.skipIf(databaseUrl === null)(
       await verdicts.settle({ mentionId: held.id, verdict: classified });
 
       await store.mentions.forget({
-        userId: mentionPeople.ada,
+        ...ada,
         provider: 'jira',
         externalIds: [held.externalId],
       });
@@ -218,13 +228,13 @@ describe.skipIf(databaseUrl === null)(
       await verdicts.settle({ mentionId: held.id, verdict: classified });
 
       const hidden = await verdicts.override({
-        userId: mentionPeople.ada,
+        ...ada,
         mentionId: held.id,
         override: 'hide',
         at: decidedAt,
       });
       const cleared = await verdicts.override({
-        userId: mentionPeople.ada,
+        ...ada,
         mentionId: held.id,
         override: null,
         at: decidedAt,
@@ -246,6 +256,7 @@ describe.skipIf(databaseUrl === null)(
       const held = await mention();
       const decide = async (userId: string) =>
         verdicts.override({
+          workspaceId: foundingWorkspaceId,
           userId,
           mentionId: held.id,
           override: 'show',
@@ -274,7 +285,7 @@ describe.skipIf(databaseUrl === null)(
       await verdicts.settle({ mentionId: newer.id, verdict: failed });
 
       const listed = await verdicts.recent({
-        userId: mentionPeople.ada,
+        ...ada,
         limit: 10,
       });
 
@@ -283,46 +294,8 @@ describe.skipIf(databaseUrl === null)(
         'example.atlassian.net/comment/1',
       ]);
       expect(
-        await verdicts.recent({ userId: mentionPeople.grace, limit: 10 }),
-      ).toEqual([]);
-    });
-  },
-);
-
-describe.skipIf(databaseUrl === null)(
-  'DrizzleMentionVerdictRepository decisions since a moment',
-  () => {
-    const day = 86_400_000;
-    const now = new Date('2026-12-04T12:00:00.000Z');
-    const ago = (days: number) => new Date(now.getTime() - days * day);
-    const since = ago(7);
-
-    it('lists the person’s mentions decided since a moment, the latest decision first, dating an override as the decision', async () => {
-      const { verdicts, judged } = VerdictsDatabase.required(opened);
-      await judged({ externalId: 'comment/1', decidedAt: ago(5) });
-      await judged({ externalId: 'comment/2', decidedAt: ago(2) });
-      await judged({ externalId: 'comment/3', decidedAt: ago(14) });
-      await judged({
-        externalId: 'comment/4',
-        decidedAt: ago(10),
-        overriddenAt: ago(1),
-      });
-
-      const listed = await verdicts.decidedSince({
-        userId: mentionPeople.ada,
-        since,
-        limit: 10,
-      });
-
-      expect(listed.map(({ mention: held }) => held.externalId)).toEqual([
-        'comment/4',
-        'comment/2',
-        'comment/1',
-      ]);
-      expect(
-        await verdicts.decidedSince({
-          userId: mentionPeople.grace,
-          since,
+        await verdicts.recent({
+          ...grace,
           limit: 10,
         }),
       ).toEqual([]);

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
 import { InMemoryMissionTasks } from '#src/tasks/__tests__/support/missions/in-memory-mission-tasks.ts';
 import { MissionFixtures } from '#src/tasks/__tests__/support/missions/mission-fixtures.ts';
@@ -13,12 +12,10 @@ import { StoredMissionChats } from '#src/tasks/missions/services/mission-chats/m
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const agentId = '00000000-0000-4000-8000-0000000000a3';
-const deskBench = AgentProfileFixtures.bench({
-  ownerUserId: taskIds.ada,
-  name: 'desk-bench',
-});
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 const asked = {
   ownerUserId: taskIds.ada,
+  workspaceId: foundingWorkspaceId,
   objectiveId: MissionFixtures.ASKED.objectiveId,
 };
 
@@ -37,12 +34,6 @@ beforeEach(() => {
             ? agentProfileIds.map((id) => [id, 'Robin'])
             : [],
         ),
-    },
-    principals: {
-      find: async ({ id }) =>
-        id === taskIds.deskBench
-          ? { ...deskBench, id, createdAt: TaskFixtures.after(0).toISOString() }
-          : null,
     },
   });
 });
@@ -86,10 +77,12 @@ describe('StoredMissionChats', () => {
     });
   });
 
-  it('leaves the agent unnamed once no bench says which workspace the task is in', async () => {
-    await Missions.start({ agentId, benchId: taskIds.spareBench });
+  it('leaves an agent of another workspace unnamed', async () => {
+    await Missions.start({ agentId });
 
-    await expect(chats.forObjective(asked)).resolves.toMatchObject({
+    await expect(
+      chats.forObjective({ ...asked, workspaceId: otherWorkspaceId }),
+    ).resolves.toMatchObject({
       agentId,
       agentName: null,
     });

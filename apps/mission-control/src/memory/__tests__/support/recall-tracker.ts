@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectivesFixtures } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** An epic or initiative the tracker holds: its node id, its URL, and whether it is closed. */
 export interface TrackedMission {
@@ -33,12 +34,14 @@ export class RecallTracker {
   constructor(props: {
     records: InMemoryObjectiveRecords;
     connectedBy: string;
+    workspaceId?: string;
   }) {
     this.records = props.records;
     props.records.add(
       ObjectivesFixtures.target({
         connectionId: this.connectionId,
         connectedBy: props.connectedBy,
+        workspaceId: props.workspaceId ?? foundingWorkspaceId,
       }),
     );
   }

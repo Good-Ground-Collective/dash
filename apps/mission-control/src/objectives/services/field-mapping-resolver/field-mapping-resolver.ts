@@ -1,4 +1,8 @@
-import type { Priority } from '@dash/integrations-core';
+import type {
+  FollowedWorkFieldMapping,
+  Priority,
+  TicketFieldIds,
+} from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type {
@@ -11,7 +15,10 @@ import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/
 import type { FieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
 import type { Transaction } from '#src/platform/services/database/database.ts';
 
-const jiraPriority: MappedField = { id: 'priority', name: 'Priority' };
+const jiraPriority: MappedField = {
+  id: FieldMappingScopes.JIRA_PRIORITY_FIELD_ID,
+  name: 'Priority',
+};
 const jiraDueDate: MappedField = { id: 'duedate', name: 'Due date' };
 
 /**
@@ -38,6 +45,10 @@ export interface FieldMappingResolver {
     provider: string;
     transaction?: Transaction | undefined;
   }): Promise<(scopeNodeId: string) => ScopeFields>;
+  /** The fields chosen for each space of a Jira connection, which a read of it asks for. */
+  jiraFieldsOf(props: {
+    connectionId: string;
+  }): Promise<FollowedWorkFieldMapping>;
 }
 
 const storedFieldMappingResolverPropsSchema = z.object({
@@ -49,8 +60,7 @@ const storedFieldMappingResolverPropsSchema = z.object({
  * Answers from the stored choices. Each scope stands alone, whatever other scopes chose. With no
  * choice, GitHub priority comes from the issue's `P1`–`P3` labels and there is no due date. Jira
  * reads the system Priority and Due date, ranking the Priority by Dash's default rule
- * (`PriorityDefaults`). That is deliberately wider than the current Jira read: Urgent, Critical
- * and `P1`–`P3` prefixed names also get a priority.
+ * (`PriorityDefaults`), which also ranks Urgent, Critical and `P1`–`P3` prefixed names.
  */
 export class StoredFieldMappingResolver implements FieldMappingResolver {
   private readonly fieldMappings: Pick<
@@ -77,6 +87,19 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
         choices,
         overrides,
       });
+  }
+
+  async jiraFieldsOf(props: {
+    connectionId: string;
+  }): Promise<FollowedWorkFieldMapping> {
+    const bySpace: Record<string, TicketFieldIds> = {};
+    for (const choice of await this.fieldMappings.choicesOf(props)) {
+      const spaceKey = choice.scopeNodeId.toUpperCase();
+      const key =
+        choice.kind === 'priority' ? 'priorityFieldId' : 'dueDateFieldId';
+      bySpace[spaceKey] = { ...bySpace[spaceKey], [key]: choice.field.id };
+    }
+    return { bySpace };
   }
 
   private static scopeFields(props: {
@@ -110,10 +133,10 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
           (row) =>
             inScope(row) && row.fieldId === priority.id && row.rawValue === raw,
         );
-        if (override === undefined) {
-          return PriorityDefaults.of(raw);
-        }
-        return override.priority === 'none' ? null : override.priority;
+        return PriorityDefaults.chosenOr({
+          rawValue: raw,
+          choice: override?.priority,
+        });
       },
     };
   }

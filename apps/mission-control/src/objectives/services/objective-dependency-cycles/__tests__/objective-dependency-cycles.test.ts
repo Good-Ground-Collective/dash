@@ -3,17 +3,17 @@ import { describe, expect, it } from 'vitest';
 
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
-  adaId,
   fixedNow,
-  graceId,
   ObjectivesFixtures,
   ownedId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
-/** An initiative whose epics E1 and E3 hold the tickets a test names, stored for Ada. */
+/** An initiative whose epics E1 and E3 hold the tickets a test names, stored in the founding workspace. */
 class StoredObjective {
   static ticket(
     externalId: string,
@@ -59,7 +59,9 @@ describe('StoredObjectiveDependencyCycles', () => {
       StoredObjective.ticket('T3', 'E1', []),
     ]);
 
-    expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
+    ).toEqual([]);
   });
 
   it('finds two tickets of an epic that block each other', async () => {
@@ -68,9 +70,9 @@ describe('StoredObjectiveDependencyCycles', () => {
       StoredObjective.ticket('T2', 'E1', ['T1']),
     ]);
 
-    expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([
-      ['T1', 'T2'],
-    ]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
+    ).toEqual([['T1', 'T2']]);
   });
 
   it('finds a cycle across two epics for their initiative and for each of the epics', async () => {
@@ -79,17 +81,19 @@ describe('StoredObjectiveDependencyCycles', () => {
       StoredObjective.ticket('T4', 'E3', ['T1']),
     ]);
 
-    expect(await cycles.find({ userId: adaId, id: 'PVT_launch' })).toEqual([
-      ['T1', 'T4'],
-    ]);
-    expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([
-      ['T1', 'T4'],
-    ]);
-    expect(await cycles.find({ userId: adaId, id: 'E3' })).toEqual([
-      ['T1', 'T4'],
-    ]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'PVT_launch' }),
+    ).toEqual([['T1', 'T4']]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
+    ).toEqual([['T1', 'T4']]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'E3' }),
+    ).toEqual([['T1', 'T4']]);
   });
+});
 
+describe('StoredObjectiveDependencyCycles leaving cycles out', () => {
   it('leaves out a cycle that holds none of the epic’s tickets', async () => {
     const cycles = await StoredObjective.cyclesOf([
       StoredObjective.ticket('T1', 'E1', ['T4']),
@@ -97,7 +101,9 @@ describe('StoredObjectiveDependencyCycles', () => {
       StoredObjective.ticket('T5', 'E3', ['T4']),
     ]);
 
-    expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
+    ).toEqual([]);
   });
 
   it('leaves a closed ticket out of cycles', async () => {
@@ -106,17 +112,19 @@ describe('StoredObjectiveDependencyCycles', () => {
       StoredObjective.ticket('T2', 'E1', ['T1'], 'closed'),
     ]);
 
-    expect(await cycles.find({ userId: adaId, id: 'E1' })).toEqual([]);
+    expect(
+      await cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
+    ).toEqual([]);
   });
 
-  it('refuses an objective the person can’t read', async () => {
+  it('refuses an objective the workspace hasn’t got', async () => {
     const cycles = await StoredObjective.cyclesOf([]);
 
     await expect(
-      cycles.find({ userId: graceId, id: 'E1' }),
+      cycles.find({ workspaceId: otherWorkspaceId, id: 'E1' }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);
     await expect(
-      cycles.find({ userId: adaId, id: 'E_unknown' }),
+      cycles.find({ workspaceId: foundingWorkspaceId, id: 'E_unknown' }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);
   });
 });

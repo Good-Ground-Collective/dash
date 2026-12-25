@@ -61,7 +61,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
   ): Promise<ProposedMission> {
     const { ownerUserId, workspaceId, agentId, ticketsInFlight } = request;
     const objective = await this.objectives.find({
-      userId: ownerUserId,
+      workspaceId,
       id: request.objectiveId,
     });
     const agent = await this.agents.forWorkspace({

@@ -135,7 +135,11 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
     },
   ): Promise<boolean> {
     const value = this.held(props);
-    if ((await this.listedScope(props)) === undefined || value === undefined) {
+    if (
+      (await this.listedScope(props)) === undefined ||
+      value === undefined ||
+      !this.isOfChosenField(props)
+    ) {
       return false;
     }
     value.overridePriority = props.priority;
@@ -154,11 +158,15 @@ export class InMemoryFieldMappings implements FieldMappingRepository {
       return true;
     }
     const value = this.held(props);
-    if (value === undefined) {
+    if (value === undefined || !this.isOfChosenField(props)) {
       return false;
     }
     value.overridePriority = null;
     return true;
+  }
+
+  private isOfChosenField(props: SeenPriorityValue & { connectionId: string }) {
+    return this.chosen({ ...props, kind: 'priority' })?.id === props.fieldId;
   }
 
   /** The person's scope as it is listed, however `scopeNodeId` spells it. */

@@ -1,5 +1,6 @@
 import type {
   Epic,
+  FollowedWorkFieldMapping,
   Initiative,
   ObjectiveEngineer,
   TaskTracker,
@@ -13,6 +14,7 @@ import {
   type JiraEngineerFieldIds,
   JiraEngineerReader,
 } from '#src/contracts/jira-engineer-reader.ts';
+import { JiraMappedFieldReader } from '#src/contracts/jira-mapped-fields/jira-mapped-field-reader.ts';
 import { JiraObjectiveSearchFields } from '#src/contracts/jira-objective-search-fields.ts';
 import {
   jiraIssueKeySchema,
@@ -41,6 +43,20 @@ const jiraTaskTrackerPropsSchema = jiraConnectionPropsSchema.extend({
     .describe(
       'Keys of the ideas or epics the caller follows. Only these, what links to them and their children are read.',
     ),
+  fieldMapping: z
+    .object({
+      bySpace: z.record(
+        z.string(),
+        z.object({
+          priorityFieldId: z.string().min(1).optional(),
+          dueDateFieldId: z.string().min(1).optional(),
+        }),
+      ),
+    })
+    .default({ bySpace: {} })
+    .describe(
+      'The fields each space’s tickets take priority and due date from. Epics and ideas always use Jira’s own.',
+    ),
 });
 
 interface EpicGathering {
@@ -65,6 +81,7 @@ export class JiraTaskTracker implements TaskTracker {
   private lastDroppedKeys: readonly string[] = [];
   private readonly site: string;
   private readonly followedKeys: readonly string[];
+  private readonly fieldMapping: FollowedWorkFieldMapping;
   private readonly jira: JiraSearch;
   private readonly fieldLookup: JiraFieldLookup;
 
@@ -72,6 +89,7 @@ export class JiraTaskTracker implements TaskTracker {
     const valid = jiraTaskTrackerPropsSchema.parse(props);
     this.site = valid.site;
     this.followedKeys = valid.followedKeys;
+    this.fieldMapping = valid.fieldMapping;
     this.jira = new HttpJiraSearch(valid);
     this.fieldLookup = new HttpJiraFieldLookup(valid);
   }
@@ -119,6 +137,7 @@ export class JiraTaskTracker implements TaskTracker {
     const tickets = JiraTaskTracker.tickets({
       site: this.site,
       children: await this.readChildren(gathered),
+      fieldMapping: this.fieldMapping,
     });
     const { engineers, truncated } = await JiraEpicEngineers.resolve({
       epics: [...gathered.epics.values()],
@@ -185,7 +204,12 @@ export class JiraTaskTracker implements TaskTracker {
     for (let from = 0; from < epicKeys.length; from += keyBatchSize) {
       const found = await this.jira.search(
         JiraSearchQueries.childrenOf(epicKeys.slice(from, from + keyBatchSize)),
-        { extraFields: ['issuelinks'] },
+        {
+          extraFields: [
+            'issuelinks',
+            ...JiraMappedFieldReader.searchFields(this.fieldMapping),
+          ],
+        },
       );
       gathered.truncated ||= found.truncated;
 
@@ -239,6 +263,7 @@ export class JiraTaskTracker implements TaskTracker {
   private static tickets(props: {
     site: string;
     children: ReadonlyMap<string, readonly JiraIssue[]>;
+    fieldMapping: FollowedWorkFieldMapping;
   }): Ticket[] {
     return [...props.children].flatMap(([epicId, issues]) =>
       issues.map((issue, position) =>
@@ -247,6 +272,7 @@ export class JiraTaskTracker implements TaskTracker {
           issue,
           epicId,
           position,
+          fieldMapping: props.fieldMapping,
         }),
       ),
     );

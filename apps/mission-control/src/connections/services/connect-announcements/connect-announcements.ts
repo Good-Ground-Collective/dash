@@ -11,7 +11,11 @@ const connectAnnouncementsPropsSchema = z.object({
 /** Tells whoever reads a provider that a person has connected it. */
 export interface ConnectAnnouncements {
   /** Each listener's failure is logged and never fails the connect or another listener: the next scheduled read catches up. */
-  announce(props: { log: FastifyBaseLogger; userId: string }): Promise<void>;
+  announce(props: {
+    log: FastifyBaseLogger;
+    userId: string;
+    workspaceId: string;
+  }): Promise<void>;
 }
 
 export class ListenerConnectAnnouncements implements ConnectAnnouncements {
@@ -24,11 +28,16 @@ export class ListenerConnectAnnouncements implements ConnectAnnouncements {
   async announce(props: {
     log: FastifyBaseLogger;
     userId: string;
+    workspaceId: string;
   }): Promise<void> {
     const { provider, listeners } = this.props;
     for (const listener of listeners) {
       try {
-        await listener.connected({ provider, userId: props.userId });
+        await listener.connected({
+          provider,
+          userId: props.userId,
+          workspaceId: props.workspaceId,
+        });
       } catch (error) {
         props.log.error(
           {

@@ -53,7 +53,7 @@ const inMemoryObjectiveLinksPropsSchema = z.object({
   visibleTo: z.custom<() => string>(),
 });
 
-/** An initiative and three epics, one with no mission scope, held in memory. Only the person `visibleTo` names can see them, and `unseen` is no one's. */
+/** An initiative and three epics, one with no mission scope, held in memory. Only the workspace `visibleTo` names has them, and `unseen` is in none. */
 export class InMemoryObjectiveLinks implements ObjectiveLinkReader {
   private readonly visibleTo: () => string;
 
@@ -62,10 +62,10 @@ export class InMemoryObjectiveLinks implements ObjectiveLinkReader {
   }
 
   async linkFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<ObjectiveLink | null> {
-    return props.connectedBy === this.visibleTo()
+    return props.workspaceId === this.visibleTo()
       ? (sampleObjectives.get(props.nodeId) ?? null)
       : null;
   }

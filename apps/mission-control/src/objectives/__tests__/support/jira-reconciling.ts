@@ -1,9 +1,12 @@
 import type {
+  FollowedWorkFieldMapping,
   FollowedWorkTracker,
   TrackerSnapshot,
 } from '@dash/integrations-core';
 
+import { InMemoryGithubProjectFollowRepository } from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import { InMemoryRateLimitPauses } from '#src/connections/__tests__/support/in-memory-rate-limit-pauses.ts';
+import { InMemoryFieldMappings } from '#src/objectives/__tests__/support/field-mappings/in-memory-field-mappings.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import {
   adaId,
@@ -12,6 +15,8 @@ import {
 import { InMemoryStatusStages } from '#src/objectives/__tests__/support/status-stages/in-memory-status-stages.ts';
 import { JiraConnectionTracker } from '#src/objectives/services/connection-tracker/jira-connection-tracker.ts';
 import { TrackedStatusStageOverrides } from '#src/objectives/services/status-stage-overrides/status-stage-overrides.ts';
+import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
+import { StoredTicketPriorityMapping } from '#src/objectives/services/ticket-priority-mapping/ticket-priority-mapping.ts';
 import { TrackedObjectiveReconcile } from '#src/objectives/services/objective-reconcile/objective-reconcile.ts';
 
 export const jiraSiteId = '10000000-0000-4000-8000-0000000000a1';
@@ -29,6 +34,7 @@ export class FakeFollowedWorkTracker implements FollowedWorkTracker {
     email: string;
     token: string;
     followedKeys: readonly string[];
+    fieldMapping?: FollowedWorkFieldMapping | undefined;
   }[] = [];
   snapshot: TrackerSnapshot = JiraReconciling.snapshot();
   failure: Error | null = null;
@@ -38,6 +44,7 @@ export class FakeFollowedWorkTracker implements FollowedWorkTracker {
     email: string;
     token: string;
     followedKeys: readonly string[];
+    fieldMapping?: FollowedWorkFieldMapping | undefined;
   }): Promise<TrackerSnapshot> {
     this.reads.push(props);
     if (this.failure !== null) {
@@ -53,9 +60,16 @@ export class JiraReconciling {
   readonly records = new InMemoryObjectiveRecords();
   readonly pauses = new InMemoryRateLimitPauses();
   readonly statusStages = new InMemoryStatusStages({ records: this.records });
+  readonly fieldMappings = new InMemoryFieldMappings({
+    records: this.records,
+    follows: new InMemoryGithubProjectFollowRepository(),
+  });
   readonly reconcile: TrackedObjectiveReconcile;
 
   constructor(props: { credentialsOpen?: boolean } = {}) {
+    const resolver = new StoredFieldMappingResolver({
+      fieldMappings: this.fieldMappings,
+    });
     this.reconcile = new TrackedObjectiveReconcile({
       trackers: [
         {
@@ -67,6 +81,7 @@ export class JiraReconciling {
                 props.credentialsOpen === false ? null : jiraCredentials,
             },
             follows: { keysOf: async () => ['IDEA-1', 'DL-12'] },
+            fieldMappings: resolver,
           }),
         },
       ],
@@ -75,6 +90,10 @@ export class JiraReconciling {
       pauses: this.pauses,
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: this.statusStages,
+      }),
+      ticketPriorities: new StoredTicketPriorityMapping({
+        fieldMappings: this.fieldMappings,
+        resolver,
       }),
     });
     this.records.add(

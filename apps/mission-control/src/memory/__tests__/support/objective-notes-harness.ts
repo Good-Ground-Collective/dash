@@ -13,6 +13,7 @@ import type {
   MissionNoteDraft,
   MissionNoteRecord,
 } from '#src/memory/contracts/mission-note.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { TrackedEpics } from '#src/memory/__tests__/support/tracked-epics.ts';
 import { MemoryModule } from '#src/memory/module.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
@@ -63,11 +64,16 @@ export class ObjectiveNotesHarness {
 
   /** Tracks an epic for the owner, or for `connectedBy`; it is `epicNode` unless `nodeId` says otherwise. */
   async trackEpic(
-    props: { connectedBy?: string; nodeId?: string } = {},
+    props: {
+      connectedBy?: string;
+      nodeId?: string;
+      workspaceId?: string;
+    } = {},
   ): Promise<void> {
     const tracked = {
       records: this.records,
       connectedBy: props.connectedBy ?? this.ownerId(),
+      workspaceId: props.workspaceId ?? foundingWorkspaceId,
     };
     await TrackedEpics.add(
       props.nodeId === undefined
@@ -151,6 +157,7 @@ export class ObjectiveNotesHarness {
           principals: accounts.repository,
           objectives: records,
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           liveEvents,
         }),
       ],

@@ -207,7 +207,6 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
       chats: new StoredMissionChats({
         missions: new DrizzleMissionTaskRepository({ database }),
         agents: agentProfiles.lookup,
-        principals,
       }),
       ...TaskMissionsModule.runControl({
         ...props,

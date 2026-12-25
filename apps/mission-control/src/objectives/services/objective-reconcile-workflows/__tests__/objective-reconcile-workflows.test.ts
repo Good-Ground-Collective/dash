@@ -22,6 +22,7 @@ describe('ObjectiveReconcileWorkflows', () => {
       statusStageOverrides: new TrackedStatusStageOverrides({
         statusStages: new InMemoryStatusStages({ records }),
       }),
+      ticketPriorities: { apply: async (props) => props.records },
     }),
     orphans: new TrackedObjectiveOrphans({
       orphans: new InMemoryObjectiveOrphans(),
@@ -35,9 +36,9 @@ describe('ObjectiveReconcileWorkflows', () => {
     );
   });
 
-  it('refuses to start a person’s read before its workflows are registered', async () => {
-    await expect(workflows.syncPerson({ userId: 'someone' })).rejects.toThrow(
-      ObjectiveReconcileNotRegisteredError,
-    );
+  it('refuses to start a workspace’s read before its workflows are registered', async () => {
+    await expect(
+      workflows.syncWorkspace({ workspaceId: 'some-workspace' }),
+    ).rejects.toThrow(ObjectiveReconcileNotRegisteredError);
   });
 });

@@ -2,7 +2,6 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import {
   objectiveNoteChangesSchema,
   objectiveNoteParamsSchema,
@@ -15,27 +14,33 @@ import type { ObjectiveNotes } from '#src/memory/services/objective-notes/object
 import { ObjectivesSignInRequiredError } from '#src/objectives/errors.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const objectiveNoteRoutesPropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   notes: z.custom<ObjectiveNotes>(),
 });
 
 /**
- * The notes of one of a signed-in person's objectives: `GET /objectives/:id/notes` lists them,
+ * A signed-in person's notes on one of their active workspace's objectives: `GET /objectives/:id/notes` lists them,
  * `PATCH` and `DELETE /objectives/:id/notes/:noteId` change and remove one, and
  * `POST /objectives/:id/notes/seen` records that the person has seen the notes read at the
  * `readAt` the listing gave. Writes come from a Dash web origin only. Every address answers 401
- * without a session and 404 for an objective or note that is not the person's.
+ * without a session and 404 for an objective the workspace has not got and a note that is not the person's.
  */
 export class ObjectiveNoteRoutes {
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
   private readonly notes: ObjectiveNotes;
   private readonly seen: ObjectiveNoteSeenRoutes;
 
   constructor(props: z.input<typeof objectiveNoteRoutesPropsSchema>) {
     const parsed = objectiveNoteRoutesPropsSchema.parse(props);
-    this.person = new SignedInPerson({ identity: parsed.identity });
+    this.members = new SignedInMember(parsed);
     this.notes = parsed.notes;
     this.seen = new ObjectiveNoteSeenRoutes(parsed);
   }
@@ -57,7 +62,7 @@ export class ObjectiveNoteRoutes {
       },
       async (request) =>
         this.notes.list({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           objectiveId: request.params.id,
         }),
     );
@@ -76,7 +81,7 @@ export class ObjectiveNoteRoutes {
       },
       async (request) =>
         this.notes.edit({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           objectiveId: request.params.id,
           noteId: request.params.noteId,
           changes: request.body,
@@ -91,7 +96,7 @@ export class ObjectiveNoteRoutes {
       },
       async (request, reply) => {
         await this.notes.delete({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           objectiveId: request.params.id,
           noteId: request.params.noteId,
         });
@@ -100,11 +105,11 @@ export class ObjectiveNoteRoutes {
     );
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async member(request: FastifyRequest): Promise<ActiveMember> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new ObjectivesSignInRequiredError();
     }
-    return userId;
+    return member;
   }
 }

@@ -1,6 +1,19 @@
 import type { TrackerSnapshot } from '#src/contracts/task-tracker-records.ts';
 
 /**
+ * The fields a space's tickets take priority and due date from. An absent one is the tracker's own.
+ */
+export interface TicketFieldIds {
+  priorityFieldId?: string | undefined;
+  dueDateFieldId?: string | undefined;
+}
+
+/** The mapped fields of each space, by space key. A space that isn't listed has none mapped. */
+export interface FollowedWorkFieldMapping {
+  bySpace: Readonly<Record<string, TicketFieldIds>>;
+}
+
+/**
  * Reads the ideas, epics and tickets a person follows on one of their sites, as initiatives,
  * epics and tickets. Only the followed keys, what links to them and their children are read.
  * A followed key the site says does not exist, or the account cannot see, is left out and
@@ -13,5 +26,6 @@ export interface FollowedWorkTracker {
     email: string;
     token: string;
     followedKeys: readonly string[];
+    fieldMapping?: FollowedWorkFieldMapping | undefined;
   }): Promise<TrackerSnapshot>;
 }

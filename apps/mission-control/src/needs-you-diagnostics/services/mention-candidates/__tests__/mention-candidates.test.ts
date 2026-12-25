@@ -7,6 +7,7 @@ import {
 } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
 import type { NewMentionVerdict } from '#src/mentions/repositories/mention-verdicts/mention-verdict-repository.ts';
 import { MentionCandidates } from '#src/needs-you-diagnostics/services/mention-candidates/mention-candidates.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const decidedAt = new Date('2026-12-02T10:00:00.000Z');
 const overriddenAt = new Date('2026-12-04T10:00:00.000Z');
@@ -24,6 +25,7 @@ class Judged {
     });
     if (props.override !== undefined) {
       await rig.verdicts.override({
+        workspaceId: foundingWorkspaceId,
         userId: ada.userId,
         mentionId: stored.id,
         override: props.override,
@@ -31,7 +33,11 @@ class Judged {
       });
     }
     const [candidate] = MentionCandidates.of(
-      await rig.verdicts.recent({ userId: ada.userId, limit: 10 }),
+      await rig.verdicts.recent({
+        workspaceId: foundingWorkspaceId,
+        userId: ada.userId,
+        limit: 10,
+      }),
     );
     if (candidate === undefined) throw new TypeError('No candidate');
     return candidate;

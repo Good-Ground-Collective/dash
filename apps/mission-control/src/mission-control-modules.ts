@@ -129,18 +129,27 @@ export class MissionControlModules {
       props.questions,
       props.renderer,
       memory,
-      MissionsModule.on({
-        database,
-        auth,
-        liveEvents,
-        memory,
-        missionTasks: taskMissions.stops,
-        missionChats: taskMissions.chats,
-      }),
+      this.missionsModuleOf(props, taskMissions),
       props.agentProfiles,
       props.tasks,
       taskMissions,
     ];
+  }
+
+  private missionsModuleOf(
+    props: MissionControlModulesProps,
+    taskMissions: TaskMissionsModule,
+  ): MissionsModule {
+    const { database, liveEvents, auth, memory, workspaces } = props;
+    return MissionsModule.on({
+      database,
+      auth,
+      liveEvents,
+      workspaces: workspaces.workspaces,
+      memory,
+      missionTasks: taskMissions.stops,
+      missionChats: taskMissions.chats,
+    });
   }
 
   private workflowModulesOf(

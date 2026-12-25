@@ -39,6 +39,7 @@ import {
 } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
 import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const memoryModulePropsSchema = z.object({
   authentication: z.custom<AgentAuthentication>(),
@@ -63,6 +64,7 @@ const memoryModulePropsSchema = z.object({
   objectives:
     z.custom<Pick<ObjectiveRecordReader, 'recordsFor' | 'placementsFor'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
 });
 
@@ -98,6 +100,7 @@ export class MemoryModule implements HttpModule {
     this.resumes = new MarkedMissionResumes({ marks: props.marks });
     const objectiveNoteRoutes = new ObjectiveNoteRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       notes: new StoredObjectiveNotes({
         objectives: props.objectives,
         notes: props.notes,
@@ -124,6 +127,7 @@ export class MemoryModule implements HttpModule {
     database: Database;
     auth: Pick<AuthModule, 'identity' | 'agentAuthentication'>;
     liveEvents: LiveEvents;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): MemoryModule {
     const { database } = props;
     return new MemoryModule({
@@ -133,6 +137,7 @@ export class MemoryModule implements HttpModule {
       principals: new DrizzleServicePrincipalRepository({ database }),
       objectives: new DrizzleObjectiveRecordReader({ database }),
       identity: props.auth.identity,
+      workspaces: props.workspaces,
       liveEvents: props.liveEvents,
     });
   }

@@ -13,12 +13,6 @@ const throughConnection: TableScope = {
   parent: 'connection',
 };
 
-/** A mention will belong to the workspace of the connection that read it, and reach only that workspace's members. */
-const mentions: TableScope = {
-  kind: 'pending',
-  owner: 'Mentions',
-};
-
 /** Parking, progress, priority and due dates stop being one person's view and become the same for every member. */
 const objectiveOverlays: TableScope = {
   kind: 'pending',
@@ -156,8 +150,12 @@ export const tableScopes = {
   ticket_link_rule: throughConnection,
   major_break_decision: throughConnection,
 
-  mention: mentions,
-  mention_verdict: mentions,
+  mention: { kind: 'workspace' },
+  mention_verdict: {
+    kind: 'inherits',
+    through: 'mention_id',
+    parent: 'mention',
+  },
 
   objective_overlay: objectiveOverlays,
   objective_overlay_orphan: objectiveOverlays,

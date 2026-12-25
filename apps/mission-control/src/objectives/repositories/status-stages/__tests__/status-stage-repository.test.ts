@@ -7,13 +7,11 @@ import {
   inject,
   it,
 } from 'vitest';
-
 import { jiraSiteId } from '#src/objectives/__tests__/support/jira-reconciling.ts';
 import {
-  adaId,
-  graceId,
   ObjectivesFixtures,
   ownedId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   refinement,
@@ -21,6 +19,7 @@ import {
 } from '#src/objectives/repositories/status-stages/__tests__/support/stored-status-stages.ts';
 import { objectiveSyncTable } from '#src/objectives/repositories/objective-records/objective-records-table.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const stored = new StoredStatusStages();
@@ -56,14 +55,16 @@ afterAll(async () => {
 });
 
 describe.skipIf(databaseUrl === null)('listing statuses', () => {
-  it('lists the statuses of each Project under the Project’s title, for the connection’s owner only', async () => {
+  it('lists the statuses of each Project under the Project’s title, for the connection’s workspace only', async () => {
     await stored.read({
       connectionId: ownedId,
       provider: 'github',
       records: StoredStatusStages.twoProjects(),
     });
 
-    const lists = await stored.repository().listFor({ userId: adaId });
+    const lists = await stored
+      .repository()
+      .listFor({ workspaceId: foundingWorkspaceId });
 
     expect(
       lists.map(({ title, scopeNodeId, account }) => [
@@ -82,7 +83,9 @@ describe.skipIf(databaseUrl === null)('listing statuses', () => {
         overrideStage: null,
       },
     ]);
-    expect(await stored.repository().listFor({ userId: graceId })).toEqual([]);
+    expect(
+      await stored.repository().listFor({ workspaceId: otherWorkspaceId }),
+    ).toEqual([]);
   });
 });
 
@@ -95,7 +98,9 @@ describe.skipIf(databaseUrl === null)('listing a Jira site', () => {
       records: StoredStatusStages.twoProjects(),
     });
 
-    const lists = await stored.repository().listFor({ userId: adaId });
+    const lists = await stored
+      .repository()
+      .listFor({ workspaceId: foundingWorkspaceId });
 
     expect(lists).toHaveLength(1);
     expect(lists[0]).toMatchObject({
@@ -137,7 +142,9 @@ describe.skipIf(databaseUrl === null)('default stages', () => {
       }),
     });
 
-    const [list] = await stored.repository().listFor({ userId: adaId });
+    const [list] = await stored
+      .repository()
+      .listFor({ workspaceId: foundingWorkspaceId });
 
     expect(list?.statuses).toEqual([
       {
@@ -157,9 +164,11 @@ describe.skipIf(databaseUrl === null)('choosing a stage', () => {
       records: StoredStatusStages.twoProjects(),
     });
 
-    const changed = await stored
-      .repository()
-      .setOverride({ ...north, userId: adaId, stage: 'review' });
+    const changed = await stored.repository().setOverride({
+      ...north,
+      workspaceId: foundingWorkspaceId,
+      stage: 'review',
+    });
 
     expect(changed).toBe(true);
     expect(await stored.stages()).toEqual([
@@ -186,7 +195,7 @@ describe.skipIf(databaseUrl === null)('choosing a stage on a Jira site', () => {
       connectionId: jiraSiteId,
       scopeNodeId: '',
       statusName: refinement.statusName,
-      userId: adaId,
+      workspaceId: foundingWorkspaceId,
       stage: 'wont_do',
     });
 
@@ -205,7 +214,11 @@ describe.skipIf(databaseUrl === null)('choosing a stage across reads', () => {
       records: StoredStatusStages.twoProjects(),
     };
     await stored.read(read);
-    await repository.setOverride({ ...north, userId: adaId, stage: 'doing' });
+    await repository.setOverride({
+      ...north,
+      workspaceId: foundingWorkspaceId,
+      stage: 'doing',
+    });
 
     await stored.read(read);
 
@@ -235,11 +248,15 @@ describe.skipIf(databaseUrl === null)('clearing and refusing', () => {
       provider: 'github',
       records: StoredStatusStages.twoProjects(),
     });
-    await repository.setOverride({ ...north, userId: adaId, stage: 'done' });
+    await repository.setOverride({
+      ...north,
+      workspaceId: foundingWorkspaceId,
+      stage: 'done',
+    });
 
     const cleared = await repository.setOverride({
       ...north,
-      userId: adaId,
+      workspaceId: foundingWorkspaceId,
       stage: null,
     });
 
@@ -248,7 +265,7 @@ describe.skipIf(databaseUrl === null)('clearing and refusing', () => {
     expect(await repository.overridesOf({ connectionId: ownedId })).toEqual([]);
   });
 
-  it('refuses a status that is not the person’s or was never seen, and changes nothing', async () => {
+  it('refuses a status that is not the workspace’s or was never seen, and changes nothing', async () => {
     await stored.read({
       connectionId: ownedId,
       provider: 'github',
@@ -258,13 +275,13 @@ describe.skipIf(databaseUrl === null)('clearing and refusing', () => {
 
     const others = await repository.setOverride({
       ...north,
-      userId: graceId,
+      workspaceId: otherWorkspaceId,
       stage: 'done',
     });
     const unseen = await repository.setOverride({
       ...north,
       statusName: 'Never Seen',
-      userId: adaId,
+      workspaceId: foundingWorkspaceId,
       stage: 'done',
     });
 
@@ -278,7 +295,7 @@ describe.skipIf(databaseUrl === null)('clearing and refusing', () => {
 
     const refused = await repository.setOverride({
       ...north,
-      userId: adaId,
+      workspaceId: foundingWorkspaceId,
       stage: 'done',
     });
 

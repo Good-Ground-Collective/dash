@@ -52,25 +52,25 @@ export class ObjectivesSignInRequiredError extends Error {
   }
 }
 
-/** The id names no initiative or epic in the signed-in person's connections. */
+/** The id names no initiative or epic in the workspace's connections. */
 export class ObjectiveNotFoundError extends Error {
   override name = 'ObjectiveNotFoundError';
   readonly statusCode = 404;
   readonly code = 'OBJECTIVE_NOT_FOUND';
 
   constructor(props: { id: string }) {
-    super(`No initiative or epic ${props.id} in your connections`);
+    super(`No initiative or epic ${props.id} in this workspace’s connections`);
   }
 }
 
-/** The connection is not the signed-in person's, or its tracker has never reported that status. */
+/** The connection is not one of the workspace's, or its tracker has never reported that status. */
 export class StatusStageNotFoundError extends Error {
   override name = 'StatusStageNotFoundError';
   readonly statusCode = 404;
   readonly code = 'STATUS_NOT_FOUND';
 
   constructor(props: { statusName: string }) {
-    super(`No status ${props.statusName} in your connections`);
+    super(`No status ${props.statusName} in this workspace’s connections`);
   }
 }
 

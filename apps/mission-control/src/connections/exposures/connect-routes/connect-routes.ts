@@ -250,7 +250,7 @@ export class ConnectRoutes {
         installationId,
       });
     }
-    await this.announcements.announce({ log: request.log, userId });
+    await this.announce(request, { userId, workspaceId });
     return this.finish({ reply, returnTo, outcome: 'linked' });
   }
 
@@ -288,8 +288,15 @@ export class ConnectRoutes {
       }
       return this.fail({ request, reply, returnTo, error });
     }
-    await this.announcements.announce({ log: request.log, userId });
+    await this.announce(request, { userId, workspaceId });
     return this.finish({ reply, returnTo, outcome: 'installed' });
+  }
+
+  private announce(
+    request: FastifyRequest,
+    to: Omit<Parameters<ConnectAnnouncements['announce']>[0], 'log'>,
+  ): Promise<void> {
+    return this.announcements.announce({ ...to, log: request.log });
   }
 
   private notAllowed(props: {

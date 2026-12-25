@@ -38,8 +38,14 @@ const hopper: Mention['author'] = {
   accountType: 'User',
 };
 
+const elsewhere = '00000000-0000-4000-8000-0000000000b0';
+
 class Fixture {
   readonly mentions = new InMemoryMentions();
+  readonly members = new Map<string, string>([
+    [ada.userId, foundingWorkspaceId],
+    [grace.userId, foundingWorkspaceId],
+  ]);
   readonly lookedUp: string[][] = [];
   written: Mention[] = [];
   payload: WebhookPayload | null = {};
@@ -49,18 +55,17 @@ class Fixture {
   };
 
   readonly people: MentionRecipientRepository = {
-    githubPeople: async ({ logins }) => {
+    githubPeople: async ({ logins, workspaceId }) => {
       this.lookedUp.push([...logins]);
-      return [{ userId: ada.userId, login: 'Ada-Example' }, grace].filter(
-        (person) =>
-          logins.some(
-            (login) => login.toLowerCase() === person.login.toLowerCase(),
-          ),
+      return this.membersOf(workspaceId).filter((person) =>
+        logins.some(
+          (login) => login.toLowerCase() === person.login.toLowerCase(),
+        ),
       );
     },
-    githubPeopleOf: async ({ userIds }) =>
-      [{ userId: ada.userId, login: 'Ada-Example' }, grace].filter(
-        ({ userId }) => userIds.includes(userId),
+    githubPeopleOf: async ({ userIds, workspaceId }) =>
+      this.membersOf(workspaceId).filter(({ userId }) =>
+        userIds.includes(userId),
       ),
   };
 
@@ -88,6 +93,12 @@ class Fixture {
         attention: new RecordingMentionAttention(),
       }),
     });
+  }
+
+  private membersOf(workspaceId: string) {
+    return [{ userId: ada.userId, login: 'Ada-Example' }, grace].filter(
+      ({ userId }) => this.members.get(userId) === workspaceId,
+    );
   }
 }
 
@@ -217,5 +228,60 @@ describe('WebhookMentionDeliveries repeats and gaps', () => {
       await fixture.deliveries({ reader: null }).collectFrom(delivery),
     ).toBe(0);
     expect(fixture.mentions.kept).toEqual([]);
+  });
+});
+
+describe('WebhookMentionDeliveries workspaces', () => {
+  it('collects nothing for a person who is only in another workspace than the installation', async () => {
+    const fixture = new Fixture();
+    fixture.members.set(ada.userId, elsewhere);
+    fixture.written = [
+      SyntheticMentions.github({ createdAt: new Date().toISOString() }),
+    ];
+
+    expect(await fixture.deliveries().collectFrom(delivery)).toBe(0);
+    expect(fixture.mentions.kept).toEqual([]);
+  });
+
+  it.each([
+    ['no installation', null],
+    ['an installation that is not recorded', '999'],
+  ])(
+    'collects nothing, and looks nobody up, for a delivery with %s',
+    async (_case, installationId) => {
+      const fixture = new Fixture();
+      fixture.written = [
+        SyntheticMentions.github({ createdAt: new Date().toISOString() }),
+      ];
+
+      const stored = await fixture
+        .deliveries()
+        .collectFrom({ ...delivery, installationId });
+
+      expect(stored).toBe(0);
+      expect(fixture.lookedUp).toEqual([]);
+      expect(fixture.mentions.kept).toEqual([]);
+    },
+  );
+
+  it('forgets only what this workspace holds when an edit no longer names someone', async () => {
+    const fixture = new Fixture();
+    const original = SyntheticMentions.github({
+      createdAt: new Date().toISOString(),
+    });
+    await fixture.mentions.store({
+      userId: ada.userId,
+      workspaceId: elsewhere,
+      connectionId: null,
+      mentions: [original],
+    });
+    fixture.written = [original];
+    const deliveries = fixture.deliveries();
+    await deliveries.collectFrom(delivery);
+
+    fixture.written = [{ ...original, text: 'approve this?', mentions: [] }];
+    await deliveries.collectFrom(delivery);
+
+    expect(fixture.mentions.kept).toMatchObject([{ workspaceId: elsewhere }]);
   });
 });

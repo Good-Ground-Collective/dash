@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ObjectiveNotesHarness } from '#src/memory/__tests__/support/objective-notes-harness.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 let served: ObjectiveNotesHarness;
 
@@ -63,11 +64,12 @@ describe('GET /objectives/:id/notes', () => {
     expect(response.statusCode).toBe(404);
   });
 
-  it('answers 404 for the objective of another person', async () => {
+  it('answers 404 for the objective of another workspace', async () => {
     await served.accounts.signIn({ email: 'grace@example.com' });
     await served.trackEpic({
       nodeId: 'graceNode',
       connectedBy: served.accounts.personIdOf({ email: 'grace@example.com' }),
+      workspaceId: otherWorkspaceId,
     });
 
     const response = await served.request({

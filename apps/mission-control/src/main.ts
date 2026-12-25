@@ -215,7 +215,8 @@ const artifacts = ArtifactsModule.on({
   liveEvents,
 });
 
-const memory = MemoryModule.on({ database, auth, liveEvents });
+const signedIn = { database, auth, ...workspaces.guards() };
+const memory = MemoryModule.on({ ...signedIn, liveEvents });
 
 const questions = QuestionsModule.on({
   database,
@@ -238,7 +239,7 @@ const mentions = MentionsModule.on({
   connections: connectionRepository,
   webhookEvents,
   attention: NeedsYouMentionAttention.on({ database, liveEvents }),
-  identity: auth.identity,
+  ...workspaces.guards(),
   settings: config.mentions,
 });
 
@@ -250,7 +251,6 @@ const reviewPicks = ReviewPicksModule.on({
   ...workspaces.guards(),
 });
 
-const signedIn = { database, auth, ...workspaces.guards() };
 const agentProfiles = AgentProfilesModule.on({
   ...signedIn,
   liveEvents,

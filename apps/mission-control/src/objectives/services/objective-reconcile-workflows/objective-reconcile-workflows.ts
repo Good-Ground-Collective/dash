@@ -53,13 +53,14 @@ const objectiveReconcileWorkflowsPropsSchema = z.object({
 });
 
 type ConnectionWorkflow = (connectionId: string) => Promise<void>;
-type PersonWorkflow = (userId: string) => Promise<void>;
+type WorkspaceWorkflow = (workspaceId: string) => Promise<void>;
 type ScheduledWorkflow = (firedAt: Date) => Promise<void>;
 
 /**
- * Durable objective reads: every 15 minutes, for one person straight after they connect, for
- * a connection whose suspension lifted, and shortly after the tracker reports a change. Each
- * enqueues one workflow per connection on a queue that reads two connections at a time. A
+ * Durable objective reads: every 15 minutes, for one workspace after a person connects in it,
+ * for a connection whose suspension lifted, and shortly after the tracker reports a change. A
+ * connect reads straight away only the connections never read, and asks for a refresh of the
+ * others. Each read is one workflow per connection on a queue that reads two at a time. A
  * connection whose read is still queued or running is not enqueued again; the later request
  * attaches to the earlier read, so two reads of one connection never overlap.
  *
@@ -89,7 +90,7 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     connection: ConnectionWorkflow;
     scheduled: ScheduledWorkflow;
     orphanSweep: ScheduledWorkflow;
-    person: PersonWorkflow;
+    workspace: WorkspaceWorkflow;
     refresh: Debouncer<[string], void>;
   } | null = null;
 
@@ -122,13 +123,13 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     ]);
   }
 
-  /** Starts reading the tracker of every connection `userId` made, without waiting for it. */
-  async syncPerson(props: { userId: string }): Promise<void> {
+  /** Starts, without waiting, the reads a connect in the workspace asks for: straight away for each connection never read, and through `requestRefresh` for every other, so none is read again within the refresh window. */
+  async syncWorkspace(props: { workspaceId: string }): Promise<void> {
     if (this.registered === null) {
       throw new ObjectiveReconcileNotRegisteredError();
     }
-    await DBOS.startWorkflow(this.registered.person, { queueName })(
-      props.userId,
+    await DBOS.startWorkflow(this.registered.workspace, { queueName })(
+      props.workspaceId,
     );
   }
 
@@ -159,6 +160,11 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     );
   }
 
+  /**
+   * `objectiveReconcilePerson` and `objectiveConnectionsOfPerson` stay the registered names,
+   * because a deploy re-runs stranded workflows by name. One queued with a person's id finds no
+   * connections.
+   */
   registerWorkflows(): void {
     const enqueue = async (connectionIds: readonly string[]) => {
       for (const connectionId of connectionIds) {
@@ -187,14 +193,15 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         debounceTimeoutMs:
           Math.max(this.refreshDelaySeconds, this.refreshWindowSeconds) * 1000,
       }),
-      person: DBOS.registerWorkflow(
-        async (userId: string) => {
-          await enqueue(
-            await DBOS.runStep(
-              () => this.reconcile.connectionIdsOf({ userId }),
-              { name: 'objectiveConnectionsOfPerson' },
-            ),
+      workspace: DBOS.registerWorkflow(
+        async (workspaceId: string) => {
+          const connectionIds = await DBOS.runStep(
+            () => this.reconcile.connectionIdsOf({ workspaceId }),
+            { name: 'objectiveConnectionsOfPerson' },
           );
+          for (const connectionId of connectionIds) {
+            await this.readAfterConnect(connectionId);
+          }
         },
         { name: 'objectiveReconcilePerson' },
       ),
@@ -218,6 +225,20 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
         { name: 'objectiveOrphanSweep' },
       ),
     };
+  }
+
+  /** Reads a connection never read straight away, so what was just connected shows at once; any other waits its turn in the throttled refresh. */
+  private async readAfterConnect(connectionId: string): Promise<void> {
+    const neverRead = await DBOS.runStep(
+      async () =>
+        (await this.reconcile.lastAttemptedAt({ connectionId })) === null,
+      { ...workStepRetries, name: 'objectiveConnectionNeverRead' },
+    );
+    if (neverRead) {
+      await this.syncConnection({ connectionId });
+    } else {
+      await this.requestRefresh({ connectionId });
+    }
   }
 
   /** How long until the refresh window since the connection's last read ends; 0 once it has, or when it was never read. */
@@ -314,7 +335,10 @@ export class ObjectiveReconcileWorkflows implements WorkflowModule {
     if (props.outcome.status === 'synced') {
       this.liveEvents.publish({
         type: objectivesSyncedEventType,
-        audience: { kind: 'workspace' },
+        audience: {
+          kind: 'workspace',
+          workspaceId: props.outcome.workspaceId,
+        },
         data: objectivesSyncedEventSchema.parse({
           connectionId: props.connectionId,
         }),

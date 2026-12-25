@@ -4,6 +4,14 @@
  * applies across scopes.
  */
 export class FieldMappingScopes {
+  /** The id of Jira's system Priority, which a space with no chosen priority field reads. */
+  static readonly JIRA_PRIORITY_FIELD_ID = 'priority';
+
+  /** The space key in a Jira issue's address, or undefined for any other address. */
+  static spaceKeyOf(url: string): string | undefined {
+    return /\/browse\/(?<key>[A-Za-z0-9_]+)-\d+/u.exec(url)?.groups?.['key'];
+  }
+
   static isJiraSpace(provider: string): boolean {
     return provider === 'jira';
   }

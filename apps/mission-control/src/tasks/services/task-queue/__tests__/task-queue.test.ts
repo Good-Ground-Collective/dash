@@ -283,7 +283,7 @@ describe('OwnedTaskQueue linked research', () => {
     await expect(
       services.queue.create({
         ownerUserId: taskIds.grace,
-        workspaceId: foundingWorkspaceId,
+        workspaceId: taskIds.graceWorkspace,
         question,
         benchId: taskIds.graceBench,
         objectiveId: taskObjectives.githubEpic,

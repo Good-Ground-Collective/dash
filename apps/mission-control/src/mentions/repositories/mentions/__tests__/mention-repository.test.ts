@@ -17,9 +17,19 @@ import {
   mentionPeople,
 } from '#src/mentions/__tests__/support/mentions-database.ts';
 import { SyntheticMentions } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: MentionsDatabase | undefined;
+
+const ada = {
+  userId: mentionPeople.ada,
+  workspaceId: foundingWorkspaceId,
+} as const;
+const grace = {
+  userId: mentionPeople.grace,
+  workspaceId: foundingWorkspaceId,
+} as const;
 
 beforeAll(async () => {
   if (databaseUrl !== null) {
@@ -50,15 +60,13 @@ describe.skipIf(databaseUrl === null)(
       const { mentions } = MentionsDatabase.required(store);
 
       const stored = await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [SyntheticMentions.jira()],
       });
 
       expect(stored).toBe(1);
-      expect(
-        await mentions.forUser({ userId: mentionPeople.ada }),
-      ).toMatchObject([
+      expect(await mentions.forUser(ada)).toMatchObject([
         {
           userId: mentionPeople.ada,
           connectionId: mentionConnections.jiraSite,
@@ -83,20 +91,18 @@ describe.skipIf(databaseUrl === null)(
       const mention = SyntheticMentions.jira();
 
       const first = await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [mention],
       });
       const again = await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: null,
         mentions: [mention, SyntheticMentions.jira({ externalId: 'other/1' })],
       });
 
       expect([first, again]).toEqual([1, 1]);
-      expect(
-        await mentions.forUser({ userId: mentionPeople.ada }),
-      ).toHaveLength(2);
+      expect(await mentions.forUser(ada)).toHaveLength(2);
     });
   },
 );
@@ -107,7 +113,7 @@ describe.skipIf(databaseUrl === null)(
     it('overwrites the text and moment of a mention edited since, and has it judged again', async () => {
       const { mentions, database } = MentionsDatabase.required(store);
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [SyntheticMentions.jira({ text: '@Ada Example FYI' })],
       });
@@ -116,7 +122,7 @@ describe.skipIf(databaseUrl === null)(
         .set({ classifiedAt: new Date('2026-12-01T11:30:00.000Z') });
 
       const stored = await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [
           SyntheticMentions.jira({
@@ -127,9 +133,7 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(stored).toBe(0);
-      expect(
-        await mentions.forUser({ userId: mentionPeople.ada }),
-      ).toMatchObject([
+      expect(await mentions.forUser(ada)).toMatchObject([
         {
           text: '@Ada Example is this ready?',
           mentionedAt: new Date('2026-12-01T11:45:00.000Z'),
@@ -142,7 +146,7 @@ describe.skipIf(databaseUrl === null)(
       const { mentions, database } = MentionsDatabase.required(store);
       const mention = SyntheticMentions.jira();
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [mention],
       });
@@ -150,14 +154,14 @@ describe.skipIf(databaseUrl === null)(
       await database.orm.update(mentionTable).set({ classifiedAt: judged });
 
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [mention, mention],
       });
 
-      expect(
-        await mentions.forUser({ userId: mentionPeople.ada }),
-      ).toMatchObject([{ classifiedAt: judged }]);
+      expect(await mentions.forUser(ada)).toMatchObject([
+        { classifiedAt: judged },
+      ]);
     });
   },
 );
@@ -168,7 +172,7 @@ describe.skipIf(databaseUrl === null)(
     it('deletes the rows it is told to forget and leaves the person other mentions', async () => {
       const { mentions } = MentionsDatabase.required(store);
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [
           SyntheticMentions.jira(),
@@ -177,39 +181,35 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const forgotten = await mentions.forget({
-        userId: mentionPeople.ada,
+        ...ada,
         provider: 'jira',
         externalIds: ['example.atlassian.net/comment/1'],
       });
 
       expect(forgotten).toEqual(['example.atlassian.net/comment/1']);
       expect(
-        (await mentions.forUser({ userId: mentionPeople.ada })).map(
-          ({ externalId }) => externalId,
-        ),
+        (await mentions.forUser(ada)).map(({ externalId }) => externalId),
       ).toEqual(['other/1']);
     });
 
     it('leaves another person the same comment', async () => {
       const { mentions } = MentionsDatabase.required(store);
       const mention = SyntheticMentions.github();
-      for (const userId of [mentionPeople.ada, mentionPeople.grace]) {
+      for (const person of [ada, grace]) {
         await mentions.store({
-          userId,
+          ...person,
           connectionId: null,
           mentions: [mention],
         });
       }
 
       await mentions.forget({
-        userId: mentionPeople.ada,
+        ...ada,
         provider: 'github',
         externalIds: [mention.externalId],
       });
 
-      expect(
-        await mentions.forUser({ userId: mentionPeople.grace }),
-      ).toHaveLength(1);
+      expect(await mentions.forUser(grace)).toHaveLength(1);
     });
   },
 );
@@ -220,15 +220,16 @@ describe.skipIf(databaseUrl === null)(
     it('lists who holds each of the provider ids asked about', async () => {
       const { mentions } = MentionsDatabase.required(store);
       const mention = SyntheticMentions.github();
-      for (const userId of [mentionPeople.ada, mentionPeople.grace]) {
+      for (const person of [ada, grace]) {
         await mentions.store({
-          userId,
+          ...person,
           connectionId: null,
           mentions: [mention],
         });
       }
 
       const holders = await mentions.holders({
+        workspaceId: foundingWorkspaceId,
         provider: 'github',
         externalIds: [mention.externalId, 'unheld'],
       });
@@ -248,29 +249,25 @@ describe.skipIf(databaseUrl === null)(
       const mention = SyntheticMentions.github();
 
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: null,
         mentions: [mention],
       });
       await mentions.store({
-        userId: mentionPeople.grace,
+        ...grace,
         connectionId: null,
         mentions: [mention],
       });
 
-      expect(
-        await mentions.forUser({ userId: mentionPeople.ada }),
-      ).toHaveLength(1);
-      expect(
-        await mentions.forUser({ userId: mentionPeople.grace }),
-      ).toHaveLength(1);
+      expect(await mentions.forUser(ada)).toHaveLength(1);
+      expect(await mentions.forUser(grace)).toHaveLength(1);
     });
 
     it('lists the newest mention first', async () => {
       const { mentions } = MentionsDatabase.required(store);
 
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: null,
         mentions: [
           SyntheticMentions.github({
@@ -285,16 +282,14 @@ describe.skipIf(databaseUrl === null)(
       });
 
       expect(
-        (await mentions.forUser({ userId: mentionPeople.ada })).map(
-          ({ externalId }) => externalId,
-        ),
+        (await mentions.forUser(ada)).map(({ externalId }) => externalId),
       ).toEqual(['newer', 'older']);
     });
 
     it('removes what was read through a connection when the connection goes', async () => {
       const { mentions, database } = MentionsDatabase.required(store);
       await mentions.store({
-        userId: mentionPeople.ada,
+        ...ada,
         connectionId: mentionConnections.jiraSite,
         mentions: [SyntheticMentions.jira()],
       });
@@ -303,7 +298,7 @@ describe.skipIf(databaseUrl === null)(
         .delete(connectionTable)
         .where(eq(connectionTable.id, mentionConnections.jiraSite));
 
-      expect(await mentions.forUser({ userId: mentionPeople.ada })).toEqual([]);
+      expect(await mentions.forUser(ada)).toEqual([]);
     });
   },
 );

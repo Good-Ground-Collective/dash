@@ -8,6 +8,8 @@ import type {
   ObjectiveRecords,
   ObjectiveSyncTarget,
 } from '#src/objectives/contracts/objective-records.ts';
+import { DistinctObjectives } from '#src/objectives/definitions/distinct-objectives/distinct-objectives.ts';
+import { connectionPrecedence } from '#src/objectives/repositories/objective-records/connection-precedence.ts';
 import {
   objectiveActivityTable,
   objectiveDetailTable,
@@ -35,10 +37,14 @@ export type StoredObjectiveRecords = Omit<
 /** The epics, initiatives and placements of one readable connection Dash has tried to read, with no tickets or activity. */
 export interface ConnectionPlacements {
   connectionId: string;
+  provider: ProviderId;
+  /** The Jira site the connection reads, or null for a tracker with no site. */
+  site: string | null;
+  lastError: string | null;
   records: Pick<StoredObjectiveRecords, 'initiatives' | 'epics' | 'placements'>;
 }
 
-/** A connection a person made whose tracker Dash has tried to read, how that went, and what the last good read found. */
+/** A workspace's connection whose tracker Dash has tried to read, how that went, and what the last good read found. */
 export interface ConnectionObjectives {
   connectionId: string;
   provider: ProviderId;
@@ -58,22 +64,23 @@ export interface ObjectiveRecordReader {
     providers: readonly string[];
     connectionId?: string;
     installationId?: string;
-    connectedBy?: string;
+    workspaceId?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]>;
   /**
-   * Every readable connection `connectedBy` made that has been read for objectives, with its stored
-   * records. The records carry no `details` or `dependencies`; `detailFor` reads one objective's
-   * details.
+   * Every readable connection of the workspace that has been read for objectives, with its stored
+   * records, in `connectionPrecedence` order and with each objective once, as `DistinctObjectives`
+   * keeps them. The records carry no `details` or `dependencies`; `detailFor` reads one
+   * objective's details.
    */
-  recordsFor(props: { connectedBy: string }): Promise<ConnectionObjectives[]>;
-  /** The epics, initiatives and placements of every readable connection `connectedBy` made that has been read for objectives, which is what `recordsFor` holds of them without the tickets and activity. */
+  recordsFor(props: { workspaceId: string }): Promise<ConnectionObjectives[]>;
+  /** The epics, initiatives and placements of every readable connection of the workspace that has been read for objectives, which is what `recordsFor` holds of them without the tickets and activity. */
   placementsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionPlacements[]>;
-  /** The description and Engineer stored for the initiative or epic `nodeId`, if a readable connection `connectedBy` made has it. Null otherwise. */
+  /** The description and Engineer stored for the initiative or epic `nodeId`, if a readable connection of the workspace has it. Null otherwise. */
   detailFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<DetailRecord | null>;
 }
@@ -89,7 +96,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     providers: readonly string[];
     connectionId?: string;
     installationId?: string;
-    connectedBy?: string;
+    workspaceId?: string;
     limit: number;
   }): Promise<ObjectiveSyncTarget[]> {
     if (props.providers.length === 0) {
@@ -105,8 +112,8 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     if (props.installationId !== undefined) {
       filters.push(eq(connectionTable.installationId, props.installationId));
     }
-    if (props.connectedBy !== undefined) {
-      filters.push(eq(connectionTable.connectedBy, props.connectedBy));
+    if (props.workspaceId !== undefined) {
+      filters.push(eq(connectionTable.workspaceId, props.workspaceId));
     }
 
     const rows = await this.database.orm
@@ -121,6 +128,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       .limit(props.limit);
     return rows.map(({ connection, sync }) => ({
       connectionId: connection.id,
+      workspaceId: connection.workspaceId,
       provider: connection.provider,
       installationId: connection.installationId,
       account: { login: connection.accountLogin, kind: connection.accountKind },
@@ -132,9 +140,9 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
   }
 
   async recordsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionObjectives[]> {
-    const connections = await this.readConnections(props.connectedBy);
+    const connections = await this.readConnections(props.workspaceId);
     if (connections.length === 0) {
       return [];
     }
@@ -142,7 +150,7 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
       connections.map(({ connection }) => connection.id),
     );
 
-    return connections.map(({ connection, sync, site }) => {
+    const read = connections.map(({ connection, sync, site }) => {
       const of = <T extends { connectionId: string }>(table: readonly T[]) =>
         table.filter((row) => row.connectionId === connection.id);
       return {
@@ -163,12 +171,13 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         },
       };
     });
+    return DistinctObjectives.of(read);
   }
 
   async placementsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionPlacements[]> {
-    const connections = await this.readConnections(props.connectedBy);
+    const connections = await this.readConnections(props.workspaceId);
     const within = connections.map(({ connection }) => connection.id);
     if (within.length === 0) {
       return [];
@@ -176,11 +185,15 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
     const { initiatives, epics, placements } =
       await this.placementRowsWithin(within);
 
-    return within.map((connectionId) => {
+    const read = connections.map(({ connection, sync, site }) => {
+      const connectionId = connection.id;
       const of = <T extends { connectionId: string }>(table: readonly T[]) =>
         table.filter((row) => row.connectionId === connectionId);
       return {
         connectionId,
+        provider: connection.provider,
+        site,
+        lastError: sync.lastError,
         records: {
           initiatives: of(initiatives).map(ObjectiveRecordRows.initiative),
           epics: of(epics).map(ObjectiveRecordRows.epic),
@@ -188,10 +201,11 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         },
       };
     });
+    return DistinctObjectives.of(read);
   }
 
   async detailFor(props: {
-    connectedBy: string;
+    workspaceId: string;
     nodeId: string;
   }): Promise<DetailRecord | null> {
     const [row] = await this.database.orm
@@ -201,20 +215,24 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         connectionTable,
         eq(connectionTable.id, objectiveDetailTable.connectionId),
       )
+      .leftJoin(
+        objectiveSyncTable,
+        eq(objectiveSyncTable.connectionId, connectionTable.id),
+      )
       .where(
         and(
-          eq(connectionTable.connectedBy, props.connectedBy),
+          eq(connectionTable.workspaceId, props.workspaceId),
           readableConnection,
           eq(objectiveDetailTable.nodeId, props.nodeId),
         ),
       )
-      .orderBy(asc(connectionTable.accountLogin))
+      .orderBy(...connectionPrecedence)
       .limit(1);
     return row === undefined ? null : ObjectiveDetailRows.record(row.detail);
   }
 
-  /** The readable connections `connectedBy` made that have been read, with how the last read went, ordered by account. */
-  private async readConnections(connectedBy: string) {
+  /** The workspace's readable connections that have been read, with how the last read went, in `connectionPrecedence` order. */
+  private async readConnections(workspaceId: string) {
     return this.database.orm
       .select({
         connection: connectionTable,
@@ -231,9 +249,9 @@ export class DrizzleObjectiveRecordReader implements ObjectiveRecordReader {
         eq(connectionJiraCredentialTable.connectionId, connectionTable.id),
       )
       .where(
-        and(eq(connectionTable.connectedBy, connectedBy), readableConnection),
+        and(eq(connectionTable.workspaceId, workspaceId), readableConnection),
       )
-      .orderBy(asc(connectionTable.accountLogin));
+      .orderBy(...connectionPrecedence);
   }
 
   private async placementRowsWithin(ids: readonly string[]) {

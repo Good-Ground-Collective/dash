@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  adaId,
-  graceId,
   ownedId,
   personalId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { StoredTickets } from '#src/tasks/missions/__tests__/support/stored-tickets.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('StoredMissionObjectives', () => {
   const objectives = async () =>
@@ -25,7 +25,9 @@ describe('StoredMissionObjectives', () => {
     tickets.map(({ nodeId }) => nodeId).toSorted();
 
   it('gives an epic its own tickets and its connection’s', async () => {
-    const found = await (await objectives()).find({ userId: adaId, id: 'E1' });
+    const found = await (
+      await objectives()
+    ).find({ workspaceId: foundingWorkspaceId, id: 'E1' });
 
     expect(found.level).toBe('epic');
     expect(ids(found.tickets)).toEqual(['1']);
@@ -35,7 +37,7 @@ describe('StoredMissionObjectives', () => {
   it('gives an initiative the tickets of its epics', async () => {
     const found = await (
       await objectives()
-    ).find({ userId: adaId, id: 'PVT_launch' });
+    ).find({ workspaceId: foundingWorkspaceId, id: 'PVT_launch' });
 
     expect(found.level).toBe('initiative');
     expect(ids(found.tickets)).toEqual(['1', '2', '3']);
@@ -44,15 +46,15 @@ describe('StoredMissionObjectives', () => {
   it('gives an initiative with no epics no tickets', async () => {
     const found = await (
       await objectives()
-    ).find({ userId: adaId, id: 'PVT_billing' });
+    ).find({ workspaceId: foundingWorkspaceId, id: 'PVT_billing' });
 
     expect(found.tickets).toEqual([]);
     expect(ids(found.connectionTickets)).toEqual(['1', '2', '3']);
   });
 
-  it('refuses an objective the person can’t read', async () => {
+  it('refuses an objective the workspace hasn’t got', async () => {
     await expect(
-      (await objectives()).find({ userId: graceId, id: 'E1' }),
+      (await objectives()).find({ workspaceId: otherWorkspaceId, id: 'E1' }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);
   });
 });
@@ -74,14 +76,14 @@ describe('StoredMissionObjectives over several connections', () => {
     });
 
     const found = await new StoredMissionObjectives({ reader: records }).find({
-      userId: adaId,
+      workspaceId: foundingWorkspaceId,
       id: 'E1',
     });
 
     expect(found.connectionId).toBe(ownedId);
     await expect(cycles.findIn(found)).resolves.toEqual([['1', '2']]);
-    await expect(cycles.find({ userId: adaId, id: 'E1' })).resolves.toEqual([
-      ['1', '2'],
-    ]);
+    await expect(
+      cycles.find({ workspaceId: foundingWorkspaceId, id: 'E1' }),
+    ).resolves.toEqual([['1', '2']]);
   });
 });

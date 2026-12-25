@@ -11,6 +11,8 @@ import {
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
 import type { ProjectsTokenVault } from '#src/connections/services/projects-token-vault/projects-token-vault.ts';
 import { StoredFollows } from '#src/connections/services/stored-follows/stored-follows.ts';
+import { DrizzleFieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
+import { StoredFieldMappingResolver } from '#src/objectives/services/field-mapping-resolver/field-mapping-resolver.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 import { GithubConnectionTracker } from '#src/objectives/services/connection-tracker/github-connection-tracker.ts';
 import { JiraConnectionTracker } from '#src/objectives/services/connection-tracker/jira-connection-tracker.ts';
@@ -42,6 +44,9 @@ export class ObjectiveTracking {
     const { registry } = props.integrations;
     const follows = new StoredFollows({ database });
     const jiraVault = vaults.jiraSites;
+    const fieldMappings = new StoredFieldMappingResolver({
+      fieldMappings: new DrizzleFieldMappingRepository({ database }),
+    });
 
     const github = registry
       .offering(taskTrackerCapability)
@@ -64,6 +69,7 @@ export class ObjectiveTracking {
                 tracker: implementation,
                 vault: jiraVault,
                 follows: follows.jira,
+                fieldMappings,
               }),
             }));
 
