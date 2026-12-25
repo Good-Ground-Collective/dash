@@ -9,7 +9,6 @@ import {
 } from 'vitest';
 
 import {
-  adaId,
   fixedNow,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
@@ -18,6 +17,7 @@ import {
   later,
   merged,
 } from '#src/github-feed/repositories/github-records/__tests__/support/github-record-writer-fixtures.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -64,7 +64,7 @@ describe.skipIf(databaseUrl === null)(
         });
         const [owned] = await GithubRecordsDatabase.required(
           store,
-        ).reader.recordsFor({ connectedBy: adaId });
+        ).reader.recordsFor({ workspaceId: foundingWorkspaceId });
         return owned;
       }
     }

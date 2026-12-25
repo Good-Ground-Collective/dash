@@ -7,7 +7,6 @@ import {
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import { CheckJobSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { CheckJobRepository } from '#src/github-feed/repositories/check-jobs/check-job-repository.ts';
 import {
@@ -15,6 +14,8 @@ import {
   InstalledCheckJobReader,
 } from '#src/github-feed/services/check-job-reader/check-job-reader.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const checkJobParamsSchema = z.object({
   jobId: z.coerce
@@ -27,14 +28,15 @@ const checkJobParamsSchema = z.object({
 /** `GET /integrations/github/check-jobs/:jobId`: a failing check's steps and the end of the failing step's log, read from GitHub when asked for. */
 export class CheckJobRoutes {
   private readonly jobs: CheckJobReader;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: {
     jobs: CheckJobReader;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     this.jobs = props.jobs;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -47,11 +49,14 @@ export class CheckJobRoutes {
         },
       },
       async (request) => {
-        const userId = await this.person.of(request);
-        if (userId === null) {
+        const member = await this.members.inActiveWorkspace(request);
+        if (member === null) {
           throw new CheckJobSignInRequiredError();
         }
-        return this.jobs.read({ userId, jobId: request.params.jobId });
+        return this.jobs.read({
+          workspaceId: member.workspaceId,
+          jobId: request.params.jobId,
+        });
       },
     );
   }
@@ -61,6 +66,7 @@ export class CheckJobRoutes {
     registry: IntegrationRegistry;
     checkJobs: CheckJobRepository;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }): CheckJobRoutes {
     const logs: CheckJobLogs | null =
       props.registry
@@ -71,6 +77,7 @@ export class CheckJobRoutes {
     return new CheckJobRoutes({
       jobs: new InstalledCheckJobReader({ jobs: props.checkJobs, logs }),
       identity: props.identity,
+      workspaces: props.workspaces,
     });
   }
 }

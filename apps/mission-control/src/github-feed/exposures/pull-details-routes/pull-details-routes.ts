@@ -2,7 +2,6 @@ import type { IntegrationRegistry } from '@dash/integrations-core';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import { pullDetailsSchema } from '#src/github-feed/contracts/pull-details/pull-details.ts';
 import { PullRequestSignInRequiredError } from '#src/github-feed/errors.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
@@ -14,6 +13,8 @@ import {
   type PullDetailsReader,
 } from '#src/github-feed/services/pull-details-reader/pull-details-reader.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { SignedInMember } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const pullDetailsParamsSchema = z.object({
   id: z
@@ -26,14 +27,15 @@ const pullDetailsParamsSchema = z.object({
 /** `GET /integrations/github/pulls/:id`: a pull request's conversation, reviewers, closing issues and the tickets it mentions, read from GitHub when asked for. */
 export class PullDetailsRoutes {
   private readonly reader: PullDetailsReader;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(props: {
     reader: PullDetailsReader;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
   }) {
     this.reader = props.reader;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -46,11 +48,15 @@ export class PullDetailsRoutes {
         },
       },
       async (request) => {
-        const userId = await this.person.of(request);
-        if (userId === null) {
+        const member = await this.members.inActiveWorkspace(request);
+        if (member === null) {
           throw new PullRequestSignInRequiredError();
         }
-        return this.reader.read({ userId, id: request.params.id });
+        return this.reader.read({
+          workspaceId: member.workspaceId,
+          userId: member.userId,
+          id: request.params.id,
+        });
       },
     );
   }
@@ -62,11 +68,13 @@ export class PullDetailsRoutes {
     ticketLinkRules: Pick<TicketLinkRuleRepository, 'listFor'>;
     guestTokens: Pick<GithubGuestVault, 'open'> | null;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     cache: PullDetailsCache;
   }): PullDetailsRoutes {
     return new PullDetailsRoutes({
       reader: CachedPullDetailsReader.fromRegistry(props),
       identity: props.identity,
+      workspaces: props.workspaces,
     });
   }
 }

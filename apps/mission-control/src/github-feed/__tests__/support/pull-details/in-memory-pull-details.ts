@@ -6,7 +6,7 @@ import type {
   ReviewTargetRepository,
 } from '#src/github-feed/repositories/pull-details/pull-details-repository.ts';
 
-/** Finds pull requests among the rows of in-memory connections, owned first. */
+/** Finds pull requests among the rows of a workspace's in-memory connections, the person's own first and then owned before guest. */
 export class InMemoryPullDetails
   implements PullDetailsRepository, ReviewTargetRepository
 {
@@ -17,10 +17,11 @@ export class InMemoryPullDetails
   }
 
   async pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<PullRequestTarget | null> {
-    const found = await this.reviewTargetFor(props);
+    const found = this.find(props);
     if (found === null) {
       return null;
     }
@@ -45,18 +46,30 @@ export class InMemoryPullDetails
   }
 
   async reviewTargetFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<ReviewTarget | null> {
+    return this.find(props);
+  }
+
+  private find(props: {
+    workspaceId: string;
+    userId: string;
+    nodeId: string;
+  }): ReviewTarget | null {
+    const own = (connectedBy: string | null) =>
+      Number(connectedBy === props.userId);
     const reaching = this.records.targets
       .filter(
         (target) =>
-          target.connectedBy === props.connectedBy &&
+          target.workspaceId === props.workspaceId &&
           !target.suspended &&
           (target.kind === 'guest' || target.installationId !== null),
       )
       .toSorted(
         (left, right) =>
+          own(right.connectedBy) - own(left.connectedBy) ||
           Number(right.kind === 'owned') - Number(left.kind === 'owned'),
       );
 
@@ -77,6 +90,7 @@ export class InMemoryPullDetails
           number: pullRequest.number,
           title: pullRequest.title,
           nodeId: pullRequest.nodeId,
+          connectedBy: target.connectedBy,
           headSha: pullRequest.headSha,
           author: pullRequest.author,
           state: pullRequest.state,

@@ -10,17 +10,19 @@ import {
 import type { Database } from '#src/platform/services/database/database.ts';
 
 export interface PullDetailsRepository {
-  /** Where pull request `nodeId` is read, through the unsuspended connection `connectedBy` made that reaches it: an owned one when there is one, otherwise a guest one. `null` when none does. */
+  /** Where `userId` reads pull request `nodeId`, through an unsuspended connection of the workspace that reaches it. A connection the person made comes before anyone else's, then an owned one before a guest one, then the one synced last. `null` when none does. */
   pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<PullRequestTarget | null>;
 }
 
 export interface ReviewTargetRepository {
-  /** The pull request `pullRequestFor` finds, with the author and state it had when last synced. */
+  /** As `pullRequestFor`, for a review, with the author and state the pull request had when last synced. */
   reviewTargetFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<ReviewTarget | null>;
 }
@@ -35,7 +37,8 @@ export class DrizzlePullDetailsRepository
   }
 
   async pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<PullRequestTarget | null> {
     const [found] = await this.database.orm
@@ -61,13 +64,14 @@ export class DrizzlePullDetailsRepository
         ),
       )
       .where(DrizzlePullDetailsRepository.reachableBy(props))
-      .orderBy(...DrizzlePullDetailsRepository.ownedFirst())
+      .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
       .limit(1);
     return found ?? null;
   }
 
   async reviewTargetFor(props: {
-    connectedBy: string;
+    workspaceId: string;
+    userId: string;
     nodeId: string;
   }): Promise<ReviewTarget | null> {
     const [found] = await this.database.orm
@@ -79,6 +83,7 @@ export class DrizzlePullDetailsRepository
         number: githubPullRequestTable.number,
         title: githubPullRequestTable.title,
         nodeId: githubPullRequestTable.nodeId,
+        connectedBy: connectionTable.connectedBy,
         headSha: githubPullRequestTable.headSha,
         author: githubPullRequestTable.author,
         state: githubPullRequestTable.state,
@@ -96,16 +101,16 @@ export class DrizzlePullDetailsRepository
         ),
       )
       .where(DrizzlePullDetailsRepository.reachableBy(props))
-      .orderBy(...DrizzlePullDetailsRepository.ownedFirst())
+      .orderBy(...DrizzlePullDetailsRepository.preferredBy(props.userId))
       .limit(1);
     return found ?? null;
   }
 
-  private static reachableBy(props: { connectedBy: string; nodeId: string }) {
+  private static reachableBy(props: { workspaceId: string; nodeId: string }) {
     return and(
       eq(githubPullRequestTable.nodeId, props.nodeId),
       eq(connectionTable.provider, 'github'),
-      eq(connectionTable.connectedBy, props.connectedBy),
+      eq(connectionTable.workspaceId, props.workspaceId),
       eq(connectionTable.suspended, false),
       or(
         eq(connectionTable.kind, 'guest'),
@@ -114,8 +119,9 @@ export class DrizzlePullDetailsRepository
     );
   }
 
-  private static ownedFirst() {
+  private static preferredBy(userId: string) {
     return [
+      sql`case when ${connectionTable.connectedBy} = ${userId} then 0 else 1 end`,
       sql`case when ${connectionTable.kind} = 'owned' then 0 else 1 end`,
       desc(githubPullRequestTable.syncedAt),
     ] as const;

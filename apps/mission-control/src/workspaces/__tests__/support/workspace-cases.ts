@@ -12,6 +12,34 @@ export class WorkspaceCases {
     WorkspaceCases.defineCreating(repository);
     WorkspaceCases.defineJoining(repository);
     WorkspaceCases.defineUsing(repository);
+    WorkspaceCases.defineListingMembers(repository);
+  }
+
+  private static defineListingMembers(
+    repository: () => WorkspaceRepository,
+  ): void {
+    it('lists the members of one workspace, in id order', async () => {
+      const shared = await repository().create({
+        name: 'Shared',
+        ownerUserId: grace,
+      });
+      await repository().addMember({
+        workspaceId: shared.id,
+        userId: ada,
+        role: 'member',
+      });
+      const own = await repository().create({
+        name: 'Own',
+        ownerUserId: ada,
+      });
+
+      expect(await repository().memberIds({ workspaceId: shared.id })).toEqual(
+        [ada, grace].toSorted(),
+      );
+      expect(await repository().memberIds({ workspaceId: own.id })).toEqual([
+        ada,
+      ]);
+    });
   }
 
   private static defineCreating(repository: () => WorkspaceRepository): void {

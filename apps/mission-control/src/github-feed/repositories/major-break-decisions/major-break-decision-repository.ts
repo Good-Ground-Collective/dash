@@ -1,6 +1,7 @@
-import { and, desc, eq, gte, lt, min, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, lt, min, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type {
   MajorBreakDecision,
   StoredMajorBreakDecision,
@@ -19,7 +20,7 @@ const repositoryPropsSchema = z.object({
 /** The most decisions one read answers. */
 const decisionLimit = 200;
 
-/** What Dash decided about failing default-branch workflows. Every call touches only the rows of the person it names. */
+/** What Dash decided about failing default-branch workflows. Every call touches only the rows of the person it names, and a read only those reached through the workspace's connections. */
 export interface MajorBreakDecisionRepository {
   /** Keeps the decisions one read of `connectionId` reached for the person, and deletes the person's decisions last reached more than 7 days before `decidedAt`. A decision the person's earlier read already reached stays one row, with `decidedAt` moved forward, its run and link as this read showed them, and its matched rule as the first read showed it. Pruning runs on every call, including one with no decisions. */
   record(props: {
@@ -31,10 +32,14 @@ export interface MajorBreakDecisionRepository {
   /** The person's decisions first reached at or after `since`, the most recently first reached first, at most 200. */
   since(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
   }): Promise<StoredMajorBreakDecision[]>;
   /** When the person's oldest kept decision was first reached, or `null` when none is kept. */
-  firstDecidedAt(props: { userId: string }): Promise<Date | null>;
+  firstDecidedAt(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<Date | null>;
 }
 
 export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRepository {
@@ -76,14 +81,20 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
 
   async since(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
   }): Promise<StoredMajorBreakDecision[]> {
     const rows = await this.database.orm
-      .select()
+      .select(getTableColumns(majorBreakDecisionTable))
       .from(majorBreakDecisionTable)
+      .innerJoin(
+        connectionTable,
+        eq(majorBreakDecisionTable.connectionId, connectionTable.id),
+      )
       .where(
         and(
           eq(majorBreakDecisionTable.userId, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
           gte(majorBreakDecisionTable.firstDecidedAt, props.since),
         ),
       )
@@ -111,11 +122,23 @@ export class DrizzleMajorBreakDecisionRepository implements MajorBreakDecisionRe
     }));
   }
 
-  async firstDecidedAt(props: { userId: string }): Promise<Date | null> {
+  async firstDecidedAt(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<Date | null> {
     const [row] = await this.database.orm
       .select({ first: min(majorBreakDecisionTable.firstDecidedAt) })
       .from(majorBreakDecisionTable)
-      .where(eq(majorBreakDecisionTable.userId, props.userId));
+      .innerJoin(
+        connectionTable,
+        eq(majorBreakDecisionTable.connectionId, connectionTable.id),
+      )
+      .where(
+        and(
+          eq(majorBreakDecisionTable.userId, props.userId),
+          eq(connectionTable.workspaceId, props.workspaceId),
+        ),
+      );
     return row?.first ?? null;
   }
 

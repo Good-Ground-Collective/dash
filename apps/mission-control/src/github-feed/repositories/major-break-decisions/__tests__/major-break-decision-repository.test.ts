@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MajorBreakDecision } from '#src/github-feed/contracts/major-break-decision/major-break-decision.ts';
 import { InMemoryMajorBreakDecisions } from '#src/github-feed/repositories/major-break-decisions/__tests__/support/in-memory-major-break-decisions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const now = new Date('2026-12-04T12:00:00.000Z');
 const day = 86_400_000;
@@ -29,11 +30,17 @@ describe('MajorBreakDecisionRepository as the in-memory fake keeps decisions', (
 
     expect(
       await decisions.since({
+        workspaceId: foundingWorkspaceId,
         userId: user.userId,
         since: new Date(later.getTime() - 7 * day),
       }),
     ).toEqual([]);
-    expect(await decisions.firstDecidedAt({ userId: user.userId })).toBeNull();
+    expect(
+      await decisions.firstDecidedAt({
+        workspaceId: foundingWorkspaceId,
+        userId: user.userId,
+      }),
+    ).toBeNull();
   });
 
   it('windows on when a decision was first reached and keeps the rule it first matched', async () => {
@@ -51,11 +58,13 @@ describe('MajorBreakDecisionRepository as the in-memory fake keeps decisions', (
 
     expect(
       await decisions.since({
+        workspaceId: foundingWorkspaceId,
         userId: user.userId,
         since: new Date(now.getTime() - 3 * day),
       }),
     ).toEqual([]);
     const [kept] = await decisions.since({
+      workspaceId: foundingWorkspaceId,
       userId: user.userId,
       since: new Date(now.getTime() - 7 * day),
     });

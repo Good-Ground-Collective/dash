@@ -6,6 +6,7 @@ import type { ReviewRequestWatch } from '#src/github-feed/services/review-reques
 const heard = {
   userId: 'ada',
   connectionId: 'acme',
+  workspaceId: 'workspace-1',
   pullRequestNodeIds: ['PR_1'],
 };
 

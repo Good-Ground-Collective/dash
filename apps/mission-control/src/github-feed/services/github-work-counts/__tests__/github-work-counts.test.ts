@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  adaId,
   GithubFeedFixtures,
   ownedId,
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import type { ConnectionRecords } from '#src/github-feed/repositories/github-records/github-record-reader.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { RecordedGithubWorkCounts } from '#src/github-feed/services/github-work-counts/github-work-counts.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const connection: ConnectionRecords = {
   connectionId: ownedId,
   kind: 'owned',
   accountLogin: 'acme',
   accountKind: 'organization',
+  connectedBy: adaId,
   viewerLogin: 'ada',
   lastSyncedAt: '2026-11-26T12:00:00.000Z',
   lastError: null,
@@ -25,14 +28,18 @@ const connection: ConnectionRecords = {
 };
 
 const counts = new RecordedGithubWorkCounts({
-  reader: { recordsFor: async () => [connection] },
+  reader: {
+    recordsFor: async ({ workspaceId }) =>
+      workspaceId === foundingWorkspaceId ? [connection] : [],
+  },
 });
 
 describe('RecordedGithubWorkCounts', () => {
   it('counts the review requests and the own pull requests with a failing check updated in the window', async () => {
     expect(
       await counts.since({
-        userId: 'ada',
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
         since: new Date('2026-11-19T12:00:00.000Z'),
       }),
     ).toEqual({ reviewRequests: 1, failingOwnPullRequests: 1 });
@@ -41,15 +48,50 @@ describe('RecordedGithubWorkCounts', () => {
   it('leaves out what was last updated before the window', async () => {
     expect(
       await counts.since({
-        userId: 'ada',
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
         since: new Date('2026-11-26T10:30:00.000Z'),
       }),
     ).toEqual({ reviewRequests: 0, failingOwnPullRequests: 1 });
     expect(
       await counts.since({
-        userId: 'ada',
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
         since: new Date('2026-11-26T11:30:00.000Z'),
       }),
     ).toEqual({ reviewRequests: 0, failingOwnPullRequests: 0 });
+  });
+
+  it('counts nothing for a workspace that holds no connection', async () => {
+    expect(
+      await counts.since({
+        userId: adaId,
+        workspaceId: '00000000-0000-4000-8000-0000000000b0',
+        since: new Date('2026-11-19T12:00:00.000Z'),
+      }),
+    ).toEqual({ reviewRequests: 0, failingOwnPullRequests: 0 });
+  });
+
+  it('counts an item once when a colleague’s connection also saw it', async () => {
+    const shared = new RecordedGithubWorkCounts({
+      reader: {
+        recordsFor: async () => [
+          connection,
+          {
+            ...connection,
+            connectionId: 'colleagues',
+            connectedBy: '00000000-0000-4000-8000-00000000000b',
+          },
+        ],
+      },
+    });
+
+    expect(
+      await shared.since({
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        since: new Date('2026-11-19T12:00:00.000Z'),
+      }),
+    ).toEqual({ reviewRequests: 1, failingOwnPullRequests: 1 });
   });
 });

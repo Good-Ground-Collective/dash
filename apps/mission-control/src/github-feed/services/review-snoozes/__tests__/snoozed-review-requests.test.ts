@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  adaId,
   GithubFeedFixtures,
   guestId,
   ownedId,
@@ -19,6 +20,7 @@ class Reads {
       kind: 'owned',
       accountLogin: 'acme',
       accountKind: 'organization',
+      connectedBy: adaId,
       viewerLogin: 'ada',
       lastSyncedAt: '2026-11-26T12:00:00.000Z',
       lastError: null,
@@ -58,6 +60,7 @@ class Snoozes {
 describe('SnoozedReviewRequests, as the feed assembles them', () => {
   it('marks a review request whose head is the one that was snoozed', () => {
     const feed = GithubFeedAssembly.assemble([Reads.owned()], {
+      readerUserId: adaId,
       snoozes: Snoozes.of('sha1'),
     });
 
@@ -67,8 +70,11 @@ describe('SnoozedReviewRequests, as the feed assembles them', () => {
   });
 
   it('leaves a review request unmarked without a snooze, and after a new push', () => {
-    const plain = GithubFeedAssembly.assemble([Reads.owned()]);
+    const plain = GithubFeedAssembly.assemble([Reads.owned()], {
+      readerUserId: adaId,
+    });
     const pushed = GithubFeedAssembly.assemble([Reads.owned()], {
+      readerUserId: adaId,
       snoozes: Snoozes.of('older'),
     });
 
@@ -80,9 +86,11 @@ describe('SnoozedReviewRequests, as the feed assembles them', () => {
     const connections = [Reads.guestAfterPush(), Reads.owned()];
 
     const shownCopy = GithubFeedAssembly.assemble(connections, {
+      readerUserId: adaId,
       snoozes: Snoozes.of('guest-head'),
     });
     const otherCopy = GithubFeedAssembly.assemble(connections, {
+      readerUserId: adaId,
       snoozes: Snoozes.of('sha1'),
     });
 
@@ -93,6 +101,7 @@ describe('SnoozedReviewRequests, as the feed assembles them', () => {
 
   it('adds the field to review requests only', () => {
     const feed = GithubFeedAssembly.assemble([Reads.owned()], {
+      readerUserId: adaId,
       snoozes: Snoozes.of('sha1'),
     });
 
@@ -105,7 +114,9 @@ describe('SnoozedReviewRequests, as the feed assembles them', () => {
 });
 
 describe('SnoozedReviewRequests.moved', () => {
-  const requests = GithubFeedAssembly.assemble([Reads.owned()]).reviewRequests;
+  const requests = GithubFeedAssembly.assemble([Reads.owned()], {
+    readerUserId: adaId,
+  }).reviewRequests;
 
   it('names the snoozes of a request the feed shows at another head', () => {
     expect(

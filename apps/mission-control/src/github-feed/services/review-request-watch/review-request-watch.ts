@@ -4,10 +4,11 @@ import type { PullDiffReader } from '#src/github-feed/services/pull-diff-reader/
 export interface ReviewRequestWatch {
   /** False while nothing is listening, so the feed need not look up review requests to tell it. Absent means listening. */
   readonly listening?: boolean;
-  /** Called from a workflow body once a read of the connection has stored its pull requests. `pullRequestNodeIds` are the open ones the connection's owner is asked to review, directly or through a team, and may include ones seen before. */
+  /** Called from a workflow body once a read of the connection has stored its pull requests. `workspaceId` is the connection's workspace. `pullRequestNodeIds` are the open ones the connection's owner is asked to review, directly or through a team, and may include ones seen before. */
   seen(props: {
     userId: string;
     connectionId: string;
+    workspaceId: string;
     pullRequestNodeIds: readonly string[];
   }): Promise<void>;
 }

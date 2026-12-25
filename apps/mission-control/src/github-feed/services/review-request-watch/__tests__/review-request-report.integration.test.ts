@@ -11,6 +11,8 @@ import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-syn
 import type { ReviewRequestWatch } from '#src/github-feed/services/review-request-watch/review-request-watch.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const databaseUrl = inject('databaseUrl');
 const databaseName = 'dash_test_review_request_report';
@@ -48,6 +50,7 @@ const workflows = new GithubReconcileWorkflows({
   minReadGapMs: readGapMs,
   announcement: new LiveGithubFeedAnnouncement({
     liveEvents: new InProcessLiveEvents(),
+    workspaces: new InMemoryWorkspaces(),
   }),
 });
 let runtime: DbosWorkflowRuntime | undefined;
@@ -167,6 +170,7 @@ describe.skipIf(databaseUrl === null)(
       expect(watch.heard).toEqual([
         {
           userId: adaId,
+          workspaceId: foundingWorkspaceId,
           connectionId: 'acme',
           pullRequestNodeIds: ['PR_1', 'PR_2'],
         },

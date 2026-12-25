@@ -18,6 +18,7 @@ import {
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
@@ -35,6 +36,7 @@ const workflows = new GithubReconcileWorkflows({
   }),
   announcement: new LiveGithubFeedAnnouncement({
     liveEvents: new InProcessLiveEvents(),
+    workspaces: new InMemoryWorkspaces(),
   }),
 });
 const guestWorkflows = new GithubGuestReconcileWorkflows({

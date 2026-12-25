@@ -52,6 +52,13 @@ export class InMemoryWorkspaces implements WorkspaceRepository {
     });
   }
 
+  async memberIds(props: { workspaceId: string }): Promise<string[]> {
+    return this.members
+      .filter((member) => member.workspaceId === props.workspaceId)
+      .map(({ userId }) => userId)
+      .toSorted();
+  }
+
   async membership(props: {
     userId: string;
     workspaceId: string;

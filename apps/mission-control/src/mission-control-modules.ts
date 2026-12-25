@@ -109,8 +109,7 @@ export class MissionControlModules {
       props.objectives,
       OnboardingModule.on({
         database,
-        identity: auth.identity,
-        workspaces: props.workspaces.workspaces,
+        ...props.workspaces.guards(),
         connections: props.connectionRepository,
       }),
       new LiveModule({ liveEvents, identity: auth.identity }),
@@ -119,7 +118,7 @@ export class MissionControlModules {
       props.artifacts,
       props.summaries,
       props.mentions,
-      NeedsYouDiagnosticsModule.on({ database, identity: auth.identity }),
+      NeedsYouDiagnosticsModule.on({ database, ...props.workspaces.guards() }),
       props.reviewPicks,
       PresenceModule.on({
         database,

@@ -7,12 +7,14 @@ import {
 import {
   adaId,
   graceId,
+  graceWorkspaceId,
   nodeId,
   now,
   resetsAt,
   ReviewPicksFixtures,
 } from '#src/review-picks/exposures/review-picks-routes/__tests__/support/review-picks-fixtures.ts';
 import { ServedReviewPicks } from '#src/review-picks/exposures/review-picks-routes/__tests__/support/served-review-picks.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ServedReviewPicks[] = [];
 
@@ -50,6 +52,23 @@ describe('review picks routes without a session', () => {
   });
 });
 
+describe('review picks routes for a session in a workspace the person has left', () => {
+  it('answers 409 to both pull request routes, asking and queueing nothing', async () => {
+    const served = Setups.served();
+    served.removeAda();
+
+    const read = await served.get(`/review-picks/${nodeId}`);
+    const reevaluation = await served.reevaluate();
+
+    for (const response of [read, reevaluation]) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    }
+    expect(served.pulls.asked).toEqual([]);
+    expect(served.reruns.asked).toEqual([]);
+  });
+});
+
 describe('review picks routes for a pull request the person cannot read', () => {
   it('answers 404 PULL_REQUEST_NOT_FOUND without showing another person’s picks', async () => {
     const served = Setups.served();
@@ -64,8 +83,8 @@ describe('review picks routes for a pull request the person cannot read', () => 
       code: 'PULL_REQUEST_NOT_FOUND',
     });
     expect(served.pulls.asked).toEqual([
-      { connectedBy: graceId, nodeId },
-      { connectedBy: graceId, nodeId },
+      { workspaceId: graceWorkspaceId, userId: graceId, nodeId },
+      { workspaceId: graceWorkspaceId, userId: graceId, nodeId },
     ]);
     expect(served.reruns.asked).toEqual([]);
     for (const body of [read.json(), reevaluation.json()]) {
@@ -273,7 +292,12 @@ describe('POST /review-picks/:pullId/re-evaluate', () => {
     expect(response.statusCode).toBe(202);
     expect(response.json()).toEqual({ status: 'queued' });
     expect(served.reruns.asked).toEqual([
-      { userId: adaId, nodeId, headSha: 'bbb222' },
+      {
+        userId: adaId,
+        workspaceId: foundingWorkspaceId,
+        nodeId,
+        headSha: 'bbb222',
+      },
     ]);
   });
 
