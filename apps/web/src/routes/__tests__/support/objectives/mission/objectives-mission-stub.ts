@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MissionChatStub } from './mission-chat-stub.ts';
 import {
   MissionStubItems,
   type StubMissionBuckets,
@@ -41,6 +42,7 @@ const epic = { id: '41', title: 'Sync queue' };
  */
 export class ObjectivesMissionStub {
   private scenario: MissionScenario = 'none';
+  private readonly chats = new MissionChatStub();
   private stop: {
     id: string;
     requestedAt: string;
@@ -49,6 +51,7 @@ export class ObjectivesMissionStub {
   } | null = null;
 
   reset(): void {
+    this.chats.reset();
     this.scenario = 'none';
     this.stop = null;
   }
@@ -60,6 +63,8 @@ export class ObjectivesMissionStub {
     publish: (frame: { type: string; data: object }) => void;
   }): MissionStubReply | null {
     const { url } = props;
+    const chat = this.chats.answer(props);
+    if (chat !== null) return chat;
     if (url.pathname === '/objectives/__stub/mission') {
       this.scenario = scenarioSchema.parse(url.searchParams.get('name'));
       this.stop = null;
@@ -96,6 +101,8 @@ export class ObjectivesMissionStub {
       status: 200,
       body: {
         mission: this.missionFor(read.groups['id']),
+        missionChat:
+          read.groups['id'] === missionEpicId ? this.chats.chat() : null,
       },
     };
   }

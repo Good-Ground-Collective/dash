@@ -251,12 +251,13 @@ test('Stop mission asks for confirmation inside the panel, then shows Stop reque
   await expect(stop).toBeVisible();
   await expect(stop).toHaveClass(/auth-button quiet small/u);
   await expect(page.getByText('Stop mission')).toHaveCount(1);
-  await expect(region.getByText('Open pull requests are left')).toBeHidden();
+  const confirm = region.getByRole('button', { name: 'Ask it to stop' });
+  await expect(confirm).toBeHidden();
 
   await stop.click();
-  await expect(region.getByText('Open pull requests are left')).toBeVisible();
+  await expect(confirm).toBeVisible();
   await region.getByRole('button', { name: 'Cancel' }).click();
-  await expect(region.getByText('Open pull requests are left')).toBeHidden();
+  await expect(confirm).toBeHidden();
 
   await stop.click();
   await region.getByRole('button', { name: 'Ask it to stop' }).click();

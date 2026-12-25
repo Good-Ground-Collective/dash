@@ -7,7 +7,11 @@ import type {
 import { missionControlBaseUrlSchema } from '#lib/api/mission-control.ts';
 import type { ObjectiveProfile } from '#lib/api/objective-detail/objective-detail-contracts.ts';
 import type { ObjectiveActivity } from '#lib/api/objective-activity/objective-activity-contracts.ts';
-import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+import type {
+  MissionChat,
+  ObjectiveMissionRead,
+  ObjectiveMissionReport,
+} from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import { HttpObjectives } from '#lib/api/objectives.ts';
 import { HttpTasks } from '#lib/api/tasks/http-tasks.ts';
 import { ReturnTo } from '#lib/auth/return-to.ts';
@@ -60,6 +64,8 @@ export interface ObjectiveDetailPageData {
   detail: ObjectiveDetailState;
   /** The latest mission over this epic or initiative. `null` when no mission ran over it directly, or the read failed. */
   mission: ObjectiveMissionReport | null;
+  /** The mission the person started on this objective from Dash. `null` as for `mission`. */
+  missionChat: MissionChat | null;
   /** What the person's agents published and wait on for the objective's tickets. Empty when the read failed. */
   activity: ObjectiveActivity;
   /** The engineer and description Mission Control stored for the objective. `null` when the read failed, so the page can tell an unknown engineer from none. */
@@ -74,6 +80,8 @@ export interface ObjectiveDetailPageData {
   /** The area of problems the address asks to see, `null` for all of them. */
   area: string | null;
 }
+
+const noMission: ObjectiveMissionRead = { mission: null, missionChat: null };
 
 const noActivity: ObjectiveActivity = { artifacts: [], waiting: [] };
 
@@ -109,7 +117,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     const id = event.params['id'];
     if (id === undefined) error(404, notAnObjective);
 
-    const [read, mission, activity, profile, notes, research] =
+    const [read, { mission, missionChat }, activity, profile, notes, research] =
       await Promise.all([
         this.reads.everyObjective(event),
         this.mission(event, id),
@@ -123,6 +131,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       return {
         detail: { status: 'failed' },
         mission: null,
+        missionChat: null,
         activity,
         profile,
         notes,
@@ -139,6 +148,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
     return {
       detail: { status: 'loaded', objective },
       mission: ObjectiveDetailLoaderMission.ownTo({ objective, mission }),
+      missionChat,
       activity,
       profile,
       notes,
@@ -213,7 +223,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
   private async mission(
     event: ObjectiveDetailPageEvent,
     id: string,
-  ): Promise<ObjectiveMissionReport | null> {
+  ): Promise<ObjectiveMissionRead> {
     try {
       return await new HttpObjectives({
         baseUrl: this.apiBaseUrl,
@@ -223,7 +233,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       console.warn(
         `Mission Control did not send the mission over ${id}: ${String(error)}`,
       );
-      return null;
+      return noMission;
     }
   }
 }
