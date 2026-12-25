@@ -5,6 +5,7 @@ import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-pr
 import { ProposedMissionFixtures } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import type { MissionReadinessCheck } from '#src/tasks/missions/contracts/mission-readiness-check.ts';
 import { CheckedMissionReadiness } from '#src/tasks/missions/services/mission-readiness/mission-readiness.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const passing: MissionReadinessCheck = {
   id: 'claude',
@@ -17,6 +18,7 @@ const warning: MissionReadinessCheck = {
 
 const request = {
   ownerUserId: 'ada',
+  workspaceId: foundingWorkspaceId,
   objectiveId: 'E1',
   agentId: 'agent',
   ticketsInFlight: 1,

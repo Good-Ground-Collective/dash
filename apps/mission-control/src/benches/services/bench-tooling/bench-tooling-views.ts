@@ -20,7 +20,7 @@ import type { BenchStateRepository } from '#src/benches/repositories/bench-state
 import type { HarnessLatestVersions as LatestReleaseVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 
 const ownedBenchToolingPropsSchema = z.object({
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   sessions: z
     .custom<Pick<AgentSessionRepository, 'listPluginsOnBench'>>()
@@ -33,13 +33,16 @@ const ownedBenchToolingPropsSchema = z.object({
 });
 
 export interface BenchToolingViews {
-  /** The bench's daemon and tracked plugins against their latest versions. Rejects with `BenchNotFoundError` for an unknown bench and for one the person doesn't own. */
-  view(props: { ownerUserId: string; benchId: string }): Promise<BenchTooling>;
+  /** The bench's daemon and tracked plugins against their latest versions. Rejects with `BenchNotFoundError` for an unknown bench and for another workspace's. */
+  view(props: { workspaceId: string; benchId: string }): Promise<BenchTooling>;
 }
 
-/** The tooling of the benches a person owns: what each one reported installing, against what is published. */
+/** The tooling of the benches of a workspace: what each one reported installing, against what is published. */
 export class OwnedBenchToolingViews implements BenchToolingViews {
-  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly principals: Pick<
+    ServicePrincipalRepository,
+    'listInWorkspace'
+  >;
   private readonly states: Pick<BenchStateRepository, 'find'>;
   private readonly sessions: Pick<AgentSessionRepository, 'listPluginsOnBench'>;
   private readonly versions: LatestReleaseVersions;
@@ -53,13 +56,13 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
   }
 
   async view(props: {
-    ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<BenchTooling> {
-    const owned = await this.principals.listOwnedBy({
-      ownerUserId: props.ownerUserId,
+    const principals = await this.principals.listInWorkspace({
+      workspaceId: props.workspaceId,
     });
-    if (!owned.some((principal) => principal.benchId === props.benchId)) {
+    if (!principals.some((principal) => principal.benchId === props.benchId)) {
       throw new BenchNotFoundError({ benchId: props.benchId });
     }
 
@@ -67,6 +70,7 @@ export class OwnedBenchToolingViews implements BenchToolingViews {
       this.states.find({ benchId: props.benchId }),
       this.versions.latest(),
       this.sessions.listPluginsOnBench({
+        workspaceId: props.workspaceId,
         benchId: props.benchId,
         since: new Date(Date.now() - currentSessionWindowMilliseconds),
       }),

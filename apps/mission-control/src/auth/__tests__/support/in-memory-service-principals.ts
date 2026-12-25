@@ -25,7 +25,7 @@ export interface MemoryUserRow {
 /**
  * Service principals in memory. Given Better Auth's memory `user` table, it reads people from it
  * and writes service principals into it, as the Drizzle repository does with Postgres. The bench
- * and agent uniqueness Postgres enforces is enforced here too.
+ * and agent uniqueness Postgres enforces in each workspace is enforced here too.
  */
 export class InMemoryServicePrincipalRepository implements ServicePrincipalRepository {
   readonly principals = new Map<string, ServicePrincipal>();
@@ -43,8 +43,10 @@ export class InMemoryServicePrincipalRepository implements ServicePrincipalRepos
   async create(record: ServicePrincipalRecord): Promise<ServicePrincipal> {
     const taken = [...this.principals.values()].some(
       (principal) =>
-        (record.benchId !== null && principal.benchId === record.benchId) ||
-        (record.agentName !== null && principal.agentName === record.agentName),
+        principal.workspaceId === record.workspaceId &&
+        ((record.benchId !== null && principal.benchId === record.benchId) ||
+          (record.agentName !== null &&
+            principal.agentName === record.agentName)),
     );
     if (taken) {
       throw new ServiceAccountTakenError({
@@ -81,12 +83,13 @@ export class InMemoryServicePrincipalRepository implements ServicePrincipalRepos
   }
 
   async findByBench(props: {
+    workspaceId: string;
     benchId: string;
   }): Promise<ServicePrincipal | null> {
+    const inWorkspace = await this.listInWorkspace(props);
     return (
-      [...this.principals.values()].find(
-        (principal) => principal.benchId === props.benchId,
-      ) ?? null
+      inWorkspace.find((principal) => principal.benchId === props.benchId) ??
+      null
     );
   }
 
@@ -120,11 +123,11 @@ export class InMemoryServicePrincipalRepository implements ServicePrincipalRepos
     return true;
   }
 
-  async listOwnedBy(props: {
-    ownerUserId: string;
+  async listInWorkspace(props: {
+    workspaceId: string;
   }): Promise<ServicePrincipal[]> {
     return [...this.principals.values()].filter(
-      (principal) => principal.ownerUserId === props.ownerUserId,
+      (principal) => principal.workspaceId === props.workspaceId,
     );
   }
 

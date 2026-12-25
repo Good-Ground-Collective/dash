@@ -5,6 +5,7 @@ export interface CheckFailureLog {
 
 export interface MissionReadinessRequest {
   ownerUserId: string;
+  workspaceId: string;
   objectiveId: string;
   agentId: string;
   benchId?: string | undefined;

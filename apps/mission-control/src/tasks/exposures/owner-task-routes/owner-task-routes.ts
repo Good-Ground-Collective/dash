@@ -18,6 +18,7 @@ import { LookedUpTaskAgentNames } from '#src/tasks/services/task-agent-names/tas
 import type { TaskBenchPicker } from '#src/tasks/services/task-bench-picker/task-bench-picker.ts';
 import { CombinedTaskViewFactsLookup } from '#src/tasks/services/task-view-facts-lookup/task-view-facts-lookup.ts';
 import type { TaskQueue } from '#src/tasks/services/task-queue/task-queue.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const ownerTaskRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
@@ -30,6 +31,7 @@ const ownerTaskRoutesPropsSchema = z.object({
   capabilities: z.custom<BenchCapabilities>(),
   tokenWaits: z.custom<ClaudeTokenWaits>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /** Every task route a signed-in person calls. */
@@ -40,7 +42,7 @@ export class OwnerTaskRoutes {
 
   constructor(props: z.input<typeof ownerTaskRoutesPropsSchema>) {
     const parsed = ownerTaskRoutesPropsSchema.parse(props);
-    const { identity, threads, images } = parsed;
+    const { identity, workspaces, threads, images } = parsed;
     const factsLookup = new CombinedTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents: parsed.agents }),
       capabilities: parsed.capabilities,
@@ -51,6 +53,7 @@ export class OwnerTaskRoutes {
         queue: parsed.queue,
         threads,
         identity,
+        workspaces,
         factsLookup,
       }),
       new TaskChatRoutes({
@@ -64,6 +67,7 @@ export class OwnerTaskRoutes {
         settings: parsed.settings,
         benchPicker: parsed.benchPicker,
         identity,
+        workspaces,
       }),
       new ObjectiveTaskRoutes({ threads, identity, factsLookup }),
     ];

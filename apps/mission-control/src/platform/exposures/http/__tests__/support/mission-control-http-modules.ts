@@ -134,6 +134,7 @@ export class MissionControlHttpModules {
   private readonly benches = new BenchesModule({
     authentication: this.sources.auth.agentAuthentication,
     identity: this.sources.auth.identity,
+    workspaces: this.workspaces.workspaces,
     liveEvents: this.sources.liveEvents,
     ...DrizzleBenchRepositories.on(this.sources.database),
     principals: this.sources.servicePrincipals,
@@ -157,6 +158,7 @@ export class MissionControlHttpModules {
         github: this.sources.githubRecords,
         sessions: this.sources.agentSessions,
         principals: this.sources.servicePrincipals,
+        workspaces: this.workspaces.workspaces,
       }),
       liveEvents: this.sources.liveEvents,
       generation: null,
@@ -198,6 +200,7 @@ export class MissionControlHttpModules {
   private readonly agentProfiles = AgentProfilesModule.on({
     database: this.sources.database,
     auth: this.sources.auth,
+    workspaces: this.workspaces.workspaces,
     liveEvents: this.sources.liveEvents,
     servicePrincipals: this.sources.servicePrincipals,
     ciphers: new AgentSecretCiphers({ secrets: this.sources.config }),
@@ -247,6 +250,7 @@ export class MissionControlHttpModules {
       tasks: TasksModule.on({
         database: this.sources.database,
         auth: this.sources.auth,
+        workspaces: this.workspaces.workspaces,
         liveEvents: this.sources.liveEvents,
         sessionQuestions: this.sources.sessionQuestions,
         store: this.artifacts.store,

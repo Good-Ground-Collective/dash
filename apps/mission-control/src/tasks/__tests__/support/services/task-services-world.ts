@@ -48,6 +48,7 @@ import {
   EndingTaskSweep,
   type TaskSweep,
 } from '#src/tasks/services/task-sweep/task-sweep.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const taskServicesWorldPropsSchema = z.object({
   unpairedBenches: z.custom<ReadonlySet<string>>().optional(),
@@ -153,6 +154,7 @@ export class TaskServicesWorld {
     const question = props.question ?? 'Which queue suits a long run?';
     const request = {
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question,
       benchId: taskIds.deskBench,
     };
@@ -167,6 +169,7 @@ export class TaskServicesWorld {
     this.capableBenches.allowChat(taskIds.deskBench);
     const { task } = await this.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       kind: 'chat',
       question: props.question ?? 'Can you look at the build?',
       benchId: taskIds.deskBench,

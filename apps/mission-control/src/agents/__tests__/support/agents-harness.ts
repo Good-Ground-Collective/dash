@@ -78,17 +78,7 @@ export class AgentsHarness {
 
   /** Signs in someone who works only in a workspace of their own, and answers their cookie. */
   async memberOfAnotherWorkspace(): Promise<string> {
-    const email = 'grace@example.com';
-    const cookie = await this.accounts.signIn({ email, inNoWorkspace: true });
-    const workspace = await this.accounts.workspaces.create({
-      name: 'Another workspace',
-      ownerUserId: this.accounts.personIdOf({ email }),
-    });
-    await this.accounts.auth.identity.switchWorkspace({
-      headers: new Headers({ cookie }),
-      workspaceId: workspace.id,
-    });
-    return cookie;
+    return this.accounts.memberOfAnotherWorkspace();
   }
 
   /** Creates a service account and answers its key's secret and ids. */

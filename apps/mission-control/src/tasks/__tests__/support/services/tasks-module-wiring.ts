@@ -79,6 +79,7 @@ export class TasksModuleWiring {
         slots: new StoredBenchSlots({ repository: world.benchSlots }),
       }),
       identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
       liveEvents,
       images: props.images.owned,
       benchImages: props.images.bench,
