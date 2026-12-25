@@ -7,9 +7,22 @@ export class FieldMappingScopes {
   /** The id of Jira's system Priority, which a space with no chosen priority field reads. */
   static readonly JIRA_PRIORITY_FIELD_ID = 'priority';
 
+  /**
+   * Matches a GitHub Project's address, capturing its owner's login. Both JavaScript and Postgres
+   * run it, so it has no named group.
+   */
+  static readonly PROJECT_OWNER_PATTERN = '/(?:orgs|users)/([^/]+)/projects/';
+
   /** The space key in a Jira issue's address, or undefined for any other address. */
   static spaceKeyOf(url: string): string | undefined {
     return /\/browse\/(?<key>[A-Za-z0-9_]+)-\d+/u.exec(url)?.groups?.['key'];
+  }
+
+  /** The login in a GitHub Project's address, or undefined for any other address. */
+  static ownerLoginOf(url: string): string | undefined {
+    return new RegExp(FieldMappingScopes.PROJECT_OWNER_PATTERN, 'u').exec(
+      url,
+    )?.[1];
   }
 
   static isJiraSpace(provider: string): boolean {

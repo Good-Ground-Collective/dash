@@ -2,6 +2,7 @@ import type {
   FollowedWorkFieldMapping,
   Priority,
   TicketFieldIds,
+  TrackerOwnerFields,
 } from '@dash/integrations-core';
 import { z } from 'zod';
 
@@ -45,6 +46,13 @@ export interface FieldMappingResolver {
     provider: string;
     transaction?: Transaction | undefined;
   }): Promise<(scopeNodeId: string) => ScopeFields>;
+  /**
+   * The names of the fields chosen for each organization or personal account of a GitHub
+   * connection, by its login in lower case, which a read of it asks for.
+   */
+  githubFieldsOf(props: {
+    connectionId: string;
+  }): Promise<Record<string, TrackerOwnerFields>>;
   /** The fields chosen for each space of a Jira connection, which a read of it asks for. */
   jiraFieldsOf(props: {
     connectionId: string;
@@ -87,6 +95,18 @@ export class StoredFieldMappingResolver implements FieldMappingResolver {
         choices,
         overrides,
       });
+  }
+
+  async githubFieldsOf(props: {
+    connectionId: string;
+  }): Promise<Record<string, TrackerOwnerFields>> {
+    const byOwner: Record<string, TrackerOwnerFields> = {};
+    for (const choice of await this.fieldMappings.choicesOf(props)) {
+      const login = FieldMappingScopes.canonical(choice.scopeNodeId);
+      const key = choice.kind === 'priority' ? 'priorityField' : 'dueDateField';
+      byOwner[login] = { ...byOwner[login], [key]: choice.field.id };
+    }
+    return byOwner;
   }
 
   async jiraFieldsOf(props: {

@@ -17,12 +17,13 @@ export class TrackerNodes {
     targetDate?: string | null;
     readme?: string | null;
     shortDescription?: string | null;
+    url?: string;
   }): GithubBody {
     return {
       id: `PVT_${props.number}`,
       number: props.number,
       title: `Initiative ${props.number}`,
-      url: `https://github.com/orgs/acme/projects/${props.number}`,
+      url: props.url ?? `https://github.com/orgs/acme/projects/${props.number}`,
       closed: props.closed ?? false,
       updatedAt,
       readme: props.readme ?? null,
