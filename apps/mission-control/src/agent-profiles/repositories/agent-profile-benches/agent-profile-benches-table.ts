@@ -11,7 +11,7 @@ import { agentProfileTable } from '#src/agent-profiles/repositories/agent-profil
 import { serviceProfileTable } from '#src/auth/repositories/service-principals/service-principals-table.ts';
 
 /**
- * The benches an agent profile may run on, one row each, with at most one marked as its default. A bench is its service account. Removing the bench or the profile removes the row, so a profile whose default bench is removed has no default until its owner picks one.
+ * The benches an agent profile may run on, one row each, with at most one marked as its default. A bench is its service account. Removing the bench or the profile removes the row, so a profile whose default bench is removed has no default until a member picks one.
  */
 export const agentProfileBenchTable = pgTable(
   'agent_profile_bench',

@@ -841,6 +841,13 @@
       "when": 1798232194557,
       "tag": "0122_mention_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1798233590079,
+      "tag": "0123_agent_profile_workspace",
+      "breakpoints": true
     }
   ]
 }

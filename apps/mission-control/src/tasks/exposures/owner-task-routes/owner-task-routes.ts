@@ -60,6 +60,7 @@ export class OwnerTaskRoutes {
         chats: parsed.chats,
         images,
         identity,
+        workspaces,
         factsLookup,
       }),
       new TaskImageRoutes({ images, identity }),
@@ -69,7 +70,12 @@ export class OwnerTaskRoutes {
         identity,
         workspaces,
       }),
-      new ObjectiveTaskRoutes({ threads, identity, factsLookup }),
+      new ObjectiveTaskRoutes({
+        threads,
+        identity,
+        workspaces,
+        factsLookup,
+      }),
     ];
   }
 

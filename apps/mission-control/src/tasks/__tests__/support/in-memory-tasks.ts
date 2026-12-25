@@ -160,6 +160,7 @@ export class InMemoryTasks implements TaskRepository {
         ? null
         : await this.claudeTokens.choose({
             agentProfileId: found.agentId,
+            starterUserId: found.ownerUserId,
             preferredTokenId: found.claudeTokenPinId,
             now: props.now,
           });

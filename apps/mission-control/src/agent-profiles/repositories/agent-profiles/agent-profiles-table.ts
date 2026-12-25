@@ -10,9 +10,10 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * One row per agent a person has set up: its name, the persona added to its system prompt and the plugins it runs with. A person holds each name once, whatever its letter case. An owner archives a profile rather than deleting it, and `archived_at` says when. It is deleted only with its owner.
+ * One row per agent of a workspace: its name, the persona added to its system prompt and the plugins it runs with. `owner_user_id` is who created it. A workspace holds each name once, whatever its letter case. A member archives a profile rather than deleting it, and `archived_at` says when. It is deleted only with its creator or its workspace.
  */
 export const agentProfileTable = pgTable(
   'agent_profile',
@@ -21,6 +22,9 @@ export const agentProfileTable = pgTable(
     ownerUserId: uuid('owner_user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     persona: text('persona').notNull().default(''),
     personaEnabled: boolean('persona_enabled').notNull().default(true),
@@ -34,8 +38,8 @@ export const agentProfileTable = pgTable(
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex('agent_profile_owner_name_unique').on(
-      table.ownerUserId,
+    uniqueIndex('agent_profile_workspace_name_unique').on(
+      table.workspaceId,
       sql`lower(${table.name})`,
     ),
     check(

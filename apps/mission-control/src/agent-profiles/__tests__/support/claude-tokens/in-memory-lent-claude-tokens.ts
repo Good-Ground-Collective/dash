@@ -31,8 +31,12 @@ export class InMemoryLentClaudeTokens implements LentClaudeTokenRepository {
 
   async holdLentTo(props: {
     agentProfileId: string;
+    ownerUserId: string;
   }): Promise<LentClaudeToken[]> {
-    return this.listLentTo({ agentProfileIds: [props.agentProfileId] });
+    return this.listLentTo({
+      agentProfileIds: [props.agentProfileId],
+      ownerUserId: props.ownerUserId,
+    });
   }
 
   async markUsed(props: { claudeTokenId: string; at: Date }): Promise<void> {
@@ -44,12 +48,13 @@ export class InMemoryLentClaudeTokens implements LentClaudeTokenRepository {
 
   async listLentTo(props: {
     agentProfileIds: readonly string[];
+    ownerUserId: string;
   }): Promise<LentClaudeToken[]> {
     const lent: LentClaudeToken[] = [];
     for (const loan of this.loans) {
       const token = await this.tokens.find({ id: loan.claudeTokenId });
       if (
-        token !== null &&
+        token?.ownerUserId === props.ownerUserId &&
         props.agentProfileIds.includes(loan.agentProfileId)
       ) {
         lent.push({

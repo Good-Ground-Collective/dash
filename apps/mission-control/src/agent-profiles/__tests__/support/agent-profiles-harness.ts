@@ -22,6 +22,7 @@ import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const agentProfilesHarnessPropsSchema = z.object({
   accounts: z.instanceof(ServiceAccountHarness),
@@ -34,7 +35,7 @@ const agentProfilesHarnessPropsSchema = z.object({
   installationTokens: z.custom<AgentInstallationTokens>(),
 });
 
-/** Mission Control with auth and the agent profiles module over in-memory records, a signed-in owner (Ada), a second person (Grace), and the live events published. */
+/** Mission Control with auth and the agent profiles module over in-memory records, a signed-in workspace owner (Ada), a second member of that workspace (Grace), and the live events published. */
 export class AgentProfilesHarness {
   readonly accounts: ServiceAccountHarness;
   readonly published: LiveEvent[];
@@ -79,6 +80,29 @@ export class AgentProfilesHarness {
       statusCode: response.statusCode,
       body: response.body === '' ? null : response.json(),
     };
+  }
+
+  /** Signs in Linus, who is a member of another workspace alone, and answers their cookie. */
+  async outsiderCookie(): Promise<string> {
+    const email = 'linus@example.com';
+    const cookie = await this.accounts.signIn({ email, inNoWorkspace: true });
+    const workspace = await this.accounts.workspaces.create({
+      name: 'Another workspace',
+      ownerUserId: this.accounts.personIdOf({ email }),
+    });
+    await this.accounts.auth.identity.switchWorkspace({
+      headers: new Headers({ cookie }),
+      workspaceId: workspace.id,
+    });
+    return cookie;
+  }
+
+  /** Takes the person out of the shared workspace, while their session still names it. */
+  leave(email: string): void {
+    this.accounts.workspaces.removeMember({
+      userId: this.accounts.personIdOf({ email }),
+      workspaceId: foundingWorkspaceId,
+    });
   }
 
   /** Creates a profile of the owner's called `name` and answers its id. */
@@ -162,6 +186,10 @@ export class AgentProfilesHarness {
       principals: accounts.repository,
       identity: accounts.auth.identity,
       workspaces: accounts.workspaces,
+      authorization: new RoleBasedWorkspaceAuthorization({
+        identity: accounts.auth.identity,
+        workspaces: accounts.workspaces,
+      }),
       liveEvents,
       githubApps: new InMemoryAgentGithubApps(),
       appKeys:

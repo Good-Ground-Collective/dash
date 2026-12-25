@@ -74,13 +74,16 @@ describe('MissionControlAgentProfilesLoader profile', () => {
     expect(event.requested).toEqual([]);
   });
 
-  it('answers 404 for a profile Mission Control doesn’t have for this person', async () => {
+  it('answers 404 for a profile this workspace doesn’t have, saying so', async () => {
     const event = Visit.of({
       answer: (path) =>
         path === profilePath ? Visit.failure(404) : Visit.noBenches(),
     });
 
-    await expect(loader.profile(event)).rejects.toMatchObject({ status: 404 });
+    await expect(loader.profile(event)).rejects.toMatchObject({
+      status: 404,
+      body: { message: 'That agent isn’t in this workspace, or it’s gone.' },
+    });
   });
 });
 

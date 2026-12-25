@@ -173,21 +173,6 @@ describe('agent GitHub App routes and other callers', () => {
     await client.harness.stop();
   });
 
-  it.each(['PUT', 'DELETE'] as const)(
-    'answers %s for another person’s profile as for no profile',
-    async (method) => {
-      const answer = await client.harness.request({
-        method,
-        url: client.url,
-        cookie: client.harness.otherCookie,
-        ...(method === 'PUT' && { payload: agentGithubApp }),
-      });
-
-      expect(answer.statusCode).toBe(404);
-      expect(client.harness.github.verified).toEqual([]);
-    },
-  );
-
   it('asks a caller without a session to sign in', async () => {
     const answer = await client.harness.request({
       method: 'PUT',
@@ -198,6 +183,82 @@ describe('agent GitHub App routes and other callers', () => {
 
     expect(answer.statusCode).toBe(401);
   });
+
+  it.each(['PUT', 'DELETE'] as const)(
+    'answers %s from a member of another workspace as for no profile',
+    async (method) => {
+      const answer = await client.harness.request({
+        method,
+        url: client.url,
+        cookie: await client.harness.outsiderCookie(),
+        ...(method === 'PUT' && { payload: agentGithubApp }),
+      });
+
+      expect(answer).toMatchObject({
+        statusCode: 404,
+        body: { code: 'AGENT_PROFILE_NOT_FOUND' },
+      });
+      expect(client.harness.github.verified).toEqual([]);
+    },
+  );
+});
+
+describe('agent GitHub App routes and members of the workspace', () => {
+  let client: AgentGithubAppClient;
+  beforeEach(async () => {
+    client = await AgentGithubAppClient.start();
+  });
+  afterEach(async () => {
+    await client.harness.stop();
+  });
+
+  it.each(['PUT', 'DELETE'] as const)(
+    'answers %s from a member without connections:manage with 403, changing nothing',
+    async (method) => {
+      await client.connect();
+      client.harness.published.length = 0;
+      client.harness.github.verified.length = 0;
+
+      const answer = await client.harness.request({
+        method,
+        url: client.url,
+        cookie: client.harness.otherCookie,
+        ...(method === 'PUT' && {
+          payload: { ...agentGithubApp, appId: '999' },
+        }),
+      });
+
+      expect(answer).toMatchObject({
+        statusCode: 403,
+        body: { code: 'WORKSPACE_PERMISSION_DENIED' },
+      });
+      expect(client.harness.github.verified).toEqual([]);
+      expect(client.harness.published).toEqual([]);
+      await expect(client.githubApp()).resolves.toMatchObject({
+        appId: '1234',
+      });
+    },
+  );
+
+  it.each(['PUT', 'DELETE'] as const)(
+    'answers %s with 409 to a person who has left the workspace their session names',
+    async (method) => {
+      client.harness.leave('grace@example.com');
+
+      const answer = await client.harness.request({
+        method,
+        url: client.url,
+        cookie: client.harness.otherCookie,
+        ...(method === 'PUT' && { payload: agentGithubApp }),
+      });
+
+      expect(answer).toMatchObject({
+        statusCode: 409,
+        body: { code: 'NO_ACTIVE_WORKSPACE' },
+      });
+      expect(client.harness.github.verified).toEqual([]);
+    },
+  );
 });
 
 describe('agent GitHub App routes without the app key secret', () => {

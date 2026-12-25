@@ -9,18 +9,18 @@ import type {
   AgentProfileRepository,
 } from '#src/agent-profiles/repositories/agent-profiles/agent-profile-repository.ts';
 
-/** Agent profiles held in memory, unique per owner by name whatever its letter case, as the database keeps them. */
+/** Agent profiles held in memory, unique per workspace by name whatever its letter case, as the database keeps them. */
 export class InMemoryAgentProfiles implements AgentProfileRepository {
   private readonly rows: AgentProfile[] = [];
 
   async list(props: {
-    ownerUserId: string;
+    workspaceId: string;
     includeArchived: boolean;
   }): Promise<AgentProfile[]> {
     return this.rows
       .filter(
         (row) =>
-          row.ownerUserId === props.ownerUserId &&
+          row.workspaceId === props.workspaceId &&
           (props.includeArchived || row.archivedAt === null),
       )
       .map((row) => structuredClone(row));
@@ -32,23 +32,23 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
   }
 
   async listNames(props: {
-    ownerUserId: string;
+    workspaceId: string;
     ids: readonly string[];
   }): Promise<Pick<AgentProfile, 'id' | 'name'>[]> {
     return this.rows
       .filter(
         (row) =>
-          row.ownerUserId === props.ownerUserId && props.ids.includes(row.id),
+          row.workspaceId === props.workspaceId && props.ids.includes(row.id),
       )
       .map(({ id, name }) => ({ id, name }));
   }
 
   async create(
-    props: NewAgentProfile & { ownerUserId: string },
+    props: NewAgentProfile & { workspaceId: string; ownerUserId: string },
   ): Promise<AgentProfile> {
     if (
       this.nameTaken({
-        ownerUserId: props.ownerUserId,
+        workspaceId: props.workspaceId,
         profileName: props.name,
       })
     ) {
@@ -77,7 +77,7 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
     if (
       name !== undefined &&
       this.nameTaken({
-        ownerUserId: row.ownerUserId,
+        workspaceId: row.workspaceId,
         profileName: name,
         exceptId: row.id,
       })
@@ -105,20 +105,27 @@ export class InMemoryAgentProfiles implements AgentProfileRepository {
     return structuredClone(row);
   }
 
+  /** Whether `ownerUserId` created the profile, which is what lending it a token takes. */
+  isCreatedBy(props: { id: string; ownerUserId: string }): boolean {
+    return this.rows.some(
+      (row) => row.id === props.id && row.ownerUserId === props.ownerUserId,
+    );
+  }
+
   private row(key: AgentProfileKey): AgentProfile | undefined {
     return this.rows.find(
-      (row) => row.id === key.id && row.ownerUserId === key.ownerUserId,
+      (row) => row.id === key.id && row.workspaceId === key.workspaceId,
     );
   }
 
   private nameTaken(props: {
-    ownerUserId: string;
+    workspaceId: string;
     profileName: string;
     exceptId?: string;
   }): boolean {
     return this.rows.some(
       (row) =>
-        row.ownerUserId === props.ownerUserId &&
+        row.workspaceId === props.workspaceId &&
         row.id !== props.exceptId &&
         row.name.toLowerCase() === props.profileName.toLowerCase(),
     );

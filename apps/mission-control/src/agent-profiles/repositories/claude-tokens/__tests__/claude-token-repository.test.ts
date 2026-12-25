@@ -9,7 +9,7 @@ import {
   it,
 } from 'vitest';
 
-import { agentProfileOwners } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
+import { agentProfilePeople } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { AgentProfilesDatabase } from '#src/agent-profiles/__tests__/support/agent-profiles-database.ts';
 import {
   ClaudeTokenCases,
@@ -69,7 +69,7 @@ describe.skipIf(databaseUrl === null)('Claude tokens in Postgres', () => {
     await expect(
       opened().database.orm.insert(claudeTokenTable).values({
         id: crypto.randomUUID(),
-        ownerUserId: agentProfileOwners.ada,
+        ownerUserId: agentProfilePeople.ada,
         label: 'Laptop',
         sealedToken: 'sealed',
         lastFour: 'AAAA',

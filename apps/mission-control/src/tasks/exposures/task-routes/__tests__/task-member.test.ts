@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ChatScenarios } from '#src/tasks/__tests__/support/chat/chat-scenarios.ts';
 import { TasksHarness } from '#src/tasks/__tests__/support/tasks-harness.ts';
+import { createdTaskSchema } from '#src/tasks/contracts/task-routes.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 let harness: TasksHarness;
 let deskId: string;
@@ -49,4 +52,96 @@ describe('a task route for someone without an active workspace', () => {
       expect(await harness.world.tasks.queuedWithBench()).toEqual([]);
     },
   );
+});
+
+describe('the task routes that name agents, after their reader leaves the workspace', () => {
+  it('answer 409 NO_ACTIVE_WORKSPACE', async () => {
+    const created = await harness.createTask({
+      question: 'Which queue?',
+      benchId: deskId,
+    });
+    const { task, thread } = createdTaskSchema.parse(created.body);
+    harness.accounts.workspaces.removeMember({
+      userId: harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+    });
+
+    for (const url of [
+      '/api/tasks/threads',
+      `/api/tasks/threads/${thread.id}`,
+      `/api/tasks/${task.id}`,
+      '/objectives/I_epic/tasks',
+    ]) {
+      await expect(
+        harness.request({ method: 'GET', url }),
+      ).resolves.toMatchObject({
+        statusCode: 409,
+        body: { code: 'NO_ACTIVE_WORKSPACE' },
+      });
+    }
+  });
+});
+
+describe('stopping your own work after leaving the workspace', () => {
+  it('cancels a queued agent task and names no agent', async () => {
+    const agentId = harness.agents.add({ name: 'Researcher' });
+    const created = await harness.request({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: { question: 'Which queue?', benchId: deskId, agentId },
+    });
+    const taskId = harness.createdTaskId(created);
+    harness.accounts.workspaces.removeMember({
+      userId: harness.ownerId(),
+      workspaceId: foundingWorkspaceId,
+    });
+
+    await expect(
+      harness.request({ method: 'POST', url: `/api/tasks/${taskId}/cancel` }),
+    ).resolves.toMatchObject({
+      statusCode: 200,
+      body: { state: 'cancelled', agentId, agentName: null },
+    });
+    await expect(harness.storedTask(taskId)).resolves.toMatchObject({
+      state: 'cancelled',
+    });
+  });
+
+  it.each(['cancel', 'interrupt'] as const)(
+    'asks the bench to %s a running chat',
+    async (control) => {
+      const { taskId } = await ChatScenarios.held(harness, deskId);
+      harness.accounts.workspaces.removeMember({
+        userId: harness.ownerId(),
+        workspaceId: foundingWorkspaceId,
+      });
+
+      await expect(
+        harness.request({
+          method: 'POST',
+          url: `/api/tasks/${taskId}/${control}`,
+        }),
+      ).resolves.toMatchObject({ statusCode: 200 });
+      const requestedAt =
+        control === 'cancel' ? 'cancelRequestedAt' : 'interruptRequestedAt';
+      await expect(harness.storedTask(taskId)).resolves.toMatchObject({
+        [requestedAt]: expect.any(Date),
+      });
+    },
+  );
+
+  it('still answers 404 for another person’s task', async () => {
+    const { taskId } = await harness.startedTask({
+      question: 'Which queue?',
+      benchId: deskId,
+    });
+
+    await expect(
+      harness.request({
+        method: 'POST',
+        url: `/api/tasks/${taskId}/cancel`,
+        cookie: harness.otherCookie,
+      }),
+    ).resolves.toMatchObject({ statusCode: 404 });
+  });
 });

@@ -1,9 +1,9 @@
 import type { AgentProfileView } from '#src/agent-profiles/contracts/agent-profiles.ts';
-import type { OwnedAgentProfile } from '#src/agent-profiles/services/owned-agent-profiles/owned-agent-profile.ts';
+import type { WorkspaceAgentProfile } from '#src/agent-profiles/services/workspace-agent-profiles/workspace-agent-profile.ts';
 
 /** An agent profile as its routes answer it. */
 export class AgentProfileViews {
-  static of(profile: OwnedAgentProfile): AgentProfileView {
+  static of(profile: WorkspaceAgentProfile): AgentProfileView {
     return {
       id: profile.id,
       name: profile.name,
@@ -19,7 +19,7 @@ export class AgentProfileViews {
   }
 
   private static githubApp(
-    app: OwnedAgentProfile['githubApp'],
+    app: WorkspaceAgentProfile['githubApp'],
   ): AgentProfileView['githubApp'] {
     if (app === null) {
       return null;

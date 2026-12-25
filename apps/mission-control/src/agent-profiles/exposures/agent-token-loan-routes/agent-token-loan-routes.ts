@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { agentProfileParamsSchema } from '#src/agent-profiles/contracts/agent-profiles.ts';
 import { agentTokenLoansSchema } from '#src/agent-profiles/contracts/agent-token-loans.ts';
-import { AgentProfileOwner } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-owner.ts';
+import { ClaudeTokenHolder } from '#src/agent-profiles/exposures/claude-token-routes/claude-token-holder.ts';
 import type { AgentTokenLoans } from '#src/agent-profiles/services/agent-token-loans/agent-token-loans.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -16,12 +16,12 @@ const agentTokenLoanRoutesPropsSchema = z.object({
 /** Lend the signed-in person's Claude tokens to one of their agent profiles. */
 export class AgentTokenLoanRoutes {
   private readonly loans: AgentTokenLoans;
-  private readonly owner: AgentProfileOwner;
+  private readonly holder: ClaudeTokenHolder;
 
   constructor(props: z.input<typeof agentTokenLoanRoutesPropsSchema>) {
     const parsed = agentTokenLoanRoutesPropsSchema.parse(props);
     this.loans = parsed.loans;
-    this.owner = new AgentProfileOwner({ identity: parsed.identity });
+    this.holder = new ClaudeTokenHolder({ identity: parsed.identity });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -37,7 +37,7 @@ export class AgentTokenLoanRoutes {
       },
       async (request) => {
         await this.loans.replace({
-          ownerUserId: await this.owner.of(request),
+          ownerUserId: await this.holder.of(request),
           agentProfileId: request.params.id,
           loans: request.body.tokens,
         });
