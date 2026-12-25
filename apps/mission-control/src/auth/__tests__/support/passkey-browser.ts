@@ -50,6 +50,7 @@ export class PasskeyBrowser {
     token: string;
     name?: string;
     email?: string;
+    workspaceName?: string;
   }): Promise<Response> {
     return this.post(
       '/setup/begin',
@@ -57,6 +58,7 @@ export class PasskeyBrowser {
         token: props.token,
         name: props.name ?? 'Ada Lovelace',
         email: props.email ?? 'ada@example.com',
+        workspaceName: props.workspaceName ?? 'Analytical Engines',
       }),
     );
   }
@@ -127,7 +129,10 @@ export class PasskeyBrowser {
   }
 
   /** Signs in with an enrolment straight from setup. */
-  async setUp(props: { token: string }): Promise<Response> {
+  async setUp(props: {
+    token: string;
+    workspaceName?: string;
+  }): Promise<Response> {
     const begun = await this.beginSetup(props);
     const { enrolment } = setupEnrolmentSchema.parse(await begun.json());
     return this.registerPasskey({ context: enrolment, createSession: true });

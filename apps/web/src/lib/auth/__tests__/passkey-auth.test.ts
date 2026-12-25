@@ -156,6 +156,7 @@ describe('HttpPasskeyAuth setup', () => {
       token: 'token',
       name: 'Ada Lovelace',
       email: 'ada@example.com',
+      workspaceName: 'Analytical Engines',
     });
 
     expect(harness.missionControl.calls.map((call) => call.url)).toEqual([
@@ -191,6 +192,7 @@ describe('HttpPasskeyAuth setup', () => {
       token: 'token',
       name: 'Ada',
       email: 'ada@example.com',
+      workspaceName: 'Analytical Engines',
     });
 
     await expect(attempt).rejects.toBeInstanceOf(PasskeyAuthError);

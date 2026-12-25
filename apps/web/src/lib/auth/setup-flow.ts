@@ -42,12 +42,14 @@ export class SetupFlow {
     token: string;
     name: string;
     email: string;
+    workspaceName: string;
   }): Promise<SetupStep> {
     try {
       await this.auth.setUp({
         token: props.token,
         name: props.name.trim(),
         email: props.email.trim(),
+        workspaceName: props.workspaceName.trim(),
       });
       return { step: 'done' };
     } catch (cause) {

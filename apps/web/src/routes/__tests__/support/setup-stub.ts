@@ -7,6 +7,7 @@ const setupCheckSchema = z.object({ token: z.string() });
 const setupBeginSchema = setupCheckSchema.extend({
   name: z.string(),
   email: z.string(),
+  workspaceName: z.string().min(1),
 });
 
 export interface SetupStubPerson {

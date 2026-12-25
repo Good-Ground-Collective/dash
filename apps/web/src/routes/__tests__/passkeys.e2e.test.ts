@@ -188,6 +188,7 @@ test('a token begin rejects sends you back to step 1', async () => {
 
   await page.getByLabel('Display name').fill('Ada Lovelace');
   await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByLabel('Workspace').fill('Analytical Engines');
   await page.getByRole('button', { name: 'Register passkey' }).click();
 
   await expect(
@@ -210,6 +211,7 @@ test('setup goes token, account, passkey, codes, second passkey, then GitHub, wi
   await expect(page).toHaveURL('/setup');
   await page.getByLabel('Display name').fill('Ada Lovelace');
   await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByLabel('Workspace').fill('Analytical Engines');
   await page.getByRole('button', { name: 'Register passkey' }).click();
 
   await expect(page).toHaveURL('/setup/recovery-codes?onboarding');

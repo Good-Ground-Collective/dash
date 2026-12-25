@@ -6,8 +6,33 @@ import {
   artifactOrigin,
   studioBench,
 } from '#src/auth/__tests__/support/service-account-owner.ts';
+import { PasskeyIdentity } from '#src/auth/__tests__/support/passkey-identity.ts';
 import { serviceAccountListSchema } from '#src/auth/contracts/service-account.ts';
 import { ApiKeyScopeError } from '#src/auth/errors.ts';
+
+describe('first setup', () => {
+  it('leaves the first person owning a workspace with the name they gave', async () => {
+    const fixture = new PasskeyIdentity();
+
+    const response = await fixture.browser().setUp({
+      token: await fixture.issueToken(),
+      workspaceName: '  Difference Engines  ',
+    });
+
+    expect(response.status).toBe(200);
+    const [workspace] = fixture.tables.workspace;
+    expect(fixture.tables.workspace).toEqual([
+      expect.objectContaining({ name: 'Difference Engines' }),
+    ]);
+    expect(fixture.tables.workspaceMember).toEqual([
+      expect.objectContaining({
+        workspaceId: workspace?.id,
+        userId: fixture.tables.user[0]?.id,
+        role: 'owner',
+      }),
+    ]);
+  });
+});
 
 describe('creating a service account of kind service', () => {
   it('has no bench id or agent name, a key that never expires, and no place among benches', async () => {

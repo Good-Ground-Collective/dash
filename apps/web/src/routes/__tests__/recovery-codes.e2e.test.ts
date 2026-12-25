@@ -62,6 +62,7 @@ test('setup goes from the passkey to the codes step, which needs the box ticked'
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Display name').fill('Ada Lovelace');
   await page.getByLabel('Email').fill('ada@example.com');
+  await page.getByLabel('Workspace').fill('Analytical Engines');
   await page.getByRole('button', { name: 'Register passkey' }).click();
 
   await expect(page).toHaveURL('/setup/recovery-codes?onboarding');
