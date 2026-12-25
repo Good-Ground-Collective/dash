@@ -1,0 +1,113 @@
+import type { Priority } from '@dash/integrations-core';
+import { z } from 'zod';
+
+import type {
+  FieldChoice,
+  MappedField,
+  PriorityOverride,
+} from '#src/objectives/contracts/field-mapping.ts';
+import { FieldMappingScopes } from '#src/objectives/definitions/field-mapping-scopes/field-mapping-scopes.ts';
+import { PriorityDefaults } from '#src/objectives/definitions/priority-defaults/priority-defaults.ts';
+import type { FieldMappingRepository } from '#src/objectives/repositories/field-mappings/field-mapping-repository.ts';
+import type { Transaction } from '#src/platform/services/database/database.ts';
+
+const jiraPriority: MappedField = { id: 'priority', name: 'Priority' };
+const jiraDueDate: MappedField = { id: 'duedate', name: 'Due date' };
+
+/** Which fields a read takes a ticket's priority and due date from. */
+export interface ScopeFields {
+  /** Null on GitHub with no choice, where priority comes from the issue's `P1`–`P3` labels. */
+  priorityField: MappedField | null;
+  /** Null on GitHub with no choice, where a ticket has no due date. */
+  dueDateField: MappedField | null;
+  /** The priority a value of `priorityField`, or a label when that is null, stands for. */
+  priorityOf(raw: string): Priority | null;
+}
+
+export interface FieldMappingResolver {
+  /**
+   * The connection's mapping as it stands, asked by a ticket's scope: its GitHub organization's
+   * login or its Jira key prefix. Read inside `transaction` when one is given.
+   */
+  for(props: {
+    connectionId: string;
+    provider: string;
+    transaction?: Transaction | undefined;
+  }): Promise<(scopeNodeId: string) => ScopeFields>;
+}
+
+const storedFieldMappingResolverPropsSchema = z.object({
+  fieldMappings:
+    z.custom<Pick<FieldMappingRepository, 'choicesOf' | 'overridesOf'>>(),
+});
+
+/**
+ * Answers from the stored choices. Each scope stands alone: one with no choice keeps what its
+ * tracker's reads do by default, whatever other scopes chose.
+ */
+export class StoredFieldMappingResolver implements FieldMappingResolver {
+  private readonly fieldMappings: Pick<
+    FieldMappingRepository,
+    'choicesOf' | 'overridesOf'
+  >;
+
+  constructor(props: z.input<typeof storedFieldMappingResolverPropsSchema>) {
+    this.fieldMappings =
+      storedFieldMappingResolverPropsSchema.parse(props).fieldMappings;
+  }
+
+  async for(props: {
+    connectionId: string;
+    provider: string;
+    transaction?: Transaction | undefined;
+  }): Promise<(scopeNodeId: string) => ScopeFields> {
+    const choices = await this.fieldMappings.choicesOf(props);
+    const overrides = await this.fieldMappings.overridesOf(props);
+    return (scopeNodeId) =>
+      StoredFieldMappingResolver.scopeFields({
+        provider: props.provider,
+        scopeNodeId,
+        choices,
+        overrides,
+      });
+  }
+
+  private static scopeFields(props: {
+    provider: string;
+    scopeNodeId: string;
+    choices: readonly FieldChoice[];
+    overrides: readonly PriorityOverride[];
+  }): ScopeFields {
+    const inScope = (row: { scopeNodeId: string }) =>
+      FieldMappingScopes.isSame(row.scopeNodeId, props.scopeNodeId);
+    const chosen = (kind: FieldChoice['kind']) =>
+      props.choices.find((choice) => inScope(choice) && choice.kind === kind)
+        ?.field;
+    const isJira = FieldMappingScopes.isJiraSpace(props.provider);
+    const priority = chosen('priority');
+    const dueDateField = chosen('due_date') ?? (isJira ? jiraDueDate : null);
+
+    if (priority === undefined) {
+      return {
+        priorityField: isJira ? jiraPriority : null,
+        dueDateField,
+        priorityOf: (raw) =>
+          isJira ? PriorityDefaults.of(raw) : PriorityDefaults.ofLabel(raw),
+      };
+    }
+    return {
+      priorityField: priority,
+      dueDateField,
+      priorityOf: (raw) => {
+        const override = props.overrides.find(
+          (row) =>
+            inScope(row) && row.fieldId === priority.id && row.rawValue === raw,
+        );
+        if (override === undefined) {
+          return PriorityDefaults.of(raw);
+        }
+        return override.priority === 'none' ? null : override.priority;
+      },
+    };
+  }
+}
