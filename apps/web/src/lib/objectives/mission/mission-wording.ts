@@ -23,6 +23,19 @@ export type MissionHealthStatus = MissionState | 'silent';
 /** Where a request to stop the mission stands: none made, asked for, written to the session's inbox, or given up on after waiting too long. */
 export type MissionStopState = 'none' | 'requested' | 'delivered' | 'expired';
 
+/** Where a mission started from Dash stands, from its task's state and control requests. */
+export type MissionChatStanding =
+  | 'starting'
+  | 'running'
+  | 'waiting'
+  | 'paused'
+  | 'pausing'
+  | 'stopping'
+  | 'resumable'
+  | 'done'
+  | 'failed'
+  | 'cancelled';
+
 export type MissionWaveStanding = 'done' | 'now' | 'blocked';
 
 const bucketLabels = {
@@ -63,6 +76,32 @@ const stopLabels = {
   delivered: 'Stop delivered',
   expired: 'Stop expired',
 } satisfies Record<MissionStopState, string>;
+
+const chatLabels = {
+  starting: 'Starting',
+  running: 'Running',
+  waiting: 'Waiting on you',
+  paused: 'Paused',
+  pausing: 'Pausing',
+  stopping: 'Stopping',
+  resumable: 'Resumable',
+  done: 'Done',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+} satisfies Record<MissionChatStanding, string>;
+
+const chatTones = {
+  starting: 'muted',
+  running: 'ok',
+  waiting: 'warn',
+  paused: 'warn',
+  pausing: 'warn',
+  stopping: 'warn',
+  resumable: 'muted',
+  done: 'ok',
+  failed: 'bad',
+  cancelled: 'muted',
+} satisfies Record<MissionChatStanding, AgentTone>;
 
 const standingLabels = {
   done: 'Done',
@@ -167,6 +206,14 @@ export class MissionWording {
   /** The button's words for `none`, and the status once a stop was asked for. “Stop expired” is a status, and the button is offered again. Never “Stopped”: Dash asks, and the orchestrator stops by itself. */
   static stopLabel(state: MissionStopState): string {
     return stopLabels[state];
+  }
+
+  static chatLabel(standing: MissionChatStanding): string {
+    return chatLabels[standing];
+  }
+
+  static chatTone(standing: MissionChatStanding): AgentTone {
+    return chatTones[standing];
   }
 
   static standingLabel(standing: MissionWaveStanding): string {

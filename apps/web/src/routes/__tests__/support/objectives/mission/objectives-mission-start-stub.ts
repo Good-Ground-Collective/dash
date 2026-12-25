@@ -6,7 +6,6 @@ export const missionThreadId = '10000000-0000-4000-8000-000000000001';
 
 const readinessSchema = z.enum(['ready', 'warning', 'failing']);
 const startSchema = z.enum(['ok', 'running', 'refused']);
-const chatSchema = z.enum(['none', 'running', 'done']);
 
 interface Reply {
   status: number;
@@ -15,23 +14,20 @@ interface Reply {
 
 /**
  * Mission Control's `GET /objectives/:id/mission/readiness` and
- * `POST /objectives/:id/mission/start`, and the `missionChat` beside the mission read. Hooks:
+ * `POST /objectives/:id/mission/start`. Hooks:
  * `POST /objectives/__stub/readiness?name=ready|warning|failing` picks the checks,
- * `__stub/mission-start?name=ok|running|refused` how a start is answered,
- * `__stub/mission-chat?state=none|running|done` the chat on every objective, and
+ * `__stub/mission-start?name=ok|running|refused` how a start is answered, and
  * `GET /objectives/__stub/mission-starts` what was asked and started.
  */
 export class ObjectivesMissionStartStub {
   private readiness: z.infer<typeof readinessSchema> = 'ready';
   private start: z.infer<typeof startSchema> = 'ok';
-  private chat: z.infer<typeof chatSchema> = 'none';
   private asked: Record<string, string>[] = [];
   private started: object[] = [];
 
   reset(): void {
     this.readiness = 'ready';
     this.start = 'ok';
-    this.chat = 'none';
     this.asked = [];
     this.started = [];
   }
@@ -59,27 +55,12 @@ export class ObjectivesMissionStartStub {
     return null;
   }
 
-  /** A mission read with the person's chat beside it. */
-  withChat(url: URL, reply: Reply): Reply {
-    if (!/^\/objectives\/[^/]+\/mission$/u.test(url.pathname)) return reply;
-    const missionChat =
-      this.chat === 'none'
-        ? null
-        : {
-            threadId: missionThreadId,
-            state: this.chat === 'done' ? 'done' : 'running',
-          };
-    return { status: reply.status, body: { ...reply.body, missionChat } };
-  }
-
   private hook(url: URL): Reply | null {
     const name = url.searchParams.get('name');
     if (url.pathname === '/objectives/__stub/readiness') {
       this.readiness = readinessSchema.parse(name);
     } else if (url.pathname === '/objectives/__stub/mission-start') {
       this.start = startSchema.parse(name);
-    } else if (url.pathname === '/objectives/__stub/mission-chat') {
-      this.chat = chatSchema.parse(url.searchParams.get('state'));
     } else if (url.pathname !== '/objectives/__stub/mission-starts') {
       return null;
     }

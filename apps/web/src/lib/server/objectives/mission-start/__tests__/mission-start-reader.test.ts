@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Viewer } from '#lib/api/mission-control.ts';
+import type { TaskState } from '#lib/api/tasks/task-contracts.ts';
+import { SampleMissionChats } from '#lib/objectives/__tests__/support/sample-mission-chats.ts';
 import { MissionControlObjectiveDetailLoader } from '#lib/server/objectives/objective-detail-loader.ts';
-import { DetailVisit } from './support/detail-visit.ts';
+import { DetailVisit } from '#lib/server/objectives/__tests__/support/detail-visit.ts';
 
 const ada: Viewer = {
   id: 'u1',
@@ -22,14 +24,11 @@ afterEach(() => {
 
 /** A mission read with the person's chat on the objective in `state`. */
 class ChatReply {
-  static in(state: string) {
+  static in(state: TaskState) {
     return () =>
       Response.json({
         mission: null,
-        missionChat: {
-          threadId: 'd0000000-0000-4000-8000-000000000001',
-          state,
-        },
+        missionChat: SampleMissionChats.in(state),
       });
   }
 }
@@ -55,7 +54,7 @@ describe('MissionStartReader on the objective page', () => {
     });
   });
 
-  it.each(['queued', 'running', 'waiting_on_you', 'resumable'])(
+  it.each(['queued', 'running', 'waiting_on_you', 'resumable'] as const)(
     'offers nothing while the mission chat is %s',
     async (state) => {
       const data = await loader.load(

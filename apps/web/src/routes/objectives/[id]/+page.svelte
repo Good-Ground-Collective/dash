@@ -97,9 +97,11 @@
               />
             {/key}
           {/if}
-          {#if data.mission !== null}
+          {#if data.mission !== null || data.missionChat !== null}
             <ObjectiveMission
               report={data.mission}
+              chat={data.missionChat}
+              controlMessage={form?.missionControl?.message ?? null}
               {initiative}
               stopMessage={form?.missionStop?.message ?? null}
             />

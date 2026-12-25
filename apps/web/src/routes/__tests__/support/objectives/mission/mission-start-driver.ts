@@ -59,8 +59,13 @@ export class MissionStartDriver {
     await this.post(`/objectives/__stub/mission-start?name=${name}`);
   }
 
-  async chat(state: 'none' | 'running' | 'done'): Promise<void> {
-    await this.post(`/objectives/__stub/mission-chat?state=${state}`);
+  /** Puts a mission chat on `objectiveId`, the passkeys epic when left out. */
+  async chat(
+    state: 'none' | 'running' | 'ended',
+    objectiveId?: string,
+  ): Promise<void> {
+    const on = objectiveId === undefined ? '' : `&on=${objectiveId}`;
+    await this.post(`/objectives/__stub/mission-chat?state=${state}${on}`);
   }
 
   /** Asks the stub's mission over `objectiveId` to stop and has the stop delivered. */

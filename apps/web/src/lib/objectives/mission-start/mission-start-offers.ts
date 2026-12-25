@@ -6,11 +6,9 @@ import type {
   EpicObjective,
   InitiativeObjective,
 } from '#lib/api/objectives-contracts.ts';
-import type { TaskState } from '#lib/api/tasks/task-contracts.ts';
+import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
 import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
 import type { TaskBenchChoices } from '#lib/tasks/task-bench-choices.ts';
-
-const endedStates: readonly TaskState[] = ['done', 'failed', 'cancelled'];
 
 const fallbackBranch = 'main';
 
@@ -97,9 +95,10 @@ export class MissionStartOffers {
     };
   }
 
-  private static hasOpenChat(mission: ObjectiveMissionRead): boolean {
-    const state = mission.missionChat?.state;
-    return state !== undefined && !endedStates.includes(state);
+  private static hasOpenChat({ missionChat }: ObjectiveMissionRead): boolean {
+    return (
+      missionChat !== null && new MissionChatState({ chat: missionChat }).open
+    );
   }
 
   /**

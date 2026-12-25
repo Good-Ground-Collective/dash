@@ -1,4 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
+import { z } from 'zod';
+
+const receivedSchema = z.object({ received: z.array(z.string()) });
 
 /** The page of the epic the stub's mission runs over. */
 export const missionEpicPath = '/objectives/E_passkeys';
@@ -35,6 +38,26 @@ export class MissionPageDriver {
 
   async deliverStop(): Promise<void> {
     await this.post('/objectives/__stub/mission-stop-delivered');
+  }
+
+  /** The Stop of the mission that reports over the objective, apart from the chat row's. */
+  reportedStop(): Locator {
+    return this.page.locator('[data-part="mission-stop"] summary');
+  }
+
+  chatRow(): Locator {
+    return this.page.locator('[data-part="mission-chat"]');
+  }
+
+  async setChat(state: string): Promise<void> {
+    await this.post(`/objectives/__stub/mission-chat?state=${state}`);
+  }
+
+  async controlsReceived(): Promise<string[]> {
+    const response = await this.page.request.get(
+      `${this.missionControl}/objectives/__stub/mission-controls`,
+    );
+    return receivedSchema.parse(await response.json()).received;
   }
 
   async setQuestions(name: string): Promise<void> {

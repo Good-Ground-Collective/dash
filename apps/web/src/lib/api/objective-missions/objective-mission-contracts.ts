@@ -24,16 +24,31 @@ export const objectiveMissionReportSchema = missionStatus.payload
     stop: missionStopSchema.nullable(),
   });
 
-/** The chat of the mission the person started on an objective, unended or else the last ended. */
+/**
+ * The chat of the mission the person started on the objective: their open one, else the one that
+ * ended last. `taskId` takes the pause, resume and stop routes, `threadId` opens the chat.
+ */
 export const missionChatSchema = z.object({
-  threadId: z.uuid(),
+  threadId: z.string(),
+  taskId: z.string(),
   state: taskStateSchema,
+  agentId: z.string().nullable(),
+  agentName: z.string().nullable(),
+  benchId: z.string().nullable(),
+  benchName: z.string(),
+  claudeTokenId: z.string().nullable(),
+  trustedLogins: z.array(z.string()),
+  baseBranch: z.string(),
+  ticketsInFlight: z.number().int(),
+  pausedAt: z.coerce.date().nullable(),
+  pauseRequestedAt: z.coerce.date().nullable(),
+  stopRequestedAt: z.coerce.date().nullable(),
 });
 
 /** `GET /objectives/:id/mission`. */
 export const objectiveMissionResponseSchema = z.object({
   mission: objectiveMissionReportSchema.nullable(),
-  missionChat: missionChatSchema.nullable().optional(),
+  missionChat: missionChatSchema.nullable().default(null),
 });
 
 /** A GitHub login, bots included, as Mission Control accepts one for a trusted reviewer. */
@@ -82,14 +97,14 @@ export const missionReadinessSchema = z.object({
   checks: z.array(missionReadinessCheckSchema),
 });
 
-export type ObjectiveMissionReport = z.infer<
-  typeof objectiveMissionReportSchema
->;
-
 export type MissionChat = z.infer<typeof missionChatSchema>;
 
 export type ObjectiveMissionRead = z.infer<
   typeof objectiveMissionResponseSchema
+>;
+
+export type ObjectiveMissionReport = z.infer<
+  typeof objectiveMissionReportSchema
 >;
 
 export type MissionStartRequest = z.infer<typeof missionStartRequestSchema>;

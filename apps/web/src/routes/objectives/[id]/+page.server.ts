@@ -4,13 +4,13 @@ import {
   type ObjectiveDetailLoader,
 } from '#lib/server/objectives/objective-detail-loader.ts';
 import {
-  type MissionStopAction,
-  MissionControlMissionStopAction,
-} from '#lib/server/objectives/mission-stop-action.ts';
+  type MissionRunActions,
+  MissionControlMissionRunActions,
+} from '#lib/server/objectives/mission-run-actions.ts';
 import {
   type MissionStartAction,
   MissionControlMissionStartAction,
-} from '#lib/server/objectives/mission-start-action.ts';
+} from '#lib/server/objectives/mission-start/mission-start-action.ts';
 import {
   MissionControlObjectiveNoteActions,
   type ObjectiveNoteActions,
@@ -24,8 +24,8 @@ import type { Actions, PageServerLoad } from './$types';
 const detailLoader: ObjectiveDetailLoader =
   new MissionControlObjectiveDetailLoader({ apiBaseUrl: API_BASE_URL });
 
-const missionStopAction: MissionStopAction =
-  new MissionControlMissionStopAction({ apiBaseUrl: API_BASE_URL });
+const missionRunActions: MissionRunActions =
+  new MissionControlMissionRunActions({ apiBaseUrl: API_BASE_URL });
 
 const missionStartAction: MissionStartAction =
   new MissionControlMissionStartAction({ apiBaseUrl: API_BASE_URL });
@@ -39,7 +39,9 @@ const researchAction: ObjectiveResearchAction =
 export const load: PageServerLoad = detailLoader.load;
 
 export const actions = {
-  stopMission: missionStopAction.stopMission,
+  pauseMission: missionRunActions.pauseMission,
+  resumeMission: missionRunActions.resumeMission,
+  stopMission: missionRunActions.stopMission,
   startMission: missionStartAction.startMission,
   research: researchAction.research,
   editNote: noteActions.editNote,

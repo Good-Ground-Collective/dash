@@ -6,6 +6,7 @@ import type {
 import { objectiveMissionResponseSchema } from '#lib/api/objective-missions/objective-mission-contracts.ts';
 import type { EpicObjective } from '#lib/api/objectives-contracts.ts';
 import type { TaskState } from '#lib/api/tasks/task-contracts.ts';
+import { SampleMissionChats } from '#lib/objectives/__tests__/support/sample-mission-chats.ts';
 import { SampleMissions } from '#lib/objectives/__tests__/support/sample-missions.ts';
 import {
   type MissionStartParent,
@@ -15,7 +16,10 @@ import {
 /** A minute after the sample snapshot was received. */
 const now = new Date('2026-12-05T10:01:05Z');
 
-const chatId = 'd0000000-0000-4000-8000-000000000001';
+const noMissionRead: ObjectiveMissionRead = {
+  mission: null,
+  missionChat: null,
+};
 
 /** The offer for one epic in `orchard/sync`, whose default branch is `trunk`. */
 class Offers {
@@ -27,7 +31,7 @@ class Offers {
     return MissionStartOffers.of({
       objective: Offers.epic(props.status ?? 'active'),
       parents: props.parents ?? [],
-      mission: props.mission === undefined ? { mission: null } : props.mission,
+      mission: props.mission === undefined ? noMissionRead : props.mission,
       benches: null,
       now,
       reads: {
@@ -81,9 +85,7 @@ class Offers {
         },
       },
       missionChat:
-        props.chat === undefined
-          ? null
-          : { threadId: chatId, state: props.chat },
+        props.chat === undefined ? null : SampleMissionChats.in(props.chat),
     });
   }
 
@@ -118,7 +120,7 @@ describe('MissionStartOffers.of on an objective with a mission chat', () => {
     Offers.of({
       mission: objectiveMissionResponseSchema.parse({
         mission: null,
-        missionChat: { threadId: chatId, state },
+        missionChat: SampleMissionChats.in(state),
       }),
     });
 
@@ -144,7 +146,7 @@ describe('MissionStartOffers.of on an epic in an initiative', () => {
       covering: 'an unended mission chat',
       mission: objectiveMissionResponseSchema.parse({
         mission: null,
-        missionChat: { threadId: chatId, state: 'running' },
+        missionChat: SampleMissionChats.in('running'),
       }),
     },
     { covering: 'a mission read that failed', mission: null },
@@ -189,7 +191,7 @@ describe('MissionStartOffers.of on an epic in an initiative', () => {
   });
 
   it('names the initiative of an epic no initiative mission covers', () => {
-    const parents = [{ title: 'Launch', mission: { mission: null } }];
+    const parents = [{ title: 'Launch', mission: noMissionRead }];
 
     expect(Offers.of({ parents })?.initiativeTitle).toBe('Launch');
   });

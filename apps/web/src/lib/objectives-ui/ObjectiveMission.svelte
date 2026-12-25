@@ -1,10 +1,15 @@
 <script lang="ts">
   import type { InitiativeObjective } from '#lib/api/objectives-contracts.ts';
-  import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objective-mission-contracts.ts';
+  import type {
+    MissionChat,
+    ObjectiveMissionReport,
+  } from '#lib/api/objective-missions/objective-mission-contracts.ts';
   import { getNeedsYouSelection } from '#lib/needs-you/selection/needs-you-selection-context.ts';
+  import { MissionChatState } from '#lib/objectives/mission/chat/mission-chat-state.ts';
   import { ObjectiveMission } from '#lib/objectives/mission/objective-mission.ts';
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
+  import MissionChatRow from '#lib/objectives-ui/mission-chat/MissionChatRow.svelte';
   import MissionBuckets from '#lib/objectives-ui/MissionBuckets.svelte';
   import MissionEpicOrder from '#lib/objectives-ui/MissionEpicOrder.svelte';
   import MissionNextActions from '#lib/objectives-ui/MissionNextActions.svelte';
@@ -16,22 +21,36 @@
 
   let {
     report,
+    chat = null,
     initiative = null,
     stopMessage = null,
+    controlMessage = null,
   }: {
-    report: ObjectiveMissionReport;
+    /** `null` until the mission's first status snapshot arrives. */
+    report: ObjectiveMissionReport | null;
+    /** The mission started on this objective from Dash. */
+    chat?: MissionChat | null;
     /** The initiative an initiative mission runs over, for its Epic order. */
     initiative?: InitiativeObjective | null;
     /** Why Mission Control didn't take the stop the person asked for. */
     stopMessage?: string | null;
+    /** Why Mission Control didn't take the mission chat's pause, resume or stop. */
+    controlMessage?: string | null;
   } = $props();
 
   const needsYou = getNeedsYouSelection();
 
-  let mission = $derived(new ObjectiveMission({ report, initiative }));
-  let question = $derived(mission.openQuestion(needsYou.current.questions));
+  let mission = $derived(
+    report === null ? null : new ObjectiveMission({ report, initiative }),
+  );
+  let chatView = $derived(
+    chat === null ? null : new MissionChatState({ chat }),
+  );
+  let question = $derived(
+    mission?.openQuestion(needsYou.current.questions) ?? null,
+  );
   let now = $state(new Date());
-  let health = $derived(mission.health.stateAt(now));
+  let health = $derived(mission?.health.stateAt(now) ?? null);
 
   $effect(() => {
     const timer = setInterval(() => {
@@ -46,67 +65,77 @@
 <div
   class="mission"
   data-part="objective-mission"
-  data-state={mission.state}
-  data-health={health.status}
+  data-state={mission?.state}
+  data-health={health?.status}
 >
   <HomeSection id="mission-title" title="Mission" spread>
     {#snippet aside()}
-      <span class="state">
-        <AgentTonePill label={health.label} tone={health.tone} />
-      </span>
-      <MissionStopControl {mission} message={stopMessage} />
+      {#if health !== null}
+        <span class="state">
+          <AgentTonePill label={health.label} tone={health.tone} />
+        </span>
+      {/if}
+      {#if mission !== null && !chatView?.open}
+        <MissionStopControl {mission} message={stopMessage} />
+      {/if}
     {/snippet}
 
     <div class="body">
-      <p class="who">
-        <span class="epic">{mission.epic}</span>
-        <span class="session">
-          {mission.harness} session
-          <code>{mission.session}</code>
-        </span>
-        <time datetime={mission.receivedAt.toISOString()}>
-          reported {health.reportedAgo}
-        </time>
-        {#if health.goAheadAgo !== null}
-          <span class="go-ahead">go-ahead given {health.goAheadAgo}</span>
+      {#if chatView !== null}
+        <MissionChatRow view={chatView} message={controlMessage} />
+      {/if}
+
+      {#if mission !== null && health !== null}
+        <p class="who">
+          <span class="epic">{mission.epic}</span>
+          <span class="session">
+            {mission.harness} session
+            <code>{mission.session}</code>
+          </span>
+          <time datetime={mission.receivedAt.toISOString()}>
+            reported {health.reportedAgo}
+          </time>
+          {#if health.goAheadAgo !== null}
+            <span class="go-ahead">go-ahead given {health.goAheadAgo}</span>
+          {/if}
+        </p>
+
+        <MissionWaitingOnYou waiting={mission.waiting} {question} />
+
+        {#if mission.epicOrder.length > 0}
+          <section class="part" aria-labelledby="mission-epic-order">
+            <h3 id="mission-epic-order">Epic order</h3>
+            <MissionEpicOrder epics={mission.epicOrder} />
+          </section>
+        {:else if mission.waves.length > 0}
+          <section class="part" aria-labelledby="mission-waves">
+            <h3 id="mission-waves">Waves</h3>
+            <MissionWaves waves={mission.waves} />
+          </section>
         {/if}
-      </p>
 
-      <MissionWaitingOnYou waiting={mission.waiting} {question} />
+        <MissionBuckets buckets={mission.buckets} />
 
-      {#if mission.epicOrder.length > 0}
-        <section class="part" aria-labelledby="mission-epic-order">
-          <h3 id="mission-epic-order">Epic order</h3>
-          <MissionEpicOrder epics={mission.epicOrder} />
-        </section>
-      {:else if mission.waves.length > 0}
-        <section class="part" aria-labelledby="mission-waves">
-          <h3 id="mission-waves">Waves</h3>
-          <MissionWaves waves={mission.waves} />
-        </section>
-      {/if}
+        {#if mission.next.length > 0}
+          <section class="part" aria-labelledby="mission-next">
+            <h3 id="mission-next">Next, on its own</h3>
+            <MissionNextActions next={mission.next} />
+          </section>
+        {/if}
 
-      <MissionBuckets buckets={mission.buckets} />
+        {#if mission.unlisted.length > 0}
+          <section class="part" aria-labelledby="mission-unlisted">
+            <h3 id="mission-unlisted">Other actions</h3>
+            <MissionUnlistedActions items={mission.unlisted} />
+          </section>
+        {/if}
 
-      {#if mission.next.length > 0}
-        <section class="part" aria-labelledby="mission-next">
-          <h3 id="mission-next">Next, on its own</h3>
-          <MissionNextActions next={mission.next} />
-        </section>
-      {/if}
-
-      {#if mission.unlisted.length > 0}
-        <section class="part" aria-labelledby="mission-unlisted">
-          <h3 id="mission-unlisted">Other actions</h3>
-          <MissionUnlistedActions items={mission.unlisted} />
-        </section>
-      {/if}
-
-      {#if mission.pulls.length > 0}
-        <section class="part" aria-labelledby="mission-pulls">
-          <h3 id="mission-pulls">Pull requests and the merge policy</h3>
-          <MissionPullTable pulls={mission.pulls} />
-        </section>
+        {#if mission.pulls.length > 0}
+          <section class="part" aria-labelledby="mission-pulls">
+            <h3 id="mission-pulls">Pull requests and the merge policy</h3>
+            <MissionPullTable pulls={mission.pulls} />
+          </section>
+        {/if}
       {/if}
     </div>
   </HomeSection>

@@ -34,7 +34,6 @@ export class ObjectivesAgentWorkStub {
     const started = this.starts.answer(props);
     if (started !== null) return started;
     const mission = this.missions.answer(props);
-    if (mission !== null) return this.starts.withChat(props.url, mission);
-    return this.activity.answer(props) ?? this.notes.answer(props);
+    return mission ?? this.activity.answer(props) ?? this.notes.answer(props);
   }
 }

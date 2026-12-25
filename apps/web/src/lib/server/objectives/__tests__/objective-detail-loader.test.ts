@@ -68,6 +68,7 @@ describe('MissionControlObjectiveDetailLoader', () => {
       detail: { status: 'failed' },
       mission: null,
       missionStart: null,
+      missionChat: null,
       activity: { artifacts: [], waiting: [] },
       profile: { description: null, engineer: null },
       notes: {
@@ -127,6 +128,8 @@ describe('MissionControlObjectiveDetailLoader mission', () => {
 
     expect(data.detail.status).toBe('loaded');
     expect(data.mission).toBeNull();
+    expect(data.missionChat).toBeNull();
+    expect(data.missionStart).toBeNull();
     expect(warn).toHaveBeenCalledOnce();
   });
 });

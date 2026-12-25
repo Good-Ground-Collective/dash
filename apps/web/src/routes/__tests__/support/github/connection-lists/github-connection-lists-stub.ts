@@ -29,8 +29,8 @@ export class GithubConnectionListsStub {
   }
 
   /**
-   * Answers a `…/review-bots`, `…/ticket-links` or `…/connect` request, or `null` for any other
-   * path.
+   * Answers a `…/review-bots`, `…/ticket-links` or `…/connect` request, or `null` for any
+   * other path.
    */
   reply(call: StubCall): StubJson | null {
     return (

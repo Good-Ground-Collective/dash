@@ -49,13 +49,16 @@ test('Start mission shows on an initiative and an epic with no open mission', as
 });
 
 test('Start mission shows again once the objective’s mission chat has ended', async () => {
-  await start.chat('running');
-  await page.goto('/objectives/PVT_launch');
-  await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
-  await expect(start.trigger()).toHaveCount(0);
+  for (const { id, path } of [
+    { id: 'PVT_launch', path: '/objectives/PVT_launch' },
+    { id: 'E_passkeys', path: epicPath },
+  ]) {
+    await start.chat('running', id);
+    await page.goto(path);
+    await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
+    await expect(start.trigger()).toHaveCount(0);
 
-  await start.chat('done');
-  for (const path of ['/objectives/PVT_launch', epicPath]) {
+    await start.chat('ended', id);
     await page.goto(path);
     await expect(start.trigger()).toBeVisible();
   }
@@ -68,15 +71,15 @@ test('Start mission shows on an epic whose initiative mission was handed a stop'
   await expect(start.trigger()).toBeVisible();
 });
 
-test('Start mission is hidden while a mission chat is open, when done, and under a running initiative mission', async () => {
-  await start.chat('running');
+test('Start mission is hidden when done, under an initiative’s open chat and under a running initiative mission', async () => {
+  await start.chat('running', 'PVT_launch');
   await page.goto(epicPath);
   await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
   await expect(start.trigger()).toHaveCount(0);
 
   await mission.setMission('initiative');
-  for (const state of ['none', 'done'] as const) {
-    await start.chat(state);
+  for (const state of ['none', 'ended'] as const) {
+    await start.chat(state, 'PVT_launch');
     await page.goto(epicPath);
     await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
     await expect(start.trigger()).toHaveCount(0);

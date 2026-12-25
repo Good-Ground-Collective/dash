@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MissionControlMissionStartAction,
   type MissionStartActionEvent,
-} from '#lib/server/objectives/mission-start-action.ts';
+} from '#lib/server/objectives/mission-start/mission-start-action.ts';
 
 const action = new MissionControlMissionStartAction({
   apiBaseUrl: 'https://api.example.test',

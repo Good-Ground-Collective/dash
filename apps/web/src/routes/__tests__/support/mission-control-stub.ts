@@ -11,6 +11,7 @@ import { DeviceRegistryStub } from './device-registry/device-registry-stub.ts';
 import { GithubStub } from './github/github-stub.ts';
 import { JiraSitesStub } from './jira/jira-sites-stub.ts';
 import { LiveStubs } from './live/live-stubs.ts';
+import { objectivePaths } from './objectives/mission/mission-chat-stub.ts';
 import { ObjectivesStub } from './objectives/objectives-stub.ts';
 import { OnboardingStub } from './onboarding-stub.ts';
 import { PasskeysStub } from './passkeys-stub.ts';
@@ -101,7 +102,7 @@ export class MissionControlStub {
       return;
     }
     if (await this.jira.serve({ request, response, url, signedIn })) return;
-    if (/^\/objectives(?!\/[^/]+\/tasks$)/u.test(url.pathname)) {
+    if (objectivePaths.test(url.pathname)) {
       await this.objectives.serve({ request, response, url, signedIn });
       return;
     }

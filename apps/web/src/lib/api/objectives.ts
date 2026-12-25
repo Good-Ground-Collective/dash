@@ -61,7 +61,7 @@ export interface ObjectivesClient {
   list(props: { statuses: readonly ObjectiveStatus[] }): Promise<Objectives>;
   /** Rejects with code `TRACKER_OWNS_FIELD` (409) when the tracker already sets a field, `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   editOverlay(props: { id: string; changes: OverlayChanges }): Promise<Overlay>;
-  /** The latest mission snapshot over an objective, and the person's mission chat on it. */
+  /** The latest mission snapshot and mission chat over an objective, each `null` when none. */
   mission(props: { id: string }): Promise<ObjectiveMissionRead>;
   /** What the person's agents published for an objective's tickets and wait on them for. Rejects with code `OBJECTIVE_NOT_FOUND` (404) for an id outside the person's connections. */
   activity(props: { id: string }): Promise<ObjectiveActivity>;
