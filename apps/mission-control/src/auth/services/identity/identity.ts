@@ -27,6 +27,10 @@ import {
   publicBaseUrlSchema,
   webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
+import {
+  type InviteEnrolment,
+  LinkInviteEnrolment,
+} from '#src/workspaces/services/invite-enrolment/invite-enrolment.ts';
 import { LastUsedSessionWorkspace } from '#src/workspaces/services/session-workspace/session-workspace.ts';
 
 /** What `Identity` needs of the device registry. */
@@ -154,6 +158,7 @@ export class BetterAuthIdentity implements Identity {
   readonly guard: PrincipalGuard = new KindPrincipalGuard();
   readonly setup: Setup = new TokenSetup();
   readonly recovery: Recovery;
+  private readonly invites: InviteEnrolment = new LinkInviteEnrolment();
   private readonly deviceRegistry: IdentityDevices | undefined;
 
   constructor(
@@ -176,7 +181,7 @@ export class BetterAuthIdentity implements Identity {
     });
     const passkeys = new WebAuthnPasskeys({
       guard: this.guard,
-      sources: [this.setup, this.recovery],
+      sources: [this.setup, this.recovery, this.invites],
       webOrigin: settings.webOrigin,
       freshAgeSeconds: freshSessionSeconds,
     });
@@ -191,6 +196,7 @@ export class BetterAuthIdentity implements Identity {
         this.guard.plugin,
         this.setup.plugin,
         this.recovery.plugin,
+        this.invites.plugin,
         ...passkeys.plugins,
         new LastUsedSessionWorkspace().plugin,
         ...(props.plugins ?? []),

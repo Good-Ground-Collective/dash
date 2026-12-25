@@ -104,6 +104,7 @@ export const tableScopes = {
 
   workspace: system,
   workspace_member: system,
+  workspace_invite: system,
   setup_token: system,
   webhook_delivery: system,
   review_pick_set: system,
