@@ -51,6 +51,21 @@ describe('ObjectiveTabs.links', () => {
     ]);
   });
 
+  it('keeps the open research box on the Work link alone', () => {
+    const links = ObjectiveTabs.links({
+      url: Address.at('?tab=work&ask=research'),
+      counts: {},
+    });
+
+    expect(links.map(({ href }) => href)).toEqual([
+      '/objectives/PVT_launch?tab=overview',
+      '/objectives/PVT_launch?tab=mission',
+      '/objectives/PVT_launch?tab=work&ask=research',
+      '/objectives/PVT_launch?tab=artifacts',
+      '/objectives/PVT_launch?tab=notes',
+    ]);
+  });
+
   it('drops the form action left in the address by a post without JavaScript', () => {
     const [overview] = ObjectiveTabs.links({
       url: Address.at('?tab=mission&%2FstopMission='),

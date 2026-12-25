@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { z } from 'zod';
+import { BriefingDriver } from './support/live/briefings/briefing-driver.ts';
 import {
   NotesPageDriver,
   notesEpicPath,
@@ -13,6 +14,7 @@ test.describe.configure({ mode: 'serial' });
 
 let page: Page;
 let notes: NotesPageDriver;
+let events: BriefingDriver;
 
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const { missionControlUrl: missionControl } = projectSettingsSchema.parse(
@@ -21,6 +23,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   page = await context.newPage();
   notes = new NotesPageDriver({ page, missionControl });
+  events = new BriefingDriver({ page, missionControl });
   const objectives = new ObjectivesPageDriver({ page, missionControl });
   await page.request.post(`${missionControl}/api/auth/__stub/reset`);
   await page.request.post(`${missionControl}/api/auth/__stub/sign-in`);
@@ -64,3 +67,24 @@ for (const javaScriptEnabled of [true, false]) {
     await context.close();
   });
 }
+
+test('a note that arrives while Overview shows updates the hidden Notes tab without a reload', async () => {
+  await notes.reset();
+  await page.goto(notesEpicPath.replace('tab=notes', 'tab=overview'));
+  await events.listening();
+  await page.evaluate(() => {
+    Object.assign(window, { stayedOnThisPage: true });
+  });
+  const tab = page.getByRole('link', { name: /^Notes/u });
+  await expect(tab).toHaveText(/^\s*Notes\s+7\s*in total\s*$/u);
+
+  await notes.announceArrival();
+
+  await expect(tab).toHaveText(/^\s*Notes\s+8\s*in total\s*$/u);
+  await tab.click();
+  await expect(notes.region()).toContainText('Safari asks twice for a passkey');
+  expect(
+    await page.evaluate(() => 'stayedOnThisPage' in window),
+    'the document was not reloaded',
+  ).toBe(true);
+});

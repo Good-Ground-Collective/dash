@@ -3,7 +3,7 @@
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
-  import ObjectiveIcon from '#lib/objectives-ui/ObjectiveIcon.svelte';
+  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
   let {
     label,
@@ -37,7 +37,7 @@
     aria-label={inHeader ? label : undefined}
   >
     {#if inHeader}
-      <ObjectiveIcon name="stop" />
+      <SolidIcon name="stop" />
       <span class="label">{label}</span>
     {:else}
       {label}

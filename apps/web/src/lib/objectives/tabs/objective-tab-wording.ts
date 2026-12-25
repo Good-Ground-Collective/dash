@@ -1,4 +1,4 @@
-import type { ObjectiveTabKey } from '#lib/objectives/tabs/objective-tabs.ts';
+import type { ObjectiveTabKey } from '#lib/objectives/tabs/objective-tab-types.ts';
 
 /** What the Objective page's tabs are called. */
 export class ObjectiveTabWording {

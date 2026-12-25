@@ -19,7 +19,7 @@
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
-  import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabs.svelte';
+  import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';

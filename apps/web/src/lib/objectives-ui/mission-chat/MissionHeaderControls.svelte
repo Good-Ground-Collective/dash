@@ -8,7 +8,7 @@
   import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import MissionStopConfirm from '#lib/objectives-ui/mission-chat/MissionStopConfirm.svelte';
   import MissionStartSheet from '#lib/objectives-ui/mission-start/MissionStartSheet.svelte';
-  import ObjectiveIcon from '#lib/objectives-ui/ObjectiveIcon.svelte';
+  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
   /** The mission controls in the page header: Start mission, or the running mission's own. */
   let {
@@ -60,7 +60,7 @@
               class="auth-button quiet small"
               aria-label="Pause"
             >
-              <ObjectiveIcon name="pause" />
+              <SolidIcon name="pause" />
               <span class="label">Pause</span>
             </button>
           </form>
@@ -80,7 +80,7 @@
               class="auth-button quiet small"
               aria-label="Resume"
             >
-              <ObjectiveIcon name="resume" />
+              <SolidIcon name="resume" />
               <span class="label">Resume</span>
             </button>
           </form>

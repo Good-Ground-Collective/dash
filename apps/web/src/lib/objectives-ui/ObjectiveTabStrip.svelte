@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { ObjectiveTabLink } from '#lib/objectives/tabs/objective-tabs.ts';
-  import ObjectiveIcon from '#lib/objectives-ui/ObjectiveIcon.svelte';
+  import type { ObjectiveTabLink } from '#lib/objectives/tabs/objective-tab-types.ts';
+  import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
   let { tabs }: { tabs: ObjectiveTabLink[] } = $props();
 
@@ -38,7 +38,7 @@
           aria-current={tab.current ? 'page' : undefined}
           data-sveltekit-noscroll
         >
-          <ObjectiveIcon name={tab.key} />
+          <SolidIcon name={tab.key} />
           {tab.label}
           {#if tab.count !== undefined}
             <span class="count">

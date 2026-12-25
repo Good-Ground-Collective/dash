@@ -1,36 +1,29 @@
 import { z } from 'zod';
+import type {
+  ObjectiveTabAddress,
+  ObjectiveTabKey,
+  ObjectiveTabLink,
+} from '#lib/objectives/tabs/objective-tab-types.ts';
 import { ObjectiveTabWording } from '#lib/objectives/tabs/objective-tab-wording.ts';
-
-const keys = ['overview', 'mission', 'work', 'artifacts', 'notes'] as const;
-
-export type ObjectiveTabKey = (typeof keys)[number];
-
-/** One link of the Objective page's tab strip. */
-export interface ObjectiveTabLink {
-  key: ObjectiveTabKey;
-  label: string;
-  href: string;
-  /** How many items the tab holds, `undefined` when it counts none. */
-  count: number | undefined;
-  current: boolean;
-}
-
-/** The parts of the page's address the tabs read, so the read-only one SvelteKit gives serves. */
-export interface ObjectiveTabAddress {
-  pathname: string;
-  searchParams: Pick<URLSearchParams, 'get' | typeof Symbol.iterator>;
-}
-
-export const objectiveTabParamSchema = z.enum(keys).catch('overview');
 
 /** The Objective page's tabs, named by its `tab` query value so each has its own link. */
 export class ObjectiveTabs {
-  static readonly KEYS = keys;
+  static readonly KEYS = [
+    'overview',
+    'mission',
+    'work',
+    'artifacts',
+    'notes',
+  ] as const;
   static readonly PARAM = 'tab';
+
+  private static readonly TAB_PARAM = z
+    .enum(ObjectiveTabs.KEYS)
+    .catch('overview');
 
   /** The tab the address asks for, or Overview when it names none or an unknown one. */
   static of(url: ObjectiveTabAddress): ObjectiveTabKey {
-    return objectiveTabParamSchema.parse(
+    return ObjectiveTabs.TAB_PARAM.parse(
       url.searchParams.get(ObjectiveTabs.PARAM),
     );
   }
@@ -42,7 +35,7 @@ export class ObjectiveTabs {
   }): ObjectiveTabLink[] {
     const { url, counts } = props;
     const current = ObjectiveTabs.of(url);
-    return keys.map((key) => ({
+    return ObjectiveTabs.KEYS.map((key) => ({
       key,
       label: ObjectiveTabWording.LABELS[key],
       href: `${url.pathname}?${ObjectiveTabs.query({ url, tab: key })}`,
@@ -58,13 +51,19 @@ export class ObjectiveTabs {
     return `?${ObjectiveTabs.query({ url, tab })}&/${name}`;
   }
 
-  /** The address's query on `tab`, less the form action a post without JavaScript leaves there. */
+  /**
+   * The address's query on `tab`, less the form action a post without JavaScript leaves there
+   * and, off Work, the open research box.
+   */
   private static query(props: {
     url: ObjectiveTabAddress;
     tab: ObjectiveTabKey;
   }): string {
     const params = new URLSearchParams(
-      [...props.url.searchParams].filter(([name]) => !name.startsWith('/')),
+      [...props.url.searchParams].filter(
+        ([name]) =>
+          !name.startsWith('/') && (name !== 'ask' || props.tab === 'work'),
+      ),
     );
     params.set(ObjectiveTabs.PARAM, props.tab);
     return params.toString();
