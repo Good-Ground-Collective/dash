@@ -10,6 +10,7 @@ import {
 import type { GithubFeedHarness } from '#src/github-feed/__tests__/support/github-feed-harness.ts';
 import { GuestServedFeed } from '#src/github-feed/__tests__/support/guest-feed/guest-served-feed.ts';
 import { ServedGithubFeed } from '#src/github-feed/__tests__/support/served-github-feed.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 class WebhookRead {
   static async run(harness: GithubFeedHarness) {
@@ -49,7 +50,11 @@ describe('a pull request merged while the feed shows it open', () => {
     const outcome = await WebhookRead.run(harness);
     const after = await ServedGithubFeed.feedOf(harness, adaId);
 
-    expect(outcome).toEqual({ status: 'synced', connectedBy: adaId });
+    expect(outcome).toEqual({
+      status: 'synced',
+      connectedBy: adaId,
+      workspaceId: foundingWorkspaceId,
+    });
     expect(after.myPullRequests).toEqual([]);
     expect(after.recentMerges.map(({ id }) => id)).toEqual(['PR_2']);
   });
@@ -146,6 +151,7 @@ describe('the diff of a pull request the feed holds', () => {
     const harness = await ServedGithubFeed.synced();
 
     const { target, diff } = await harness.module.pullDiffs.read({
+      workspaceId: foundingWorkspaceId,
       userId: adaId,
       nodeId: 'PR_1',
       maxBytes: 5000,

@@ -12,6 +12,7 @@ import {
 } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 export const previousDeploy = 'previous-deploy';
 export const settle = { timeout: 15_000, interval: 100 };
@@ -207,6 +208,7 @@ export class StaleDeployHarness {
       }),
       announcement: new LiveGithubFeedAnnouncement({
         liveEvents: new InProcessLiveEvents(),
+        workspaces: new InMemoryWorkspaces(),
       }),
     };
     if (props.readTimeoutMs !== undefined) {

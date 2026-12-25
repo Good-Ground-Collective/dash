@@ -4,6 +4,7 @@ import type {
 } from '#src/github-feed/contracts/major-break-decision/major-break-decision.ts';
 import { majorBreakDecisionRetentionMilliseconds } from '#src/github-feed/definitions/major-break-decision-retention/major-break-decision-retention.ts';
 import type { MajorBreakDecisionRepository } from '#src/github-feed/repositories/major-break-decisions/major-break-decision-repository.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 /** Major break decisions in memory, one per person, connection, workflow run and reason, as the database keeps them. */
 export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository {
@@ -13,6 +14,8 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
   >();
   /** Makes the next `record` reject, as a database failure would. */
   failing: Error | null = null;
+  /** The workspace of each connection that isn't in the founding one. */
+  readonly workspaces = new Map<string, string>();
 
   async record(props: {
     userId: string;
@@ -57,12 +60,12 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
 
   async since(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
   }): Promise<StoredMajorBreakDecision[]> {
-    return [...this.kept.values()]
+    return this.keptFor(props)
       .filter(
         (decision) =>
-          decision.userId === props.userId &&
           decision.firstDecidedAt.getTime() >= props.since.getTime(),
       )
       .toSorted(
@@ -71,10 +74,22 @@ export class InMemoryMajorBreakDecisions implements MajorBreakDecisionRepository
       .slice(0, 200);
   }
 
-  async firstDecidedAt(props: { userId: string }): Promise<Date | null> {
-    const times = [...this.kept.values()]
-      .filter((decision) => decision.userId === props.userId)
-      .map((decision) => decision.firstDecidedAt.getTime());
+  async firstDecidedAt(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<Date | null> {
+    const times = this.keptFor(props).map((decision) =>
+      decision.firstDecidedAt.getTime(),
+    );
     return times.length === 0 ? null : new Date(Math.min(...times));
+  }
+
+  private keptFor(props: { userId: string; workspaceId: string }) {
+    return [...this.kept.values()].filter(
+      (decision) =>
+        decision.userId === props.userId &&
+        (this.workspaces.get(decision.connectionId) ?? foundingWorkspaceId) ===
+          props.workspaceId,
+    );
   }
 }

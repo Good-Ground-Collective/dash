@@ -8,11 +8,14 @@ import type {
 
 import type { GithubFeed } from '#src/github-feed/contracts/github-feed.ts';
 import type { GithubSyncTarget } from '#src/github-feed/contracts/github-source.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const adaId = '00000000-0000-4000-8000-00000000000a';
 export const graceId = '00000000-0000-4000-8000-00000000000b';
 export const ownedId = '10000000-0000-4000-8000-000000000001';
 export const guestId = '10000000-0000-4000-8000-000000000002';
+/** The workspace Grace owns. Ada owns the founding one, where the fixture connections are. */
+export const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 export const fixedNow = new Date('2026-11-26T12:00:00Z');
 
 /** A provider activity feed that answers with a set activity, or fails, and records each query. A read waits for `held` when it is set. */
@@ -47,6 +50,7 @@ export class GithubFeedFixtures {
       installationId: '42',
       account: { login: 'acme', kind: 'organization' },
       connectedBy: adaId,
+      workspaceId: foundingWorkspaceId,
       suspended: false,
       rateLimitedUntil: null,
       failingRepositories: [],

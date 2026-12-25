@@ -1,22 +1,22 @@
 import type { InMemoryGithubRecords } from '#src/github-feed/__tests__/support/in-memory-github-records.ts';
-import type { GithubConnectionOwnership } from '#src/github-feed/repositories/connection-ownership/github-connection-ownership.ts';
+import type { GithubConnectionWorkspaces } from '#src/github-feed/repositories/connection-workspaces/github-connection-workspaces.ts';
 
-/** Who made each connection in memory. The connections and who made them are the ones `records` holds. */
-export class InMemoryGithubConnectionOwnership implements GithubConnectionOwnership {
+/** The workspace of each connection in memory. The connections are the ones `records` holds. */
+export class InMemoryGithubConnectionWorkspaces implements GithubConnectionWorkspaces {
   private readonly records: InMemoryGithubRecords;
 
   constructor(props: { records: InMemoryGithubRecords }) {
     this.records = props.records;
   }
 
-  async madeBy(props: {
+  async inWorkspace(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
     return this.records.targets.some(
       (target) =>
         target.connectionId === props.connectionId &&
-        target.connectedBy === props.userId,
+        target.workspaceId === props.workspaceId,
     );
   }
 }

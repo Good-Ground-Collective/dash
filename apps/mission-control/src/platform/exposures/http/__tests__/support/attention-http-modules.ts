@@ -24,6 +24,7 @@ const attentionHttpModulesPropsSchema = z.object({
   webhookEvents: z.custom<MentionsProps['webhookEvents']>(),
   workspaces: z.custom<MentionsProps['workspaces']>(),
   githubFeed: z.custom<ReviewPicksProps['feed']>(),
+  workspaces: z.custom<ReviewPicksProps['workspaces']>(),
 });
 
 /** The HTTP modules that tell a person something needs them: pushes, mentions and review picks, wired from what the full composition holds. */
@@ -62,6 +63,7 @@ export class AttentionHttpModules {
       liveEvents: props.liveEvents,
       feed: props.githubFeed,
       identity: props.auth.identity,
+      workspaces: props.workspaces,
     });
   }
 }

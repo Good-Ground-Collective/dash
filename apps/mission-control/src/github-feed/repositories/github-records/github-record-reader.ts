@@ -17,12 +17,13 @@ import { GithubRecordRows } from '#src/github-feed/repositories/github-records/g
 import { StoredGithubRows } from '#src/github-feed/repositories/github-records/stored-github-rows.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
 
-/** A GitHub connection a person made, how its reads went, and what the last good one found. */
+/** A workspace's GitHub connection, who made it, how its reads went, and what the last good one found. */
 export interface ConnectionRecords {
   connectionId: string;
   kind: ConnectionKind;
   accountLogin: string;
   accountKind: GithubAccountKind;
+  connectedBy: string | null;
   viewerLogin: string | null;
   lastSyncedAt: string | null;
   lastError: string | null;
@@ -49,8 +50,8 @@ export interface GithubRecordReader {
   reviewRequestedPullRequestIds(props: {
     connectionId: string;
   }): Promise<string[]>;
-  /** Every GitHub connection `connectedBy` made, owned or guest, with its stored records. */
-  recordsFor(props: { connectedBy: string }): Promise<ConnectionRecords[]>;
+  /** Every GitHub connection of the workspace, owned or guest, with its stored records. */
+  recordsFor(props: { workspaceId: string }): Promise<ConnectionRecords[]>;
 }
 
 export class DrizzleGithubRecordReader implements GithubRecordReader {
@@ -85,6 +86,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       installationId: connection.installationId,
       account: { login: connection.accountLogin, kind: connection.accountKind },
       connectedBy: connection.connectedBy,
+      workspaceId: connection.workspaceId,
       suspended: connection.suspended,
       rateLimitedUntil: sync?.rateLimitedUntil ?? null,
       failingRepositories: failing.get(connection.id) ?? [],
@@ -152,7 +154,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
   }
 
   async recordsFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<ConnectionRecords[]> {
     const connections = await this.database.orm
       .select({ connection: connectionTable, sync: githubSyncTable })
@@ -164,7 +166,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       .where(
         and(
           eq(connectionTable.provider, 'github'),
-          eq(connectionTable.connectedBy, props.connectedBy),
+          eq(connectionTable.workspaceId, props.workspaceId),
         ),
       )
       .orderBy(asc(connectionTable.accountLogin));
@@ -177,6 +179,7 @@ export class DrizzleGithubRecordReader implements GithubRecordReader {
       kind: connection.kind,
       accountLogin: connection.accountLogin,
       accountKind: connection.accountKind,
+      connectedBy: connection.connectedBy,
       viewerLogin: sync?.viewerLogin ?? null,
       lastSyncedAt: sync?.lastSyncedAt?.toISOString() ?? null,
       lastError: sync?.lastError ?? null,

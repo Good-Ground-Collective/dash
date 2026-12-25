@@ -19,10 +19,13 @@ import { GithubReconcileWorkflows } from '#src/github-feed/services/github-recon
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { SwitchableMembers } from '#src/workspaces/__tests__/support/switchable-members.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
 const adaId = '00000000-0000-4000-8000-00000000000a';
+const graceId = '00000000-0000-4000-8000-00000000000b';
 const minReadGapMs = 60_000;
 const followUpInputSchema = z.tuple([
   z.object({ connectionId: z.string(), startedAt: z.number() }),
@@ -41,6 +44,7 @@ describe('GithubReconcileWorkflows', () => {
     syncRequests: new InMemorySyncRequestRepository(),
     announcement: new LiveGithubFeedAnnouncement({
       liveEvents: new InProcessLiveEvents(),
+      workspaces: new InMemoryWorkspaces(),
     }),
   });
 
@@ -71,11 +75,15 @@ const syncRequests = new RecordedGithubSyncRequests({
 });
 const liveEvents = new InProcessLiveEvents();
 const announced: LiveEvent[] = [];
+const members = new SwitchableMembers({ userIds: [adaId, graceId] });
 liveEvents.subscribe((event) => announced.push(event));
 const workflows = new GithubReconcileWorkflows({
   reconcile,
   syncRequests,
-  announcement: new LiveGithubFeedAnnouncement({ liveEvents }),
+  announcement: new LiveGithubFeedAnnouncement({
+    liveEvents,
+    workspaces: members,
+  }),
 });
 const pullRequests = new GithubFeedEventHandler({
   event: 'pull_request',
@@ -201,27 +209,50 @@ describe.skipIf(databaseUrl === null)(
 describe.skipIf(databaseUrl === null)(
   'GithubReconcileWorkflows announcements',
   () => {
-    it('tells the connecting person their feed was read once a read stores it', async () => {
+    it('tells each member of the workspace a feed was read once a read stores it', async () => {
       const id = await Reads.connection('88');
       reconcile.connectedBy = adaId;
-
       await workflows.syncConnection({ connectionId: id });
       await vi.waitFor(() => {
         expect(Reads.of(id)).toHaveLength(1);
       }, settle);
-      expect(announced).toEqual([]);
+      const heard = () =>
+        announced.filter(({ data }) => JSON.stringify(data).includes(id));
+      expect(heard()).toEqual([]);
       reconcile.release();
 
       await vi.waitFor(() => {
-        expect(announced).toEqual([
-          {
+        expect(heard()).toEqual(
+          [adaId, graceId].map((userId) => ({
             type: githubFeedSyncedEventType,
-            audience: { kind: 'person', userId: adaId },
+            audience: { kind: 'person', userId },
             data: { connectionId: id },
-          },
-        ]);
+          })),
+        );
       }, settle);
       reconcile.connectedBy = null;
+    }, 60_000);
+
+    it('ends the read in success and still follows it up when the members cannot be looked up', async () => {
+      const id = await Reads.connection('99');
+      members.failure = new Error('database is down');
+
+      try {
+        await workflows.syncConnection({ connectionId: id });
+        await vi.waitFor(() => {
+          expect(Reads.of(id)).toHaveLength(1);
+        }, settle);
+        reconcile.release();
+        await vi.waitFor(async () => {
+          expect(await Reads.followUpsOf(id)).toHaveLength(1);
+        }, settle);
+      } finally {
+        members.failure = null;
+      }
+
+      expect(
+        announced.filter(({ data }) => JSON.stringify(data).includes(id)),
+      ).toEqual([]);
     }, 60_000);
   },
 );

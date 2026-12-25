@@ -157,6 +157,22 @@ describe('SourcedNeedsYouDiagnosticsReport for one person', () => {
   });
 });
 
+describe('SourcedNeedsYouDiagnosticsReport for one workspace', () => {
+  it('leaves out the break decisions reached through another workspace’s connections', async () => {
+    const rig = new DiagnosticsRig();
+    await rig.decide(failingBuild, Times.ago({ hours: 1 }));
+
+    const report = await rig.report.report({
+      userId: ada.userId,
+      workspaceId: '00000000-0000-4000-8000-0000000000b0',
+      now,
+    });
+
+    expect(report.candidates).toEqual([]);
+    expect(report.majorBreakRecordingStartedAt).toBeNull();
+  });
+});
+
 describe('SourcedNeedsYouDiagnosticsReport over the window', () => {
   it('leaves out what was decided before the window, but keeps a question that is still open', async () => {
     const rig = new DiagnosticsRig();

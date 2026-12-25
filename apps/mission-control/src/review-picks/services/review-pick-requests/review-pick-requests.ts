@@ -27,14 +27,15 @@ export class ReviewPickRequests implements ReviewRequestWatch {
 
   async seen(props: {
     userId: string;
+    workspaceId: string;
     pullRequestNodeIds: readonly string[];
   }): Promise<void> {
-    const { userId, pullRequestNodeIds: nodeIds } = props;
+    const { userId, workspaceId, pullRequestNodeIds: nodeIds } = props;
     const requestedAt = new Date(await DBOS.now());
     const fresh = await DBOS.runStep(
       () => this.triggers.recordFirst({ userId, nodeIds, requestedAt }),
       { name: 'reviewPickTriggersRecord' },
     );
-    await this.workflows.first({ userId, nodeIds: fresh });
+    await this.workflows.first({ userId, workspaceId, nodeIds: fresh });
   }
 }

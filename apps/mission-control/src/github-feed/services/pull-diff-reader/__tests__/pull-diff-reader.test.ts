@@ -39,7 +39,7 @@ const guestTarget: PullRequestTarget = {
   installationId: null,
 };
 
-class TargetsByUser implements PullDetailsRepository {
+class TargetsByWorkspace implements PullDetailsRepository {
   private readonly targets: Record<string, PullRequestTarget>;
 
   constructor(targets: Record<string, PullRequestTarget>) {
@@ -47,16 +47,21 @@ class TargetsByUser implements PullDetailsRepository {
   }
 
   async pullRequestFor(props: {
-    connectedBy: string;
+    workspaceId: string;
   }): Promise<PullRequestTarget | null> {
     await Promise.resolve();
-    return this.targets[props.connectedBy] ?? null;
+    return this.targets[props.workspaceId] ?? null;
   }
 }
 
 class Reading {
-  static read(reader: RegistryPullDiffReader, userId: string) {
-    return reader.read({ userId, nodeId: 'PR_7', maxBytes: 5000 });
+  static read(reader: RegistryPullDiffReader, workspaceId: string) {
+    return reader.read({
+      workspaceId,
+      userId: 'ada',
+      nodeId: 'PR_7',
+      maxBytes: 5000,
+    });
   }
 
   static readerFor(props: { openedToken?: string | null } = {}) {
@@ -64,7 +69,10 @@ class Reading {
     const guest = new FakeGuestPullDiff();
     const token = props.openedToken === undefined ? 'token' : props.openedToken;
     const reader = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ ada: ownedTarget, grace: guestTarget }),
+      targets: new TargetsByWorkspace({
+        adasWorkspace: ownedTarget,
+        gracesWorkspace: guestTarget,
+      }),
       owned,
       guest,
       guestTokens: {
@@ -84,7 +92,7 @@ describe('RegistryPullDiffReader choosing a connection', () => {
   it('reads an owned pull request through the App and hands back the head it was read at', async () => {
     const { reader, owned, guest } = Reading.readerFor();
 
-    const result = await Reading.read(reader, 'ada');
+    const result = await Reading.read(reader, 'adasWorkspace');
 
     expect(result.target.headSha).toBe('c0ffee2');
     expect(result.diff).toEqual(owned.diff);
@@ -103,7 +111,7 @@ describe('RegistryPullDiffReader choosing a connection', () => {
     const { reader, owned } = Reading.readerFor();
     owned.diff = { ...owned.diff, headSha: 'beef1234' };
 
-    const result = await Reading.read(reader, 'ada');
+    const result = await Reading.read(reader, 'adasWorkspace');
 
     expect(result.target.headSha).toBe('c0ffee2');
     expect(result.diff.headSha).toBe('beef1234');
@@ -112,7 +120,7 @@ describe('RegistryPullDiffReader choosing a connection', () => {
   it('reads a guest pull request with the person’s token', async () => {
     const { reader, owned, guest } = Reading.readerFor();
 
-    await Reading.read(reader, 'grace');
+    await Reading.read(reader, 'gracesWorkspace');
 
     expect(guest.queries).toEqual([
       {
@@ -129,7 +137,7 @@ describe('RegistryPullDiffReader choosing a connection', () => {
   it('does not read a pull request outside the person’s connections', async () => {
     const { reader, owned, guest } = Reading.readerFor();
 
-    await expect(Reading.read(reader, 'mallory')).rejects.toThrow(
+    await expect(Reading.read(reader, 'mallorysWorkspace')).rejects.toThrow(
       PullRequestUnknownError,
     );
     expect(owned.queries).toEqual([]);
@@ -141,13 +149,13 @@ describe('RegistryPullDiffReader without a reader for the connection', () => {
   it('does not read an owned pull request when the GitHub App is not configured', async () => {
     const guest = new FakeGuestPullDiff();
     const reader = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ ada: ownedTarget }),
+      targets: new TargetsByWorkspace({ adasWorkspace: ownedTarget }),
       owned: null,
       guest,
       guestTokens: { open: () => Promise.resolve(null) },
     });
 
-    await expect(Reading.read(reader, 'ada')).rejects.toThrow(
+    await expect(Reading.read(reader, 'adasWorkspace')).rejects.toThrow(
       PullRequestUnknownError,
     );
     expect(guest.queries).toEqual([]);
@@ -155,22 +163,22 @@ describe('RegistryPullDiffReader without a reader for the connection', () => {
 
   it('does not read a guest pull request without a guest reader or token vault', async () => {
     const withoutReader = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ grace: guestTarget }),
+      targets: new TargetsByWorkspace({ gracesWorkspace: guestTarget }),
       owned: new FakePullDiff(),
       guest: null,
       guestTokens: { open: () => Promise.resolve(null) },
     });
     const withoutVault = new RegistryPullDiffReader({
-      targets: new TargetsByUser({ grace: guestTarget }),
+      targets: new TargetsByWorkspace({ gracesWorkspace: guestTarget }),
       owned: new FakePullDiff(),
       guest: new FakeGuestPullDiff(),
       guestTokens: null,
     });
 
-    await expect(Reading.read(withoutReader, 'grace')).rejects.toThrow(
-      PullRequestUnknownError,
-    );
-    await expect(Reading.read(withoutVault, 'grace')).rejects.toThrow(
+    await expect(
+      Reading.read(withoutReader, 'gracesWorkspace'),
+    ).rejects.toThrow(PullRequestUnknownError);
+    await expect(Reading.read(withoutVault, 'gracesWorkspace')).rejects.toThrow(
       PullRequestUnknownError,
     );
   });
@@ -180,7 +188,7 @@ describe('RegistryPullDiffReader refusals', () => {
   it('asks for the token to be added again when a guest token can’t be opened', async () => {
     const { reader, guest } = Reading.readerFor({ openedToken: null });
 
-    await expect(Reading.read(reader, 'grace')).rejects.toThrow(
+    await expect(Reading.read(reader, 'gracesWorkspace')).rejects.toThrow(
       PullRequestGuestTokenUnreadableError,
     );
     expect(guest.queries).toEqual([]);
@@ -214,7 +222,9 @@ describe('RegistryPullDiffReader refusals', () => {
     const { reader, owned } = Reading.readerFor();
     owned.failure = refusal.failure;
 
-    await expect(Reading.read(reader, 'ada')).rejects.toThrow(refusal.error);
+    await expect(Reading.read(reader, 'adasWorkspace')).rejects.toThrow(
+      refusal.error,
+    );
   });
 });
 
@@ -249,6 +259,8 @@ describe('RegistryPullDiffReader guest refusals', () => {
     const { reader, guest } = Reading.readerFor();
     guest.failure = refusal.failure;
 
-    await expect(Reading.read(reader, 'grace')).rejects.toThrow(refusal.error);
+    await expect(Reading.read(reader, 'gracesWorkspace')).rejects.toThrow(
+      refusal.error,
+    );
   });
 });

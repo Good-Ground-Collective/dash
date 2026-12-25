@@ -8,6 +8,7 @@ export const reviewBlockCodes = [
   'installation-missing-permission',
   'guest-token-missing-permission',
   'guest-token-unreadable',
+  'guest-token-not-yours',
   'own-pull-request',
 ] as const;
 

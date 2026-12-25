@@ -35,7 +35,7 @@ const sourcedNeedsYouDiagnosticsReportPropsSchema = z.object({
 });
 
 export interface NeedsYouDiagnosticsReport {
-  /** Every candidate Dash considered for the person over the last 7 days, newest decision first, what it decided about each and why, with how many of each kind Needs you no longer raises were read. Mentions are those read in the workspace. Reads nothing that can change what Needs you holds. */
+  /** Every candidate Dash considered for the person over the last 7 days, newest decision first, what it decided about each and why, with how many of each kind Needs you no longer raises were read. Failing default-branch workflows and GitHub work are those of the workspace's connections. Mentions are those read in the workspace. Reads nothing that can change what Needs you holds. */
   report(props: {
     userId: string;
     workspaceId: string;
@@ -91,10 +91,10 @@ export class SourcedNeedsYouDiagnosticsReport implements NeedsYouDiagnosticsRepo
         since,
         limit: mentionLimit,
       }),
-      this.decisions.since({ userId, since }),
-      this.decisions.firstDecidedAt({ userId }),
+      this.decisions.since({ userId, workspaceId, since }),
+      this.decisions.firstDecidedAt({ userId, workspaceId }),
       this.items.retiredSince({ userId, since }),
-      this.github.since({ userId, since }),
+      this.github.since({ userId, workspaceId, since }),
       this.orphans.listFor({ userId }),
     ]);
 

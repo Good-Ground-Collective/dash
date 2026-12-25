@@ -20,6 +20,7 @@ import {
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { ActivityRecords } from '#src/github-feed/services/activity-records/activity-records.ts';
 import { GithubFeedAssembly } from '#src/github-feed/services/github-feed-assembly/github-feed-assembly.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const records = ActivityRecords.from({
@@ -60,12 +61,11 @@ describe.skipIf(databaseUrl === null)('DrizzleGithubRecordReader', () => {
 
     const connections = await GithubRecordsDatabase.required(
       store,
-    ).reader.recordsFor({
-      connectedBy: adaId,
-    });
+    ).reader.recordsFor({ workspaceId: foundingWorkspaceId });
     const [owned, guest] = (['owned', 'guest'] as const).map((kind) =>
       GithubFeedAssembly.assemble(
         connections.filter((connection) => connection.kind === kind),
+        { readerUserId: adaId },
       ),
     );
 
@@ -299,7 +299,7 @@ describe.skipIf(databaseUrl === null)(
 
       const [owned] = await GithubRecordsDatabase.required(
         store,
-      ).reader.recordsFor({ connectedBy: adaId });
+      ).reader.recordsFor({ workspaceId: foundingWorkspaceId });
       expect(owned).toMatchObject({ lastError: 'rate limited' });
       expect(owned?.records.pullRequests).toHaveLength(2);
       expect(await Paused.until()).toEqual(resetAt);

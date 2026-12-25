@@ -109,8 +109,7 @@ export class MissionControlModules {
       props.objectives,
       OnboardingModule.on({
         database,
-        identity: auth.identity,
-        workspaces: props.workspaces.workspaces,
+        ...props.workspaces.guards(),
         connections: props.connectionRepository,
       }),
       new LiveModule({ liveEvents, identity: auth.identity }),
