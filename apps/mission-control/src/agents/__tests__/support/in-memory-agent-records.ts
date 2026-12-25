@@ -149,6 +149,7 @@ export class InMemoryAgentRecords
   }
 
   async listPluginsOnBench(props: {
+    workspaceId: string;
     benchId: string;
     since: Date;
   }): Promise<AgentSessionPlugin[]> {

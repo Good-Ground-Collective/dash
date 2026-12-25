@@ -58,7 +58,7 @@ describe('MissionEpicReference', () => {
     expect(mission.epicOrder[0]).toMatchObject({
       id: 'jira',
       reference: 'DL-11',
-      label: 'Now',
+      label: 'Now · Wave 1 of 1',
     });
   });
 });

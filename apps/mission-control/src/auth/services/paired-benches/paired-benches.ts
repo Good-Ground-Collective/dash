@@ -12,14 +12,15 @@ import {
 } from '#src/auth/services/keyed-service-principals/keyed-service-principals.ts';
 import type { ServicePrincipals } from '#src/auth/services/service-principals/service-principals.ts';
 
-/** The bench accounts that pairing creates and renews, one per bench id. */
+/** The bench accounts that pairing creates and renews, one per bench id in each workspace. */
 export interface PairedBenches {
-  /** Rejects with `ServiceAccountTakenError` when another person's account holds the bench id, so approval can refuse before the bench collects a key. */
+  /** Rejects with `ServiceAccountTakenError` when the workspace has an account another person created for the bench id, so approval can refuse before the bench collects a key. */
   assertPairable(props: {
     ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<void>;
-  /** Pairs a bench for a person. A new bench gets an account in `workspaceId`; one already paired stays in its own. A bench that is already paired has its keys revoked and its scopes reset to what this pairing grants. Either way it ends up with one new key. Rejects with `ServiceAccountTakenError` when another person's account holds the bench id. */
+  /** Pairs a bench into a workspace for a person. A bench the workspace already has from them has its keys revoked and its scopes reset to what this pairing grants; otherwise it gets a new account there. Either way it ends up with one new key. An account with the same bench id in another workspace is left alone. Rejects with `ServiceAccountTakenError` as `assertPairable` does. */
   pair(props: {
     context: AuthContext;
     ownerUserId: string;
@@ -47,6 +48,7 @@ export class ServiceAccountPairedBenches implements PairedBenches {
 
   async assertPairable(props: {
     ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<void> {
     await this.ownedAccount(props);
@@ -93,12 +95,14 @@ export class ServiceAccountPairedBenches implements PairedBenches {
     return { apiKey, scopes, rotated: true };
   }
 
-  /** The bench's account when the person owns it, `null` when it doesn't exist yet. */
+  /** The workspace's account for the bench when the person created it, `null` when it doesn't exist yet. */
   private async ownedAccount(props: {
     ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<ServicePrincipal | null> {
     const account = await this.servicePrincipals.findByBench({
+      workspaceId: props.workspaceId,
       benchId: props.benchId,
     });
     if (account !== null && account.ownerUserId !== props.ownerUserId) {

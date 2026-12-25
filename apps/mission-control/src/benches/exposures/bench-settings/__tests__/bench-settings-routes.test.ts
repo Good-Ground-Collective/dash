@@ -79,6 +79,23 @@ describe('GET /api/benches/settings', () => {
   });
 });
 
+describe('GET /api/benches/settings without an active workspace', () => {
+  it('answers 409 to someone who is not in their active workspace', async () => {
+    await served.keyFor(studioMac);
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.get({
+      url: '/api/benches/settings',
+      headers: { cookie: served.cookie },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NO_ACTIVE_WORKSPACE' },
+    });
+  });
+});
+
 describe('PUT /api/benches/:benchId/settings', () => {
   it('stores what the person changed, and a reset puts the bench back on the defaults', async () => {
     const { secret } = await served.keyFor(studioMac);
@@ -167,11 +184,9 @@ describe('PUT /api/benches/:benchId/settings overrides', () => {
 });
 
 describe('PUT /api/benches/:benchId/settings access', () => {
-  it('answers 404 for an unknown bench and for a bench another person owns', async () => {
+  it('answers 404 for an unknown bench and for a bench of another workspace', async () => {
     await served.keyFor(studioMac);
-    const stranger = await served.accounts.signIn({
-      email: 'grace@example.com',
-    });
+    const stranger = await served.accounts.memberOfAnotherWorkspace();
     await served.keyFor(otherMac);
 
     const unknown = await served.put({

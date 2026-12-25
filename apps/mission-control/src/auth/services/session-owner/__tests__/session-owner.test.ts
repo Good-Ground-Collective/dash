@@ -86,7 +86,10 @@ describe('a paired bench’s workspace', () => {
 
     expect(collected.status).toBe(200);
     await expect(
-      harness.repository.findByBench({ benchId: 'mac-studio' }),
+      harness.repository.findByBench({
+        workspaceId: foundingWorkspaceId,
+        benchId: 'mac-studio',
+      }),
     ).resolves.toMatchObject({ workspaceId: foundingWorkspaceId });
   });
 

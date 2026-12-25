@@ -11,6 +11,8 @@ import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/propose
 import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts';
 import { StoredTickets } from '#src/tasks/missions/__tests__/support/stored-tickets.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const servedReadinessPropsSchema = z.object({
   app: z.custom<FastifyInstance>(),
@@ -50,6 +52,16 @@ export class ServedReadiness {
     return new ServedReadiness({ app });
   }
 
+  private static everyoneBelongs(): Pick<WorkspaceRepository, 'membership'> {
+    return {
+      membership: async (props) => ({
+        ...props,
+        role: 'member',
+        lastUsedAt: null,
+      }),
+    };
+  }
+
   private static async module(): Promise<TaskMissionsModule> {
     const records = await StoredTickets.holding([
       { externalId: '1', epicId: 'E1', blockedByIds: ['2'] },
@@ -66,10 +78,11 @@ export class ServedReadiness {
                 kind: 'user',
                 principalId,
                 expiresAt: new Date('2030-01-01T00:00:00Z'),
-                workspaceId: null,
+                workspaceId: foundingWorkspaceId,
               };
         },
       },
+      workspaces: ServedReadiness.everyoneBelongs(),
       objectives: records,
       cycles: new StoredObjectiveDependencyCycles({
         reader: records,

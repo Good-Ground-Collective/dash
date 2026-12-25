@@ -27,7 +27,7 @@ import { BenchNotFoundError } from '#src/benches/errors.ts';
 const storedOwnedAgentProfilesPropsSchema = z.object({
   profiles: z.custom<AgentProfileRepository>(),
   assignments: z.custom<AgentProfileBenchRepository>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   updates: z.custom<AgentProfileUpdates>(),
   githubApps: z.custom<AgentGithubApps>(),
 });
@@ -48,9 +48,12 @@ export interface OwnedAgentProfiles {
   setArchived(
     props: AgentProfileKey & { archived: boolean },
   ): Promise<OwnedAgentProfile>;
-  /** Replaces the profile's benches. Throws `DefaultBenchRequiredError` unless the default is one of them or there are none, and `BenchNotFoundError` for a bench that is not the owner's. Nothing is written when it throws. */
+  /** Replaces the profile's benches. Throws `DefaultBenchRequiredError` unless the default is one of them or there are none, and `BenchNotFoundError` for a bench the owner did not pair in `workspaceId`. Nothing is written when it throws. */
   assignBenches(
-    props: AgentProfileKey & { assignment: AgentProfileBenchAssignment },
+    props: AgentProfileKey & {
+      workspaceId: string;
+      assignment: AgentProfileBenchAssignment;
+    },
   ): Promise<OwnedAgentProfile>;
   /** Connects the App the profile acts as, replacing an earlier one. Throws as `AgentGithubApps.connect` does. */
   connectGithubApp(
@@ -62,7 +65,10 @@ export interface OwnedAgentProfiles {
 export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
   private readonly profiles: AgentProfileRepository;
   private readonly assignments: AgentProfileBenchRepository;
-  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly principals: Pick<
+    ServicePrincipalRepository,
+    'listInWorkspace'
+  >;
   private readonly updates: AgentProfileUpdates;
   private readonly githubApps: AgentGithubApps;
 
@@ -114,10 +120,13 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
   }
 
   /**
-   * Bench ownership is checked twice on purpose. This service refuses a bench that is not the owner's before any write is attempted, by the same rule the owned task benches use: one of the owner's service accounts with a non-null `benchId`. The repository checks again inside the write transaction, holding the accounts so none is removed before its row is written. The two rules must stay in step.
+   * Bench ownership is checked twice on purpose. This service refuses a bench before any write is attempted, by the same rule the owned task benches use: one of the workspace's service accounts with a non-null `benchId` that the owner created. A colleague's bench is left out because a profile is still its owner's and runs only on their own benches. The repository checks the owner again inside the write transaction, holding the accounts so none is removed before its row is written.
    */
   async assignBenches(
-    props: AgentProfileKey & { assignment: AgentProfileBenchAssignment },
+    props: AgentProfileKey & {
+      workspaceId: string;
+      assignment: AgentProfileBenchAssignment;
+    },
   ): Promise<OwnedAgentProfile> {
     const profile = await this.require(props);
     const benchIds = props.assignment.benches.map(({ benchId }) => benchId);
@@ -131,6 +140,7 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
     }
     await this.requireOwnedBenches({
       ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       benchIds,
     });
 
@@ -170,12 +180,19 @@ export class StoredOwnedAgentProfiles implements OwnedAgentProfiles {
 
   private async requireOwnedBenches(props: {
     ownerUserId: string;
+    workspaceId: string;
     benchIds: readonly string[];
   }): Promise<void> {
-    const principals = await this.principals.listOwnedBy(props);
+    const principals = await this.principals.listInWorkspace({
+      workspaceId: props.workspaceId,
+    });
     const owned = new Set(
       principals
-        .filter((principal) => principal.benchId !== null)
+        .filter(
+          (principal) =>
+            principal.benchId !== null &&
+            principal.ownerUserId === props.ownerUserId,
+        )
         .map((principal) => principal.id),
     );
     const unowned = props.benchIds.find((benchId) => !owned.has(benchId));

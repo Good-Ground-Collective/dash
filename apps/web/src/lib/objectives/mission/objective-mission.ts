@@ -21,11 +21,11 @@ import { MissionEpicOrder } from '#lib/objectives/mission/mission-epic-order.ts'
 import { MissionUnlistedActions } from '#lib/objectives/mission/mission-unlisted-actions.ts';
 import { MissionHealth } from '#lib/objectives/mission/mission-health.ts';
 import { MissionStop } from '#lib/objectives/mission/mission-stop.ts';
-import { MissionWaveRows } from '#lib/objectives/mission/mission-wave-rows.ts';
 import {
   type MissionState,
   MissionWording,
 } from '#lib/objectives/mission/mission-wording.ts';
+import { MissionWaveRows } from '#lib/objectives/mission/waves/mission-wave-rows.ts';
 
 const agentActions = new Set<string>(missionAgentActions);
 
@@ -56,6 +56,7 @@ export class ObjectiveMission {
   readonly session: string;
   readonly sessionId: string;
   readonly receivedAt: Date;
+  /** The waves on show: the current epic's beside an Epic order, else every item's. */
   readonly waves: MissionWave[];
   readonly buckets: MissionBucket[];
   readonly waiting: MissionWaiting[];
@@ -99,7 +100,10 @@ export class ObjectiveMission {
     this.session = MissionWording.shortSession(report.sessionId);
     this.sessionId = report.sessionId;
     this.receivedAt = report.receivedAt;
-    this.waves = MissionWaveRows.of({ items, repository });
+    this.waves =
+      this.epicOrder.length > 0
+        ? (this.epicOrder.find(({ state }) => state === 'now')?.waves ?? [])
+        : MissionWaveRows.of({ items, repository });
     this.buckets = missionBuckets.map((key) => ({
       key,
       label: MissionWording.bucketLabel(key),

@@ -26,9 +26,9 @@ export type HttpHarnessUpdatesProps = z.input<
 >;
 
 /**
- * The harnesses on a bench the signed-in person owns, and asking for them to be updated. Failures
+ * The harnesses on a bench in the signed-in person's active workspace, and asking for them to be updated. Failures
  * are `MissionControlError`s: `SIGN_IN_REQUIRED` when signed out, `BENCH_NOT_FOUND` (404) for a
- * bench the person doesn't own, `BENCH_HARNESS_UPDATE_NOT_GRANTED` (403) for a bench paired
+ * bench that workspace doesn't have, `BENCH_HARNESS_UPDATE_NOT_GRANTED` (403) for a bench paired
  * without the update permission, and `BENCH_HARNESS_NOT_UPDATABLE` (422) for a harness Dash
  * cannot update.
  */

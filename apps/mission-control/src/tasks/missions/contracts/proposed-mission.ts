@@ -4,6 +4,7 @@ import type { MissionObjective } from '#src/tasks/missions/contracts/mission-obj
 /** The mission a person is about to start: what it works on, who runs it and where. */
 export interface ProposedMission {
   ownerUserId: string;
+  workspaceId: string;
   objective: MissionObjective;
   agent: AssignedAgentProfile;
   benchId: string | undefined;

@@ -20,7 +20,7 @@ import type { BenchStateRepository } from '#src/benches/repositories/bench-state
 import type { HarnessLatestVersions } from '#src/benches/services/harness-latest-versions/harness-latest-versions.ts';
 
 const ownedHarnessUpdatesPropsSchema = z.object({
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   commands: z.custom<BenchCommandRepository>(),
   versions: z.custom<HarnessLatestVersions>(),
@@ -33,22 +33,26 @@ const ownedHarnessUpdatesPropsSchema = z.object({
 });
 
 export interface HarnessUpdates {
-  /** Each harness the bench reported, with how it compares to its latest release and how the last update asked for went. Rejects with `BenchNotFoundError` for an unknown bench and for one the person doesn't own. */
+  /** Each harness the bench reported, with how it compares to its latest release and how the last update asked for went. Rejects with `BenchNotFoundError` for an unknown bench and for another workspace's. */
   matrix(props: {
-    ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<BenchHarnessMatrix>;
   /** Records an update of one harness for the bench's daemon to fetch and answers it. Rejects with `BenchNotFoundError` as `matrix` does, with `BenchHarnessUpdateNotGrantedError` when the bench was not paired with the harness update permission, and with `BenchHarnessNotUpdatableError` for a harness the bench did not report or Dash does not track. The `bench-daemon` and `claude-plugins` actions need no reported harness. */
   request(props: {
-    ownerUserId: string;
+    workspaceId: string;
+    requestedByUserId: string;
     benchId: string;
     harnessId: string;
   }): Promise<BenchCommandRecord>;
 }
 
-/** Harness updates for the benches a person owns. A bench's permission is the scope its account was paired with, so a bench without it is refused here, before anything is recorded for it. */
+/** Harness updates for the benches of a workspace, which any member may ask for. A bench's permission is the scope its account was paired with, so a bench without it is refused here, before anything is recorded for it. */
 export class OwnedHarnessUpdates implements HarnessUpdates {
-  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly principals: Pick<
+    ServicePrincipalRepository,
+    'listInWorkspace'
+  >;
   private readonly states: Pick<BenchStateRepository, 'find'>;
   private readonly commands: BenchCommandRepository;
   private readonly versions: HarnessLatestVersions;
@@ -64,10 +68,10 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
   }
 
   async matrix(props: {
-    ownerUserId: string;
+    workspaceId: string;
     benchId: string;
   }): Promise<BenchHarnessMatrix> {
-    const bench = await this.ownedBench(props);
+    const bench = await this.benchIn(props);
     const [installed, latest, commands] = await Promise.all([
       this.installedHarnesses(props.benchId),
       this.versions.latest(),
@@ -105,11 +109,12 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
   }
 
   async request(props: {
-    ownerUserId: string;
+    workspaceId: string;
+    requestedByUserId: string;
     benchId: string;
     harnessId: string;
   }): Promise<BenchCommandRecord> {
-    const bench = await this.ownedBench(props);
+    const bench = await this.benchIn(props);
     if (!OwnedHarnessUpdates.canUpdate(bench)) {
       throw new BenchHarnessUpdateNotGrantedError({ named: props.benchId });
     }
@@ -125,7 +130,7 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
     return this.commands.request({
       principalId: bench.id,
       harnessId: props.harnessId,
-      requestedByUserId: props.ownerUserId,
+      requestedByUserId: props.requestedByUserId,
       requestedAt,
       abandonedBefore: new Date(
         requestedAt.getTime() - benchCommandAbandonedAfterMilliseconds,
@@ -154,14 +159,14 @@ export class OwnedHarnessUpdates implements HarnessUpdates {
     return state?.harnesses?.harnesses ?? [];
   }
 
-  private async ownedBench(props: {
-    ownerUserId: string;
+  private async benchIn(props: {
+    workspaceId: string;
     benchId: string;
   }): Promise<ServicePrincipal> {
-    const owned = await this.principals.listOwnedBy({
-      ownerUserId: props.ownerUserId,
+    const principals = await this.principals.listInWorkspace({
+      workspaceId: props.workspaceId,
     });
-    const bench = owned.find(
+    const bench = principals.find(
       (principal) => principal.benchId === props.benchId,
     );
     if (bench === undefined) {

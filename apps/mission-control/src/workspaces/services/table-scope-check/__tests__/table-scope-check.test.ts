@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { SharedKeySchema } from '#src/workspaces/__tests__/support/shared-key-schema.ts';
 import type { DatabaseSchema } from '#src/workspaces/services/table-scope-check/database-schema.ts';
 import { RegistryTableScopeCheck } from '#src/workspaces/services/table-scope-check/table-scope-check.ts';
 import type { TableScope } from '#src/workspaces/definitions/table-scopes/table-scope.ts';
@@ -26,10 +27,26 @@ const migrated: DatabaseSchema = {
     { table: 'repository', column: 'connection_id', notNull: true },
     { table: 'release', column: 'repository_id', notNull: true },
   ],
+  primaryKeys: [],
   foreignKeys: [
-    { table: 'connection', columns: ['workspace_id'], parent: 'workspace' },
-    { table: 'repository', columns: ['connection_id'], parent: 'connection' },
-    { table: 'release', columns: ['repository_id'], parent: 'repository' },
+    {
+      table: 'connection',
+      columns: ['workspace_id'],
+      parent: 'workspace',
+      referencedColumns: ['id'],
+    },
+    {
+      table: 'repository',
+      columns: ['connection_id'],
+      parent: 'connection',
+      referencedColumns: ['id'],
+    },
+    {
+      table: 'release',
+      columns: ['repository_id'],
+      parent: 'repository',
+      referencedColumns: ['id'],
+    },
   ],
 };
 
@@ -73,6 +90,7 @@ describe('RegistryTableScopeCheck', () => {
         {
           tables: ['passkey', 'briefing', 'task'],
           columns: [],
+          primaryKeys: [],
           foreignKeys: [],
         },
       ),
@@ -186,6 +204,7 @@ describe('RegistryTableScopeCheck parent chains', () => {
               table: 'repository',
               columns: ['latest_release_id'],
               parent: 'release',
+              referencedColumns: ['id'],
             },
           ],
         },
@@ -194,5 +213,55 @@ describe('RegistryTableScopeCheck parent chains', () => {
       'repository: its parents never reach a workspace table',
       'release: its parents never reach a workspace table',
     ]);
+  });
+});
+
+describe('RegistryTableScopeCheck shared-key parents', () => {
+  it('accepts a column that points at the key the parent’s primary key points at', () => {
+    expect(SharedKeySchema.problems(SharedKeySchema.with())).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the parent’s primary key has another column too',
+      { primaryKey: ['principal_id', 'workspace_id'] },
+    ],
+    [
+      'the shared column is not the parent’s primary key',
+      { primaryKey: ['id'] },
+    ],
+    ['the two point at different tables', { reference: { parent: 'team' } }],
+    [
+      'the two point at different columns',
+      { reference: { referencedColumns: ['email'] } },
+    ],
+    [
+      'the child’s foreign key has two columns',
+      {
+        reference: {
+          columns: ['reference_id', 'kind'],
+          referencedColumns: ['id', 'kind'],
+        },
+      },
+    ],
+    [
+      'the parent’s foreign key has two columns',
+      {
+        principal: {
+          columns: ['principal_id', 'kind'],
+          referencedColumns: ['id', 'kind'],
+        },
+      },
+    ],
+  ])('refuses it when %s', (_, change) => {
+    expect(SharedKeySchema.problems(SharedKeySchema.with(change))).toEqual([
+      'key: needs an FK from reference_id to profile',
+    ]);
+  });
+
+  it('refuses it when the column allows null', () => {
+    expect(
+      SharedKeySchema.problems(SharedKeySchema.with({ notNull: false })),
+    ).toEqual(['key: needs a NOT NULL reference_id']);
   });
 });

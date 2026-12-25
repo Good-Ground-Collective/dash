@@ -54,8 +54,9 @@ export interface AgentSessionRepository {
     since: Date;
     workspaceId: string;
   }): Promise<AgentSessionState[]>;
-  /** The sessions reported through the bench's key, updated at or after `since` and not lost, that have reported the plugin version their hooks run, most recently updated first. Only a session's own row counts, not its subagents'. */
+  /** The workspace's sessions reported through the bench's key, updated at or after `since` and not lost, that have reported the plugin version their hooks run, most recently updated first. Only a session's own row counts, not its subagents'. Two workspaces may each hold a bench with the same id, so the bench is named by both. */
   listPluginsOnBench(props: {
+    workspaceId: string;
     benchId: string;
     since: Date;
   }): Promise<AgentSessionPlugin[]>;
@@ -152,6 +153,7 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
   }
 
   async listPluginsOnBench(props: {
+    workspaceId: string;
     benchId: string;
     since: Date;
   }): Promise<AgentSessionPlugin[]> {
@@ -160,6 +162,7 @@ export class DrizzleAgentSessionRepository implements AgentSessionRepository {
       .from(agentSessionTable)
       .where(
         and(
+          eq(agentSessionTable.workspaceId, props.workspaceId),
           eq(agentSessionTable.benchId, props.benchId),
           eq(agentSessionTable.agentId, parentAgentId),
           isNotNull(agentSessionTable.plugin),

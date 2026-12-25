@@ -78,7 +78,20 @@ describe('GET /api/benches/:benchId/tooling access', () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it('answers 404 for a bench the person does not own', async () => {
+  it('answers 404 for a bench of another workspace', async () => {
+    await served.pairForUpdates();
+    const stranger = await served.accounts.memberOfAnotherWorkspace();
+
+    const response = await served.send({
+      method: 'GET',
+      url: '/api/benches/studio-mac/tooling',
+      headers: { cookie: stranger },
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('answers 404 for an unknown bench', async () => {
     await served.pairForUpdates();
 
     const response = await served.send({

@@ -11,7 +11,9 @@ export const tableScopeSchema = z.discriminatedUnion('kind', [
       through: z.string().describe('The column that holds the parent row.'),
       parent: z.string().describe('The scoped table the column points at.'),
     })
-    .describe('Its rows belong to the workspace their parent row belongs to.'),
+    .describe(
+      "Its rows belong to the workspace their parent row belongs to. `through` points at the parent table, or at the same key the parent's primary key points at. For such a shared key the database does not guarantee a parent row exists, so a row with no parent row belongs to no workspace.",
+    ),
   z
     .object({ kind: z.literal('personal') })
     .describe('Its rows belong to one person.'),

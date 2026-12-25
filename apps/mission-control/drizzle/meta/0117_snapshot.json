@@ -1,5 +1,5 @@
 {
-  "id": "6800428c-5153-493c-b43f-f5d1a414d2f6",
+  "id": "c14661f4-281a-45a6-b4b4-00cb0f14e961",
   "prevId": "fa74f821-fb32-44bb-8f47-6f55a8cef0aa",
   "version": "7",
   "dialect": "postgresql",
@@ -3602,9 +3602,15 @@
           "method": "btree",
           "with": {}
         },
-        "service_profile_bench_id_idx": {
-          "name": "service_profile_bench_id_idx",
+        "service_profile_workspace_bench_id_idx": {
+          "name": "service_profile_workspace_bench_id_idx",
           "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "bench_id",
               "isExpression": false,
@@ -3617,9 +3623,15 @@
           "method": "btree",
           "with": {}
         },
-        "service_profile_agent_name_idx": {
-          "name": "service_profile_agent_name_idx",
+        "service_profile_workspace_agent_name_idx": {
+          "name": "service_profile_workspace_agent_name_idx",
           "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "agent_name",
               "isExpression": false,
@@ -4536,12 +4548,6 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "provider": {
           "name": "provider",
           "type": "text",
@@ -4645,37 +4651,9 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "connection_workspace_id_idx": {
-          "name": "connection_workspace_id_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
-        "connection_workspace_id_workspace_id_fk": {
-          "name": "connection_workspace_id_workspace_id_fk",
-          "tableFrom": "connection",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "connection_connected_by_user_id_fk": {
           "name": "connection_connected_by_user_id_fk",
           "tableFrom": "connection",
@@ -4923,12 +4901,6 @@
       "name": "install_request",
       "schema": "",
       "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "user_id": {
           "name": "user_id",
           "type": "uuid",
@@ -4957,19 +4929,6 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "install_request_workspace_id_workspace_id_fk": {
-          "name": "install_request_workspace_id_workspace_id_fk",
-          "tableFrom": "install_request",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "install_request_user_id_user_id_fk": {
           "name": "install_request_user_id_user_id_fk",
           "tableFrom": "install_request",
@@ -4985,10 +4944,9 @@
         }
       },
       "compositePrimaryKeys": {
-        "install_request_pk": {
-          "name": "install_request_pk",
+        "install_request_user_id_provider_account_external_id_pk": {
+          "name": "install_request_user_id_provider_account_external_id_pk",
           "columns": [
-            "workspace_id",
             "user_id",
             "provider",
             "account_external_id"
@@ -6887,12 +6845,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "idempotency_key": {
           "name": "idempotency_key",
           "type": "uuid",
@@ -6993,21 +6945,6 @@
         }
       },
       "indexes": {
-        "github_pull_review_submission_workspace_id_idx": {
-          "name": "github_pull_review_submission_workspace_id_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "github_pull_review_submission_key_idx": {
           "name": "github_pull_review_submission_key_idx",
           "columns": [
@@ -7058,19 +6995,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "github_pull_review_submission_workspace_id_workspace_id_fk": {
-          "name": "github_pull_review_submission_workspace_id_workspace_id_fk",
-          "tableFrom": "github_pull_review_submission",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
           ],
           "columnsTo": [
             "id"

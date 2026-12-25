@@ -44,9 +44,10 @@ const ownedTaskQueuePropsSchema = z.object({
 const threadTitleMax = 200;
 
 export interface TaskQueue {
-  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench the person does not own, with `TaskNoBenchError` when there is no bench to use, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
+  /** Starts a thread with its first question and queues the task to `benchId`, or to the person's default bench. With `agentId` the task runs as that agent and `TaskRouting.route` picks the bench, rejecting as it does; `followUp` and `retry` route the same way. With `objectiveId` the thread is linked to that initiative or epic, and the task carries its links and, for a GitHub epic, its repository. A `chat` kind starts a conversation whose first message is `question`. Rejects with `ObjectiveNotFoundError` for an objective the person cannot see, with `BenchNotFoundError` for a bench the person did not pair in the workspace, with `TaskNoBenchError` when there is no bench to use, and with `TaskBenchCannotChatError` for a chat on a bench whose latest `bench.info` does not report chat. */
   create(props: {
     ownerUserId: string;
+    workspaceId: string;
     kind?: TaskKind | undefined;
     question: string;
     benchId?: string | undefined;
@@ -62,6 +63,7 @@ export interface TaskQueue {
    */
   followUp(props: {
     ownerUserId: string;
+    workspaceId: string;
     threadId: string;
     question: string;
     benchId?: string | undefined;
@@ -77,6 +79,7 @@ export interface TaskQueue {
    */
   retry(props: {
     ownerUserId: string;
+    workspaceId: string;
     taskId: string;
     benchId?: string | undefined;
     agentId?: string | null | undefined;
@@ -115,6 +118,7 @@ export class OwnedTaskQueue implements TaskQueue {
 
   async create(props: {
     ownerUserId: string;
+    workspaceId: string;
     kind?: TaskKind | undefined;
     question: string;
     benchId?: string | undefined;
@@ -173,6 +177,7 @@ export class OwnedTaskQueue implements TaskQueue {
 
   async followUp(props: {
     ownerUserId: string;
+    workspaceId: string;
     threadId: string;
     question: string;
     benchId?: string | undefined;
@@ -216,6 +221,7 @@ export class OwnedTaskQueue implements TaskQueue {
 
   async retry(props: {
     ownerUserId: string;
+    workspaceId: string;
     taskId: string;
     benchId?: string | undefined;
     agentId?: string | null | undefined;
@@ -237,6 +243,7 @@ export class OwnedTaskQueue implements TaskQueue {
     });
     const { bench, agentId } = await this.routing.route({
       ownerUserId: props.ownerUserId,
+      workspaceId: props.workspaceId,
       benchId: props.benchId,
       ...this.succession.forRetry({ failed, agentId: props.agentId }),
     });

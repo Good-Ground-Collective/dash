@@ -13,14 +13,17 @@ import type {
 } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 
 export interface ServicePrincipals {
-  /** Creates a `service` principal owned by a person, with a synthetic `svc-<id>@service.invalid` email. */
+  /** Creates a `service` principal in a workspace, recording the person who created it, with a synthetic `svc-<id>@service.invalid` email. */
   create(props: NewServicePrincipal): Promise<ServicePrincipal>;
   /** `null` for an unknown id and for a person's id alike. */
   find(props: { id: string }): Promise<ServicePrincipal | null>;
-  /** The bench account for this bench id, whoever owns it, or `null`. */
-  findByBench(props: { benchId: string }): Promise<ServicePrincipal | null>;
-  /** The service principals a person owns, oldest first. */
-  listOwnedBy(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
+  /** The workspace's bench account for this bench id, whoever created it, or `null`. */
+  findByBench(props: {
+    workspaceId: string;
+    benchId: string;
+  }): Promise<ServicePrincipal | null>;
+  /** The workspace's service principals, oldest first. */
+  listInWorkspace(props: { workspaceId: string }): Promise<ServicePrincipal[]>;
   /** Replaces the account's name, description, colour, scopes and bench id together, or none of them. `null` when it didn't exist. */
   update(props: {
     id: string;
@@ -73,15 +76,16 @@ export class StoredServicePrincipals implements ServicePrincipals {
   }
 
   async findByBench(props: {
+    workspaceId: string;
     benchId: string;
   }): Promise<ServicePrincipal | null> {
     return this.repository.findByBench(props);
   }
 
-  async listOwnedBy(props: {
-    ownerUserId: string;
+  async listInWorkspace(props: {
+    workspaceId: string;
   }): Promise<ServicePrincipal[]> {
-    return this.repository.listOwnedBy(props);
+    return this.repository.listInWorkspace(props);
   }
 
   async update(props: {
