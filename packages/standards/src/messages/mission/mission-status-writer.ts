@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { missionPlannedWaveSchema } from '#src/messages/mission/mission-planned-wave.js';
 import { missionRepositorySchema } from '#src/messages/mission/mission-repository.js';
 import {
   missionActions,
@@ -93,6 +94,7 @@ export const missionItemSchema = z.object({
     .describe(
       'Never negative: a done ticket is wave 0; a ticket in or behind a dependency cycle is one past the last planned wave.',
     ),
+  plannedWave: missionPlannedWaveSchema.optional(),
   repository: z
     .string()
     .max(missionRepositoryLength)

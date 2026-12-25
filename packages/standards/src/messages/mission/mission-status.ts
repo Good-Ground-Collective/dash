@@ -5,6 +5,7 @@ import {
   harnessName,
   identifier,
 } from '#src/messages/agent/agent-identifiers.js';
+import { missionPlannedWaveSchema } from '#src/messages/mission/mission-planned-wave.js';
 import {
   missionBasesSchema,
   missionDetailSchema,
@@ -93,6 +94,11 @@ const wireRepositoryEntry = missionRepositorySchema
 
 const wireItem = missionItemSchema.omit({ clonePath: true }).extend({
   ticket: wireTicket,
+  plannedWave: missionPlannedWaveSchema
+    .optional()
+    .describe(
+      'The wave the ticket was planned in, counted over all tickets, finished ones included. Absent from a flight-rules that predates it.',
+    ),
   repository: wireRepository,
   action: missionAction,
   pr: missionPullSchema

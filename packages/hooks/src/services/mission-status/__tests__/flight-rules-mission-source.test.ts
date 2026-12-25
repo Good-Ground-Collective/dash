@@ -123,6 +123,24 @@ describe('FlightRulesMissionSource reading per-repository status', () => {
   });
 });
 
+describe('FlightRulesMissionSource reading planned waves', () => {
+  it('keeps the planned wave of open and finished items', async () => {
+    fake = await FakeFlightRules.install(directory);
+    const status = FakeFlightRules.futureStatus();
+    const [open, finished] = status.inFlight;
+    await fake.prints({
+      ...status,
+      inFlight: [{ ...open!, plannedWave: 2 }],
+      done: [{ ...finished!, wave: 0, plannedWave: 0 }],
+    });
+
+    const snapshot = await new FlightRulesMissionSource().read(request);
+
+    expect(snapshot.inFlight[0]?.plannedWave).toBe(2);
+    expect(snapshot.done[0]?.plannedWave).toBe(0);
+  });
+});
+
 describe('FlightRulesMissionSource leaving no snapshot', () => {
   it.each([
     [

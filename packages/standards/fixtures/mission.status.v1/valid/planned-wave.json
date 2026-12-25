@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "1.4",
+  "kind": "mission.status",
+  "id": "2b7e1c94-5a3d-4f08-9c61-7d4e8a0b5f23",
+  "emittedAt": "2026-12-24T21:00:00Z",
+  "payload": {
+    "sessionId": "7c2e4a10-9b3d-4e5f-a6c7-1d2e3f4a5b6c",
+    "harness": "claude-code",
+    "repository": "Good-Ground-Collective/dash",
+    "scope": {
+      "kind": "epic",
+      "id": "1130"
+    },
+    "status": {
+      "v": 1,
+      "scope": {
+        "kind": "epic",
+        "id": "1130",
+        "title": "Planned waves"
+      },
+      "epicInFlight": "1130",
+      "complete": false,
+      "next": ["start"],
+      "counts": {
+        "startable": 1,
+        "inFlight": 0,
+        "mergeable": 0,
+        "awaitingHuman": 0,
+        "blocked": 1,
+        "done": 2
+      },
+      "startable": [
+        {
+          "ticket": {
+            "id": "12",
+            "title": "Show the planned wave",
+            "status": "todo",
+            "epicId": "1130",
+            "repository": null
+          },
+          "wave": 0,
+          "plannedWave": 1,
+          "repository": "good-ground-collective/dash",
+          "action": "start",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ready-to-start",
+              "detail": "wave 0, no open blocker, epic is in flight"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "inFlight": [],
+      "mergeable": [],
+      "awaitingHuman": [],
+      "blocked": [
+        {
+          "ticket": {
+            "id": "13",
+            "title": "Group tickets by wave",
+            "status": "todo",
+            "epicId": "1130",
+            "repository": null
+          },
+          "wave": 1,
+          "plannedWave": 2,
+          "repository": "good-ground-collective/dash",
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "waiting-on-blocker",
+              "detail": "waiting on open ticket(s): 12"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "done": [
+        {
+          "ticket": {
+            "id": "10",
+            "title": "Add the field",
+            "status": "done",
+            "epicId": "1130",
+            "repository": null
+          },
+          "wave": 0,
+          "plannedWave": 0,
+          "repository": "good-ground-collective/dash",
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "ticket is done"
+            }
+          ],
+          "excludedBy": null
+        },
+        {
+          "ticket": {
+            "id": "11",
+            "title": "Relay the field",
+            "status": "done",
+            "epicId": "1130",
+            "repository": null
+          },
+          "wave": 0,
+          "plannedWave": 1,
+          "repository": "good-ground-collective/dash",
+          "action": "none",
+          "pr": null,
+          "reasons": [
+            {
+              "code": "ticket-done",
+              "detail": "ticket is done"
+            }
+          ],
+          "excludedBy": null
+        }
+      ],
+      "cycles": [],
+      "crossEpicEdges": [],
+      "warnings": []
+    }
+  }
+}
