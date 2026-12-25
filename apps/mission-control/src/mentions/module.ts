@@ -71,6 +71,7 @@ import type { HttpModule } from '#src/platform/contracts/http-module.ts';
 import type { WorkflowModule } from '#src/platform/contracts/workflow-module.ts';
 import type { MentionSettings } from '#src/platform/definitions/config/mention-environment.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 
 const mentionsModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
@@ -103,6 +104,7 @@ const mentionsModulePropsSchema = z.object({
     .describe('Null while there is no OpenAI key and so no budget.'),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /**
@@ -110,7 +112,8 @@ const mentionsModulePropsSchema = z.object({
  * rules, and judges it with OpenAI's Decisions API. GitHub reaches it two ways: webhook
  * deliveries of installations Dash owns, and a read every 10 minutes of each guest
  * organization and Jira site. A mention the classifier judges to ask something of the person
- * becomes a Needs you item; one it cannot judge is shown too. `GET /mentions/filtered` lets
+ * becomes a Needs you item; one it cannot judge is shown too. Each mention belongs to the
+ * workspace of the connection that read it. `GET /mentions/filtered` lets
  * the person check what was left out and overrule it, and `GET /mentions/classification`
  * says where the month's budget for judging stands.
  */
@@ -147,6 +150,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
       budget: props.budget,
       ownerTimeZone: props.ownerTimeZone,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
     this.plugin = async (app) => {
       routes.register(app);
@@ -210,6 +214,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
     webhookEvents: WebhookEventRegistry;
     attention: MentionAttention;
     identity: Pick<Identity, 'session'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     settings: MentionSettings | null;
   }): MentionsModule {
     const { database } = props;
@@ -245,6 +250,7 @@ export class MentionsModule implements HttpModule, WorkflowModule {
             }),
       ownerTimeZone,
       identity: props.identity,
+      workspaces: props.workspaces,
     });
   }
 

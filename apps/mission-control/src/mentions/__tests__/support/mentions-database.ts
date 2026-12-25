@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import pg from 'pg';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
@@ -14,12 +14,19 @@ import { DrizzleWebhookPayloadRepository } from '#src/mentions/repositories/webh
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import {
+  workspaceMemberTable,
+  workspaceTable,
+} from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 export const mentionPeople = {
   ada: '00000000-0000-4000-8000-0000000000a1',
   grace: '00000000-0000-4000-8000-0000000000a2',
 } as const;
+
+export const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 export const mentionConnections = {
   githubGuest: '00000000-0000-4000-8000-0000000000c1',
@@ -29,7 +36,8 @@ export const mentionConnections = {
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
- * never reset each other's rows. It holds Ada and Grace, and nothing else, after each reset.
+ * never reset each other's rows. It holds Ada and Grace, both members of the founding
+ * workspace, and nothing else of theirs, after each reset.
  */
 export class MentionsDatabase {
   readonly database: PostgresDatabase;
@@ -65,16 +73,61 @@ export class MentionsDatabase {
         email: 'grace@example.com',
       },
     ]);
+    await SeededFoundingWorkspace.in(this.database);
+    await orm.insert(workspaceMemberTable).values(
+      Object.values(mentionPeople).map((userId) => ({
+        workspaceId: foundingWorkspaceId,
+        userId,
+        role: 'member' as const,
+      })),
+    );
   }
 
-  /** Stores a GitHub organization of `connectedBy` as the connections module does: a `guest` connection with its credential. */
+  /** Stores a second workspace, which `memberOf` belongs to in addition to the founding one unless `only` is set, when they leave the founding one. Answers its id. */
+  async addWorkspace(
+    props: { memberOf?: string; only?: boolean } = {},
+  ): Promise<string> {
+    const orm = this.database.orm;
+    await orm
+      .insert(workspaceTable)
+      .values({ id: otherWorkspaceId, name: 'ThinkLP' })
+      .onConflictDoNothing();
+    if (props.memberOf !== undefined) {
+      await orm.insert(workspaceMemberTable).values({
+        workspaceId: otherWorkspaceId,
+        userId: props.memberOf,
+        role: 'member',
+      });
+      if (props.only === true) {
+        await this.leave(props.memberOf);
+      }
+    }
+    return otherWorkspaceId;
+  }
+
+  /** Takes the person out of the founding workspace. */
+  async leave(userId: string): Promise<void> {
+    await this.database.orm
+      .delete(workspaceMemberTable)
+      .where(
+        and(
+          eq(workspaceMemberTable.workspaceId, foundingWorkspaceId),
+          eq(workspaceMemberTable.userId, userId),
+        ),
+      );
+  }
+
+  /** Stores a GitHub organization of `connectedBy` as the connections module does: a `guest` connection with its credential, in the founding workspace unless another is named. */
   async addGithubGuest(props: {
     id: string;
+    workspaceId?: string;
     connectedBy: string;
     viewerLogin: string;
   }): Promise<void> {
+    const workspaceId = props.workspaceId ?? foundingWorkspaceId;
     await SeededConnection.in(this.database, {
       id: props.id,
+      workspaceId,
       provider: 'github',
       kind: 'guest',
       accountExternalId: `org-${props.id}`,
@@ -87,7 +140,7 @@ export class MentionsDatabase {
       .insert(connectionGithubGuestCredentialTable)
       .values({
         connectionId: props.id,
-        workspaceId: foundingWorkspaceId,
+        workspaceId,
         connectedBy: props.connectedBy,
         organization: 'acme-widgets',
         viewerLogin: props.viewerLogin,
@@ -99,11 +152,15 @@ export class MentionsDatabase {
   /** Stores a Jira site of `connectedBy`, whose connection holds the Atlassian account id the credential acts as. */
   async addJiraSite(props: {
     id: string;
+    workspaceId?: string;
+    site?: string;
     connectedBy: string;
     accountId: string;
   }): Promise<void> {
+    const workspaceId = props.workspaceId ?? foundingWorkspaceId;
     await SeededConnection.in(this.database, {
       id: props.id,
+      workspaceId,
       provider: 'jira',
       kind: 'guest',
       accountExternalId: props.accountId,
@@ -114,9 +171,9 @@ export class MentionsDatabase {
     });
     await this.database.orm.insert(connectionJiraCredentialTable).values({
       connectionId: props.id,
-      workspaceId: foundingWorkspaceId,
+      workspaceId,
       connectedBy: props.connectedBy,
-      site: 'example.atlassian.net',
+      site: props.site ?? 'example.atlassian.net',
       email: 'ada@example.com',
       sealedToken: 'v1.sealed.for.test',
       lastFour: '6789',

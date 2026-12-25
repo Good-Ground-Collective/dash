@@ -2,7 +2,6 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import type { Identity } from '#src/auth/services/identity/identity.ts';
-import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { OwnerTimeZoneReader } from '#src/spend/repositories/owner-time-zones/owner-time-zone-reader.ts';
 import { BudgetMonth } from '#src/spend/services/budget-month/budget-month.ts';
 import {
@@ -21,6 +20,11 @@ import type { MentionBudget } from '#src/mentions/services/mention-budget/mentio
 import type { MentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  type ActiveMember,
+  SignedInMember,
+} from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
 
 const microUsdPerUsd = 1_000_000;
 
@@ -32,29 +36,31 @@ const mentionRoutesPropsSchema = z.object({
     .describe('Null while mentions are not judged and have no budget.'),
   ownerTimeZone: z.custom<OwnerTimeZoneReader>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 const mentionIdParamsSchema = z.object({ id: z.uuid() });
 
 /**
- * What the classifier made of the signed-in person's mentions. `GET /mentions/filtered` lists
- * them with their verdicts so the filter can be checked, `PUT /mentions/:id/override` shows
- * or hides one against the classifier's call, `POST /mentions/dismiss` hides the mention
- * behind a Needs you item, and `GET /mentions/classification` says where
- * the month's budget stands and whether mentions are being shown without being judged.
+ * What the classifier made of the signed-in person's mentions in their active workspace.
+ * `GET /mentions/filtered` lists them with their verdicts so the filter can be checked,
+ * `PUT /mentions/:id/override` shows or hides one against the classifier's call,
+ * `POST /mentions/dismiss` hides the mention behind a Needs you item, and
+ * `GET /mentions/classification` says where the month's budget stands and whether mentions
+ * are being shown without being judged.
  */
 export class MentionRoutes {
   private readonly review: MentionVerdictReview;
   private readonly budget: MentionBudget | null;
   private readonly ownerTimeZone: OwnerTimeZoneReader;
-  private readonly person: SignedInPerson;
+  private readonly members: SignedInMember;
 
   constructor(input: z.input<typeof mentionRoutesPropsSchema>) {
     const props = mentionRoutesPropsSchema.parse(input);
     this.review = props.review;
     this.budget = props.budget;
     this.ownerTimeZone = props.ownerTimeZone;
-    this.person = new SignedInPerson({ identity: props.identity });
+    this.members = new SignedInMember(props);
   }
 
   register(app: ZodFastifyInstance): void {
@@ -63,9 +69,7 @@ export class MentionRoutes {
       { schema: { response: { 200: filteredMentionsSchema } } },
       async (request) => ({
         threshold: mentionClassificationLimits.actionableThreshold,
-        mentions: await this.review.filtered({
-          userId: await this.signedIn(request),
-        }),
+        mentions: await this.review.filtered(await this.member(request)),
       }),
     );
 
@@ -81,7 +85,7 @@ export class MentionRoutes {
       },
       async (request) =>
         this.review.choose({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           mentionId: request.params.id,
           decision: request.body.decision,
           now: new Date(),
@@ -99,7 +103,7 @@ export class MentionRoutes {
       },
       async (request) =>
         this.review.dismiss({
-          userId: await this.signedIn(request),
+          ...(await this.member(request)),
           provider: request.body.provider,
           externalId: request.body.externalId,
           now: new Date(),
@@ -110,7 +114,7 @@ export class MentionRoutes {
       '/mentions/classification',
       { schema: { response: { 200: mentionClassificationReportSchema } } },
       async (request) => {
-        await this.signedIn(request);
+        await this.member(request);
         return this.report();
       },
     );
@@ -143,11 +147,13 @@ export class MentionRoutes {
     };
   }
 
-  private async signedIn(request: FastifyRequest): Promise<string> {
-    const userId = await this.person.of(request);
-    if (userId === null) {
+  private async member(
+    request: FastifyRequest,
+  ): Promise<Pick<ActiveMember, 'userId' | 'workspaceId'>> {
+    const member = await this.members.inActiveWorkspace(request);
+    if (member === null) {
       throw new MentionSignInRequiredError();
     }
-    return userId;
+    return { userId: member.userId, workspaceId: member.workspaceId };
   }
 }

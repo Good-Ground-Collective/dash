@@ -11,6 +11,7 @@ import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
 import type { NewMentionSpend } from '#src/mentions/repositories/mention-spend/mention-spend-repository.ts';
 import { DecidingMentionClassification } from '#src/mentions/services/mention-classification/mention-classification.ts';
 import { CheckingMentionVerdictReview } from '#src/mentions/services/mention-verdict-review/mention-verdict-review.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const classifiedAt = new Date('2026-12-02T10:00:00.000Z');
 
@@ -46,15 +47,21 @@ export class ClassificationRig {
     });
   }
 
-  /** Collects a mention for Ada, as the collection does, and answers it as stored. */
-  async collect(mention = SyntheticMentions.github()): Promise<StoredMention> {
+  /** Collects a mention for Ada in the founding workspace unless another is named, as the collection does, and answers it as stored. */
+  async collect(
+    mention = SyntheticMentions.github(),
+    workspaceId: string = foundingWorkspaceId,
+  ): Promise<StoredMention> {
     await this.mentions.store({
       userId: ada.userId,
+      workspaceId,
       connectionId: null,
       mentions: [mention],
     });
     const stored = this.mentions.kept.find(
-      ({ externalId }) => externalId === mention.externalId,
+      (held) =>
+        held.externalId === mention.externalId &&
+        held.workspaceId === workspaceId,
     );
     if (stored === undefined) {
       throw new TypeError('The mention was not stored');

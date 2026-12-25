@@ -827,6 +827,13 @@
       "when": 1798225436035,
       "tag": "0120_workspace_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1798229698511,
+      "tag": "0121_mention_workspaces",
+      "breakpoints": true
     }
   ]
 }

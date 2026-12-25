@@ -3,12 +3,13 @@ import type { Mention } from '@dash/integrations-core';
 import type { StoredMention } from '#src/mentions/contracts/stored-mention.ts';
 import type { MentionRepository } from '#src/mentions/repositories/mentions/mention-repository.ts';
 
-/** Mentions in memory, kept once per person and provider id as the database keeps them, a changed text overwriting the old. */
+/** Mentions in memory, kept once per workspace, person and provider id as the database keeps them, a changed text overwriting the old. */
 export class InMemoryMentions implements MentionRepository {
   readonly kept: StoredMention[] = [];
 
   async store(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string | null;
     mentions: readonly Mention[];
   }): Promise<number> {
@@ -16,6 +17,7 @@ export class InMemoryMentions implements MentionRepository {
     for (const mention of props.mentions) {
       const known = this.kept.findIndex(
         (held) =>
+          held.workspaceId === props.workspaceId &&
           held.userId === props.userId &&
           held.provider === mention.provider &&
           held.externalId === mention.externalId,
@@ -37,6 +39,7 @@ export class InMemoryMentions implements MentionRepository {
       this.kept.push({
         id: crypto.randomUUID(),
         userId: props.userId,
+        workspaceId: props.workspaceId,
         connectionId: props.connectionId,
         provider: mention.provider,
         externalId: mention.externalId,
@@ -56,11 +59,13 @@ export class InMemoryMentions implements MentionRepository {
 
   async forget(props: {
     userId: string;
+    workspaceId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<string[]> {
     const gone = this.kept.filter(
       (held) =>
+        held.workspaceId === props.workspaceId &&
         held.userId === props.userId &&
         held.provider === props.provider &&
         props.externalIds.includes(held.externalId),
@@ -72,20 +77,28 @@ export class InMemoryMentions implements MentionRepository {
   }
 
   async holders(props: {
+    workspaceId: string;
     provider: Mention['provider'];
     externalIds: readonly string[];
   }): Promise<{ userId: string; externalId: string }[]> {
     return this.kept
       .filter(
         (held) =>
+          held.workspaceId === props.workspaceId &&
           held.provider === props.provider &&
           props.externalIds.includes(held.externalId),
       )
       .map(({ userId, externalId }) => ({ userId, externalId }));
   }
 
-  async forUser(props: { userId: string }): Promise<StoredMention[]> {
-    return this.kept.filter(({ userId }) => userId === props.userId);
+  async forUser(props: {
+    userId: string;
+    workspaceId: string;
+  }): Promise<StoredMention[]> {
+    return this.kept.filter(
+      (held) =>
+        held.workspaceId === props.workspaceId && held.userId === props.userId,
+    );
   }
 
   async find(props: { id: string }): Promise<StoredMention | null> {
@@ -94,12 +107,14 @@ export class InMemoryMentions implements MentionRepository {
 
   async heldBy(props: {
     userId: string;
+    workspaceId: string;
     provider: Mention['provider'];
     externalId: string;
   }): Promise<StoredMention | null> {
     return (
       this.kept.find(
         (held) =>
+          held.workspaceId === props.workspaceId &&
           held.userId === props.userId &&
           held.provider === props.provider &&
           held.externalId === props.externalId,
@@ -109,6 +124,7 @@ export class InMemoryMentions implements MentionRepository {
 
   async earlierOnSubject(props: {
     userId: string;
+    workspaceId: string;
     subject: string;
     before: Date;
     excluding: string;
@@ -116,6 +132,7 @@ export class InMemoryMentions implements MentionRepository {
     const earlier = this.kept
       .filter(
         (held) =>
+          held.workspaceId === props.workspaceId &&
           held.userId === props.userId &&
           held.subject === props.subject &&
           held.id !== props.excluding &&

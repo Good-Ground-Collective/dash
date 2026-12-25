@@ -137,6 +137,7 @@ export class TrackedMentionSync implements MentionSync {
       await this.collection.collect({
         recipient: {
           userId: target.connectedBy,
+          workspaceId: target.workspaceId,
           connectionId: target.connectionId,
           handle: target.handle,
         },

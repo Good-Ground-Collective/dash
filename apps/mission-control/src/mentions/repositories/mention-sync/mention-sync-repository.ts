@@ -139,6 +139,7 @@ export class DrizzleMentionSyncRepository implements MentionSyncRepository {
     return this.database.orm
       .select({
         connectionId: connectionTable.id,
+        workspaceId: connectionTable.workspaceId,
         provider: connectionTable.provider,
         connectedBy: connectionTable.connectedBy,
         accountId: connectionTable.accountExternalId,

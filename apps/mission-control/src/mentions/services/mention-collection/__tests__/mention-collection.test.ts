@@ -7,11 +7,17 @@ import {
   now,
   SyntheticMentions,
 } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { StoringMentionCollection } from '#src/mentions/services/mention-collection/mention-collection.ts';
 import { RuledMentionNoiseFilter } from '#src/mentions/services/mention-noise-filter/mention-noise-filter.ts';
 
 const connectionId = '00000000-0000-4000-8000-0000000000c1';
-const recipient = { userId: ada.userId, connectionId, handle: ada.login };
+const recipient = {
+  userId: ada.userId,
+  workspaceId: foundingWorkspaceId,
+  connectionId,
+  handle: ada.login,
+};
 
 class Collecting {
   readonly mentions = new InMemoryMentions();

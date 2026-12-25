@@ -8,6 +8,7 @@ import {
   ada,
   SyntheticMentions,
 } from '#src/mentions/__tests__/support/synthetic-mentions.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 describe('CheckingMentionVerdictReview overrides', () => {
   it('shows a hidden mention anyway, and the choice survives a later judgment', async () => {
@@ -19,6 +20,7 @@ describe('CheckingMentionVerdictReview overrides', () => {
     await rig.classify(mention.id);
 
     const shown = await rig.review.choose({
+      workspaceId: foundingWorkspaceId,
       userId: ada.userId,
       mentionId: mention.id,
       decision: 'show',
@@ -49,6 +51,7 @@ describe('CheckingMentionVerdictReview dismissing from Needs you', () => {
     expect(rig.attention.open).toHaveLength(1);
 
     const dismissed = await rig.review.dismiss({
+      workspaceId: foundingWorkspaceId,
       userId: ada.userId,
       provider: mention.provider,
       externalId: mention.externalId,
@@ -82,6 +85,7 @@ describe('CheckingMentionVerdictReview dismissing from Needs you', () => {
 
     await expect(
       rig.review.dismiss({
+        workspaceId: foundingWorkspaceId,
         userId: '00000000-0000-4000-8000-0000000000a2',
         provider: mention.provider,
         externalId: mention.externalId,
@@ -101,6 +105,7 @@ describe('CheckingMentionVerdictReview hiding and refusing overrides', () => {
     expect(rig.attention.open).toHaveLength(1);
 
     const hidden = await rig.review.choose({
+      workspaceId: foundingWorkspaceId,
       userId: ada.userId,
       mentionId: mention.id,
       decision: 'hide',
@@ -117,6 +122,7 @@ describe('CheckingMentionVerdictReview hiding and refusing overrides', () => {
 
     await expect(
       rig.review.choose({
+        workspaceId: foundingWorkspaceId,
         userId: ada.userId,
         mentionId: mention.id,
         decision: 'hide',
@@ -128,6 +134,7 @@ describe('CheckingMentionVerdictReview hiding and refusing overrides', () => {
     await rig.classify(mention.id);
     await expect(
       rig.review.choose({
+        workspaceId: foundingWorkspaceId,
         userId: '00000000-0000-4000-8000-0000000000a2',
         mentionId: mention.id,
         decision: 'hide',
@@ -158,7 +165,10 @@ describe('CheckingMentionVerdictReview listing what was filtered', () => {
     await rig.classify(older.id);
     await rig.classify(newer.id);
 
-    const filtered = await rig.review.filtered({ userId: ada.userId });
+    const filtered = await rig.review.filtered({
+      workspaceId: foundingWorkspaceId,
+      userId: ada.userId,
+    });
 
     expect(filtered).toMatchObject([
       {

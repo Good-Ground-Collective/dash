@@ -174,6 +174,7 @@ export class MissionControlHttpModules {
     connections: this.sources.connectionRepository,
     webhookEvents: this.sources.webhookEvents,
     githubFeed: this.githubFeed,
+    workspaces: this.sources.workspaces.workspaces,
   });
 
   private readonly artifacts = ArtifactsModule.on({

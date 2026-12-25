@@ -63,18 +63,24 @@ export interface MentionVerdictRepository {
   }): Promise<MentionVerdict>;
   /** The verdict of a mention, or `null` when it has none. */
   find(props: { mentionId: string }): Promise<MentionVerdict | null>;
-  /** Records the person's decision on one of their own judged mentions, or clears it with `null`, and answers the mention with its verdict. `null` when they hold no such mention or it has no verdict yet. */
+  /** Records the person's decision on one of their own judged mentions in the workspace, or clears it with `null`, and answers the mention with its verdict. `null` when they hold no such mention there or it has no verdict yet. */
   override(props: {
     userId: string;
+    workspaceId: string;
     mentionId: string;
     override: MentionVerdictOverride | null;
     at: Date;
   }): Promise<JudgedMention | null>;
-  /** The person's newest judged mentions, at most `limit`, shown or not. */
-  recent(props: { userId: string; limit: number }): Promise<JudgedMention[]>;
-  /** The person's mentions decided at or after `since`, shown or not, the most recent decision first, at most `limit`. A decision is the person's override when they made one, else the classifier's judgment. */
+  /** The person's newest judged mentions in the workspace, at most `limit`, shown or not. */
+  recent(props: {
+    userId: string;
+    workspaceId: string;
+    limit: number;
+  }): Promise<JudgedMention[]>;
+  /** The person's mentions in the workspace decided at or after `since`, shown or not, the most recent decision first, at most `limit`. A decision is the person's override when they made one, else the classifier's judgment. */
   decidedSince(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
     limit: number;
   }): Promise<JudgedMention[]>;
@@ -150,6 +156,7 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
 
   async override(props: {
     userId: string;
+    workspaceId: string;
     mentionId: string;
     override: MentionVerdictOverride | null;
     at: Date;
@@ -160,7 +167,7 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
       .where(
         and(
           eq(mentionTable.id, props.mentionId),
-          eq(mentionTable.userId, props.userId),
+          DrizzleMentionVerdictRepository.heldIn(props),
         ),
       );
     if (owned === undefined) {
@@ -185,19 +192,27 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
 
   async recent(props: {
     userId: string;
+    workspaceId: string;
     limit: number;
   }): Promise<JudgedMention[]> {
-    return this.judged(eq(mentionTable.userId, props.userId), props.limit);
+    return this.judged(
+      DrizzleMentionVerdictRepository.heldIn(props),
+      props.limit,
+    );
   }
 
   async decidedSince(props: {
     userId: string;
+    workspaceId: string;
     since: Date;
     limit: number;
   }): Promise<JudgedMention[]> {
     const decided = sql`coalesce(${mentionVerdictTable.overriddenAt}, ${mentionVerdictTable.decidedAt})`;
     return this.judged(
-      and(eq(mentionTable.userId, props.userId), gte(decided, props.since)),
+      and(
+        DrizzleMentionVerdictRepository.heldIn(props),
+        gte(decided, props.since),
+      ),
       props.limit,
       [desc(decided), desc(mentionTable.id)],
     );
@@ -222,6 +237,16 @@ export class DrizzleMentionVerdictRepository implements MentionVerdictRepository
       mention: MentionRows.stored(row.mention),
       verdict: DrizzleMentionVerdictRepository.verdictOf(row.verdict),
     }));
+  }
+
+  private static heldIn(props: {
+    userId: string;
+    workspaceId: string;
+  }): SQL | undefined {
+    return and(
+      eq(mentionTable.workspaceId, props.workspaceId),
+      eq(mentionTable.userId, props.userId),
+    );
   }
 
   private static verdictOf(
