@@ -58,6 +58,7 @@ export class ServedWorkspaces {
       modules: [
         new WorkspacesModule({
           workspaces: accounts.workspaces,
+          invites: accounts.invites,
           identity: accounts.auth.identity,
         }),
       ],

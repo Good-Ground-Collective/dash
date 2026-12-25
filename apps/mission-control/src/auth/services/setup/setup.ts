@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import {
   type AuthContext,
   type BetterAuthPlugin,
@@ -36,6 +34,7 @@ import type {
   PasskeyEnrolmentUser,
 } from '#src/auth/services/passkeys/passkeys.ts';
 import { SetupThrottle } from '#src/auth/services/setup/setup-throttle.ts';
+import { tokenDigest } from '#src/platform/services/token-digest/token-digest.ts';
 
 const enrolmentPrefix = 'setup-enrolment:';
 const enrolmentLifetimeMilliseconds = 10 * 60 * 1000;
@@ -216,7 +215,7 @@ export class TokenSetup implements Setup {
         model: 'setupToken',
         data: {
           slot: tokenSlot,
-          tokenHash: this.hash(token),
+          tokenHash: tokenDigest.of(token),
           createdAt: new Date(),
         },
       });
@@ -234,7 +233,7 @@ export class TokenSetup implements Setup {
     this.throttle.attempt({ logger: props.context.logger });
     await this.assertTokenStored({
       adapter: props.context.adapter,
-      tokenHash: this.hash(input.token),
+      tokenHash: tokenDigest.of(input.token),
     });
     return { valid: true };
   }
@@ -244,7 +243,7 @@ export class TokenSetup implements Setup {
     input: SetupBegin;
   }): Promise<SetupEnrolment> {
     const input = setupBeginSchema.parse(props.input);
-    const tokenHash = this.hash(input.token);
+    const tokenHash = tokenDigest.of(input.token);
     await this.assertNotClosed(props.context.adapter);
     this.throttle.attempt({ logger: props.context.logger });
     await this.assertTokenStored({ adapter: props.context.adapter, tokenHash });
@@ -302,10 +301,6 @@ export class TokenSetup implements Setup {
       model: 'user',
       where: [{ field: 'kind', value: principalKindSchema.enum.user }],
     });
-  }
-
-  private hash(token: string): string {
-    return createHash('sha256').update(token).digest('base64url');
   }
 
   private parseGrant(value: string): SetupGrant {
