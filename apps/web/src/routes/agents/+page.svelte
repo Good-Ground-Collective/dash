@@ -77,11 +77,16 @@
 
   {#if !feed.loaded}
     <div class="notice" role="status">
-      <p class="title">Agent sessions didn’t load</p>
-      <p class="body">
-        Mission Control didn’t send them. Reload to try again; the rest of Dash
-        still works.
-      </p>
+      {#if data.agents.status === 'no-active-workspace'}
+        <p class="title">No active workspace</p>
+        <p class="body">Switch to one of your workspaces.</p>
+      {:else}
+        <p class="title">Agent sessions didn’t load</p>
+        <p class="body">
+          Mission Control didn’t send them. Reload to try again; the rest of
+          Dash still works.
+        </p>
+      {/if}
     </div>
   {:else}
     {#if focusMissing}

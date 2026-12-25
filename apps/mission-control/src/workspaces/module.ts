@@ -9,20 +9,26 @@ import {
   DrizzleWorkspaceRepository,
   type WorkspaceRepository,
 } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import {
+  RoleBasedWorkspaceAuthorization,
+  type WorkspaceAuthorization,
+} from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const workspacesModulePropsSchema = z.object({
   workspaces: z.custom<WorkspaceRepository>(),
   identity: z.custom<Pick<Identity, 'session' | 'switchWorkspace'>>(),
 });
 
-/** The workspaces people work in, and who is in each. People list theirs and switch between them. */
+/** The workspaces people work in, and who is in each. People list theirs and switch between them, and other modules ask `authorization` what a person may do in one. */
 export class WorkspacesModule implements HttpModule {
   readonly workspaces: WorkspaceRepository;
+  readonly authorization: WorkspaceAuthorization;
   readonly plugin: FastifyPluginAsyncZod;
 
   constructor(input: z.input<typeof workspacesModulePropsSchema>) {
     const props = workspacesModulePropsSchema.parse(input);
     this.workspaces = props.workspaces;
+    this.authorization = new RoleBasedWorkspaceAuthorization(props);
     const routes = new WorkspaceRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);

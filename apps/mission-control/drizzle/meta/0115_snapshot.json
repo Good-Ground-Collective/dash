@@ -1,5 +1,5 @@
 {
-  "id": "6eae33f1-4ff9-4d6f-8bd6-5adae75c5be1",
+  "id": "42211976-fb1b-4c0a-8d29-f5e4b6ba5541",
   "prevId": "6e544723-0326-46f0-99c9-5f951acbc210",
   "version": "7",
   "dialect": "postgresql",
@@ -623,6 +623,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -652,6 +658,21 @@
           "columns": [
             {
               "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_heartbeat_workspace_id_idx": {
+          "name": "agent_heartbeat_workspace_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -702,6 +723,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "agent_heartbeat_workspace_id_workspace_id_fk": {
+          "name": "agent_heartbeat_workspace_id_workspace_id_fk",
+          "tableFrom": "agent_heartbeat",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -770,6 +804,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -778,6 +818,21 @@
           "columns": [
             {
               "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_session_usage_workspace_id_idx": {
+          "name": "agent_session_usage_workspace_id_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -796,6 +851,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "reported_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_session_usage_workspace_id_workspace_id_fk": {
+          "name": "agent_session_usage_workspace_id_workspace_id_fk",
+          "tableFrom": "agent_session_usage",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
           ],
           "columnsTo": [
             "id"
@@ -975,6 +1043,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -992,9 +1066,44 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "agent_session_workspace_id_updated_at_idx": {
+          "name": "agent_session_workspace_id_updated_at_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "agent_session_workspace_id_workspace_id_fk": {
+          "name": "agent_session_workspace_id_workspace_id_fk",
+          "tableFrom": "agent_session",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "agent_session_reported_by_session_id_agent_id_pk": {
           "name": "agent_session_reported_by_session_id_agent_id_pk",
@@ -8499,145 +8608,6 @@
           "value": "\"mission_stop\".\"scope_kind\" in ('epic', 'initiative')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.tracker_field_choice": {
-      "name": "tracker_field_choice",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_node_id": {
-          "name": "scope_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_name": {
-          "name": "field_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tracker_field_choice_connection_id_connection_id_fk": {
-          "name": "tracker_field_choice_connection_id_connection_id_fk",
-          "tableFrom": "tracker_field_choice",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tracker_field_choice_connection_id_scope_node_id_kind_pk": {
-          "name": "tracker_field_choice_connection_id_scope_node_id_kind_pk",
-          "columns": [
-            "connection_id",
-            "scope_node_id",
-            "kind"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.tracker_priority_value": {
-      "name": "tracker_priority_value",
-      "schema": "",
-      "columns": {
-        "connection_id": {
-          "name": "connection_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope_node_id": {
-          "name": "scope_node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "raw_value": {
-          "name": "raw_value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "default_priority": {
-          "name": "default_priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "override_priority": {
-          "name": "override_priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tracker_priority_value_connection_id_connection_id_fk": {
-          "name": "tracker_priority_value_connection_id_connection_id_fk",
-          "tableFrom": "tracker_priority_value",
-          "tableTo": "connection",
-          "columnsFrom": [
-            "connection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "tracker_priority_value_connection_id_scope_node_id_field_id_raw_value_pk": {
-          "name": "tracker_priority_value_connection_id_scope_node_id_field_id_raw_value_pk",
-          "columns": [
-            "connection_id",
-            "scope_node_id",
-            "field_id",
-            "raw_value"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.objective_ticket_dependency": {

@@ -47,7 +47,7 @@ test.afterEach(async () => {
 
 test('the Artifacts section counts its artifacts and open comments and lists each with its thumbnail, agent, ticket, version and comment pill', async () => {
   await activity.pick('published');
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
 
   const artifacts = page.getByRole('region', { name: /^Artifacts/u });
   await expect(artifacts.getByRole('heading', { level: 2 })).toHaveText(
@@ -69,7 +69,7 @@ test('the Artifacts section counts its artifacts and open comments and lists eac
 });
 
 test('an objective with no artifacts keeps the empty state', async () => {
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
 
   await expect(page.getByRole('region', { name: 'Artifacts' })).toContainText(
     emptyState,
@@ -79,7 +79,7 @@ test('an objective with no artifacts keeps the empty state', async () => {
 test('on a desktop an artifact attached to a question opens Studio, and one attached to none opens its artifact page', async () => {
   await activity.pick('published');
   await stack.post('scenario?name=mockups');
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
 
   const artifacts = page.getByRole('region', { name: /^Artifacts/u });
   const link = artifacts.getByRole('link', { name: /Sessions list mockups/u });
@@ -99,7 +99,7 @@ test('on a phone an artifact opens the sheet over the page instead of leaving it
   await activity.pick('published');
   await stack.post('scenario?name=mockups');
   await page.setViewportSize(phone);
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
   await events.listening();
 
   await page
@@ -108,12 +108,12 @@ test('on a phone an artifact opens the sheet over the page instead of leaving it
     .click();
 
   await expect(page.getByRole('dialog', { name: /^Sheet: / })).toBeVisible();
-  await expect(page).toHaveURL(/\/objectives\/PVT_launch$/u);
+  await expect(page).toHaveURL(/\/objectives\/PVT_launch\?tab=artifacts$/u);
 });
 
 test('on a desktop an artifact made only for the wide width still links to Studio', async () => {
   await activity.pick('published');
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
 
   const artifacts = page.getByRole('region', { name: /^Artifacts/u });
   await expect(
@@ -128,7 +128,7 @@ test('on a phone an artifact made only for the wide width offers Open on desktop
   await activity.pick('published');
   await stack.post('scenario?name=mockups');
   await page.setViewportSize(phone);
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
   await events.listening();
   const artifacts = page.getByRole('region', { name: /^Artifacts/u });
   const wide = artifacts.locator('li', { hasText: 'Passkey prompt states' });
@@ -137,7 +137,7 @@ test('on a phone an artifact made only for the wide width offers Open on desktop
   await expect(wide.locator('[data-part="artifact-wide-only"]')).toBeVisible();
   await wide.getByRole('button', { name: 'Open on desktop' }).click();
   await expect(page.getByRole('dialog', { name: /^Sheet: / })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/objectives\/PVT_launch$/u);
+  await expect(page).toHaveURL(/\/objectives\/PVT_launch\?tab=artifacts$/u);
 
   await artifacts.getByRole('link', { name: /Sessions list mockups/u }).click();
   await expect(page.getByRole('dialog', { name: /^Sheet: / })).toBeVisible();
@@ -151,7 +151,7 @@ for (const viewport of [
     await activity.pick('published');
     await stack.post('scenario?name=asks');
     await page.setViewportSize(viewport.size);
-    await page.goto('/objectives/PVT_launch');
+    await page.goto('/objectives/PVT_launch?tab=work');
     await events.listening();
 
     const work = page.getByRole('region', { name: 'Work' });
@@ -175,7 +175,7 @@ for (const viewport of [
     await activity.pick('shared-item');
     await stack.post('scenario?name=many-asks');
     await page.setViewportSize(viewport.size);
-    await page.goto('/objectives/PVT_launch');
+    await page.goto('/objectives/PVT_launch?tab=work');
     await events.listening();
 
     await page
@@ -191,7 +191,7 @@ for (const viewport of [
   test(`at ${viewport.name} width the page does not scroll sideways and every control is 44 px tall`, async () => {
     await activity.pick('published');
     await page.setViewportSize(viewport.size);
-    await page.goto('/objectives/PVT_launch');
+    await page.goto('/objectives/PVT_launch?tab=work');
     await expect(page.locator('[data-group="waiting"]')).toBeVisible();
 
     const overflow = await page.evaluate(
@@ -205,7 +205,7 @@ for (const viewport of [
 }
 
 test('without a waiting question the group is not there', async () => {
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=work');
 
   await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
   await expect(page.locator('[data-group="waiting"]')).toHaveCount(0);
@@ -213,7 +213,7 @@ test('without a waiting question the group is not there', async () => {
 
 test('a comment change on an artifact refreshes the section without a reload', async () => {
   await activity.pick('published');
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=artifacts');
   await events.listening();
   await page.evaluate(() => {
     Object.assign(window, { stayedOnThisPage: true });
@@ -235,7 +235,7 @@ test('a comment change on an artifact refreshes the section without a reload', a
 
 test('a new question in Needs you refreshes the waiting group without a reload', async () => {
   await activity.pick('published');
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=work');
   await events.listening();
   const waiting = page.locator('[data-group="waiting"]');
   await expect(waiting.getByRole('listitem')).toHaveCount(1);
@@ -248,7 +248,7 @@ test('a new question in Needs you refreshes the waiting group without a reload',
 
 test('a question closed while its Needs you item stays open refreshes the waiting group without a reload', async () => {
   await activity.pick('asked-more');
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=work');
   await events.listening();
   await page.evaluate(() => {
     Object.assign(window, { stayedOnThisPage: true });

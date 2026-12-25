@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   beforeAll,
@@ -130,6 +131,7 @@ describe.skipIf(databaseUrl === null)(
         const { intake, items, questions } = world;
         await store?.database.orm.insert(agentSessionTable).values({
           reportedBy: principalId,
+          workspaceId: foundingWorkspaceId,
           sessionId: AgentQuestionFixtures.SESSION,
           reporterName: 'studio-mac',
           harness: 'claude-code',
@@ -158,6 +160,7 @@ describe.skipIf(databaseUrl === null)(
         const { intake, items, questions } = world;
         const row = {
           reportedBy: principalId,
+          workspaceId: foundingWorkspaceId,
           sessionId: AgentQuestionFixtures.SESSION,
           reporterName: 'studio-mac',
           harness: 'claude-code',
@@ -183,6 +186,7 @@ describe.skipIf(databaseUrl === null)(
       const { intake, items } = world;
       await store?.database.orm.insert(agentSessionTable).values({
         reportedBy: principalId,
+        workspaceId: foundingWorkspaceId,
         sessionId: AgentQuestionFixtures.SESSION,
         agentId: 'explore-1',
         reporterName: 'studio-mac',

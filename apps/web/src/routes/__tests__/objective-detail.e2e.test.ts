@@ -12,9 +12,6 @@ let missionControl = '';
 let events: BriefingDriver;
 let objectives: ObjectivesPageDriver;
 
-const emptyState =
-  'None yet. When an agent working on this objective’s tickets publishes one, it shows here with its comments.';
-
 test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   missionControl = projectSettingsSchema.parse(
     testInfo.project.metadata,
@@ -75,7 +72,7 @@ test('an epic row’s title opens its page while its chevron still expands the r
   ).toBeVisible();
 });
 
-test('the header names the title, priority, due date and source, and links out to the tracker in a new tab', async () => {
+test('the header names the title, priority and due date but no source, and links out to the tracker in a new tab', async () => {
   await page.goto('/objectives/PVT_launch');
 
   const header = page.locator('main header').filter({
@@ -86,8 +83,9 @@ test('the header names the title, priority, due date and source, and links out t
   ).toHaveAttribute('href', '/objectives');
   await expect(header).toContainText('P1');
   await expect(header).toContainText('Due 18 Dec');
-  await expect(header).toContainText('GitHub Project');
-  const open = header.getByRole('link', { name: /^Open on GitHub/u });
+  await expect(header).not.toContainText('GitHub Project');
+  await expect(header).not.toContainText('acme-labs');
+  const open = header.getByRole('link', { name: /^Open in GitHub/u });
   await expect(open).toHaveAttribute(
     'href',
     'https://github.com/orgs/acme-labs/projects/1',
@@ -118,7 +116,7 @@ test('progress sums the epics’ tickets in four segments, with doing distinct f
 });
 
 test('work is grouped by state, collapses past five and shows what Mission Control capped', async () => {
-  await page.goto('/objectives/PVT_launch');
+  await page.goto('/objectives/PVT_launch?tab=work');
 
   const work = page.getByRole('region', { name: 'Work' });
   await expect(work.getByRole('heading', { level: 3 })).toHaveText([
@@ -146,46 +144,86 @@ test('work is grouped by state, collapses past five and shows what Mission Contr
   ).toBeVisible();
 });
 
-test('the Artifacts section shows its empty state beside the work, with a slot above it for the mission', async () => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+test('each tab is a link that shows its own content and marks itself current', async () => {
   await page.goto('/objectives/PVT_launch');
+  const tabs = page.getByRole('navigation', { name: 'Objective' });
+  const content = {
+    overview: page.locator('[data-part="objective-progress"]'),
+    mission: page.locator('[data-slot="mission"]'),
+    work: page.getByRole('region', { name: 'Work' }),
+    artifacts: page.getByRole('region', { name: 'Artifacts' }),
+    notes: page.getByRole('region', { name: 'Notes' }),
+  };
 
-  const artifacts = page.getByRole('region', { name: 'Artifacts' });
-  await expect(artifacts).toContainText(emptyState);
+  for (const [key, name] of [
+    ['mission', /^Mission$/u],
+    ['work', /^Work \d+ in total$/u],
+    ['artifacts', /^Artifacts \d+ in total$/u],
+    ['notes', /^Notes \d+ in total$/u],
+    ['overview', /^Overview$/u],
+  ] as const) {
+    const link = tabs.getByRole('link', { name });
+    await link.click();
+    await expect(page).toHaveURL(`/objectives/PVT_launch?tab=${key}`);
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+    for (const [other, shown] of Object.entries(content)) {
+      const visible = other === key && key !== 'mission';
+      await expect(shown).toHaveCount(visible ? 1 : 0);
+    }
+  }
+  await expect(tabs.locator('a svg')).toHaveCount(5);
+});
+
+test('the Work tab lists Work, then Research', async () => {
+  await page.goto('/objectives/PVT_launch?tab=work');
+
   const work = await page.getByRole('region', { name: 'Work' }).boundingBox();
-  const side = await artifacts.boundingBox();
-  expect(side?.x ?? 0).toBeGreaterThan((work?.x ?? 0) + (work?.width ?? 0));
-  await expect(page.locator('[data-slot="mission"]')).toHaveCount(1);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const stacked = await artifacts.boundingBox();
-  const above = await page.getByRole('region', { name: 'Work' }).boundingBox();
-  expect(stacked?.y ?? 0).toBeGreaterThan(
-    (above?.y ?? 0) + (above?.height ?? 0) - 1,
+  const research = await page
+    .getByRole('region', { name: 'Research', exact: true })
+    .boundingBox();
+  expect(research?.y ?? 0).toBeGreaterThan(
+    (work?.y ?? 0) + (work?.height ?? 0) - 1,
   );
+});
+
+test('an unknown tab shows Overview', async () => {
+  await page.goto('/objectives/PVT_launch?tab=board');
+
+  await expect(page.locator('[data-part="objective-progress"]')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Work' })).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Overview', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
+});
+
+test('on a phone the tab strip scrolls to the current tab without the page overflowing', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/objectives/PVT_launch?tab=notes');
+
+  const tabs = page.getByRole('navigation', { name: 'Objective' });
+  await expect(tabs.getByRole('link', { name: /^Notes/u })).toBeInViewport({
+    ratio: 1,
+  });
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('a Jira idea, a Jira epic and a standalone Jira epic say what they are and link out to Jira', async () => {
+test('a Jira idea, a Jira epic and a standalone Jira epic link out to Jira', async () => {
   await objectives.scenario('with-jira');
 
   await page.goto('/objectives/10001');
-  await expect(page.locator('[data-part="objective-source"]')).toHaveText(
-    'Jira idea',
-  );
   await expect(
     page.getByRole('link', { name: /^Open in Jira/u }),
   ).toHaveAttribute('href', 'https://acme.atlassian.net/browse/IDEA-1');
 
-  await page.goto('/objectives/10011');
-  await expect(page.locator('[data-part="objective-source"]')).toHaveText(
-    'Jira epic',
-  );
-
-  await page.goto('/objectives/10012');
-  await expect(page.locator('[data-part="objective-source"]')).toHaveText(
-    'Jira epic',
-  );
+  await page.goto('/objectives/10012?tab=work');
   await expect(
     page
       .getByRole('region', { name: 'Work' })
@@ -227,21 +265,23 @@ for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'phone', width: 390, height: 844 },
 ]) {
-  test(`at ${viewport.name} width the page does not scroll sideways and its controls are 44 px tall`, async () => {
+  test(`at ${viewport.name} width no tab scrolls sideways and its controls are 44 px tall`, async () => {
     await page.setViewportSize(viewport);
-    await page.goto('/objectives/PVT_launch');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Public launch' }),
-    ).toBeVisible();
+    for (const tab of ['overview', 'mission', 'work', 'artifacts', 'notes']) {
+      await page.goto(`/objectives/PVT_launch?tab=${tab}`);
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Public launch' }),
+      ).toBeVisible();
 
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-    if (viewport.name === 'phone') {
-      expect(await objectives.smallControls()).toEqual([]);
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      );
+      expect(overflow, tab).toBeLessThanOrEqual(0);
+      if (viewport.name === 'phone') {
+        expect(await objectives.smallControls(), tab).toEqual([]);
+      }
     }
     await page.setViewportSize({ width: 1280, height: 800 });
   });

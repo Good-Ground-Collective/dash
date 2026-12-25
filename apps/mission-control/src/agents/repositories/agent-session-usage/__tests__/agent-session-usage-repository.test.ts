@@ -1,3 +1,6 @@
+import { everyFoundingSessionFilter } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
+import { sql } from 'drizzle-orm';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import {
   afterAll,
   beforeAll,
@@ -10,6 +13,7 @@ import {
 
 import {
   AgentRecordsDatabase,
+  otherWorkspaceId,
   reporterIds,
 } from '#src/agents/__tests__/support/agent-records-database.ts';
 
@@ -36,13 +40,18 @@ afterAll(async () => {
   await store?.close();
 });
 
+const asBench = {
+  reportedBy: reporterIds.bench,
+  workspaceId: foundingWorkspaceId,
+};
+
 describe.skipIf(databaseUrl === null)(
   'DrizzleAgentSessionUsageRepository record',
   () => {
     it('adds up intervals that start at different times and replaces a reading of the same interval only with a later one', async () => {
       const { usage } = AgentRecordsDatabase.required(store);
       await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({ value: 100 }),
           sample({
@@ -54,13 +63,13 @@ describe.skipIf(databaseUrl === null)(
       });
 
       const stale = await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({ value: 7, timeUnixNano: firstStart + 5_000_000_000n }),
         ],
       });
       const later = await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({ value: 120, timeUnixNano: firstStart + 20_000_000_000n }),
         ],
@@ -81,7 +90,7 @@ describe.skipIf(databaseUrl === null)(
       const { usage } = AgentRecordsDatabase.required(store);
 
       const totals = await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({ value: 120, timeUnixNano: firstStart + 20_000_000_000n }),
           sample({ value: 100 }),
@@ -103,10 +112,11 @@ describe.skipIf(databaseUrl === null)(
 
     it('changes nothing when the same request is retried', async () => {
       const { usage } = AgentRecordsDatabase.required(store);
-      const request = {
-        reportedBy: reporterIds.bench,
-        samples: [sample({ value: 100 }), sample({ sessionId: 'session-b' })],
-      };
+      const samples = [
+        sample({ value: 100 }),
+        sample({ sessionId: 'session-b' }),
+      ];
+      const request = { ...asBench, samples };
 
       await usage.record(request);
       const retried = await usage.record(request);
@@ -117,12 +127,12 @@ describe.skipIf(databaseUrl === null)(
     it('answers only the sessions whose rows changed', async () => {
       const { usage } = AgentRecordsDatabase.required(store);
       await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [sample({}), sample({ sessionId: 'session-b' })],
       });
 
       const changed = await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({}),
           sample({
@@ -141,9 +151,7 @@ describe.skipIf(databaseUrl === null)(
     it('answers nothing for a request with no samples', async () => {
       const { usage } = AgentRecordsDatabase.required(store);
 
-      expect(
-        await usage.record({ reportedBy: reporterIds.bench, samples: [] }),
-      ).toEqual([]);
+      expect(await usage.record({ ...asBench, samples: [] })).toEqual([]);
     });
   },
 );
@@ -155,13 +163,13 @@ describe.skipIf(databaseUrl === null)(
       const { usage, sessions } = AgentRecordsDatabase.required(store);
 
       await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [sample({ sessionId: 'not-yet-seen' })],
       });
 
-      expect(await sessions.listUpdatedSince({ since: new Date(0) })).toEqual(
-        [],
-      );
+      expect(
+        await sessions.listUpdatedSince(everyFoundingSessionFilter),
+      ).toEqual([]);
       expect(
         await usage.totalsFor({
           sessions: [
@@ -174,12 +182,32 @@ describe.skipIf(databaseUrl === null)(
 );
 
 describe.skipIf(databaseUrl === null)(
+  'DrizzleAgentSessionUsageRepository workspaces',
+  () => {
+    it('keeps the workspace the usage was reported in', async () => {
+      const { usage, database } = AgentRecordsDatabase.required(store);
+
+      await usage.record({
+        reportedBy: reporterIds.other,
+        workspaceId: otherWorkspaceId,
+        samples: [sample({})],
+      });
+
+      const rows = await database.orm.execute(
+        sql`select workspace_id as "workspaceId" from agent_session_usage`,
+      );
+      expect(rows.rows).toEqual([{ workspaceId: otherWorkspaceId }]);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
   'DrizzleAgentSessionUsageRepository totalsFor',
   () => {
     it('totals each measure and model, and keeps principals apart', async () => {
       const { usage } = AgentRecordsDatabase.required(store);
       await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({ value: 100 }),
           sample({ measure: 'output_tokens', value: 30 }),
@@ -194,6 +222,7 @@ describe.skipIf(databaseUrl === null)(
       });
       await usage.record({
         reportedBy: reporterIds.other,
+        workspaceId: foundingWorkspaceId,
         samples: [sample({ value: 5 })],
       });
 
@@ -230,7 +259,7 @@ describe.skipIf(databaseUrl === null)(
       const { usage } = database;
       const day = 24 * 60 * 60 * 1000;
       await usage.record({
-        reportedBy: reporterIds.bench,
+        ...asBench,
         samples: [
           sample({ sessionId: 'old-session', value: 7 }),
           sample({ sessionId: 'mixed-session', value: 11 }),

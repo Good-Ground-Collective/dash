@@ -2,6 +2,8 @@
   import '#lib/auth-ui/auth-form.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { API_BASE_URL } from '$app/env/public';
+  import { page } from '$app/state';
+  import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import MissionAgentPicker from '#lib/objectives-ui/mission-start/MissionAgentPicker.svelte';
   import MissionReadinessRow from '#lib/objectives-ui/mission-start/MissionReadinessRow.svelte';
   import MissionRunSettings from '#lib/objectives-ui/mission-start/MissionRunSettings.svelte';
@@ -49,7 +51,12 @@
   };
 </script>
 
-<form method="POST" action="?/startMission" novalidate use:enhance={submitted}>
+<form
+  method="POST"
+  action={ObjectiveTabs.action({ url: page.url, name: 'startMission' })}
+  novalidate
+  use:enhance={submitted}
+>
   <div class="body">
     <MissionAgentPicker {draft} />
 

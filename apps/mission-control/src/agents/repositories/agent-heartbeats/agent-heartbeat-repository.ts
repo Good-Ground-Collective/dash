@@ -143,6 +143,7 @@ export class DrizzleAgentHeartbeatRepository implements AgentHeartbeatRepository
           agentSessionTable.agentId,
         ],
         set: {
+          workspaceId: sql`excluded.workspace_id`,
           reporterName: sql`excluded.reporter_name`,
           benchId: sql`excluded.bench_id`,
           hue: sql`excluded.hue`,

@@ -51,7 +51,11 @@ const linkedIssueSchema = z
   }));
 
 export const jiraIssueLinkSchema = z.object({
-  type: z.object({ name: z.string() }),
+  type: z.object({
+    name: z.string(),
+    inward: z.string(),
+    outward: z.string(),
+  }),
   inwardIssue: linkedIssueSchema.optional(),
   outwardIssue: linkedIssueSchema.optional(),
 });

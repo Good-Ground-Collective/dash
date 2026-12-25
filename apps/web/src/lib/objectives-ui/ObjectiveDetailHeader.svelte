@@ -1,65 +1,93 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { ChipTones } from '#lib/objectives/chip-tones.ts';
   import type { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
   import Chip from '#lib/objectives-ui/Chip.svelte';
   import DashFieldLabel from '#lib/objectives-ui/DashFieldLabel.svelte';
   import PersonAvatar from '#lib/people-ui/PersonAvatar.svelte';
 
-  let { detail, titleId }: { detail: ObjectiveDetail; titleId: string } =
-    $props();
+  let {
+    detail,
+    titleId,
+    actions,
+  }: {
+    detail: ObjectiveDetail;
+    titleId: string;
+    /** The page's own controls, on the right. */
+    actions?: Snippet;
+  } = $props();
 </script>
 
 <header class="head">
-  <a class="back" href="/objectives">← Objectives</a>
-  <h1 id={titleId}>{detail.title}</h1>
-  <div class="facts">
-    {#if detail.priority !== null}
-      <Chip
-        tone={ChipTones.forPriority(detail.priority.label)}
-        dash={detail.priority.fromDash}
-      >
-        <DashFieldLabel field={detail.priority} />
-      </Chip>
-    {/if}
-    {#if detail.due !== null}
-      <Chip tone="neutral" dash={detail.due.fromDash}>
-        <DashFieldLabel field={detail.due} />
-      </Chip>
-    {/if}
-    <span class="source" data-part="objective-source">
-      {detail.source.label}
-    </span>
-    {#if detail.profileRead}
-      <span class="engineer" data-part="objective-engineer">
-        {#if detail.engineer === null}
-          No engineer
-        {:else}
-          <PersonAvatar
-            name={detail.engineer.name}
-            avatarUrl={detail.engineer.avatarUrl}
-            decorative
-          />
-          {detail.engineer.name}
-          {#if detail.engineer.fromIdea}
-            <span class="inherited">from the idea</span>
+  <div class="heading">
+    <a class="back" href="/objectives">← Objectives</a>
+    <h1 id={titleId}>{detail.title}</h1>
+    <div class="facts">
+      {#if detail.priority !== null}
+        <Chip
+          tone={ChipTones.forPriority(detail.priority.label)}
+          dash={detail.priority.fromDash}
+        >
+          <DashFieldLabel field={detail.priority} />
+        </Chip>
+      {/if}
+      {#if detail.due !== null}
+        <Chip tone="neutral" dash={detail.due.fromDash}>
+          <DashFieldLabel field={detail.due} />
+        </Chip>
+      {/if}
+      {#if detail.profileRead}
+        <span class="engineer" data-part="objective-engineer">
+          {#if detail.engineer === null}
+            No engineer
+          {:else}
+            <PersonAvatar
+              name={detail.engineer.name}
+              avatarUrl={detail.engineer.avatarUrl}
+              decorative
+            />
+            {detail.engineer.name}
+            {#if detail.engineer.fromIdea}
+              <span class="inherited">from the idea</span>
+            {/if}
           {/if}
-        {/if}
-      </span>
-    {/if}
-    <a class="open" href={detail.href} target="_blank" rel="noreferrer">
-      {detail.source.linkOut}<span class="visually-hidden">
-        (opens in a new tab)
-      </span>
-    </a>
+        </span>
+      {/if}
+      <a class="open" href={detail.href} target="_blank" rel="noreferrer">
+        {detail.source.linkOut}<span class="visually-hidden">
+          (opens in a new tab)
+        </span>
+      </a>
+    </div>
   </div>
+  {#if actions !== undefined}
+    <div class="actions">{@render actions()}</div>
+  {/if}
 </header>
 
 <style>
   .head {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+  }
+
+  .heading {
+    display: grid;
     gap: var(--space-2);
     justify-items: start;
     min-width: 0;
+  }
+
+  .actions {
+    justify-self: end;
+    min-width: 0;
+  }
+
+  .actions:empty {
+    display: none;
   }
 
   .back {
@@ -86,10 +114,6 @@
     font-size: var(--font-size-sm);
   }
 
-  .source {
-    color: var(--ink-muted);
-  }
-
   .engineer {
     display: inline-flex;
     align-items: center;
@@ -108,5 +132,11 @@
     min-height: var(--touch-target);
     font-weight: var(--font-weight-medium);
     color: var(--ink);
+  }
+
+  @media (width < 40rem) {
+    .head {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

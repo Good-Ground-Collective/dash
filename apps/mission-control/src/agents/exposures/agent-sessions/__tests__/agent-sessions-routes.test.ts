@@ -6,6 +6,7 @@ import {
   bench,
 } from '#src/agents/__tests__/support/agent-heartbeat-fixtures.ts';
 import { AgentsHarness } from '#src/agents/__tests__/support/agents-harness.ts';
+import { ClaudeCodeMetricsFixtures } from '#src/agents/__tests__/support/claude-code-metrics-fixtures.ts';
 import { agentSessionsSchema } from '#src/agents/contracts/agent-session.ts';
 
 let served: AgentsHarness;
@@ -34,6 +35,33 @@ describe('GET /api/agents/sessions', () => {
     expect(response).toMatchObject({
       statusCode: 401,
       body: { code: 'SIGN_IN_REQUIRED' },
+    });
+  });
+
+  it('answers 409 to a person with no active workspace', async () => {
+    const cookie = await served.accounts.signIn({
+      email: 'grace@example.com',
+      inNoWorkspace: true,
+    });
+
+    const response = await served.sessions({ headers: { cookie } });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NO_ACTIVE_WORKSPACE' },
+    });
+  });
+
+  it('answers 409 to a person who has left their active workspace', async () => {
+    served.accounts.tables.workspaceMember.splice(0);
+
+    const response = await served.sessions({
+      headers: { cookie: served.cookie },
+    });
+
+    expect(response).toMatchObject({
+      statusCode: 409,
+      body: { code: 'NO_ACTIVE_WORKSPACE' },
     });
   });
 });
@@ -88,5 +116,27 @@ describe('GET /api/agents/sessions listing', () => {
         },
       ],
     });
+  });
+});
+
+describe('GET /api/agents/sessions across workspaces', () => {
+  it('shows a member of B none of A’s sessions or their usage', async () => {
+    await served.heartbeat({ seq: 1 });
+    await served.sendUsage({
+      points: [
+        ClaudeCodeMetricsFixtures.tokens({
+          type: 'input',
+          value: 1200,
+          start: 0,
+          end: 10,
+        }),
+      ],
+    });
+    const cookie = await served.memberOfAnotherWorkspace();
+
+    const response = await served.sessions({ headers: { cookie } });
+
+    expect(response).toEqual({ statusCode: 200, body: { sessions: [] } });
+    await expect(served.agentSessions()).resolves.toHaveLength(1);
   });
 });

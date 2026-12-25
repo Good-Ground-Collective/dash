@@ -41,6 +41,7 @@ export class PublishingAgentUsageIntake implements AgentUsageIntake {
 
     const changed = await this.repository.record({
       reportedBy: props.caller.principalId,
+      workspaceId: props.caller.workspaceId,
       samples,
     });
     for (const totals of changed) {
