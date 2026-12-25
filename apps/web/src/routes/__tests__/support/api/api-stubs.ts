@@ -10,6 +10,7 @@ import { ServiceAccountsStub } from '#support/service-accounts-stub.ts';
 import { StubRequest } from '#support/stub-request.ts';
 import { chatTaskId, StubTaskChat } from '#support/tasks/stub-task-chat.ts';
 import { TasksStub } from '#support/tasks/tasks-stub.ts';
+import { WorkspacesStub } from '#support/workspaces/workspaces-stub.ts';
 
 const completeUpdatePath = '/api/benches/__stub/complete-update';
 const failUpdatePath = '/api/benches/__stub/fail-update';
@@ -39,6 +40,7 @@ export class ApiStubs {
   private readonly benchReports: BenchReportsStub;
   private readonly githubFollows = new GithubProjectFollowsStub();
   private readonly artifactFrames = new ArtifactFrameStub();
+  private readonly workspaces = new WorkspacesStub();
   private readonly tasks: TasksStub;
   private readonly taskChat: StubTaskChat;
   private readonly agentProfiles = new AgentProfilesStub({
@@ -65,6 +67,7 @@ export class ApiStubs {
 
   reset(): void {
     this.push.reset();
+    this.workspaces.reset();
     this.claudeTokens.reset();
     this.benches.reset();
     this.benchReports.reset();
@@ -88,6 +91,9 @@ export class ApiStubs {
         url: props.url,
       });
       return true;
+    }
+    if (WorkspacesStub.handles(pathname)) {
+      return this.serveJson({ ...props, stub: this.workspaces });
     }
     if (GithubProjectFollowsStub.handles(pathname)) {
       return this.serveJson({ ...props, stub: this.githubFollows });

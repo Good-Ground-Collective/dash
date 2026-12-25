@@ -7,11 +7,16 @@ import {
   type Viewer,
 } from '#lib/api/mission-control.ts';
 import { MissionControlError } from '#lib/api/mission-control-error.ts';
+import type { MyWorkspaces } from '#lib/api/workspaces/workspace-contracts.ts';
 import type { NeedsYouItem } from '#lib/needs-you/needs-you-contracts.ts';
 import {
   type NeedsYouLoader,
   MissionControlNeedsYouLoader,
 } from '#lib/server/needs-you/needs-you-loader.ts';
+import {
+  MissionControlWorkspacesLoader,
+  type WorkspacesLoader,
+} from '#lib/server/workspaces/workspaces-loader.ts';
 import { type BuildStamp, buildStampSchema } from '#lib/build/build-stamp.ts';
 import {
   type RecoveryCodeGate,
@@ -39,6 +44,8 @@ export interface ShellData {
   viewer: Viewer | null;
   /** The viewer's recovery codes, or `null` when signed out or Mission Control couldn't say. */
   recoveryCodes: RecoveryCodeStatus | null;
+  /** The viewer's workspaces, or `null` when signed out or Mission Control couldn't say. */
+  workspaces: MyWorkspaces | null;
   /** What is waiting on the viewer, newest first. Empty when signed out or Mission Control couldn't say. `null` on a client navigation, where the live client keeps its own list. */
   needsYou: NeedsYouItem[] | null;
   /** The theme and mode the page rendered in. */
@@ -61,7 +68,7 @@ export type ShellLoadEvent = Pick<
   url: Pick<URL, 'pathname'>;
 };
 
-/** Asks Mission Control for the viewer and what is waiting on them, sends them to the codes step until they've saved recovery codes, renders in their saved appearance and adds the build stamp. The shell still renders when Mission Control is unreachable. */
+/** Asks Mission Control for the viewer, their workspaces and what is waiting on them, sends them to the codes step until they've saved recovery codes, renders in their saved appearance and adds the build stamp. The shell still renders when Mission Control is unreachable. */
 export class MissionControlShellLoader implements ShellLoader {
   private readonly apiBaseUrl: string;
   private readonly build: BuildStamp;
@@ -69,6 +76,7 @@ export class MissionControlShellLoader implements ShellLoader {
   private readonly gate: RecoveryCodeGate = recoveryCodeGate;
   private readonly needsYou: NeedsYouLoader;
   private readonly sidebarCookie: SidebarChoiceCookie = sidebarChoiceCookie;
+  private readonly workspaces: WorkspacesLoader;
 
   constructor(props: ShellLoaderProps) {
     const valid = shellLoaderPropsSchema.parse(props);
@@ -77,11 +85,15 @@ export class MissionControlShellLoader implements ShellLoader {
     this.needsYou = new MissionControlNeedsYouLoader({
       apiBaseUrl: valid.apiBaseUrl,
     });
+    this.workspaces = new MissionControlWorkspacesLoader({
+      apiBaseUrl: valid.apiBaseUrl,
+    });
   }
 
   readonly load = async (event: ShellLoadEvent): Promise<ShellData> => {
-    const [viewer, codes, waiting] = await Promise.all([
+    const [viewer, mine, codes, waiting] = await Promise.all([
       this.viewer(event),
+      event.locals.hasSessionCookie ? this.workspaces.read(event) : null,
       event.locals.hasSessionCookie ? this.recoveryCodes(event) : null,
       event.locals.hasSessionCookie && !event.isDataRequest
         ? this.needsYou.read(event)
@@ -103,6 +115,7 @@ export class MissionControlShellLoader implements ShellLoader {
 
     return {
       viewer,
+      workspaces: viewer === null ? null : mine,
       recoveryCodes,
       needsYou: this.needsYouFor({ viewer, waiting, event }),
       appearance: event.locals.themePreference,

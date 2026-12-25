@@ -22,6 +22,21 @@ export class ScreenShot {
     });
   }
 
+  /** Attaches what the window shows, such as an open menu or sheet, and keeps a copy in the test's output folder. */
+  static async attachWindow(props: {
+    page: Page;
+    name: string;
+    testInfo: TestInfo;
+  }): Promise<void> {
+    await props.page.evaluate(async () => document.fonts.ready);
+    const path = props.testInfo.outputPath(props.name);
+    await props.page.screenshot({ path, animations: 'disabled' });
+    await props.testInfo.attach(props.name, {
+      path,
+      contentType: 'image/png',
+    });
+  }
+
   /** Attaches a screenshot of one part of the page, such as a panel, without the shell's floating chrome over it. */
   static async attachPart(props: {
     part: Locator;

@@ -29,7 +29,7 @@ for (const theme of ['characters', 'disciplined']) {
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
 
       await CollapsedSidebar.expectWidth(page, 68);
-      await expect(page.locator('.app-icon')).toBeVisible();
+      await expect(page.locator('.workspace-trigger .tile')).toHaveText('G');
       const links = ShellParts.navigation(page).getByRole('link');
       await expect(links).toHaveText([
         'Home',
@@ -49,6 +49,7 @@ for (const theme of ['characters', 'disciplined']) {
         await expect(link.locator('.shell-icon')).toBeVisible();
       }
       for (const part of [
+        ShellParts.workspace(page),
         ShellParts.toggle(page),
         ShellParts.account(page),
         ShellParts.needsYou(page),
@@ -166,7 +167,7 @@ test('hovering or tabbing to a part shows its name beside the sidebar, and Escap
   }
 
   await page.keyboard.press('Tab');
-  await expect(tooltip).toHaveText('Dash');
+  await expect(tooltip).toHaveText('Good Ground Collective');
   await page.keyboard.press('Tab');
   await expect(tooltip).toHaveText('Home');
   await page.keyboard.press('Escape');
@@ -202,12 +203,14 @@ test('below 1168 px there are no icons and no expand button', async ({
   });
 
   await expect(CollapsedSidebar.icons(page)).toHaveCount(0);
-  await expect(page.locator('.app-icon')).toBeHidden();
+  await expect(page.locator('.workspace-trigger .tile')).toBeHidden();
   await expect(ShellParts.toggle(page)).toBeHidden();
-  await expect(ShellParts.dash(page)).toHaveText('Dash');
+  await expect(page.locator('.workspace-name')).toHaveText(
+    'Good Ground Collective',
+  );
 });
 
-test('collapsed, the keyboard goes from Dash to Needs you and then the page', async ({
+test('collapsed, the keyboard goes from the workspace to Needs you and then the page', async ({
   page,
 }) => {
   await CollapsedSidebar.open(
@@ -218,7 +221,7 @@ test('collapsed, the keyboard goes from Dash to Needs you and then the page', as
   );
 
   for (const part of [
-    ShellParts.dash(page),
+    ShellParts.workspace(page),
     ...(await ShellParts.navigation(page).getByRole('link').all()),
     ShellParts.toggle(page),
     ShellParts.account(page),

@@ -18,7 +18,7 @@ export type HttpAgentSessionsProps = z.input<
 
 /** Every session agents reported on lately. */
 export interface AgentSessionReads {
-  /** Sessions where anything reported in the last 24 hours, most recently updated first. Rejects with a `MissionControlError` when signed out. */
+  /** Sessions where anything reported in the last 24 hours, most recently updated first. Rejects with a `MissionControlError` when signed out, and with one coded `NO_ACTIVE_WORKSPACE` (409) when the session is acting in none of the person’s workspaces. */
   list(): Promise<AgentSession[]>;
 }
 
