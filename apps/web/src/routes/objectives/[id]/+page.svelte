@@ -18,7 +18,7 @@
   import MissionHeaderControls from '#lib/objectives-ui/mission-chat/MissionHeaderControls.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
-  import ObjectiveOverview from '#lib/objectives-ui/ObjectiveOverview.svelte';
+  import ObjectiveOverview from '#lib/objectives-ui/overview/ObjectiveOverview.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
   import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabStrip.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';

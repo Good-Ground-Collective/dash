@@ -122,18 +122,51 @@ describe('ObjectiveOverview epics', () => {
   });
 });
 
-describe('ObjectiveOverview.truncatedRead', () => {
-  it.each([
-    ['its own capped', 'c-acme', true, true],
-    ['its own whole', 'c-acme', false, false],
-    ['another capped', 'c-other', true, false],
-  ])('reads %s connection', (_, id, truncated, wanted) => {
-    expect(
-      ObjectiveOverview.truncatedRead({
-        connections: [SampleObjectives.connection({ id, truncated })],
-        objective: Epics.of(10, 0, 1),
+describe('ObjectiveOverview epics without tracker progress', () => {
+  const rowOf = (epic: EpicObjective) =>
+    new ObjectiveOverview({
+      objective: SampleObjectives.initiative({ epics: [epic] }),
+    }).epics?.[0];
+
+  it('leaves an epic with no tickets empty, whatever percent was set by hand', () => {
+    const row = rowOf(
+      Epics.of(10, 0, 0, { progress: { source: 'manual', percent: 100 } }),
+    );
+
+    expect(row).toMatchObject({ state: 'empty', count: '0 of 0' });
+    expect(row?.progress?.segments ?? []).toEqual([]);
+  });
+
+  it('counts every ticket of an all Won’t do epic as over, listed or not', () => {
+    const tasks = Epics.tasks(30);
+    const row = rowOf(
+      Epics.of(10, 0, 30, {
+        progress: { source: 'none' },
+        tasks: {
+          ...tasks,
+          items: tasks.items.map((task) => ({ ...task, stage: 'wont_do' })),
+        },
       }),
-    ).toBe(wanted);
+    );
+
+    expect(row).toMatchObject({ state: 'done', count: '30 of 30' });
+    expect(row?.progress?.segments).toEqual([
+      { stage: 'done', count: 30, percent: 100 },
+    ]);
+  });
+});
+
+describe('ObjectiveOverview more link', () => {
+  it('names the tickets, their epic among several, and the tracker', () => {
+    const rows = new ObjectiveOverview({
+      objective: SampleObjectives.initiative({ epics: [Epics.of(10, 0, 30)] }),
+    });
+    const page = new ObjectiveOverview({ objective: Epics.of(10, 0, 26) });
+
+    expect(rows.epics?.[0]?.moreName).toBe(
+      '5 more tickets in Epic 10, opens in the tracker',
+    );
+    expect(page.tickets?.moreName).toBe('1 more ticket, opens in the tracker');
   });
 });
 
@@ -164,7 +197,16 @@ describe('ObjectiveOverview on an epic’s page', () => {
       mission: SampleMissions.running(),
     });
 
-    expect(overview.current).toMatch(/^Wave \d+$/u);
+    expect(overview.current).toBe('Wave 1');
+  });
+
+  it('names nothing once the mission is complete', () => {
+    const overview = new ObjectiveOverview({
+      objective: Epics.of(41, 0, 2),
+      mission: SampleMissions.running({ complete: true }),
+    });
+
+    expect(overview.current).toBeNull();
   });
 });
 

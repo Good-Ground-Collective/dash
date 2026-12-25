@@ -2,7 +2,7 @@
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import type { OverviewEpicRow } from '#lib/objectives/overview/objective-overview-types.ts';
   import ObjectiveStageBar from '#lib/objectives-ui/ObjectiveStageBar.svelte';
-  import OverviewTickets from '#lib/objectives-ui/OverviewTickets.svelte';
+  import OverviewTickets from '#lib/objectives-ui/overview/OverviewTickets.svelte';
   import SolidIcon from '#lib/objectives-ui/SolidIcon.svelte';
 
   let { epic }: { epic: OverviewEpicRow } = $props();

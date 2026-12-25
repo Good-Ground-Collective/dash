@@ -50,6 +50,13 @@ export class ObjectiveOverviewWording {
     return `Dash has read ${String(read)} ${tickets} in ${epicTitle}, so this list may be incomplete`;
   }
 
+  static moreName(props: { moreCount: number; epicTitle: string | null }) {
+    const { moreCount, epicTitle } = props;
+    const tickets = moreCount === 1 ? 'ticket' : 'tickets';
+    const epic = epicTitle === null ? '' : ` in ${epicTitle}`;
+    return `${String(moreCount)} more ${tickets}${epic}, opens in the tracker`;
+  }
+
   /** “Public launch · Wave 2”, leaving out whichever part the mission doesn't name. */
   static current(props: { epicTitle: string | null; wave: number | null }) {
     const parts = [

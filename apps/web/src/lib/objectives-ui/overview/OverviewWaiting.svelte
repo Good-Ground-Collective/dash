@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentTonePill from '#lib/agents-ui/AgentTonePill.svelte';
   import type { ObjectiveWaitingRow } from '#lib/objectives/objective-activity-rows.ts';
+  import OverviewPanel from '#lib/objectives-ui/overview/OverviewPanel.svelte';
   import { getQuestionStack } from '#lib/questions/question-stack.ts';
 
   let { waiting }: { waiting: ObjectiveWaitingRow[] } = $props();
@@ -8,8 +9,10 @@
   const questionStack = getQuestionStack();
 </script>
 
-<section aria-labelledby="overview-waiting" data-part="overview-waiting">
-  <h2 id="overview-waiting">Waiting on you</h2>
+<OverviewPanel
+  heading={{ id: 'overview-waiting', title: 'Waiting on you' }}
+  part="overview-waiting"
+>
   <ul>
     {#each waiting as item (item.questionId)}
       <li data-question={item.questionId}>
@@ -34,25 +37,9 @@
       </li>
     {/each}
   </ul>
-</section>
+</OverviewPanel>
 
 <style>
-  section {
-    min-width: 0;
-    background: var(--surface);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
-  }
-
-  h2 {
-    padding: var(--space-3) var(--space-4);
-    border-bottom: var(--border-divider) solid var(--line-divider);
-    font-family: var(--font-display);
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-  }
-
   ul {
     display: grid;
     margin: 0;

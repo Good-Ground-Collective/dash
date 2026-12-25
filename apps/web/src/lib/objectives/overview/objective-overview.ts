@@ -3,10 +3,12 @@ import type { ObjectiveMissionReport } from '#lib/api/objective-missions/objecti
 import type {
   EpicObjective,
   InitiativeObjective,
-  Objectives,
 } from '#lib/api/objectives-contracts.ts';
 import { MissionEpicMatch } from '#lib/objectives/mission/mission-epic-match.ts';
-import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
+import {
+  ObjectiveDetail,
+  type ObjectiveDetailProgress,
+} from '#lib/objectives/objective-detail.ts';
 import { ObjectiveOverviewMission } from '#lib/objectives/overview/objective-overview-mission.ts';
 import type {
   OverviewEpicRow,
@@ -78,20 +80,11 @@ export class ObjectiveOverview {
         ? null
         : ObjectiveOverview.rows(initiative.epics, running.epicId);
     this.tickets =
-      initiative === null ? ObjectiveOverview.ticketList(objective) : null;
+      initiative === null
+        ? ObjectiveOverview.ticketList(objective, null)
+        : null;
     this.incomplete = listed.flatMap((epic) =>
       ObjectiveOverview.incompleteOf(epic, truncated),
-    );
-  }
-
-  /** Whether the last read of the objective’s connection hit a cap. */
-  static truncatedRead(props: {
-    connections: Objectives['connections'];
-    objective: Objective;
-  }): boolean {
-    return props.connections.some(
-      ({ id, truncated }) =>
-        id === props.objective.connectionId && truncated === true,
     );
   }
 
@@ -110,22 +103,18 @@ export class ObjectiveOverview {
       .find(({ counts }) => counts.done < counts.total);
 
     return counted.map(({ epic, counts }) => {
-      const state: OverviewEpicState =
-        counts.total === 0
-          ? 'empty'
-          : counts.done === counts.total
-            ? 'done'
-            : epic.id === nowId
-              ? 'now'
-              : epic.id === next?.epic.id
-                ? 'next'
-                : 'later';
+      const state = ObjectiveOverview.stateOf({
+        counts,
+        epicId: epic.id,
+        nowId,
+        nextId: next?.epic.id ?? null,
+      });
       return {
-        ...ObjectiveOverview.ticketList(epic),
+        ...ObjectiveOverview.ticketList(epic, epic.title),
         id: epic.id,
         title: epic.title,
         ref: ObjectiveOverview.refOf(epic),
-        progress: ObjectiveDetail.progressOf(epic),
+        progress: ObjectiveOverview.barOf(epic, counts),
         count: ObjectiveOverviewWording.count(counts.done, counts.total),
         state,
         stateLabel: ObjectiveOverviewWording.stateLabel(state),
@@ -134,15 +123,42 @@ export class ObjectiveOverview {
     });
   }
 
+  private static stateOf(props: {
+    counts: EpicCounts;
+    epicId: string;
+    nowId: string | null;
+    nextId: string | null;
+  }): OverviewEpicState {
+    const { counts, epicId, nowId, nextId } = props;
+    if (counts.total === 0) return 'empty';
+    if (counts.done === counts.total) return 'done';
+    if (epicId === nowId) return 'now';
+    if (epicId === nextId) return 'next';
+    return 'later';
+  }
+
+  /**
+   * An epic has no tracker progress only when none of its tickets counts towards it, so every
+   * ticket it holds is Won’t do and over. A hand-set percent never stands in for them.
+   */
   private static countsOf(epic: TicketedObjective): EpicCounts {
     const { progress, tasks } = epic;
     if (progress.source === 'tracker') {
       return { done: progress.done, total: progress.total };
     }
-    const done = tasks.items.filter(
-      ({ stage }) => stage === 'done' || stage === 'wont_do',
-    ).length;
-    return { done, total: tasks.total };
+    return { done: tasks.total, total: tasks.total };
+  }
+
+  /** The row’s bar, drawn from the same tickets as its count and state. */
+  private static barOf(
+    epic: EpicObjective,
+    counts: EpicCounts,
+  ): ObjectiveDetailProgress | null {
+    const progress =
+      epic.progress.source === 'tracker'
+        ? epic.progress
+        : { source: 'tracker' as const, review: 0, doing: 0, ...counts };
+    return ObjectiveDetail.progressOf({ ...epic, progress });
   }
 
   private static refOf(epic: TicketedObjective): string {
@@ -150,8 +166,13 @@ export class ObjectiveOverview {
     return epic.provider === 'github' ? `#${key}` : key;
   }
 
-  private static ticketList(epic: TicketedObjective): OverviewTicketList {
+  /** `epicTitle` names the list where several epics are on screen, `null` where one is. */
+  private static ticketList(
+    epic: TicketedObjective,
+    epicTitle: string | null,
+  ): OverviewTicketList {
     const { items, total } = epic.tasks;
+    const moreCount = Math.max(total - items.length, 0);
     return {
       tickets: items.map((task) => ({
         id: task.id,
@@ -160,7 +181,8 @@ export class ObjectiveOverview {
         status: task.statusName,
         tone: ObjectiveOverviewWording.stageTone(task.stage),
       })),
-      moreCount: Math.max(total - items.length, 0),
+      moreCount,
+      moreName: ObjectiveOverviewWording.moreName({ moreCount, epicTitle }),
       moreHref: epic.url,
     };
   }

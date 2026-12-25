@@ -18,6 +18,8 @@ export interface OverviewTicket {
 export interface OverviewTicketList {
   tickets: OverviewTicket[];
   moreCount: number;
+  /** What the “N more” link is called for someone who hears it out of its list. */
+  moreName: string;
   moreHref: string;
 }
 

@@ -19,7 +19,13 @@
     {/each}
   </ul>
   {#if list.moreCount > 0}
-    <a class="more" href={list.moreHref} target="_blank" rel="noreferrer">
+    <a
+      class="more"
+      href={list.moreHref}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={list.moreName}
+    >
       {list.moreCount} more
     </a>
   {/if}

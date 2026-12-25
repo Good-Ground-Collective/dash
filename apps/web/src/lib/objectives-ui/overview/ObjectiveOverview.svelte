@@ -8,9 +8,10 @@
   import type { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
   import { ObjectiveOverview } from '#lib/objectives/overview/objective-overview.ts';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
-  import OverviewEpicRow from '#lib/objectives-ui/OverviewEpicRow.svelte';
-  import OverviewTickets from '#lib/objectives-ui/OverviewTickets.svelte';
-  import OverviewWaiting from '#lib/objectives-ui/OverviewWaiting.svelte';
+  import OverviewEpicRow from '#lib/objectives-ui/overview/OverviewEpicRow.svelte';
+  import OverviewPanel from '#lib/objectives-ui/overview/OverviewPanel.svelte';
+  import OverviewTickets from '#lib/objectives-ui/overview/OverviewTickets.svelte';
+  import OverviewWaiting from '#lib/objectives-ui/overview/OverviewWaiting.svelte';
 
   let {
     detail,
@@ -47,7 +48,7 @@
 {/snippet}
 
 <div class="overview">
-  <div class="card">
+  <OverviewPanel>
     <ObjectiveProgressBar progress={detail.progress}>
       {#snippet aside()}
         {#if overview.current !== null}
@@ -57,18 +58,17 @@
         {/if}
       {/snippet}
     </ObjectiveProgressBar>
-  </div>
+  </OverviewPanel>
   <div class="columns" class:split={sideShown}>
     <div class="side" class:bare={!sideShown}>
-      {#if detail.waiting.length > 0}
+      {#if sideShown}
         <OverviewWaiting waiting={detail.waiting} />
       {/if}
       <div data-slot="attention"></div>
     </div>
     <div class="main">
       {#if overview.epics !== null}
-        <section class="panel" aria-labelledby="overview-epics">
-          <h2 id="overview-epics">Epics</h2>
+        <OverviewPanel heading={{ id: 'overview-epics', title: 'Epics' }}>
           {@render notices()}
           <ul
             style:--ref-width={refWidth}
@@ -80,16 +80,15 @@
               <li class="empty">No epics yet.</li>
             {/each}
           </ul>
-        </section>
+        </OverviewPanel>
       {/if}
       {#if overview.tickets !== null}
-        <section class="panel" aria-labelledby="overview-tickets">
-          <h2 id="overview-tickets">Tickets</h2>
+        <OverviewPanel heading={{ id: 'overview-tickets', title: 'Tickets' }}>
           {@render notices()}
           <div class="tickets">
             <OverviewTickets list={overview.tickets} />
           </div>
-        </section>
+        </OverviewPanel>
       {/if}
     </div>
   </div>
@@ -104,19 +103,6 @@
     align-content: start;
     gap: var(--space-4);
     min-width: 0;
-  }
-
-  .card,
-  .panel {
-    min-width: 0;
-    background: var(--surface);
-    border: var(--border-hairline) solid var(--line);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
-  }
-
-  .card {
-    padding: var(--space-4);
   }
 
   .current {
@@ -146,14 +132,6 @@
     .split > .side {
       grid-area: side;
     }
-  }
-
-  h2 {
-    padding: var(--space-3) var(--space-4);
-    border-bottom: var(--border-divider) solid var(--line-divider);
-    font-family: var(--font-display);
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
   }
 
   ul {

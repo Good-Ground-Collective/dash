@@ -19,7 +19,7 @@ import { ObjectiveNoteArea } from '#lib/objectives/notes/objective-note-area.ts'
 import type { ObjectiveNotesState } from '#lib/objectives/notes/objective-notes-state.ts';
 import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
 import { ObjectiveDetail } from '#lib/objectives/objective-detail.ts';
-import { ObjectiveOverview } from '#lib/objectives/overview/objective-overview.ts';
+import { ObjectiveConnections } from '#lib/objectives/connections/objective-connections.ts';
 import {
   type MissionStartOffer,
   MissionStartOffers,
@@ -167,7 +167,7 @@ export class MissionControlObjectiveDetailLoader implements ObjectiveDetailLoade
       id,
     });
     if (objective === null) error(404, notAnObjective);
-    const truncated = ObjectiveOverview.truncatedRead({
+    const truncated = ObjectiveConnections.truncatedRead({
       connections: read.objectives.connections,
       objective,
     });

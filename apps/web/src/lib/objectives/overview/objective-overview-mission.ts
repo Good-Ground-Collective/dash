@@ -32,8 +32,8 @@ export class ObjectiveOverviewMission {
         : new ObjectiveMission({ report, initiative });
     const epic =
       mission?.epicOrder.find(({ state }) => state === 'now') ?? null;
-    const waves = initiative === null ? (mission?.waves ?? []) : epic?.waves;
-    const wave = waves?.find(({ standing }) => standing === 'now') ?? null;
+    const wave =
+      mission?.waves.find(({ standing }) => standing === 'now') ?? null;
 
     this.epicId = epic?.id ?? null;
     this.current = ObjectiveOverviewWording.current({

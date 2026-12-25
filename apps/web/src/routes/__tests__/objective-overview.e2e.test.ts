@@ -110,7 +110,11 @@ test('a row opens to its tickets with a status each, then N more on the tracker'
 
   await expect(long.getByRole('listitem')).toHaveCount(25);
   await expect(long.getByRole('listitem').first()).toContainText('To do');
-  await expect(long.getByRole('link', { name: '25 more' })).toHaveAttribute(
+  const more = long.getByRole('link', {
+    name: `25 more tickets in ${statusPage}, opens in the tracker`,
+  });
+  await expect(more).toHaveText('25 more');
+  await expect(more).toHaveAttribute(
     'href',
     'https://github.com/acme-labs/api/issues/12',
   );
