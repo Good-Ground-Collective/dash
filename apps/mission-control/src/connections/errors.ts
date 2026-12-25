@@ -118,14 +118,14 @@ export class ProjectsTokenRefusedError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The site is not the signed-in person's, or doesn't exist: the same answer for both, so ids can't be probed. */
+/** Fastify answers with `statusCode` and `code`. The site is not the active workspace's, or doesn't exist: the same answer for both, so ids can't be probed. */
 export class JiraSiteNotFoundError extends Error {
   override name = 'JiraSiteNotFoundError';
   readonly statusCode = 404;
   readonly code = 'JIRA_SITE_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no Jira site ${props.connectionId}`);
+    super(`This workspace has no Jira site ${props.connectionId}`);
   }
 }
 
@@ -237,14 +237,16 @@ export class GithubProjectFollowLimitError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The connection is not a GitHub guest connection of the signed-in person, or doesn't exist: the same answer for both, so ids can't be probed. */
+/** Fastify answers with `statusCode` and `code`. The connection is not a GitHub guest connection of the active workspace, or doesn't exist: the same answer for both, so ids can't be probed. */
 export class GithubGuestNotFoundError extends Error {
   override name = 'GithubGuestNotFoundError';
   readonly statusCode = 404;
   readonly code = 'GITHUB_GUEST_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no GitHub guest connection ${props.connectionId}`);
+    super(
+      `This workspace has no GitHub guest connection ${props.connectionId}`,
+    );
   }
 }
 

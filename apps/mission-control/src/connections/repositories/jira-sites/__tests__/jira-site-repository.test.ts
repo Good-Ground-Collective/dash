@@ -20,8 +20,10 @@ import {
 } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 const databaseUrl = inject('databaseUrl');
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 let store: GithubRecordsDatabase | undefined;
 
 const firstId = '00000000-0000-4000-8000-0000000000f1';
@@ -71,6 +73,10 @@ beforeEach(async () => {
   await database.orm
     .insert(userTable)
     .values({ id: graceId, name: 'Grace', email: 'grace@example.com' });
+  await database.orm
+    .insert(workspaceTable)
+    .values({ id: otherWorkspaceId, name: 'Another workspace' })
+    .onConflictDoNothing();
 });
 
 afterAll(async () => {
@@ -105,7 +111,7 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
     });
   });
 
-  it('stores a site once for each email for a person, and another site or email beside it', async () => {
+  it('stores a site once for each email for a workspace, and another site or email beside it', async () => {
     await Stored.save();
 
     expect(await Stored.save({ connectionId: secondId })).toBeNull();
@@ -116,42 +122,73 @@ describe.skipIf(databaseUrl === null)('DrizzleJiraSiteRepository', () => {
       }),
     ).not.toBeNull();
     expect(
-      (await Stored.sites().list({ userId: adaId })).map(({ email }) => email),
+      (await Stored.sites().list({ workspaceId: foundingWorkspaceId })).map(
+        ({ email }) => email,
+      ),
     ).toEqual(['dev@example.com', 'other@example.com']);
-  });
-
-  it('lets two people store the same site and email, each seeing only their own', async () => {
-    await Stored.save();
-
-    const graces = await Stored.save({
-      connectionId: secondId,
-      connectedBy: graceId,
-    });
-
-    expect(graces).not.toBeNull();
-    expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
-    expect(await Stored.sites().list({ userId: graceId })).toHaveLength(1);
-  });
-
-  it('answers a duplicate to one of two saves racing for the same person, site and email, without throwing', async () => {
-    const results = await Promise.all([
-      Stored.save({ connectionId: firstId }),
-      Stored.save({ connectionId: secondId }),
-    ]);
-
-    expect(results.filter((saved) => saved !== null)).toHaveLength(1);
-    expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
   });
 });
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleJiraSiteRepository reading and removing',
+  'DrizzleJiraSiteRepository one per workspace',
   () => {
-    it('lists only the sites a person connected, and finds one by its connection', async () => {
+    it('stores the same site and email in two workspaces, each listing only its own', async () => {
       await Stored.save();
 
-      expect(await Stored.sites().list({ userId: graceId })).toEqual([]);
-      expect(await Stored.sites().list({ userId: adaId })).toHaveLength(1);
+      const theirs = await Stored.save({
+        connectionId: secondId,
+        connectedBy: graceId,
+        workspaceId: otherWorkspaceId,
+      });
+
+      expect(theirs).not.toBeNull();
+      expect(
+        (await Stored.sites().list({ workspaceId: foundingWorkspaceId })).map(
+          ({ connectionId }) => connectionId,
+        ),
+      ).toEqual([firstId]);
+      expect(
+        (await Stored.sites().list({ workspaceId: otherWorkspaceId })).map(
+          ({ connectionId }) => connectionId,
+        ),
+      ).toEqual([secondId]);
+    });
+
+    it('refuses a second person of the workspace the site and email it already holds', async () => {
+      await Stored.save();
+
+      expect(
+        await Stored.save({ connectionId: secondId, connectedBy: graceId }),
+      ).toBeNull();
+      expect(await Stored.sites().find({ connectionId: secondId })).toBeNull();
+    });
+
+    it('answers a duplicate to one of two people of a workspace saving a site at once, without throwing', async () => {
+      const results = await Promise.all([
+        Stored.save({ connectionId: firstId }),
+        Stored.save({ connectionId: secondId, connectedBy: graceId }),
+      ]);
+
+      expect(results.filter((saved) => saved !== null)).toHaveLength(1);
+      expect(
+        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
+      ).toHaveLength(1);
+    });
+  },
+);
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleJiraSiteRepository reading and removing',
+  () => {
+    it('lists only the sites of a workspace, and finds one by its connection', async () => {
+      await Stored.save();
+
+      expect(
+        await Stored.sites().list({ workspaceId: otherWorkspaceId }),
+      ).toEqual([]);
+      expect(
+        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
+      ).toHaveLength(1);
       expect(
         (await Stored.sites().find({ connectionId: firstId }))?.sealedToken,
       ).toBe('v1.first');
@@ -159,29 +196,45 @@ describe.skipIf(databaseUrl === null)(
     });
 
     it('keeps the GitHub connections out of its reads', async () => {
-      expect(await Stored.sites().list({ userId: adaId })).toEqual([]);
+      expect(
+        await Stored.sites().list({ workspaceId: foundingWorkspaceId }),
+      ).toEqual([]);
     });
 
-    it('removes a site only for the person who connected it', async () => {
+    it('removes a site only from the workspace that holds it', async () => {
       await Stored.save();
 
       expect(
-        await Stored.sites().remove({ connectionId: firstId, userId: graceId }),
+        await Stored.sites().remove({
+          connectionId: firstId,
+          workspaceId: otherWorkspaceId,
+        }),
       ).toBe(false);
       expect(
         await Stored.sites().find({ connectionId: firstId }),
       ).not.toBeNull();
       expect(
-        await Stored.sites().remove({ connectionId: firstId, userId: adaId }),
+        await Stored.sites().remove({
+          connectionId: firstId,
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toBe(true);
       expect(await Stored.sites().find({ connectionId: firstId })).toBeNull();
     });
+  },
+);
 
+describe.skipIf(databaseUrl === null)(
+  'DrizzleJiraSiteRepository deleting',
+  () => {
     it('deletes the credential with its connection', async () => {
       await Stored.save();
       const { orm } = GithubRecordsDatabase.required(store).database;
 
-      await Stored.sites().remove({ connectionId: firstId, userId: adaId });
+      await Stored.sites().remove({
+        connectionId: firstId,
+        workspaceId: foundingWorkspaceId,
+      });
 
       expect(
         await orm
@@ -193,7 +246,10 @@ describe.skipIf(databaseUrl === null)(
 
     it('never removes a GitHub connection', async () => {
       expect(
-        await Stored.sites().remove({ connectionId: ownedId, userId: adaId }),
+        await Stored.sites().remove({
+          connectionId: ownedId,
+          workspaceId: foundingWorkspaceId,
+        }),
       ).toBe(false);
     });
   },

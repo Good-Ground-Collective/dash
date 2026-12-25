@@ -10,14 +10,15 @@ import {
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * The classic token a person gave to read one GitHub organization as a guest. One per
  * `guest` connection of the `github` provider, sealed with the GitHub guest token secret,
  * and deleted with the connection.
  *
- * A person stores an organization once; `connectedBy` repeats the connection's owner so the
- * database can enforce that. `lastFour` is what the web may show of the token; the token
+ * A workspace stores an organization once; `workspaceId` repeats the connection's workspace so
+ * the database can enforce that. `connectedBy` is who added the token. `lastFour` is what the web may show of the token; the token
  * itself never leaves Mission Control. `expiresAt` is when GitHub stops accepting it, null
  * for a token that never expires.
  *
@@ -31,6 +32,9 @@ export const connectionGithubGuestCredentialTable = pgTable(
     connectionId: uuid('connection_id')
       .primaryKey()
       .references(() => connectionTable.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     connectedBy: uuid('connected_by')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
@@ -55,8 +59,8 @@ export const connectionGithubGuestCredentialTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex('connection_github_guest_credential_person_org_idx').on(
-      table.connectedBy,
+    uniqueIndex('connection_github_guest_credential_workspace_org_idx').on(
+      table.workspaceId,
       table.organization,
     ),
     check(

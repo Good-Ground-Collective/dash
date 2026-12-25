@@ -29,26 +29,23 @@ export const fakeGuestInspection: InspectedGuestToken = {
   expiresAt: '2026-12-31T00:00:00.000Z',
 };
 
-interface RowOwner {
-  userId: string;
+interface RowWorkspace {
+  workspaceId: string;
 }
 
-/** Guest connections in memory, with the same rules as the database: one row for each person and organization, and a person removes only their own. */
+/** Guest connections in memory, with the same rules as the database: one row for each workspace and organization, and a workspace removes only its own. */
 export class InMemoryGithubGuestRepository implements GithubGuestRepository {
-  readonly rows = new Map<string, StoredGithubGuest & RowOwner>();
-  /** The workspace each saved connection was stored in. */
-  readonly workspaces = new Map<string, string>();
+  readonly rows = new Map<string, StoredGithubGuest & RowWorkspace>();
 
   async save(props: NewGithubGuest): Promise<StoredGithubGuest | null> {
     const duplicate = [...this.rows.values()].some(
       (row) =>
-        row.userId === props.connectedBy &&
+        row.workspaceId === props.workspaceId &&
         row.organization === props.organization,
     );
     if (duplicate) {
       return null;
     }
-    this.workspaces.set(props.connectionId, props.workspaceId);
     const now = new Date().toISOString();
     const stored: StoredGithubGuest = {
       connectionId: props.connectionId,
@@ -61,13 +58,16 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
       checkedAt: now,
       connectedAt: now,
     };
-    this.rows.set(props.connectionId, { ...stored, userId: props.connectedBy });
+    this.rows.set(props.connectionId, {
+      ...stored,
+      workspaceId: props.workspaceId,
+    });
     return stored;
   }
 
-  async list(props: { userId: string }): Promise<StoredGithubGuest[]> {
+  async list(props: { workspaceId: string }): Promise<StoredGithubGuest[]> {
     return [...this.rows.values()]
-      .filter((row) => row.userId === props.userId)
+      .filter((row) => row.workspaceId === props.workspaceId)
       .sort((left, right) =>
         left.organization.localeCompare(right.organization),
       );
@@ -94,9 +94,9 @@ export class InMemoryGithubGuestRepository implements GithubGuestRepository {
 
   async remove(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<boolean> {
-    return this.rows.get(props.connectionId)?.userId === props.userId
+    return this.rows.get(props.connectionId)?.workspaceId === props.workspaceId
       ? this.rows.delete(props.connectionId)
       : false;
   }

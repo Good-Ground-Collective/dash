@@ -14,7 +14,7 @@ const jiraFieldMappingSourcePropsSchema = z.object({
   vault: z.custom<Pick<JiraSiteVault, 'list' | 'open'>>(),
 });
 
-/** The fields of one space on a Jira site the person added. */
+/** The fields of one space on a Jira site of the workspace. */
 export class JiraFieldMappingSource implements FieldMappingSource {
   private readonly reader: SiteFieldReader;
   private readonly vault: Pick<JiraSiteVault, 'list' | 'open'>;

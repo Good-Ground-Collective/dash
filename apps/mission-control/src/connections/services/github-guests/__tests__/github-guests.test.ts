@@ -192,8 +192,14 @@ describe('VaultedGithubGuests review access', () => {
       access: 'missing',
       at: new Date(),
     });
-    const afterAttempt = await guests.guests.list({ userId: ada });
-    await guests.guests.remove({ userId: ada, connectionId: first.id });
+    const afterAttempt = await guests.guests.list({
+      workspaceId: foundingWorkspaceId,
+    });
+    await guests.guests.remove({
+      userId: ada,
+      workspaceId: foundingWorkspaceId,
+      connectionId: first.id,
+    });
     const second = await guests.add();
 
     expect(first.reviewAccess).toBe('unknown');

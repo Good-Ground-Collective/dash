@@ -176,8 +176,8 @@ export class ServedFieldMapping {
       token: 'synthetic-token',
     };
     return {
-      list: async ({ userId }: { userId: string }) =>
-        userId === adaId
+      list: async ({ workspaceId }: { workspaceId: string }) =>
+        workspaceId === foundingWorkspaceId
           ? [
               {
                 connectionId: jiraSiteId,

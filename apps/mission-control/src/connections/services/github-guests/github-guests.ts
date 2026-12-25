@@ -27,13 +27,12 @@ import type {
 } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 
 /**
- * The GitHub organizations a person reads as a guest, each with a classic token of their
- * own that has the `repo` and `read:org` scopes. A token is checked with GitHub before it is kept, and the web only ever learns
+ * The GitHub organizations a workspace reads as a guest, each with a classic token that has the `repo` and `read:org` scopes. A token is checked with GitHub before it is kept, and the web only ever learns
  * the organization, the account the token acts as, the last four characters and when it
- * expires. Adding and removing count against the person's rate limit.
+ * expires. Adding and removing count against the rate limit of the person doing it.
  */
 export interface GithubGuests {
-  list(props: { userId: string }): Promise<GithubGuestList>;
+  list(props: { workspaceId: string }): Promise<GithubGuestList>;
   /**
    * Checks the token with GitHub and keeps it as a new guest connection. Throws
    * `GithubGuestRefusedError` when GitHub rejects the token, it is a fine-grained token,
@@ -48,9 +47,10 @@ export interface GithubGuests {
     organization: string;
     token: string;
   }): Promise<GithubGuestAdded>;
-  /** Deletes the guest connection with its token and anything read through it, and answers the guest connections left. Throws `GithubGuestNotFoundError` unless `userId` added it. */
+  /** Deletes the guest connection with its token and anything read through it, and answers the guest connections left. Throws `GithubGuestNotFoundError` unless the workspace has it. */
   remove(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<GithubGuestList>;
 }
@@ -70,7 +70,7 @@ export class VaultedGithubGuests implements GithubGuests {
     this.throttle = props.throttle;
   }
 
-  async list(props: { userId: string }): Promise<GithubGuestList> {
+  async list(props: { workspaceId: string }): Promise<GithubGuestList> {
     return {
       guests: (await this.vault.list(props)).map(VaultedGithubGuests.shown),
     };
@@ -109,6 +109,7 @@ export class VaultedGithubGuests implements GithubGuests {
 
   async remove(props: {
     userId: string;
+    workspaceId: string;
     connectionId: string;
   }): Promise<GithubGuestList> {
     this.throttle.attempt({ userId: props.userId });
