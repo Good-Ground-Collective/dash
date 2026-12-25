@@ -53,7 +53,7 @@ describe('ReadPullReviewState reasons', () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.owned({ state: 'merged' });
     setup.grants.grant = null;
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (
       await setup.reader()
@@ -74,7 +74,7 @@ describe('ReadPullReviewState reasons', () => {
   it('asks the person to authorize again when an owned connection has no grant, ahead of the installation', async () => {
     const setup = new PullReviewStateSetup();
     setup.grants.grant = null;
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (
       await setup.reader()
@@ -94,7 +94,7 @@ describe('ReadPullReviewState reasons', () => {
     'blocks every action when the installation may only %s pull requests',
     async (pullRequests) => {
       const setup = new PullReviewStateSetup();
-      setup.permissions.permissions = { pullRequests };
+      setup.permissions.grantPullRequests(pullRequests);
 
       const { actions } = await (
         await setup.reader()
@@ -127,7 +127,7 @@ describe('ReadPullReviewState when the grant can’t be read', () => {
   it('still checks the installation when the grant lookup rejects', async () => {
     const setup = new PullReviewStateSetup();
     setup.grants.failure = new Error('store is down');
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (
       await setup.reader()
@@ -174,7 +174,7 @@ describe('ReadPullReviewState on the person’s own pull request', () => {
   it('puts a missing installation permission ahead of the own pull request reason', async () => {
     const setup = new PullReviewStateSetup();
     setup.target = PullReviewStateSetup.owned({ author: 'ada-example' });
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
 
     const { actions } = await (
       await setup.reader()
@@ -199,7 +199,7 @@ describe('ReadPullReviewState installation permissions', () => {
     expect(setup.permissions.queries).toEqual([{ installationId: '42' }]);
 
     vi.advanceTimersByTime(installationPermissionsLifetimeMs + 1);
-    setup.permissions.permissions = { pullRequests: 'read' };
+    setup.permissions.grantPullRequests('read');
     const { actions } = await reader.read({ userId: adaId, id: 'PR_7' });
 
     expect(setup.permissions.queries).toHaveLength(2);

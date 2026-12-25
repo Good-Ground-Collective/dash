@@ -26,7 +26,13 @@ export const webhookDeliveryTable = pgTable(
     action: text('action'),
     installationId: text('installation_id'),
     installationChange: text('installation_change', {
-      enum: ['removed', 'suspended', 'unsuspended', 'repositoriesChanged'],
+      enum: [
+        'removed',
+        'suspended',
+        'unsuspended',
+        'repositoriesChanged',
+        'permissionsAccepted',
+      ],
     }),
     payload: jsonb('payload').$type<WebhookPayload>(),
     dispatchPending: boolean('dispatch_pending').notNull().default(false),

@@ -49,6 +49,7 @@ const installationChanges: ReadonlyMap<string, InstallationChange> = new Map([
   ['installation.deleted', 'removed'],
   ['installation.suspend', 'suspended'],
   ['installation.unsuspend', 'unsuspended'],
+  ['installation.new_permissions_accepted', 'permissionsAccepted'],
   ['installation_repositories.added', 'repositoriesChanged'],
   ['installation_repositories.removed', 'repositoriesChanged'],
 ]);

@@ -20,7 +20,11 @@ describe('GithubInstallationPermissions read', () => {
 
     await expect(
       github.permissionsReader().read({ installationId: '42' }),
-    ).resolves.toEqual({ pullRequests: 'write' });
+    ).resolves.toEqual({
+      pullRequests: 'write',
+      issues: 'none',
+      organizationProjects: 'none',
+    });
   });
 
   it('reads the installation with an App JWT and nothing else', async () => {
@@ -41,7 +45,7 @@ describe('GithubInstallationPermissions read', () => {
 
     await expect(
       github.permissionsReader().read({ installationId: '42' }),
-    ).resolves.toEqual({ pullRequests: 'read' });
+    ).resolves.toMatchObject({ pullRequests: 'read' });
   });
 
   it('counts admin as write', async () => {
@@ -51,7 +55,7 @@ describe('GithubInstallationPermissions read', () => {
 
     await expect(
       github.permissionsReader().read({ installationId: '42' }),
-    ).resolves.toEqual({ pullRequests: 'write' });
+    ).resolves.toMatchObject({ pullRequests: 'write' });
   });
 
   it('ignores permissions it does not use, whatever their level', async () => {
@@ -63,7 +67,7 @@ describe('GithubInstallationPermissions read', () => {
 
     await expect(
       github.permissionsReader().read({ installationId: '42' }),
-    ).resolves.toEqual({ pullRequests: 'write' });
+    ).resolves.toMatchObject({ pullRequests: 'write' });
   });
 
   it('says none when the installation has no pull request permission', async () => {
@@ -73,8 +77,32 @@ describe('GithubInstallationPermissions read', () => {
 
     await expect(
       github.permissionsReader().read({ installationId: '42' }),
-    ).resolves.toEqual({ pullRequests: 'none' });
+    ).resolves.toMatchObject({ pullRequests: 'none' });
   });
+});
+
+describe('GithubInstallationPermissions read issues and Projects', () => {
+  it.each([
+    ['read', 'read'],
+    ['write', 'write'],
+    ['admin', 'write'],
+  ])(
+    'reads %s issues and organization Projects as %s',
+    async (granted, level) => {
+      const github = new FakeGithub().withInstallationPermissions({
+        issues: granted,
+        organization_projects: granted,
+      });
+
+      await expect(
+        github.permissionsReader().read({ installationId: '42' }),
+      ).resolves.toEqual({
+        pullRequests: 'none',
+        issues: level,
+        organizationProjects: level,
+      });
+    },
+  );
 });
 
 describe('GithubInstallationPermissions read failures', () => {

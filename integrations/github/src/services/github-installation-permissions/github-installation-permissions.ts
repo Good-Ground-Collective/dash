@@ -28,11 +28,15 @@ export class GithubInstallationPermissions implements InstallationPermissionsRea
 
     try {
       const { permissions } = await this.installations.readAsApp(parsed);
-      const level = permissions.pullRequests;
-      if (level === undefined) {
-        return { pullRequests: 'none' };
-      }
-      return { pullRequests: level === 'read' ? 'read' : 'write' };
+      return {
+        pullRequests: GithubInstallationPermissions.level(
+          permissions.pullRequests,
+        ),
+        issues: GithubInstallationPermissions.level(permissions.issues),
+        organizationProjects: GithubInstallationPermissions.level(
+          permissions.organizationProjects,
+        ),
+      };
     } catch (error) {
       const resetAt = GithubRateLimitSignal.fromHttpError({
         thrown: error,
@@ -47,5 +51,14 @@ export class GithubInstallationPermissions implements InstallationPermissionsRea
       }
       throw error;
     }
+  }
+
+  private static level(
+    granted: 'read' | 'write' | 'admin' | undefined,
+  ): InstallationPermissions['issues'] {
+    if (granted === undefined) {
+      return 'none';
+    }
+    return granted === 'read' ? 'read' : 'write';
   }
 }

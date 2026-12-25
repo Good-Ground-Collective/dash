@@ -27,6 +27,11 @@ export interface PullReviewStateReader {
   read(props: { userId: string; id: string }): Promise<PullReviewState>;
 }
 
+export interface InstallationPermissionsCache {
+  /** Drops what is held for the installation, so the next read asks GitHub again. */
+  forgetPermissions(props: { installationId: string }): void;
+}
+
 interface Posting {
   postsAs: string | null;
   guestAccess: 'unreadable' | 'unknown' | 'granted' | 'missing' | null;
@@ -60,9 +65,12 @@ const readPullReviewStatePropsSchema = z.object({
  * App user token, so it needs a grant and an installation that may write pull requests; a
  * guest connection needs a token that is not known to lack the permission. What is not known,
  * as when the installation's permissions can't be read, leaves the actions allowed, because
- * the post itself has the final word. Installation permissions are held for five minutes.
+ * the post itself has the final word. Installation permissions are held for five minutes, or
+ * until they are forgotten.
  */
-export class ReadPullReviewState implements PullReviewStateReader {
+export class ReadPullReviewState
+  implements PullReviewStateReader, InstallationPermissionsCache
+{
   private readonly targets: ReviewTargetRepository;
   private readonly linkedAccounts: Pick<LinkedAccountRepository, 'find'>;
   private readonly guestTokens: Pick<
@@ -116,6 +124,10 @@ export class ReadPullReviewState implements PullReviewStateReader {
         comment: general,
       },
     };
+  }
+
+  forgetPermissions(props: { installationId: string }): void {
+    this.held.delete(props.installationId);
   }
 
   private async postingFor(
