@@ -1,6 +1,7 @@
 <script lang="ts">
   import PageTitle from '#lib/shell/PageTitle.svelte';
   import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
   import { ArtifactLiveEvents } from '#lib/artifacts/artifact-live-events.ts';
   import { getLiveEventStream } from '#lib/live/live-event-stream-context.ts';
   import { LiveFeedRefresh } from '#lib/live/live-feed-refresh.ts';
@@ -10,13 +11,15 @@
   import { NotesLiveEvents } from '#lib/objectives/notes/notes-live-events.ts';
   import { MissionLiveEvents } from '#lib/objectives/mission/mission-live-events.ts';
   import { ObjectivesLiveEvents } from '#lib/objectives/objectives-live-events.ts';
+  import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import ObjectiveArtifacts from '#lib/objectives-ui/ObjectiveArtifacts.svelte';
   import ObjectiveDescription from '#lib/objectives-ui/ObjectiveDescription.svelte';
   import ObjectiveMission from '#lib/objectives-ui/ObjectiveMission.svelte';
-  import MissionStartSheet from '#lib/objectives-ui/mission-start/MissionStartSheet.svelte';
+  import MissionHeaderControls from '#lib/objectives-ui/mission-chat/MissionHeaderControls.svelte';
   import ObjectiveDetailHeader from '#lib/objectives-ui/ObjectiveDetailHeader.svelte';
   import ObjectiveNotes from '#lib/objectives-ui/ObjectiveNotes.svelte';
   import ObjectiveResearch from '#lib/objectives-ui/ObjectiveResearch.svelte';
+  import ObjectiveTabStrip from '#lib/objectives-ui/ObjectiveTabs.svelte';
   import ObjectiveProgressBar from '#lib/objectives-ui/ObjectiveProgressBar.svelte';
   import ObjectiveWork from '#lib/objectives-ui/ObjectiveWork.svelte';
   import { TasksLiveEvents } from '#lib/tasks/tasks-live-events.ts';
@@ -62,6 +65,19 @@
       ? data.detail.objective
       : null,
   );
+
+  let tab = $derived(ObjectiveTabs.of(page.url));
+  let tabs = $derived(
+    ObjectiveTabs.links({
+      url: page.url,
+      counts: {
+        work: detail?.ticketCount,
+        artifacts: detail?.artifacts.length,
+        notes:
+          data.notes.status === 'loaded' ? data.notes.notes.length : undefined,
+      },
+    }),
+  );
 </script>
 
 <PageTitle title={`${detail?.title ?? 'Objective'} · Objectives`} />
@@ -79,49 +95,52 @@
       </p>
     </div>
   {:else}
-    <ObjectiveDetailHeader {detail} titleId="objective-title" />
-    <ObjectiveProgressBar progress={detail.progress} />
-    {#if detail.description !== null}
-      <ObjectiveDescription source={detail.description} />
-    {/if}
-    <div class="columns">
-      <ObjectiveWork {detail} />
-      <div class="side">
-        <div class="mission-slot" data-slot="mission">
-          {#if data.missionStart !== null}
-            {#key data.missionStart.objectiveId}
-              <MissionStartSheet
-                offer={data.missionStart}
-                timeZone={data.viewer?.timeZone}
-                message={form?.missionStart?.message ?? null}
-              />
-            {/key}
-          {/if}
-          {#if data.mission !== null || data.missionChat !== null}
-            <ObjectiveMission
-              report={data.mission}
-              chat={data.missionChat}
-              controlMessage={form?.missionControl?.message ?? null}
-              {initiative}
-              stopMessage={form?.missionStop?.message ?? null}
-            />
-          {/if}
-        </div>
-        <ObjectiveArtifacts
-          artifacts={detail.artifacts}
-          heading={detail.artifactsHeading}
+    <ObjectiveDetailHeader {detail} titleId="objective-title">
+      {#snippet actions()}
+        <MissionHeaderControls
+          offer={data.missionStart}
+          chat={data.missionChat}
+          timeZone={data.viewer?.timeZone}
+          startMessage={form?.missionStart?.message ?? null}
+          controlMessage={form?.missionControl?.message ?? null}
         />
-      </div>
-    </div>
-    <ObjectiveResearch
-      research={data.research}
-      refusal={form?.taskForm ?? null}
-    />
-    <ObjectiveNotes
-      notes={data.notes}
-      area={data.area}
-      result={form?.note ?? null}
-    />
+      {/snippet}
+    </ObjectiveDetailHeader>
+    <ObjectiveTabStrip {tabs} />
+    {#if tab === 'overview'}
+      <ObjectiveProgressBar progress={detail.progress} />
+      {#if detail.description !== null}
+        <ObjectiveDescription source={detail.description} />
+      {/if}
+    {:else if tab === 'mission'}
+      {#if data.mission !== null || data.missionChat !== null}
+        <div data-slot="mission">
+          <ObjectiveMission
+            report={data.mission}
+            chat={data.missionChat}
+            {initiative}
+            stopMessage={form?.missionStop?.message ?? null}
+          />
+        </div>
+      {/if}
+    {:else if tab === 'work'}
+      <ObjectiveWork {detail} />
+      <ObjectiveResearch
+        research={data.research}
+        refusal={form?.taskForm ?? null}
+      />
+    {:else if tab === 'artifacts'}
+      <ObjectiveArtifacts
+        artifacts={detail.artifacts}
+        heading={detail.artifactsHeading}
+      />
+    {:else}
+      <ObjectiveNotes
+        notes={data.notes}
+        area={data.area}
+        result={form?.note ?? null}
+      />
+    {/if}
   {/if}
 </section>
 
@@ -138,28 +157,6 @@
     width: fit-content;
     min-height: var(--touch-target);
     color: var(--ink-muted);
-  }
-
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-    gap: var(--space-5);
-    align-items: start;
-  }
-
-  .side {
-    display: grid;
-    gap: var(--space-5);
-    min-width: 0;
-  }
-
-  .mission-slot {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  .mission-slot:empty {
-    display: none;
   }
 
   .notice {
@@ -179,11 +176,5 @@
   .notice-body {
     font-size: var(--font-size-sm);
     color: var(--ink-muted);
-  }
-
-  @media (width < 40rem) {
-    .columns {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>

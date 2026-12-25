@@ -83,7 +83,7 @@ export class MissionStartDriver {
 
   trigger(): Locator {
     return this.page
-      .locator('[data-slot="mission"]')
+      .locator('[data-part="objective-actions"]')
       .getByRole('button', { name: 'Start mission' });
   }
 

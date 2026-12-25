@@ -1,5 +1,7 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
+  import { page } from '$app/state';
+  import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import HomeSection from '#lib/home-ui/HomeSection.svelte';
   import type { ObjectiveResearchState } from '#lib/tasks/objective-research-state.ts';
   import TaskQuestionForm from '#lib/tasks-ui/TaskQuestionForm.svelte';
@@ -20,28 +22,39 @@
   } = $props();
 
   let opened = $state<boolean | null>(null);
-  const asking = $derived(opened ?? refusal !== null);
+  const asking = $derived(
+    opened ?? (refusal !== null || page.url.searchParams.has('ask')),
+  );
+
+  /** Without JavaScript the button submits its form, and the address opens the box instead. */
+  function toggle(event: MouseEvent): void {
+    event.preventDefault();
+    opened = !asking;
+  }
 </script>
 
 <HomeSection id="objective-research-title" title="Research">
   {#snippet aside()}
-    <button
-      type="button"
-      class="auth-button quiet small"
-      aria-expanded={asking}
-      aria-controls="objective-research-box"
-      onclick={() => {
-        opened = !asking;
-      }}
-    >
-      Research this
-    </button>
+    <form method="GET">
+      <input type="hidden" name="tab" value="work" />
+      <button
+        type="submit"
+        name="ask"
+        value="research"
+        class="auth-button quiet small"
+        aria-expanded={asking}
+        aria-controls="objective-research-box"
+        onclick={toggle}
+      >
+        Research this
+      </button>
+    </form>
   {/snippet}
   {#if asking}
     <div class="box" id="objective-research-box">
       <TaskQuestionForm
         id="objective-research"
-        action="?/research"
+        action={ObjectiveTabs.action({ url: page.url, name: 'research' })}
         label="Question"
         submitLabel="Ask"
         benches={research.benches}

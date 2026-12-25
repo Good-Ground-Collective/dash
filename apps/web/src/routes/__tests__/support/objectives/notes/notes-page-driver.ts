@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { notesEpicId } from './notes-stub-items.ts';
 
 /** The page of the epic the stub's notes are filed under. */
-export const notesEpicPath = `/objectives/${notesEpicId}`;
+export const notesEpicPath = `/objectives/${notesEpicId}?tab=notes`;
 
 /**
  * The Notes section of an Objective page, and the stub's notes behind it, as the person sees and

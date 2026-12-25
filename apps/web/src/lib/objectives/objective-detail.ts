@@ -32,12 +32,11 @@ export type WorkGroupKey = 'review' | 'doing' | 'todo' | 'done';
 
 export type ProgressStage = 'done' | 'review' | 'doing' | 'open';
 
-/** What the objective is, as its header names it. */
+/** The tracker the objective comes from, as the page names it. */
 export interface ObjectiveSource {
-  label: string;
   /** The tracker's own name: “GitHub” or “Jira”. */
   tracker: string;
-  /** “Open on GitHub” or “Open in Jira”. */
+  /** “Open in GitHub” or “Open in Jira”. */
   linkOut: string;
 }
 
@@ -122,6 +121,8 @@ export class ObjectiveDetail {
   readonly source: ObjectiveSource;
   readonly progress: ObjectiveDetailProgress | null;
   readonly groups: WorkGroup[];
+  /** Every ticket the tracker holds for the objective, listed or not. */
+  readonly ticketCount: number;
   /** How many tickets Mission Control left out of the lists, which the tracker still holds. */
   readonly hiddenCount: number;
   readonly artifacts: ObjectiveArtifactRow[];
@@ -149,6 +150,7 @@ export class ObjectiveDetail {
     this.source = ObjectiveDetail.sourceOf(objective);
     this.progress = ObjectiveDetail.progressOf(objective);
     this.groups = ObjectiveDetail.groupsOf(lists.flatMap(({ items }) => items));
+    this.ticketCount = lists.reduce((count, { total }) => count + total, 0);
     this.hiddenCount = lists.reduce(
       (hidden, { items, total }) => hidden + Math.max(total - items.length, 0),
       0,
@@ -180,18 +182,10 @@ export class ObjectiveDetail {
   }
 
   private static sourceOf(objective: Objective): ObjectiveSource {
-    const tracker = ObjectiveSources.label(objective.provider);
-    const linkOut = ObjectiveSources.linkOut(objective.provider);
-    const nested = !('standalone' in objective);
-    if (objective.provider === 'github') {
-      const label = nested ? 'GitHub epic' : 'GitHub Project';
-      return { label, tracker, linkOut };
-    }
-    if (objective.provider === 'jira') {
-      const epic = nested || objective.standalone;
-      return { label: epic ? 'Jira epic' : 'Jira idea', tracker, linkOut };
-    }
-    return { label: tracker, tracker, linkOut };
+    return {
+      tracker: ObjectiveSources.label(objective.provider),
+      linkOut: ObjectiveSources.linkOut(objective.provider),
+    };
   }
 
   private static ticketLists(objective: Objective): EpicObjective['tasks'][] {

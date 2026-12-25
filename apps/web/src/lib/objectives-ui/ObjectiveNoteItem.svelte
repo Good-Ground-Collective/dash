@@ -1,6 +1,8 @@
 <script lang="ts">
   import '#lib/auth-ui/auth-form.css';
   import { enhance, type SubmitFunction } from '$app/forms';
+  import { page } from '$app/state';
+  import { ObjectiveTabs } from '#lib/objectives/tabs/objective-tabs.ts';
   import type { ObjectiveNoteRow } from '#lib/objectives/notes/objective-note-row.ts';
 
   /**
@@ -92,7 +94,7 @@
       <form
         class="auth-form form"
         method="POST"
-        action="?/editNote"
+        action={ObjectiveTabs.action({ url: page.url, name: 'editNote' })}
         use:enhance={saved}
       >
         <input type="hidden" name="noteId" value={row.id} />
@@ -112,7 +114,12 @@
     </details>
     <details bind:this={confirmation} class="delete">
       <summary class="auth-button quiet">Delete</summary>
-      <form class="confirm" method="POST" action="?/deleteNote" use:enhance>
+      <form
+        class="confirm"
+        method="POST"
+        action={ObjectiveTabs.action({ url: page.url, name: 'deleteNote' })}
+        use:enhance
+      >
         <input type="hidden" name="noteId" value={row.id} />
         <p class="explain">
           Agents stop recalling this note in new sessions. This can’t be undone.

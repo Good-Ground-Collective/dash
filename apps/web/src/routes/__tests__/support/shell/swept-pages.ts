@@ -101,7 +101,7 @@ export class SweptPages {
 
   static readonly OBJECTIVE: SweptPage = {
     name: 'objective-initiative',
-    path: '/objectives/PVT_launch',
+    path: '/objectives/PVT_launch?tab=mission',
     content: (page) => [
       page.getByRole('heading', { level: 1, name: 'Public launch' }),
       page
@@ -138,7 +138,7 @@ export class SweptPages {
     SweptPages.OBJECTIVE,
     {
       name: 'objective-epic',
-      path: '/objectives/E_passkeys',
+      path: '/objectives/E_passkeys?tab=mission',
       stubs: ['/objectives/__stub/mission?name=waiting'],
       content: (page) => [
         page.getByRole('heading', { level: 1, name: 'Sign-in with passkeys' }),
