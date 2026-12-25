@@ -16,6 +16,7 @@ import { WindowGithubGuestThrottle } from '#src/connections/services/github-gues
 import { SealedGithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import { VaultedGithubGuests } from '#src/connections/services/github-guests/github-guests.ts';
 import { AesGcmTokenCipher } from '#src/connections/services/token-cipher/token-cipher.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const ada = '00000000-0000-4000-8000-00000000000a';
 
@@ -39,6 +40,7 @@ class Guests {
   add(token = fakeGuestToken) {
     return this.guests.add({
       userId: ada,
+      workspaceId: foundingWorkspaceId,
       organization: fakeGuestOrganization,
       token,
     });

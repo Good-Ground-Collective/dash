@@ -20,9 +20,10 @@ import {
   pullReviewEvents,
   pullReviewSubmissionStatuses,
 } from '#src/github-feed/contracts/pull-reviews/pull-review-submission.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
- * Every review Dash posts to GitHub under a person's name, written before the call so a failure or a crash still leaves a record. It is deleted with the person; a connection that goes away leaves its rows with no connection.
+ * Every review Dash posts to GitHub under a person's name, written before the call so a failure or a crash still leaves a record. It belongs to the workspace of the connection it was posted through. It is deleted with the person or that workspace; a connection that goes away leaves its rows with no connection.
  *
  * A review is `pending` from just before the GitHub call until the answer arrives, then `submitted` with GitHub's review id and URL, or `failed` with an error code. A crash between the call and the answer leaves it `pending`, and nothing sweeps it. `idempotency_key` is the person's key for one opening of the review dialog, so a retried request finds this row instead of posting again. `body` is untrusted text the person typed.
  */
@@ -33,6 +34,9 @@ export const githubPullReviewSubmissionTable = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     idempotencyKey: uuid('idempotency_key').notNull(),
     pullRequestNodeId: text('pull_request_node_id').notNull(),
     connectionId: uuid('connection_id').references(() => connectionTable.id, {
@@ -63,6 +67,9 @@ export const githubPullReviewSubmissionTable = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (table) => [
+    index('github_pull_review_submission_workspace_id_idx').on(
+      table.workspaceId,
+    ),
     uniqueIndex('github_pull_review_submission_key_idx').on(
       table.userId,
       table.idempotencyKey,

@@ -19,6 +19,17 @@ export class InstallationNotYoursError extends Error {
   }
 }
 
+/** An installation belongs to at most one workspace, and another one has it. The message never names that workspace. */
+export class InstallationInOtherWorkspaceError extends Error {
+  override name = 'InstallationInOtherWorkspaceError';
+
+  constructor(props: { installationId: string }) {
+    super(
+      `Installation ${props.installationId} is connected to another workspace`,
+    );
+  }
+}
+
 export class AccountLinkedElsewhereError extends Error {
   override name = 'AccountLinkedElsewhereError';
 
@@ -57,14 +68,6 @@ export class WebhookSignatureRejectedError extends Error {
   }
 }
 
-export class ConnectionNotStoredError extends Error {
-  override name = 'ConnectionNotStoredError';
-
-  constructor() {
-    super('Upsert into connection returned no row');
-  }
-}
-
 export class WebhookWorkflowsNotRegisteredError extends Error {
   override name = 'WebhookWorkflowsNotRegisteredError';
 
@@ -81,14 +84,16 @@ export class SuspensionRecheckNotRegisteredError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The connection is not the signed-in person's, or doesn't exist, or its provider takes no Projects token: the same answer for all three, so ids can't be probed. */
+/** Fastify answers with `statusCode` and `code`. The connection is not the active workspace's, or doesn't exist, or its provider takes no Projects token: the same answer for all three, so ids can't be probed. */
 export class ProjectsTokenConnectionNotFoundError extends Error {
   override name = 'ProjectsTokenConnectionNotFoundError';
   readonly statusCode = 404;
   readonly code = 'CONNECTION_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no connection ${props.connectionId} that takes a token`);
+    super(
+      `This workspace has no connection ${props.connectionId} that takes a token`,
+    );
   }
 }
 
@@ -183,14 +188,14 @@ export class ProjectsTokenRateLimitedError extends Error {
   }
 }
 
-/** Fastify answers with `statusCode` and `code`. The id is not a GitHub connection of the signed-in person. */
+/** Fastify answers with `statusCode` and `code`. The id is not a GitHub connection of the active workspace. */
 export class GithubConnectionNotFoundError extends Error {
   override name = 'GithubConnectionNotFoundError';
   readonly statusCode = 404;
   readonly code = 'GITHUB_CONNECTION_NOT_FOUND';
 
   constructor(props: { connectionId: string }) {
-    super(`You have no GitHub connection ${props.connectionId}`);
+    super(`This workspace has no GitHub connection ${props.connectionId}`);
   }
 }
 

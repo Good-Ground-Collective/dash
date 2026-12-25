@@ -18,6 +18,7 @@ import { SourcedGithubReconcile } from '#src/github-feed/services/github-reconci
 import { GithubReconcileWorkflows } from '#src/github-feed/services/github-reconcile-workflows/github-reconcile-workflows.ts';
 import { RecordedGithubSyncRequests } from '#src/github-feed/services/github-sync-requests/github-sync-requests.ts';
 import { DbosWorkflowRuntime } from '#src/platform/services/workflows/workflow-runtime.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 const settle = { timeout: 15_000, interval: 100 };
@@ -121,6 +122,7 @@ class Reads {
   static async connection(installationId: string) {
     const { id } = await connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: { ...acmeInstallation, externalId: installationId },
     });

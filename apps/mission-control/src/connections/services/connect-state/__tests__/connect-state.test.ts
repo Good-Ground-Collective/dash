@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SignedConnectState } from '#src/connections/services/connect-state/connect-state.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const secret = 'test-secret-that-is-at-least-32-characters';
 const userId = '00000000-0000-4000-8000-00000000000a';
 const issuedAt = new Date('2026-11-26T12:00:00Z');
 const request = {
   userId,
+  workspaceId: foundingWorkspaceId,
   provider: 'github',
   returnTo: '/setup/github',
   installationId: '42',

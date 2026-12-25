@@ -6,6 +6,7 @@ import {
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { GithubProjectFollowing } from '#src/connections/contracts/github-project-following.ts';
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
+import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { GithubGuestRoutes } from '#src/connections/exposures/github-guest-routes/github-guest-routes.ts';
 import { GithubProjectFollowRoutes } from '#src/connections/exposures/github-project-follow-routes/github-project-follow-routes.ts';
@@ -32,6 +33,7 @@ export type SettingsRoute =
 export interface SettingsRoutesProps {
   registry: IntegrationRegistry;
   identity: Pick<Identity, 'session'>;
+  access: ConnectionAccess;
   connections: ConnectionRepository;
   projectsTokenVault: ProjectsTokenVault | null;
   projectsTokenThrottle: ProjectsTokenThrottle;
@@ -54,19 +56,21 @@ export class SettingsRoutes {
         connections: props.connections,
         following: props.githubProjectFollowing,
         projectsTokens: props.projectsTokenVault,
-        identity: props.identity,
+        access: props.access,
       }),
       JiraSiteRoutes.offered({
         registry: props.registry,
         vault: props.jiraSiteVault,
         throttle: props.jiraSiteThrottle,
         identity: props.identity,
+        access: props.access,
       }),
       GithubGuestRoutes.offered({
         registry: props.registry,
         vault: props.githubGuestVault,
         throttle: props.githubGuestThrottle,
         identity: props.identity,
+        access: props.access,
         listeners: props.listeners,
       }),
       JiraFollowRoutes.offered({
@@ -98,7 +102,7 @@ export class SettingsRoutes {
         ),
         throttle: props.projectsTokenThrottle,
       }),
-      identity: props.identity,
+      access: props.access,
     });
   }
 }

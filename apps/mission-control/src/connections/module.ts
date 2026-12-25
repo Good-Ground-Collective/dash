@@ -12,10 +12,8 @@ import type { GithubProjectFollowing } from '#src/connections/contracts/github-p
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
-import {
-  SettingsRoutes,
-  type SettingsRoute,
-} from '#src/connections/exposures/settings-routes/settings-routes.ts';
+import { ConnectStatusRoutes } from '#src/connections/exposures/connect-status-routes/connect-status-routes.ts';
+import { SettingsRoutes } from '#src/connections/exposures/settings-routes/settings-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
@@ -33,6 +31,10 @@ import {
 } from '#src/connections/services/github-guest-throttle/github-guest-throttle.ts';
 import type { GithubGuestVault } from '#src/connections/services/github-guest-vault/github-guest-vault.ts';
 import type { JiraSiteVault } from '#src/connections/services/jira-site-vault/jira-site-vault.ts';
+import {
+  type ConnectionAccess,
+  WorkspaceConnectionAccess,
+} from '#src/connections/services/connection-access/connection-access.ts';
 import { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
 import { ConnectableAccounts } from '#src/connections/services/connectable-accounts/connectable-accounts.ts';
 import {
@@ -62,10 +64,14 @@ import {
   publicBaseUrlSchema,
   webOriginSchema,
 } from '#src/platform/definitions/config/app-config.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const connectionsModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  authorization: z.custom<WorkspaceAuthorization>(),
   connections: z.custom<ConnectionRepository>(),
   linkedAccounts: z.custom<LinkedAccountRepository>(),
   installRequests: z
@@ -150,8 +156,7 @@ const connectionsModulePropsSchema = z.object({
 
 type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 
-type ProviderRoutes =
-  AccountsRoutes | ConnectRoutes | SettingsRoute | WebhookRoutes;
+type ProviderRoutes = Pick<WebhookRoutes, 'register'>;
 
 /**
  * `owned` connections: for every registered integration that offers a connect flow, the
@@ -201,6 +206,8 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       ...ConnectionsModule.scheduledWorkflows({ module: props, flows }),
     ];
 
+    const access: ConnectionAccess = new WorkspaceConnectionAccess(props);
+
     for (const { integration, implementation: flow } of offered) {
       const connections = new OwnedConnections({
         provider: integration.provider,
@@ -217,11 +224,12 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
           owned: connections,
           state,
           dispatch,
+          access,
         }),
       );
     }
 
-    routes.push(...SettingsRoutes.offered(props));
+    routes.push(...SettingsRoutes.offered({ ...props, access }));
 
     this.owned = owned;
     this.plugin = async (app) => {
@@ -263,17 +271,27 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
     owned: OwnedConnections;
     state: ConnectState;
     dispatch: WebhookDispatch;
+    access: ConnectionAccess;
   }): ProviderRoutes[] {
-    const { module, flow, owned, state } = props;
+    const { module, flow, owned, state, access } = props;
     const paths = new ConnectPaths({
       provider: owned.provider,
       baseUrl: module.baseUrl,
     });
     return [
+      new ConnectStatusRoutes({
+        connections: owned,
+        flow,
+        access,
+        state,
+        paths,
+      }),
       new ConnectRoutes({
         connections: owned,
         flow,
         identity: module.identity,
+        workspaces: module.workspaces,
+        authorization: module.authorization,
         state,
         paths,
         webOrigin: module.webOrigin,
@@ -293,7 +311,7 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
           requests: module.installRequests,
         }),
         flow,
-        identity: module.identity,
+        access,
         state,
         paths,
       }),

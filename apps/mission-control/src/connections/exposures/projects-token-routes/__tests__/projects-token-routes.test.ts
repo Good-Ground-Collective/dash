@@ -10,6 +10,7 @@ import {
   fakeToken,
   readOnlyInspection,
 } from '#src/connections/__tests__/support/projects-token-support.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
 
@@ -20,6 +21,7 @@ class Tokens {
     running.push(harness);
     const personal = await harness.connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: adaInstallation,
     });

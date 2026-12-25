@@ -5,6 +5,7 @@ import {
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import { launchProject } from '#src/connections/__tests__/support/github-project-follow-support.ts';
 import { adaInstallation } from '#src/connections/__tests__/support/projects-token-support.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export type FollowApp = Awaited<ReturnType<ConnectionsHarness['start']>>;
 
@@ -16,11 +17,13 @@ export class FollowRequests {
     running.push(harness);
     const organisation = await harness.connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: acmeInstallation,
     });
     const personal = await harness.connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: adaInstallation,
     });

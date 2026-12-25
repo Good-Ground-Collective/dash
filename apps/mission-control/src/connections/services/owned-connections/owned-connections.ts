@@ -147,11 +147,13 @@ export class OwnedConnections {
   }
 
   /**
-   * Records an installation as an `owned` connection, after checking that the person's own
-   * token can see it, so a forged callback can't attach someone else's installation.
+   * Records an installation as the workspace's `owned` connection, after checking that the
+   * person's own token can see it, so a forged callback can't attach someone else's
+   * installation. Rejects with `InstallationInOtherWorkspaceError` when another workspace has it.
    */
   async recordInstallation(props: {
     userId: string;
+    workspaceId: string;
     installationId: string;
   }): Promise<OwnedConnection> {
     const grant = await this.userGrant({ userId: props.userId });
@@ -170,13 +172,17 @@ export class OwnedConnections {
     });
     return this.connections.saveOwned({
       provider: this.provider,
+      workspaceId: props.workspaceId,
       connectedBy: props.userId,
       installation,
     });
   }
 
-  async list(): Promise<OwnedConnection[]> {
-    return this.connections.listOwned({ provider: this.provider });
+  async list(props: { workspaceId: string }): Promise<OwnedConnection[]> {
+    return this.connections.listOwned({
+      provider: this.provider,
+      workspaceId: props.workspaceId,
+    });
   }
 
   private async currentGrant(props: {

@@ -16,6 +16,8 @@ import { DrizzleGithubRecordReader } from '#src/github-feed/repositories/github-
 import { DrizzleGithubRecordWriter } from '#src/github-feed/repositories/github-records/github-record-writer.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { SeededFoundingWorkspace } from '#src/workspaces/__tests__/support/seeded-founding-workspace.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side
@@ -49,9 +51,11 @@ export class GithubRecordsDatabase {
     await orm
       .insert(userTable)
       .values({ id: adaId, name: 'Ada', email: 'ada@example.com' });
+    await SeededFoundingWorkspace.in(this.database);
     await orm.insert(connectionTable).values([
       {
         id: ownedId,
+        workspaceId: foundingWorkspaceId,
         provider: 'github',
         kind: 'owned',
         installationId: '42',
@@ -66,6 +70,7 @@ export class GithubRecordsDatabase {
       },
       {
         id: guestId,
+        workspaceId: foundingWorkspaceId,
         provider: 'github',
         kind: 'guest',
         accountExternalId: '583231',

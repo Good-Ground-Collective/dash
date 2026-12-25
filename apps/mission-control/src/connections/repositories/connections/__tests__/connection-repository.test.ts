@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -8,11 +9,17 @@ import {
   it,
 } from 'vitest';
 
+import { ConnectionWorkspaceCases } from '#src/connections/__tests__/support/workspaces/connection-workspace-cases.ts';
 import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
+import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
+const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
 
@@ -28,6 +35,7 @@ class Stored {
     const repository = Stored.repository();
     await repository.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: { ...acmeInstallation, externalId: '7', suspended: true },
     });
@@ -39,8 +47,19 @@ class Stored {
     return repository;
   }
 
+  static async makerOf(connectionId: string) {
+    const [row] = await GithubRecordsDatabase.required(store)
+      .database.orm.select({ connectedBy: connectionTable.connectedBy })
+      .from(connectionTable)
+      .where(eq(connectionTable.id, connectionId));
+    return row?.connectedBy ?? undefined;
+  }
+
   static async acme() {
-    const owned = await Stored.repository().listOwned({ provider: 'github' });
+    const owned = await Stored.repository().listOwned({
+      provider: 'github',
+      workspaceId: foundingWorkspaceId,
+    });
     return owned.find(({ installationId }) => installationId === '42');
   }
 }
@@ -162,3 +181,33 @@ describe.skipIf(databaseUrl === null)(
     });
   },
 );
+
+describe('InMemoryConnectionRepository', () => {
+  let repository = new InMemoryConnectionRepository();
+  beforeEach(() => {
+    repository = new InMemoryConnectionRepository();
+  });
+  ConnectionWorkspaceCases.define(() => ({
+    repository,
+    held: foundingWorkspaceId,
+    other: otherWorkspaceId,
+    maker: adaId,
+    makerOf: async (connectionId) => repository.makers.get(connectionId),
+  }));
+});
+
+describe.skipIf(databaseUrl === null)('DrizzleConnectionRepository', () => {
+  beforeEach(async () => {
+    await GithubRecordsDatabase.required(store)
+      .database.orm.insert(workspaceTable)
+      .values({ id: otherWorkspaceId, name: 'Other' })
+      .onConflictDoNothing();
+  });
+  ConnectionWorkspaceCases.define(() => ({
+    repository: Stored.repository(),
+    held: foundingWorkspaceId,
+    other: otherWorkspaceId,
+    maker: adaId,
+    makerOf: Stored.makerOf,
+  }));
+});

@@ -21,6 +21,7 @@ import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-
 import { TrackedFieldMappingFields } from '#src/objectives/services/field-mapping-fields/field-mapping-fields.ts';
 import { GithubFieldMappingSource } from '#src/objectives/services/field-mapping-fields/github-field-mapping-source.ts';
 import { JiraFieldMappingSource } from '#src/objectives/services/field-mapping-fields/jira-field-mapping-source.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 export const jiraSiteId = personalId;
 
@@ -99,6 +100,7 @@ export class ServedFieldMapping {
     const projectFollows = new InMemoryGithubProjectFollowRepository();
     const connection = await connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: {
         ...acmeInstallation,

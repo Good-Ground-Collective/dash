@@ -38,6 +38,7 @@ export interface JiraSites {
    */
   add(props: {
     userId: string;
+    workspaceId: string;
     site: string;
     email: string;
     token: string;
@@ -72,6 +73,7 @@ export class VaultedJiraSites implements JiraSites {
 
   async add(props: {
     userId: string;
+    workspaceId: string;
     site: string;
     email: string;
     token: string;
@@ -81,6 +83,7 @@ export class VaultedJiraSites implements JiraSites {
 
     const held = await this.vault.hold({
       userId: props.userId,
+      workspaceId: props.workspaceId,
       site: inspected.site,
       email: props.email,
       token: props.token,

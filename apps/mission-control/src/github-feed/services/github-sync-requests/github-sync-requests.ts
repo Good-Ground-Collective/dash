@@ -4,7 +4,8 @@ import type { ConnectionRepository } from '#src/connections/repositories/connect
 import type { SyncRequestRepository } from '#src/github-feed/repositories/sync-requests/sync-request-repository.ts';
 
 const githubSyncRequestsPropsSchema = z.object({
-  connections: z.custom<Pick<ConnectionRepository, 'connectionIdsFor'>>(),
+  connections:
+    z.custom<Pick<ConnectionRepository, 'connectionsForInstallations'>>(),
   requests: z.custom<SyncRequestRepository>(),
 });
 
@@ -24,7 +25,10 @@ export interface GithubSyncRequests {
 }
 
 export class RecordedGithubSyncRequests implements GithubSyncRequests {
-  private readonly connections: Pick<ConnectionRepository, 'connectionIdsFor'>;
+  private readonly connections: Pick<
+    ConnectionRepository,
+    'connectionsForInstallations'
+  >;
   private readonly requests: SyncRequestRepository;
 
   constructor(props: z.input<typeof githubSyncRequestsPropsSchema>) {
@@ -37,11 +41,11 @@ export class RecordedGithubSyncRequests implements GithubSyncRequests {
     installationId: string;
     requestedAt: Date;
   }): Promise<string | null> {
-    const ids = await this.connections.connectionIdsFor({
+    const connections = await this.connections.connectionsForInstallations({
       provider: 'github',
       installationIds: [props.installationId],
     });
-    const connectionId = ids.get(props.installationId);
+    const connectionId = connections.get(props.installationId)?.connectionId;
     if (connectionId === undefined) {
       return null;
     }

@@ -36,6 +36,7 @@ export interface StoredGithubGuest {
 export interface NewGithubGuest {
   connectionId: string;
   connectedBy: string;
+  workspaceId: string;
   organization: string;
   organizationId: string;
   organizationUrl: string;
@@ -169,6 +170,7 @@ export class DrizzleGithubGuestRepository implements GithubGuestRepository {
 
         await transaction.insert(connectionTable).values({
           id: props.connectionId,
+          workspaceId: props.workspaceId,
           provider,
           kind: 'guest',
           accountExternalId: props.organizationId,

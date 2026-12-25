@@ -19,19 +19,36 @@ const workspacesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session' | 'switchWorkspace'>>(),
 });
 
+/** What another module needs to know who is signed in and what they may do in a workspace. */
+export interface WorkspaceGuards {
+  identity: Pick<Identity, 'session'>;
+  workspaces: WorkspaceRepository;
+  authorization: WorkspaceAuthorization;
+}
+
 /** The workspaces people work in, and who is in each. People list theirs and switch between them, and other modules ask `authorization` what a person may do in one. */
 export class WorkspacesModule implements HttpModule {
   readonly workspaces: WorkspaceRepository;
   readonly authorization: WorkspaceAuthorization;
   readonly plugin: FastifyPluginAsyncZod;
+  private readonly identity: Pick<Identity, 'session'>;
 
   constructor(input: z.input<typeof workspacesModulePropsSchema>) {
     const props = workspacesModulePropsSchema.parse(input);
+    this.identity = props.identity;
     this.workspaces = props.workspaces;
     this.authorization = new RoleBasedWorkspaceAuthorization(props);
     const routes = new WorkspaceRoutes(props);
     this.plugin = async (app) => {
       routes.register(app);
+    };
+  }
+
+  guards(): WorkspaceGuards {
+    return {
+      identity: this.identity,
+      workspaces: this.workspaces,
+      authorization: this.authorization,
     };
   }
 

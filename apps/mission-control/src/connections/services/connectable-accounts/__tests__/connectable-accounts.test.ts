@@ -5,7 +5,7 @@ import {
   acmeUserInstallation,
   globexProfile,
 } from '#src/connections/__tests__/support/fake-connect-flow.ts';
-import { InstallRequestReads } from '#src/connections/__tests__/support/install-request-reads.ts';
+import { InstallRequestReads } from '#src/connections/__tests__/support/install-requests/install-request-reads.ts';
 
 const reads = new InstallRequestReads();
 

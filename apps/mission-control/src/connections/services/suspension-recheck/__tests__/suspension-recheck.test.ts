@@ -9,6 +9,7 @@ import {
 import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { SuspensionRecheckNotRegisteredError } from '#src/connections/errors.ts';
 import { DbosSuspensionRecheck } from '#src/connections/services/suspension-recheck/suspension-recheck.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const adaId = '00000000-0000-4000-8000-00000000000a';
 const connections = new InMemoryConnectionRepository();
@@ -26,6 +27,7 @@ class Stored {
   }): Promise<void> {
     await connections.saveOwned({
       provider: 'github',
+      workspaceId: foundingWorkspaceId,
       connectedBy: adaId,
       installation: {
         ...acmeInstallation,
@@ -42,9 +44,12 @@ class Stored {
   }
 
   static async find(installationId: string) {
-    return (await connections.listOwned({ provider: 'github' })).find(
-      (connection) => connection.installationId === installationId,
-    );
+    return (
+      await connections.listOwned({
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      })
+    ).find((connection) => connection.installationId === installationId);
   }
 }
 

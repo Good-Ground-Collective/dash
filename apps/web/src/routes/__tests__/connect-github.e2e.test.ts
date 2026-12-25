@@ -50,7 +50,7 @@ test('authorizing comes back linked, with every account and its install state', 
   await expect(
     page.getByRole('status').filter({ hasText: 'GitHub is connected.' }),
   ).toBeVisible();
-  await expect(connectGithub.accounts().getByRole('listitem')).toHaveCount(5);
+  await expect(connectGithub.accounts().getByRole('listitem')).toHaveCount(6);
   await expect(connectGithub.row('ada')).toContainText('Personal account');
   await expect(connectGithub.row('acme-labs')).toContainText(
     'Organisation · you’re an owner',
@@ -63,6 +63,12 @@ test('authorizing comes back linked, with every account and its install state', 
     'Organisation · you’re a member',
   );
   await expect(connectGithub.row('old-co')).toContainText('Suspended');
+  await expect(connectGithub.row('other-team')).toContainText(
+    'In another workspace',
+  );
+  await expect(connectGithub.row('other-team').getByRole('link')).toHaveCount(
+    0,
+  );
   await expect(connectGithub.row('rate-limited')).toContainText(
     'Installed · details missing',
   );
@@ -120,14 +126,14 @@ test('a list that fails to load can be tried again', async () => {
   await connectGithub.scenario('linked');
   await page.getByRole('button', { name: 'Try again' }).click();
 
-  await expect(connectGithub.accounts().getByRole('listitem')).toHaveCount(5);
+  await expect(connectGithub.accounts().getByRole('listitem')).toHaveCount(6);
   await expect(connectGithub.accounts()).toBeFocused();
 });
 
 test('coming back to the tab refreshes the list quietly', async () => {
   await connectGithub.scenario('failing');
   await connectGithub.returnToTab(502);
-  await expect(connectGithub.accounts().getByRole('listitem')).toHaveCount(5);
+  await expect(connectGithub.accounts().getByRole('listitem')).toHaveCount(6);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await expect(page.getByText(/couldn’t load/u)).toHaveCount(0);
 
@@ -282,7 +288,7 @@ test('the list shows as soon as it loads, without waiting for the organisation l
     'All repositories (12)',
   );
   await expect(
-    page.getByRole('status').filter({ hasText: /^7 GitHub accounts,/u }),
+    page.getByRole('status').filter({ hasText: /^8 GitHub accounts,/u }),
   ).toBeAttached();
   const answered = page.waitForResponse((response) =>
     response.url().includes('/accounts/lookup'),

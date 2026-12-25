@@ -1,12 +1,12 @@
 import type { Installation, WebhookDelivery } from '@dash/integrations-core';
 
 import type { OwnedConnection } from '#src/connections/contracts/connections.ts';
+import { InstallationInOtherWorkspaceError } from '#src/connections/errors.ts';
 import type { DispatchedDelivery } from '#src/connections/contracts/webhook-events.ts';
-import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type {
-  InstallRequest,
-  InstallRequestRepository,
-} from '#src/connections/repositories/install-requests/install-request-repository.ts';
+  ConnectionRepository,
+  InstallationConnection,
+} from '#src/connections/repositories/connections/connection-repository.ts';
 import type {
   LinkedAccountRepository,
   StoredLinkedAccount,
@@ -17,9 +17,12 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
   readonly owned = new Map<string, OwnedConnection>();
   /** The person who made each connection, by connection id. */
   readonly makers = new Map<string, string>();
+  /** The workspace each connection belongs to, by connection id. */
+  readonly workspaces = new Map<string, string>();
 
   async saveOwned(props: {
     provider: string;
+    workspaceId: string;
     connectedBy: string;
     installation: Installation;
   }): Promise<OwnedConnection> {
@@ -27,6 +30,14 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
     const now = new Date().toISOString();
     const existing = this.owned.get(key);
     const { installation } = props;
+    if (
+      existing !== undefined &&
+      this.workspaces.get(existing.id) !== props.workspaceId
+    ) {
+      throw new InstallationInOtherWorkspaceError({
+        installationId: installation.externalId,
+      });
+    }
     const connection: OwnedConnection = {
       id: existing?.id ?? crypto.randomUUID(),
       provider: props.provider,
@@ -41,31 +52,38 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
       updatedAt: now,
     };
     this.owned.set(key, connection);
-    this.makers.set(connection.id, props.connectedBy);
+    if (existing === undefined) {
+      this.makers.set(connection.id, props.connectedBy);
+      this.workspaces.set(connection.id, props.workspaceId);
+    }
     return connection;
   }
 
   async findOwnedBy(props: {
     connectionId: string;
-    userId: string;
+    workspaceId: string;
   }): Promise<OwnedConnection | null> {
     return (
-      [...this.owned.values()].find(
-        (connection) =>
-          connection.id === props.connectionId &&
-          this.makers.get(connection.id) === props.userId,
+      this.in(props.workspaceId).find(
+        (connection) => connection.id === props.connectionId,
       ) ?? null
     );
   }
 
-  async listOwned(props: { provider: string }): Promise<OwnedConnection[]> {
-    return [...this.owned.values()].filter(
+  async listOwned(props: {
+    provider: string;
+    workspaceId: string;
+  }): Promise<OwnedConnection[]> {
+    return this.in(props.workspaceId).filter(
       (connection) => connection.provider === props.provider,
     );
   }
 
-  async exists(props: { provider: string }): Promise<boolean> {
-    return [...this.owned.values()].some(
+  async exists(props: {
+    provider: string;
+    workspaceId: string;
+  }): Promise<boolean> {
+    return this.in(props.workspaceId).some(
       (connection) =>
         connection.provider === props.provider && !connection.suspended,
     );
@@ -82,10 +100,10 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
     );
   }
 
-  async connectionIdsFor(props: {
+  async connectionsForInstallations(props: {
     provider: string;
     installationIds: readonly string[];
-  }): Promise<ReadonlyMap<string, string>> {
+  }): Promise<ReadonlyMap<string, InstallationConnection>> {
     return new Map(
       [...this.owned.values()]
         .filter(
@@ -93,7 +111,13 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
             connection.provider === props.provider &&
             props.installationIds.includes(connection.installationId),
         )
-        .map((connection) => [connection.installationId, connection.id]),
+        .map((connection) => [
+          connection.installationId,
+          {
+            connectionId: connection.id,
+            workspaceId: this.workspaces.get(connection.id) ?? '',
+          },
+        ]),
     );
   }
 
@@ -165,6 +189,12 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
     installationId: string;
   }): Promise<void> {
     this.owned.delete(`${props.provider}:${props.installationId}`);
+  }
+
+  private in(workspaceId: string): OwnedConnection[] {
+    return [...this.owned.values()].filter(
+      (connection) => this.workspaces.get(connection.id) === workspaceId,
+    );
   }
 }
 
@@ -265,46 +295,5 @@ export class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposit
       (stored) =>
         stored.provider === provider && stored.deliveryId === deliveryId,
     );
-  }
-}
-
-export class InMemoryInstallRequestRepository implements InstallRequestRepository {
-  /** Each person's requests, keyed by `<user id>:<provider>`. */
-  readonly requests = new Map<string, InstallRequest[]>();
-
-  async record(props: {
-    userId: string;
-    provider: string;
-    accountExternalId: string;
-  }): Promise<void> {
-    const others = (await this.list(props)).filter(
-      ({ accountExternalId }) => accountExternalId !== props.accountExternalId,
-    );
-    this.requests.set(`${props.userId}:${props.provider}`, [
-      ...others,
-      {
-        accountExternalId: props.accountExternalId,
-        requestedAt: new Date().toISOString(),
-      },
-    ]);
-  }
-
-  async list(props: {
-    userId: string;
-    provider: string;
-  }): Promise<InstallRequest[]> {
-    return this.requests.get(`${props.userId}:${props.provider}`) ?? [];
-  }
-
-  async clear(props: {
-    userId: string;
-    provider: string;
-    accountExternalIds: readonly string[];
-  }): Promise<void> {
-    const kept = (await this.list(props)).filter(
-      ({ accountExternalId }) =>
-        !props.accountExternalIds.includes(accountExternalId),
-    );
-    this.requests.set(`${props.userId}:${props.provider}`, kept);
   }
 }

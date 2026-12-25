@@ -27,7 +27,7 @@ new MentionsModule({
     githubPeople: async () => [],
     githubPeopleOf: async () => [],
   },
-  connections: { connectionIdsFor: async () => new Map() },
+  connections: { connectionsForInstallations: async () => new Map() },
   webhookEvents,
   verdicts: new InMemoryMentionVerdicts({ mentions }),
   spend: { record: async () => undefined, spentSince: async () => 0 },

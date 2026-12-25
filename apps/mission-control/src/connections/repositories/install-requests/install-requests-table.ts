@@ -7,14 +7,18 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { userTable } from '#src/auth/repositories/auth-store/auth-store-table.ts';
+import { workspaceTable } from '#src/workspaces/repositories/workspaces/workspaces-table.ts';
 
 /**
  * Someone asked an organisation's owners to install the app on this account, through an
- * install link Dash made for it. Kept until the installation appears to them.
+ * install link Dash made for it, working in this workspace. Kept until the installation appears to them.
  */
 export const installRequestTable = pgTable(
   'install_request',
   {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: 'cascade' }),
     userId: uuid('user_id')
       .notNull()
       .references(() => userTable.id, { onDelete: 'cascade' }),
@@ -26,7 +30,13 @@ export const installRequestTable = pgTable(
   },
   (table) => [
     primaryKey({
-      columns: [table.userId, table.provider, table.accountExternalId],
+      name: 'install_request_pk',
+      columns: [
+        table.workspaceId,
+        table.userId,
+        table.provider,
+        table.accountExternalId,
+      ],
     }),
   ],
 );

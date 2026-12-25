@@ -1,6 +1,7 @@
-import { and, eq, type SQL } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import {
   beginPullReviewSubmissionPropsSchema,
   finishPullReviewSubmissionPropsSchema,
@@ -57,6 +58,7 @@ export class DrizzlePullReviewSubmissionRepository implements PullReviewSubmissi
         .insert(githubPullReviewSubmissionTable)
         .values({
           userId: begun.userId,
+          workspaceId: sql<string>`(select ${connectionTable.workspaceId} from ${connectionTable} where ${connectionTable.id} = ${begun.connectionId})`,
           idempotencyKey: begun.idempotencyKey,
           pullRequestNodeId: begun.pullRequestId,
           connectionId: begun.connectionId,

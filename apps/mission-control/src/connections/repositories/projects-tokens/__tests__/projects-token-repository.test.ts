@@ -12,12 +12,9 @@ import {
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleProjectsTokenRepository } from '#src/connections/repositories/projects-tokens/projects-token-repository.ts';
-import {
-  adaId,
-  graceId,
-  ownedId,
-} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { ownedId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const databaseUrl = inject('databaseUrl');
 let store: GithubRecordsDatabase | undefined;
@@ -98,24 +95,24 @@ describe.skipIf(databaseUrl === null)('DrizzleProjectsTokenRepository', () => {
 });
 
 describe.skipIf(databaseUrl === null)(
-  'DrizzleConnectionRepository owned connection of a person',
+  'DrizzleConnectionRepository owned connection of a workspace',
   () => {
     const repository = () =>
       new DrizzleConnectionRepository({
         database: GithubRecordsDatabase.required(store).database,
       });
 
-    it('finds the connection only for the person who made it', async () => {
+    it('finds the connection only in its workspace', async () => {
       expect(
         await repository().findOwnedBy({
           connectionId: ownedId,
-          userId: adaId,
+          workspaceId: foundingWorkspaceId,
         }),
       ).toMatchObject({ id: ownedId, account: { login: 'acme' } });
       expect(
         await repository().findOwnedBy({
           connectionId: ownedId,
-          userId: graceId,
+          workspaceId: crypto.randomUUID(),
         }),
       ).toBeNull();
     });

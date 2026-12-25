@@ -7,6 +7,7 @@ export interface StubAccount {
   install:
     | { state: 'installable' }
     | { state: 'requested' }
+    | { state: 'elsewhere' }
     | {
         state: 'installed';
         repositorySelection: 'all' | 'selected';
@@ -51,6 +52,9 @@ export class GithubStubAccounts {
     query: string;
   }) {
     const { account, id } = props;
+    if (account.install.state === 'elsewhere') {
+      return { state: 'elsewhere' };
+    }
     if (account.install.state === 'installable') {
       return {
         state: 'installable',
@@ -82,6 +86,14 @@ export class GithubStubAccounts {
       role: null,
       avatar: true,
       install: { state: 'installable' },
+    };
+  }
+  /** An organisation whose installation another workspace holds. */
+  static heldElsewhere(): StubAccount {
+    return {
+      ...GithubStubAccounts.organisation('other-team'),
+      role: 'member',
+      install: { state: 'elsewhere' },
     };
   }
   /** `accounts` with `login` marked as asked of its owners, when `allowed` names it. */
@@ -178,6 +190,7 @@ export class GithubStubAccounts {
           incomplete: true,
         },
       },
+      GithubStubAccounts.heldElsewhere(),
     ];
   }
 }
