@@ -29,7 +29,7 @@ const migrated: DatabaseSchema = {
   ],
 };
 
-class Classing {
+class ScopeCheckRun {
   static problems(
     scopes: Record<string, TableScope>,
     schema: DatabaseSchema = migrated,
@@ -40,12 +40,12 @@ class Classing {
 
 describe('RegistryTableScopeCheck', () => {
   it('accepts a workspace table and the tables that inherit from it', () => {
-    expect(Classing.problems(scoped)).toEqual([]);
+    expect(ScopeCheckRun.problems(scoped)).toEqual([]);
   });
 
   it('reports a table the registry is missing', () => {
     expect(
-      Classing.problems(scoped, {
+      ScopeCheckRun.problems(scoped, {
         ...migrated,
         tables: [...migrated.tables, 'note'],
       }),
@@ -54,13 +54,13 @@ describe('RegistryTableScopeCheck', () => {
 
   it('reports a registry entry that has no table', () => {
     expect(
-      Classing.problems({ ...scoped, note: { kind: 'personal' } }),
+      ScopeCheckRun.problems({ ...scoped, note: { kind: 'personal' } }),
     ).toEqual(['note: the registry entry has no table in the database']);
   });
 
   it('asks no columns of personal, system and pending tables', () => {
     expect(
-      Classing.problems(
+      ScopeCheckRun.problems(
         {
           passkey: { kind: 'personal' },
           briefing: { kind: 'system' },
@@ -92,7 +92,7 @@ describe('RegistryTableScopeCheck scoping rules', () => {
       { foreignKeys: migrated.foreignKeys.slice(1) },
     ],
   ])('reports a workspace table that %s', (_, change) => {
-    expect(Classing.problems(scoped, { ...migrated, ...change })).toEqual([
+    expect(ScopeCheckRun.problems(scoped, { ...migrated, ...change })).toEqual([
       'connection: needs a NOT NULL workspace_id with an FK to workspace',
     ]);
   });
@@ -106,7 +106,7 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
     'reports an inherited scope whose FK is on %s',
     (_, { through, parent }) => {
       expect(
-        Classing.problems({
+        ScopeCheckRun.problems({
           ...scoped,
           repository: { kind: 'inherits', through, parent },
         }),
@@ -119,14 +119,14 @@ describe('RegistryTableScopeCheck inherited scopes', () => {
     { kind: 'system' },
     { kind: 'pending', owner: 'Connections' },
   ] as const)('reports a $kind parent', (connection) => {
-    expect(Classing.problems({ ...scoped, connection })).toEqual([
+    expect(ScopeCheckRun.problems({ ...scoped, connection })).toEqual([
       `repository: its parent connection is ${connection.kind}, not workspace or inherits`,
     ]);
   });
 
   it('reports parents that only lead back to each other', () => {
     expect(
-      Classing.problems(
+      ScopeCheckRun.problems(
         {
           ...scoped,
           repository: {
