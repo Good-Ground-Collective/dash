@@ -61,7 +61,10 @@ export class InvitePersonaCases {
 
       await expect(
         deployment().send({ browser: grace, path: '/join', body: { token } }),
-      ).resolves.toEqual({ statusCode: 200, body: { workspaceId } });
+      ).resolves.toEqual({
+        statusCode: 200,
+        body: { workspaceId, switched: true },
+      });
 
       const userId = await deployment().personId('grace@example.com');
       await expect(
@@ -89,7 +92,10 @@ export class InvitePersonaCases {
           path: '/join',
           body: { token },
         }),
-      ).resolves.toEqual({ statusCode: 200, body: { workspaceId } });
+      ).resolves.toEqual({
+        statusCode: 200,
+        body: { workspaceId, switched: true },
+      });
 
       await expect(
         deployment().workspaces.membership({

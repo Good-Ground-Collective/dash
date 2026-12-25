@@ -56,14 +56,19 @@ export const invitePreviewSchema = z.object({
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 
 export const joinedWorkspaceSchema = z.object({
-  workspaceId: z
-    .uuid()
-    .describe('The workspace joined, which is now the active one.'),
+  workspaceId: z.uuid().describe('The workspace joined.'),
+  switched: z
+    .boolean()
+    .describe(
+      'Whether the session now has that workspace active. The person is a member either way.',
+    ),
 });
+
+export type JoinedWorkspace = z.infer<typeof joinedWorkspaceSchema>;
 
 export const inviteBeginSchema = inviteTokenSchema.extend({
   name: z.string().trim().min(1).max(200),
-  email: z.email().trim().toLowerCase(),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
 });
 
 export type InviteBegin = z.input<typeof inviteBeginSchema>;

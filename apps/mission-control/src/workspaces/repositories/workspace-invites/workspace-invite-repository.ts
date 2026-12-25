@@ -123,9 +123,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
       .where(
         and(
           eq(workspaceInviteTable.workspaceId, props.workspaceId),
-          isNull(workspaceInviteTable.usedAt),
-          isNull(workspaceInviteTable.revokedAt),
-          gt(workspaceInviteTable.expiresAt, new Date()),
+          this.openAt(new Date()),
         ),
       )
       .orderBy(
@@ -161,9 +159,7 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
         .where(
           and(
             eq(workspaceInviteTable.tokenHash, props.tokenHash),
-            isNull(workspaceInviteTable.usedAt),
-            isNull(workspaceInviteTable.revokedAt),
-            gt(workspaceInviteTable.expiresAt, now),
+            this.openAt(now),
           ),
         )
         .returning({
@@ -180,6 +176,15 @@ export class DrizzleWorkspaceInviteRepository implements WorkspaceInviteReposito
         .onConflictDoNothing();
       return { workspaceId: spent.workspaceId };
     });
+  }
+
+  /** Matches the invites that are unused, unrevoked and unexpired at `time`. */
+  private openAt(time: Date) {
+    return and(
+      isNull(workspaceInviteTable.usedAt),
+      isNull(workspaceInviteTable.revokedAt),
+      gt(workspaceInviteTable.expiresAt, time),
+    );
   }
 
   private inWorkspace(props: { id: string; workspaceId: string }) {

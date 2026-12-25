@@ -19,7 +19,6 @@ import {
   inviteBeginSchema,
   type InviteGrant,
   inviteGrantSchema,
-  type InviteState,
 } from '#src/workspaces/contracts/workspace-invite.ts';
 import { InviteStanding } from '#src/workspaces/definitions/invite-standing/invite-standing.ts';
 import {
@@ -97,9 +96,9 @@ export class LinkInviteEnrolment implements InviteEnrolment {
 
     const grant = this.parseGrant(found.value);
     const adapter = props.context.adapter;
-    this.redeemable({
-      invite: await this.invites.findById({ adapter, id: grant.inviteId }),
-    });
+    InviteStanding.requireOpen(
+      await this.invites.findById({ adapter, id: grant.inviteId }),
+    );
     await this.assertEmailFree({ adapter, email: grant.email });
     return {
       id: crypto.randomUUID(),
@@ -126,9 +125,9 @@ export class LinkInviteEnrolment implements InviteEnrolment {
 
     const grant = this.parseGrant(consumed.value);
     const adapter = await getCurrentAdapter(props.context.adapter);
-    const invite = this.redeemable({
-      invite: await this.invites.findById({ adapter, id: grant.inviteId }),
-    });
+    const invite = InviteStanding.requireOpen(
+      await this.invites.findById({ adapter, id: grant.inviteId }),
+    );
     await this.assertEmailFree({ adapter, email: grant.email });
 
     const userId = await this.createPerson({ context: props.context, grant });
@@ -145,12 +144,12 @@ export class LinkInviteEnrolment implements InviteEnrolment {
   }): Promise<{ enrolment: string }> {
     const input = inviteBeginSchema.parse(props.input);
     const adapter = props.context.adapter;
-    const invite = this.redeemable({
-      invite: await this.invites.findByTokenHash({
+    const invite = InviteStanding.requireOpen(
+      await this.invites.findByTokenHash({
         adapter,
         tokenHash: tokenDigest.of(input.token),
       }),
-    });
+    );
     await this.assertEmailFree({ adapter, email: input.email });
 
     const grant: InviteGrant = {
@@ -165,14 +164,6 @@ export class LinkInviteEnrolment implements InviteEnrolment {
       expiresAt: new Date(Date.now() + enrolmentLifetimeMilliseconds),
     });
     return { enrolment };
-  }
-
-  private redeemable(props: { invite: InviteState | null }): InviteState {
-    const refusal = InviteStanding.refusalOf(props.invite);
-    if (props.invite === null || refusal !== null) {
-      throw refusal ?? new InviteUnknownError();
-    }
-    return props.invite;
   }
 
   private async assertEmailFree(props: {

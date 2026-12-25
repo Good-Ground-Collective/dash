@@ -13,6 +13,7 @@ import {
   type InviteToken,
   invitePreviewSchema,
   inviteTokenSchema,
+  type JoinedWorkspace,
   joinedWorkspaceSchema,
   newInviteSchema,
   openInvitesSchema,
@@ -36,7 +37,8 @@ const invitePathSchema = z.object({ id: z.string() });
  * `/api/workspaces/invites` makes, lists and revokes the active workspace's invite links, for
  * someone whose role there holds `invites:manage`. `POST …/preview` is public and says what a
  * link offers. `POST …/join` spends a link for the signed-in person, then switches them to that
- * workspace; a new person signs up through `POST /api/auth/invites/begin` instead.
+ * workspace, saying whether the switch took: the membership stands either way. A new person signs
+ * up through `POST /api/auth/invites/begin` instead.
  */
 export class InviteRoutes {
   private readonly identity: Pick<Identity, 'session' | 'switchWorkspace'>;
@@ -136,7 +138,7 @@ export class InviteRoutes {
 
   private async join(
     request: FastifyRequest<{ Body: InviteToken }>,
-  ): Promise<{ workspaceId: string }> {
+  ): Promise<JoinedWorkspace> {
     const userId = await this.person.of(request);
     if (userId === null) {
       throw new WorkspaceSignInRequiredError();
@@ -150,12 +152,10 @@ export class InviteRoutes {
       headers: this.person.headersOf(request),
       workspaceId,
     });
-    if (!switched) {
-      throw new WorkspaceSignInRequiredError();
+    if (switched) {
+      await this.workspaces.markUsed({ userId, workspaceId });
     }
-
-    await this.workspaces.markUsed({ userId, workspaceId });
-    return { workspaceId };
+    return { workspaceId, switched };
   }
 
   /** A device bearer skips the Origin check, so even the public preview refuses one that signs nobody in. */

@@ -92,11 +92,8 @@ export class StoredInviteLinks implements InviteLinks {
     const invite = await this.invites.findByTokenHash({
       tokenHash: tokenDigest.of(props.token),
     });
-    const refusal = InviteStanding.refusalOf(invite);
-    if (invite === null || refusal !== null) {
-      throw refusal ?? new InviteUnknownError();
-    }
-    return { workspaceName: invite.workspaceName, role: invite.role };
+    const { workspaceName, role } = InviteStanding.requireOpen(invite);
+    return { workspaceName, role };
   }
 
   async redeem(props: {

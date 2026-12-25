@@ -12,6 +12,27 @@ const open = {
   revokedAt: null,
 };
 
+describe('InviteStanding.requireOpen', () => {
+  it('returns an open invite with everything it came with', () => {
+    const named = { ...open, workspaceName: 'Analytical Engines' };
+
+    expect(InviteStanding.requireOpen(named).workspaceName).toBe(
+      'Analytical Engines',
+    );
+  });
+
+  it.each([
+    { invite: null, code: 'INVITE_UNKNOWN' },
+    { invite: { ...open, usedAt: past }, code: 'INVITE_USED' },
+    { invite: { ...open, revokedAt: past }, code: 'INVITE_REVOKED' },
+    { invite: { ...open, expiresAt: past }, code: 'INVITE_EXPIRED' },
+  ])('refuses with $code', ({ invite, code }) => {
+    expect(() => InviteStanding.requireOpen(invite)).toThrow(
+      expect.objectContaining({ code }),
+    );
+  });
+});
+
 describe('InviteStanding.refusalOf', () => {
   it('refuses nothing for an open invite', () => {
     expect(InviteStanding.refusalOf(open)).toBeNull();

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { studioBench } from '#src/auth/__tests__/support/service-account-owner.ts';
 import { ServedInvites } from '#src/workspaces/__tests__/support/invites/served-invites.ts';
@@ -18,7 +18,9 @@ export class InviteManagementCases {
     const served = (): ServedInvites => started;
     InviteManagementCases.defineMaking(served);
     InviteManagementCases.defineRefusing(served);
+    InviteManagementCases.defineWithoutMembership(served);
     InviteManagementCases.defineRevoking(served);
+    InviteManagementCases.defineJoining(served);
     InviteManagementCases.defineConfining(served);
   }
 
@@ -63,26 +65,6 @@ export class InviteManagementCases {
         JSON.stringify(served().accounts.tables.workspaceInvite),
       ).not.toContain(created.token);
     });
-    it('lets no service principal join', async () => {
-      const { token } = await InviteManagementCases.invite(served());
-      const bench = await served().accounts.createAccount({
-        cookie: served().ada,
-        account: studioBench,
-      });
-      const cookie = await served().accounts.forgeSession({
-        userId: bench.serviceAccount.id,
-      });
-
-      await expect(
-        served().send({
-          method: 'POST',
-          path: '/join',
-          cookie,
-          body: { token },
-        }),
-      ).resolves.toMatchObject({ statusCode: 401 });
-      expect(served().accounts.tables.workspaceInvite[0]?.usedAt).toBeNull();
-    });
   }
 
   private static defineRefusing(served: () => ServedInvites): void {
@@ -112,6 +94,29 @@ export class InviteManagementCases {
       expect(served().accounts.tables.workspaceInvite[0]?.revokedAt).toBeNull();
     });
 
+    it('lets no service principal join', async () => {
+      const { token } = await InviteManagementCases.invite(served());
+      const bench = await served().accounts.createAccount({
+        cookie: served().ada,
+        account: studioBench,
+      });
+      const cookie = await served().accounts.forgeSession({
+        userId: bench.serviceAccount.id,
+      });
+
+      await expect(
+        served().send({
+          method: 'POST',
+          path: '/join',
+          cookie,
+          body: { token },
+        }),
+      ).resolves.toMatchObject({ statusCode: 401 });
+      expect(served().accounts.tables.workspaceInvite[0]?.usedAt).toBeNull();
+    });
+  }
+
+  private static defineWithoutMembership(served: () => ServedInvites): void {
     it('asks a signed-out caller to sign in', async () => {
       await expect(
         served().send({ method: 'GET', path: '' }),
@@ -186,6 +191,44 @@ export class InviteManagementCases {
       ).resolves.toMatchObject({
         statusCode: 409,
         body: { code: 'INVITE_USED' },
+      });
+    });
+  }
+
+  private static defineJoining(served: () => ServedInvites): void {
+    it('answers a join it couldn’t switch to as joined, leaving the workspace unused', async () => {
+      const { token } = await InviteManagementCases.invite(served());
+      const cookie = await served().accounts.signIn({
+        email: 'katherine@example.com',
+        inNoWorkspace: true,
+      });
+      const userId = served().accounts.personIdOf({
+        email: 'katherine@example.com',
+      });
+      const workspaceId =
+        served().accounts.tables.workspaceInvite[0]!.workspaceId;
+      vi.spyOn(
+        served().accounts.auth.identity,
+        'switchWorkspace',
+      ).mockResolvedValue(false);
+
+      await expect(
+        served().send({
+          method: 'POST',
+          path: '/join',
+          cookie,
+          body: { token },
+        }),
+      ).resolves.toMatchObject({
+        statusCode: 200,
+        body: { workspaceId, switched: false },
+      });
+      await expect(
+        served().accounts.workspaces.membership({ userId, workspaceId }),
+      ).resolves.toMatchObject({ role: 'member', lastUsedAt: null });
+      expect(served().accounts.tables.workspaceInvite[0]).toMatchObject({
+        usedBy: userId,
+        usedAt: expect.any(Date),
       });
     });
   }
