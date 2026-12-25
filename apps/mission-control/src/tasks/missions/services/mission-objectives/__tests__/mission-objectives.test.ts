@@ -3,14 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   ownedId,
   personalId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { StoredTickets } from '#src/tasks/missions/__tests__/support/stored-tickets.ts';
 import { StoredMissionObjectives } from '#src/tasks/missions/services/mission-objectives/mission-objectives.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 describe('StoredMissionObjectives', () => {
   const objectives = async () =>
@@ -55,7 +54,7 @@ describe('StoredMissionObjectives', () => {
 
   it('refuses an objective the workspace hasn’t got', async () => {
     await expect(
-      (await objectives()).find({ workspaceId: graceWorkspaceId, id: 'E1' }),
+      (await objectives()).find({ workspaceId: otherWorkspaceId, id: 'E1' }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);
   });
 });

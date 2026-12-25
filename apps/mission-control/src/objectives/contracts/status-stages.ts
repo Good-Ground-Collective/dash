@@ -23,7 +23,7 @@ export const statusStageSchema = z.object({
   overrideStage: workItemStageSchema
     .nullable()
     .describe(
-      'The stage a member of the workspace chose instead. Null when none was chosen.',
+      'The stage chosen for the workspace instead. Null when none was chosen.',
     ),
 });
 
@@ -68,7 +68,7 @@ export interface SeenStatus {
   defaultStage: StatusStage['defaultStage'];
 }
 
-/** The stage a member of the workspace chose for one status of a Jira site or GitHub Project. */
+/** The stage chosen in the workspace for one status of a Jira site or GitHub Project. */
 export interface StatusStageOverride {
   scopeNodeId: string;
   statusName: string;

@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 
 import {
   fixedNow,
-  graceId,
   ObjectivesFixtures,
+  otherWorkspaceId,
   ownedId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import type { ObjectiveRecordReader } from '#src/objectives/repositories/objective-records/objective-record-reader.ts';
@@ -77,7 +77,9 @@ export class PlacementCases {
         });
 
         expect(
-          await subject.reader().placementsFor({ workspaceId: graceId }),
+          await subject
+            .reader()
+            .placementsFor({ workspaceId: otherWorkspaceId }),
         ).toEqual([]);
       },
     );

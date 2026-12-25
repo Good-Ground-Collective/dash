@@ -15,8 +15,7 @@ import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { InProcessLiveEvents } from '#src/live/services/live-events/live-events.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 const key: MissionNoteKey = {
   ownerUserId: noteIds.ada,
@@ -56,12 +55,7 @@ const listing = {
 };
 
 const ada = {
-  notes: async () =>
-    (
-      await service.list({
-        ...listing,
-      })
-    ).notes,
+  notes: async () => (await service.list(listing)).notes,
 };
 
 describe('StoredObjectiveNotes marking notes new', () => {
@@ -180,9 +174,7 @@ describe('StoredObjectiveNotes marking notes seen by read time', () => {
     vi.setSystemTime(new Date('2026-12-05T10:30:00Z'));
     await notes.store(MissionNoteFixtures.draft('decision'));
     vi.setSystemTime(new Date('2026-12-05T10:40:00Z'));
-    const { readAt } = await service.list({
-      ...listing,
-    });
+    const { readAt } = await service.list(listing);
     vi.setSystemTime(new Date('2026-12-05T10:41:00Z'));
     await notes.store(MissionNoteFixtures.draft('observation'));
     vi.setSystemTime(new Date('2026-12-05T10:50:00Z'));
@@ -306,7 +298,7 @@ describe('StoredObjectiveNotes listing notes', () => {
     await expect(
       service.list({
         userId: noteIds.grace,
-        workspaceId: graceWorkspaceId,
+        workspaceId: otherWorkspaceId,
         objectiveId: 'epicNode',
       }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);

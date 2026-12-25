@@ -25,7 +25,7 @@ interface StatusCarrier {
 
 /**
  * One read’s objectives with each status filed under the Jira site or GitHub Project it
- * belongs to, which is the list members of the workspace map on Settings. A Jira site maps every initiative,
+ * belongs to, which is the list the workspace maps on Settings. A Jira site maps every initiative,
  * epic and ticket by one list. A GitHub Project maps its open epics and tickets; the Project
  * itself, a closed issue and anything outside a Project have no Status to map. An epic in
  * several Projects belongs to the first one, the Project whose Status the tracker read, and so

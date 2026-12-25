@@ -74,9 +74,14 @@ describe('a member who connected nothing', () => {
     ]);
   });
 
-  it('reads and changes the workspace’s status stages', async () => {
+  it('reads the workspace’s status stages and may not change them', async () => {
     const harness = await statusStages.harness();
 
+    const read = await ServedStatusStages.request({
+      harness,
+      method: 'GET',
+      userId: linusId,
+    });
     const changed = await ServedStatusStages.request({
       harness,
       method: 'PUT',
@@ -84,11 +89,8 @@ describe('a member who connected nothing', () => {
       body: { ...launchRefinement, stage: 'review' },
     });
 
-    expect(changed.statusCode).toBe(200);
-    expect(ServedStatusStages.storedStages(harness)).toEqual([
-      'review',
-      'review',
-    ]);
+    expect([read.statusCode, changed.statusCode]).toEqual([200, 403]);
+    expect(ServedStatusStages.storedStages(harness)).toEqual(['todo', 'todo']);
     await statusStages.stop();
   });
 });

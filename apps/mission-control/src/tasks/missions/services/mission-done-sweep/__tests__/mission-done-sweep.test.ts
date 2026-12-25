@@ -7,6 +7,7 @@ import {
   ObjectivesFixtures,
   ownedId,
   personalId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { InMemoryTaskWorld } from '#src/tasks/__tests__/support/in-memory-task-world.ts';
@@ -17,8 +18,6 @@ import { StoredMissionDoneSweep } from '#src/tasks/missions/services/mission-don
 import { StoredMissionRunControls } from '#src/tasks/missions/services/mission-run-controls/mission-run-controls.ts';
 import { ThreadedTaskAnnouncements } from '#src/tasks/services/task-announcements/task-announcements.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-
-const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 let world: InMemoryTaskWorld;
 let records: InMemoryObjectiveRecords;

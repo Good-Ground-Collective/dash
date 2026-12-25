@@ -5,6 +5,7 @@ import type { MissionChats } from '#src/missions/contracts/mission-chat.ts';
 import { missionIds } from '#src/missions/__tests__/support/mission-status-fixtures.ts';
 import { MissionsHarness } from '#src/missions/__tests__/support/missions-harness.ts';
 import { StubMissionChats } from '#src/missions/__tests__/support/stub-mission-chats.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
 let served: MissionsHarness;
 
@@ -130,7 +131,7 @@ describe('GET /objectives/:id/mission initiative cover access', () => {
         { initiativeNodeId: 'platform', epicNodeId: widgetsEpic.nodeId },
       ],
       connectedBy: missionIds.grace,
-      workspaceId: '00000000-0000-4000-8000-0000000000b0',
+      workspaceId: otherWorkspaceId,
     });
     await CoveredEpic.report({
       project: '5',

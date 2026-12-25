@@ -6,8 +6,9 @@ import type {
   ObjectiveLinkReader,
 } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import { StoredObjectiveLinks } from '#src/tasks/services/objective-links/objective-links.ts';
+import { otherWorkspaceId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 
-const workspaceId = '00000000-0000-4000-8000-0000000000b0';
+const workspaceId = otherWorkspaceId;
 
 /** Links the workspace's connections stored, by node id. */
 class StoredLinks implements ObjectiveLinkReader {

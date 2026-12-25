@@ -8,7 +8,9 @@ export const statusStageSchema = z.object({
   ),
   overrideStage: workItemStageSchema
     .nullable()
-    .describe('The stage the person chose instead. Null when they chose none.'),
+    .describe(
+      'The stage chosen for the workspace instead. Null when none was chosen.',
+    ),
 });
 
 /** The statuses of one Jira site or one GitHub Project. */

@@ -73,9 +73,13 @@ import {
   DrizzleAgentQuestionTickets,
 } from '#src/questions/repositories/agent-question-tickets/agent-question-tickets.ts';
 import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 const objectivesModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  authorization: z
+    .custom<WorkspaceAuthorization>()
+    .describe('Who may change the stages chosen for statuses.'),
   workspaces: z
     .custom<Pick<WorkspaceRepository, 'membership'>>()
     .describe('Who belongs to each workspace.'),
@@ -88,7 +92,7 @@ const objectivesModulePropsSchema = z.object({
   statusStages: z
     .custom<StatusStageRepository>()
     .describe(
-      'The statuses each tracker has reported and the stages members of the workspace chose for them.',
+      'The statuses each tracker has reported and the stages the workspace chose for them.',
     ),
   fieldMappingRepository: z
     .custom<FieldMappingRepository>()
@@ -189,6 +193,7 @@ export class ObjectivesModule
       }),
       identity: props.identity,
       workspaces: props.workspaces,
+      authorization: props.authorization,
     });
     const fieldMappingRoutes = ObjectivesModule.fieldMappingRoutes(props);
     this.plugin = async (app) => {
@@ -199,6 +204,7 @@ export class ObjectivesModule
     };
   }
 
+  /** Reads the workspace's connections after a connect: one never read straight away, the others through the throttled refresh. */
   async connected(props: {
     provider: string;
     workspaceId: string;

@@ -5,7 +5,10 @@ import {
 } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { adaId } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import {
+  adaId,
+  otherWorkspaceId,
+} from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { missionFixtureIds } from '#src/tasks/missions/__tests__/support/proposed-mission-fixtures.ts';
 import { ReadyBench } from '#src/tasks/missions/__tests__/support/ready-bench.ts';
@@ -80,7 +83,7 @@ export class ServedReadiness {
                 expiresAt: new Date('2030-01-01T00:00:00Z'),
                 workspaceId:
                   principalId === missionFixtureIds.laptop
-                    ? '00000000-0000-4000-8000-0000000000b0'
+                    ? otherWorkspaceId
                     : foundingWorkspaceId,
               };
         },

@@ -15,11 +15,13 @@ import {
   type ActiveMember,
   SignedInMember,
 } from '#src/workspaces/services/signed-in-member/signed-in-member.ts';
+import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /**
  * The stage mapping behind Settings › Status mapping, for the connections of the signed-in
- * person’s active workspace; any member may change it, and a status of another workspace’s
- * answers 404:
+ * person’s active workspace. Every member reads it; changing it needs `connections:manage`, as
+ * other settings of a connection do, and answers 403 without it. A status of another
+ * workspace’s answers 404:
  * - `GET /objectives/status-stages`: every status Dash has seen, by Jira site and GitHub Project.
  * - `PUT /objectives/status-stages`: puts one status in a stage.
  * - `DELETE /objectives/status-stages?…`: puts it back in its default stage.
@@ -29,14 +31,17 @@ import {
 export class StatusStageRoutes {
   private readonly settings: StatusStageSettings;
   private readonly members: SignedInMember;
+  private readonly authorization: WorkspaceAuthorization;
 
   constructor(props: {
     settings: StatusStageSettings;
     identity: Pick<Identity, 'session'>;
     workspaces: Pick<WorkspaceRepository, 'membership'>;
+    authorization: WorkspaceAuthorization;
   }) {
     this.settings = props.settings;
     this.members = new SignedInMember(props);
+    this.authorization = props.authorization;
   }
 
   register(app: ZodFastifyInstance): void {
@@ -58,7 +63,7 @@ export class StatusStageRoutes {
       async (request) =>
         this.settings.change({
           ...request.body,
-          workspaceId: (await this.member(request)).workspaceId,
+          workspaceId: await this.managedWorkspaceId(request),
         }),
     );
 
@@ -74,10 +79,20 @@ export class StatusStageRoutes {
       async (request) =>
         this.settings.change({
           ...request.query,
-          workspaceId: (await this.member(request)).workspaceId,
+          workspaceId: await this.managedWorkspaceId(request),
           stage: null,
         }),
     );
+  }
+
+  /** The active workspace of a person who may change its connections. A signed-out person or one who left the workspace is refused as a read is. */
+  private async managedWorkspaceId(request: FastifyRequest): Promise<string> {
+    await this.member(request);
+    const { workspaceId } = await this.authorization.require({
+      request,
+      permission: 'connections:manage',
+    });
+    return workspaceId;
   }
 
   private async member(request: FastifyRequest): Promise<ActiveMember> {

@@ -108,7 +108,11 @@ export class DistinctObjectives {
           placements: connection.records.placements.filter(
             (placement) =>
               !dropped.has(placement.epicNodeId) &&
-              !DistinctObjectives.lost(connection, initiatives, placement),
+              !DistinctObjectives.placesInDroppedInitiative(
+                connection,
+                initiatives,
+                placement,
+              ),
           ),
           ...DistinctObjectives.activityWithout(connection, dropped),
         },
@@ -219,14 +223,17 @@ export class DistinctObjectives {
   }
 
   /** Whether the placement's initiative is one the connection held and had dropped. */
-  private static lost(
+  private static placesInDroppedInitiative(
     connection: HeldByConnection,
     initiatives: readonly { nodeId: string }[],
     placement: PlacementRecord,
   ): boolean {
-    const isIt = ({ nodeId }: { nodeId: string }) =>
+    const isPlacementInitiative = ({ nodeId }: { nodeId: string }) =>
       nodeId === placement.initiativeNodeId;
-    return connection.records.initiatives.some(isIt) && !initiatives.some(isIt);
+    return (
+      connection.records.initiatives.some(isPlacementInitiative) &&
+      !initiatives.some(isPlacementInitiative)
+    );
   }
 
   private static activityWithout(

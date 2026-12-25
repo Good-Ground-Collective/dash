@@ -13,13 +13,12 @@ import {
   fixedNow,
   ObjectivesFixtures,
   ownedId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredRecords } from '#src/objectives/__tests__/support/stored-records.ts';
 import { DrizzleObjectiveLinkReader } from '#src/objectives/repositories/objective-records/objective-link-reader.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const otherWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 const databaseUrl = inject('databaseUrl');
 const records = TrackerRecords.from(ObjectivesFixtures.snapshot());

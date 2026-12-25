@@ -4,7 +4,10 @@ import { InMemoryArtifactComments } from '#src/artifacts/__tests__/support/in-me
 import { InMemoryArtifactRenders } from '#src/artifacts/__tests__/support/in-memory-artifact-renders.ts';
 import { InMemoryArtifactTickets } from '#src/artifacts/__tests__/support/tickets/in-memory-artifact-tickets.ts';
 import { InMemoryArtifacts } from '#src/artifacts/__tests__/support/in-memory-artifacts.ts';
-import type { PrincipalSession } from '#src/auth/services/identity/identity.ts';
+import type {
+  Identity,
+  PrincipalSession,
+} from '#src/auth/services/identity/identity.ts';
 import { InMemoryAgentQuestions } from '#src/questions/__tests__/support/in-memory-agent-questions.ts';
 import {
   adaId,
@@ -16,6 +19,7 @@ import {
   ObjectivesFixtures,
   ownedId,
   thumbnailOrigin,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import {
   InMemoryObjectiveOverlays,
@@ -46,12 +50,13 @@ import {
   InMemoryWorkspaces,
   type MemoryMemberRow,
 } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import { RoleBasedWorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /** The workspace each person's session is in. */
 const homeWorkspaces = new Map([
   [adaId, foundingWorkspaceId],
   [linusId, foundingWorkspaceId],
-  [graceId, '00000000-0000-4000-8000-0000000000b0'],
+  [graceId, otherWorkspaceId],
 ]);
 
 const objectivesHarnessPropsSchema = z.object({
@@ -62,7 +67,7 @@ const objectivesHarnessPropsSchema = z.object({
  * The objectives module over in-memory rows and overlays and a fake provider tracker, with
  * Ada's owned acme connection added. A `session=<user id>` cookie signs that person in,
  * acting in their own workspace: Ada and Linus, who connected nothing, share the founding one,
- * and Grace is in another.
+ * and Grace is in another. Linus is a plain member; Ada and Grace own theirs.
  */
 export class ObjectivesHarness {
   readonly tracker = new FakeTaskTracker();
@@ -95,7 +100,7 @@ export class ObjectivesHarness {
     ([userId, workspaceId]) => ({
       workspaceId,
       userId,
-      role: 'owner',
+      role: userId === linusId ? 'member' : 'owner',
       lastUsedAt: null,
       createdAt: fixedNow,
     }),
@@ -131,22 +136,7 @@ export class ObjectivesHarness {
         ],
         pauses: new InMemoryRateLimitPauses(),
       }),
-      workspaces: new InMemoryWorkspaces({ members: this.members }),
-      identity: {
-        session: async ({ headers }): Promise<PrincipalSession | null> => {
-          const userId = /session=(?<id>[\w-]+)/u.exec(
-            headers.get('cookie') ?? '',
-          )?.groups?.['id'];
-          return userId === undefined
-            ? null
-            : {
-                principalId: userId,
-                kind: 'user',
-                expiresAt: fixedNow,
-                workspaceId: this.sessionWorkspaces.get(userId) ?? null,
-              };
-        },
-      },
+      ...this.signedIn(),
       reader: this.records,
       writer: this.records,
       dependencies: this.records,
@@ -199,6 +189,31 @@ export class ObjectivesHarness {
   async stop(): Promise<void> {
     await this.app?.close();
     this.app = undefined;
+  }
+
+  /** Signs in whoever the cookie names, and decides what they may do by their role. */
+  private signedIn() {
+    const workspaces = new InMemoryWorkspaces({ members: this.members });
+    const identity: Pick<Identity, 'session'> = {
+      session: async ({ headers }): Promise<PrincipalSession | null> => {
+        const userId = /session=(?<id>[\w-]+)/u.exec(
+          headers.get('cookie') ?? '',
+        )?.groups?.['id'];
+        return userId === undefined
+          ? null
+          : {
+              principalId: userId,
+              kind: 'user',
+              expiresAt: fixedNow,
+              workspaceId: this.sessionWorkspaces.get(userId) ?? null,
+            };
+      },
+    };
+    const authorization = new RoleBasedWorkspaceAuthorization({
+      identity,
+      workspaces,
+    });
+    return { identity, workspaces, authorization };
   }
 
   static cookie(userId: string) {

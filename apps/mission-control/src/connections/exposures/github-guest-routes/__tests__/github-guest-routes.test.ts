@@ -10,6 +10,7 @@ import {
   ConnectionsHarness,
   graceId,
 } from '#src/connections/__tests__/support/connections-harness.ts';
+import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import {
   fakeGuestInspection,
   fakeGuestOrganization,
@@ -119,7 +120,7 @@ describe('github guest routes between workspaces', () => {
   });
 
   it('tell the listeners the person has a new GitHub connection to read', async () => {
-    const connected: object[] = [];
+    const connected: Parameters<ConnectListener['connected']>[0][] = [];
     const harness = new ConnectionsHarness({
       listeners: [
         {

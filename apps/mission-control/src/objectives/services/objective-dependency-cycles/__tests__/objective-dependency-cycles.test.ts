@@ -6,13 +6,12 @@ import {
   fixedNow,
   ObjectivesFixtures,
   ownedId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { ObjectiveNotFoundError } from '#src/objectives/errors.ts';
 import { StoredObjectiveDependencyCycles } from '#src/objectives/services/objective-dependency-cycles/objective-dependency-cycles.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 /** An initiative whose epics E1 and E3 hold the tickets a test names, stored in the founding workspace. */
 class StoredObjective {
@@ -122,7 +121,7 @@ describe('StoredObjectiveDependencyCycles leaving cycles out', () => {
     const cycles = await StoredObjective.cyclesOf([]);
 
     await expect(
-      cycles.find({ workspaceId: graceWorkspaceId, id: 'E1' }),
+      cycles.find({ workspaceId: otherWorkspaceId, id: 'E1' }),
     ).rejects.toBeInstanceOf(ObjectiveNotFoundError);
     await expect(
       cycles.find({ workspaceId: foundingWorkspaceId, id: 'E_unknown' }),

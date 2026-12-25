@@ -9,18 +9,18 @@ import {
   fixedNow,
   ObjectivesFixtures,
   personalId,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 
 describe('SourcedBriefingSnapshot objectives across workspaces', () => {
   it('holds an objective two of the person’s workspaces read once', async () => {
     const world = await new BriefingWorld().storeObjectives();
-    const elsewhere = '00000000-0000-4000-8000-0000000000b0';
-    world.join(elsewhere);
+    world.join(otherWorkspaceId);
     world.objectives.add(
       ObjectivesFixtures.target({
         connectionId: personalId,
-        workspaceId: elsewhere,
+        workspaceId: otherWorkspaceId,
         account: { login: 'beta', kind: 'organization' },
       }),
     );

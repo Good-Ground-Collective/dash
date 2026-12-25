@@ -12,12 +12,11 @@ import { ObjectiveRecordsDatabase } from '#src/objectives/__tests__/support/obje
 import {
   fixedNow,
   ObjectivesFixtures,
+  otherWorkspaceId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
 import { StoredRecords } from '#src/objectives/__tests__/support/stored-records.ts';
 import { TrackerRecords } from '#src/objectives/services/tracker-records/tracker-records.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-
-const graceWorkspaceId = '00000000-0000-4000-8000-0000000000b0';
 
 const databaseUrl = inject('databaseUrl');
 const later = new Date(fixedNow.getTime() + 15 * 60_000);
@@ -109,7 +108,7 @@ describe.skipIf(databaseUrl === null)('ObjectiveDetailRows', () => {
 
     expect(
       await stored.database.reader.detailFor({
-        workspaceId: graceWorkspaceId,
+        workspaceId: otherWorkspaceId,
         nodeId: 'PVT_launch',
       }),
     ).toBeNull();
