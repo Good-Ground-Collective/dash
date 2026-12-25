@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { AgentSessionState } from '#src/agents/contracts/agent-session.ts';
 import type { AgentSessionRepository } from '#src/agents/repositories/agent-sessions/agent-session-repository.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
@@ -29,7 +30,8 @@ const sourcedBriefingSnapshotPropsSchema = z.object({
   overlays: z.custom<Pick<ObjectiveOverlayRepository, 'listFor'>>(),
   github: z.custom<Pick<GithubRecordReader, 'recordsFor'>>(),
   sessions: z.custom<Pick<AgentSessionRepository, 'listUpdatedSince'>>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'listForPerson'>>(),
 });
 
 export interface BriefingSnapshot {
@@ -51,7 +53,8 @@ interface ConnectionRead {
 /**
  * The snapshot the briefing writer reads, built from the same readers and assemblies the
  * objectives, GitHub feed and agent sessions endpoints use, so it holds nothing they don't.
- * Agents are the sessions the person's service accounts reported in the last 24 hours.
+ * Agents and benches are those of the service accounts in every workspace the person belongs to,
+ * with the sessions those accounts reported in the last 24 hours.
  * `counts` report each source before trimming.
  */
 export class SourcedBriefingSnapshot implements BriefingSnapshot {
@@ -59,7 +62,11 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
   private readonly overlays: Pick<ObjectiveOverlayRepository, 'listFor'>;
   private readonly github: Pick<GithubRecordReader, 'recordsFor'>;
   private readonly sessions: Pick<AgentSessionRepository, 'listUpdatedSince'>;
-  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly principals: Pick<
+    ServicePrincipalRepository,
+    'listInWorkspace'
+  >;
+  private readonly workspaces: Pick<WorkspaceRepository, 'listForPerson'>;
 
   constructor(props: z.input<typeof sourcedBriefingSnapshotPropsSchema>) {
     const parsed = sourcedBriefingSnapshotPropsSchema.parse(props);
@@ -68,6 +75,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     this.github = parsed.github;
     this.sessions = parsed.sessions;
     this.principals = parsed.principals;
+    this.workspaces = parsed.workspaces;
   }
 
   async of(props: {
@@ -81,7 +89,7 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
         this.objectives.recordsFor({ connectedBy: userId }),
         this.overlays.listFor({ userId }),
         this.github.recordsFor({ connectedBy: userId }),
-        this.principals.listOwnedBy({ ownerUserId: userId }),
+        this.principalsOf(userId),
       ]);
     const states = await this.sessionStatesOf({ principals, now });
 
@@ -123,7 +131,17 @@ export class SourcedBriefingSnapshot implements BriefingSnapshot {
     );
   }
 
-  /** Session state in every workspace the person's service accounts report to. */
+  private async principalsOf(userId: string): Promise<ServicePrincipal[]> {
+    const workspaces = await this.workspaces.listForPerson({ userId });
+    const principals = await Promise.all(
+      workspaces.map((workspace) =>
+        this.principals.listInWorkspace({ workspaceId: workspace.id }),
+      ),
+    );
+    return principals.flat();
+  }
+
+  /** Session state in each workspace that has a service account. */
   private async sessionStatesOf(props: {
     principals: readonly ServicePrincipal[];
     now: Date;

@@ -42,11 +42,11 @@ class Reports {
 
   static view(latest: Record<string, string> = {}) {
     return new OwnedBenchToolingViews({
-      principals: { listOwnedBy: async () => [studioMac] },
+      principals: { listInWorkspace: async () => [studioMac] },
       states: records,
       sessions,
       versions: { latest: async () => latest },
-    }).view({ ownerUserId, benchId: 'studio-mac' });
+    }).view({ workspaceId: foundingWorkspaceId, benchId: 'studio-mac' });
   }
 }
 
@@ -175,14 +175,14 @@ describe('OwnedBenchToolingViews of what is unknown', () => {
     });
   });
 
-  it('refuses a bench the person does not own', async () => {
+  it('refuses a bench the workspace does not have', async () => {
     await expect(
       new OwnedBenchToolingViews({
-        principals: { listOwnedBy: async () => [studioMac] },
+        principals: { listInWorkspace: async () => [studioMac] },
         states: records,
         sessions,
         versions: { latest: async () => ({}) },
-      }).view({ ownerUserId, benchId: 'someone-elses' }),
+      }).view({ workspaceId: foundingWorkspaceId, benchId: 'someone-elses' }),
     ).rejects.toBeInstanceOf(BenchNotFoundError);
   });
 });

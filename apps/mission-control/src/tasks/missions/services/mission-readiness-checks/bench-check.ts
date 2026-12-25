@@ -39,7 +39,11 @@ export class AgentBenchCheck implements MissionReadinessCheck {
   }
 
   async run(mission: ProposedMission): Promise<MissionReadinessResult> {
-    const benchId = await this.routedBenchId(mission);
+    const owned = await this.benches.list({
+      ownerUserId: mission.ownerUserId,
+      workspaceId: mission.workspaceId,
+    });
+    const benchId = await this.routedBenchId(mission, owned);
     if (benchId === null) {
       return {
         status: 'fail',
@@ -47,9 +51,6 @@ export class AgentBenchCheck implements MissionReadinessCheck {
           'No bench is chosen and neither the agent nor you have a default bench.',
       };
     }
-    const owned = await this.benches.list({
-      ownerUserId: mission.ownerUserId,
-    });
     const bench = owned.find((candidate) => candidate.benchId === benchId);
     if (bench === undefined) {
       return { status: 'fail', detail: 'That bench is not one of yours.' };
@@ -71,16 +72,22 @@ export class AgentBenchCheck implements MissionReadinessCheck {
 
   /**
    * The bench task routing would queue to: the chosen one, else the agent's default, else the
-   * person's default.
+   * person's default when it is one of `owned`.
    */
   private async routedBenchId(
     mission: ProposedMission,
+    owned: readonly TaskBenchView[],
   ): Promise<string | null> {
-    return (
+    const named =
       mission.benchId ??
-      mission.agent.benches.find((bench) => bench.isDefault)?.benchId ??
-      (await this.settings.get(mission.ownerUserId))?.defaultBenchId ??
-      null
+      mission.agent.benches.find((bench) => bench.isDefault)?.benchId;
+    if (named !== undefined) {
+      return named;
+    }
+    const settings = await this.settings.get(mission.ownerUserId);
+    return (
+      owned.find((bench) => bench.benchId === settings?.defaultBenchId)
+        ?.benchId ?? null
     );
   }
 

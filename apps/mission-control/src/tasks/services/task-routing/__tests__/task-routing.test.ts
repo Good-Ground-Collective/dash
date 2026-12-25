@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
@@ -10,6 +11,7 @@ import {
 } from '#src/tasks/errors.ts';
 
 const { ada, grace, deskBench, spareBench, graceBench } = taskIds;
+const asAda = { ownerUserId: ada, workspaceId: foundingWorkspaceId };
 const question = 'Which queue suits a long run?';
 
 let services: TaskServicesWorld;
@@ -24,7 +26,11 @@ afterEach(() => {
 /** What the routing tests do as Ada. */
 class AdaWork {
   static async create(props: { agentId: string; benchId?: string }) {
-    const request = { ownerUserId: ada, question, ...props };
+    const request = {
+      ...asAda,
+      question,
+      ...props,
+    };
     return (await services.queue.create(request)).task;
   }
 
@@ -159,7 +165,7 @@ describe('AgentTaskRouting for a follow-up', () => {
     const parent = await asked(agentId);
 
     const task = await services.queue.followUp({
-      ownerUserId: ada,
+      ...asAda,
       threadId: parent.threadId,
       question,
     });
@@ -180,7 +186,7 @@ describe('AgentTaskRouting for a follow-up', () => {
     });
 
     const task = await services.queue.followUp({
-      ownerUserId: ada,
+      ...asAda,
       threadId: parent.threadId,
       question,
       agentId,
@@ -196,7 +202,7 @@ describe('AgentTaskRouting for a follow-up', () => {
 
     await expect(
       services.queue.followUp({
-        ownerUserId: ada,
+        ...asAda,
         threadId: parent.threadId,
         question,
       }),
@@ -215,7 +221,7 @@ describe('AgentTaskRouting for a retry', () => {
     const failed = await cancelled({ agentId, benchId: spareBench });
 
     const task = await services.queue.retry({
-      ownerUserId: ada,
+      ...asAda,
       taskId: failed.id,
     });
 
@@ -232,7 +238,10 @@ describe('AgentTaskRouting for a retry', () => {
     });
 
     await expect(
-      services.queue.retry({ ownerUserId: ada, taskId: failed.id }),
+      services.queue.retry({
+        ...asAda,
+        taskId: failed.id,
+      }),
     ).resolves.toMatchObject({ agentId, benchId: spareBench });
   });
 
@@ -246,7 +255,10 @@ describe('AgentTaskRouting for a retry', () => {
     });
 
     await expect(
-      services.queue.retry({ ownerUserId: ada, taskId: failed.id }),
+      services.queue.retry({
+        ...asAda,
+        taskId: failed.id,
+      }),
     ).resolves.toMatchObject({ agentId, benchId: deskBench });
   });
 
@@ -256,7 +268,7 @@ describe('AgentTaskRouting for a retry', () => {
     const agentId = AdaWork.spareAgent();
 
     const task = await services.queue.retry({
-      ownerUserId: ada,
+      ...asAda,
       taskId: failed.id,
       agentId,
     });

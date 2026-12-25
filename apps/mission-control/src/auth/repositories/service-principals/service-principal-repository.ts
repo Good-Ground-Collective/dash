@@ -41,14 +41,17 @@ export interface ServicePrincipalChange {
 export interface ServicePrincipalRepository {
   /** The principal's kind, or `null` when no principal has that id. */
   findKind(props: { id: string }): Promise<PrincipalKind | null>;
-  /** Stores the `service` principal and its profile together, or neither. Rejects with `ServiceAccountTakenError` when the bench or agent already has one. */
+  /** Stores the `service` principal and its profile together, or neither. Rejects with `ServiceAccountTakenError` when the bench or agent already has one in that workspace. */
   create(record: ServicePrincipalRecord): Promise<ServicePrincipal>;
   /** `null` for an unknown id and for a person's id alike. */
   find(props: { id: string }): Promise<ServicePrincipal | null>;
-  /** The bench account for this bench id, whoever owns it, or `null`. */
-  findByBench(props: { benchId: string }): Promise<ServicePrincipal | null>;
-  /** Service principals a person owns, oldest first. */
-  listOwnedBy(props: { ownerUserId: string }): Promise<ServicePrincipal[]>;
+  /** The workspace's bench account for this bench id, whoever created it, or `null`. */
+  findByBench(props: {
+    workspaceId: string;
+    benchId: string;
+  }): Promise<ServicePrincipal | null>;
+  /** The workspace's service principals, oldest first. */
+  listInWorkspace(props: { workspaceId: string }): Promise<ServicePrincipal[]>;
   /** Replaces the account's name, description, colour, scopes and bench id together, or none of them. `null` when it didn't exist. */
   update(props: {
     id: string;
@@ -110,10 +113,14 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
   }
 
   async findByBench(props: {
+    workspaceId: string;
     benchId: string;
   }): Promise<ServicePrincipal | null> {
     const [row] = await this.select().where(
-      eq(serviceProfileTable.benchId, props.benchId),
+      and(
+        eq(serviceProfileTable.workspaceId, props.workspaceId),
+        eq(serviceProfileTable.benchId, props.benchId),
+      ),
     );
     return row === undefined ? null : this.toServicePrincipal(row);
   }
@@ -159,11 +166,11 @@ export class DrizzleServicePrincipalRepository implements ServicePrincipalReposi
     return updated.length > 0;
   }
 
-  async listOwnedBy(props: {
-    ownerUserId: string;
+  async listInWorkspace(props: {
+    workspaceId: string;
   }): Promise<ServicePrincipal[]> {
     const rows = await this.select()
-      .where(eq(serviceProfileTable.ownerUserId, props.ownerUserId))
+      .where(eq(serviceProfileTable.workspaceId, props.workspaceId))
       .orderBy(asc(serviceProfileTable.createdAt));
     return rows.map((row) => this.toServicePrincipal(row));
   }

@@ -73,7 +73,10 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
     { through, parent }: InheritedScope,
     schema: DatabaseSchema,
   ): string[] {
-    if (!this.hasForeignKey(schema, table, through, parent)) {
+    if (
+      !this.hasForeignKey(schema, table, through, parent) &&
+      !this.sharesParentKey(schema, table, through, parent)
+    ) {
       return [`${table}: needs an FK from ${through} to ${parent}`];
     }
     if (!this.isRequired(schema, table, through)) {
@@ -114,6 +117,43 @@ export class RegistryTableScopeCheck implements TableScopeCheck {
         key.parent === parent &&
         key.columns.includes(column),
     );
+  }
+
+  /** Whether `through` names a parent row without pointing at the parent table: the parent's entire primary key is one column, and that column and `through` are each a foreign key, alone, to the same column of a third table. */
+  private sharesParentKey(
+    schema: DatabaseSchema,
+    table: string,
+    through: string,
+    parent: string,
+  ): boolean {
+    const primaryKey = schema.primaryKeys.find((key) => key.table === parent);
+    const [parentColumn, ...rest] = primaryKey?.columns ?? [];
+    if (parentColumn === undefined || rest.length > 0) {
+      return false;
+    }
+
+    const parentTargets = new Set(
+      this.soleColumnTargets(schema, parent, parentColumn),
+    );
+    return this.soleColumnTargets(schema, table, through).some((target) =>
+      parentTargets.has(target),
+    );
+  }
+
+  /** The `table.column` each single-column foreign key on `column` points at. */
+  private soleColumnTargets(
+    schema: DatabaseSchema,
+    table: string,
+    column: string,
+  ): string[] {
+    return schema.foreignKeys
+      .filter(
+        (key) =>
+          key.table === table &&
+          key.columns.length === 1 &&
+          key.columns[0] === column,
+      )
+      .map((key) => `${key.parent}.${key.referencedColumns.join()}`);
   }
 
   /** Whether the chain of parents above `table` loops, so that none of them names a workspace. */

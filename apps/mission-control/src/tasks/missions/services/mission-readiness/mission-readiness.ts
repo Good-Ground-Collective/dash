@@ -59,7 +59,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
   private async proposed(
     request: MissionReadinessRequest,
   ): Promise<ProposedMission> {
-    const { ownerUserId, agentId, ticketsInFlight } = request;
+    const { ownerUserId, workspaceId, agentId, ticketsInFlight } = request;
     const objective = await this.objectives.find({
       userId: ownerUserId,
       id: request.objectiveId,
@@ -73,6 +73,7 @@ export class CheckedMissionReadiness implements MissionReadiness {
     }
     return {
       ownerUserId,
+      workspaceId,
       objective,
       agent,
       benchId: request.benchId,

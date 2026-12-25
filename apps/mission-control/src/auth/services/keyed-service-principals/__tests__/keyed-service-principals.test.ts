@@ -39,7 +39,9 @@ describe('OwnedServiceAccounts creating when the key fails', () => {
     });
 
     await expect(created).rejects.toBeInstanceOf(ApiKeyNotIssuedError);
-    await expect(repository.listOwnedBy(owner)).resolves.toEqual([]);
+    await expect(
+      repository.listInWorkspace({ workspaceId: foundingWorkspaceId }),
+    ).resolves.toEqual([]);
   });
 });
 

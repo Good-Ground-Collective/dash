@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { taskAssigned } from '@good-ground-collective/agentic-communication-standards';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -235,6 +236,7 @@ describe('LeasedBenchTaskQueue agent tasks', () => {
     await services.world.claudeTokens.lend({ agentId });
     const { task } = await services.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'As the researcher?',
       benchId: bench,
       agentId,

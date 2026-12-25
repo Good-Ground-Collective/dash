@@ -1,6 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { WorkspacesModule } from '#src/workspaces/module.ts';
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { AgentProfilesModule } from '#src/agent-profiles/module.ts';
 import type { AgentGithubGrants } from '#src/agent-profiles/services/agent-github-grants/agent-github-grants.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
@@ -77,6 +79,7 @@ import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slo
 
 const taskMissionsModulePropsSchema = z.object({
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   objectives: z.custom<Pick<ObjectiveRecordReader, 'recordsFor'>>(),
   cycles: z.custom<Pick<ObjectiveDependencyCycles, 'findIn'>>(),
   agents: z.custom<Pick<AgentProfileLookup, 'forOwner'>>(),
@@ -116,6 +119,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     const props = taskMissionsModulePropsSchema.parse(input);
     const routes = new MissionReadinessRoutes({
       identity: props.identity,
+      workspaces: props.workspaces,
       readiness: new CheckedMissionReadiness({
         objectives: new StoredMissionObjectives({ reader: props.objectives }),
         agents: props.agents,
@@ -156,6 +160,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
   static on(props: {
     database: Database;
     auth: { identity: Pick<Identity, 'session'> };
+    workspaces: Pick<WorkspacesModule, 'workspaces'>;
     agentProfiles: Pick<
       AgentProfilesModule,
       'lookup' | 'githubGrants' | 'tokenSelection'
@@ -175,6 +180,7 @@ export class TaskMissionsModule implements HttpModule, WorkflowModule {
     const objectives = new DrizzleObjectiveRecordReader({ database });
     return new TaskMissionsModule({
       identity: props.auth.identity,
+      workspaces: props.workspaces.workspaces,
       objectives,
       cycles: props.objectives.dependencyCycles,
       agents: agentProfiles.lookup,

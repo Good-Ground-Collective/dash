@@ -1,3 +1,4 @@
+import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 import {
   afterAll,
   afterEach,
@@ -57,6 +58,7 @@ describe.skipIf(databaseUrl === null)('TasksModule.on', () => {
     const module = TasksModule.on({
       database: store.database,
       auth: new ServiceAccountHarness().auth,
+      workspaces: new InMemoryWorkspaces(),
       liveEvents: new InProcessLiveEvents(),
       sessionQuestions,
       store: null,

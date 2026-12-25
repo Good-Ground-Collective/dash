@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
@@ -17,6 +18,7 @@ const warning: MissionReadinessCheck = {
 
 const request = {
   ownerUserId: 'ada',
+  workspaceId: foundingWorkspaceId,
   objectiveId: 'E1',
   agentId: 'agent',
   ticketsInFlight: 1,

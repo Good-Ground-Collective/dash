@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
@@ -30,6 +31,7 @@ const ownerTaskRoutesPropsSchema = z.object({
   capabilities: z.custom<BenchCapabilities>(),
   tokenWaits: z.custom<ClaudeTokenWaits>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /** Every task route a signed-in person calls. */
@@ -40,7 +42,7 @@ export class OwnerTaskRoutes {
 
   constructor(props: z.input<typeof ownerTaskRoutesPropsSchema>) {
     const parsed = ownerTaskRoutesPropsSchema.parse(props);
-    const { identity, threads, images } = parsed;
+    const { identity, workspaces, threads, images } = parsed;
     const factsLookup = new CombinedTaskViewFactsLookup({
       agentNames: new LookedUpTaskAgentNames({ agents: parsed.agents }),
       capabilities: parsed.capabilities,
@@ -51,6 +53,7 @@ export class OwnerTaskRoutes {
         queue: parsed.queue,
         threads,
         identity,
+        workspaces,
         factsLookup,
       }),
       new TaskChatRoutes({
@@ -64,6 +67,7 @@ export class OwnerTaskRoutes {
         settings: parsed.settings,
         benchPicker: parsed.benchPicker,
         identity,
+        workspaces,
       }),
       new ObjectiveTaskRoutes({ threads, identity, factsLookup }),
     ];

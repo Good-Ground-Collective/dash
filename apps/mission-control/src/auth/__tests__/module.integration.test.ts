@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -175,6 +176,7 @@ describe('creating a service account of kind service', () => {
     expect(created.apiKey.key.expiresAt).toBeNull();
     expect(
       await owner.harness.repository.findByBench({
+        workspaceId: foundingWorkspaceId,
         benchId: 'artifact-origin',
       }),
     ).toBeNull();
@@ -264,11 +266,11 @@ describe('editing a service account’s details', () => {
     expect((await owner.accountIn(response)).hue).toBe('rose');
   });
 
-  it('answers 404 for someone else’s account and 403 after the sign-in goes stale', async () => {
+  it('answers 404 for another workspace’s account and 403 after the sign-in goes stale', async () => {
     const owner = await ServiceAccountOwner.signedIn();
     const created = await owner.create(studioBench);
 
-    const stranger = await owner.harness.signIn({ email: 'eve@example.com' });
+    const stranger = await owner.harness.memberOfAnotherWorkspace();
     const refused = await owner.harness.updateAccount({
       cookie: stranger,
       changes: {

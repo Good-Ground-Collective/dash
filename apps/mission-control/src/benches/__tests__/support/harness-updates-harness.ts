@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type { InjectOptions } from 'fastify';
 import { InMemoryAgentRecords } from '#src/agents/__tests__/support/in-memory-agent-records.ts';
 import { z } from 'zod';
@@ -108,7 +109,7 @@ export class HarnessUpdatesHarness {
       });
       const reissued = await this.accounts.auth.serviceAccounts.issueKey({
         context: await this.accounts.auth.identity.auth.$context,
-        ownerUserId: this.accounts.personIdOf({ email: 'ada@example.com' }),
+        workspaceId: foundingWorkspaceId,
         input: { serviceAccountId: created.serviceAccount.id },
       });
       secret = reissued.secret;
@@ -281,6 +282,7 @@ export class HarnessUpdatesHarness {
         new BenchesModule({
           authentication: accounts.auth.agentAuthentication,
           identity: accounts.auth.identity,
+          workspaces: accounts.workspaces,
           stateRepository: records,
           sampleRepository: records,
           rollupRepository: records,

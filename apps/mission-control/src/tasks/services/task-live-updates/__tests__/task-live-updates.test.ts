@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { describe, expect, it } from 'vitest';
 
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
@@ -30,6 +31,7 @@ describe('PublishedTaskLiveUpdates', () => {
 
     const { thread, task } = await world.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'A private question',
       benchId: taskIds.deskBench,
     });
@@ -54,6 +56,7 @@ describe('PublishedTaskLiveUpdates', () => {
 
     await world.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'Which queue?',
       benchId: taskIds.deskBench,
     });

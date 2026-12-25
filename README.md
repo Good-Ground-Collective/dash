@@ -125,7 +125,7 @@ Each module under `src/` is a folder with a `module.ts`, and its routes register
 
 ### Auth
 
-`src/auth` runs [Better Auth](https://www.better-auth.com) under `/api/auth`, stored in Postgres through Drizzle. Better Auth's `user` table holds every principal, and its `kind` column says what it is: `user` for a person, `service` for a bench or agent. A service principal has a `service_profile` row naming its owner, gets a synthetic `svc-<id>@service.invalid` email and can't hold a web session or register a passkey.
+`src/auth` runs [Better Auth](https://www.better-auth.com) under `/api/auth`, stored in Postgres through Drizzle. Better Auth's `user` table holds every principal, and its `kind` column says what it is: `user` for a person, `service` for a bench or agent. A service principal has a `service_profile` row naming the workspace it belongs to and the person who created it, gets a synthetic `svc-<id>@service.invalid` email and can't hold a web session or register a passkey.
 
 Sessions last 30 days and slide forward once a day old. The session cookie is HttpOnly and SameSite=Lax. In production it is also Secure and named `__Host-better-auth.session_token` with `Path=/` and no `Domain`, so only `dash.doublel.studio` can set it and no other host under `doublel.studio` can shadow it. Mission Control is reached on that same host under `/mc`, which is how the web app's server and the browser both send it. Locally it is `better-auth.session_token`, host-only, and works over plain http. Origins in the CORS allowlist are Better Auth's trusted origins.
 
@@ -196,7 +196,7 @@ A guest connection and an installation can both read the same repositories, so e
 
 #### Service accounts and API keys
 
-Benches and agents authenticate with API keys from Better Auth's api-key plugin. Each key belongs to a service principal (`references: "user"`). People manage them at `/settings/service-accounts`, backed by `/api/auth/service-accounts/{list,create,revoke}` and `/api/auth/service-accounts/keys/{create,revoke}`. Creating or revoking needs a passkey sign-in from the last 15 minutes, like passkey changes. The plugin's own `/api/auth/api-key/*` endpoints are closed.
+Benches and agents authenticate with API keys from Better Auth's api-key plugin. Each key belongs to a service principal (`references: "user"`), and through it to that principal's workspace. Any member of a workspace manages its accounts and keys, and another workspace's answer not found. A bench id and an agent name are unique within a workspace, so two workspaces can each hold a bench with the same id, and pairing puts a bench in the workspace the approver was in when they approved it. People manage them at `/settings/service-accounts`, backed by `/api/auth/service-accounts/{list,create,revoke}` and `/api/auth/service-accounts/keys/{create,revoke}`. Creating or revoking needs a passkey sign-in from the last 15 minutes, like passkey changes. The plugin's own `/api/auth/api-key/*` endpoints are closed.
 
 - A **bench** account (`bench_id`, one per machine) may report for any agent on that bench. Agents aren't registered to benches yet, so in practice a bench key may report any agent name, even one that also has an agent account; the heartbeat's `bench_id` tells them apart. Its keys never expire.
 - An **agent** account (`agent_name`) may report only as that agent. Its keys expire after 90 days.

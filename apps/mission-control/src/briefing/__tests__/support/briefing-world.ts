@@ -2,6 +2,11 @@ import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-worksp
 import type { Activity, TrackerSnapshot } from '@dash/integrations-core';
 
 import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+  type MemoryWorkspaceRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 import { StoredAgentSessions } from '#src/briefing/__tests__/support/stored-agent-sessions.ts';
 import { SourcedBriefingSnapshot } from '#src/briefing/services/briefing-snapshot/briefing-snapshot.ts';
 import {
@@ -32,6 +37,27 @@ export class BriefingWorld {
   readonly github = new InMemoryGithubRecords();
   readonly sessions = new StoredAgentSessions();
   readonly principals = new InMemoryServicePrincipalRepository();
+  /** Ada's memberships: the founding workspace, until `join` adds another. */
+  readonly memberships = {
+    workspaces: new Array<MemoryWorkspaceRow>(),
+    members: new Array<MemoryMemberRow>(),
+  };
+  readonly workspaces = new InMemoryWorkspaces(this.memberships);
+  constructor() {
+    this.join(foundingWorkspaceId);
+  }
+
+  /** Adds the workspace with Ada as a member of it. */
+  join(workspaceId: string): void {
+    this.memberships.workspaces.push({ id: workspaceId, name: 'A workspace' });
+    this.memberships.members.push({
+      workspaceId,
+      userId: briefedPersonId,
+      role: 'member',
+      lastUsedAt: null,
+      createdAt: new Date(),
+    });
+  }
 
   snapshot(): SourcedBriefingSnapshot {
     return new SourcedBriefingSnapshot({
@@ -40,6 +66,7 @@ export class BriefingWorld {
       github: this.github,
       sessions: this.sessions,
       principals: this.principals,
+      workspaces: this.workspaces,
     });
   }
 

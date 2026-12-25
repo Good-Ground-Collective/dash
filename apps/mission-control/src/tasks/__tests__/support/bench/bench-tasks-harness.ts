@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import type {
   TaskResult,
   TaskUpdate,
@@ -113,7 +114,7 @@ export class BenchTasksHarness {
     });
     const reissued = await this.accounts.auth.serviceAccounts.issueKey({
       context: await this.accounts.auth.identity.auth.$context,
-      ownerUserId: this.ownerUserId,
+      workspaceId: foundingWorkspaceId,
       input: { serviceAccountId: principalId },
     });
     return { principalId, authorization: `Bearer ${reissued.secret}` };

@@ -9,7 +9,14 @@ import {
   it,
 } from 'vitest';
 
-import { DrizzleServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { InMemoryServicePrincipalRepository } from '#src/auth/__tests__/support/in-memory-service-principals.ts';
+import { ServiceAccountTakenError } from '#src/auth/errors.ts';
+import {
+  DrizzleServicePrincipalRepository,
+  type ServicePrincipalRecord,
+  type ServicePrincipalRepository,
+} from '#src/auth/repositories/service-principals/service-principal-repository.ts';
+import { DrizzleWorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import {
   benchIds,
   BenchRecordsDatabase,
@@ -76,7 +83,10 @@ describe.skipIf(databaseUrl === null)(
       expect(await states.find({ benchId: 'studio-mac' })).toBeNull();
       expect(await states.list()).toMatchObject([{ benchId: 'other-mac' }]);
       expect(
-        await StoredPrincipals.open().findByBench({ benchId: 'studio-mac' }),
+        await StoredPrincipals.open().findByBench({
+          workspaceId: foundingWorkspaceId,
+          benchId: 'studio-mac',
+        }),
       ).toBeNull();
     });
 
@@ -127,6 +137,121 @@ describe.skipIf(databaseUrl === null)(
 
       expect(service).toMatchObject({ benchId: null, agentName: null });
       await expect(both).rejects.toThrow();
+    });
+  },
+);
+
+/** A repository, and the two workspaces its cases put accounts in. */
+interface WorkspacedPrincipals {
+  repository: ServicePrincipalRepository;
+  here: string;
+  there: string;
+}
+
+class Records {
+  static of(props: {
+    workspaceId: string;
+    benchId?: string | null;
+    agentName?: string | null;
+  }): ServicePrincipalRecord {
+    const id = crypto.randomUUID();
+    return {
+      id,
+      email: `svc-${id}@service.invalid`,
+      name: 'An account',
+      ownerUserId: benchIds.owner,
+      workspaceId: props.workspaceId,
+      benchId: props.benchId ?? null,
+      agentName: props.agentName ?? null,
+      description: 'A test account',
+      hue: 'neutral',
+      scopes: [],
+    };
+  }
+}
+
+/** What both repositories keep to, over whatever `open` answers. */
+class WorkspaceCases {
+  static run(open: () => Promise<WorkspacedPrincipals>): void {
+    it('lists one workspace’s accounts, oldest first', async () => {
+      const { repository, here, there } = await open();
+      const first = await repository.create(
+        Records.of({ workspaceId: there, agentName: 'first' }),
+      );
+      await repository.create(
+        Records.of({ workspaceId: here, agentName: 'other' }),
+      );
+      const second = await repository.create(
+        Records.of({ workspaceId: there, agentName: 'second' }),
+      );
+
+      await expect(
+        repository.listInWorkspace({ workspaceId: there }),
+      ).resolves.toEqual([first, second]);
+    });
+
+    it('takes the same bench id and agent name in two workspaces, and finds each bench in its own', async () => {
+      const { repository, here, there } = await open();
+      const benchId = 'shared-name';
+      const mine = await repository.create(
+        Records.of({ workspaceId: here, benchId }),
+      );
+      const theirs = await repository.create(
+        Records.of({ workspaceId: there, benchId }),
+      );
+      await repository.create(
+        Records.of({ workspaceId: here, agentName: 'reviewer' }),
+      );
+      await repository.create(
+        Records.of({ workspaceId: there, agentName: 'reviewer' }),
+      );
+
+      await expect(
+        repository.findByBench({ workspaceId: here, benchId }),
+      ).resolves.toEqual(mine);
+      await expect(
+        repository.findByBench({ workspaceId: there, benchId }),
+      ).resolves.toEqual(theirs);
+    });
+
+    it.each([{ benchId: 'taken-mac' }, { agentName: 'taken-agent' }])(
+      'refuses %o twice in one workspace',
+      async (identifier) => {
+        const { repository, there } = await open();
+        await repository.create(
+          Records.of({ workspaceId: there, ...identifier }),
+        );
+
+        await expect(
+          repository.create(Records.of({ workspaceId: there, ...identifier })),
+        ).rejects.toBeInstanceOf(ServiceAccountTakenError);
+      },
+    );
+  }
+}
+
+describe('InMemoryServicePrincipalRepository across workspaces', () => {
+  WorkspaceCases.run(async () => ({
+    repository: new InMemoryServicePrincipalRepository(),
+    here: foundingWorkspaceId,
+    there: '00000000-0000-4000-8000-00000000000c',
+  }));
+});
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleServicePrincipalRepository across workspaces',
+  () => {
+    WorkspaceCases.run(async () => {
+      const { database } = BenchRecordsDatabase.required(store);
+      const other = await new DrizzleWorkspaceRepository({ database }).create({
+        name: 'Another workspace',
+        ownerUserId: benchIds.owner,
+      });
+      return {
+        repository: StoredPrincipals.open(),
+        here: foundingWorkspaceId,
+        there: other.id,
+      };
     });
   },
 );

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
+import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
@@ -28,18 +30,21 @@ const taskThreadRoutesPropsSchema = z.object({
   queue: z.custom<TaskQueue>(),
   threads: z.custom<OwnedTaskThreads>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   factsLookup: z.custom<TaskViewFactsLookup>(),
 });
 
 /**
  * For the signed-in person: start a research task, read their threads, follow one up, mark it
- * answered, and cancel or retry a task. Every route is scoped to the person, so a bench, thread or
- * task that is not theirs answers 404.
+ * answered, and cancel or retry a task. Every route is scoped to the person, so a thread or task
+ * that is not theirs answers 404. Starting, following up and retrying run on a bench they paired in
+ * their active workspace, and any other bench answers 404.
  */
 export class TaskThreadRoutes {
   private readonly queue: TaskQueue;
   private readonly threads: OwnedTaskThreads;
   private readonly owner: TaskOwner;
+  private readonly member: TaskMember;
   private readonly factsLookup: TaskViewFactsLookup;
 
   constructor(props: z.input<typeof taskThreadRoutesPropsSchema>) {
@@ -47,6 +52,10 @@ export class TaskThreadRoutes {
     this.queue = parsed.queue;
     this.threads = parsed.threads;
     this.owner = new TaskOwner({ identity: parsed.identity });
+    this.member = new TaskMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
     this.factsLookup = parsed.factsLookup;
   }
 
@@ -118,8 +127,8 @@ export class TaskThreadRoutes {
       },
       async (request, reply) => {
         const created = await this.queue.create({
-          ownerUserId: await this.owner.of(request),
           ...request.body,
+          ...(await this.member.of(request)),
         });
         return reply.code(201).send({
           thread: TaskPresenter.thread(created.thread),
@@ -140,9 +149,9 @@ export class TaskThreadRoutes {
       },
       async (request, reply) => {
         const task = await this.queue.followUp({
-          ownerUserId: await this.owner.of(request),
-          threadId: request.params.threadId,
           ...request.body,
+          ...(await this.member.of(request)),
+          threadId: request.params.threadId,
         });
         return reply.code(201).send(await this.view(task));
       },
@@ -198,7 +207,7 @@ export class TaskThreadRoutes {
       },
       async (request, reply) => {
         const task = await this.queue.retry({
-          ownerUserId: await this.owner.of(request),
+          ...(await this.member.of(request)),
           taskId: request.params.taskId,
           benchId: request.body?.benchId,
           agentId: request.body?.agentId,

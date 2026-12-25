@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { GithubAppMinting } from '#src/agent-profiles/contracts/github-app-minting.ts';
 import { AgentGithubAppRoutes } from '#src/agent-profiles/exposures/agent-github-app-routes/agent-github-app-routes.ts';
 import { AgentProfileBenchRoutes } from '#src/agent-profiles/exposures/agent-profile-routes/agent-profile-bench-routes.ts';
@@ -75,8 +76,9 @@ import type { Database } from '#src/platform/services/database/database.ts';
 const agentProfilesModulePropsSchema = z.object({
   profiles: z.custom<AgentProfileRepository>(),
   assignments: z.custom<AgentProfileBenchRepository>(),
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
   liveEvents: z.custom<LiveEvents>(),
   tokens: z.custom<ClaudeTokenRepository>(),
   loans: z.custom<ClaudeTokenLoanRepository>(),
@@ -181,8 +183,9 @@ export class AgentProfilesModule implements HttpModule {
   static on(props: {
     database: Database;
     auth: Pick<AuthModule, 'identity'>;
+    workspaces: Pick<WorkspaceRepository, 'membership'>;
     liveEvents: LiveEvents;
-    servicePrincipals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+    servicePrincipals: Pick<ServicePrincipalRepository, 'listInWorkspace'>;
     ciphers: Pick<AgentSecretCiphers, 'appKeys' | 'claudeTokens'>;
     minting: GithubAppMinting;
   }): AgentProfilesModule {
@@ -193,6 +196,7 @@ export class AgentProfilesModule implements HttpModule {
       }),
       principals: props.servicePrincipals,
       identity: props.auth.identity,
+      workspaces: props.workspaces,
       liveEvents: props.liveEvents,
       tokens: new DrizzleClaudeTokenRepository({ database: props.database }),
       loans: new DrizzleClaudeTokenLoanRepository({
@@ -225,7 +229,11 @@ export class AgentProfilesModule implements HttpModule {
     });
     return [
       new AgentProfileRoutes({ identity: props.identity, profiles }),
-      new AgentProfileBenchRoutes({ identity: props.identity, profiles }),
+      new AgentProfileBenchRoutes({
+        identity: props.identity,
+        workspaces: props.workspaces,
+        profiles,
+      }),
       new AgentGithubAppRoutes({ identity: props.identity, profiles }),
     ];
   }

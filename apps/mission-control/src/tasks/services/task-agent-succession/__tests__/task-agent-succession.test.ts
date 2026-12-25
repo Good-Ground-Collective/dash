@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -23,7 +24,12 @@ class AdaThread {
   }
 
   static async started(agentId?: string): Promise<Task> {
-    const request = { ownerUserId: ada, question, benchId: spareBench };
+    const request = {
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      question,
+      benchId: spareBench,
+    };
     return (await services.queue.create({ ...request, agentId })).task;
   }
 
@@ -39,6 +45,7 @@ class AdaThread {
     services.clock.advance(1000);
     return services.queue.followUp({
       ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
       threadId: previous.threadId,
       question,
       benchId: spareBench,
@@ -118,7 +125,11 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
     const agentId = AdaThread.agent();
     const failed = await AdaThread.cancelled(await AdaThread.started(agentId));
     const other = AdaThread.agent();
-    const retry = { ownerUserId: ada, taskId: failed.id };
+    const retry = {
+      ownerUserId: ada,
+      workspaceId: foundingWorkspaceId,
+      taskId: failed.id,
+    };
 
     await expect(services.queue.retry(retry)).resolves.toMatchObject({
       agentId,
@@ -137,6 +148,7 @@ describe('ThreadTaskAgentSuccession for a retry', () => {
     await expect(
       services.queue.retry({
         ownerUserId: ada,
+        workspaceId: foundingWorkspaceId,
         taskId: failed.id,
         agentId: null,
       }),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import type { ServicePrincipal } from '#src/auth/contracts/principal.ts';
 import type { ServicePrincipalRepository } from '#src/auth/repositories/service-principals/service-principal-repository.ts';
 import { benchInfoPayloadSchema } from '#src/benches/contracts/bench-report.ts';
@@ -11,7 +12,7 @@ import type { TaskBenchView } from '#src/tasks/contracts/task-routes.ts';
 import type { BenchSlots } from '#src/tasks/slots/services/bench-slots/bench-slots.ts';
 
 const ownerTaskBenchPickerPropsSchema = z.object({
-  principals: z.custom<Pick<ServicePrincipalRepository, 'listOwnedBy'>>(),
+  principals: z.custom<Pick<ServicePrincipalRepository, 'listInWorkspace'>>(),
   states: z.custom<Pick<BenchStateRepository, 'find'>>(),
   configs: z.custom<Pick<BenchConfigRepository, 'findAll'>>(),
   slots: z.custom<BenchSlots>(),
@@ -22,8 +23,8 @@ const intervalMultiple = 2.5;
 const unreadyReason = "This bench's daemon does not run tasks yet";
 
 export interface TaskBenchPicker {
-  /** The person's own benches and whether each can take a task now. Another person's bench is never listed. */
-  list(props: { ownerUserId: string }): Promise<TaskBenchView[]>;
+  /** The benches the person paired in the workspace and whether each can take a task now. A colleague's bench is left out, because tasks are still written only to their owner's own benches. */
+  list(props: TaskRequester): Promise<TaskBenchView[]>;
 }
 
 /**
@@ -33,7 +34,10 @@ export interface TaskBenchPicker {
  * running them, and how full its slots are.
  */
 export class OwnerTaskBenchPicker implements TaskBenchPicker {
-  private readonly principals: Pick<ServicePrincipalRepository, 'listOwnedBy'>;
+  private readonly principals: Pick<
+    ServicePrincipalRepository,
+    'listInWorkspace'
+  >;
   private readonly states: Pick<BenchStateRepository, 'find'>;
   private readonly configs: Pick<BenchConfigRepository, 'findAll'>;
   private readonly slots: BenchSlots;
@@ -46,9 +50,15 @@ export class OwnerTaskBenchPicker implements TaskBenchPicker {
     this.slots = parsed.slots;
   }
 
-  async list(props: { ownerUserId: string }): Promise<TaskBenchView[]> {
-    const owned = await this.principals.listOwnedBy(props);
-    const benches = owned.filter((principal) => principal.benchId !== null);
+  async list(props: TaskRequester): Promise<TaskBenchView[]> {
+    const principals = await this.principals.listInWorkspace({
+      workspaceId: props.workspaceId,
+    });
+    const benches = principals.filter(
+      (principal) =>
+        principal.benchId !== null &&
+        principal.ownerUserId === props.ownerUserId,
+    );
     const configs = await this.configs.findAll({
       principalIds: benches.map((bench) => bench.id),
     });

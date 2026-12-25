@@ -1,3 +1,4 @@
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TaskServicesWorld } from '#src/tasks/__tests__/support/services/task-services-world.ts';
@@ -56,6 +57,7 @@ describe('TaskAssignment agent', () => {
     const own = await services.asked();
     const { task } = await services.queue.create({
       ownerUserId: taskIds.ada,
+      workspaceId: foundingWorkspaceId,
       question: 'As the researcher?',
       benchId: bench,
       agentId,

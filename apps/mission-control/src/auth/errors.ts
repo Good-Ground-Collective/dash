@@ -202,7 +202,7 @@ export class ServiceAccountNotFoundError extends APIError {
   constructor() {
     super('NOT_FOUND', {
       code: 'SERVICE_ACCOUNT_NOT_FOUND',
-      message: 'You have no service account with that id.',
+      message: 'This workspace has no service account with that id.',
     });
   }
 }
@@ -253,7 +253,7 @@ export class ApiKeyNotFoundError extends APIError {
   constructor() {
     super('NOT_FOUND', {
       code: 'API_KEY_NOT_FOUND',
-      message: 'None of your service accounts has a key with that id.',
+      message: 'No service account in this workspace has a key with that id.',
     });
   }
 }

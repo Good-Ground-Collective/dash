@@ -32,14 +32,14 @@ import {
 } from '#src/auth/services/keyed-service-principals/keyed-service-principals.ts';
 import type { ServicePrincipals } from '#src/auth/services/service-principals/service-principals.ts';
 
-/** A person's service accounts and their keys. Another person's account or key is reported as not found. */
+/** A workspace's service accounts and their keys, which any of its members may manage. Another workspace's account or key is reported as not found. */
 export interface ServiceAccounts {
-  /** The person's accounts with their keys, oldest first. */
+  /** The workspace's accounts with their keys, oldest first. */
   list(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
   }): Promise<ServiceAccountList>;
-  /** Creates an account in the workspace and issues its first key, or neither. */
+  /** Creates an account in the workspace, recording `ownerUserId` as its creator, and issues its first key, or neither. */
   create(props: {
     context: AuthContext;
     ownerUserId: string;
@@ -49,25 +49,25 @@ export interface ServiceAccounts {
   /** Changes the account's name, description, colour and scopes, and turns a bench into a service when `kind` says so. Its keys follow the new scopes at once. Any other kind change rejects with `ServiceAccountKindChangeError`. */
   update(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     input: ServiceAccountChanges;
   }): Promise<ServiceAccount>;
   /** Issues another key to an account, such as to rotate one. It gets the scopes chosen when the account was created, never more. */
   issueKey(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     input: NewApiKey;
   }): Promise<IssuedApiKey>;
   /** Deletes the account and every key it holds. */
   revokeAccount(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     serviceAccountId: string;
   }): Promise<void>;
-  /** Deletes one key. Another person's key answers `ApiKeyNotFoundError`, as if it didn't exist. */
+  /** Deletes one key. Another workspace's key answers `ApiKeyNotFoundError`, as if it didn't exist. */
   revokeKey(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     keyId: string;
   }): Promise<void>;
   /** The caller behind an API key that holds `scope`, or behind any valid key when no scope is asked for. Rejects with `ApiKeyRejectedError` or `ApiKeyScopeError`. */
@@ -122,10 +122,10 @@ export class OwnedServiceAccounts implements ServiceAccounts {
 
   async list(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
   }): Promise<ServiceAccountList> {
-    const principals = await this.servicePrincipals.listOwnedBy({
-      ownerUserId: props.ownerUserId,
+    const principals = await this.servicePrincipals.listInWorkspace({
+      workspaceId: props.workspaceId,
     });
     const keys = await this.apiKeys.listFor({
       context: props.context,
@@ -167,12 +167,12 @@ export class OwnedServiceAccounts implements ServiceAccounts {
 
   async update(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     input: ServiceAccountChanges;
   }): Promise<ServiceAccount> {
     const input = serviceAccountChangesSchema.parse(props.input);
-    const principal = await this.owned({
-      ownerUserId: props.ownerUserId,
+    const principal = await this.accountIn({
+      workspaceId: props.workspaceId,
       serviceAccountId: input.serviceAccountId,
     });
     const change = ServiceAccountEdits.apply({ principal, input });
@@ -202,12 +202,12 @@ export class OwnedServiceAccounts implements ServiceAccounts {
 
   async issueKey(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     input: NewApiKey;
   }): Promise<IssuedApiKey> {
     const input = newApiKeySchema.parse(props.input);
-    const principal = await this.owned({
-      ownerUserId: props.ownerUserId,
+    const principal = await this.accountIn({
+      workspaceId: props.workspaceId,
       serviceAccountId: input.serviceAccountId,
     });
     return this.apiKeys.issue({
@@ -221,10 +221,10 @@ export class OwnedServiceAccounts implements ServiceAccounts {
   /** Keys go first, so a failure part-way still leaves the account unable to authenticate. */
   async revokeAccount(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     serviceAccountId: string;
   }): Promise<void> {
-    const principal = await this.owned(props);
+    const principal = await this.accountIn(props);
     await this.apiKeys.revokeAllFor({
       context: props.context,
       principalId: principal.id,
@@ -234,7 +234,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
 
   async revokeKey(props: {
     context: AuthContext;
-    ownerUserId: string;
+    workspaceId: string;
     keyId: string;
   }): Promise<void> {
     const principalId = await this.apiKeys.ownerOf(props);
@@ -242,7 +242,7 @@ export class OwnedServiceAccounts implements ServiceAccounts {
       principalId === null
         ? null
         : await this.servicePrincipals.find({ id: principalId });
-    if (principal === null || principal.ownerUserId !== props.ownerUserId) {
+    if (principal === null || principal.workspaceId !== props.workspaceId) {
       throw new ApiKeyNotFoundError();
     }
     await this.apiKeys.revoke(props);
@@ -258,14 +258,14 @@ export class OwnedServiceAccounts implements ServiceAccounts {
     return { kind: 'service' };
   }
 
-  private async owned(props: {
-    ownerUserId: string;
+  private async accountIn(props: {
+    workspaceId: string;
     serviceAccountId: string;
   }): Promise<ServicePrincipal> {
     const principal = await this.servicePrincipals.find({
       id: props.serviceAccountId,
     });
-    if (principal === null || principal.ownerUserId !== props.ownerUserId) {
+    if (principal === null || principal.workspaceId !== props.workspaceId) {
       throw new ServiceAccountNotFoundError();
     }
     return principal;

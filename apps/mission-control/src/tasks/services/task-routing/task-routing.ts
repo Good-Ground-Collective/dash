@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import type { TaskRequester } from '#src/tasks/contracts/task-requester.ts';
 import { AgentProfileNotFoundError } from '#src/agent-profiles/errors.ts';
 import type { AgentProfileLookup } from '#src/agent-profiles/services/agent-profile-lookup/agent-profile-lookup.ts';
 import type { AssignedAgentProfile } from '#src/agent-profiles/services/agent-profile-lookup/assigned-agent-profile.ts';
@@ -18,12 +19,13 @@ export interface TaskRouting {
    *
    * An agent with no bench to keep goes to its default bench, else the person's. An agent with assigned benches runs only on one of them, however the bench was chosen. Rejects with `AgentProfileNotFoundError` for an agent that is archived, unknown or another person's, with `TaskBenchNotAssignedError` when the bench, named or a default, is outside the agent's assigned benches, and as `OwnedTaskBenches.choose` does.
    */
-  route(props: {
-    ownerUserId: string;
-    agentId: string | null;
-    benchId?: string | undefined;
-    previousBenchId?: string | null | undefined;
-  }): Promise<TaskRoute>;
+  route(
+    props: TaskRequester & {
+      agentId: string | null;
+      benchId?: string | undefined;
+      previousBenchId?: string | null | undefined;
+    },
+  ): Promise<TaskRoute>;
 }
 
 export class AgentTaskRouting implements TaskRouting {
@@ -36,17 +38,19 @@ export class AgentTaskRouting implements TaskRouting {
     this.agents = parsed.agents;
   }
 
-  async route(props: {
-    ownerUserId: string;
-    agentId: string | null;
-    benchId?: string | undefined;
-    previousBenchId?: string | null | undefined;
-  }): Promise<TaskRoute> {
-    const { ownerUserId, agentId, benchId } = props;
+  async route(
+    props: TaskRequester & {
+      agentId: string | null;
+      benchId?: string | undefined;
+      previousBenchId?: string | null | undefined;
+    },
+  ): Promise<TaskRoute> {
+    const { ownerUserId, workspaceId, agentId, benchId } = props;
     const previous = props.previousBenchId ?? undefined;
     if (agentId === null) {
       const bench = await this.benches.choose({
         ownerUserId,
+        workspaceId,
         benchId: benchId ?? previous,
       });
       return { agentId, bench };
@@ -55,6 +59,7 @@ export class AgentTaskRouting implements TaskRouting {
     const agent = await this.usableAgent({ ownerUserId, agentId });
     const bench = await this.benches.choose({
       ownerUserId,
+      workspaceId,
       benchId: benchId ?? AgentTaskRouting.preferred({ agent, previous }),
     });
     if (!AgentTaskRouting.mayRunOn(agent, bench.id)) {

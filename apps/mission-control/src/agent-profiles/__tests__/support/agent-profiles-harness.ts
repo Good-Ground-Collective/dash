@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
+
 import { AgentProfileFixtures } from '#src/agent-profiles/__tests__/support/agent-profile-fixtures.ts';
 import { ClaudeTokenFixtures } from '#src/agent-profiles/__tests__/support/claude-tokens/claude-token-fixtures.ts';
 import { InMemoryClaudeTokenLoans } from '#src/agent-profiles/__tests__/support/claude-tokens/in-memory-claude-token-loans.ts';
@@ -90,14 +92,19 @@ export class AgentProfilesHarness {
     return agentProfileViewSchema.parse(answer.body).id;
   }
 
-  /** Pairs a bench called `name`, the owner's unless `ownerEmail` says otherwise, and answers its service account id. */
-  async benchId(name: string, ownerEmail = 'ada@example.com'): Promise<string> {
-    const bench = await this.accounts.repository.create(
-      AgentProfileFixtures.bench({
+  /** Pairs a bench called `name`, the owner's and in the shared workspace unless `ownerEmail` or `workspaceId` says otherwise, and answers its service account id. */
+  async benchId(
+    name: string,
+    ownerEmail = 'ada@example.com',
+    workspaceId: string = foundingWorkspaceId,
+  ): Promise<string> {
+    const bench = await this.accounts.repository.create({
+      ...AgentProfileFixtures.bench({
         name,
         ownerUserId: this.accounts.personIdOf({ email: ownerEmail }),
       }),
-    );
+      workspaceId,
+    });
     return bench.id;
   }
 
@@ -155,6 +162,7 @@ export class AgentProfilesHarness {
       }),
       principals: accounts.repository,
       identity: accounts.auth.identity,
+      workspaces: accounts.workspaces,
       liveEvents,
       githubApps: new InMemoryAgentGithubApps(),
       appKeys:

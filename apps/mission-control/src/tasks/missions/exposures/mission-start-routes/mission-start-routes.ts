@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
+import type { WorkspaceRepository } from '#src/workspaces/repositories/workspaces/workspace-repository.ts';
 import type { Identity } from '#src/auth/services/identity/identity.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
 import { RouteWrites } from '#src/platform/contracts/route-writes.ts';
-import { TaskOwner } from '#src/tasks/exposures/task-routes/task-owner.ts';
+import { TaskMember } from '#src/tasks/exposures/task-routes/task-member.ts';
 import {
   missionStartBodySchema,
   missionStartConflictSchema,
@@ -16,17 +17,21 @@ import type { MissionStart } from '#src/tasks/missions/services/mission-start/mi
 const missionStartRoutesPropsSchema = z.object({
   missions: z.custom<MissionStart>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
 });
 
 /** `POST /objectives/:id/mission/start`: the signed-in person starts a mission on an initiative or epic. While one is unended, it answers 409 with that mission's thread and task. */
 export class MissionStartRoutes {
   private readonly missions: MissionStart;
-  private readonly owner: TaskOwner;
+  private readonly member: TaskMember;
 
   constructor(props: z.input<typeof missionStartRoutesPropsSchema>) {
     const parsed = missionStartRoutesPropsSchema.parse(props);
     this.missions = parsed.missions;
-    this.owner = new TaskOwner({ identity: parsed.identity });
+    this.member = new TaskMember({
+      identity: parsed.identity,
+      workspaces: parsed.workspaces,
+    });
   }
 
   register(app: ZodFastifyInstance): void {
@@ -58,9 +63,9 @@ export class MissionStartRoutes {
       },
       async (request, reply) => {
         const started = await this.missions.start({
-          ownerUserId: await this.owner.of(request),
-          objectiveId: request.params.id,
           ...request.body,
+          ...(await this.member.of(request)),
+          objectiveId: request.params.id,
         });
         return reply.code(201).send(started);
       },

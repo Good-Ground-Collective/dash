@@ -42,7 +42,7 @@ beforeEach(async () => {
     change: { harnesses: { harnesses: [{ id: 'codex', version: '0.40.0' }] } },
   });
   updates = new OwnedHarnessUpdates({
-    principals: { listOwnedBy: async () => [studioMac] },
+    principals: { listInWorkspace: async () => [studioMac] },
     states: records,
     commands,
     versions: { latest: async () => ({}) },
@@ -55,7 +55,8 @@ class Asks {
   static async codexAt(at: Date) {
     clock = at;
     return updates.request({
-      ownerUserId,
+      workspaceId: studioMac.workspaceId,
+      requestedByUserId: ownerUserId,
       benchId: 'studio-mac',
       harnessId: 'codex',
     });

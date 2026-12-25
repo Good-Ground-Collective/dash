@@ -24,10 +24,11 @@ const objectiveOverlays: TableScope = {
   owner: 'Objective overlays',
 };
 
-/** Principals pass from their creator to the workspace, with their keys and paired benches. Bench ids and agent names become unique per workspace. */
-const serviceAccounts: TableScope = {
-  kind: 'pending',
-  owner: 'Service accounts, API keys and pairing',
+/** What a bench reports and what is asked of it belongs to the workspace of its service account. */
+const benchRecords: TableScope = {
+  kind: 'inherits',
+  through: 'service_profile_id',
+  parent: 'service_profile',
 };
 
 /** Agents become a shared resource that any member can run, not only the person who created them. */
@@ -155,12 +156,20 @@ export const tableScopes = {
   objective_overlay: objectiveOverlays,
   objective_overlay_orphan: objectiveOverlays,
 
-  apikey: serviceAccounts,
-  bench_config: serviceAccounts,
-  bench_state: serviceAccounts,
-  bench_command: serviceAccounts,
-  bench_metric_sample: serviceAccounts,
-  bench_metric_rollup: serviceAccounts,
+  apikey: {
+    kind: 'inherits',
+    through: 'reference_id',
+    parent: 'service_profile',
+  },
+  bench_config: {
+    kind: 'inherits',
+    through: 'principal_id',
+    parent: 'service_profile',
+  },
+  bench_state: benchRecords,
+  bench_command: benchRecords,
+  bench_metric_sample: benchRecords,
+  bench_metric_rollup: benchRecords,
 
   agent_profile: agentProfiles,
   agent_profile_bench: agentProfiles,

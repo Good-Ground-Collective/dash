@@ -167,11 +167,9 @@ describe('PUT /api/benches/:benchId/settings overrides', () => {
 });
 
 describe('PUT /api/benches/:benchId/settings access', () => {
-  it('answers 404 for an unknown bench and for a bench another person owns', async () => {
+  it('answers 404 for an unknown bench and for a bench of another workspace', async () => {
     await served.keyFor(studioMac);
-    const stranger = await served.accounts.signIn({
-      email: 'grace@example.com',
-    });
+    const stranger = await served.accounts.memberOfAnotherWorkspace();
     await served.keyFor(otherMac);
 
     const unknown = await served.put({
