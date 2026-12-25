@@ -12,10 +12,8 @@ import type { GithubProjectFollowing } from '#src/connections/contracts/github-p
 import type { JiraFollowing } from '#src/connections/contracts/jira-following.ts';
 import { AccountsRoutes } from '#src/connections/exposures/accounts-routes/accounts-routes.ts';
 import { ConnectRoutes } from '#src/connections/exposures/connect-routes/connect-routes.ts';
-import {
-  SettingsRoutes,
-  type SettingsRoute,
-} from '#src/connections/exposures/settings-routes/settings-routes.ts';
+import { ConnectStatusRoutes } from '#src/connections/exposures/connect-status-routes/connect-status-routes.ts';
+import { SettingsRoutes } from '#src/connections/exposures/settings-routes/settings-routes.ts';
 import { WebhookRoutes } from '#src/connections/exposures/webhook-routes/webhook-routes.ts';
 import type { ConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
@@ -72,12 +70,8 @@ import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-
 const connectionsModulePropsSchema = z.object({
   registry: z.custom<IntegrationRegistry>(),
   identity: z.custom<Pick<Identity, 'session'>>(),
-  workspaces: z
-    .custom<Pick<WorkspaceRepository, 'membership'>>()
-    .describe('Who belongs to each workspace.'),
-  authorization: z
-    .custom<WorkspaceAuthorization>()
-    .describe('Who may add or remove a workspace’s connections.'),
+  workspaces: z.custom<Pick<WorkspaceRepository, 'membership'>>(),
+  authorization: z.custom<WorkspaceAuthorization>(),
   connections: z.custom<ConnectionRepository>(),
   linkedAccounts: z.custom<LinkedAccountRepository>(),
   installRequests: z
@@ -162,8 +156,7 @@ const connectionsModulePropsSchema = z.object({
 
 type ConnectionsModuleProps = z.output<typeof connectionsModulePropsSchema>;
 
-type ProviderRoutes =
-  AccountsRoutes | ConnectRoutes | SettingsRoute | WebhookRoutes;
+type ProviderRoutes = Pick<WebhookRoutes, 'register'>;
 
 /**
  * `owned` connections: for every registered integration that offers a connect flow, the
@@ -286,11 +279,17 @@ export class ConnectionsModule implements HttpModule, WorkflowModule {
       baseUrl: module.baseUrl,
     });
     return [
+      new ConnectStatusRoutes({
+        connections: owned,
+        flow,
+        access,
+        state,
+        paths,
+      }),
       new ConnectRoutes({
         connections: owned,
         flow,
         identity: module.identity,
-        access,
         authorization: module.authorization,
         state,
         paths,

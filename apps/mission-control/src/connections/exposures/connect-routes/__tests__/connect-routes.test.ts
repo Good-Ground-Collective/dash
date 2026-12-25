@@ -5,11 +5,14 @@ import {
   ConnectionsHarness,
   webOrigin,
 } from '#src/connections/__tests__/support/connections-harness.ts';
+import { TwoWorkspaces } from '#src/connections/__tests__/support/workspaces/two-workspaces.ts';
 import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
 import type { ConnectListener } from '#src/connections/contracts/connect-listener.ts';
 import { CapturedLog } from '#src/platform/exposures/http/__tests__/support/captured-log.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
+const workspaces = new TwoWorkspaces();
 
 class Served {
   /** A harness where Ada has already authorized the app. */
@@ -42,6 +45,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(running.splice(0).map(async (harness) => harness.stop()));
+  await workspaces.stopAll();
   vi.useRealTimers();
 });
 
@@ -259,27 +263,28 @@ describe('ConnectionsModule connect listener', () => {
       { provider: 'github', userId: adaId },
     ]);
   });
+});
 
-  it('still finishes the install and tells the other listeners when one fails', async () => {
-    const listener = new RecordingListener();
-    const other = new RecordingListener();
-    const harness = new ConnectionsHarness({ listeners: [listener, other] });
-    running.push(harness);
-    await harness.link({ userId: adaId });
-    listener.failure = new Error('queue unavailable');
-    other.told.length = 0;
+describe('GET /setup in a second workspace', () => {
+  it('is refused as other-workspace and leaves the connection where it was', async () => {
+    const harness = await workspaces.linked();
+    const held = await TwoWorkspaces.connectInGraces(harness);
 
-    const response = await (
-      await harness.start()
-    ).inject({
-      url: '/integrations/github/setup?installation_id=42&setup_action=install',
-      headers: ConnectionsHarness.cookie(adaId),
+    const response = await TwoWorkspaces.install({
+      app: await harness.start(),
     });
 
-    expect(Served.query(response.headers.location)).toMatchObject({
-      connect: 'installed',
+    expect(TwoWorkspaces.answer(response.headers.location)).toEqual({
+      connect: 'error',
+      provider: 'github',
+      reason: 'other-workspace',
     });
-    expect(harness.connections.owned.size).toBe(1);
-    expect(other.told).toEqual([{ provider: 'github', userId: adaId }]);
+    expect([...harness.connections.owned.values()]).toEqual([held]);
+    await expect(
+      harness.connections.listOwned({
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      }),
+    ).resolves.toEqual([]);
   });
 });

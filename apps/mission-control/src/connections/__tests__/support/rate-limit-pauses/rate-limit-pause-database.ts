@@ -7,7 +7,7 @@ import { connectionJiraCredentialTable } from '#src/connections/repositories/jir
 import { DrizzleRateLimitPauseRepository } from '#src/connections/repositories/rate-limit-pauses/rate-limit-pause-repository.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { SeededConnection } from '#src/connections/__tests__/support/seeded-connection.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 export const jiraPeople = {
   ada: '00000000-0000-4000-8000-0000000000a1',

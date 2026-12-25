@@ -97,7 +97,7 @@ class DeploymentBeforeConnectionWorkspaces {
       journalPath,
       JSON.stringify({
         ...journal,
-        entries: journal.entries.filter(({ idx }) => idx <= 114),
+        entries: journal.entries.filter(({ idx }) => idx <= 115),
       }),
     );
     await database.migrate({ migrationsFolder: folder });
@@ -147,12 +147,9 @@ describe.skipIf(databaseUrl === null).each(branches)(
 
     it(`puts every row in ${branch.case}`, async () => {
       await expect(deployment?.workspaces()).resolves.toEqual(
-        [
-          'connection',
-          'install_request',
-          'submission',
-          'submission',
-        ].map((table) => ({ table, workspace: branch.expected })),
+        ['connection', 'install_request', 'submission', 'submission'].map(
+          (table) => ({ table, workspace: branch.expected }),
+        ),
       );
     });
   },

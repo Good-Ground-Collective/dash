@@ -8,18 +8,22 @@ import {
   callbackQuerySchema,
   type ConnectErrorReason,
   type ConnectOutcome,
-  connectQuerySchema,
-  connectStatusSchema,
   setupQuerySchema,
 } from '#src/connections/contracts/connections.ts';
-import {
-  AccountLinkedElsewhereError,
-  AccountNotLinkedError,
-  InstallationInOtherWorkspaceError,
-  InstallationNotYoursError,
-} from '#src/connections/errors.ts';
+import { AccountNotLinkedError } from '#src/connections/errors.ts';
 import type { InstallRequestRepository } from '#src/connections/repositories/install-requests/install-request-repository.ts';
-import type { ConnectionAccess } from '#src/connections/services/connection-access/connection-access.ts';
+import {
+  type ConnectAnnouncements,
+  ListenerConnectAnnouncements,
+} from '#src/connections/services/connect-announcements/connect-announcements.ts';
+import {
+  type ConnectFailures,
+  LoggedConnectFailures,
+} from '#src/connections/services/connect-failures/connect-failures.ts';
+import {
+  AuthorizedConnectWorkspace,
+  type ConnectWorkspace,
+} from '#src/connections/services/connect-workspace/connect-workspace.ts';
 import type { ConnectPaths } from '#src/connections/services/connect-paths/connect-paths.ts';
 import { ConnectReturn } from '#src/connections/services/connect-return/connect-return.ts';
 import type {
@@ -29,15 +33,10 @@ import type {
 import type { OwnedConnections } from '#src/connections/services/owned-connections/owned-connections.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts';
-import {
-  WorkspacePermissionDeniedError,
-  WorkspaceSignInRequiredError,
-} from '#src/workspaces/errors.ts';
 import type { WorkspaceAuthorization } from '#src/workspaces/services/workspace-authorization/workspace-authorization.ts';
 
 /**
- * A provider's connect flow under `/integrations/<provider>`:
- * - `GET /connect`: the install and authorize URLs for the web's “Connect” button, the linked account and the active workspace's owned connections. Needs `connections:manage`.
+ * The provider's callbacks for a connect flow under `/integrations/<provider>`:
  * - `GET /setup`: the provider's install callback (`installation_id`, and `setup_action` of install, update or request). The provider doesn't say which account a request was for, so one is recorded only when the state names the account, as an install link Dash made for an organisation does. A request from the provider's own picker isn't recorded; the account shows up once an owner installs. A request whose state has expired isn't recorded either, and the person hears so.
  * - `GET /callback`: the OAuth callback, which links the account and finishes an install that was waiting for it.
  *
@@ -49,19 +48,18 @@ export class ConnectRoutes {
   private readonly connections: OwnedConnections;
   private readonly flow: ConnectFlow;
   private readonly person: SignedInPerson;
-  private readonly access: ConnectionAccess;
-  private readonly authorization: WorkspaceAuthorization;
+  private readonly workspaces: ConnectWorkspace;
+  private readonly failures: ConnectFailures;
   private readonly state: ConnectState;
   private readonly paths: ConnectPaths;
   private readonly back: ConnectReturn;
-  private readonly listeners: readonly ConnectListener[];
+  private readonly announcements: ConnectAnnouncements;
   private readonly requests: InstallRequestRepository;
 
   constructor(props: {
     connections: OwnedConnections;
     flow: ConnectFlow;
     identity: Pick<Identity, 'session'>;
-    access: ConnectionAccess;
     authorization: WorkspaceAuthorization;
     state: ConnectState;
     paths: ConnectPaths;
@@ -72,8 +70,10 @@ export class ConnectRoutes {
     this.connections = props.connections;
     this.flow = props.flow;
     this.person = new SignedInPerson({ identity: props.identity });
-    this.access = props.access;
-    this.authorization = props.authorization;
+    this.workspaces = new AuthorizedConnectWorkspace(props);
+    this.failures = new LoggedConnectFailures({
+      provider: props.connections.provider,
+    });
     this.state = props.state;
     this.paths = props.paths;
     this.back = new ConnectReturn({
@@ -81,40 +81,14 @@ export class ConnectRoutes {
       webOrigin: props.webOrigin,
       defaultReturnTo: props.paths.defaultReturnTo,
     });
-    this.listeners = props.listeners;
+    this.announcements = new ListenerConnectAnnouncements({
+      provider: props.connections.provider,
+      listeners: props.listeners,
+    });
     this.requests = props.requests;
   }
 
   register(app: ZodFastifyInstance): void {
-    app.get(
-      `${this.paths.prefix}/connect`,
-      {
-        schema: {
-          querystring: connectQuerySchema,
-          response: { 200: connectStatusSchema },
-        },
-      },
-      async (request) => {
-        const { userId, workspaceId } = await this.access.manager(request);
-        const returnTo = request.query.returnTo ?? this.paths.defaultReturnTo;
-        const base = {
-          userId,
-          workspaceId,
-          provider: this.connections.provider,
-          returnTo,
-        };
-        return {
-          installUrl: this.flow.installUrl({ state: this.state.issue(base) }),
-          authorizeUrl: this.flow.authorizeUrl({
-            state: this.state.issue(base),
-            redirectUrl: this.paths.callbackUrl,
-          }),
-          account: await this.connections.linkedAccount({ userId }),
-          connections: await this.connections.list({ workspaceId }),
-        };
-      },
-    );
-
     app.get(
       `${this.paths.prefix}/setup`,
       { schema: { querystring: setupQuerySchema } },
@@ -147,17 +121,12 @@ export class ConnectRoutes {
       return this.unreadable({ reply, query });
     }
     const returnTo = state?.returnTo ?? this.paths.defaultReturnTo;
-    const workspaceId = await this.managedWorkspace({
+    const workspaceId = await this.workspaces.managedBy({
       request,
       workspaceId: state?.workspaceId,
     });
     if (workspaceId === null) {
-      return this.finish({
-        reply,
-        returnTo,
-        outcome: 'error',
-        reason: 'not-allowed',
-      });
+      return this.notAllowed({ reply, returnTo });
     }
 
     if (query.setupAction === 'request') {
@@ -220,29 +189,6 @@ export class ConnectRoutes {
     return this.finish({ reply, returnTo, outcome: 'requested' });
   }
 
-  /** The workspace the person may add a connection to: `workspaceId`, else their active one. Null when they have none there or their role doesn't allow it. */
-  private async managedWorkspace(props: {
-    request: FastifyRequest;
-    workspaceId: string | undefined;
-  }): Promise<string | null> {
-    try {
-      const manager = await this.authorization.require({
-        request: props.request,
-        permission: 'connections:manage',
-        workspaceId: props.workspaceId,
-      });
-      return manager.workspaceId;
-    } catch (error) {
-      if (
-        error instanceof WorkspacePermissionDeniedError ||
-        error instanceof WorkspaceSignInRequiredError
-      ) {
-        return null;
-      }
-      throw error;
-    }
-  }
-
   private async callback(props: {
     request: FastifyRequest<{
       Querystring: z.output<typeof callbackQuerySchema>;
@@ -264,17 +210,12 @@ export class ConnectRoutes {
       return this.finish({ reply, outcome: 'error', reason: 'state' });
     }
     const { returnTo } = state;
-    const workspaceId = await this.managedWorkspace({
+    const workspaceId = await this.workspaces.managedBy({
       request,
       workspaceId: state.workspaceId,
     });
     if (workspaceId === null) {
-      return this.finish({
-        reply,
-        returnTo,
-        outcome: 'error',
-        reason: 'not-allowed',
-      });
+      return this.notAllowed({ reply, returnTo });
     }
     if (query.error !== undefined || query.code === undefined) {
       return this.finish({
@@ -306,7 +247,7 @@ export class ConnectRoutes {
         installationId,
       });
     }
-    await this.announce({ request, userId });
+    await this.announcements.announce({ log: request.log, userId });
     return this.finish({ reply, returnTo, outcome: 'linked' });
   }
 
@@ -344,37 +285,17 @@ export class ConnectRoutes {
       }
       return this.fail({ request, reply, returnTo, error });
     }
-    await this.announce({ request, userId });
+    await this.announcements.announce({ log: request.log, userId });
     return this.finish({ reply, returnTo, outcome: 'installed' });
   }
 
-  /** Each listener's failure is logged and never fails the connect or another listener: the next scheduled read catches up. */
-  private async announce(props: {
-    request: FastifyRequest;
-    userId: string;
-  }): Promise<void> {
-    for (const listener of this.listeners) {
-      try {
-        await listener.connected({
-          provider: this.connections.provider,
-          userId: props.userId,
-        });
-      } catch (error) {
-        props.request.log.error(
-          {
-            provider: this.connections.provider,
-            error:
-              error instanceof Error
-                ? `${error.name}: ${error.message}`
-                : 'unknown',
-          },
-          'Starting a read after connecting failed',
-        );
-      }
-    }
+  private notAllowed(props: {
+    reply: FastifyReply;
+    returnTo: string;
+  }): FastifyReply {
+    return this.finish({ ...props, outcome: 'error', reason: 'not-allowed' });
   }
 
-  /** Logs only the error's name and message: a provider's error object can carry the failed request, secrets included. */
   private fail(props: {
     request: FastifyRequest;
     reply: FastifyReply;
@@ -382,33 +303,8 @@ export class ConnectRoutes {
     error: unknown;
   }): FastifyReply {
     const { request, reply, returnTo, error } = props;
-    const reason =
-      error instanceof InstallationNotYoursError
-        ? 'not-yours'
-        : error instanceof AccountLinkedElsewhereError
-          ? 'linked-elsewhere'
-          : error instanceof InstallationInOtherWorkspaceError
-            ? 'other-workspace'
-            : null;
-    if (reason !== null) {
-      return this.finish({ reply, returnTo, outcome: 'error', reason });
-    }
-    request.log.error(
-      {
-        provider: this.connections.provider,
-        error:
-          error instanceof Error
-            ? `${error.name}: ${error.message}`
-            : 'unknown',
-      },
-      'Connecting a provider account failed',
-    );
-    return this.finish({
-      reply,
-      returnTo,
-      outcome: 'error',
-      reason: 'provider',
-    });
+    const reason = this.failures.reasonFor({ log: request.log, error });
+    return this.finish({ reply, returnTo, outcome: 'error', reason });
   }
 
   private finish(props: {

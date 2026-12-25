@@ -31,10 +31,10 @@ import {
 } from '#src/connections/__tests__/support/jira-follow-support.ts';
 import {
   InMemoryConnectionRepository,
-  InMemoryInstallRequestRepository,
   InMemoryLinkedAccountRepository,
   InMemoryWebhookDeliveryRepository,
 } from '#src/connections/__tests__/support/in-memory-connections.ts';
+import { InMemoryInstallRequestRepository } from '#src/connections/__tests__/support/install-requests/in-memory-install-requests.ts';
 import {
   FakeJiraIntegration,
   FakeSiteCredentialInspector,
@@ -119,7 +119,8 @@ const homeWorkspaces = new Map([
  * who is in each. Tests freeze the clock at `fixedNow` with `freezeClock`.
  */
 export class ConnectionsHarness {
-  private readonly members: MemoryMemberRow[] = [];
+  /** Who is in which workspace. Change it through `join` and `leave`. */
+  readonly members: MemoryMemberRow[] = [];
   readonly workspaces = new InMemoryWorkspaces({ members: this.members });
   readonly flow = new FakeConnectFlow();
   readonly connections = new InMemoryConnectionRepository();
@@ -168,24 +169,7 @@ export class ConnectionsHarness {
     for (const [userId, workspaceId] of homeWorkspaces) {
       this.join({ userId, workspaceId, role: 'owner' });
     }
-    const identity = {
-      session: async ({
-        headers,
-      }: {
-        headers: Headers;
-      }): Promise<PrincipalSession | null> => {
-        const cookie = headers.get('cookie') ?? '';
-        const userId = /session=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'];
-        if (userId === undefined) {
-          return null;
-        }
-        const workspaceId =
-          /workspace=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'] ??
-          homeWorkspaces.get(userId) ??
-          null;
-        return { principalId: userId, workspaceId, ...sessionDetails };
-      },
-    };
+    const identity = ConnectionsHarness.identity();
     this.module = new ConnectionsModule({
       registry: new InMemoryIntegrationRegistry({
         integrations:
@@ -315,5 +299,27 @@ export class ConnectionsHarness {
   /** The `state` query parameter of a URL the routes handed out. */
   static stateOf(url: string | undefined): string {
     return new URL(url ?? '').searchParams.get('state') ?? '';
+  }
+
+  /** Signs in whoever the cookies name. */
+  private static identity() {
+    return {
+      session: async ({
+        headers,
+      }: {
+        headers: Headers;
+      }): Promise<PrincipalSession | null> => {
+        const cookie = headers.get('cookie') ?? '';
+        const userId = /session=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'];
+        if (userId === undefined) {
+          return null;
+        }
+        const workspaceId =
+          /workspace=(?<id>[\w-]+)/u.exec(cookie)?.groups?.['id'] ??
+          homeWorkspaces.get(userId) ??
+          null;
+        return { principalId: userId, workspaceId, ...sessionDetails };
+      },
+    };
   }
 }

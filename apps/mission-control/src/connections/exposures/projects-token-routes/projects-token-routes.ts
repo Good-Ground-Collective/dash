@@ -22,10 +22,7 @@ export class ProjectsTokenRoutes {
   private readonly tokens: ProjectsTokens;
   private readonly access: ConnectionAccess;
 
-  constructor(props: {
-    tokens: ProjectsTokens;
-    access: ConnectionAccess;
-  }) {
+  constructor(props: { tokens: ProjectsTokens; access: ConnectionAccess }) {
     this.tokens = props.tokens;
     this.access = props.access;
   }

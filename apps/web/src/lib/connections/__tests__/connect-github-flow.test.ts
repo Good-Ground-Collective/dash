@@ -117,6 +117,18 @@ describe('ConnectGithubFlow', () => {
 });
 
 describe('ConnectGithubFlow failures', () => {
+  it('says so when there is no active workspace', async () => {
+    const harness = new Harness({
+      answer: () =>
+        Response.json({ code: 'NO_ACTIVE_WORKSPACE' }, { status: 409 }),
+    });
+
+    expect(await harness.flow.load()).toEqual({
+      state: 'failed',
+      error: 'No active workspace',
+    });
+  });
+
   it('reports a signed-out person separately from a failure', async () => {
     const signedOut = new Harness({
       answer: () =>

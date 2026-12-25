@@ -14,7 +14,7 @@ import { taskIds } from '#src/tasks/__tests__/support/task-fixtures.ts';
 import { TasksDatabase } from '#src/tasks/__tests__/support/tasks-database.ts';
 import { TaskMissionsModule } from '#src/tasks/missions/module.ts';
 import { ListenedTaskChanges } from '#src/tasks/services/task-changes/task-changes.ts';
-import { SeededConnection } from '#src/connections/__tests__/support/seeded-connection.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 const databaseUrl = inject('databaseUrl');
 const origin = 'http://localhost:3000';

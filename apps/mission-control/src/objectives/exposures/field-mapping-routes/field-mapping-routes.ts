@@ -43,7 +43,7 @@ export class FieldMappingRoutes {
         },
       },
       async (request) => {
-        const member = await this.members.of(request);
+        const member = await this.members.inActiveWorkspace(request);
         if (member === null) {
           throw new ObjectivesSignInRequiredError();
         }

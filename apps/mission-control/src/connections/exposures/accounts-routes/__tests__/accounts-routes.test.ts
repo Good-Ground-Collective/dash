@@ -5,6 +5,7 @@ import {
   adaId,
   baseUrl,
   ConnectionsHarness,
+  graceWorkspaceId,
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import {
   acmeInstallation,
@@ -14,9 +15,16 @@ import {
 import {
   accountsResponseSchema,
   type ConnectableAccount,
+  organizationLookupResponseSchema,
 } from '#src/connections/contracts/connections.ts';
+import { TwoWorkspaces } from '#src/connections/__tests__/support/workspaces/two-workspaces.ts';
+import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const running: ConnectionsHarness[] = [];
+const workspaces = new TwoWorkspaces();
+const accountsUrl = '/integrations/github/accounts?returnTo=/setup/github';
+const lookupUrl =
+  '/integrations/github/accounts/lookup?login=globex&returnTo=/setup/github';
 
 class Accounts {
   /** A harness where Ada has already authorized the app. */
@@ -75,6 +83,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(running.splice(0).map(async (harness) => harness.stop()));
+  await workspaces.stopAll();
   vi.useRealTimers();
 });
 
@@ -232,5 +241,82 @@ describe('AccountsRoutes without a usable grant', () => {
       status: 'authorize',
     });
     expect(harness.flow.refreshed).toEqual(['refresh-1']);
+  });
+});
+
+describe('GET /accounts between workspaces', () => {
+  it('shows an installation another workspace holds as connected elsewhere, without its id', async () => {
+    const harness = await workspaces.linked();
+    const held = await TwoWorkspaces.connectInGraces(harness);
+
+    const response = await (
+      await harness.start()
+    ).inject({ url: accountsUrl, headers: ConnectionsHarness.cookie(adaId) });
+
+    const answer = accountsResponseSchema.parse(response.json());
+    expect(answer).toMatchObject({ status: 'linked' });
+    expect(response.json()).toMatchObject({
+      accounts: expect.arrayContaining([
+        expect.objectContaining({ install: { state: 'elsewhere' } }),
+      ]),
+    });
+    expect(response.body).not.toContain(held.id);
+  });
+
+  it.each([accountsUrl, lookupUrl])(
+    'answers 401 signed out and 409 to a session naming a workspace the person has left at %s',
+    async (url) => {
+      const harness = await workspaces.harness();
+      const app = await harness.start();
+
+      const signedOut = await app.inject({ url });
+      harness.leave({ userId: adaId, workspaceId: foundingWorkspaceId });
+      const left = await app.inject({
+        url,
+        headers: ConnectionsHarness.cookie(adaId),
+      });
+
+      expect(signedOut.statusCode).toBe(401);
+      expect(left.statusCode).toBe(409);
+      expect(left.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
+    },
+  );
+});
+
+describe('GET /accounts/lookup between workspaces', () => {
+  it('shows a request made from one workspace in no other', async () => {
+    const harness = await workspaces.linked();
+    harness.join({
+      userId: adaId,
+      workspaceId: graceWorkspaceId,
+      role: 'owner',
+    });
+    harness.flow.visible = [];
+    const app = await harness.start();
+    const lookUp = async (workspaceId: string) =>
+      app.inject({
+        url: '/integrations/github/accounts/lookup?login=globex&returnTo=/setup/github',
+        headers: ConnectionsHarness.cookie(adaId, workspaceId),
+      });
+    const lookedUp = organizationLookupResponseSchema.parse(
+      (await lookUp(foundingWorkspaceId)).json(),
+    );
+    const installUrl =
+      lookedUp.status === 'found' &&
+      lookedUp.entry.install.state === 'requestable'
+        ? lookedUp.entry.install.installUrl
+        : '';
+
+    await app.inject({
+      url: `/integrations/github/setup?setup_action=request&state=${ConnectionsHarness.stateOf(installUrl)}`,
+      headers: ConnectionsHarness.cookie(adaId, graceWorkspaceId),
+    });
+
+    expect((await lookUp(foundingWorkspaceId)).json()).toMatchObject({
+      entry: { install: { state: 'requested' } },
+    });
+    expect((await lookUp(graceWorkspaceId)).json()).toMatchObject({
+      entry: { install: { state: 'requestable' } },
+    });
   });
 });

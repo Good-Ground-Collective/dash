@@ -2,7 +2,6 @@ import type { Installation } from '@dash/integrations-core';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { OwnedConnection } from '#src/connections/contracts/connections.ts';
-import { InstallationInOtherWorkspaceError } from '#src/connections/errors.ts';
 import { ConnectionRows } from '#src/connections/repositories/connections/connection-rows.ts';
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import type { Database } from '#src/platform/services/database/database.ts';
@@ -82,45 +81,12 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
     connectedBy: string;
     installation: Installation;
   }): Promise<OwnedConnection> {
-    const { installation } = props;
-    const columns = {
-      accountExternalId: installation.account.externalId,
-      accountLogin: installation.account.login,
-      accountKind: installation.account.kind,
-      accountUrl: installation.account.url,
-      settingsUrl: installation.url,
-      repositorySelection: installation.repositorySelection,
-      suspended: installation.suspended,
-      updatedAt: new Date(),
-    };
-
     return this.database.orm.transaction(async (transaction) => {
-      const [row] = await transaction
-        .insert(connectionTable)
-        .values({
-          ...columns,
-          workspaceId: props.workspaceId,
-          provider: props.provider,
-          kind: 'owned',
-          installationId: installation.externalId,
-          connectedBy: props.connectedBy,
-        })
-        .onConflictDoUpdate({
-          target: [connectionTable.provider, connectionTable.installationId],
-          set: columns,
-          setWhere: eq(connectionTable.workspaceId, props.workspaceId),
-        })
-        .returning();
-      if (row === undefined) {
-        throw new InstallationInOtherWorkspaceError({
-          installationId: installation.externalId,
-        });
-      }
-
+      const row = await ConnectionRows.upsertOwned({ ...props, transaction });
       const repositories = await ConnectionRows.replaceRepositories({
         transaction,
         connectionId: row.id,
-        repositories: installation.repositories,
+        repositories: props.installation.repositories,
       });
       return ConnectionRows.owned({ row, repositories });
     });
@@ -331,9 +297,7 @@ export class DrizzleConnectionRepository implements ConnectionRepository {
       );
     return new Map(
       rows.flatMap(({ installationId, ...connection }) =>
-        installationId === null
-          ? []
-          : [[installationId, connection] as const],
+        installationId === null ? [] : [[installationId, connection] as const],
       ),
     );
   }

@@ -13,7 +13,7 @@ import { DrizzleMentionRepository } from '#src/mentions/repositories/mentions/me
 import { DrizzleWebhookPayloadRepository } from '#src/mentions/repositories/webhook-payloads/webhook-payload-repository.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { SeededConnection } from '#src/connections/__tests__/support/seeded-connection.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 export const mentionPeople = {
   ada: '00000000-0000-4000-8000-0000000000a1',

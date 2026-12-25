@@ -40,7 +40,10 @@ import type { ZodFastifyInstance } from '#src/platform/contracts/http-module.ts'
 import { HttpServer } from '#src/platform/exposures/http/http-server.ts';
 import { BrowserOrigin } from '#src/platform/exposures/http/__tests__/support/browser-origin.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
-import { InMemoryWorkspaces } from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
+import {
+  InMemoryWorkspaces,
+  type MemoryMemberRow,
+} from '#src/workspaces/__tests__/support/in-memory-workspaces.ts';
 
 /** The workspace each person's session is in. */
 const homeWorkspaces = new Map([
@@ -79,6 +82,15 @@ export class ObjectivesHarness {
   readonly agentQuestions = new InMemoryAgentQuestions();
   readonly module: ObjectivesModule;
   private app: ZodFastifyInstance | undefined;
+  private readonly members: MemoryMemberRow[] = [...homeWorkspaces].map(
+    ([userId, workspaceId]) => ({
+      workspaceId,
+      userId,
+      role: 'owner',
+      lastUsedAt: null,
+      createdAt: fixedNow,
+    }),
+  );
 
   constructor(props: z.input<typeof objectivesHarnessPropsSchema> = {}) {
     const { fieldMapping } = objectivesHarnessPropsSchema.parse(props);
@@ -110,15 +122,7 @@ export class ObjectivesHarness {
         ],
         pauses: new InMemoryRateLimitPauses(),
       }),
-      workspaces: new InMemoryWorkspaces({
-        members: [...homeWorkspaces].map(([userId, workspaceId]) => ({
-          workspaceId,
-          userId,
-          role: 'owner',
-          lastUsedAt: null,
-          createdAt: fixedNow,
-        })),
-      }),
+      workspaces: new InMemoryWorkspaces({ members: this.members }),
       identity: {
         session: async ({ headers }): Promise<PrincipalSession | null> => {
           const userId = /session=(?<id>[\w-]+)/u.exec(
@@ -143,6 +147,14 @@ export class ObjectivesHarness {
       statusStages: this.statusStages,
       liveEvents: this.liveEvents,
     });
+  }
+
+  /** Takes the person out of their workspace, leaving their session in it. */
+  leave(props: { userId: string }): void {
+    const at = this.members.findIndex(({ userId }) => userId === props.userId);
+    if (at >= 0) {
+      this.members.splice(at, 1);
+    }
   }
 
   async sync(): Promise<this> {

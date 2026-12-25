@@ -17,7 +17,7 @@ import { DrizzleObjectiveRecordReader } from '#src/objectives/repositories/objec
 import { DrizzleObjectiveRecordWriter } from '#src/objectives/repositories/objective-records/objective-record-writer.ts';
 import { MigrationsFolder } from '#src/platform/__tests__/support/migrations-folder.ts';
 import { PostgresDatabase } from '#src/platform/services/database/database.ts';
-import { SeededConnection } from '#src/connections/__tests__/support/seeded-connection.ts';
+import { SeededConnection } from '#src/connections/__tests__/support/workspaces/seeded-connection.ts';
 
 /**
  * A migrated database of its own on the test Postgres, so test files running side by side

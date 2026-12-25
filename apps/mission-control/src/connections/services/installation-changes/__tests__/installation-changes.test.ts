@@ -26,10 +26,12 @@ class Changes {
 
 class Stored {
   static async acme() {
-    return (await connections.listOwned({
-      provider: 'github',
-      workspaceId: foundingWorkspaceId,
-    }))[0];
+    return (
+      await connections.listOwned({
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      })
+    )[0];
   }
 }
 
@@ -141,10 +143,12 @@ describe('OwnedInstallationChanges for repositories', () => {
       change: 'removed',
     });
 
-    expect(await connections.listOwned({
-      provider: 'github',
-      workspaceId: foundingWorkspaceId,
-    })).toHaveLength(1);
+    expect(
+      await connections.listOwned({
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      }),
+    ).toHaveLength(1);
     expect(await Stored.acme()).toMatchObject({ suspended: false });
   });
 });

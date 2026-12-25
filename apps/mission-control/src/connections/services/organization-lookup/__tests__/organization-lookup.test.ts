@@ -8,7 +8,7 @@ import { globexProfile } from '#src/connections/__tests__/support/fake-connect-f
 import {
   globexRequested,
   InstallRequestReads,
-} from '#src/connections/__tests__/support/install-request-reads.ts';
+} from '#src/connections/__tests__/support/install-requests/install-request-reads.ts';
 
 const reads = new InstallRequestReads();
 

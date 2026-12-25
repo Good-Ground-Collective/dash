@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -8,10 +9,11 @@ import {
   it,
 } from 'vitest';
 
-import { ConnectionWorkspaceCases } from '#src/connections/__tests__/support/connection-workspace-cases.ts';
+import { ConnectionWorkspaceCases } from '#src/connections/__tests__/support/workspaces/connection-workspace-cases.ts';
 import { acmeInstallation } from '#src/connections/__tests__/support/fake-connect-flow.ts';
 import { InMemoryConnectionRepository } from '#src/connections/__tests__/support/in-memory-connections.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
+import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { adaId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
@@ -43,6 +45,14 @@ class Stored {
       suspended: true,
     });
     return repository;
+  }
+
+  static async makerOf(connectionId: string) {
+    const [row] = await GithubRecordsDatabase.required(store)
+      .database.orm.select({ connectedBy: connectionTable.connectedBy })
+      .from(connectionTable)
+      .where(eq(connectionTable.id, connectionId));
+    return row?.connectedBy ?? undefined;
   }
 
   static async acme() {
@@ -182,6 +192,7 @@ describe('InMemoryConnectionRepository', () => {
     held: foundingWorkspaceId,
     other: otherWorkspaceId,
     maker: adaId,
+    makerOf: async (connectionId) => repository.makers.get(connectionId),
   }));
 });
 
@@ -197,5 +208,6 @@ describe.skipIf(databaseUrl === null)('DrizzleConnectionRepository', () => {
     held: foundingWorkspaceId,
     other: otherWorkspaceId,
     maker: adaId,
+    makerOf: Stored.makerOf,
   }));
 });

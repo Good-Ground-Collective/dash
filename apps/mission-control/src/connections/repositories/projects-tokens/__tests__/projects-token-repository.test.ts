@@ -12,9 +12,7 @@ import {
 import { connectionTable } from '#src/connections/repositories/connections/connections-table.ts';
 import { DrizzleConnectionRepository } from '#src/connections/repositories/connections/connection-repository.ts';
 import { DrizzleProjectsTokenRepository } from '#src/connections/repositories/projects-tokens/projects-token-repository.ts';
-import {
-  ownedId,
-} from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
+import { ownedId } from '#src/github-feed/__tests__/support/github-feed-fixtures.ts';
 import { GithubRecordsDatabase } from '#src/github-feed/__tests__/support/github-records-database.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 

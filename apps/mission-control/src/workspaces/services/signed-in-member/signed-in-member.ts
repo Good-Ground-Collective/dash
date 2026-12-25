@@ -1,10 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import type {
-  Identity,
-  PrincipalSession,
-} from '#src/auth/services/identity/identity.ts';
+import type { Identity } from '#src/auth/services/identity/identity.ts';
 import { SignedInPerson } from '#src/auth/services/signed-in-person/signed-in-person.ts';
 import type { WorkspaceMembership } from '#src/workspaces/contracts/workspace.ts';
 import { ActiveWorkspaceRequiredError } from '#src/workspaces/errors.ts';

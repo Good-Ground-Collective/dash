@@ -111,32 +111,37 @@ describe.skipIf(databaseUrl === null)('DrizzleInstallRequestRepository', () => {
       { accountExternalId: '9', requestedAt: '2026-11-26T12:00:00.000Z' },
     ]);
   });
-
-  it('keeps another workspace’s requests apart, the same account’s included', async () => {
-    const other = { ...ada, workspaceId: crypto.randomUUID() };
-    await GithubRecordsDatabase.required(store)
-      .database.orm.insert(workspaceTable)
-      .values({ id: other.workspaceId, name: 'Other' });
-    await Stored.requestAt({
-      accountExternalId: '7',
-      at: '2026-11-25T12:00:00Z',
-    });
-    await Stored.repository().record({ ...other, accountExternalId: '7' });
-
-    await Stored.repository().clear({ ...other, accountExternalIds: ['7'] });
-
-    await expect(Stored.repository().list(other)).resolves.toEqual([]);
-    await expect(Stored.repository().list(ada)).resolves.toHaveLength(1);
-  });
-
-  it('keeps another provider’s requests apart', async () => {
-    await Stored.requestAt({
-      accountExternalId: '7',
-      at: '2026-11-25T12:00:00Z',
-    });
-
-    await expect(
-      Stored.repository().list({ ...ada, provider: 'gitlab' }),
-    ).resolves.toEqual([]);
-  });
 });
+
+describe.skipIf(databaseUrl === null)(
+  'DrizzleInstallRequestRepository scope',
+  () => {
+    it('keeps another workspace’s requests apart, the same account’s included', async () => {
+      const other = { ...ada, workspaceId: crypto.randomUUID() };
+      await GithubRecordsDatabase.required(store)
+        .database.orm.insert(workspaceTable)
+        .values({ id: other.workspaceId, name: 'Other' });
+      await Stored.requestAt({
+        accountExternalId: '7',
+        at: '2026-11-25T12:00:00Z',
+      });
+      await Stored.repository().record({ ...other, accountExternalId: '7' });
+
+      await Stored.repository().clear({ ...other, accountExternalIds: ['7'] });
+
+      await expect(Stored.repository().list(other)).resolves.toEqual([]);
+      await expect(Stored.repository().list(ada)).resolves.toHaveLength(1);
+    });
+
+    it('keeps another provider’s requests apart', async () => {
+      await Stored.requestAt({
+        accountExternalId: '7',
+        at: '2026-11-25T12:00:00Z',
+      });
+
+      await expect(
+        Stored.repository().list({ ...ada, provider: 'gitlab' }),
+      ).resolves.toEqual([]);
+    });
+  },
+);

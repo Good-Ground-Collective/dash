@@ -83,7 +83,7 @@ describe('GET /onboarding/checklist', () => {
     expect(asked).toEqual([workspaceId]);
   });
 
-  it('answers 401 to a session naming a workspace the person is not in', async () => {
+  it('answers 409 to a session naming a workspace the person is not in', async () => {
     const app = await ChecklistServer.start({ connected: true });
 
     const response = await app.inject({
@@ -91,7 +91,8 @@ describe('GET /onboarding/checklist', () => {
       headers: { cookie: `session=${adaId}; workspace=${benchId}` },
     });
 
-    expect(response.statusCode).toBe(401);
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
   });
 
   it('answers each item’s status for the signed-in person', async () => {

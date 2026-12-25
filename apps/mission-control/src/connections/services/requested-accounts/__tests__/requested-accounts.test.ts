@@ -13,7 +13,7 @@ import {
 import {
   globexRequested,
   InstallRequestReads,
-} from '#src/connections/__tests__/support/install-request-reads.ts';
+} from '#src/connections/__tests__/support/install-requests/install-request-reads.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const reads = new InstallRequestReads();
@@ -65,9 +65,7 @@ describe('RequestedAccounts', () => {
       account: { role: 'member' },
       install: { state: 'installed' },
     });
-    await expect(
-      harness.installRequests.list(ada),
-    ).resolves.toEqual([]);
+    await expect(harness.installRequests.list(ada)).resolves.toEqual([]);
   });
 
   it('keeps a request whose account fails to load, without listing it', async () => {
@@ -78,9 +76,7 @@ describe('RequestedAccounts', () => {
     const listed = await InstallRequestReads.listed(harness);
 
     expect(listed.map(({ account }) => account.login)).toEqual(['octocat']);
-    await expect(
-      harness.installRequests.list(ada),
-    ).resolves.toHaveLength(1);
+    await expect(harness.installRequests.list(ada)).resolves.toHaveLength(1);
   });
 
   it('clears a request for an account that no longer exists', async () => {
@@ -90,9 +86,7 @@ describe('RequestedAccounts', () => {
 
     await InstallRequestReads.listed(harness);
 
-    await expect(
-      harness.installRequests.list(ada),
-    ).resolves.toEqual([]);
+    await expect(harness.installRequests.list(ada)).resolves.toEqual([]);
   });
 });
 

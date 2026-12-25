@@ -4,6 +4,7 @@ import {
   adaId,
   ConnectionsHarness,
   graceId,
+  graceWorkspaceId,
 } from '#src/connections/__tests__/support/connections-harness.ts';
 import {
   fakeGuestOrganization,
@@ -16,15 +17,15 @@ import {
   fakeJiraToken,
 } from '#src/connections/__tests__/support/jira-site-support.ts';
 import { fakeToken } from '#src/connections/__tests__/support/projects-token-support.ts';
-import { TwoWorkspaces } from '#src/connections/__tests__/support/two-workspaces.ts';
-import { accountsResponseSchema } from '#src/connections/contracts/connections.ts';
+import { TwoWorkspaces } from '#src/connections/__tests__/support/workspaces/two-workspaces.ts';
 import { foundingWorkspaceId } from '#src/workspaces/definitions/founding-workspace/founding-workspace.ts';
 
 const workspaces = new TwoWorkspaces();
-const connectUrl = '/integrations/github/connect?returnTo=/setup/github';
-const accountsUrl = '/integrations/github/accounts?returnTo=/setup/github';
-const lookupUrl =
-  '/integrations/github/accounts/lookup?login=globex&returnTo=/setup/github';
+const missingConnection =
+  '/api/connections/00000000-0000-4000-8000-0000000000c0';
+const tokenUrl = `${missingConnection}/projects-token`;
+const followsUrl = `${missingConnection}/github-project-follows`;
+const choicesUrl = `${missingConnection}/github-projects`;
 
 beforeEach(() => {
   ConnectionsHarness.freezeClock();
@@ -35,47 +36,9 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe('ConnectionsModule reads between workspaces', () => {
-  it('shows a member of another workspace none of this one’s connections', async () => {
-    const harness = await workspaces.harness();
-    await TwoWorkspaces.connectInAdas(harness);
-    const app = await harness.start();
-
-    const grace = await app.inject({
-      url: connectUrl,
-      headers: ConnectionsHarness.cookie(graceId),
-    });
-    const ada = await app.inject({
-      url: connectUrl,
-      headers: ConnectionsHarness.cookie(adaId),
-    });
-
-    expect(grace.json()).toMatchObject({ connections: [] });
-    expect(ada.json()).toMatchObject({
-      connections: [{ installationId: '42' }],
-    });
-  });
-
-  it('shows an installation another workspace holds as connected elsewhere, without its id', async () => {
-    const harness = await workspaces.linked();
-    const held = await TwoWorkspaces.connectInGraces(harness);
-
-    const response = await (
-      await harness.start()
-    ).inject({ url: accountsUrl, headers: ConnectionsHarness.cookie(adaId) });
-
-    const answer = accountsResponseSchema.parse(response.json());
-    expect(answer).toMatchObject({ status: 'linked' });
-    expect(response.json()).toMatchObject({
-      accounts: expect.arrayContaining([
-        expect.objectContaining({ install: { state: 'elsewhere' } }),
-      ]),
-    });
-    expect(response.body).not.toContain(held.id);
-  });
-
-  it.each([connectUrl, accountsUrl, lookupUrl])(
-    'answers 401 signed out and to a session naming a workspace the person has left at %s',
+describe('the settings routes between workspaces', () => {
+  it.each([tokenUrl, followsUrl, choicesUrl])(
+    'answers 401 signed out and 409 to a session naming a workspace the person has left at %s',
     async (url) => {
       const harness = await workspaces.harness();
       const app = await harness.start();
@@ -87,42 +50,87 @@ describe('ConnectionsModule reads between workspaces', () => {
         headers: ConnectionsHarness.cookie(adaId),
       });
 
-      expect([signedOut.statusCode, left.statusCode]).toEqual([401, 401]);
+      expect(signedOut.statusCode).toBe(401);
+      expect(left.statusCode).toBe(409);
+      expect(left.json()).toMatchObject({ code: 'NO_ACTIVE_WORKSPACE' });
     },
   );
 });
 
-describe('ConnectionsModule writes by a member', () => {
-  /** A harness where Grace is also a plain member of Ada's workspace, which holds acme. */
-  async function joined() {
+describe('the settings routes over another workspace’s connection', () => {
+  it('answers 404 to reads and writes', async () => {
     const harness = await workspaces.harness();
-    const acme = await TwoWorkspaces.connectInAdas(harness);
-    harness.join({
-      userId: graceId,
-      workspaceId: foundingWorkspaceId,
-      role: 'member',
-    });
-    return {
-      harness,
-      app: await harness.start(),
-      connectionId: acme.id,
-      headers: ConnectionsHarness.cookie(graceId, foundingWorkspaceId),
-    };
-  }
+    const { id } = await TwoWorkspaces.connectInAdas(harness);
+    const app = await harness.start();
+    const headers = ConnectionsHarness.cookie(graceId);
+    const base = `/api/connections/${id}`;
 
-  it('refuses /connect with 403', async () => {
-    const { app, headers } = await joined();
+    const responses = await Promise.all([
+      app.inject({ url: `${base}/projects-token`, headers }),
+      app.inject({
+        method: 'PUT',
+        url: `${base}/projects-token`,
+        headers,
+        payload: { token: fakeToken },
+      }),
+      app.inject({ url: `${base}/github-project-follows`, headers }),
+      app.inject({
+        method: 'POST',
+        url: `${base}/github-project-follows`,
+        headers,
+        payload: launchProject,
+      }),
+    ]);
 
-    const response = await app.inject({ url: connectUrl, headers });
-
-    expect(response.statusCode).toBe(403);
-    expect(response.json()).toMatchObject({
-      code: 'WORKSPACE_PERMISSION_DENIED',
-    });
+    expect(responses.map(({ statusCode }) => statusCode)).toEqual(
+      Array<number>(4).fill(404),
+    );
+    expect(harness.projectsTokenRows.rows.size).toBe(0);
+    expect(harness.githubProjectFollowRows.rows.size).toBe(0);
   });
+});
 
+describe('POST guest tokens and Jira sites', () => {
+  it('stores each in the owner’s active workspace', async () => {
+    const harness = await workspaces.harness();
+    harness.join({
+      userId: adaId,
+      workspaceId: graceWorkspaceId,
+      role: 'owner',
+    });
+    const app = await harness.start();
+    const headers = ConnectionsHarness.cookie(adaId, graceWorkspaceId);
+
+    await app.inject({
+      method: 'POST',
+      url: '/api/github/guests',
+      headers,
+      payload: { organization: fakeGuestOrganization, token: fakeGuestToken },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/api/jira/sites',
+      headers,
+      payload: {
+        site: fakeJiraSite,
+        email: fakeJiraEmail,
+        token: fakeJiraToken,
+      },
+    });
+
+    expect([...harness.githubGuestRows.workspaces.values()]).toEqual([
+      graceWorkspaceId,
+    ]);
+    expect([...harness.jiraSiteRows.workspaces.values()]).toEqual([
+      graceWorkspaceId,
+    ]);
+  });
+});
+
+describe('the settings routes for a member', () => {
   it('refuses token and Project follow writes and adding a guest or a site, storing nothing', async () => {
-    const { app, harness, connectionId, headers } = await joined();
+    const { app, harness, connectionId, headers } =
+      await workspaces.joinedByGrace();
     const base = `/api/connections/${connectionId}`;
 
     const responses = await Promise.all([
@@ -177,9 +185,11 @@ describe('ConnectionsModule writes by a member', () => {
     expect(harness.githubGuestRows.rows.size).toBe(0);
     expect(harness.jiraSiteRows.rows.size).toBe(0);
   });
+});
 
-  it('lets them read the workspace’s token status and followed Projects', async () => {
-    const { app, connectionId, headers } = await joined();
+describe('the settings routes’ reads for a member', () => {
+  it('answers the workspace’s token status and followed Projects', async () => {
+    const { app, connectionId, headers } = await workspaces.joinedByGrace();
     const base = `/api/connections/${connectionId}`;
 
     const token = await app.inject({ url: `${base}/projects-token`, headers });

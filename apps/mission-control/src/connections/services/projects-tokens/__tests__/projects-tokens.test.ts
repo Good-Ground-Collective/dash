@@ -195,7 +195,9 @@ describe('VaultedProjectsTokens refusals', () => {
     await expect(refusal).rejects.not.toThrow(fakeToken);
     expect(rows.rows.size).toBe(0);
   });
+});
 
+describe('VaultedProjectsTokens account kinds', () => {
   it('takes no token for an organisation’s connection, and never asks the provider', async () => {
     const { tokens, inspector, organisationId } = await Held.started();
 
@@ -232,7 +234,9 @@ describe('VaultedProjectsTokens ownership and limits', () => {
     expect(inspector.inspected).toEqual([]);
     expect(rows.rows.size).toBe(0);
   });
+});
 
+describe('VaultedProjectsTokens removal and limits', () => {
   it('removes the token, and removing none is not an error', async () => {
     const { tokens, rows, personalId } = await Held.started();
     const own = {

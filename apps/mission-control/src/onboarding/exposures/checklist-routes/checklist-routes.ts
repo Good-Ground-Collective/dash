@@ -28,7 +28,7 @@ export class ChecklistRoutes {
       '/onboarding/checklist',
       { schema: { response: { 200: setupChecklistSchema } } },
       async (request) => {
-        const member = await this.members.of(request);
+        const member = await this.members.inActiveWorkspace(request);
         if (member === null) {
           throw new SignInRequiredError();
         }

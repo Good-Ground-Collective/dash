@@ -26,6 +26,39 @@ export class TwoWorkspaces {
     return harness;
   }
 
+  /** A harness where Ada has authorized the app and also owns Grace's workspace, with the state `/connect` gave her in her own. */
+  async linkedToBoth() {
+    const harness = await this.linked();
+    harness.join({
+      userId: adaId,
+      workspaceId: graceWorkspaceId,
+      role: 'owner',
+    });
+    const app = await harness.start();
+    const state = await harness.issuedState({
+      userId: adaId,
+      url: 'installUrl',
+    });
+    return { harness, app, state };
+  }
+
+  /** A harness where Grace is also a plain member of Ada's workspace, which holds acme, with her session there. */
+  async joinedByGrace() {
+    const harness = await this.harness();
+    const acme = await TwoWorkspaces.connectInAdas(harness);
+    harness.join({
+      userId: graceId,
+      workspaceId: foundingWorkspaceId,
+      role: 'member',
+    });
+    return {
+      harness,
+      app: await harness.start(),
+      connectionId: acme.id,
+      headers: ConnectionsHarness.cookie(graceId, foundingWorkspaceId),
+    };
+  }
+
   async stopAll(): Promise<void> {
     await Promise.all(
       this.running.splice(0).map(async (harness) => harness.stop()),

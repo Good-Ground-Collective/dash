@@ -156,9 +156,9 @@ export class DbosConnectionsFixture {
   async connection(installationId: string) {
     return (
       await this.harness.connections.listOwned({
-      provider: 'github',
-      workspaceId: foundingWorkspaceId,
-    })
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      })
     ).find((connection) => connection.installationId === installationId);
   }
 

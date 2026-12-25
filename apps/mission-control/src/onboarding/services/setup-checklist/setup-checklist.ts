@@ -34,9 +34,7 @@ export class SourcedSetupChecklist implements SetupChecklist {
     this.initiatives = props.initiatives;
   }
 
-  async report(props: {
-    workspaceId: string;
-  }): Promise<SetupChecklistReport> {
+  async report(props: { workspaceId: string }): Promise<SetupChecklistReport> {
     const [connected, initiative] = await Promise.all([
       this.connections.exists({
         provider: githubProvider,

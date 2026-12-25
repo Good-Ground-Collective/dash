@@ -44,12 +44,12 @@ class Stored {
   }
 
   static async find(installationId: string) {
-    return (await connections.listOwned({
-      provider: 'github',
-      workspaceId: foundingWorkspaceId,
-    })).find(
-      (connection) => connection.installationId === installationId,
-    );
+    return (
+      await connections.listOwned({
+        provider: 'github',
+        workspaceId: foundingWorkspaceId,
+      })
+    ).find((connection) => connection.installationId === installationId);
   }
 }
 
