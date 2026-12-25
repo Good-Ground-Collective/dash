@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { LiveEvent } from '#src/live/contracts/live-event.ts';
 import {
   adaId,
+  fixedNow,
   graceId,
+  ObjectivesFixtures,
   ownedId,
+  personalId,
 } from '#src/objectives/__tests__/support/objectives-fixtures.ts';
+import { InMemoryObjectiveRecords } from '#src/objectives/__tests__/support/in-memory-objectives.ts';
 import { ObjectivesHarness } from '#src/objectives/__tests__/support/objectives-harness.ts';
 import { FieldMappingNotFoundError } from '#src/objectives/errors.ts';
 import { LiveFieldMappingChangeAnnouncer } from '#src/objectives/services/field-mapping-change-announcer/field-mapping-change-announcer.ts';
@@ -55,6 +59,39 @@ class SettingsUnderTest {
       values: [highValue],
     });
   }
+
+  /** Ada’s Jira site at acme.atlassian.net, with a stored ticket from its NBND space. */
+  async followJiraSpace(): Promise<void> {
+    const { records, fieldMappings } = this.harness;
+    records.add(
+      ObjectivesFixtures.target({ connectionId: personalId, provider: 'jira' }),
+    );
+    fieldMappings.sites.set(personalId, 'acme.atlassian.net');
+    await records.replace({
+      connectionId: personalId,
+      records: {
+        ...InMemoryObjectiveRecords.empty(),
+        tickets: [
+          {
+            nodeId: 'NBND-1',
+            epicNodeId: 'NBND-2',
+            position: 0,
+            title: 'Ship the invoice page',
+            url: 'https://acme.atlassian.net/browse/NBND-1',
+            state: 'open',
+            statusName: 'To Do',
+            stage: 'todo',
+            priority: null,
+            lastActivityAt: fixedNow.toISOString(),
+            assignees: [],
+          },
+        ],
+      },
+      truncated: false,
+      droppedKeys: [],
+      syncedAt: fixedNow,
+    });
+  }
 }
 
 describe('StoredFieldMappingSettings', () => {
@@ -101,6 +138,21 @@ describe('StoredFieldMappingSettings', () => {
         values: [{ rawValue: 'High', overridePriority: 'P3' }],
       },
     ]);
+  });
+
+  it('titles a Jira space by its site address', async () => {
+    const under = new SettingsUnderTest();
+    await under.followJiraSpace();
+
+    const { mappings } = await under.settings.list({ userId: adaId });
+
+    expect(mappings).toContainEqual(
+      expect.objectContaining({
+        connectionId: personalId,
+        scopeNodeId: 'NBND',
+        title: 'acme.atlassian.net',
+      }),
+    );
   });
 
   it('refuses another person’s scope and tells nobody', async () => {
