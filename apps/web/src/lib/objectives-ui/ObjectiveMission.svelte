@@ -24,7 +24,6 @@
     chat = null,
     initiative = null,
     stopMessage = null,
-    controlMessage = null,
   }: {
     /** `null` until the mission's first status snapshot arrives. */
     report: ObjectiveMissionReport | null;
@@ -34,8 +33,6 @@
     initiative?: InitiativeObjective | null;
     /** Why Mission Control didn't take the stop the person asked for. */
     stopMessage?: string | null;
-    /** Why Mission Control didn't take the mission chat's pause, resume or stop. */
-    controlMessage?: string | null;
   } = $props();
 
   const needsYou = getNeedsYouSelection();
@@ -82,7 +79,7 @@
 
     <div class="body">
       {#if chatView !== null}
-        <MissionChatRow view={chatView} message={controlMessage} />
+        <MissionChatRow view={chatView} />
       {/if}
 
       {#if mission !== null && health !== null}

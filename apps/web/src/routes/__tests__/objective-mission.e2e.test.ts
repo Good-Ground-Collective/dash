@@ -35,20 +35,20 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
   await objectives.scenario('populated');
 });
 
-test('an epic no mission has run over shows no panel and the rest of the page as before', async () => {
+test('an epic no mission has run over shows an empty Mission tab and offers Start mission in the header', async () => {
   await mission.setMission('none');
   await page.goto(epicPath);
 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign-in with passkeys' }),
   ).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Work' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Artifacts' })).toBeVisible();
   await expect(mission.panel()).toHaveCount(0);
-  await expect(mission.slotButtons()).toHaveText(['Start mission']);
+  await expect(mission.headerControls().getByRole('button')).toHaveText([
+    'Start mission',
+  ]);
 });
 
-test('a mission shows its state, session, waves, buckets and next actions above Artifacts', async () => {
+test('a mission shows its state, session, waves, buckets and next actions on the Mission tab', async () => {
   await mission.setMission('running');
   await page.goto(epicPath);
 
@@ -83,12 +83,6 @@ test('a mission shows its state, session, waves, buckets and next actions above 
   await expect(next).toContainText('Merge #63');
   await expect(next).toContainText('Fix #46');
   await expect(next).toContainText('Start #47');
-
-  const above = await region.boundingBox();
-  const artifacts = await page
-    .getByRole('region', { name: 'Artifacts' })
-    .boundingBox();
-  expect(above?.y ?? 0).toBeLessThan(artifacts?.y ?? 0);
 });
 
 test('the pull request table links each pull request and says the verdict and reasons in words', async () => {
@@ -306,6 +300,9 @@ test('without JavaScript the disclosure opens and the form post asks for the sto
   await plain.getByRole('button', { name: 'Ask it to stop' }).click();
 
   await expect(plain.getByRole('status')).toHaveText('Stop requested');
+  await expect(
+    plain.getByRole('link', { name: 'Mission', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
   await context.close();
 });
 
